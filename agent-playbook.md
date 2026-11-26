@@ -97,3 +97,13 @@ In [project/agent-gotchas.md](./project/agent-gotchas.md); older ones in [projec
 - 2026-10-14: delegated task status returns a provider-reported `usage` block (`apps/server/src/mcp/delegatedTaskUsage.ts`, commit `c0efa878cf`); harness-gates card 1 of 4. Cards 2 to 4 build on it.
 - 2026-10-14: AIOS Home on the Command tab (`taskBoard.home`, `aiosHome.ts`, `AiosHomeCard.tsx`), verified live on 583 cards; Home build 1 ms, shared card scan 92 ms warm is the next cost to cut.
 - 2026-10-14: starter skills verified 22/22 in both roots for Claude Code and Codex; `SKILL_ROOTS` now lives in `skillPacks.ts` so the wizard and the verifier share it.
+
+## 8. Guardrails (hooks and lint rules)
+
+One row per hook or lint rule. Standard: `standards/hooks-and-lint-standard.md` in the AIOS. Add the row in the same commit as the guardrail.
+
+| Guardrail | Kind                   | Engine or tool | Event or scope | What it stops | Test |
+| --------- | ---------------------- | -------------- | -------------- | ------------- | ---- |
+| TODO      | hook, lint or git hook | TODO           | TODO           | TODO          | TODO |
+
+Mistakes this project watches for: TODO: one line each. A mistake that happens twice gets a guardrail.
