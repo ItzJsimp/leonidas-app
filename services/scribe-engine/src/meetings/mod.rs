@@ -2,6 +2,7 @@
 //! write notes, and keep it on disk. Nothing here runs until a meeting starts, so dictation
 //! idle RAM and cold start do not change.
 
+pub mod buffer;
 pub mod capture;
 pub mod clip;
 pub mod clock;

@@ -16,7 +16,8 @@ impl Meetings {
             Phase::Recording if live.clock.is_paused() => PillMode::Paused,
             Phase::Recording => PillMode::Recording,
             Phase::Finishing => PillMode::Finishing { left: live.pending },
-            Phase::Done => return None,
+            // The Armed pill comes with the pill views.
+            Phase::Armed | Phase::Done => return None,
         };
         Some(PillState {
             mode,
