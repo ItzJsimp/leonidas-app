@@ -16,13 +16,17 @@ impl Meetings {
             Phase::Recording if live.clock.is_paused() => PillMode::Paused,
             Phase::Recording => PillMode::Recording,
             Phase::Finishing => PillMode::Finishing { left: live.pending },
-            // The Armed pill comes with the pill views.
-            Phase::Armed | Phase::Done => return None,
+            Phase::Armed => PillMode::Armed {
+                window_min: (live.window_s / 60.0).round() as u32,
+                fill_pct: (live.fill * 100.0).round() as u8,
+            },
+            Phase::Done => return None,
         };
         Some(PillState {
             mode,
             elapsed_ms: live.clock.elapsed().as_millis() as u64,
             levels: live.levels,
+            hover: false,
         })
     }
 
@@ -32,6 +36,10 @@ impl Meetings {
             PillAction::Pause => self.handle("POST", "/v1/meetings/pause", Value::Null),
             PillAction::Resume => self.handle("POST", "/v1/meetings/resume", Value::Null),
             PillAction::Stop => self.handle("POST", "/v1/meetings/stop", Value::Null),
+            PillAction::StartFromBuffer => {
+                self.handle("POST", "/v1/meetings/buffer/save", Value::Null)
+            }
+            PillAction::BufferOff => self.handle("POST", "/v1/meetings/buffer/stop", Value::Null),
         };
     }
 }

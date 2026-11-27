@@ -23,6 +23,10 @@ pub enum PillAction {
     Pause,
     Resume,
     Stop,
+    /// Replay buffer: keep the window and carry on as a live meeting.
+    StartFromBuffer,
+    /// Replay buffer: delete it.
+    BufferOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +36,11 @@ pub enum PillMode {
     /// After Stop: the transcript is written. `left` chunks still wait for the provider.
     Finishing {
         left: usize,
+    },
+    /// The replay buffer records and nothing else. `fill_pct` is how full the window is.
+    Armed {
+        window_min: u32,
+        fill_pct: u8,
     },
 }
 
@@ -43,6 +52,8 @@ pub struct PillState {
     pub elapsed_ms: u64,
     /// Peak level per track since the last tick: mic, then call audio. 0.0 to 1.0.
     pub levels: [f32; 2],
+    /// The mouse is over the pill. Only the Armed pill changes: it shows its buttons.
+    pub hover: bool,
 }
 
 /// A button's box in pixmap pixels.
@@ -93,7 +104,7 @@ impl Meters {
 }
 
 /// Changes when the picture changes: the second, the mode, the blink and the bar heights.
-pub type Key = (PillMode, u64, bool, [[u8; BARS]; 2]);
+pub type Key = (PillMode, u64, bool, [[u8; BARS]; 2], bool);
 
 pub fn key(state: &PillState, meters: &Meters) -> Key {
     (
@@ -101,6 +112,7 @@ pub fn key(state: &PillState, meters: &Meters) -> Key {
         state.elapsed_ms / 1000,
         state.elapsed_ms / 800 % 2 == 1,
         meters.steps(),
+        state.hover,
     )
 }
 
@@ -148,8 +160,19 @@ pub fn render_pill(
                 small_px,
             ),
         ),
+        PillMode::Armed { window_min, fill_pct } => (
+            word(&format!("Buffer {window_min} min"), px),
+            word(&format!("{fill_pct}% full"), small_px),
+        ),
         _ => (None, None),
     };
+    let start_label = match state.mode {
+        PillMode::Armed { window_min, .. } if state.hover => {
+            word(&format!("Start from {window_min} min ago"), px)
+        }
+        _ => None,
+    };
+    let wide = start_label.as_ref().map_or(0.0, |m| m.width as f32 + 24.0 * s);
     let width = match state.mode {
         PillMode::Recording => {
             pad + dot + gap + time_w + gap + meters_w + 2.0 * (gap + btn) + pad_right
@@ -166,6 +189,15 @@ pub fn render_pill(
         PillMode::Finishing { .. } => {
             let w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| m.width as f32);
             pad + 14.0 * s + gap + w(&line1).max(w(&line2)) + 16.0 * s
+        }
+        PillMode::Armed { .. } => {
+            let w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| m.width as f32);
+            let text = pad + dot + gap + w(&line1).max(w(&line2));
+            if state.hover {
+                text + gap + wide + gap + btn + pad_right
+            } else {
+                text + 16.0 * s
+            }
         }
     }
     .round()
@@ -237,6 +269,38 @@ pub fn render_pill(
                 PillAction::Stop,
             );
         }
+        PillMode::Armed { fill_pct, .. } => {
+            fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, BLUE);
+            x += dot + gap;
+            if let (Some(a), Some(b)) = (&line1, &line2) {
+                let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
+                blit_mask(&mut pixmap, a, x.round() as i32, top, WHITE);
+                blit_mask(&mut pixmap, b, x.round() as i32, top + a.height as i32 + s as i32, MUTED);
+                x += a.width.max(b.width) as f32;
+            }
+            // The hairline: a dim track with the full part in blue.
+            let (lx, lw) = (pad, width - 2.0 * pad);
+            rect(&mut pixmap, lx, h - 2.0 * s, lw, 2.0 * s, (255, 255, 255, 40));
+            rect(&mut pixmap, lx, h - 2.0 * s, lw * f32::from(fill_pct) / 100.0, 2.0 * s, BLUE);
+            if let Some(m) = &start_label {
+                x += gap;
+                let mut pb = PathBuilder::new();
+                pb.push_rect(Rect::from_xywh(x + btn / 2.0, cy - btn / 2.0, (wide - btn).max(0.0), btn).unwrap_or(Rect::from_xywh(0.0, 0.0, 1.0, 1.0).unwrap()));
+                pb.push_circle(x + btn / 2.0, cy, btn / 2.0);
+                pb.push_circle(x + wide - btn / 2.0, cy, btn / 2.0);
+                fill(&mut pixmap, pb, RED);
+                blit_mask(&mut pixmap, m, (x + 12.0 * s).round() as i32, text_y(m), WHITE);
+                hits.push(Hit {
+                    x0: x.floor() as i32,
+                    y0: (cy - btn / 2.0).floor() as i32,
+                    x1: (x + wide).ceil() as i32,
+                    y1: (cy + btn / 2.0).ceil() as i32,
+                    action: PillAction::StartFromBuffer,
+                });
+                x += wide + gap;
+                button(&mut pixmap, &mut hits, x, cy, btn, s, Icon::Close, PillAction::BufferOff);
+            }
+        }
         PillMode::Finishing { .. } => {
             spinner(&mut pixmap, x + 7.0 * s, cy, s, phase);
             x += 14.0 * s + gap;
@@ -261,6 +325,7 @@ enum Icon {
     Pause,
     Play,
     Stop,
+    Close,
 }
 
 fn rect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, c: (u8, u8, u8, u8)) {
@@ -297,6 +362,14 @@ fn button(
             rect(pixmap, cx + 1.2 * s, cy - 4.5 * s, 2.8 * s, 9.0 * s, WHITE);
         }
         Icon::Stop => rect(pixmap, cx - 3.5 * s, cy - 3.5 * s, 7.0 * s, 7.0 * s, WHITE),
+        Icon::Close => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - 3.0 * s, cy - 3.0 * s);
+            pb.line_to(cx + 3.0 * s, cy + 3.0 * s);
+            pb.move_to(cx + 3.0 * s, cy - 3.0 * s);
+            pb.line_to(cx - 3.0 * s, cy + 3.0 * s);
+            stroke(pixmap, pb, WHITE, 1.6 * s);
+        }
         Icon::Play => {
             let mut pb = PathBuilder::new();
             pb.move_to(cx - 2.5 * s, cy - 4.5 * s);
@@ -440,6 +513,7 @@ mod tests {
             mode,
             elapsed_ms: 754_000,
             levels: [0.5, 0.2],
+            hover: false,
         }
     }
 
@@ -451,6 +525,19 @@ mod tests {
     }
 
     #[test]
+    fn the_armed_pill_shows_its_buttons_only_on_hover() {
+        let armed = PillMode::Armed { window_min: 30, fill_pct: 62 };
+        let (plain, _) = render_pill(&state(armed), &Meters::default(), 0.0, 1.0, &BoxText).unwrap();
+        let mut hovered = state(armed);
+        hovered.hover = true;
+        let (wide, hits) = render_pill(&hovered, &Meters::default(), 0.0, 1.0, &BoxText).unwrap();
+        assert!(wide.width() > plain.width());
+        let actions: Vec<_> = hits.iter().map(|b| b.action).collect();
+        assert_eq!(actions, vec![PillAction::StartFromBuffer, PillAction::BufferOff]);
+        assert_ne!(key(&state(armed), &Meters::default()), key(&hovered, &Meters::default()));
+    }
+
+    #[test]
     fn each_mode_draws_a_capsule_with_the_right_buttons() {
         for (mode, actions) in [
             (
@@ -459,6 +546,7 @@ mod tests {
             ),
             (PillMode::Paused, vec![PillAction::Resume, PillAction::Stop]),
             (PillMode::Finishing { left: 3 }, vec![]),
+            (PillMode::Armed { window_min: 30, fill_pct: 62 }, vec![]),
         ] {
             let (pixmap, hits) =
                 render_pill(&state(mode), &Meters::default(), 0.0, 1.0, &BoxText).unwrap();

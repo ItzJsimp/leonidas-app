@@ -69,6 +69,9 @@ pub struct Live {
     pub clock: Arc<ActiveClock>,
     pub segments: Vec<Value>,
     pub levels: [f32; 2],
+    /// Replay buffer only: share of the window that holds audio, and the window length.
+    pub fill: f32,
+    pub window_s: f32,
     /// Chunks sent and not answered yet.
     pub pending: usize,
     /// Chunks the provider could not transcribe, even after the retry at stop.
@@ -164,6 +167,8 @@ impl Session {
             clock: ActiveClock::new(),
             segments: Vec::new(),
             levels: [0.0; 2],
+            fill: 0.0,
+            window_s: window_s.unwrap_or(0.0),
             pending: 0,
             failed: 0,
             notices,
@@ -299,6 +304,7 @@ fn run(
                     if let Err(e) = r.push(chunk.kind, chunk.t0, &chunk.audio) {
                         note(&live, format!("Cannot save audio: {e}"));
                     }
+                    live.lock().unwrap().fill = r.fill();
                     if !flush {
                         break;
                     }

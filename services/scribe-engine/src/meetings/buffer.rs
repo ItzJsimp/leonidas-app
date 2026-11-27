@@ -69,6 +69,14 @@ impl Ring {
             .collect()
     }
 
+    /// How much of the window the held audio covers, 0.0 to 1.0.
+    pub fn fill(&self) -> f32 {
+        let (Some(first), Some(last)) = (self.entries.front(), self.entries.back()) else {
+            return 0.0;
+        };
+        ((last.end - first.t0) / self.window_s).clamp(0.0, 1.0)
+    }
+
     pub fn path(&self, kind: TrackKind, index: u32) -> PathBuf {
         self.dir.join(kind.dir()).join(format!("seg-{index:05}.flac"))
     }

@@ -407,6 +407,15 @@ fn run(
     }
 }
 
+/// The mouse is inside the window now on screen.
+fn cursor_over(hwnd: HWND) -> bool {
+    unsafe {
+        let (mut at, mut r) = (POINT { x: 0, y: 0 }, std::mem::zeroed());
+        GetCursorPos(&mut at);
+        GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom
+    }
+}
+
 fn frame(
     hwnd: HWND,
     f: &mut Frame,
@@ -450,7 +459,8 @@ fn frame(
     let meeting_view = view == View::Meeting;
     let rendered = if meeting_view {
         // Model says Meeting but the meeting is gone: the next message hides the pill.
-        let Some(state) = state else { return };
+        let Some(mut state) = state else { return };
+        state.hover = cursor_over(hwnd);
         f.meters.update(state.levels);
         let key = pill::key(&state, &f.meters);
         let spinning = matches!(state.mode, pill::PillMode::Finishing { .. });
@@ -630,11 +640,14 @@ mod tests {
                 ("5-meeting-recording", pill::PillMode::Recording),
                 ("6-meeting-paused", pill::PillMode::Paused),
                 ("7-meeting-writing", pill::PillMode::Finishing { left: 3 }),
+                ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
+                ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
             ] {
                 let state = PillState {
                     mode,
                     elapsed_ms: 754_000,
                     levels: [0.6, 0.3],
+                    hover: name.contains("hover"),
                 };
                 let (pixmap, _) = render_pill(&state, &meters, 0.15, scale, &GdiText).unwrap();
                 save(name, scale, &pixmap);
