@@ -40,6 +40,24 @@ describe("taskPresence", () => {
     });
   });
 
+  it("reads the run state of a chat as the app holds it", () => {
+    const appShell = (id: string, status: string) =>
+      [
+        id,
+        {
+          id,
+          title: `Chat ${id}`,
+          modelSelection: { instanceId: "claudeAgent", model: "claude-sonnet-5-5" },
+          runtime: { status },
+        },
+      ] as const;
+    const result = taskPresence(
+      { threadIds: ["a", "b"] } as never,
+      new Map([appShell("a", "running"), appShell("b", "idle")]) as never,
+    );
+    expect(result.map((chat) => [chat.threadId, chat.status])).toEqual([["a", "running"]]);
+  });
+
   it("drops a chat the moment its run stops", () => {
     const task = { threadIds: ["a"] } as never;
     expect(taskPresence(task, shells(shell("a", "running")))).toHaveLength(1);

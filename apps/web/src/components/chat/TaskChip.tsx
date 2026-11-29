@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { taskPresence } from "@t3tools/shared/taskPresence";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, ListTodoIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
@@ -40,7 +40,7 @@ function WorkingChats({
   );
 }
 
-/** The chat's task card beside its title: status, title and checklist, with a peek on click. */
+/** The chat's task card beside its title: task icon and status, with a peek on click. */
 export function TaskChip({
   environmentId,
   threadId,
@@ -60,17 +60,13 @@ export function TaskChip({
           <button
             type="button"
             aria-label={`Task card: ${task.title}`}
-            className="ml-1 inline-flex h-8 max-w-64 min-w-0 shrink-0 items-center gap-2 rounded-full border border-input bg-card px-2 text-xs text-foreground hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:shrink"
+            className="ml-1 inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-input bg-card px-2 text-xs text-foreground hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
+        <ListTodoIcon aria-hidden className="size-3.5 shrink-0" />
+        <span className="hidden sm:inline">Task</span>
         <StatusBadge status={task.status} />
-        <span className="hidden min-w-0 truncate md:inline">{task.title}</span>
-        {task.checklist ? (
-          <span className="hidden shrink-0 text-muted-foreground tabular-nums sm:inline">
-            {task.checklist.done}/{task.checklist.total}
-          </span>
-        ) : null}
         <ChevronDownIcon
           aria-hidden
           className="hidden size-3.5 shrink-0 text-muted-foreground sm:block"
