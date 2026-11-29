@@ -19,6 +19,7 @@ import {
   parseMeetingTemplates,
   parseLive,
   parseDetect,
+  parseBufferPrefs,
   parseDiscord,
   liveTail,
   audioSummary,
@@ -304,5 +305,16 @@ describe("clip helpers", () => {
     const blob = wavBlob("UklGRg==");
     expect(blob.type).toBe("audio/wav");
     expect(blob.size).toBe(4);
+  });
+});
+
+describe("parseBufferPrefs", () => {
+  it("reads the saved setting and falls back to ask, 30 min", () => {
+    expect(parseBufferPrefs({ mode: "always", windowMin: 45 })).toEqual({
+      mode: "always",
+      windowMin: 45,
+    });
+    expect(parseBufferPrefs({ mode: "off", windowMin: 0 })).toEqual({ mode: "off", windowMin: 30 });
+    expect(parseBufferPrefs(null)).toEqual({ mode: "ask", windowMin: 30 });
   });
 });
