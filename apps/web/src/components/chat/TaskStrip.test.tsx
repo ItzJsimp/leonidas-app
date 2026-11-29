@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { startSendBackDraft } from "./sendBackDraft";
-import { TaskReviewBlock } from "./TaskReviewBlock";
+import { TaskStrip } from "./TaskStrip";
 
 const card = (threadId: string, title: string, status: string) => ({
   id: title,
@@ -16,6 +16,9 @@ const card = (threadId: string, title: string, status: string) => ({
   claimedAgent: null,
   checklist: null,
   history: [],
+  priority: "high",
+  projectSlug: "reports",
+  kind: undefined as "agent_run" | undefined,
 });
 
 // Two machines, each with its own task board.
@@ -24,9 +27,17 @@ const boards: Record<string, ReturnType<typeof card>[]> = {
   "remote-env": [
     card("remote-thread", "Remote card", "review"),
     card("busy-thread", "Busy card", "in_progress"),
+    card("idle-thread", "Idle card", "in_progress"),
+    card("todo-thread", "Waiting card", "todo"),
+    { ...card("auto-thread", "Auto card", "in_progress"), kind: "agent_run" as const },
   ],
 };
 
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
+vi.mock("~/state/entities", () => ({
+  useQuietThreadShell: (ref: { threadId: string }) =>
+    ref.threadId === "busy-thread" ? { runtime: { status: "running" } } : null,
+}));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "primary-env" }));
 vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
   useActiveAiosWorkspace: () => ({ scope: {}, scopeReady: true }),
@@ -45,21 +56,44 @@ vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {
 
 const render = (environmentId: string, threadId: string) =>
   renderToStaticMarkup(
-    <TaskReviewBlock
+    <TaskStrip
       environmentId={EnvironmentId.make(environmentId)}
       threadId={ThreadId.make(threadId)}
     />,
   );
 
-describe("TaskReviewBlock", () => {
-  it("shows the card in review from the chat's own machine", () => {
+describe("TaskStrip", () => {
+  it("names the card and says the chat is working on it", () => {
+    const html = render("remote-env", "busy-thread");
+    expect(html).toContain("Task card");
+    expect(html).toContain("Busy card");
+    expect(html).toContain("High");
+    expect(html).toContain("Working now");
+    expect(html).toContain("Open card");
+    expect(html).not.toContain("Approve and close");
+  });
+
+  it("shows the status, not Working now, when the chat is idle", () => {
+    const html = render("remote-env", "idle-thread");
+    expect(html).toContain("In progress");
+    expect(html).not.toContain("Working now");
+  });
+
+  it("asks for a decision on the card from the chat's own machine", () => {
     const html = render("remote-env", "remote-thread");
     expect(html).toContain("Remote card");
+    expect(html).toContain("Send back");
     expect(html).toContain("Approve and close");
   });
 
-  it("stays hidden while the card is not in review", () => {
-    expect(render("remote-env", "busy-thread")).toBe("");
+  it("calls an automatic request card a task", () => {
+    const html = render("remote-env", "auto-thread");
+    expect(html).toContain("Auto card");
+    expect(html).not.toContain("Task card");
+  });
+
+  it("stays hidden before work starts", () => {
+    expect(render("remote-env", "todo-thread")).toBe("");
   });
 });
 

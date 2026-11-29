@@ -9,10 +9,12 @@ export interface TaskPresenceChat {
   readonly status: "running" | "waiting";
 }
 
-type PresenceShell = Pick<
-  OrchestrationV2ThreadShell,
-  "id" | "title" | "modelSelection" | "activityRunStatus"
->;
+/** The server shell carries `activityRunStatus`; the app's shell carries it as `runtime.status`. */
+type PresenceShell = Pick<OrchestrationV2ThreadShell, "id" | "title" | "modelSelection"> &
+  (
+    | Pick<OrchestrationV2ThreadShell, "activityRunStatus">
+    | { readonly runtime: { readonly status: string } | null }
+  );
 
 /** Every thread a card links: the list, plus the older single-claim field. */
 export const linkedThreadIds = (task: Pick<TaskBoardTask, "threadIds" | "claimedAgent">) => [
@@ -32,8 +34,9 @@ export function taskPresence(
 ): ReadonlyArray<TaskPresenceChat> {
   return linkedThreadIds(task).flatMap((threadId) => {
     const shell = shells.get(threadId);
-    const status = shell?.activityRunStatus;
-    if (shell === undefined || (status !== "running" && status !== "waiting")) return [];
+    if (shell === undefined) return [];
+    const status = "runtime" in shell ? shell.runtime?.status : shell.activityRunStatus;
+    if (status !== "running" && status !== "waiting") return [];
     return [
       {
         threadId,
