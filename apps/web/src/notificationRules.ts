@@ -34,13 +34,13 @@ const RETIRED_TYPES = new Set<string>(["agent.needs_input"]);
 export const isRetiredNotificationType = (type: string): boolean => RETIRED_TYPES.has(type);
 
 /**
- * Questions and failures pop up. Info stays in Notifications, except a long chat that finished.
+ * Questions and failures pop up. Info stays in Notifications, except finished chats and cards.
  * Task work logs and delegated sub-agent completions stay quiet in Inbox.
  */
 export function defaultRule(event: RuleEvent): NotificationRule {
   if (RETIRED_TYPES.has(event.type)) return "off";
   if (event.type === "task.worked") return "inbox";
-  if (event.level !== "info") return "toast";
+  if (event.level !== "info" || event.type === "task.done") return "toast";
   return event.actor.kind === "app" && event.type === "agent.finished" ? "toast" : "inbox";
 }
 
@@ -78,6 +78,8 @@ const TYPE_CATALOG: Readonly<Record<string, TypeEntry>> = {
   "watcher.frontier-digest": ["Frontier digest", "Weekly check for new skill ideas."],
   "watcher.upstream-digest": ["Upstream digest", "Weekly list of new upstream commits."],
   "task.worked": ["Task work log", "Agent work summary logged on a task card."],
+  "task.review": ["Task ready for review", "An agent moved a task card to review."],
+  "task.done": ["Task done by an agent", "An agent marked a task card as done."],
   "aios.changed": ["Workspace file changed", "Updates to workspace memory or settings."],
   "tasks.needs_you": ["Task needs attention", "A task card is waiting on your review."],
   "update.needs_you": ["App update available", "A Leonidas update needs your attention."],
@@ -105,6 +107,8 @@ const SEEDED_TYPES: ReadonlyArray<RuleEvent> = (
     ["agent.failed", "failed", "app", "Leonidas"],
     ["agent.finished", "info", "app", "Leonidas"],
     ["agent.child_finished", "info", "app", "Leonidas"],
+    ["task.review", "needs_you", "agent", "Leonidas"],
+    ["task.done", "info", "agent", "Leonidas"],
     ["watcher.repo-health", "needs_you", "script", "Repo health"],
     ["watcher.release-health", "needs_you", "script", "Release health"],
     ["watcher.canon-drift", "needs_you", "script", "Skill and canon drift"],
@@ -149,7 +153,7 @@ export function typeDescription(type: string, source?: string): string {
 
 function groupFor(type: string, actorName: string): string {
   if (type.startsWith("watcher.")) return WATCHERS;
-  if (type.startsWith("agent.")) return CHATS;
+  if (type.startsWith("agent.") || type === "task.review" || type === "task.done") return CHATS;
   return actorName;
 }
 

@@ -142,11 +142,17 @@ export function TasksPage() {
   const [prefs, setPrefs] = useState<TasksPrefs>(readSavedPrefs);
   const { width: railWidth, handle: railHandle } = useRailWidth();
   const [query, setQuery] = useState("");
-  // A Command Center link (`/tasks?task=<id>`) opens that task.
+  // A link (`/tasks?task=<id>`) from a chat, notice or the Command Center opens that task.
   const linkedTask = (useSearch({ strict: false }) as { readonly task?: unknown }).task;
   const [selectedId, setSelectedId] = useState<string | null>(
     typeof linkedTask === "string" ? linkedTask : null,
   );
+  // A notice also opens its card when the page is already showing.
+  const [seenLink, setSeenLink] = useState(linkedTask);
+  if (linkedTask !== seenLink) {
+    setSeenLink(linkedTask);
+    if (typeof linkedTask === "string") setSelectedId(linkedTask);
+  }
   const [createOpen, setCreateOpen] = useState(false);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
 

@@ -45,6 +45,16 @@ describe("notification rules", () => {
     expect(popsUp(event({ type: "agent.failed", level: "failed" }), rules())).toBe(true);
   });
 
+  it("an agent's task move to review or done pops up by default", () => {
+    const agent = { kind: "agent", name: "claudeAgent" } as const;
+    expect(popsUp(event({ type: "task.review", actor: agent }), rules())).toBe(true);
+    expect(popsUp(event({ type: "task.done", level: "info", actor: agent }), rules())).toBe(true);
+    expect(popsUp(event({ type: "task.worked", level: "info", actor: agent }), rules())).toBe(
+      false,
+    );
+    expect(typeLabel("task.review")).toBe("Task ready for review");
+  });
+
   it("retires agent.needs_input permanently even when a saved rule exists", () => {
     const retired = event({ type: "agent.needs_input", level: "needs_you" });
     useEventFeedStore.getState().setTypeRule("agent.needs_input", "toast");

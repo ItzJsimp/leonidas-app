@@ -225,6 +225,8 @@ function usePresentFeedEvent(
       }
       return;
     }
+    // The task celebration toast already shows a finished card while the window is open.
+    if (event.type === "task.done") return;
     if (!settings.inAppNotificationsEnabled) return;
     const target = feedEventOpenTarget(event);
     // One toast per type: a repeat replaces the open one and counts the others.
