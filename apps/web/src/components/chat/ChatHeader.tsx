@@ -258,13 +258,16 @@ export const ChatHeader = memo(function ChatHeader({
       // The equal side columns center the title on the chat axis; a long title moves aside.
       className={cn(
         "grid min-w-0 flex-1 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(var(--chat-header-end-guard),1fr)] items-center gap-1",
+        // A phone spans the whole screen width, so a short title sits on the screen centre, not the
+        // centre of the space beside the menu button. The menu button keeps its own column.
+        "max-sm:-ms-(--workspace-titlebar-content-left) max-sm:w-[calc(100%+var(--workspace-titlebar-content-left)+var(--workspace-gutter-end))] max-sm:flex-none max-sm:grid-cols-[minmax(var(--workspace-titlebar-content-left),1fr)_minmax(0,auto)_minmax(var(--chat-header-end-guard),1fr)]",
         // The fixed layout cluster: five buttons, or seven with the bell and split toggle.
-        // Phones drop the pane-layout, terminal and memory buttons: details, side panel and bell remain.
+        // Phones drop the pane-layout, terminal and memory buttons: details, side panel and New chat remain.
         rightPanelOpen
           ? "[--chat-header-cluster:2.5rem]"
           : hostsShellCorner
-            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:7.5rem]"
-            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:5.5rem]",
+            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:8rem]"
+            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:8rem]",
       )}
       style={
         {
