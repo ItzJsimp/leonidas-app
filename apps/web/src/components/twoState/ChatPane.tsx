@@ -29,7 +29,9 @@ import type { ThreadRouteTarget } from "~/threadRoutes";
 
 import { ShownChatContext } from "./shownChatContext";
 import { Tip } from "./Tip";
+import { DRAWER_BELOW_WIDTH } from "./shellLayout";
 import { useTwoStateStore } from "./twoStateStore";
+import { useViewportWidth } from "./useViewportWidth";
 
 const GuidanceCoach = lazy(() =>
   import("~/components/onboarding/GuidanceCoach").then((module) => ({
@@ -89,6 +91,8 @@ export function ChatPane({
       : null);
 
   const isShortTouchScreen = useIsShortTouchScreen();
+  // On a phone the menu drawer already lists recent chats, so the header has one menu, not two.
+  const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
   const beside = wide && !isShortTouchScreen;
   const open = beside ? chatListOpen : floatingOpen;
   const toggle = () => (beside ? setChatListOpen(!chatListOpen) : setFloatingOpen(!floatingOpen));
@@ -146,12 +150,12 @@ export function ChatPane({
       <div className="flex min-h-0 min-w-0 flex-1 [&>main]:h-full">
         {target ? (
           <ShownChatContext value={target.kind === "server" ? target.threadRef : null}>
-            <ChatHeaderLeadingContext value={listToggle}>
+            <ChatHeaderLeadingContext value={phone ? null : listToggle}>
               <ThreadRouteView target={target} />
             </ChatHeaderLeadingContext>
           </ShownChatContext>
         ) : (
-          <EmptyChat listToggle={listToggle} reserveTop={reserveTop} />
+          <EmptyChat listToggle={phone ? null : listToggle} reserveTop={reserveTop} />
         )}
       </div>
     </div>

@@ -12,6 +12,7 @@ import {
   ImageIcon,
   LandmarkIcon,
   LayoutDashboardIcon,
+  LayoutGridIcon,
   LibraryIcon,
   ListChecksIcon,
   MegaphoneIcon,
@@ -59,6 +60,7 @@ import { resolveThreadRouteTarget } from "~/threadRoutes";
 import {
   activeRailId,
   badgeAnnouncement,
+  drawerShortList,
   RAIL_GROUP_LABELS,
   railLinkLabel,
   type RailItem,
@@ -117,7 +119,17 @@ type RailVariant = "wide" | "stacked" | "icon";
  * `drawer` is the narrow-window sheet: names beside icons with group names.
  * Chat opens the last chat, else the chat start page.
  */
-export function AppRail({ drawer = false }: { readonly drawer?: boolean }) {
+export function AppRail({
+  drawer = false,
+  drawerTop,
+  drawerBottom,
+}: {
+  readonly drawer?: boolean;
+  /** Phone drawer only: shown above the tabs. */
+  readonly drawerTop?: ReactNode;
+  /** Phone drawer only: shown under the tabs. */
+  readonly drawerBottom?: ReactNode;
+}) {
   const variant: RailVariant = drawer ? "wide" : "stacked";
   const wide = drawer;
   const lastThread = useTwoStateStore((state) => state.lastThread);
@@ -137,6 +149,11 @@ export function AppRail({ drawer = false }: { readonly drawer?: boolean }) {
   });
   const { main, bottom, pinned, pinnable, togglePin } = useRailItems();
   const current = activeRailId(pathname, onChat);
+  // The drawer starts with a short list so recent chats stay in view. "All tabs" shows the rest.
+  const [showAllTabs, setShowAllTabs] = useState(false);
+  const shortList = drawerShortList(main, pinned, current);
+  const listed = wide && !showAllTabs ? shortList : main;
+  const hiddenTabs = main.length - shortList.length;
   // Right-click pins a tab to the chat panel. The drawer has no chat panel, so it has no pin menu.
   const pinFor = (item: RailItem): RailPin | null =>
     wide || !pinnable.some((entry) => entry.id === item.id)
@@ -204,11 +221,12 @@ export function AppRail({ drawer = false }: { readonly drawer?: boolean }) {
             !wide && "items-center",
           )}
         >
-          {main.map((item, index) => {
-            const first = index === 0 || main[index - 1]!.group !== item.group;
+          {wide ? drawerTop : null}
+          {listed.map((item, index) => {
+            const first = index === 0 || listed[index - 1]!.group !== item.group;
             return (
               <Fragment key={item.id}>
-                {first && wide ? (
+                {first && wide && showAllTabs ? (
                   <p
                     aria-hidden
                     className={cn(
@@ -226,6 +244,18 @@ export function AppRail({ drawer = false }: { readonly drawer?: boolean }) {
               </Fragment>
             );
           })}
+          {wide && hiddenTabs > 0 ? (
+            <button
+              type="button"
+              aria-expanded={showAllTabs}
+              onClick={() => setShowAllTabs(!showAllTabs)}
+              className="flex h-11 w-full items-center gap-3 rounded-lg border border-transparent px-2.5 text-left text-sm text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <LayoutGridIcon aria-hidden className="size-5 shrink-0" />
+              {showAllTabs ? "Fewer tabs" : "All tabs"}
+            </button>
+          ) : null}
+          {wide ? drawerBottom : null}
         </div>
       </ScrollArea>
       <div className={cn("flex flex-col gap-0.5", !wide && "items-center")}>

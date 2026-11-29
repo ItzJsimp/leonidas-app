@@ -52,7 +52,8 @@ vi.mock("./useLiveArea", async () => {
   const { IDLE } = await vi.importActual<typeof import("./useLiveArea")>("./useLiveArea");
   return { IDLE, useLiveArea: () => IDLE };
 });
-vi.mock("./useViewportWidth", () => ({ useViewportWidth: () => 1440 }));
+const viewport = vi.hoisted(() => ({ width: 1440 }));
+vi.mock("./useViewportWidth", () => ({ useViewportWidth: () => viewport.width }));
 // jsdom has no matchMedia. The pane asks it whether this is a short touch screen.
 vi.stubGlobal("matchMedia", () => ({
   matches: false,
@@ -85,6 +86,19 @@ describe("chat pane", () => {
     const pane = host(renderToStaticMarkup(<ChatPane urlTarget={null} />));
     expect(pane.textContent).toContain("No chat is open");
     expect(pane.querySelector("[aria-label='Show the chat list']")).not.toBeNull();
+  });
+
+  it("drops the chat list toggle on a phone, where the menu drawer lists recent chats", () => {
+    viewport.width = 390;
+    try {
+      const chat = host(renderToStaticMarkup(<ChatPane urlTarget={target} />));
+      expect(chat.querySelector("[aria-label='Show the chat list']")).toBeNull();
+      const empty = host(renderToStaticMarkup(<ChatPane urlTarget={null} />));
+      expect(empty.textContent).toContain("No chat is open");
+      expect(empty.querySelector("[aria-label='Show the chat list']")).toBeNull();
+    } finally {
+      viewport.width = 1440;
+    }
   });
 
   it("shows no usage meter or account icons in the chat header", () => {

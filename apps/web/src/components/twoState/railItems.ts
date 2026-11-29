@@ -232,3 +232,18 @@ export function railLinkLabel(label: string, badge: number): string {
   if (badge <= 0) return label;
   return `${label}, ${badge} ${badge === 1 ? "needs" : "need"} you`;
 }
+
+/**
+ * The tabs the phone drawer shows first: Home, the chat panel pins, and the page you are on. The
+ * rest sit behind "All tabs", so recent chats stay in view.
+ */
+export function drawerShortList(
+  main: readonly RailItem[],
+  pinned: readonly RailItem[],
+  currentId: string | null,
+): readonly RailItem[] {
+  const pinnedIds = new Set(pinned.map((item) => item.id));
+  return main.filter(
+    (item) => item.group === "home" || pinnedIds.has(item.id) || item.id === currentId,
+  );
+}
