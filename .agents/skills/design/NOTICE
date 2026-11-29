@@ -1,0 +1,71 @@
+Leonidas Design Skill
+Copyright 2026 Leonidas contributors
+
+This skill bundles original Leonidas guidance (MIT) with third-party design skills
+and reference guides under Apache-2.0 and MIT licenses. The combined package is
+distributed under Apache-2.0; each third-party subfolder retains its original
+LICENSE and NOTICE files.
+
+Verified upstream sources (audited 2026-11-28 against primary repositories):
+
+1. impeccable (references/impeccable/)
+   Source: https://github.com/pbakaus/impeccable
+   Commit: e0881d2de397d5e9761d7b35ff5017d8f5ebf69b
+   License: Apache-2.0 (see references/impeccable/LICENSE and references/impeccable/NOTICE)
+   Third-party notices inside impeccable:
+   - Platform Design Skills (reference/ios.md, reference/android.md):
+     https://github.com/ehmo/platform-design-skills (MIT, author: ehmo)
+   - modern-screenshot (scripts/modern-screenshot.umd.js):
+     https://github.com/qq15725/modern-screenshot (MIT)
+   Modifications: launcher paths made relative to the design skill directory (2026-11-20).
+
+2. ui-taste (references/ui-taste/)
+   Source: https://uizze.sh/.well-known/agent-skills/index.json (ui-taste)
+   License map: https://github.com/uizze/uizze/blob/fc401e9e654cbafe427b0c98142fc8bccd0c4e7e/LICENSING.md
+   Version: 0.2.0 / uizze-design-v13 (adapted from pbakaus/impeccable commit 9d715cc4f5564a990ca8345abfdd5df6dc9b41c8 and ehmo/platform-design-skills)
+   License: Apache-2.0 (see references/ui-taste/LICENSE, references/ui-taste/NOTICE, references/ui-taste/MODIFICATIONS.md)
+
+3. apple-design (references/apple-design/)
+   Source: https://github.com/emilkowalski/skills (skills/apple-design)
+   Commit: c8a79627b59d72d764d6ab6f2c87c09a48169833
+   License: MIT (see references/apple-design/LICENSE)
+
+4. break-ui (references/break-ui/)
+   Source: https://github.com/emilkowalski/skills (skills/break-ui)
+   Commit: 2d228630ba1446365f614a108cb8252f1feda202
+   License: MIT (see references/break-ui/LICENSE)
+
+5. better-ui (references/better-ui/)
+   Source: https://github.com/jakubkrehel/skills (skills/better-ui)
+   Commit: 157da62016338e8693dcff93d47154a9e36f2157
+   License: MIT (see references/better-ui/LICENSE)
+
+6. ux-heuristics (references/ux-heuristics/)
+   Source: https://github.com/wondelai/skills (ux-heuristics)
+   Commit: c172996495bed0fcd26896a9416b2093fd7073f0
+   License: MIT (see references/ux-heuristics/LICENSE)
+
+7. design-everyday-things (references/design-everyday-things/)
+   Source: https://github.com/wondelai/skills (design-everyday-things)
+   Commit: c172996495bed0fcd26896a9416b2093fd7073f0
+   License: MIT (see references/design-everyday-things/LICENSE)
+
+8. microinteractions (references/microinteractions/)
+   Source: https://github.com/wondelai/skills (microinteractions)
+   Commit: d8d5d75f83da9f16d8aad5bab5f5b341a4770a30
+   License: MIT (see references/microinteractions/LICENSE)
+
+9. design-taste-frontend-v2-experimental (references/design-taste-frontend-v2-experimental/)
+   Source: https://github.com/Leonxlnx/taste-skill (skills/taste-skill-v2-experimental)
+   Commit: f624f37a8c650b9cc550253104925efe4c8de246
+   License: MIT (see references/design-taste-frontend-v2-experimental/LICENSE)
+
+10. web-guidelines (references/web-guidelines/)
+    Rules source: https://github.com/vercel-labs/web-interface-guidelines
+    Commit: 434b7f91364665f2f733b310ec54809bf8f37937
+    License: MIT (see references/web-guidelines/LICENSE)
+    Note: GUIDE.md is Leonidas original text (MIT) because vercel-labs/agent-skills has no license file.
+
+11. design-build (references/design-build/)
+    Source: Leonidas original
+    License: MIT
