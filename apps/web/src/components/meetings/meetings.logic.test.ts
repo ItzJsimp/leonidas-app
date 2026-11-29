@@ -318,3 +318,10 @@ describe("parseBufferPrefs", () => {
     expect(parseBufferPrefs(null)).toEqual({ mode: "ask", windowMin: 30 });
   });
 });
+
+describe("parseLive for an armed replay buffer", () => {
+  it("reads the phase, the window and how full it is", () => {
+    const live = parseLive({ phase: "armed", recording: false, windowS: 1800, fill: 0.62 });
+    expect(live).toMatchObject({ phase: "armed", recording: false, windowMin: 30, fillPct: 62 });
+  });
+});

@@ -101,6 +101,8 @@ impl Live {
             "phase": self.phase.as_str(),
             "elapsedMs": self.clock.elapsed().as_millis() as u64,
             "paused": self.clock.is_paused(),
+            "fill": self.fill,
+            "windowS": self.window_s,
             "levels": { "me": self.levels[0], "them": self.levels[1] },
             "segments": self.segments,
             "pending": self.pending,

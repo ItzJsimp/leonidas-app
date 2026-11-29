@@ -319,7 +319,10 @@ export function agentMention(detail: MeetingDetail): string {
 
 export interface MeetingLive {
   readonly recording: boolean;
-  readonly phase: "recording" | "finishing" | "done" | null;
+  readonly phase: "armed" | "recording" | "finishing" | "done" | null;
+  /** Replay buffer only: minutes it keeps, and how full it is (0 to 100). */
+  readonly windowMin: number;
+  readonly fillPct: number;
   readonly elapsedMs: number;
   /** The engine is not keeping audio. The timer waits. */
   readonly paused: boolean;
@@ -337,12 +340,17 @@ export function parseLive(raw: unknown): MeetingLive {
   const row = record(raw);
   const levels = record(row.levels);
   const phase =
-    row.phase === "recording" || row.phase === "finishing" || row.phase === "done"
+    row.phase === "armed" ||
+    row.phase === "recording" ||
+    row.phase === "finishing" ||
+    row.phase === "done"
       ? row.phase
       : null;
   return {
     recording: row.recording === true,
     phase,
+    windowMin: typeof row.windowS === "number" ? Math.round(row.windowS / 60) : 0,
+    fillPct: Math.round(clamp01(row.fill) * 100),
     elapsedMs: typeof row.elapsedMs === "number" ? row.elapsedMs : 0,
     paused: row.paused === true,
     levels: { me: clamp01(levels.me), them: clamp01(levels.them) },
