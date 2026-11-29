@@ -1226,6 +1226,43 @@ describe("orchestration V2 contracts", () => {
     expect(ContextTransferId.make("context-transfer-1")).toBe("context-transfer-1");
   });
 
+  it("decodes stored provider-thread JSON whose command task has a startedAt string", () => {
+    const stored = {
+      id: "provider-thread-1",
+      driver: "claude",
+      providerInstanceId: "claudeAgent",
+      providerSessionId: "provider-session-1",
+      appThreadId: "thread-1",
+      ownerNodeId: null,
+      nativeThreadRef: { driver: "claude", nativeId: "native-session-1", strength: "strong" },
+      nativeConversationHeadRef: null,
+      status: "idle",
+      firstRunOrdinal: 1,
+      lastRunOrdinal: 1,
+      handoffIds: [],
+      forkedFrom: null,
+      pendingBackgroundTasks: [
+        {
+          taskId: "task-1",
+          description: "Download the project",
+          kind: "command",
+          startedAt: "2026-11-29T07:26:47.823Z",
+        },
+      ],
+      createdAt: "2026-11-29T07:00:00.000Z",
+      updatedAt: "2026-11-29T07:26:47.823Z",
+    };
+
+    const providerThread = decodeOrchestrationV2ProviderThreadJson(stored);
+    const task = providerThread.pendingBackgroundTasks?.[0];
+
+    expect(task?.kind).toBe("command");
+    expect(task?.kind === "command" ? task.startedAt : undefined).toBeDefined();
+    expect(encodeOrchestrationV2ProviderThreadJson(providerThread)).toMatchObject({
+      pendingBackgroundTasks: [{ startedAt: "2026-11-29T07:26:47.823Z" }],
+    });
+  });
+
   it("decodes historical provider-thread JSON without pendingBackgroundTasks as empty roster", () => {
     const providerThread = decodeOrchestrationV2ProviderThreadJson({
       id: "provider-thread-1",
