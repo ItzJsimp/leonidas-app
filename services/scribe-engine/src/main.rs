@@ -230,6 +230,18 @@ fn run() -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
 
+    // Raises the replay buffer prompt, or arms the buffer, when a call app holds the mic.
+    {
+        let meetings = meetings.clone();
+        std::thread::Builder::new()
+            .name("buffer-watch".into())
+            .spawn(move || loop {
+                meetings.buffer_tick();
+                std::thread::sleep(std::time::Duration::from_secs(5));
+            })
+            .map_err(|e| e.to_string())?;
+    }
+
     #[cfg(windows)]
     // Dictation works without the pill: a HUD failure is logged, not fatal.
     let _hud = if cfg.hud.enabled {

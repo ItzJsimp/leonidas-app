@@ -641,6 +641,7 @@ mod tests {
                 ("6-meeting-paused", pill::PillMode::Paused),
                 ("7-meeting-writing", pill::PillMode::Finishing { left: 3 }),
                 ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
+                ("10-buffer-ask", pill::PillMode::Ask { app: "Zoom" }),
                 ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
             ] {
                 let state = PillState {

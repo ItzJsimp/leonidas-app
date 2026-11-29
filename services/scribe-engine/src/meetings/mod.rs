@@ -4,6 +4,7 @@
 
 pub mod buffer;
 mod buffer_api;
+pub mod buffer_watch;
 pub mod capture;
 pub mod clip;
 pub mod clock;
@@ -46,6 +47,8 @@ pub struct Meetings {
     notify: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
     /// Stops the Discord speaking-event reader of the live meeting.
     discord_stop: Mutex<Option<Arc<AtomicBool>>>,
+    /// The replay buffer prompt (`buffer_watch`).
+    watch: Mutex<buffer_watch::Watch>,
 }
 
 /// `PUT /v1/meetings/discord` body.
@@ -136,6 +139,7 @@ impl Meetings {
             discord_stop: Mutex::new(None),
             recording_flag: Arc::default(),
             notify: Mutex::new(None),
+            watch: Mutex::default(),
         }
     }
 
@@ -270,6 +274,8 @@ impl Meetings {
                     Err(_) => fail(400, "bad_request", "The arm request is not valid."),
                 }
             }
+            ("GET", ["buffer", "settings"]) => (200, json!(self.buffer_prefs())),
+            ("PUT", ["buffer", "settings"]) => self.set_buffer_prefs(normalize(body)),
             ("POST", ["buffer", "save"]) => self.save_buffer(),
             ("POST", ["buffer", "stop"]) => self.stop_buffer(),
             ("POST", ["stop"]) => self.stop(),
