@@ -71,6 +71,11 @@ const HOTKEY_ROWS = [
     label: "Rewrite selected text",
     hint: "Opens the preset picker for the text you selected.",
   },
+  {
+    key: "saveBuffer",
+    label: "Start from replay buffer",
+    hint: "Keeps the replay buffer and carries on as a meeting.",
+  },
 ] as const;
 
 export function ScribeSettingsTab({ environmentId, live }: ScribeTabProps) {

@@ -14,6 +14,7 @@ import {
   removeBinding,
   restartMessage,
   rewriteBindings,
+  saveBufferBindings,
   settingsErrorMessage,
   toDraft,
   validateBinding,
@@ -261,5 +262,13 @@ describe("messages", () => {
       "Scribe engine is not running. Start it from the tray, or install it.",
     );
     expect(settingsErrorMessage(null)).toBe("Scribe could not do that. Try again.");
+  });
+});
+
+describe("replay buffer shortcut", () => {
+  it("uses the engine default when the settings have no saveBuffer list", () => {
+    expect(toDraft(settings).hotkeys.saveBuffer).toEqual(["Ctrl + Alt + B"]);
+    const hotkeys = { ...settings.sections.hotkeys, saveBuffer: [] };
+    expect(saveBufferBindings(hotkeys as never)).toEqual([]);
   });
 });

@@ -178,6 +178,10 @@ impl Meetings {
 
     /// Start from the pill. The save runs on its own thread so the pill can show "Starting".
     pub(super) fn start_from_buffer(self: &Arc<Self>) {
+        // The hotkey can fire any time: only an armed buffer can start.
+        if self.phase() != Some(Phase::Armed) {
+            return;
+        }
         {
             let mut watch = self.watch.lock().unwrap();
             if watch.saving {
