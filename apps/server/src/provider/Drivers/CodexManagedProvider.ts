@@ -9,6 +9,7 @@ import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneratio
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
+import { syncProviderCoreSkills } from "../CoreSkillLinks.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { createCodexAdapterV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import {
@@ -241,6 +242,13 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
         }),
     ),
   );
+  if (enabled) {
+    // The first install copies about 160 files, so it must not delay the start of Codex.
+    yield* syncProviderCoreSkills({
+      provider: "Codex",
+      targetDir: path.join(runtime.homeLayout.sharedHomePath, "skills"),
+    }).pipe(Effect.forkScoped);
+  }
   const nativeGeneration = yield* makeCodexTextGeneration(
     config,
     undefined,
