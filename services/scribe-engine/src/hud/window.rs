@@ -640,15 +640,23 @@ mod tests {
                 ("5-meeting-recording", pill::PillMode::Recording),
                 ("6-meeting-paused", pill::PillMode::Paused),
                 ("7-meeting-writing", pill::PillMode::Finishing { left: 3 }),
-                ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
+                ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
                 ("10-buffer-ask", pill::PillMode::Ask { app: "Zoom" }),
-                ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62 }),
+                ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
+                ("11-buffer-mic-only", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: true }),
+                ("12-buffer-saving", pill::PillMode::Saving { window_min: 30 }),
+                ("13-buffer-call-ended", pill::PillMode::CallEnded { left_s: 102 }),
+                ("14-error", pill::PillMode::Error { error: pill::PillError::MicMissing, retry: true }),
+                ("15-started-toast", pill::PillMode::Recording),
             ] {
                 let state = PillState {
                     mode,
                     elapsed_ms: 754_000,
                     levels: [0.6, 0.3],
                     hover: name.contains("hover"),
+                    toast: name
+                        .contains("toast")
+                        .then_some(pill::Toast::Started { age_min: 30, left_pct: 70 }),
                 };
                 let (pixmap, _) = render_pill(&state, &meters, 0.15, scale, &GdiText).unwrap();
                 save(name, scale, &pixmap);

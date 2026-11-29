@@ -354,6 +354,8 @@ fn run() -> Result<(), String> {
         started.elapsed().as_millis()
     );
     let _ = watcher.join();
+    // An armed replay buffer was never saved: delete it.
+    meetings.shutdown();
     server.shutdown();
     Ok(())
 }

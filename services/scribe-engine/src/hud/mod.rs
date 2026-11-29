@@ -5,6 +5,7 @@
 #[cfg(windows)]
 pub mod picker;
 pub mod pill;
+mod pill_views;
 pub mod render;
 #[cfg(windows)]
 pub mod window;

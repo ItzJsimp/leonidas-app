@@ -62,6 +62,17 @@ impl Phase {
     }
 }
 
+/// A problem the pill shows. Cleared by the user, or by the next success for `Provider`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fault {
+    /// The mic stream stopped.
+    MicLost,
+    /// An audio file could not be written.
+    Disk,
+    /// The speech provider failed.
+    Provider,
+}
+
 /// What the live view shows. Shared between the threads and the HTTP route.
 pub struct Live {
     pub id: String,
@@ -72,6 +83,9 @@ pub struct Live {
     /// Replay buffer only: share of the window that holds audio, and the window length.
     pub fill: f32,
     pub window_s: f32,
+    /// Call audio is not recorded: the meeting or buffer holds the mic only.
+    pub mic_only: bool,
+    pub fault: Option<Fault>,
     /// Chunks sent and not answered yet.
     pub pending: usize,
     /// Chunks the provider could not transcribe, even after the retry at stop.
@@ -154,10 +168,12 @@ impl Session {
     ) -> Result<Self, String> {
         let me = opener(TrackKind::Me, sources)?;
         let mut notices = Vec::new();
+        let mut them_missing = false;
         let them = match opener(TrackKind::Them, sources) {
             Ok(track) => Some(track),
             Err(e) => {
                 notices.push(format!("Call audio is not recorded: {e}"));
+                them_missing = true;
                 None
             }
         };
@@ -169,6 +185,8 @@ impl Session {
             levels: [0.0; 2],
             fill: 0.0,
             window_s: window_s.unwrap_or(0.0),
+            mic_only: them_missing,
+            fault: None,
             pending: 0,
             failed: 0,
             notices,
@@ -189,6 +207,10 @@ impl Session {
             flags,
             capture: Some(capture),
         })
+    }
+
+    pub fn clear_fault(&self) {
+        self.live.lock().unwrap().fault = None;
     }
 
     /// Armed only: keep the buffer as the start of a live meeting.
@@ -303,6 +325,7 @@ fn run(
                 if let Some(r) = ring.as_mut() {
                     if let Err(e) = r.push(chunk.kind, chunk.t0, &chunk.audio) {
                         note(&live, format!("Cannot save audio: {e}"));
+                        live.lock().unwrap().fault = Some(Fault::Disk);
                     }
                     live.lock().unwrap().fill = r.fill();
                     if !flush {
@@ -315,6 +338,7 @@ fn run(
                 next_index[slot] += 1;
                 if let Err(e) = write_chunk(&dir, chunk.kind, index, &chunk.audio) {
                     note(&live, format!("Cannot save audio: {e}"));
+                    live.lock().unwrap().fault = Some(Fault::Disk);
                 }
                 if chunk.kind == TrackKind::Them && !chunk.silent {
                     voice.extend(super::speakers::voice_windows(&chunk.audio.pcm, t0));
@@ -394,6 +418,9 @@ fn send_saved(
 fn cut(track: &mut Track, force: bool, live: &Mutex<Live>) -> Option<Chunk> {
     if let Some(error) = track.error() {
         note(live, error);
+        if track.kind == TrackKind::Me {
+            live.lock().unwrap().fault = Some(Fault::MicLost);
+        }
     }
     match track.cut(force) {
         Ok(chunk) => chunk,
@@ -446,9 +473,13 @@ fn transcribe_one(dir: &Path, job: &Job, live: &Mutex<Live>, segmenter: &dyn Seg
             if !live_guard.notices.contains(&message) {
                 live_guard.notices.push(message);
             }
+            live_guard.fault = Some(Fault::Provider);
             return false;
         }
     };
+    if live_guard.fault == Some(Fault::Provider) {
+        live_guard.fault = None;
+    }
     let speaker = if job.kind == TrackKind::Me { ME } else { THEM };
     let lines: Vec<Value> = segments
         .iter()
