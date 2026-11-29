@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { releaseVelocity, sheetOffset, shouldDismissSheet } from "~/components/ui/sheetDrag";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -56,6 +58,89 @@ function DialogViewport({ className, ...props }: DialogPrimitive.Viewport.Props)
   );
 }
 
+const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+/**
+ * The pill at the top of a phone sheet. Dragging it moves the sheet with the finger; letting go
+ * closes the sheet when it passed 40% of its height or was flicked down, and springs back if not.
+ */
+function SheetGrabber() {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{
+    startY: number;
+    popup: HTMLElement;
+    samples: { y: number; t: number }[];
+  } | null>(null);
+
+  const move = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current) return;
+    current.samples.push({ y: event.clientY, t: event.timeStamp });
+    if (current.samples.length > 8) current.samples.shift();
+    const offset = sheetOffset(event.clientY - current.startY, current.popup.offsetHeight);
+    current.popup.style.transform = `translateY(${offset}px)`;
+  };
+  const end = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    drag.current = null;
+    if (!current) return;
+    const offset = sheetOffset(event.clientY - current.startY, current.popup.offsetHeight);
+    const height = current.popup.offsetHeight;
+    const dismiss = shouldDismissSheet(offset, releaseVelocity(current.samples), height);
+    const from = `translateY(${offset}px)`;
+    if (dismiss) {
+      current.popup
+        .animate([{ transform: from }, { transform: `translateY(${height}px)` }], {
+          duration: 200,
+          easing: SHEET_EASE,
+          fill: "forwards",
+        })
+        .finished.then(
+          () => closeRef.current?.click(),
+          () => closeRef.current?.click(),
+        );
+      return;
+    }
+    current.popup.style.transform = "";
+    current.popup.animate([{ transform: from }, { transform: "translateY(0)" }], {
+      duration: 300,
+      easing: SHEET_EASE,
+    });
+  };
+
+  return (
+    <>
+      <DialogPrimitive.Close
+        ref={closeRef}
+        aria-hidden
+        tabIndex={-1}
+        className="sr-only"
+        data-slot="sheet-grabber-close"
+      />
+      <div
+        aria-hidden
+        data-slot="sheet-grabber"
+        className="absolute inset-x-0 top-0 z-10 mx-auto flex h-6 w-28 touch-none items-start justify-center pt-2 sm:hidden"
+        onPointerDown={(event) => {
+          const popup = event.currentTarget.closest<HTMLElement>("[data-slot=dialog-popup]");
+          if (!popup) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = {
+            startY: event.clientY,
+            popup,
+            samples: [{ y: event.clientY, t: event.timeStamp }],
+          };
+        }}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <span className="h-1 w-9 rounded-full bg-muted-foreground/30" />
+      </div>
+    </>
+  );
+}
+
 function DialogPopup({
   className,
   children,
@@ -90,6 +175,7 @@ function DialogPopup({
           data-slot="dialog-popup"
           {...props}
         >
+          {bottomStickOnMobile && variant === "default" ? <SheetGrabber /> : null}
           {children}
           {showCloseButton && (
             <DialogPrimitive.Close

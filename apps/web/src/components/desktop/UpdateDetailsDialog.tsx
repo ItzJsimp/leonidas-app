@@ -153,7 +153,7 @@ function UpdateDetailsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogPopup className="max-w-3xl" bottomStickOnMobile={false}>
+      <DialogPopup className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>What's new in Leonidas</DialogTitle>
           <DialogDescription>{subtitle}</DialogDescription>

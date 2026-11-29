@@ -152,7 +152,7 @@ export function ThreadSweepDialog(props: {
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogPopup className="max-w-2xl" bottomStickOnMobile={false}>
+      <DialogPopup className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Review old chats</DialogTitle>
           <DialogDescription>

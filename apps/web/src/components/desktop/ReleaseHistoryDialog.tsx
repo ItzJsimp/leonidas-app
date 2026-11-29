@@ -103,7 +103,7 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && handleClose()}>
-      <DialogPopup className={selected ? "max-w-4xl" : "max-w-3xl"} bottomStickOnMobile={false}>
+      <DialogPopup className={selected ? "max-w-4xl" : "max-w-3xl"}>
         <DialogHeader>
           {selected ? (
             <div className="mb-2">
