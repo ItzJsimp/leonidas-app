@@ -66,6 +66,8 @@ pub struct Bindings {
     /// Discard the current recording.
     pub cancel: Vec<String>,
     pub rewrite: Vec<String>,
+    /// Replay buffer: keep the buffer and carry on as a live meeting.
+    pub save_buffer: Vec<String>,
     /// Off removes the keyboard and mouse hooks, so Scribe reads no key or button.
     pub enabled: bool,
 }
@@ -77,6 +79,7 @@ impl Default for Bindings {
             toggle: vec!["Mouse5".into(), "Ctrl + Shift + Space".into()],
             cancel: vec!["Escape".into()],
             rewrite: vec!["Ctrl + Shift + A".into()],
+            save_buffer: vec!["Ctrl + Alt + B".into()],
             enabled: true,
         }
     }
@@ -266,6 +269,7 @@ mod tests {
         assert_eq!(c.bindings.hold, vec!["Ctrl + Alt + Space"]);
         assert_eq!(c.bindings.cancel, vec!["Escape"]);
         assert_eq!(c.bindings.rewrite, vec!["Ctrl + Shift + A"]);
+        assert_eq!(c.bindings.save_buffer, vec!["Ctrl + Alt + B"]);
         assert_eq!(c.groq.hedge_ms, 800);
         assert_eq!(c.backup.speech_hedge_ms, 800);
     }

@@ -62,24 +62,28 @@ impl Meetings {
     }
 
     pub(super) fn save_buffer(&self) -> Reply {
-        let active = self.active.lock().unwrap();
-        let Some(session) = active.as_ref().filter(|s| s.phase() == Phase::Armed) else {
-            return fail(409, "not_armed", "The buffer is not armed.");
+        // Hold the session lock only to ask for the save, so the pill can still read its state.
+        let (live, dir, id, clock) = {
+            let active = self.active.lock().unwrap();
+            let Some(session) = active.as_ref().filter(|s| s.phase() == Phase::Armed) else {
+                return fail(409, "not_armed", "The buffer is not armed.");
+            };
+            session.request_save();
+            (session.live.clone(), session.dir.clone(), session.id.clone(), session.clock())
         };
-        session.request_save();
         let until = Instant::now() + SAVE_WAIT;
-        while session.phase() == Phase::Armed && Instant::now() < until {
+        while live.lock().unwrap().phase == Phase::Armed && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(50));
         }
-        if session.phase() != Phase::Recording {
+        if live.lock().unwrap().phase != Phase::Recording {
             return fail(504, "save_failed", "The buffer could not be saved.");
         }
-        let age_ms = session.clock().elapsed().as_millis() as i64;
+        let age_ms = clock.elapsed().as_millis() as i64;
         let started = crate::iso_from_unix_ms(crate::unix_ms_now() - age_ms);
-        let meta = read_json(&session.dir.join("armed.json")).unwrap_or(Value::Null);
+        let meta = read_json(&dir.join("armed.json")).unwrap_or(Value::Null);
         let has_apps = meta["apps"].as_array().is_some_and(|a| !a.is_empty());
         let manifest = json!({
-            "id": session.id,
+            "id": id,
             "title": meta["title"],
             "started": started,
             "ended": null,
@@ -93,10 +97,10 @@ impl Meetings {
             "template_id": meta["template_id"],
             "pinned": false,
         });
-        if let Err(e) = write_json(&session.dir.join("manifest.json"), &manifest) {
+        if let Err(e) = write_json(&dir.join("manifest.json"), &manifest) {
             return fail(500, "store_error", &e);
         }
-        let _ = std::fs::remove_file(session.dir.join("armed.json"));
+        let _ = std::fs::remove_file(dir.join("armed.json"));
         let apps: Vec<String> = meta["apps"]
             .as_array()
             .into_iter()
@@ -104,10 +108,10 @@ impl Meetings {
             .filter_map(|a| a.as_str().map(str::to_owned))
             .collect();
         if wants_discord(&apps) {
-            self.start_discord(&session.dir, session.clock());
+            self.start_discord(&dir, clock);
         }
         self.set_recording(true);
-        (200, json!({ "id": session.id }))
+        (200, json!({ "id": id }))
     }
 
     pub(super) fn stop_buffer(&self) -> Reply {
@@ -135,10 +139,10 @@ mod tests {
         assert_eq!(m.handle("POST", "/v1/meetings/buffer/save", Value::Null).0, 409);
         let (status, armed) = m.handle("POST", "/v1/meetings/buffer/arm", json!({ "windowMin": 500 }));
         assert_eq!((status, armed["windowMin"].as_f64()), (200, Some(120.0)));
-        // Armed: no meeting in the list, and Start is refused.
+        // Armed: no meeting in the list, and a second arm is refused.
         let items = m.handle("GET", "/v1/meetings", Value::Null).1["items"].clone();
         assert!(items.as_array().unwrap().is_empty());
-        assert_eq!(m.handle("POST", "/v1/meetings/start", json!({})).0, 409);
+        assert_eq!(m.handle("POST", "/v1/meetings/buffer/arm", json!({})).0, 409);
         std::thread::sleep(Duration::from_millis(1200));
         let (status, saved) = m.handle("POST", "/v1/meetings/buffer/save", Value::Null);
         assert_eq!(status, 200, "{saved}");

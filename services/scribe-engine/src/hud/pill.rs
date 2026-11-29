@@ -5,11 +5,12 @@
 use super::render::{
     blit_mask, fill, fill_circle, pill_outline, stroke, Mask, TextMask, BODY, EDGE, RED, WHITE,
 };
+use super::pill_views;
 use tiny_skia::{PathBuilder, Pixmap, Rect};
 
-const MUTED: (u8, u8, u8, u8) = (150, 150, 155, 235);
+pub(super) const MUTED: (u8, u8, u8, u8) = (150, 150, 155, 235);
 const AMBER: (u8, u8, u8, u8) = (255, 159, 10, 255);
-const BLUE: (u8, u8, u8, u8) = (59, 130, 246, 255);
+pub(super) const BLUE: (u8, u8, u8, u8) = (59, 130, 246, 255);
 const MIC: (u8, u8, u8, u8) = (45, 212, 191, 255);
 const CALL: (u8, u8, u8, u8) = (167, 139, 250, 255);
 const BUTTON_EDGE: (u8, u8, u8, u8) = (255, 255, 255, 56);
@@ -30,6 +31,28 @@ pub enum PillAction {
     /// The call prompt: record a buffer, or not now.
     AskYes,
     AskNo,
+    /// An error pill: try the failed step again, or close the pill.
+    Retry,
+    Dismiss,
+    /// The call ended: keep the buffer.
+    KeepBuffer,
+}
+
+/// What an error pill says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PillError {
+    MicMissing,
+    MicLost,
+    Disk,
+    SaveFailed,
+    Provider,
+}
+
+/// A note above the pill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Toast {
+    /// The buffer became a meeting. `left_pct` is the share of the 8 seconds left.
+    Started { age_min: u32, left_pct: u8 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +67,21 @@ pub enum PillMode {
     Armed {
         window_min: u32,
         fill_pct: u8,
+        /// Call audio is not recorded.
+        mic_only: bool,
+    },
+    /// Start was pressed: the buffer is being saved.
+    Saving {
+        window_min: u32,
+    },
+    Error {
+        error: PillError,
+        /// The pill offers Try again. Otherwise it offers Dismiss.
+        retry: bool,
+    },
+    /// The call ended. The buffer stops in `left_s` seconds unless kept.
+    CallEnded {
+        left_s: u32,
     },
     /// A call app is on the mic: ask whether to arm the buffer.
     Ask {
@@ -61,6 +99,7 @@ pub struct PillState {
     pub levels: [f32; 2],
     /// The mouse is over the pill. Only the Armed pill changes: it shows its buttons.
     pub hover: bool,
+    pub toast: Option<Toast>,
 }
 
 /// A button's box in pixmap pixels.
@@ -111,7 +150,7 @@ impl Meters {
 }
 
 /// Changes when the picture changes: the second, the mode, the blink and the bar heights.
-pub type Key = (PillMode, u64, bool, [[u8; BARS]; 2], bool);
+pub type Key = (PillMode, u64, bool, [[u8; BARS]; 2], bool, Option<Toast>);
 
 pub fn key(state: &PillState, meters: &Meters) -> Key {
     (
@@ -120,6 +159,7 @@ pub fn key(state: &PillState, meters: &Meters) -> Key {
         state.elapsed_ms / 800 % 2 == 1,
         meters.steps(),
         state.hover,
+        state.toast,
     )
 }
 
@@ -141,6 +181,23 @@ pub fn render_pill(
     scale: f32,
     text: &dyn TextMask,
 ) -> Option<(Pixmap, Vec<Hit>)> {
+    let (body, hits) = render_body(state, meters, phase, scale, text)?;
+    Some(match state.toast {
+        Some(toast) => pill_views::with_toast(toast, body, hits, scale, text),
+        None => (body, hits),
+    })
+}
+
+fn render_body(
+    state: &PillState,
+    meters: &Meters,
+    phase: f32,
+    scale: f32,
+    text: &dyn TextMask,
+) -> Option<(Pixmap, Vec<Hit>)> {
+    if let Some(done) = pill_views::render_notice(state, phase, scale, text) {
+        return Some(done);
+    }
     let s = scale.max(0.5);
     let px = (12.0 * s).round() as u32;
     let small_px = (11.0 * s).round() as u32;
@@ -167,9 +224,9 @@ pub fn render_pill(
                 small_px,
             ),
         ),
-        PillMode::Armed { window_min, fill_pct } => (
+        PillMode::Armed { window_min, fill_pct, mic_only } => (
             word(&format!("Buffer {window_min} min"), px),
-            word(&format!("{fill_pct}% full"), small_px),
+            word(&if mic_only { "Mic only".to_owned() } else { format!("{fill_pct}% full") }, small_px),
         ),
         PillMode::Ask { app } => (word(&format!("{app} call"), px), word("Record a buffer?", small_px)),
         _ => (None, None),
@@ -199,6 +256,8 @@ pub fn render_pill(
             let w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| m.width as f32);
             pad + 14.0 * s + gap + w(&line1).max(w(&line2)) + 16.0 * s
         }
+        // `render_notice` drew these already.
+        PillMode::Saving { .. } | PillMode::Error { .. } | PillMode::CallEnded { .. } => 0.0,
         PillMode::Ask { .. } => {
             let w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| m.width as f32);
             pad + dot + gap + w(&line1).max(w(&line2)) + gap + w(&yes) + 24.0 * s + gap + w(&no) + 24.0 * s + pad_right
@@ -282,13 +341,13 @@ pub fn render_pill(
                 PillAction::Stop,
             );
         }
-        PillMode::Armed { fill_pct, .. } => {
-            fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, BLUE);
+        PillMode::Armed { fill_pct, mic_only, .. } => {
+            fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, if mic_only { AMBER } else { BLUE });
             x += dot + gap;
             if let (Some(a), Some(b)) = (&line1, &line2) {
                 let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
                 blit_mask(&mut pixmap, a, x.round() as i32, top, WHITE);
-                blit_mask(&mut pixmap, b, x.round() as i32, top + a.height as i32 + s as i32, MUTED);
+                blit_mask(&mut pixmap, b, x.round() as i32, top + a.height as i32 + s as i32, if mic_only { AMBER } else { MUTED });
                 x += a.width.max(b.width) as f32;
             }
             // The hairline: a dim track with the full part in blue.
@@ -314,6 +373,7 @@ pub fn render_pill(
                 button(&mut pixmap, &mut hits, x, cy, btn, s, Icon::Close, PillAction::BufferOff);
             }
         }
+        PillMode::Saving { .. } | PillMode::Error { .. } | PillMode::CallEnded { .. } => {}
         PillMode::Ask { .. } => {
             fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, BLUE);
             x += dot + gap;
@@ -519,7 +579,7 @@ fn meter(
     bx + (BARS as f32 * 5.0 - 2.0) * s
 }
 
-fn spinner(pixmap: &mut Pixmap, cx: f32, cy: f32, s: f32, phase: f32) {
+pub(super) fn spinner(pixmap: &mut Pixmap, cx: f32, cy: f32, s: f32, phase: f32) {
     let mut ring = PathBuilder::new();
     ring.push_circle(cx, cy, 5.5 * s);
     stroke(pixmap, ring, (255, 255, 255, 56), 2.0 * s);
@@ -559,6 +619,7 @@ mod tests {
             elapsed_ms: 754_000,
             levels: [0.5, 0.2],
             hover: false,
+            toast: None,
         }
     }
 
@@ -571,7 +632,7 @@ mod tests {
 
     #[test]
     fn the_armed_pill_shows_its_buttons_only_on_hover() {
-        let armed = PillMode::Armed { window_min: 30, fill_pct: 62 };
+        let armed = PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false };
         let (plain, _) = render_pill(&state(armed), &Meters::default(), 0.0, 1.0, &BoxText).unwrap();
         let mut hovered = state(armed);
         hovered.hover = true;
@@ -591,7 +652,7 @@ mod tests {
             ),
             (PillMode::Paused, vec![PillAction::Resume, PillAction::Stop]),
             (PillMode::Finishing { left: 3 }, vec![]),
-            (PillMode::Armed { window_min: 30, fill_pct: 62 }, vec![]),
+            (PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }, vec![]),
         ] {
             let (pixmap, hits) =
                 render_pill(&state(mode), &Meters::default(), 0.0, 1.0, &BoxText).unwrap();

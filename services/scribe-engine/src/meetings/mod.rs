@@ -350,7 +350,10 @@ impl Meetings {
 
     fn start(&self, start: StartBody) -> Reply {
         let mut active = self.active.lock().unwrap();
-        if active.as_ref().is_some_and(|s| s.phase() != Phase::Done) {
+        // Record while the buffer is armed: the buffer goes away and the meeting starts now.
+        if let Some(s) = active.as_ref().filter(|s| s.phase() == Phase::Armed) {
+            s.request_stop();
+        } else if active.as_ref().is_some_and(|s| s.phase() != Phase::Done) {
             return fail(409, "already_recording", "A meeting is already recording.");
         }
         if let Some(old) = active.take() {

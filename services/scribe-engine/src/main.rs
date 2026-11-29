@@ -273,12 +273,17 @@ fn run() -> Result<(), String> {
             .map_err(|e| e.to_string())?
     };
 
+    let save_buffer = meetings.clone();
     std::thread::Builder::new()
         .name("scribe-hotkey-actions".into())
         .spawn(move || {
             #[cfg(windows)]
             let picker_open = Arc::new(AtomicBool::new(false));
             for event in hotkey_rx {
+                if matches!(event, HotkeyEvent::SaveBuffer(_)) {
+                    save_buffer.pill_action(scribe_engine::hud::pill::PillAction::StartFromBuffer);
+                    continue;
+                }
                 #[cfg(windows)]
                 if matches!(event, HotkeyEvent::Rewrite(_)) {
                     if picker_open.swap(true, Ordering::AcqRel) {
@@ -354,6 +359,8 @@ fn run() -> Result<(), String> {
         started.elapsed().as_millis()
     );
     let _ = watcher.join();
+    // An armed replay buffer was never saved: delete it.
+    meetings.shutdown();
     server.shutdown();
     Ok(())
 }
@@ -386,7 +393,7 @@ fn on_hotkey(engine: &Engine, event: HotkeyEvent, warm: impl Fn()) {
                 engine.cancel();
             }
         }
-        HotkeyEvent::Rewrite(_) => {}
+        HotkeyEvent::Rewrite(_) | HotkeyEvent::SaveBuffer(_) => {}
     }
 }
 

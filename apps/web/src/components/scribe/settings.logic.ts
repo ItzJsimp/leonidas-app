@@ -6,6 +6,16 @@ type Transcription = Sections["transcription"];
 /** The engine binds this when the settings carry no `rewrite` list (contract v1.4). */
 const DEFAULT_REWRITE_KEY = "Ctrl + Shift + A";
 
+/** The engine binds this when the settings carry no `saveBuffer` list. */
+const DEFAULT_SAVE_BUFFER_KEY = "Ctrl + Alt + B";
+
+/** The replay buffer shortcut. A missing list means the engine default; an empty list means none. */
+export function saveBufferBindings(hotkeys: Sections["hotkeys"]): string[] {
+  const value: unknown = (hotkeys as { saveBuffer?: unknown }).saveBuffer;
+  if (!Array.isArray(value)) return [DEFAULT_SAVE_BUFFER_KEY];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
 /** The rewrite shortcuts. A missing list means the engine default; an empty list means none. */
 export function rewriteBindings(hotkeys: Sections["hotkeys"]): string[] {
   const value: unknown = (hotkeys as { rewrite?: unknown }).rewrite;
@@ -23,7 +33,13 @@ export function bindingKeys(binding: string): string[] {
 
 /** What the page edits. The Groq key is never part of it: it has its own commands. */
 export interface SettingsDraft {
-  hotkeys: { hold: string[]; toggle: string[]; cancel: string[]; rewrite: string[] };
+  hotkeys: {
+    hold: string[];
+    toggle: string[];
+    cancel: string[];
+    rewrite: string[];
+    saveBuffer: string[];
+  };
   audio: { -readonly [K in keyof Sections["audio"]]: Sections["audio"][K] };
   transcription: { -readonly [K in keyof Omit<Transcription, "groqKey">]: Transcription[K] };
   hud: { -readonly [K in keyof Sections["hud"]]: Sections["hud"][K] };
@@ -38,6 +54,7 @@ export function toDraft(settings: ScribeSettings): SettingsDraft {
       toggle: [...hotkeys.toggle],
       cancel: [...hotkeys.cancel],
       rewrite: rewriteBindings(hotkeys),
+      saveBuffer: saveBufferBindings(hotkeys),
     },
     audio,
     transcription: rest,

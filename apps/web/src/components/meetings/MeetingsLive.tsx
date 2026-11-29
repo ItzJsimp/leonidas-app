@@ -80,7 +80,8 @@ export function MeetingsLive(props: {
       // A meeting that just ended appears in the list now.
       if (wasRecording.current && !next.recording) void onChanged();
       wasRecording.current = next.recording;
-      if (next.recording) return setDetected(null);
+      // Recording, or the buffer is armed: the call prompt would ask a second time.
+      if (next.recording || next.phase === "armed") return setDetected(null);
       const found = await call("GET", "detect");
       const listed = await call("GET", "sources");
       if (!cancelled && listed.ok) setSources(parseSources(listed.value));
@@ -109,6 +110,16 @@ export function MeetingsLive(props: {
       clearInterval(timer);
     };
   }, [call, live.recording, live.phase, onChanged, start]);
+
+  const bufferStep = async (path: "buffer/save" | "buffer/stop", failed: string) => {
+    setBusy(true);
+    const result = await call("POST", path);
+    setBusy(false);
+    if (!result.ok && result.message !== null) {
+      toastManager.add({ type: "error", title: failed, description: result.message });
+    }
+    await onChanged();
+  };
 
   const stop = async () => {
     setBusy(true);
@@ -149,6 +160,29 @@ export function MeetingsLive(props: {
   if (!live.recording) {
     return (
       <div className="flex flex-col gap-2 border-b px-4 py-3">
+        {live.phase === "armed" ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+            <span aria-hidden className="size-2.5 rounded-full bg-state" />
+            <span className="font-medium">
+              Replay buffer {live.windowMin} min, {live.fillPct}% full
+            </span>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => void bufferStep("buffer/save", "Could not start from the buffer")}
+            >
+              Start from {live.windowMin} min ago
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void bufferStep("buffer/stop", "Could not turn the buffer off")}
+            >
+              Turn off
+            </Button>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button size="sm" disabled={busy} onClick={() => void start(detected)}>
             <CircleIcon aria-hidden className="fill-current text-destructive-foreground" />
