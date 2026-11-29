@@ -6,6 +6,12 @@ import type * as React from "react";
 
 import { cn } from "~/lib/utils";
 import { buttonVariants } from "./button";
+import {
+  PHONE_SHEET_BACKDROP_CLASS,
+  PHONE_SHEET_MOTION_CLASS,
+  PHONE_SHEET_POSITIONER_CLASS,
+  PHONE_SHEET_SHAPE_CLASS,
+} from "./phoneSheet";
 
 const Menu = MenuPrimitive.Root;
 
@@ -17,13 +23,9 @@ function MenuTrigger({ className, children, ...props }: MenuPrimitive.Trigger.Pr
   );
 }
 
-// Floating UI places the positioner with inline styles, so the phone sheet needs `!` to win.
-const MENU_POSITIONER_CLASS =
-  "z-[130] max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:w-full! max-sm:transform-none!";
-
-// Slides up from the bottom edge, keeps rows 48px tall, and clears the home bar.
-const MENU_SHEET_POPUP_CLASS =
-  "max-sm:w-full max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:pb-safe max-sm:shadow-none max-sm:transition-[translate] max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full max-sm:motion-reduce:transition-none max-sm:**:data-[slot=menu-item]:min-h-12 max-sm:**:data-[slot=menu-checkbox-item]:min-h-12 max-sm:**:data-[slot=menu-radio-item]:min-h-12 max-sm:**:data-[slot=menu-sub-trigger]:min-h-12";
+// Rows stay 48px tall on a phone sheet.
+const MENU_SHEET_ROWS_CLASS =
+  "max-sm:**:data-[slot=menu-item]:min-h-12 max-sm:**:data-[slot=menu-checkbox-item]:min-h-12 max-sm:**:data-[slot=menu-radio-item]:min-h-12 max-sm:**:data-[slot=menu-sub-trigger]:min-h-12";
 
 function MenuPopup({
   children,
@@ -46,15 +48,12 @@ function MenuPopup({
   return (
     <MenuPrimitive.Portal keepMounted={keepMounted}>
       {/* A phone shows the menu as a bottom sheet over a dimmed screen. */}
-      <MenuPrimitive.Backdrop
-        className="fixed inset-0 z-[129] bg-black/40 transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 sm:hidden"
-        data-slot="menu-backdrop"
-      />
+      <MenuPrimitive.Backdrop className={PHONE_SHEET_BACKDROP_CLASS} data-slot="menu-backdrop" />
       <MenuPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        className={MENU_POSITIONER_CLASS}
+        className={cn("z-[130]", PHONE_SHEET_POSITIONER_CLASS)}
         data-slot="menu-positioner"
         side={side}
         sideOffset={sideOffset}
@@ -67,7 +66,9 @@ function MenuPopup({
             // the topmost row would stay unhoverable without this opt-out.
             "[-webkit-app-region:no-drag]",
             "min-w-[min(10rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]",
-            MENU_SHEET_POPUP_CLASS,
+            PHONE_SHEET_MOTION_CLASS,
+            PHONE_SHEET_SHAPE_CLASS,
+            MENU_SHEET_ROWS_CLASS,
             className,
           )}
           data-slot="menu-popup"

@@ -3,6 +3,12 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { cn } from "~/lib/utils";
+import {
+  PHONE_SHEET_BACKDROP_CLASS,
+  PHONE_SHEET_MOTION_CLASS,
+  PHONE_SHEET_POSITIONER_CLASS,
+  PHONE_SHEET_SHAPE_CLASS,
+} from "./phoneSheet";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
@@ -62,8 +68,16 @@ function PopoverPopup({
   // Viewport rekeys its children when the active trigger clears on close. Persistent
   // single-trigger forms need a stable container to retain drafts and submit guards.
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
+  // A phone shows a regular popover as a bottom sheet. Tooltips and the side panel stay put.
+  const sheet = variant === "default" && !tooltipStyle;
   return (
     <PopoverPrimitive.Portal keepMounted={keepMounted}>
+      {sheet ? (
+        <PopoverPrimitive.Backdrop
+          className={PHONE_SHEET_BACKDROP_CLASS}
+          data-slot="popover-sheet-backdrop"
+        />
+      ) : null}
       {touchBackdrop ? (
         // A non-modal popover closes on an outside tap and lets that tap reach the
         // control under the finger. On touch screens the backdrop takes the tap, so
@@ -84,6 +98,7 @@ function PopoverPopup({
           variant === "panel"
             ? "z-(--z-sheet) w-[min(calc(var(--thread-details-panel-width)+--spacing(4)),calc(var(--anchor-width)---spacing(2)))] transition-[top] duration-150 ease-out data-instant:transition-[top] motion-reduce:transition-none motion-reduce:data-instant:transition-none"
             : "z-[130]",
+          sheet && PHONE_SHEET_POSITIONER_CLASS,
         )}
         data-slot="popover-positioner"
         side={side}
@@ -99,6 +114,7 @@ function PopoverPopup({
               variant !== "panel" &&
               "shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
             width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
+            sheet && [PHONE_SHEET_MOTION_CLASS, PHONE_SHEET_SHAPE_CLASS],
             variant === "panel" &&
               "w-full overflow-visible rounded-none border-0 bg-transparent shadow-none before:hidden [backdrop-filter:none] [-webkit-backdrop-filter:none]",
             className,
@@ -113,6 +129,7 @@ function PopoverPopup({
                 ? "py-1 [--viewport-inline-padding:--spacing(2)]"
                 : popoverViewportPaddingClassName[padding],
               !tooltipStyle && "not-data-transitioning:overflow-y-auto",
+              sheet && "max-sm:max-h-[70dvh]",
               variant === "panel" &&
                 "overflow-visible py-2 [--viewport-inline-padding:--spacing(2)]",
             )}
