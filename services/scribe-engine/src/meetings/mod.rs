@@ -2,6 +2,9 @@
 //! write notes, and keep it on disk. Nothing here runs until a meeting starts, so dictation
 //! idle RAM and cold start do not change.
 
+pub mod buffer;
+mod buffer_api;
+pub mod buffer_watch;
 pub mod capture;
 pub mod clip;
 pub mod clock;
@@ -44,6 +47,8 @@ pub struct Meetings {
     notify: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
     /// Stops the Discord speaking-event reader of the live meeting.
     discord_stop: Mutex<Option<Arc<AtomicBool>>>,
+    /// The replay buffer prompt (`buffer_watch`).
+    watch: Mutex<buffer_watch::Watch>,
 }
 
 /// `PUT /v1/meetings/discord` body.
@@ -88,6 +93,8 @@ struct StartBody {
     /// Apps to record by name. Empty records all computer audio.
     #[serde(default)]
     apps: Vec<String>,
+    /// Replay buffer length in minutes (`buffer/arm` only). Default 30, at most 120.
+    window_min: Option<f32>,
 }
 
 impl StartBody {
@@ -132,6 +139,7 @@ impl Meetings {
             discord_stop: Mutex::new(None),
             recording_flag: Arc::default(),
             notify: Mutex::new(None),
+            watch: Mutex::default(),
         }
     }
 
@@ -260,6 +268,16 @@ impl Meetings {
                 Ok(start) => self.start(start),
                 Err(_) => fail(400, "bad_request", "The start request is not valid."),
             },
+            ("POST", ["buffer", "arm"]) => {
+                match serde_json::from_value::<StartBody>(normalize(body)) {
+                    Ok(start) => self.arm(start),
+                    Err(_) => fail(400, "bad_request", "The arm request is not valid."),
+                }
+            }
+            ("GET", ["buffer", "settings"]) => (200, json!(self.buffer_prefs())),
+            ("PUT", ["buffer", "settings"]) => self.set_buffer_prefs(normalize(body)),
+            ("POST", ["buffer", "save"]) => self.save_buffer(),
+            ("POST", ["buffer", "stop"]) => self.stop_buffer(),
             ("POST", ["stop"]) => self.stop(),
             ("POST", ["pause"]) => self.pause(true),
             ("POST", ["resume"]) => self.pause(false),
@@ -458,7 +476,10 @@ impl Meetings {
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if Some(&name) != active.as_ref() && session::recover(&entry.path()) {
+            // A buffer that was never saved (the app closed while armed) is thrown away.
+            if Some(&name) != active.as_ref() && entry.path().join("armed.json").is_file() && !entry.path().join("manifest.json").is_file() {
+                let _ = std::fs::remove_dir_all(entry.path());
+            } else if Some(&name) != active.as_ref() && session::recover(&entry.path()) {
                 finish(&entry.path());
                 spawn_notes(entry.path(), self.chat.clone());
             }

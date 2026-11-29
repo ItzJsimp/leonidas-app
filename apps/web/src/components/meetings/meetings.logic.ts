@@ -512,6 +512,21 @@ export interface DiscordStatus {
   readonly user: string | null;
 }
 
+export type BufferMode = "off" | "ask" | "always";
+
+export interface BufferPrefs {
+  readonly mode: BufferMode;
+  readonly windowMin: number;
+}
+
+/** The replay buffer setting. Anything unreadable falls back to the engine default: ask, 30 min. */
+export function parseBufferPrefs(raw: unknown): BufferPrefs {
+  const row = record(raw);
+  const mode = row.mode === "off" || row.mode === "always" ? row.mode : "ask";
+  const windowMin = typeof row.windowMin === "number" && row.windowMin >= 1 ? row.windowMin : 30;
+  return { mode, windowMin };
+}
+
 export function parseDiscord(raw: unknown): DiscordStatus {
   const row = record(raw);
   const user = record(row.user);

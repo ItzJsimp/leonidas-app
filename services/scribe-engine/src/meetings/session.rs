@@ -6,7 +6,8 @@
 //!   `chunks.jsonl`. That file is the source of the final `transcript.json`, so a meeting
 //!   cut short by a crash can still be assembled.
 
-use super::capture::{write_chunk, Chunk, Sources, Track, TrackKind};
+use super::buffer::{read_flac, Ring};
+use super::capture::{rms, write_chunk, Chunk, Sources, Track, TrackKind, SILENCE_RMS};
 use super::clock::{ActiveClock, Flags};
 use super::store::{read_json, write_json};
 use crate::engine::EncodedAudio;
@@ -43,6 +44,8 @@ pub fn device_opener() -> TrackOpener {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
+    /// Recording into the replay buffer only: nothing is transcribed yet.
+    Armed,
     Recording,
     Finishing,
     Done,
@@ -51,6 +54,7 @@ pub enum Phase {
 impl Phase {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Armed => "armed",
             Self::Recording => "recording",
             Self::Finishing => "finishing",
             Self::Done => "done",
@@ -65,6 +69,9 @@ pub struct Live {
     pub clock: Arc<ActiveClock>,
     pub segments: Vec<Value>,
     pub levels: [f32; 2],
+    /// Replay buffer only: share of the window that holds audio, and the window length.
+    pub fill: f32,
+    pub window_s: f32,
     /// Chunks sent and not answered yet.
     pub pending: usize,
     /// Chunks the provider could not transcribe, even after the retry at stop.
@@ -118,6 +125,33 @@ impl Session {
         segmenter: Arc<dyn Segmenter>,
         finisher: Finisher,
     ) -> Result<Self, String> {
+        Self::launch(id, dir, opener, sources, segmenter, finisher, None)
+    }
+
+    /// Record into a rolling buffer of `window_s` seconds. `request_save` turns it into a
+    /// normal meeting that starts as many seconds ago as the buffer holds. `request_stop`
+    /// throws the buffer away.
+    pub fn arm(
+        id: String,
+        dir: PathBuf,
+        opener: &TrackOpener,
+        sources: &Sources,
+        segmenter: Arc<dyn Segmenter>,
+        finisher: Finisher,
+        window_s: f32,
+    ) -> Result<Self, String> {
+        Self::launch(id, dir, opener, sources, segmenter, finisher, Some(window_s))
+    }
+
+    fn launch(
+        id: String,
+        dir: PathBuf,
+        opener: &TrackOpener,
+        sources: &Sources,
+        segmenter: Arc<dyn Segmenter>,
+        finisher: Finisher,
+        window_s: Option<f32>,
+    ) -> Result<Self, String> {
         let me = opener(TrackKind::Me, sources)?;
         let mut notices = Vec::new();
         let them = match opener(TrackKind::Them, sources) {
@@ -129,10 +163,12 @@ impl Session {
         };
         let live = Arc::new(Mutex::new(Live {
             id: id.clone(),
-            phase: Phase::Recording,
+            phase: if window_s.is_some() { Phase::Armed } else { Phase::Recording },
             clock: ActiveClock::new(),
             segments: Vec::new(),
             levels: [0.0; 2],
+            fill: 0.0,
+            window_s: window_s.unwrap_or(0.0),
             pending: 0,
             failed: 0,
             notices,
@@ -140,9 +176,10 @@ impl Session {
         let flags = Arc::new(Flags::default());
         let capture = {
             let (live, flags, dir) = (live.clone(), flags.clone(), dir.clone());
+            let ring = window_s.map(|w| Ring::new(&dir, w));
             thread::Builder::new()
                 .name("meeting-capture".into())
-                .spawn(move || run(dir, me, them, live, flags, segmenter, finisher))
+                .spawn(move || run(dir, me, them, live, flags, segmenter, finisher, ring))
                 .map_err(|e| e.to_string())?
         };
         Ok(Self {
@@ -152,6 +189,11 @@ impl Session {
             flags,
             capture: Some(capture),
         })
+    }
+
+    /// Armed only: keep the buffer as the start of a live meeting.
+    pub fn request_save(&self) {
+        self.flags.save.store(true, Ordering::Release);
     }
 
     /// Ask the threads to finish. Returns at once: the live phase goes to `Done` later.
@@ -188,6 +230,7 @@ fn run(
     flags: Arc<Flags>,
     segmenter: Arc<dyn Segmenter>,
     finisher: Finisher,
+    mut ring: Option<Ring>,
 ) {
     let (sender, receiver) = mpsc::channel::<Job>();
     let worker = {
@@ -202,13 +245,15 @@ fn run(
     let mut tracks: Vec<Track> = std::iter::once(me).chain(them).collect();
     let mut next_index = [1u32; 2];
     let mut voice = Vec::new();
+    // Seconds of buffer left before the back-dated start of a saved buffer.
+    let mut base = 0.0f32;
     loop {
         let stopping = flags.stop.load(Ordering::Acquire);
         if !stopping {
             thread::sleep(TICK);
         }
         // Stop wins over pause: the last audio is cut and saved.
-        let want_pause = flags.pause.load(Ordering::Acquire) && !stopping;
+        let want_pause = flags.pause.load(Ordering::Acquire) && !stopping && ring.is_none();
         if want_pause && was_paused {
             // Paused: what arrives is thrown away, so the saved meeting skips it.
             for track in &mut tracks {
@@ -226,9 +271,28 @@ fn run(
             clock.resume();
             was_paused = false;
         }
+        if ring.is_some() && !stopping && flags.save.swap(false, Ordering::AcqRel) {
+            let mut r = ring.take().unwrap();
+            match r.promote() {
+                Ok((b, held)) => {
+                    base = b;
+                    clock.set_base(std::time::Duration::from_secs_f32(b));
+                    next_index = [1; 2];
+                    for h in held {
+                        next_index[h.kind as usize] = h.index + 1;
+                        send_saved(&r, &h, &live, &sender, &mut voice);
+                    }
+                    live.lock().unwrap().phase = Phase::Recording;
+                }
+                Err(e) => {
+                    note(&live, format!("Cannot save the buffer: {e}"));
+                    ring = Some(r);
+                }
+            }
+        }
         // The tick that starts a pause cuts everything said so far, as a stop does.
         let flush = stopping || want_pause;
-        let elapsed = clock.elapsed().as_secs_f32();
+        let elapsed = clock.raw_elapsed().as_secs_f32();
         for track in &mut tracks {
             if track.kind == TrackKind::Them {
                 track.pad_to(elapsed);
@@ -236,20 +300,31 @@ fn run(
             let slot = track.kind as usize;
             live.lock().unwrap().levels[slot] = track.take_level();
             while let Some(chunk) = cut(track, flush, &live) {
+                if let Some(r) = ring.as_mut() {
+                    if let Err(e) = r.push(chunk.kind, chunk.t0, &chunk.audio) {
+                        note(&live, format!("Cannot save audio: {e}"));
+                    }
+                    live.lock().unwrap().fill = r.fill();
+                    if !flush {
+                        break;
+                    }
+                    continue;
+                }
+                let t0 = chunk.t0 - base;
                 let index = next_index[slot];
                 next_index[slot] += 1;
                 if let Err(e) = write_chunk(&dir, chunk.kind, index, &chunk.audio) {
                     note(&live, format!("Cannot save audio: {e}"));
                 }
                 if chunk.kind == TrackKind::Them && !chunk.silent {
-                    voice.extend(super::speakers::voice_windows(&chunk.audio.pcm, chunk.t0));
+                    voice.extend(super::speakers::voice_windows(&chunk.audio.pcm, t0));
                 }
                 if !chunk.silent {
                     live.lock().unwrap().pending += 1;
                     let job = Job {
                         kind: chunk.kind,
                         index,
-                        t0: chunk.t0,
+                        t0,
                         audio: chunk.audio,
                     };
                     let _ = sender.send(job);
@@ -270,6 +345,14 @@ fn run(
     }
     // Close the devices before the slow part.
     drop(tracks);
+    if let Some(mut r) = ring {
+        // Stopped while armed: the buffer was never saved, so it goes away.
+        r.clear();
+        drop(sender);
+        let _ = worker.join();
+        live.lock().unwrap().phase = Phase::Done;
+        return;
+    }
     live.lock().unwrap().phase = Phase::Finishing;
     drop(sender);
     let _ = write_json(
@@ -282,6 +365,30 @@ fn run(
     let _ = write_json(&dir.join("transcript.json"), &Value::Array(transcript));
     finisher(&dir);
     live.lock().unwrap().phase = Phase::Done;
+}
+
+/// Read a promoted chunk back from disk and send it to the transcriber.
+fn send_saved(
+    ring: &Ring,
+    held: &super::buffer::Held,
+    live: &Mutex<Live>,
+    sender: &mpsc::Sender<Job>,
+    voice: &mut Vec<(f32, super::speakers::Features)>,
+) {
+    let loaded = read_flac(&ring.path(held.kind, held.index))
+        .and_then(|(pcm, rate)| crate::audio::encode(&pcm, rate).map(|a| (rms(&pcm) < SILENCE_RMS, a)));
+    match loaded {
+        Ok((silent, audio)) => {
+            if held.kind == TrackKind::Them && !silent {
+                voice.extend(super::speakers::voice_windows(&audio.pcm, held.t0));
+            }
+            if !silent {
+                live.lock().unwrap().pending += 1;
+                let _ = sender.send(Job { kind: held.kind, index: held.index, t0: held.t0, audio });
+            }
+        }
+        Err(e) => note(live, format!("Cannot read saved audio: {e}")),
+    }
 }
 
 fn cut(track: &mut Track, force: bool, live: &Mutex<Live>) -> Option<Chunk> {
@@ -532,6 +639,57 @@ pub(crate) mod tests {
             starts.windows(2).all(|w| w[0] <= w[1]),
             "sorted: {starts:?}"
         );
+    }
+
+    fn armed(name: &str, seg: &Arc<FakeSegmenter>) -> Session {
+        Session::arm(
+            "m".into(),
+            temp_root(name),
+            &fake_opener(50.0, Some(50.0)),
+            &Sources::default(),
+            seg.clone(),
+            Box::new(|_| {}),
+            1000.0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn an_armed_session_transcribes_nothing_until_saved() {
+        let seg = Arc::new(FakeSegmenter { calls: AtomicUsize::new(0), fail_first: 0 });
+        let session = armed("armed-save", &seg);
+        let dir = session.dir.clone();
+        thread::sleep(Duration::from_millis(1200));
+        assert_eq!(session.phase(), Phase::Armed);
+        assert_eq!(seg.calls.load(Ordering::SeqCst), 0);
+        session.request_save();
+        let until = std::time::Instant::now() + Duration::from_secs(20);
+        while session.phase() == Phase::Armed && std::time::Instant::now() < until {
+            thread::sleep(Duration::from_millis(100));
+        }
+        let notices = session.live.lock().unwrap().notices.clone();
+        assert_eq!(session.phase(), Phase::Recording, "{notices:?}");
+        session.request_stop();
+        let live = session.live.clone();
+        session.join();
+        assert_eq!(live.lock().unwrap().phase, Phase::Done);
+        assert!(seg.calls.load(Ordering::SeqCst) > 0, "buffered chunks were transcribed");
+        let transcript = read_json(&dir.join("transcript.json")).unwrap();
+        let first = transcript[0]["t0"].as_f64().unwrap();
+        assert!(first < 2.0, "the meeting starts at the buffer start: {first}");
+        assert!(dir.join("me").join("seg-00001.flac").is_file());
+    }
+
+    #[test]
+    fn stopping_an_armed_session_deletes_the_buffer() {
+        let seg = Arc::new(FakeSegmenter { calls: AtomicUsize::new(0), fail_first: 0 });
+        let session = armed("armed-stop", &seg);
+        let dir = session.dir.clone();
+        thread::sleep(Duration::from_millis(800));
+        session.request_stop();
+        session.join();
+        assert_eq!(seg.calls.load(Ordering::SeqCst), 0);
+        assert!(!dir.join("me").exists());
     }
 
     #[test]

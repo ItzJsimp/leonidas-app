@@ -10,18 +10,32 @@ impl Meetings {
     /// The pill state, or `None` when no meeting runs (or it is done).
     pub fn pill(&self) -> Option<PillState> {
         let active = self.active.lock().unwrap();
-        let session = active.as_ref()?;
+        let session = active.as_ref().filter(|s| s.phase() != Phase::Done);
+        let Some(session) = session else {
+            // No session: show the prompt, if the call watcher raised one.
+            return self.watch.lock().unwrap().ask.map(|app| PillState {
+                mode: PillMode::Ask { app },
+                elapsed_ms: 0,
+                levels: [0.0; 2],
+                hover: false,
+            });
+        };
         let live = session.live.lock().unwrap();
         let mode = match live.phase {
             Phase::Recording if live.clock.is_paused() => PillMode::Paused,
             Phase::Recording => PillMode::Recording,
             Phase::Finishing => PillMode::Finishing { left: live.pending },
+            Phase::Armed => PillMode::Armed {
+                window_min: (live.window_s / 60.0).round() as u32,
+                fill_pct: (live.fill * 100.0).round() as u8,
+            },
             Phase::Done => return None,
         };
         Some(PillState {
             mode,
             elapsed_ms: live.clock.elapsed().as_millis() as u64,
             levels: live.levels,
+            hover: false,
         })
     }
 
@@ -31,6 +45,12 @@ impl Meetings {
             PillAction::Pause => self.handle("POST", "/v1/meetings/pause", Value::Null),
             PillAction::Resume => self.handle("POST", "/v1/meetings/resume", Value::Null),
             PillAction::Stop => self.handle("POST", "/v1/meetings/stop", Value::Null),
+            PillAction::AskYes => return self.answer_ask(true),
+            PillAction::AskNo => return self.answer_ask(false),
+            PillAction::StartFromBuffer => {
+                self.handle("POST", "/v1/meetings/buffer/save", Value::Null)
+            }
+            PillAction::BufferOff => self.handle("POST", "/v1/meetings/buffer/stop", Value::Null),
         };
     }
 }

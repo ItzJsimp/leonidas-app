@@ -13,6 +13,8 @@ struct ClockState {
     started: Instant,
     paused_total: Duration,
     paused_at: Option<Instant>,
+    /// Time before a back-dated start, hidden from `elapsed`.
+    base: Duration,
 }
 
 impl ActiveClock {
@@ -21,14 +23,27 @@ impl ActiveClock {
             started: Instant::now(),
             paused_total: Duration::ZERO,
             paused_at: None,
+            base: Duration::ZERO,
         })))
     }
 
+    /// Meeting time, counted from the back-dated start.
     pub fn elapsed(&self) -> Duration {
+        self.raw_elapsed()
+            .saturating_sub(self.0.lock().unwrap().base)
+    }
+
+    /// Time since the clock started. Track padding uses it: audio times stay on this scale.
+    pub fn raw_elapsed(&self) -> Duration {
         let s = self.0.lock().unwrap();
         let end = s.paused_at.unwrap_or_else(Instant::now);
         end.saturating_duration_since(s.started)
             .saturating_sub(s.paused_total)
+    }
+
+    /// Back-date the start by `base`: `elapsed` then reads `base` less than it did.
+    pub fn set_base(&self, base: Duration) {
+        self.0.lock().unwrap().base = base;
     }
 
     pub fn pause(&self) {
@@ -63,6 +78,8 @@ impl ActiveClock {
 pub struct Flags {
     pub(super) stop: AtomicBool,
     pub(super) pause: AtomicBool,
+    /// Promote the replay buffer to a live meeting.
+    pub(super) save: AtomicBool,
 }
 
 #[cfg(test)]

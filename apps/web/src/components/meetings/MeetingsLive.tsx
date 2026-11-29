@@ -6,6 +6,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
+import { BufferCard } from "./BufferCard";
 import { DiscordNamesCard } from "./DiscordNamesCard";
 import { MeetingAudioPanel } from "./MeetingAudioPanel";
 import {
@@ -160,6 +161,7 @@ export function MeetingsLive(props: {
             onChange={update}
           />
         </div>
+        <BufferCard environmentId={props.environmentId} />
         <DiscordNamesCard environmentId={props.environmentId} call={call} />
       </div>
     );
