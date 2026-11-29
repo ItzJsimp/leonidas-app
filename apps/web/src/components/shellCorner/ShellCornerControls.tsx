@@ -8,7 +8,8 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { badgeText } from "../twoState/AppRail";
 import { railLinkLabel } from "../twoState/railItems";
-import { SPLIT_MIN_WIDTH } from "../twoState/shellLayout";
+import { PhoneNewChatButton } from "../twoState/PhoneDrawerExtras";
+import { DRAWER_BELOW_WIDTH, SPLIT_MIN_WIDTH } from "../twoState/shellLayout";
 import { Tip } from "../twoState/Tip";
 import { useTwoStateStore } from "../twoState/twoStateStore";
 import { useTwoStateCounts } from "../twoState/useTwoStateData";
@@ -23,10 +24,12 @@ import { useClaimShellCorner, useShellCornerClaimed } from "./shellCornerHost";
  */
 export function ShellCornerControls({ claim = false }: { readonly claim?: boolean }) {
   useClaimShellCorner(claim);
+  // The phone's menu button carries the needs-you badge, so the bell makes room for New chat.
+  const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
       <SplitViewToggle />
-      <NotificationsBell />
+      {phone ? <PhoneNewChatButton /> : <NotificationsBell />}
     </div>
   );
 }

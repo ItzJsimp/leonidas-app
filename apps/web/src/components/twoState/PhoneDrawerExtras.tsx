@@ -9,25 +9,43 @@ import { cn } from "~/lib/utils";
 
 import { phoneRecentChats } from "./phoneRecentChats";
 
-/**
- * The drawer's first row: search opens the command palette (chats and pages), and the pen starts a
- * new chat. Both close the drawer. The phone has no chat list button, so New chat lives here.
- */
-export function PhoneDrawerSearch({ onOpen }: { readonly onOpen: () => void }) {
+/** Starts a chat in the current project. Without a project, the start page explains how to begin. */
+export function usePhoneNewChat() {
   const navigate = useNavigate();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
-  const startChat = async () => {
-    onOpen();
+  return async () => {
     const started = await startNewThreadFromContext({
       activeDraftThread,
       activeThread: activeThread ?? undefined,
       defaultProjectRef,
       handleNewThread,
     });
-    // Without a project the chat start page explains how to begin.
     if (!started) void navigate({ to: "/" });
   };
+}
+
+/** The phone header's right-hand New chat button (the bell's place; the menu badge shows alerts). */
+export function PhoneNewChatButton() {
+  const startChat = usePhoneNewChat();
+  return (
+    <button
+      type="button"
+      aria-label="New chat"
+      onClick={() => void startChat()}
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [-webkit-app-region:no-drag]"
+    >
+      <SquarePenIcon aria-hidden className="size-4.5" />
+    </button>
+  );
+}
+
+/**
+ * The drawer's first row: search opens the command palette (chats and pages), and the pen starts a
+ * new chat. Both close the drawer. The phone has no chat list button, so New chat lives here.
+ */
+export function PhoneDrawerSearch({ onOpen }: { readonly onOpen: () => void }) {
+  const startChat = usePhoneNewChat();
   return (
     <div className="mb-1 flex shrink-0 items-center gap-1.5">
       <button
@@ -44,7 +62,10 @@ export function PhoneDrawerSearch({ onOpen }: { readonly onOpen: () => void }) {
       <button
         type="button"
         aria-label="New chat"
-        onClick={() => void startChat()}
+        onClick={() => {
+          onOpen();
+          void startChat();
+        }}
         className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <SquarePenIcon aria-hidden className="size-5" />

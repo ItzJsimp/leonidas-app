@@ -18,6 +18,9 @@ vi.mock("../twoState/AppRail", () => ({ badgeText: (count: number) => String(cou
 vi.mock("../twoState/useTwoStateData", () => ({
   useTwoStateCounts: () => ({ needsYou: counts.needsYou, running: 0, today: null }),
 }));
+vi.mock("../twoState/PhoneDrawerExtras", () => ({
+  PhoneNewChatButton: () => <button aria-label="New chat" />,
+}));
 vi.mock("../twoState/useViewportWidth", () => ({ useViewportWidth: () => counts.width }));
 
 import { ShellCornerControls } from "./ShellCornerControls";
@@ -52,5 +55,14 @@ describe("shell corner", () => {
     counts.width = 1024;
     expect(render().querySelector("[aria-label='Split view']")).toBeNull();
     counts.width = 1440;
+  });
+
+  it("swaps the bell for New chat on a phone", () => {
+    counts.width = 390;
+    const corner = render();
+    expect(corner.querySelector("a[href='/inbox']")).toBeNull();
+    expect(corner.querySelector("[aria-label='New chat']")).not.toBeNull();
+    counts.width = 1440;
+    expect(render().querySelector("[aria-label='New chat']")).toBeNull();
   });
 });
