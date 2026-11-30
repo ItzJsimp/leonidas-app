@@ -263,7 +263,8 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
           {railVisible ? <AppRail /> : <RailDrawer />}
           {children}
         </div>
-        {pathname === "/welcome" ? null : <BottomStatusRail flushBottom={tabBarVisible} />}
+        {/* The tab bar replaces the status bar on a phone: the menu drawer shows the version. */}
+        {pathname === "/welcome" || tabBarVisible ? null : <BottomStatusRail />}
         {tabBarVisible ? <PhoneTabBar /> : null}
         <ShellCornerFallback />
         <NavigationHistoryShortcuts />
