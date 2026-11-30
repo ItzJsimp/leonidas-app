@@ -54,12 +54,15 @@ describe("deriveThreadTitleSeed", () => {
     expect(deriveThreadTitleSeed({ text: "", attachments: [] })).toBe("New chat");
   });
 
-  it("applies the shared title truncation", () => {
+  it("cuts a long request to a short stand-in title", () => {
     expect(
       deriveThreadTitleSeed({
-        text: "x".repeat(60),
+        text: "Okay, I want to build a new feature or idea into Leonidas",
         attachments: [],
       }),
-    ).toBe(`${"x".repeat(50)}...`);
+    ).toBe("Okay, I want to build a…");
+    expect(deriveThreadTitleSeed({ text: "x".repeat(60), attachments: [] })).toBe(
+      `${"x".repeat(40)}…`,
+    );
   });
 });

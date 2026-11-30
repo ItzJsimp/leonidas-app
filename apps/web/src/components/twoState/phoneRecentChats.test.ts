@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";
 
-import { phoneRecentChats } from "./phoneRecentChats";
+import { modelShortName, phoneRecentChats } from "./phoneRecentChats";
 import { drawerShortList, railItems } from "./railItems";
 
 const NOW = Date.parse("2026-11-28T12:00:00Z");
@@ -24,6 +24,7 @@ function shell(id: string, overrides: Partial<EnvironmentThreadShell> = {}) {
     createdAt: "2026-11-27T10:00:00Z",
     updatedAt: "2026-11-27T10:00:00Z",
     archivedAt: null,
+    modelSelection: { model: "claude-opus-5-5" },
     ...overrides,
   } as unknown as EnvironmentThreadShell;
 }
@@ -66,6 +67,35 @@ describe("phoneRecentChats", () => {
       NOW,
     );
     expect(row?.time).not.toBe("");
+  });
+});
+
+describe("phone chat row detail", () => {
+  it("names the project and a short model name", () => {
+    const [row] = phoneRecentChats(
+      [shell("a")],
+      NOW,
+      6,
+      new Map([["env-1:project-1", "Leonidas app"]]),
+    );
+    expect(row?.project).toBe("Leonidas app");
+    expect(row?.model).toBe("Opus 5.5");
+  });
+  it("leaves the project empty when it is not known", () => {
+    expect(phoneRecentChats([shell("a")], NOW)[0]?.project).toBe("");
+  });
+});
+
+describe("modelShortName", () => {
+  it.each([
+    ["claude-opus-5-5", "Opus 5.5"],
+    ["claude-sonnet-5-5", "Sonnet 5.5"],
+    ["claude-haiku-4-5-20251001", "Haiku 4.5"],
+    ["gpt-6-luna", "GPT-6 Luna"],
+    ["gpt-5.4", "GPT-5.4"],
+    ["gemini-3-pro", "gemini-3-pro"],
+  ])("%s becomes %s", (id, label) => {
+    expect(modelShortName(id)).toBe(label);
   });
 });
 

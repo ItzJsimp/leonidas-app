@@ -1,7 +1,7 @@
 import type { ChatAttachment } from "@t3tools/contracts";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { truncate } from "@t3tools/shared/String";
+import { seedTitle } from "@t3tools/shared/String";
 
 export interface ThreadTitleSeedInput {
   readonly text: string;
@@ -31,7 +31,7 @@ export function threadTitleTextFromPrompt(value: string): string {
 export function deriveThreadTitleSeed(input: ThreadTitleSeedInput): string {
   const text = threadTitleTextFromPrompt(input.text);
   if (text.length > 0) {
-    return truncate(text);
+    return seedTitle(text);
   }
 
   const images = input.attachments.filter((attachment) => attachment.type === "image");
@@ -41,13 +41,13 @@ export function deriveThreadTitleSeed(input: ThreadTitleSeedInput): string {
 
   const attachmentName = normalizeTitleSeed(input.attachments[0]?.name ?? "");
   if (attachmentName.length > 0) {
-    return truncate(`File: ${attachmentName}`);
+    return seedTitle(`File: ${attachmentName}`);
   }
 
   for (const label of input.fallbackLabels ?? []) {
     const normalized = normalizeTitleSeed(label ?? "");
     if (normalized.length > 0) {
-      return truncate(normalized);
+      return seedTitle(normalized);
     }
   }
 

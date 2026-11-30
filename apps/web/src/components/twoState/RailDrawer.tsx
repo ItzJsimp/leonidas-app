@@ -61,7 +61,7 @@ export function RailDrawer() {
         initialFocus={popupRef}
         side="left"
         // oxlint-disable-next-line shadcn/no-restyle -- reduced motion must not slide the drawer
-        className="max-w-64 outline-none motion-reduce:transition-none"
+        className="max-w-80 outline-none motion-reduce:transition-none"
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Open a page or switch workspace.</SheetDescription>
