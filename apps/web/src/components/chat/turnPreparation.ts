@@ -1,7 +1,7 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
-import { truncate } from "@t3tools/shared/String";
+import { seedTitle } from "@t3tools/shared/String";
 import {
   buildMessageContext,
   previewAnnotationContextLabel,
@@ -139,6 +139,6 @@ export function prepareOutgoingTurn(input: TurnPreparationInput) {
     shouldQueueBehindActiveRun,
     outgoingMessageText,
     optimisticAttachments,
-    title: truncate(titleSeed),
+    title: seedTitle(titleSeed),
   };
 }
