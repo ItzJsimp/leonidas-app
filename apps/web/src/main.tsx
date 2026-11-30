@@ -18,6 +18,7 @@ import { AppRoot } from "./AppRoot";
 import { clearChunkReloadGuard, reloadOnceForChunkLoadError } from "./lib/chunkReloadGuard";
 import { installUnhandledRejectionToasts, registerUserErrorNavigator } from "./lib/userErrorToast";
 import { registerServiceWorker } from "./lib/serviceWorker";
+import { installDynamicType } from "./lib/dynamicType";
 
 // Read ?sim= before the router redirects and drops the query.
 captureOnboardingSimRequest();
@@ -34,6 +35,8 @@ if (isElectron) {
   syncDocumentElectronPlatformClasses(navigator.platform);
   syncDocumentWindowControlsOverlayClass();
 }
+
+installDynamicType();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
