@@ -87,7 +87,8 @@ function RailDivider() {
  * Persistent bottom status rail across the app: shows Leonidas Scribe live status + instant
  * on/off switch alongside server, AI provider, agent activity, and update indicators.
  */
-export function BottomStatusRail() {
+/** `flushBottom`: another bar sits under this one and clears the home bar, so this one skips it. */
+export function BottomStatusRail({ flushBottom = false }: { readonly flushBottom?: boolean }) {
   const primary = usePrimaryEnvironment();
   const { environments, networkStatus } = useEnvironments();
   const providersByEnvironment = useEnvironmentProviders();
@@ -119,7 +120,10 @@ export function BottomStatusRail() {
     <footer
       aria-label="System status"
       data-slot="bottom-status-rail"
-      className="box-content flex h-7 shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-border bg-card px-2.5 pb-safe text-2xs text-muted-foreground select-none pointer-coarse:h-11 pointer-coarse:text-xs"
+      className={cn(
+        "box-content flex h-7 shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-border bg-card px-2.5 text-2xs text-muted-foreground select-none pointer-coarse:h-11 pointer-coarse:text-xs",
+        !flushBottom && "pb-safe",
+      )}
     >
       {/* Scribe, Game Mode and the rest control the computer, so only the desktop app shows them. */}
       {isElectron ? (

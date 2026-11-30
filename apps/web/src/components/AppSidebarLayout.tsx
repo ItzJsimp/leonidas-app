@@ -29,6 +29,7 @@ import {
 } from "../panelAnimations";
 import { useThreadVisitedMigration } from "../hooks/useThreadVisitedMigration";
 import { AppRail } from "./twoState/AppRail";
+import { PhoneTabBar } from "./twoState/PhoneTabBar";
 import { RailDrawer } from "./twoState/RailDrawer";
 import { ShellCornerFallback } from "./shellCorner/ShellCornerControls";
 import { DRAWER_BELOW_WIDTH } from "./twoState/shellLayout";
@@ -210,6 +211,9 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   // Under 728 px the rail becomes a drawer behind a menu button.
   const isShortTouchScreen = useIsShortTouchScreen();
   const railVisible = viewportWidth >= DRAWER_BELOW_WIDTH && !isShortTouchScreen;
+  // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
+  const tabBarVisible =
+    viewportWidth < DRAWER_BELOW_WIDTH && !isShortTouchScreen && pathname !== "/welcome";
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
@@ -259,7 +263,8 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
           {railVisible ? <AppRail /> : <RailDrawer />}
           {children}
         </div>
-        {pathname === "/welcome" ? null : <BottomStatusRail />}
+        {pathname === "/welcome" ? null : <BottomStatusRail flushBottom={tabBarVisible} />}
+        {tabBarVisible ? <PhoneTabBar /> : null}
         <ShellCornerFallback />
         <NavigationHistoryShortcuts />
         <MainAppLocationTracker />

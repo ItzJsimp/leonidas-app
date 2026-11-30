@@ -7,6 +7,7 @@ import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
+import { onOpenPhoneDrawer } from "./phoneDrawerBus";
 import { PhoneDrawerSearch, PhoneRecentChats } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
@@ -24,6 +25,8 @@ export function RailDrawer() {
   const needsYou = useTwoStateCounts().needsYou ?? 0;
   // Choosing an icon opens another page: the drawer has done its job.
   useEffect(() => setOpen(false), [pathname]);
+  // The tab bar's More tab opens the drawer.
+  useEffect(() => onOpenPhoneDrawer(() => setOpen(true)), []);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {/* Pinned where the titlebar leaves room, like the settings sidebar button. */}
