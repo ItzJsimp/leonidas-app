@@ -93,6 +93,7 @@ import * as UsageService from "../usage/UsageService.ts";
 import { personaEngineSupport } from "../subagents/personaEngines.ts";
 import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.ts";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import { seedTitle } from "@t3tools/shared/String";
 import { linkedThreadIds, taskPresence } from "@t3tools/shared/taskPresence";
 import {
   evaluatePredictiveQuota,
@@ -925,7 +926,7 @@ function threadTitle(input: {
 }): string {
   const detail = input.title?.trim() || input.prompt?.trim();
   if (!detail) return `${input.parentTitle} thread ${input.index + 1}`;
-  return detail.length > 80 ? `${detail.slice(0, 77)}...` : detail;
+  return seedTitle(detail);
 }
 
 function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {

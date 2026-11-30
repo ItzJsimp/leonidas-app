@@ -23,6 +23,7 @@ import {
   type ScheduledTaskSetEnabledInput,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
+import { seedTitle } from "@t3tools/shared/String";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
@@ -859,7 +860,7 @@ export const layer = Layer.effect(
                         .launch({
                           commandId,
                           projectId: active.projectId,
-                          title: active.title,
+                          title: seedTitle(active.title),
                           modelSelection: active.modelSelection,
                           // Whoever can reach a webhook sender writes part of its prompt, so a
                           // webhook run never gets full access; it waits for approval instead.
