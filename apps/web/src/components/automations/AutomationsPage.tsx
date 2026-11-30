@@ -573,7 +573,7 @@ function Browse(props: {
               aria-checked={show === id}
               onClick={() => setShow(id)}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 pointer-coarse:h-11 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 show === id
                   ? "bg-surface-raised text-foreground"
                   : "text-muted-foreground hover:text-foreground",

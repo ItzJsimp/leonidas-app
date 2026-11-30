@@ -30,7 +30,7 @@ export function CommandCenterForward() {
           <button
             type="button"
             onClick={home.refresh}
-            className="inline-flex items-center gap-1.5 rounded-sm transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+            className="inline-flex items-center gap-1.5 rounded-sm pointer-coarse:-my-3 pointer-coarse:py-3 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
           >
             <RefreshCwIcon
               aria-hidden

@@ -109,7 +109,7 @@ export function WindowEmpty({
       {action ? (
         <Link
           to={action.to as "/"}
-          className="mt-1 rounded-sm text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="mt-1 rounded-sm pointer-coarse:-my-3 pointer-coarse:py-3 text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           {action.label}
         </Link>

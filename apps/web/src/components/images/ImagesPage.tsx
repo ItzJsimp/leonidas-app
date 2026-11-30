@@ -103,7 +103,7 @@ function ConnectionBadge(props: { readonly api: ImagesApi }) {
         render={
           <button
             type="button"
-            className="rounded-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="rounded-sm pointer-coarse:-my-2.5 pointer-coarse:py-2.5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           />
         }
       >

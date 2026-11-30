@@ -14,7 +14,7 @@ import { useProjectRows } from "./useProjectRows";
 
 const addProject = () => openCommandPalette({ open: "add-project" });
 const BUTTON_LINK =
-  "inline-flex h-7 items-center rounded-md border border-border px-2 text-xs font-medium hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:h-6";
+  "inline-flex h-7 items-center rounded-md border border-border px-2 text-xs font-medium hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 sm:h-6";
 
 /** The Projects window: one row per project with its chats, its last activity and two actions. */
 export function ProjectsWindow() {
