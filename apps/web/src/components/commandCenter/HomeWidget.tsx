@@ -96,7 +96,7 @@ export function HomeCard({
           <Link
             to={to}
             className={cn(
-              "inline-flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring",
+              "inline-flex min-w-0 items-center gap-2 rounded-sm pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring",
               stretch && "after:absolute after:inset-0 after:rounded-2xl",
             )}
           >
@@ -109,7 +109,7 @@ export function HomeCard({
             to={to}
             tabIndex={-1}
             aria-label={`Open ${label}`}
-            className="relative z-10 ml-auto grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground motion-reduce:transition-none"
+            className="relative z-10 ml-auto grid size-6 shrink-0 place-items-center pointer-coarse:-my-2.5 pointer-coarse:-me-2.5 pointer-coarse:size-11 rounded-md text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground motion-reduce:transition-none"
           >
             <ArrowUpRightIcon aria-hidden className="size-3.5" />
           </Link>

@@ -33,7 +33,7 @@ export function PhoneNewChatButton() {
       type="button"
       aria-label="New chat"
       onClick={() => void startChat()}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [-webkit-app-region:no-drag]"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [-webkit-app-region:no-drag]"
     >
       <SquarePenIcon aria-hidden className="size-4.5" />
     </button>

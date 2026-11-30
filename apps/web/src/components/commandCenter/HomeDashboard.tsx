@@ -152,7 +152,7 @@ function NeedsYouCard({ className }: { readonly className?: string }) {
               </p>
               <Link
                 to="/inbox"
-                className="rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                className="rounded-sm text-sm font-medium underline underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 See every notification
               </Link>
@@ -237,7 +237,7 @@ function TodayCard() {
                 No priorities for today{dueNote ? ` · ${dueNote}` : ""}.{" "}
                 <Link
                   to="/today"
-                  className="rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="rounded-sm font-medium text-foreground underline underline-offset-4 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   Plan today
                 </Link>
@@ -323,7 +323,7 @@ function TasksCard({ className }: { readonly className?: string }) {
                     No open tasks.{" "}
                     <Link
                       to="/tasks"
-                      className="rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                      className="rounded-sm font-medium text-foreground underline underline-offset-4 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       Add a task
                     </Link>

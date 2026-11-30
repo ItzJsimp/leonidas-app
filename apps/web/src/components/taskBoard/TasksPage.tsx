@@ -535,7 +535,7 @@ export function TasksPage() {
                     data-tour={view === "roadmap" ? "tasks-roadmap-tab" : undefined}
                     onClick={() => changeView(view)}
                     className={cn(
-                      "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       prefs.view === view
                         ? "bg-background font-medium text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
