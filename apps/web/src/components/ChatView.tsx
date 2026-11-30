@@ -497,7 +497,7 @@ import {
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { TaskStrip } from "./chat/TaskStrip";
+import { TaskBar } from "./chat/TaskBar";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
@@ -11045,7 +11045,7 @@ export default function ChatView(props: ChatViewProps) {
                       >
                         <div className="relative z-10">
                           {isServerThread ? (
-                            <TaskStrip
+                            <TaskBar
                               environmentId={activeThread.environmentId}
                               threadId={activeThread.id}
                             />
