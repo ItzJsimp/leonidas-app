@@ -1,99 +1,182 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, TaskBoardTaskStatus, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { CheckIcon, ExternalLinkIcon, ListTodoIcon, Undo2Icon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  ListTodoIcon,
+  Undo2Icon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { useQuietThreadShell } from "~/state/entities";
 
 import { ChecklistBar, StatusBadge } from "../taskBoard/TaskBadges";
+import { PresenceChips, TaskPresenceProvider } from "../taskBoard/TaskPresence";
 import { priorityLabel } from "../taskBoard/taskBoard.logic";
 import { lastNote } from "./linkedTask.logic";
 import { startSendBackDraft } from "./sendBackDraft";
+import { announcement, barShows } from "./taskBar.logic";
+import { useTaskBarStore } from "./taskBarStore";
 import { useLinkedTask } from "./useLinkedTask";
 
+/** How long an approved card stays on screen as Done before the bar hides. */
+const DONE_LINGER_MS = 4_000;
+
 /**
- * The task on top of the message box while it is in progress or in review, so the user sees that
- * this chat works on a real card, and decides on it here.
+ * The one place a chat shows its task card: a one-line bar on the message box that opens to the
+ * full card and, at review, to the decision.
  */
-export function TaskStrip(props: {
+export function TaskBar(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }) {
-  // The header chip polls the board for this chat; this strip reads the same cache.
-  const { task, update } = useLinkedTask(props.environmentId, props.threadId, false);
+  // The header chip is gone, so this bar is the one caller per chat that polls.
+  const { task, update } = useLinkedTask(props.environmentId, props.threadId, true);
   const shell = useQuietThreadShell(scopeThreadRef(props.environmentId, props.threadId));
   const navigate = useNavigate();
-  if (!task || (task.status !== "in_progress" && task.status !== "review")) return null;
+  const expanded = useTaskBarStore((state) => state.expanded);
+  const setExpanded = useTaskBarStore((state) => state.setExpanded);
+  const syncReview = useTaskBarStore((state) => state.syncReview);
+  const panelId = useId();
+  const [justDone, setJustDone] = useState(false);
+  const [spoken, setSpoken] = useState("");
+  const previous = useRef<{ id: string; status: TaskBoardTaskStatus } | null>(null);
+
+  const taskId = task?.id;
+  const status = task?.status;
+  const title = task?.title;
+  useEffect(() => {
+    if (!taskId || !status || title === undefined) return;
+    syncReview({ id: taskId, status });
+    const before = previous.current?.id === taskId ? previous.current.status : null;
+    previous.current = { id: taskId, status };
+    if (before === null) return;
+    const words = announcement(before, { status, title });
+    if (words) setSpoken(words);
+    if (status === "done" && before !== "done") setJustDone(true);
+  }, [taskId, status, title, syncReview]);
+
+  useEffect(() => {
+    if (!justDone) return;
+    const timer = window.setTimeout(() => setJustDone(false), DONE_LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [justDone]);
+
+  const live = (
+    <div role="status" aria-live="polite" className="sr-only">
+      {spoken}
+    </div>
+  );
+  if (!task || !barShows(task.status, justDone)) return live;
+
   const inReview = task.status === "review";
-  const note = inReview ? lastNote(task) : null;
+  const isDone = task.status === "done";
+  const working = !inReview && !isDone && shell?.runtime?.status === "running";
   const kind = task.kind === "agent_run" ? "Task" : "Task card";
+  const note = inReview ? lastNote(task) : null;
+  const open = expanded && !isDone;
+  const meta = [kind, priorityLabel(task.priority), task.projectSlug].filter(Boolean).join(" · ");
 
   const sendBack = () => {
     void update({ status: "in_progress", note: "Sent back from chat" }, "Could not send back");
     startSendBackDraft(scopeThreadRef(props.environmentId, props.threadId));
   };
+  const approve = (note: string) =>
+    void update({ status: "done", note }, "Could not close the card");
 
   return (
     <section
       aria-label={`${kind}: ${task.title}`}
-      className="@container rounded-t-2xl border-b border-border bg-surface-raised px-3 py-2.5 sm:px-4"
+      className="@container rounded-t-2xl border-b border-border bg-surface-raised"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-state/15 text-state">
-          <ListTodoIcon aria-hidden className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs text-muted-foreground">
-            {[kind, priorityLabel(task.priority), task.projectSlug].filter(Boolean).join(" · ")}
-          </p>
-          <p className="truncate text-sm font-semibold">{task.title}</p>
-        </div>
-        <div className="flex items-center gap-3 @max-xl:order-last @max-xl:w-full @max-xl:justify-between">
-          {!inReview && shell?.runtime?.status === "running" ? (
-            <span className="flex items-center gap-2 text-xs">
-              <span
-                aria-hidden
-                className="size-2 rounded-full bg-warning motion-safe:animate-pulse"
-              />
-              Working now
-            </span>
-          ) : (
-            <StatusBadge status={task.status} />
+      {live}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        disabled={isDone}
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-t-2xl px-3 py-1.5 text-start transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11 sm:px-4"
+      >
+        <ListTodoIcon aria-hidden className="size-4 shrink-0 text-state" />
+        {working ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs">
+            <span
+              aria-hidden
+              className="size-2 rounded-full bg-warning motion-safe:animate-pulse"
+            />
+            Working now
+          </span>
+        ) : (
+          <StatusBadge status={task.status} />
+        )}
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            open ? "text-xs text-muted-foreground" : "text-sm font-medium",
           )}
-          <ChecklistBar checklist={task.checklist} />
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label="Open card"
-          className="shrink-0 max-sm:size-11"
-          onClick={() => void navigate({ to: "/tasks", search: { task: task.id } })}
         >
-          <ExternalLinkIcon aria-hidden />
-          <span className="@max-xl:hidden">Open card</span>
-        </Button>
-      </div>
-      {inReview ? (
-        <>
-          {note ? <p className="mt-2 text-sm text-foreground sm:ps-10">{note}</p> : null}
-          <div className="mt-2.5 flex justify-end gap-2 max-sm:grid max-sm:grid-cols-[2fr_3fr]">
-            <Button variant="outline" size="sm" className="max-sm:h-11" onClick={sendBack}>
-              <Undo2Icon aria-hidden />
-              Send back
-            </Button>
+          {open ? meta : task.title}
+        </span>
+        {isDone ? null : (
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
+          />
+        )}
+      </button>
+      {open ? (
+        <div id={panelId} className="px-3 pb-2.5 sm:px-4">
+          <p className="text-sm font-semibold">{task.title}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <ChecklistBar checklist={task.checklist} />
+            <TaskPresenceProvider tasks={[task]}>
+              <PresenceChips taskId={task.id} />
+            </TaskPresenceProvider>
+          </div>
+          {note ? <p className="mt-2 text-sm text-foreground">{note}</p> : null}
+          <div className="mt-2.5 flex flex-wrap justify-end gap-2 max-sm:grid max-sm:grid-cols-2">
             <Button
+              variant="outline"
               size="sm"
               className="max-sm:h-11"
-              onClick={() =>
-                void update({ status: "done", note: "Approved in chat" }, "Could not approve")
-              }
+              onClick={() => void navigate({ to: "/tasks", search: { task: task.id } })}
             >
-              <CheckIcon aria-hidden />
-              Approve and close
+              <ExternalLinkIcon aria-hidden />
+              Open card
             </Button>
+            {inReview ? (
+              <>
+                <Button variant="outline" size="sm" className="max-sm:h-11" onClick={sendBack}>
+                  <Undo2Icon aria-hidden />
+                  Send back
+                </Button>
+                <Button
+                  size="sm"
+                  className="max-sm:col-span-2 max-sm:h-11"
+                  onClick={() => approve("Approved in chat")}
+                >
+                  <CheckIcon aria-hidden />
+                  Approve and close
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-sm:h-11"
+                onClick={() => approve("Marked done in chat")}
+              >
+                <CheckIcon aria-hidden />
+                Mark done
+              </Button>
+            )}
           </div>
-        </>
+        </div>
       ) : null}
     </section>
   );

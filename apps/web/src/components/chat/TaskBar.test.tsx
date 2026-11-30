@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { startSendBackDraft } from "./sendBackDraft";
-import { TaskStrip } from "./TaskStrip";
+import { TaskBar } from "./TaskBar";
 
 const card = (threadId: string, title: string, status: string) => ({
   id: title,
@@ -29,12 +29,20 @@ const boards: Record<string, ReturnType<typeof card>[]> = {
     card("busy-thread", "Busy card", "in_progress"),
     card("idle-thread", "Idle card", "in_progress"),
     card("todo-thread", "Waiting card", "todo"),
+    card("done-thread", "Done card", "done"),
     { ...card("auto-thread", "Auto card", "in_progress"), kind: "agent_run" as const },
   ],
 };
 
+// The saved open or closed choice. Server rendering reads a store's first state only, so the test owns it.
+const bar = { expanded: false };
+vi.mock("./taskBarStore", () => ({
+  useTaskBarStore: (select: (state: object) => unknown) =>
+    select({ expanded: bar.expanded, setExpanded: () => {}, syncReview: () => {} }),
+}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("~/state/entities", () => ({
+  useThreadShells: () => [],
   useQuietThreadShell: (ref: { threadId: string }) =>
     ref.threadId === "busy-thread" ? { runtime: { status: "running" } } : null,
 }));
@@ -56,44 +64,66 @@ vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {
 
 const render = (environmentId: string, threadId: string) =>
   renderToStaticMarkup(
-    <TaskStrip
+    <TaskBar
       environmentId={EnvironmentId.make(environmentId)}
       threadId={ThreadId.make(threadId)}
     />,
   );
 
-describe("TaskStrip", () => {
-  it("names the card and says the chat is working on it", () => {
-    const html = render("remote-env", "busy-thread");
-    expect(html).toContain("Task card");
-    expect(html).toContain("Busy card");
-    expect(html).toContain("High");
-    expect(html).toContain("Working now");
-    expect(html).toContain("Open card");
+const renderAt = (expanded: boolean, environmentId: string, threadId: string) => {
+  bar.expanded = expanded;
+  return render(environmentId, threadId);
+};
+
+describe("TaskBar collapsed", () => {
+  it("is one line with status, title and a closed toggle by default", () => {
+    bar.expanded = false;
+    const html = render("remote-env", "idle-thread");
+    expect(html).toContain("Idle card");
+    expect(html).toContain("In progress");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Open card");
     expect(html).not.toContain("Approve and close");
   });
 
-  it("shows the status, not Working now, when the chat is idle", () => {
-    const html = render("remote-env", "idle-thread");
-    expect(html).toContain("In progress");
-    expect(html).not.toContain("Working now");
+  it("shows a card that has not started", () => {
+    expect(renderAt(false, "remote-env", "todo-thread")).toContain("Waiting card");
   });
 
-  it("asks for a decision on the card from the chat's own machine", () => {
-    const html = render("remote-env", "remote-thread");
-    expect(html).toContain("Remote card");
+  it("says Working now while the chat runs", () => {
+    expect(renderAt(false, "remote-env", "busy-thread")).toContain("Working now");
+  });
+});
+
+describe("TaskBar expanded", () => {
+  it("shows the full card and Mark done while work goes on", () => {
+    const html = renderAt(true, "remote-env", "idle-thread");
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain("Task card · High · reports");
+    expect(html).toContain("Open card");
+    expect(html).toContain("Mark done");
+    expect(html).not.toContain("Approve and close");
+  });
+
+  it("asks for a decision at review on the chat's own machine", () => {
+    const html = renderAt(true, "remote-env", "remote-thread");
     expect(html).toContain("Send back");
     expect(html).toContain("Approve and close");
+    expect(html).not.toContain("Mark done");
   });
 
   it("calls an automatic request card a task", () => {
-    const html = render("remote-env", "auto-thread");
-    expect(html).toContain("Auto card");
+    const html = renderAt(true, "remote-env", "auto-thread");
+    expect(html).toContain("Task · High");
     expect(html).not.toContain("Task card");
   });
+});
 
-  it("stays hidden before work starts", () => {
-    expect(render("remote-env", "todo-thread")).toBe("");
+describe("TaskBar hidden", () => {
+  it("shows only the screen reader notice for a closed card", () => {
+    const html = renderAt(true, "remote-env", "done-thread");
+    expect(html).not.toContain("Done card");
+    expect(html).toContain('aria-live="polite"');
   });
 });
 
