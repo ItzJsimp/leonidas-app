@@ -514,7 +514,7 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
               {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat)}
             </TooltipPopup>
           </Tooltip>
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center gap-0.5 pointer-coarse:gap-5">
             {typeof revertTurnCount === "number" && (
               <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
             )}
