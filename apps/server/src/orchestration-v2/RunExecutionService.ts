@@ -1351,39 +1351,55 @@ export const layer: Layer.Layer<
                 const isRootProviderThreadUpdate =
                   event.type === "provider_thread.updated" &&
                   event.providerThread.id === input.providerThread.id;
-                const storedEvents = yield* providerEventIngestor.ingestNormalized({
-                  analyticsContext: {
-                    modelSelection: input.modelSelection,
-                    runtimeMode: input.runtimePolicy.runtimeMode,
-                    interactionMode: input.runtimePolicy.interactionMode,
-                  },
-                  providerSessionId: input.providerSessionId,
-                  providerInstanceId: input.run.providerInstanceId,
-                  threadId: input.run.threadId,
-                  runId: input.run.id,
-                  nodeId: input.rootNode.id,
-                  event: deliveredEvent,
-                  ...(isRootProviderThreadUpdate
-                    ? rootTerminalAlreadySeen
-                      ? {
-                          writeIfProviderThreadOwner: {
-                            providerThreadId: input.providerThread.id,
-                            runId: input.run.id,
-                            activeAttemptId: input.attempt.id,
-                            expectedLastRunOrdinal: input.run.ordinal,
-                          },
-                        }
-                      : {
-                          writeIfRunCurrent: {
-                            runId: input.run.id,
-                            activeAttemptId: input.attempt.id,
-                            expectedStatus: "running" as const,
-                          },
-                        }
-                    : {}),
-                });
-                storedEventCount = storedEvents.length;
+                const storedEvents = yield* providerEventIngestor
+                  .ingestNormalized({
+                    analyticsContext: {
+                      modelSelection: input.modelSelection,
+                      runtimeMode: input.runtimePolicy.runtimeMode,
+                      interactionMode: input.runtimePolicy.interactionMode,
+                    },
+                    providerSessionId: input.providerSessionId,
+                    providerInstanceId: input.run.providerInstanceId,
+                    threadId: input.run.threadId,
+                    runId: input.run.id,
+                    nodeId: input.rootNode.id,
+                    event: deliveredEvent,
+                    ...(isRootProviderThreadUpdate
+                      ? rootTerminalAlreadySeen
+                        ? {
+                            writeIfProviderThreadOwner: {
+                              providerThreadId: input.providerThread.id,
+                              runId: input.run.id,
+                              activeAttemptId: input.attempt.id,
+                              expectedLastRunOrdinal: input.run.ordinal,
+                            },
+                          }
+                        : {
+                            writeIfRunCurrent: {
+                              runId: input.run.id,
+                              activeAttemptId: input.attempt.id,
+                              expectedStatus: "running" as const,
+                            },
+                          }
+                      : {}),
+                  })
+                  .pipe(
+                    // One update that does not match the schema must not end the turn.
+                    // Storage failures and the terminal event still fail the run.
+                    Effect.catchTags({
+                      ProviderEventNormalizeError: (error) =>
+                        event.type !== "turn.terminal" && Schema.isSchemaError(error.cause)
+                          ? Effect.logError("orchestration V2 dropped an invalid provider event", {
+                              runId: input.run.id,
+                              eventType: event.type,
+                              cause: error.cause,
+                            }).pipe(Effect.as(null))
+                          : Effect.fail(error),
+                    }),
+                  );
+                storedEventCount = storedEvents?.length ?? 0;
                 if (
+                  storedEvents !== null &&
                   isRootProviderThreadUpdate &&
                   rootTerminalAlreadySeen &&
                   storedEventCount === 0
@@ -1459,6 +1475,19 @@ export const layer: Layer.Layer<
                 });
                 if (yield* Ref.get(rootRunFinalized)) return;
                 const providerThread = yield* Ref.get(latestProviderThread);
+                // The provider can still be at work. Stop its turn first, or every
+                // later turn fails with "the previous turn is still running".
+                const providerTurnId =
+                  (yield* Ref.get(eventRouting)).rootProviderTurnId ?? input.attempt.providerTurnId;
+                if (!(yield* Ref.get(rootTerminalSeen)) && providerTurnId !== null) {
+                  yield* input.session.interruptTurn({ providerThread, providerTurnId }).pipe(
+                    Effect.timeout("30 seconds"),
+                    Effect.ignoreCause({
+                      log: true,
+                      message: "Failed to stop the provider turn of a failed run.",
+                    }),
+                  );
+                }
                 const latestItemOrdinal = yield* Ref.get(latestTurnItemOrdinal);
                 const openSubagents = yield* Ref.get(openRunOwnedSubagents);
                 let nextRetryWarningAt = completedAt;

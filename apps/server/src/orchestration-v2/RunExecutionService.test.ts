@@ -39,6 +39,7 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -4301,6 +4302,46 @@ it.effect.each([true, false])(
     }),
 );
 
+it.effect("stops the provider turn when event ingestion fails the run", () =>
+  Effect.gen(function* () {
+    const interrupted: Array<ProviderTurnId> = [];
+    const { observed } = yield* captureRootRunTermination({
+      key: "ingest-failure-interrupt",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      ingestNormalized: () => Effect.die("ingestion failed"),
+      interruptTurn: (request) => Effect.sync(() => void interrupted.push(request.providerTurnId)),
+    });
+    assert.deepEqual(interrupted, [
+      backgroundScenarioIds("ingest-failure-interrupt").rootProviderTurnId,
+    ]);
+    assert.include(observed, "run:failed");
+  }),
+);
+
+it.effect("keeps the turn when one provider event does not match the schema", () =>
+  Effect.gen(function* () {
+    const invalid = yield* Schema.decodeUnknownEffect(Schema.String)(1).pipe(Effect.flip);
+    const { observed } = yield* captureRootRunTermination({
+      key: "invalid-event-dropped",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      seedOpenSubagent: true,
+      ingestNormalized: (request) =>
+        request.event.type === "node.updated"
+          ? Effect.fail(
+              new ProviderEventIngestor.ProviderEventNormalizeError({
+                providerSessionId: request.providerSessionId,
+                threadId: request.threadId,
+                providerEvent: request.event,
+                cause: invalid,
+              }),
+            )
+          : Effect.succeed([]),
+    });
+    assert.include(observed, "run:interrupted");
+    assert.notInclude(observed, "run:failed");
+  }),
+);
+
 it.effect("stops pending recovery at service shutdown", () =>
   Effect.gen(function* () {
     const failedWrite = yield* Deferred.make<void>();
@@ -4342,6 +4383,7 @@ function captureRootRunTermination(input: {
     ProviderAdapter.ProviderAdapterV2Error
   >;
   readonly startTurn?: ProviderAdapter.ProviderAdapterV2SessionRuntime["startTurn"];
+  readonly interruptTurn?: ProviderAdapter.ProviderAdapterV2SessionRuntime["interruptTurn"];
   readonly onStartFailure?: (
     error: RunExecutionService.RunExecutionServiceV2Error,
   ) => Effect.Effect<void>;
@@ -4450,6 +4492,7 @@ function captureRootRunTermination(input: {
         providerSessionId: ProviderSessionId.make(`session:${input.key}`),
         session: {
           events: Stream.empty,
+          interruptTurn: input.interruptTurn ?? (() => Effect.void),
           subscribeEvents: Effect.succeed({
             events:
               input.events?.(ids) ??

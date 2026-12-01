@@ -899,10 +899,11 @@ export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(
       timeoutMs: Schema.optional(Schema.Int),
       /**
        * When the app first saw the command running; the panel shows time against the limit.
-       * FromString, not DateTimeUtc: provider threads are stored as JSON text and a plain
-       * DateTimeUtc cannot decode that text, which stopped the server at startup.
+       * Both forms must decode. Stored provider threads hold JSON text (a plain DateTimeUtc
+       * stopped the server at startup). Live provider events hold a DateTime value (a
+       * string-only schema failed the turn). The string member is first, so it encodes.
        */
-      startedAt: Schema.optional(Schema.DateTimeUtcFromString),
+      startedAt: Schema.optional(Schema.Union([Schema.DateTimeUtcFromString, Schema.DateTimeUtc])),
     }),
     Schema.Struct({ ...PendingBackgroundTaskFields, kind: Schema.Literal("monitor") }),
     Schema.Struct({ ...PendingBackgroundTaskFields, kind: Schema.Literal("background_task") }),
