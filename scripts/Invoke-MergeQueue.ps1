@@ -72,6 +72,13 @@ function Invoke-Gate([string]$base) {
         try { $out = node scripts/smoke.mjs 2>&1 | Out-String; $ok = $LASTEXITCODE -eq 0 } finally { Pop-Location }
         if (-not $ok) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('smoke'); Notes = @($out.Trim().Split("`n") | Select-Object -Last 5) } }
     }
+    # New-user proof for setup, settings and AIOS-loading changes. Warn only until it has run stable
+    # for two weeks (2026-12-15), then make it red. See .agents/rules/every-user.md.
+    if ($changed -match '^(apps|packages)/.*(aios|settings|setup|onboard|welcome|bootstrap)') {
+        Push-Location $LandWorktree
+        try { $frOut = node scripts/smoke.mjs --first-run 2>&1 | Out-String; $frOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+        if (-not $frOk) { Write-Warning "first-run check failed (warn only): $(@($frOut.Trim().Split("`n") | Select-Object -Last 3) -join ' | ')" }
+    }
     # A push ships a release: a user-visible commit with no plain Release-Note must not land.
     Push-Location $LandWorktree
     try { $notesOut = node scripts/check-release-notes.ts "$base..HEAD" auto 2>&1 | Out-String; $notesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }

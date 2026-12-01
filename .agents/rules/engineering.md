@@ -31,6 +31,7 @@ The most common defect is a change that works on the tested path and is missing 
 - **Contracts:** wire types live in `packages/contracts`; change the schema and every client follows.
 - **Reverse states:** a way in needs a way out and a way to see it (snooze/unsnooze, close/reopen).
 - **Connection modes:** local, remote/relay and tunnel differ; multi-device is real.
+- **Other users:** check the change against Alex, a new user with no AIOS, one provider or none, and none of Jake's data ([every-user](./every-user.md)).
 - **Docs:** check whether existing guidance became wrong.
 
 ## Dev servers

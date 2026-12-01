@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 // @ts-expect-error The guard is a plain .mjs script with no type declarations.
-import { findViolations } from "./guard-staged-policy.mjs";
+import { findOwnerValues, findViolations } from "./guard-staged-policy.mjs";
 
 const BS = String.fromCharCode(92);
 const EM_DASH = String.fromCharCode(0x2014);
@@ -45,5 +45,32 @@ describe("findViolations", () => {
     const token = "ghp_" + "b".repeat(32);
     expect(findViolations(`+++ b/a.ts\n@@ -1 +0,0 @@\n-${token}`)).toEqual([]);
     expect(findViolations(diff("CONSTRAINTS.md", `x ${token}`))).toEqual([]);
+  });
+});
+
+describe("findOwnerValues", () => {
+  it("flags owner values in app code, with file and line", () => {
+    expect(
+      findOwnerValues(
+        diff(
+          "apps/web/src/a.ts",
+          "const ok = 1;",
+          'const root = "Leonidas AIOS";',
+          'const h = "box.tail1a2b3.ts.net";',
+        ),
+      ),
+    ).toEqual([
+      { file: "apps/web/src/a.ts", line: 2, rule: "owner AIOS name" },
+      { file: "apps/web/src/a.ts", line: 3, rule: "tailnet host" },
+    ]);
+  });
+
+  it("skips tests, docs, other folders and lines with the allow marker", () => {
+    const line = "const n = 'SimplyGersi';";
+    expect(findOwnerValues(diff("apps/web/src/a.test.ts", line))).toEqual([]);
+    expect(findOwnerValues(diff("docs/a.md", line))).toEqual([]);
+    expect(
+      findOwnerValues(diff("packages/x/a.ts", `${line} // allow-owner-value: old data`)),
+    ).toEqual([]);
   });
 });
