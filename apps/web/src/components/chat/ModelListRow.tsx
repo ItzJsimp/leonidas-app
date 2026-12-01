@@ -152,6 +152,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
           </div>
         )}
         {props.stats ? <ModelStatChips stats={props.stats} /> : null}
+        {/* A phone has no hover, so the reason a model cannot be picked shows under its name. */}
+        {props.disabledReason ? (
+          <div className="mt-1 hidden text-xs leading-snug text-warning-foreground pointer-coarse:block">
+            {props.disabledReason}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">

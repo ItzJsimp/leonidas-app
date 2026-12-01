@@ -973,7 +973,7 @@ function MarkdownCodeBlock({
       headerProps={THREAD_FIND_IGNORE_PROPS}
       actions={
         <span
-          className="flex items-center gap-0.5"
+          className="flex items-center gap-0.5 pointer-coarse:gap-3"
           role="toolbar"
           ref={rovingGroup}
           aria-label="Code block actions"
