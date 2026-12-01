@@ -220,10 +220,6 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   const sidebarProviderStyle = {
     // The whole screen, or what the iPhone keyboard leaves visible.
     height: "var(--app-height, 100dvh)",
-    // The tab bar's More tab replaces the menu button, so headers need no room for it.
-    ...(tabBarVisible
-      ? { "--workspace-titlebar-content-left": "var(--workspace-controls-left)" }
-      : {}),
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...(isMacosDesktop && !isWindowFullscreen
@@ -262,7 +258,6 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
       <SidebarProvider
         className="min-h-0! flex-col"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        data-phone-tabs={tabBarVisible ? "true" : undefined}
         defaultOpen
         style={sidebarProviderStyle}
       >
@@ -270,7 +265,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
         <ProjectProjectionRetention />
         <div className="flex min-h-0 w-full flex-1">
-          {railVisible ? <AppRail /> : <RailDrawer showButton={!tabBarVisible} />}
+          {railVisible ? <AppRail /> : <RailDrawer />}
           {children}
         </div>
         {/* The tab bar replaces the status bar on a phone: the menu drawer shows the version. */}
