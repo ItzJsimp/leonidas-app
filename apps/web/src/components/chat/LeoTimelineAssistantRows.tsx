@@ -226,7 +226,8 @@ function AssistantMessageMeta({
       {runIdentity ? <RunIdentityTag identity={runIdentity} /> : null}
       <div
         className={cn(
-          "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
+          // A touch tap area is 44 px, so the small buttons sit 44 px apart and a tap cannot hit two.
+          "flex items-center gap-2 pointer-coarse:gap-5 text-xs tabular-nums transition-opacity duration-200",
           alwaysVisible
             ? "opacity-100"
             : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
