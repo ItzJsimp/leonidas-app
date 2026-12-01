@@ -789,17 +789,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
 
   // Touch has no hover or right click: a long press opens the row menu and a
   // left swipe archives (or unarchives) the chat.
-  const rowElementRef = useRef<HTMLElement | null>(null);
+  // The row frame holds the controls and moves on swipe; the role=button beside it is the focus target.
+  const rowFrameRef = useRef<HTMLDivElement>(null);
   const setRowElement = useCallback(
     (node: HTMLElement | null) => {
-      rowElementRef.current = node;
       rowRef(node);
     },
     [rowRef],
   );
   const swipeRevealRef = useRef<HTMLDivElement>(null);
   const touch = useRowTouchGestures({
-    rowRef: rowElementRef,
+    rowRef: rowFrameRef,
     revealRef: swipeRevealRef,
     canSwipe: canOperateThread && props.settlementSupported && variantAction !== "unsnooze",
     onLongPress: (point) => onContextMenu(threadRef, point),
@@ -1011,7 +1011,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   // a useful hierarchy nor a reliable hover cue. Status now lives in the row
   // content; surface is reserved for interaction (hover, multi-select, route).
   const rowSurfaceClassName = cn(
-    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none touch-pan-y focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left select-none touch-pan-y",
     variantAction === "unsettle" &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*]:text-secondary-label",
@@ -1243,27 +1243,33 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           <TooltipTrigger
             render={
               <div
-                ref={setRowElement}
-                role="button"
-                tabIndex={0}
-                aria-label={
-                  activityLine
-                    ? `${accessibility.label}. ${activityLine.text}${activityLine.progress ? `, step ${activityLine.progress}` : ""}`
-                    : accessibility.label
-                }
-                aria-current={accessibility.current}
-                data-testid="sidebar-row-slim"
-                aria-busy={isRegeneratingTitle || undefined}
+                ref={rowFrameRef}
                 className={cn(rowSurfaceClassName, "flex h-9 items-center gap-2.5 px-2.5")}
                 {...touch.handlers}
                 onClick={handleClick}
                 onDoubleClick={handleDoubleClick}
-                onKeyDown={handleKeyDown}
                 onContextMenu={handleContextMenu}
               />
             }
           >
-            {accessibleTitle}
+            {/* The row's button sits beside its controls, not around them (axe nested-interactive). */}
+            <div
+              ref={setRowElement}
+              role="button"
+              tabIndex={0}
+              aria-label={
+                activityLine
+                  ? `${accessibility.label}. ${activityLine.text}${activityLine.progress ? `, step ${activityLine.progress}` : ""}`
+                  : accessibility.label
+              }
+              aria-current={accessibility.current}
+              data-testid="sidebar-row-slim"
+              aria-busy={isRegeneratingTitle || undefined}
+              className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onKeyDown={handleKeyDown}
+            >
+              {accessibleTitle}
+            </div>
             {/* Settled history recedes: dimmed favicon at rest, restored on
               hover so the tail stays scannable when you're hunting. */}
             <span
@@ -1430,27 +1436,33 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
         <TooltipTrigger
           render={
             <div
-              ref={setRowElement}
-              role="button"
-              tabIndex={0}
-              aria-label={
-                activityLine
-                  ? `${accessibility.label}. ${activityLine.text}${activityLine.progress ? `, step ${activityLine.progress}` : ""}`
-                  : accessibility.label
-              }
-              aria-current={accessibility.current}
-              data-testid="sidebar-row-card"
-              aria-busy={isRegeneratingTitle || undefined}
+              ref={rowFrameRef}
               className={rowSurfaceClassName}
               {...touch.handlers}
               onClick={handleClick}
               onDoubleClick={handleDoubleClick}
-              onKeyDown={handleKeyDown}
               onContextMenu={handleContextMenu}
             />
           }
         >
-          {accessibleTitle}
+          {/* The row's button sits beside its controls, not around them (axe nested-interactive). */}
+          <div
+            ref={setRowElement}
+            role="button"
+            tabIndex={0}
+            aria-label={
+              activityLine
+                ? `${accessibility.label}. ${activityLine.text}${activityLine.progress ? `, step ${activityLine.progress}` : ""}`
+                : accessibility.label
+            }
+            aria-current={accessibility.current}
+            data-testid="sidebar-row-card"
+            aria-busy={isRegeneratingTitle || undefined}
+            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onKeyDown={handleKeyDown}
+          >
+            {accessibleTitle}
+          </div>
           <div
             className={cn(
               "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",

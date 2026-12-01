@@ -57,6 +57,13 @@ function resetSidebarRedesignState() {
   return stack;
 }
 
+// Same rule as axe nested-interactive: a role=button must not hold focusable children.
+function countNestedInteractive(root: ParentNode): number {
+  return [...root.querySelectorAll('[role="button"]')].filter((el) =>
+    el.querySelector("button, a[href], input, select, textarea, [tabindex]"),
+  ).length;
+}
+
 describe("SidebarViewMenu redesign", () => {
   it("renders Display header, 5 group tiles, segmented controls, and Switch rows for Show on rows", async () => {
     using _cleanup = resetSidebarRedesignState();
@@ -374,6 +381,7 @@ describe("LeoSidebarDraftBlock and SidebarGroupHeading redesign", () => {
     expect(draftsToggle).not.toBeNull();
     expect(draftsToggle.getAttribute("aria-expanded")).toBe("true");
     expect(screen.container.querySelectorAll('[data-testid="sidebar-draft-row"]').length).toBe(2);
+    expect(countNestedInteractive(screen.container)).toBe(0);
 
     // Collapsing keeps only the route-active draft row visible
     await act(async () => {
