@@ -79,7 +79,8 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
     };
 
     const unobserve = observeResize(canvas, resize);
-    start();
+    // A phone draws the dots once and keeps them still: a 30 fps canvas drains the battery.
+    if (!window.matchMedia("(pointer: coarse)").matches) start();
     return () => {
       stop();
       unobserve();

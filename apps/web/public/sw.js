@@ -96,7 +96,11 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows[0];
-      if (open) return open.navigate("/inbox").then((client) => client?.focus());
+      if (open) {
+        // The page moves itself (no reload), so a chat the user is typing in keeps its text.
+        open.postMessage({ type: "open", to: "/inbox" });
+        return open.focus();
+      }
       return self.clients.openWindow("/inbox");
     }),
   );

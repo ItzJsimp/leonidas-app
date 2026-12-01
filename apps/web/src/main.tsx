@@ -30,6 +30,13 @@ const history = isElectron ? createHashHistory() : createBrowserHistory();
 
 const router = getRouter(history);
 registerUserErrorNavigator((to) => router.history.push(to));
+// A tapped phone alert asks the open app to move itself, so the app does not reload.
+navigator.serviceWorker?.addEventListener("message", (event: MessageEvent<unknown>) => {
+  const data = event.data as { type?: string; to?: string } | null;
+  if (data?.type === "open" && typeof data.to === "string" && /^\/(?!\/)/u.test(data.to)) {
+    router.history.push(data.to);
+  }
+});
 installUnhandledRejectionToasts();
 
 if (isElectron) {
