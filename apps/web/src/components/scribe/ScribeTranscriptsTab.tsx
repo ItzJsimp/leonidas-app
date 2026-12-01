@@ -35,6 +35,7 @@ import {
   takeFilter,
   timeLabel,
   visibleDayItems,
+  wordDiff,
   type DayGroup,
   type TakeKind,
 } from "./transcripts.logic";
@@ -59,6 +60,7 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
   const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
   const [collapsedDays, setCollapsedDays] = useState<ReadonlySet<string>>(new Set());
   const [showRaw, setShowRaw] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
   const [kind, setKind] = useState<TakeKind>("all");
   const [app, setApp] = useState<string>(ANY_APP);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
@@ -325,6 +327,14 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
         >
           {showRaw ? "Show cleaned text" : "Show what you said"}
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={showDiff}
+          onClick={() => setShowDiff((current) => !current)}
+        >
+          Highlight changes
+        </Button>
       </div>
 
       {groups.length === 0 ? (
@@ -366,6 +376,7 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
               collapsed={collapsedDays.has(group.day)}
               open={openDays.has(group.day)}
               showRaw={showRaw}
+              showDiff={showDiff}
               folded={folded.rewrites}
               onToggleCollapsed={() => setCollapsedDays((current) => toggle(current, group.day))}
               onOpen={() => setOpenDays((current) => toggle(current, group.day))}
@@ -402,6 +413,7 @@ function DaySection(props: {
   readonly collapsed: boolean;
   readonly open: boolean;
   readonly showRaw: boolean;
+  readonly showDiff: boolean;
   readonly folded: ReadonlySet<string>;
   readonly onToggleCollapsed: () => void;
   readonly onOpen: () => void;
@@ -439,6 +451,7 @@ function DaySection(props: {
               key={item.id}
               item={item}
               showRaw={props.showRaw}
+              showDiff={props.showDiff}
               fromDictation={props.folded.has(item.id)}
               onDelete={props.onDelete}
             />
@@ -457,6 +470,7 @@ function DaySection(props: {
 function TranscriptCard(props: {
   readonly item: ScribeHistoryItem;
   readonly showRaw: boolean;
+  readonly showDiff: boolean;
   readonly fromDictation?: boolean;
   readonly onDelete: (id: string) => void;
 }) {
@@ -468,6 +482,8 @@ function TranscriptCard(props: {
   const noun = rewrite === null ? "dictation" : "rewrite";
   const long = isLongTranscript(text);
   const [expanded, setExpanded] = useState(false);
+  const diff =
+    props.showDiff && item.rawText.trim() ? wordDiff(item.rawText, item.cleanedText) : null;
   const meta = [
     item.app.replaceAll(".exe", "").trim(),
     `${item.words} ${item.words === 1 ? "word" : "words"}`,
@@ -481,7 +497,22 @@ function TranscriptCard(props: {
       </span>
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm whitespace-pre-wrap", long && !expanded && "line-clamp-4")}>
-          {text}
+          {diff
+            ? diff.flatMap((part, index) => [
+                <span
+                  // oxlint-disable-next-line react/no-array-index-key -- one text's diff never reorders
+                  key={index}
+                  className={cn(
+                    part.kind === "removed" && "bg-destructive/10 text-destructive line-through",
+                    part.kind === "added" && "bg-success/10 text-success",
+                    part.kind !== "same" && "rounded-sm",
+                  )}
+                >
+                  {part.text}
+                </span>,
+                " ",
+              ])
+            : text}
         </p>
         {long ? (
           <Button
