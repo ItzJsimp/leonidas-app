@@ -400,7 +400,8 @@ function Timeline(props: {
   return (
     <section
       aria-label="Timeline"
-      className="rounded-xl border border-border bg-card px-4 pt-3.5 pb-3"
+      // A phone cannot read a 640 px chart: the list below shows each next run.
+      className="rounded-xl border border-border bg-card px-4 pt-3.5 pb-3 max-sm:hidden"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="text-sm font-semibold">Last 2 hours and next 22 hours</h2>
