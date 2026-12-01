@@ -5,6 +5,8 @@ import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 export const PHONE_RECENT_CHAT_LIMIT = 6;
+/** "Show all chats" stops here so a long history does not build a huge list. */
+export const PHONE_ALL_CHAT_LIMIT = 100;
 
 /** "claude-opus-5-5" to "Opus 5.5", "gpt-6-luna" to "GPT-6 Luna". Unknown ids stay as they are. */
 export function modelShortName(model: string): string {

@@ -17,7 +17,7 @@ import { useTwoStateCounts } from "./useTwoStateData";
  * The rail for a window under 728 px: a menu button pinned top-left opens it as a drawer. The
  * sheet keeps focus inside while open, closes on Escape and returns focus to the button.
  */
-export function RailDrawer() {
+export function RailDrawer({ showButton = true }: { readonly showButton?: boolean }) {
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -31,30 +31,32 @@ export function RailDrawer() {
     <Sheet open={open} onOpenChange={setOpen}>
       {/* Pinned where the titlebar leaves room, like the settings sidebar button. */}
       {/* Hidden while open: it sits above the drawer and would cover the workspace switcher. */}
-      <div
-        className={cn(
-          "pointer-events-none fixed top-[var(--workspace-controls-top)] left-[var(--workspace-controls-left)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
-          open && "invisible",
-        )}
-      >
-        <Tip text="Open the menu">
-          <Dialog.Trigger
-            aria-label={railLinkLabel("Open the menu", needsYou)}
-            className="pointer-events-auto relative inline-flex size-[var(--workspace-titlebar-control-size)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none [-webkit-app-region:no-drag]"
-          >
-            <MenuIcon aria-hidden className="size-4" />
-            {needsYou > 0 ? (
-              <span
-                aria-hidden
-                data-testid="menu-needs-you"
-                className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full border-2 border-background bg-primary px-1 text-center text-3xs leading-3 font-semibold text-primary-foreground tabular-nums box-content"
-              >
-                {badgeText(needsYou)}
-              </span>
-            ) : null}
-          </Dialog.Trigger>
-        </Tip>
-      </div>
+      {showButton ? (
+        <div
+          className={cn(
+            "pointer-events-none fixed top-[var(--workspace-controls-top)] left-[var(--workspace-controls-left)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
+            open && "invisible",
+          )}
+        >
+          <Tip text="Open the menu">
+            <Dialog.Trigger
+              aria-label={railLinkLabel("Open the menu", needsYou)}
+              className="pointer-events-auto relative inline-flex size-[var(--workspace-titlebar-control-size)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none [-webkit-app-region:no-drag]"
+            >
+              <MenuIcon aria-hidden className="size-4" />
+              {needsYou > 0 ? (
+                <span
+                  aria-hidden
+                  data-testid="menu-needs-you"
+                  className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full border-2 border-background bg-primary px-1 text-center text-3xs leading-3 font-semibold text-primary-foreground tabular-nums box-content"
+                >
+                  {badgeText(needsYou)}
+                </span>
+              ) : null}
+            </Dialog.Trigger>
+          </Tip>
+        </div>
+      ) : null}
       {/* Focus the drawer, not its first button, so that button's tooltip does not cover the menu. */}
       <SheetPopup
         ref={popupRef}
