@@ -2,11 +2,15 @@ import {
   ClaudeSettings,
   CodexSettings,
   type ExecutionEnvironmentPlatformOs,
+  getProviderReadiness,
+  type ModelSelection,
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+
+import { getDefaultProviderInstanceModel } from "../providerInstances";
 
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 const decodeCodexSettings = Schema.decodeUnknownOption(CodexSettings);
@@ -141,4 +145,36 @@ export function describeAgentsStepContinue(hasReadyAgent: boolean): {
         label: "Continue without an AI",
         note: "No AI is ready yet. You can continue, but chats and the AIOS setup need one AI.",
       };
+}
+
+/** Same quota decision the model picker shows: a usage window is used up and has not reset. */
+export function isOnboardingProviderAtQuota(provider: ServerProvider, nowMs: number): boolean {
+  return getProviderReadiness(provider, { nowMs }).code === "quota_reached";
+}
+
+/**
+ * The account and model Ask starts a chat with: the Settings default when its account is ready
+ * and under its limit, else the first such account's default model. Null when none can take it.
+ */
+export function chooseOnboardingChatSelection(
+  providers: ReadonlyArray<ServerProvider>,
+  settingsDefault: ModelSelection | null,
+  nowMs: number,
+): ModelSelection | null {
+  const usable = providers.filter(
+    (provider) =>
+      getOnboardingProviderState(provider) === "ready" &&
+      !isOnboardingProviderAtQuota(provider, nowMs),
+  );
+  if (
+    settingsDefault &&
+    usable.some((provider) => provider.instanceId === settingsDefault.instanceId)
+  ) {
+    return settingsDefault;
+  }
+  for (const provider of usable) {
+    const model = getDefaultProviderInstanceModel(providers, provider.instanceId);
+    if (model !== undefined) return { instanceId: provider.instanceId, model };
+  }
+  return null;
 }

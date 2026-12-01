@@ -14,11 +14,11 @@ import {
   type ProviderInteractionMode,
   type ModelSelection,
 } from "@t3tools/contracts";
-import { createModelSelection } from "@t3tools/shared/model";
 import { useCallback } from "react";
 
+import { useNowMinute } from "../hooks/useNowMinute";
+import { useEnvironmentSettings } from "../hooks/useSettings";
 import { newMessageId, newProjectId, newThreadId } from "../lib/utils";
-import { getDefaultProviderInstanceModel } from "../providerInstances";
 import { readProjects, waitForProject, waitForThreadShell } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { serverEnvironment } from "../state/server";
@@ -30,7 +30,10 @@ import { DEFAULT_RUNTIME_MODE } from "../types";
 import { resolvedFolderPath } from "./folderInspection.logic";
 import { resolveOnboardingProjectId } from "./projectImport.logic";
 import { useFolderInspection } from "./useFolderInspection";
-import { getOnboardingProviderState } from "./providerReadiness.logic";
+import {
+  chooseOnboardingChatSelection,
+  isOnboardingProviderAtQuota,
+} from "./providerReadiness.logic";
 
 type EnsureFolderProjectResult =
   | { readonly ok: true; readonly projectId: ProjectId; readonly workspaceRoot: string }
@@ -41,6 +44,8 @@ type StartChatResult =
   | { readonly ok: false; readonly message: string };
 
 const NO_PERMISSION_MESSAGE = "This computer does not allow creating chats.";
+const QUOTA_MESSAGE =
+  "You used all of your AI account limit. Wait for it to reset, or connect another AI.";
 
 function folderTitle(folder: string): string {
   const segments = folder.split(/[\\/]+/).filter((segment) => segment.length > 0);
@@ -64,13 +69,16 @@ export function useOnboardingChat(environmentId: EnvironmentId | undefined) {
   const providers = useAtomValue(
     serverEnvironment.providersValueAtom(environmentId ?? ("" as EnvironmentId)),
   );
-  const selectedProvider = providers?.find(
-    (candidate) => getOnboardingProviderState(candidate) === "ready",
+  const settingsDefault = useEnvironmentSettings(
+    environmentId ?? ("" as EnvironmentId),
+    (settings) => settings.defaultModelSelection,
   );
-  const selectedModel =
-    selectedProvider && providers
-      ? getDefaultProviderInstanceModel(providers, selectedProvider.instanceId)
-      : undefined;
+  const nowMinute = useNowMinute();
+  const defaultSelection = chooseOnboardingChatSelection(
+    providers ?? [],
+    settingsDefault,
+    Date.parse(`${nowMinute}:00Z`),
+  );
 
   const ensureFolderProject = useCallback(
     async (folder: string): Promise<EnsureFolderProjectResult> => {
@@ -143,13 +151,23 @@ export function useOnboardingChat(environmentId: EnvironmentId | undefined) {
       if (environmentId === undefined || !canOperate) {
         return { ok: false, message: NO_PERMISSION_MESSAGE };
       }
-      const provider = selectedProvider;
-      const model = selectedModel;
-      if (args.modelSelection === undefined && (provider === undefined || model === undefined)) {
-        return { ok: false, message: "Connect an AI first." };
-      }
+      // An explicit pick stands unless its account is at quota; then Ask uses the default account.
+      const nowMs = Date.now();
+      const atQuota = (providers ?? []).filter((provider) =>
+        isOnboardingProviderAtQuota(provider, nowMs),
+      );
+      const requested = args.modelSelection;
       const modelSelection =
-        args.modelSelection ?? createModelSelection(provider!.instanceId, model!);
+        requested !== undefined &&
+        !atQuota.some((provider) => provider.instanceId === requested.instanceId)
+          ? requested
+          : defaultSelection;
+      if (modelSelection === null) {
+        return {
+          ok: false,
+          message: atQuota.length > 0 ? QUOTA_MESSAGE : "Connect an AI first.",
+        };
+      }
       const threadId = newThreadId();
       const createdAt = new Date().toISOString();
       try {
@@ -226,10 +244,10 @@ export function useOnboardingChat(environmentId: EnvironmentId | undefined) {
     [
       canOperate,
       createThread,
+      defaultSelection,
       deleteThread,
       environmentId,
-      selectedProvider,
-      selectedModel,
+      providers,
       startThreadTurn,
     ],
   );
@@ -238,11 +256,10 @@ export function useOnboardingChat(environmentId: EnvironmentId | undefined) {
     canOperate,
     ensureFolderProject,
     startChat,
-    providerName: selectedProvider?.driver ?? null,
-    modelName: selectedModel ?? null,
-    defaultSelection:
-      selectedProvider && selectedModel
-        ? createModelSelection(selectedProvider.instanceId, selectedModel)
-        : null,
+    providerName:
+      providers?.find((provider) => provider.instanceId === defaultSelection?.instanceId)?.driver ??
+      null,
+    modelName: defaultSelection?.model ?? null,
+    defaultSelection,
   };
 }

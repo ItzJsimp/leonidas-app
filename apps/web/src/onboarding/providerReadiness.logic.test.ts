@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   CLAUDE_WINDOWS_INSTALL_COMMAND,
+  chooseOnboardingChatSelection,
   describeAgentsStepContinue,
   getOnboardingProviderState,
   resolveOnboardingProviderInstallCommand,
@@ -362,5 +363,109 @@ describe("describeAgentsStepContinue", () => {
     const copy = describeAgentsStepContinue(false);
     expect(copy.label).toBe("Continue without an AI");
     expect(copy.note).toContain("No AI is ready yet");
+  });
+});
+
+describe("chooseOnboardingChatSelection", () => {
+  const nowMs = Date.parse("2026-10-23T12:00:00Z");
+  const codexAccount: ServerProvider = {
+    ...readyCodex,
+    models: [
+      {
+        slug: "gpt-6-astra",
+        name: "GPT-6 Astra",
+        isCustom: false,
+        isDefault: true,
+        capabilities: null,
+      },
+    ],
+  };
+  const claudeAccount: ServerProvider = {
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    enabled: true,
+    installed: true,
+    version: "2.0.0",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-10-23T12:00:00Z",
+    models: [
+      {
+        slug: "claude-opus-5",
+        name: "Claude Opus 5",
+        isCustom: false,
+        isDefault: true,
+        capabilities: null,
+      },
+      { slug: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", isCustom: false, capabilities: null },
+    ],
+    slashCommands: [],
+    skills: [],
+  };
+  const atQuota = (
+    provider: ServerProvider,
+    resetsAt = "2026-10-30T12:00:00Z",
+  ): ServerProvider => ({
+    ...provider,
+    usageLimits: {
+      checkedAt: "2026-10-23T12:00:00Z",
+      windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 100, resetsAt }],
+    },
+  });
+  const settingsDefault = {
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    model: "claude-sonnet-5-5",
+  };
+
+  it("uses the Settings default model when its account is ready", () => {
+    expect(
+      chooseOnboardingChatSelection([codexAccount, claudeAccount], settingsDefault, nowMs),
+    ).toEqual({ instanceId: "claudeAgent", model: "claude-sonnet-5-5" });
+  });
+
+  it("uses the first ready account's default model when no Settings default is set", () => {
+    expect(chooseOnboardingChatSelection([codexAccount, claudeAccount], null, nowMs)).toEqual({
+      instanceId: "codex",
+      model: "gpt-6-astra",
+    });
+  });
+
+  it("falls back to the first ready account when the Settings default is not ready", () => {
+    const signedOut = { ...claudeAccount, auth: { status: "unauthenticated" as const } };
+    expect(
+      chooseOnboardingChatSelection([codexAccount, signedOut], settingsDefault, nowMs),
+    ).toEqual({ instanceId: "codex", model: "gpt-6-astra" });
+  });
+
+  it("skips the Settings default account when it is at quota", () => {
+    expect(
+      chooseOnboardingChatSelection([codexAccount, atQuota(claudeAccount)], settingsDefault, nowMs),
+    ).toEqual({ instanceId: "codex", model: "gpt-6-astra" });
+  });
+
+  it("skips a first ready account that is at quota", () => {
+    expect(
+      chooseOnboardingChatSelection([atQuota(codexAccount), claudeAccount], null, nowMs),
+    ).toEqual({ instanceId: "claudeAgent", model: "claude-opus-5" });
+  });
+
+  it("counts a quota window whose reset time has passed as available", () => {
+    expect(
+      chooseOnboardingChatSelection(
+        [codexAccount, atQuota(claudeAccount, "2026-10-22T12:00:00Z")],
+        settingsDefault,
+        nowMs,
+      ),
+    ).toEqual({ instanceId: "claudeAgent", model: "claude-sonnet-5-5" });
+  });
+
+  it("returns null when every ready account is at quota", () => {
+    expect(
+      chooseOnboardingChatSelection(
+        [atQuota(codexAccount), atQuota(claudeAccount)],
+        settingsDefault,
+        nowMs,
+      ),
+    ).toBeNull();
   });
 });
