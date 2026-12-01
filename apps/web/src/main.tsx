@@ -19,6 +19,7 @@ import { clearChunkReloadGuard, reloadOnceForChunkLoadError } from "./lib/chunkR
 import { installUnhandledRejectionToasts, registerUserErrorNavigator } from "./lib/userErrorToast";
 import { registerServiceWorker } from "./lib/serviceWorker";
 import { installDynamicType } from "./lib/dynamicType";
+import { installViewportHeight } from "./lib/viewportHeight";
 
 // Read ?sim= before the router redirects and drops the query.
 captureOnboardingSimRequest();
@@ -37,6 +38,7 @@ if (isElectron) {
 }
 
 installDynamicType();
+installViewportHeight();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
