@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Boot smoke gate: start the server on a fresh home, wait for the readiness
 // endpoint, send one live orchestration command (`project add`), and fail on a
-// hang. Catches the 0.62.0 class of bug: a layer change in server.ts left the
-// command gate closed, so the port bound but every request hung with no error.
+// hang, then stop it and start it again on the same home. Catches the 0.62.0 class of bug: a layer
+// change in server.ts left the command gate closed, so the port bound but every request hung with
+// no error. The second start catches data the build saves but cannot read back.
 //   node scripts/smoke.mjs                    run the server from source
 //   node scripts/smoke.mjs --entry <bin>      run a built entry (apps/server/dist/bin.mjs)
 //   node scripts/smoke.mjs --runtime <Leonidas.exe> --entry <server.asar>/apps/server/dist/bin.mjs
@@ -60,7 +61,7 @@ function fail(reason) {
   NodeProcess.exit(1);
 }
 
-function cleanup() {
+function stopServer() {
   // Kill only the PID captured at spawn, with its child tree.
   if (server?.pid && server.exitCode === null) {
     if (NodeProcess.platform === "win32") {
@@ -69,6 +70,10 @@ function cleanup() {
       server.kill("SIGKILL");
     }
   }
+}
+
+function cleanup() {
+  stopServer();
   try {
     // The temp home holds no links; retries cover file locks released after the kill.
     rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -82,8 +87,8 @@ const env = {
   ELECTRON_RUN_AS_NODE: "1",
 };
 
-async function waitReady(origin) {
-  const deadline = started + BOOT_DEADLINE_MS;
+async function waitReady(origin, since = started) {
+  const deadline = since + BOOT_DEADLINE_MS;
   let last = "no response";
   while (Date.now() < deadline) {
     if (server.exitCode !== null) fail(`server exited with code ${server.exitCode} before ready`);
@@ -122,14 +127,17 @@ function runCommand(args) {
 
 const port = await freePort();
 const origin = `http://127.0.0.1:${port}`;
-server = spawn(
-  runtime,
-  [entry, "--base-dir", home, "--host", "127.0.0.1", "--port", String(port), "--no-browser"],
-  { cwd: repoRoot, env },
-);
 const keepLog = (d) => (serverLog = (serverLog + d).slice(-8_000));
-server.stdout.on("data", keepLog);
-server.stderr.on("data", keepLog);
+function startServer() {
+  server = spawn(
+    runtime,
+    [entry, "--base-dir", home, "--host", "127.0.0.1", "--port", String(port), "--no-browser"],
+    { cwd: repoRoot, env },
+  );
+  server.stdout.on("data", keepLog);
+  server.stderr.on("data", keepLog);
+}
+startServer();
 NodeProcess.default.on("SIGINT", () => fail("interrupted"));
 
 await waitReady(origin);
@@ -147,6 +155,22 @@ step(
   `orchestration command dispatched: ${result.out.trim().split(/\r?\n/).pop()}`,
   Date.now() - commandStart,
 );
+
+// Second boot on the same home. The first boot saved a project, so this boot has to read saved
+// data back. A build that can save data it cannot read leaves the app unable to open for every
+// user who updates: the server exits at startup and the window never appears.
+stopServer();
+if (server.exitCode === null) {
+  await new Promise((res) => {
+    server.once("exit", res);
+    setTimeout(res, 10_000);
+  });
+}
+serverLog = "";
+const restartStart = Date.now();
+startServer();
+await waitReady(origin, restartStart);
+step("server restarted on the saved data and ready", Date.now() - restartStart);
 
 cleanup();
 console.log(`[smoke] PASS (${Date.now() - started} ms total)`);

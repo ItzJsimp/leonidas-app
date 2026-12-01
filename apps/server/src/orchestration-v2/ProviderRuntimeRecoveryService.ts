@@ -713,16 +713,17 @@ export const make = Effect.gen(function* () {
     let retiredEffects = 0;
     const stoppedThisPass = new Map<string, RecoverySession>();
     for (const threadId of threadIds) {
+      // One thread whose saved data cannot be read must not stop the whole server from
+      // starting. Skip it and say so: the other threads still recover and the app opens.
       const projection = yield* projections.getRuntimeRecoveryProjection(threadId).pipe(
-        Effect.mapError(
-          (cause) =>
-            new ProviderRuntimeRecoveryError({
-              operation: "read-projections",
-              threadId,
-              cause,
-            }),
+        Effect.catch((cause) =>
+          Effect.logError("Skipped runtime recovery: this thread's saved data cannot be read", {
+            threadId,
+            cause,
+          }).pipe(Effect.as(null)),
         ),
       );
+      if (projection === null) continue;
       const enabled =
         continueAfterRestart !== null &&
         resolveProjectSettings(continueAfterRestart, projection.thread.projectId).settings

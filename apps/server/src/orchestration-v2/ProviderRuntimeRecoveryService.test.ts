@@ -64,6 +64,59 @@ it.effect("leaves durable effects for the worker after runtime reconciliation", 
   }),
 );
 
+it.effect("starts when one thread's saved data cannot be read and still recovers the rest", () => {
+  const brokenThreadId = ThreadId.make("thread_recovery_unreadable");
+  const healthyThreadId = ThreadId.make("thread_recovery_healthy");
+  const projectionReads = vi.fn<(threadId: ThreadId) => void>();
+  const layer = ProviderRuntimeRecovery.layer.pipe(
+    Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          getRecoveryThreadIds: () => Effect.succeed([brokenThreadId, healthyThreadId]),
+          getRuntimeRecoveryProjection: (threadId) => {
+            projectionReads(threadId);
+            if (threadId === brokenThreadId) {
+              return Effect.fail(new Error("Expected DateTime.Utc") as never);
+            }
+            return Effect.succeed({
+              thread: { id: threadId },
+              runtimeRequests: [],
+              providerSessions: [],
+              providerThreads: [],
+              providerTurns: [],
+              runs: [],
+              attempts: [],
+              nodes: [],
+              subagents: [],
+              messages: [],
+              turnItems: [],
+            } as unknown as OrchestrationV2ThreadProjection);
+          },
+        }),
+        Layer.mock(EventSink.EventSinkV2)({}),
+        IdAllocator.layer,
+        Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
+          runRecoveryOnce: Effect.succeed(false),
+        }),
+        Layer.mock(EffectOutbox.EffectOutboxV2)({
+          cancelUnsettled: () => Effect.succeed([]),
+          signalCancellations: () => Effect.void,
+          reconcileAfterProcessLoss: Effect.succeed({ requeued: 0, cancelled: 0 }),
+        }),
+      ),
+    ),
+  );
+
+  return Effect.gen(function* () {
+    yield* (yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService).recover;
+    assert.deepEqual(
+      projectionReads.mock.calls.map(([threadId]) => threadId),
+      [brokenThreadId, healthyThreadId],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("reads recovery projections only for threads that need runtime recovery", () => {
   const settledThreadIds = Array.from({ length: 1_000 }, (_, index) =>
     ThreadId.make(`thread_recovery_settled_${index}`),
