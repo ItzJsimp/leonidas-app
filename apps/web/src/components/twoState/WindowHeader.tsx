@@ -63,18 +63,19 @@ export function WindowHeader({
           // A narrow pane wraps the actions under the title instead of cutting the title.
           "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 max-[727px]:pl-14",
           // The top-right corner buttons sit over the page when no chat claims them.
-          "[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]!",
+          "min-[728px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]!",
           isElectron && "drag-region",
         )}
       >
-        <div className="flex shrink-0 items-baseline gap-2">
+        {/* oxlint-disable-next-line shadcn/no-arbitrary-values -- on the phone only the title row dodges the corner buttons. */}
+        <div className="flex shrink-0 items-baseline gap-2 max-[727px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]">
           <h1 className="text-base font-semibold whitespace-nowrap">{title}</h1>
           {count === undefined ? null : (
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
           )}
         </div>
         {actions ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:[&>[data-window-search]]:order-first max-sm:[&>[data-window-search]]:w-full">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-stretch max-sm:[&>button]:flex-1 max-sm:[&>[data-window-search]]:order-first max-sm:[&>[data-window-search]]:w-full">
             {actions}
           </div>
         ) : null}
