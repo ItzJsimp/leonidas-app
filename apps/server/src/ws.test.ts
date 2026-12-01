@@ -38,6 +38,7 @@ import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRe
 import { AreaSyncService } from "./areaSync/AreaSyncService.ts";
 import { AttachmentArchive } from "./files/AttachmentArchive.ts";
 import { AutomationService } from "./automations/AutomationService.ts";
+import { PushService } from "./push/PushService.ts";
 import { Calendar } from "./calendar/Calendar.ts";
 import { ClaudeInstallation } from "./provider/ClaudeInstallation.ts";
 import { DevPreviewService } from "./devPreview/DevPreviewService.ts";
@@ -500,6 +501,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AreaSyncService)({}),
   Layer.mock(AttachmentArchive)({}),
   Layer.mock(AutomationService)({}),
+  Layer.mock(PushService)({}),
   Layer.mock(Calendar)({}),
   Layer.mock(ClaudeInstallation)({}),
   Layer.mock(DevPreviewService)({}),

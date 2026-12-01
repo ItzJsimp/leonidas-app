@@ -33,6 +33,7 @@ import {
   ContentDecideDealResult,
   ContentDealWriteResult,
 } from "./content.ts";
+import { PushError, PushKeyResult, PushSubscriptionInput } from "./push.ts";
 import { EventsAppendInput, EventsSubscribeInput, FeedEventError, FeedUpdate } from "./events.ts";
 import {
   AutomationError,
@@ -848,6 +849,8 @@ export const WS_METHODS = {
   focusSubscribe: "focus.subscribe",
   eventsSubscribe: "events.subscribe",
   eventsAppend: "events.append",
+  pushKey: "push.key",
+  pushSubscribe: "push.subscribe",
   automationsList: "automations.list",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
@@ -2926,6 +2929,24 @@ const WsEventsAppendRpc = defineWsRpc(WS_METHODS.eventsAppend, {
   error: Schema.Union([FeedEventError, EnvironmentAuthorizationError]),
 });
 
+/** The public key a phone needs to ask for alerts. */
+const WsPushKeyRpc = defineWsRpc(WS_METHODS.pushKey, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: Schema.Struct({}),
+  success: PushKeyResult,
+  error: Schema.Union([PushError, EnvironmentAuthorizationError]),
+});
+
+/** Adds or removes one phone. The phone is named by its push address. */
+const WsPushSubscribeRpc = defineWsRpc(WS_METHODS.pushSubscribe, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: PushSubscriptionInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([PushError, EnvironmentAuthorizationError]),
+});
+
 /** Everything that runs by itself: app watchers plus the AIOS automation register. */
 const WsAutomationsListRpc = defineWsRpc(WS_METHODS.automationsList, {
   scope: AuthOrchestrationReadScope,
@@ -4667,6 +4688,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsFocusSubscribeRpc,
   WsEventsSubscribeRpc,
   WsEventsAppendRpc,
+  WsPushKeyRpc,
+  WsPushSubscribeRpc,
   WsAutomationsListRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,

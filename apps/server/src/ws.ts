@@ -27,6 +27,7 @@ import {
 } from "./subagents/subagentStudioWrites.ts";
 import { appendDraft, feedStream } from "./events/eventsRpc.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
+import * as PushService from "./push/PushService.ts";
 import * as MarketingRpc from "./marketing/marketingRpc.ts";
 import * as ContentRpc from "./content/contentRpc.ts";
 import * as HardwareWatch from "./hardwareWatch/HardwareWatch.ts";
@@ -1371,6 +1372,7 @@ export const layerWsRpc = (
       const voice = yield* VoiceDictation.VoiceDictation;
       const voiceKeys = yield* VoiceKeyStore.VoiceKeyStore;
       const automations = yield* AutomationService.AutomationService;
+      const push = yield* PushService.PushService;
       const deviceService = yield* DeviceService.DeviceService;
       const deviceHostContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
@@ -3134,6 +3136,9 @@ export const layerWsRpc = (
               Effect.flatMap((projects) => taskBoard.aiosRoot(projects, input.workspaceId)),
             ),
           ),
+        [WS_METHODS.pushKey]: () => push.publicKey.pipe(Effect.map((publicKey) => ({ publicKey }))),
+        [WS_METHODS.pushSubscribe]: (input) =>
+          push.subscribe(input.endpoint, input.remove === true).pipe(Effect.as({})),
         [WS_METHODS.automationsList]: (input) => automations.list(input.workspaceId),
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
