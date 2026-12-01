@@ -6026,7 +6026,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column className="mx-auto -mb-[calc(1rem+1px)] w-[calc(100%-2*var(--chat-composer-drawer-inset))] flex-none">
           {/* Shoulder tabs (saved drafts, tasks) sit above the status line, never between it and the composer. */}
           {pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
-            <ComposerBanner.Attachment>
+            <ComposerBanner.Attachment data-shoulder="end">
               <ComposerStashBadge
                 count={stashQueue.length}
                 menuOpen={isStashMenuOpen}

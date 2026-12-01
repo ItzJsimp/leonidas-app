@@ -1,7 +1,11 @@
+import "~/index.css";
+
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
+import { ComposerBanner } from "./ComposerBanner";
+import { ComposerSurface } from "./ComposerSurface";
 import { TaskBar, TaskNotice } from "./TaskBar";
 
 // The one card on the board. The test moves it the way a board refresh does.
@@ -94,5 +98,80 @@ describe("TaskBar screen reader notice", () => {
     await view.moveTo("done");
     expect(view.liveRegion()).toBe(region);
     expect(region.textContent).toBe("Task done: Moving card");
+  });
+});
+
+// The tabs above the message box share one column. Every surface that shows an edge keeps a curve.
+const stackWith = async (...above: React.ReactNode[]) => {
+  board.status = "in_progress";
+  const screen = await render(
+    <ComposerSurface.Shell>
+      <ComposerBanner.Column>
+        {above}
+        <TaskBar {...target} />
+      </ComposerBanner.Column>
+    </ComposerSurface.Shell>,
+  );
+  const attachments = [
+    ...screen.container.querySelectorAll<HTMLElement>('[data-slot="composer-banner-attachment"]'),
+  ];
+  const corner = (attachment: HTMLElement, side: "TopLeft" | "TopRight") =>
+    getComputedStyle(
+      attachment.querySelector('[data-composer-banner-surface="attached"]')!,
+      "::before",
+    )[`border${side}Radius`];
+  return { screen, attachments, corner };
+};
+
+const question = (
+  <ComposerBanner.Attachment key="question">
+    <ComposerBanner.Root data-chat-composer-top-drawer="true">Question</ComposerBanner.Root>
+  </ComposerBanner.Attachment>
+);
+
+describe("TaskBar in the tab stack", () => {
+  it("is as wide as the question card above it", async () => {
+    const { screen, attachments } = await stackWith(question);
+    await using _screen = screen;
+    const [above, task] = attachments.map((element) => element.getBoundingClientRect());
+    expect(task!.width).toBe(above!.width);
+    expect(task!.left).toBe(above!.left);
+  });
+
+  it("rounds only the top of the stack, so the bar joins the card above it", async () => {
+    const { screen, attachments, corner } = await stackWith(question);
+    await using _screen = screen;
+    expect([corner(attachments[0]!, "TopLeft"), corner(attachments[0]!, "TopRight")]).toEqual([
+      "16px",
+      "16px",
+    ]);
+    expect([corner(attachments[1]!, "TopLeft"), corner(attachments[1]!, "TopRight")]).toEqual([
+      "0px",
+      "0px",
+    ]);
+  });
+
+  it("rounds its own top corners when nothing sits above it", async () => {
+    const { screen, attachments, corner } = await stackWith();
+    await using _screen = screen;
+    expect([corner(attachments[0]!, "TopLeft"), corner(attachments[0]!, "TopRight")]).toEqual([
+      "16px",
+      "16px",
+    ]);
+  });
+
+  it("rounds the corner a right-hand shoulder tab leaves open", async () => {
+    const { screen, attachments, corner } = await stackWith(
+      <ComposerBanner.Attachment key="shoulder" data-shoulder="end">
+        <ComposerBanner.Root width="content" className="ml-auto">
+          Saved drafts
+        </ComposerBanner.Root>
+      </ComposerBanner.Attachment>,
+    );
+    await using _screen = screen;
+    expect([corner(attachments[1]!, "TopLeft"), corner(attachments[1]!, "TopRight")]).toEqual([
+      "16px",
+      "0px",
+    ]);
   });
 });
