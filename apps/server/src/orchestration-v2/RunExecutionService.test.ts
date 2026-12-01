@@ -41,6 +41,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as TestClock from "effect/testing/TestClock";
@@ -4342,6 +4343,53 @@ it.effect("keeps the turn when one provider event does not match the schema", ()
   }),
 );
 
+it.effect("records the cause of a failed run after the starting span ends", () =>
+  Effect.gen(function* () {
+    const release = yield* Deferred.make<void>();
+    const recorded: Array<string> = [];
+    // Like the trace file: a span keeps only the events it holds when it ends.
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        const end = span.end.bind(span);
+        span.end = (time, exit) => {
+          recorded.push(...span.events.map((event) => JSON.stringify(event, stringifyBigInt)));
+          end(time, exit);
+        };
+        return span;
+      },
+    });
+    const { written } = yield* captureRootRunTermination({
+      key: "failure-cause-recorded",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      ingestNormalized: (request) =>
+        Deferred.await(release).pipe(
+          Effect.andThen(
+            Effect.fail(
+              new ProviderEventIngestor.ProviderEventPublishError({
+                providerSessionId: request.providerSessionId,
+                eventCount: 1,
+                cause: "disk-is-full",
+              }),
+            ),
+          ),
+        ),
+      afterStart: () => Deferred.succeed(release, undefined),
+    }).pipe(
+      Effect.withSpan("starting-span"),
+      Effect.provideService(Tracer.Tracer, tracer),
+      Effect.provide(Logger.layer([Logger.tracerLogger])),
+    );
+    assert.isTrue(
+      recorded.some(
+        (event) => event.includes("ingestion failed") && event.includes("disk-is-full"),
+      ),
+    );
+    const failure = written.find((item) => item.type === "error");
+    assert.include(failure?.type === "error" ? failure.failure.message : "", "could not save");
+  }),
+);
+
 it.effect("stops pending recovery at service shutdown", () =>
   Effect.gen(function* () {
     const failedWrite = yield* Deferred.make<void>();
@@ -4369,6 +4417,9 @@ it.effect("stops pending recovery at service shutdown", () =>
     assert.equal(writes, 2);
   }),
 );
+
+const stringifyBigInt = (_key: string, value: unknown) =>
+  typeof value === "bigint" ? String(value) : value;
 
 function captureRootRunTermination(input: {
   readonly key: string;
