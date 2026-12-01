@@ -1,6 +1,9 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, FeedEvent, ThreadId } from "@t3tools/contracts";
 import type { useNavigate } from "@tanstack/react-router";
 
+import { toastManager } from "./components/ui/toast";
+import { readThreadShell } from "./state/entities";
 import { ensureLocalApi } from "./localApi";
 
 /** What a click on an event opens: its first button, else its target. Never runs a command. */
@@ -24,6 +27,12 @@ export function openFeedEvent(
   const target = feedEventOpenTarget(event);
   if (target === null) return;
   if ("thread" in target) {
+    // Opening a missing chat would show a blank page, so say so instead.
+    const shell = readThreadShell(scopeThreadRef(environmentId, target.thread as ThreadId));
+    if (shell === null || shell.deletedAt !== null) {
+      toastManager.add({ type: "info", title: "This chat is no longer available" });
+      return;
+    }
     void navigate({
       to: "/$environmentId/$threadId",
       params: { environmentId, threadId: target.thread as ThreadId },
