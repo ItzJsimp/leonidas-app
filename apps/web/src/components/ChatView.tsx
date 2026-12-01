@@ -7186,7 +7186,11 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      title: presentation.title,
+      // The rows below name each command in full, so the title only counts them.
+      title:
+        commandRows.length > 0 && commandRows.length === presentation.items.length
+          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
+          : presentation.title,
       // A single named item is already in the title.
       // Commands show in full in the rows below, so the one-line list stays out.
       children:
@@ -7220,16 +7224,18 @@ export default function ChatView(props: ChatViewProps) {
                 </Fragment>
               );
             }),
-      actions: (
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={!canOperateThread || isStoppingBackgroundWork}
-          onClick={() => void handleStopBackgroundWork()}
-        >
-          {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
-        </Button>
-      ),
+      // One command row has its own Stop, so the banner adds none.
+      actions:
+        commandRows.length === 1 && presentation.items.length === 1 ? undefined : (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!canOperateThread || isStoppingBackgroundWork}
+            onClick={() => void handleStopBackgroundWork()}
+          >
+            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+          </Button>
+        ),
     };
   }, [
     activeBackgroundTasks,
