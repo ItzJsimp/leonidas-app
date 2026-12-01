@@ -234,6 +234,22 @@ const tooBusy = () =>
     "The page was too busy to capture a snapshot in time. Wait for it to settle and take another snapshot.",
   );
 
+// A tab that draws no frame never answers a screenshot. Give it this long, then say so.
+const PAINT_TIMEOUT_MS = 3_000;
+const NOT_PAINTING =
+  "The tab drew no frame in time. Show the Browser panel for this tab, then take another snapshot.";
+
+const notPainting = () =>
+  new ServerBrowserOperationError("PreviewAutomationExecutionError", NOT_PAINTING);
+
+const boundedPaint = <A>(work: Promise<A>): Promise<A> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(notPainting()), PAINT_TIMEOUT_MS);
+  });
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+};
+
 const VALUE_TOO_LONG = "A password field holds a value too long to hide, so no snapshot was taken.";
 
 /** A frame in another process keeps one CDP session, so none pile up across snapshots. */
@@ -547,6 +563,9 @@ const capture = async (
   const before = await read();
   // Taken between the reads, so a value that changes during either fails the comparison.
   // Awaited after the tree: a capture that fails has finished its tree before a retry starts.
+  const painted = boundedPaint(
+    captureViewport(input.page, input.cdp, { format: "png", scale, viewport, offset }),
+  );
   const pageAndScreenshot = Promise.all([
     input.page.evaluate(SNAPSHOT_SCRIPT) as Promise<
       Pick<
@@ -554,15 +573,20 @@ const capture = async (
         "url" | "title" | "loading" | "visibleText" | "interactiveElements"
       >
     >,
-    captureViewport(input.page, input.cdp, { format: "png", scale, viewport, offset }),
+    painted,
   ]);
   void pageAndScreenshot.catch(constVoid);
+  // A tab that does not paint fails the snapshot at once; one that paints leaves the tree alone.
+  const paintFailure = painted.then(() => new Promise<never>(constVoid));
   // Leaves time for the second read; a frame that never loads holds the tree until then.
-  const tree = await input.page.ariaSnapshot({
-    mode: "ai",
-    boxes: true,
-    timeout: Math.max(1, deadline - Date.now() - 2_000),
-  });
+  const tree = await Promise.race([
+    input.page.ariaSnapshot({
+      mode: "ai",
+      boxes: true,
+      timeout: Math.max(1, deadline - Date.now() - 2_000),
+    }),
+    paintFailure,
+  ]);
   const after = await read(before);
   // A value that changed meanwhile may be in the tree under neither reading.
   if (after.some((values, i) => values && JSON.stringify(values) !== JSON.stringify(before[i])))
@@ -626,7 +650,10 @@ export const snapshot = async (input: SnapshotInput): Promise<PreviewAutomationS
   const captured = capture(input, deadline).catch((cause: unknown) =>
     Date.now() < deadline &&
     snapshotTurns.get(input.page) === turn &&
-    !(cause instanceof Error && cause.message === VALUE_TOO_LONG)
+    !(
+      cause instanceof Error &&
+      (cause.message === VALUE_TOO_LONG || cause.message === NOT_PAINTING)
+    )
       ? capture(input, deadline)
       : Promise.reject(cause),
   );

@@ -1303,6 +1303,32 @@ it.effect.each([
     ).pipe(Effect.provide(layer)),
 );
 
+it.effect("a snapshot of a tab that draws no frame fails within seconds and says why", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, tabId } = yield* ready;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      for (const session of contexts[0]!.sessions) {
+        const send = session.send.getMockImplementation()!;
+        session.send.mockImplementation((method, input) =>
+          method === "Page.captureScreenshot" ? new Promise(() => {}) : send(method, input),
+        );
+      }
+      const attempt = yield* broker
+        .invoke<PreviewAutomationSnapshot>({ scope, tabId, operation: "snapshot", input: {} })
+        .pipe(Effect.flip, Effect.forkScoped);
+      // The capture starts a few ticks after the fork, so the clock moves in small steps.
+      for (let elapsed = 0; elapsed < 5_000; elapsed += 250) {
+        yield* Effect.yieldNow;
+        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(250));
+      }
+      const failure = yield* Fiber.join(attempt);
+      expect(failure.message).toContain("drew no frame");
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.live(
   "takeover waits for the running agent and revokes snapshot refs before returning control",
   () =>
