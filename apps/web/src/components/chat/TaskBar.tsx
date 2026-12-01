@@ -8,7 +8,7 @@ import {
   ListTodoIcon,
   Undo2Icon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -54,10 +54,10 @@ export function TaskBar(props: {
     syncReview({ id: taskId, status });
     const before = previous.current?.id === taskId ? previous.current.status : null;
     previous.current = { id: taskId, status };
-    if (before === null) return;
-    const words = announcement(before, { status, title });
-    if (words) setSpoken(words);
-    if (status === "done" && before !== "done") setJustDone(true);
+    if (before === null || before === status) return;
+    // Empty between notices, so the same words are new text at the next review.
+    setSpoken(announcement(before, { status, title }) ?? "");
+    if (status === "done") setJustDone(true);
   }, [taskId, status, title, syncReview]);
 
   useEffect(() => {
@@ -66,12 +66,16 @@ export function TaskBar(props: {
     return () => window.clearTimeout(timer);
   }, [justDone]);
 
-  const live = (
-    <div role="status" aria-live="polite" className="sr-only">
-      {spoken}
-    </div>
+  // The live region stays mounted while the bar hides and shows, so a screen reader hears it change.
+  const withNotice = (content: ReactNode) => (
+    <>
+      <div role="status" aria-live="polite" className="sr-only">
+        {spoken}
+      </div>
+      {content}
+    </>
   );
-  if (!task || !barShows(task.status, justDone)) return live;
+  if (!task || !barShows(task.status, justDone)) return withNotice(null);
 
   const inReview = task.status === "review";
   const isDone = task.status === "done";
@@ -88,12 +92,11 @@ export function TaskBar(props: {
   const approve = (note: string) =>
     void update({ status: "done", note }, "Could not close the card");
 
-  return (
+  return withNotice(
     <section
       aria-label={`${kind}: ${task.title}`}
       className="@container rounded-t-2xl border-b border-border bg-surface-raised"
     >
-      {live}
       <button
         type="button"
         aria-expanded={open}
@@ -178,6 +181,6 @@ export function TaskBar(props: {
           </div>
         </div>
       ) : null}
-    </section>
+    </section>,
   );
 }
