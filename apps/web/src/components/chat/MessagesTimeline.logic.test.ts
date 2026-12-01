@@ -3540,13 +3540,19 @@ describe("deriveMessagesTimelineRows", () => {
         supportsConversationRollback: false,
       });
 
-      expect(rows.find((row) => row.kind === "work-toggle")).toMatchObject({
+      const toggle = rows.find((row) => row.kind === "work-toggle");
+      expect(toggle).toMatchObject({
         hiddenCount: statuses.some((status) => status === "error") ? 2 : 3,
-        summary: statuses.some((status) => status === "error")
-          ? "Got 1 notice and used 1 tool"
-          : "Used 2 tools and got 1 notice",
         hasFailure,
       });
+      // The "(N failed)" suffix has its own test; here only the wording matters.
+      expect(
+        toggle?.kind === "work-toggle" ? toggle.summary.replace(/ \(\d+ failed\)/g, "") : "",
+      ).toBe(
+        statuses.some((status) => status === "error")
+          ? "Got 1 notice and used 1 tool"
+          : "Used 2 tools and got 1 notice",
+      );
       if (statuses.some((status) => status === "error")) {
         expect(rows[0]).toMatchObject({
           kind: "work",

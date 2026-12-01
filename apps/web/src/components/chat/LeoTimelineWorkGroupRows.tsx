@@ -62,7 +62,11 @@ import {
   getQuestionAnswerPreview,
 } from "@t3tools/client-runtime/work-log/user-input";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
-import { liveThoughtLine } from "@t3tools/client-runtime/work-log/presentation";
+import {
+  liveThoughtLine,
+  type WorkLogLineStats,
+} from "@t3tools/client-runtime/work-log/presentation";
+import { DiffStatLabel, hasNonZeroStat } from "./DiffStatLabel";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 
 // ---------------------------------------------------------------------------
@@ -699,6 +703,7 @@ export function WorkGroupToggleTimelineRow({
       iconName={row.summaryToolIcon ?? row.toolSurface ?? toolGroupSummaryIconName(row.summaryKind)}
       toolIcon={row.toolIcon}
       failed={row.hasFailure}
+      lineStats={row.lineStats}
       expanded={row.expanded}
       createdAt={row.createdAt}
       timestampFormat={ctx.timestampFormat}
@@ -713,6 +718,7 @@ function WorkGroupHeader(props: {
   toolIcon?: ToolActivityIcon | undefined;
   failed?: boolean | undefined;
   active?: boolean | undefined;
+  lineStats?: WorkLogLineStats | undefined;
   expanded: boolean;
   createdAt: string;
   timestampFormat: TimestampFormat;
@@ -733,8 +739,23 @@ function WorkGroupHeader(props: {
         />
       }
       label={
-        <span className={cn("block truncate", props.active && !props.failed && "live-tool-shine")}>
-          {props.label}
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span
+            className={cn(
+              "block min-w-0 truncate",
+              props.active && !props.failed && "live-tool-shine",
+            )}
+          >
+            {props.label}
+          </span>
+          {props.lineStats && hasNonZeroStat(props.lineStats) ? (
+            <DiffStatLabel
+              additions={props.lineStats.additions}
+              deletions={props.lineStats.deletions}
+              layout="inline"
+              className="shrink-0 text-xs"
+            />
+          ) : null}
         </span>
       }
       trailing={

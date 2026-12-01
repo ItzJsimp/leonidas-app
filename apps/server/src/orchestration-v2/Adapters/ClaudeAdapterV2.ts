@@ -2501,6 +2501,17 @@ function commandInputFromClaudeTool(toolName: string, input: ClaudeNativeToolInp
   );
 }
 
+const CLAUDE_COMMAND_DESCRIPTION_MAX_CHARS = 140;
+
+/** Claude's Bash tool takes a one-line `description`; keep it as the row title. */
+function claudeCommandDescription(input: ClaudeNativeToolInput): string | undefined {
+  const description = firstStringInputField(input, ["description"])?.replace(/\s+/gu, " ");
+  if (description === undefined) return undefined;
+  return description.length <= CLAUDE_COMMAND_DESCRIPTION_MAX_CHARS
+    ? description
+    : `${description.slice(0, CLAUDE_COMMAND_DESCRIPTION_MAX_CHARS - 1).trimEnd()}…`;
+}
+
 // Subagents project through the normal subagent lifecycle and must not be double-counted when
 // background_tasks_changed includes them.
 const CLAUDE_OPAQUE_BACKGROUND_TASK_KINDS: ReadonlyMap<
@@ -5166,6 +5177,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const webSearchResults = webSearchResultsFromClaudeOutput(input.output);
           const webFetchUrl = firstStringInputField(input.toolInput, ["url"])?.trim();
           const outputValue = claudeNativeToolOutputValue(input.output);
+          const commandDescription =
+            itemType === "command_execution"
+              ? claudeCommandDescription(input.toolInput)
+              : undefined;
           const outputText =
             itemType === "command_execution"
               ? claudeCommandOutputText(input.output)
@@ -5178,6 +5193,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   ...itemBase,
                   type: "command_execution",
                   input: commandInputFromClaudeTool(input.toolName, input.toolInput),
+                  ...(commandDescription === undefined ? {} : { description: commandDescription }),
                   ...(outputText.length === 0 ? {} : { output: outputText }),
                 }
               : itemType === "file_change"

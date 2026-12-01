@@ -31,9 +31,11 @@ import {
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import {
   resolveWorkEntryToolPresentation,
+  workEntryLineStats,
   workEntryViewedImagePath,
   resolveViewedImageAsset,
 } from "@t3tools/client-runtime/work-log/presentation";
+import { DiffStatLabel, hasNonZeroStat } from "./DiffStatLabel";
 import { toolGroupSummaryIconName, WorkingTimer } from "./LeoTimelineWorkGroupRows";
 import { use, memo, useState, useRef, useEffect, type KeyboardEvent, useMemo } from "react";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
@@ -510,6 +512,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       ? getQuestionAnswerPreview(workEntry.questionAnswer)
       : null;
   const viewedImagePath = workEntryViewedImagePath(workEntry);
+  const lineStats = workEntryLineStats(workEntry);
   const payload = workEntry.structuredPayload;
   const skill =
     payload?.type === "dynamic_tool"
@@ -655,6 +658,14 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                 previewText
               )}
             </span>
+            {lineStats && hasNonZeroStat(lineStats) ? (
+              <DiffStatLabel
+                additions={lineStats.additions}
+                deletions={lineStats.deletions}
+                layout="inline"
+                className="shrink-0 text-xs"
+              />
+            ) : null}
             {answerPreview ? (
               <span
                 className={cn(

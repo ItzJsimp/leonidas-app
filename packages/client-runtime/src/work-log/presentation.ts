@@ -665,6 +665,58 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
   }
 }
 
+/** Count label for one kind of tool call. A failed call adds "(N failed)" so it reads without color. */
+function genericGroupSummary(
+  action: ToolGroupAction,
+  entries: ReadonlyArray<WorkLogPresentationEntry>,
+): { label: string; failedCount: number } {
+  const failedCount = entries.filter(workEntryDisplayIndicatesToolFailure).length;
+  const label = toolGroupActionLabel(action, toolGroupActionCount(action, entries));
+  return { label: failedCount > 0 ? `${label} (${failedCount} failed)` : label, failedCount };
+}
+
+/** The short title the agent wrote for a command, when the provider sent one. */
+export function workEntryCommandDescription(
+  entry: Pick<WorkLogPresentationEntry, "structuredPayload">,
+): string | undefined {
+  const item = entry.structuredPayload;
+  const description = item?.type === "command_execution" ? item.description?.trim() : undefined;
+  return description ? description : undefined;
+}
+
+export interface WorkLogLineStats {
+  readonly additions: number;
+  readonly deletions: number;
+}
+
+/** Added and removed lines for one file change. The server counts them from the diff. */
+export function workEntryLineStats(
+  entry: Pick<WorkLogPresentationEntry, "structuredPayload">,
+): WorkLogLineStats | null {
+  const item = entry.structuredPayload;
+  if (item?.type !== "file_change") return null;
+  const { additions, deletions } = item;
+  if (additions === undefined && deletions === undefined) return null;
+  return { additions: additions ?? 0, deletions: deletions ?? 0 };
+}
+
+/** Total of the known line counts in a group. Null when no call reports any. */
+export function toolGroupLineStats(
+  entries: ReadonlyArray<Pick<WorkLogPresentationEntry, "structuredPayload">>,
+): WorkLogLineStats | null {
+  let additions = 0;
+  let deletions = 0;
+  let known = false;
+  for (const entry of entries) {
+    const stats = workEntryLineStats(entry);
+    if (stats === null) continue;
+    additions += stats.additions;
+    deletions += stats.deletions;
+    known = true;
+  }
+  return known ? { additions, deletions } : null;
+}
+
 export function summarizeToolGroup(entries: ReadonlyArray<WorkLogPresentationEntry>): {
   summary: string;
   hasFailure: boolean;
@@ -707,13 +759,7 @@ export function summarizeToolGroup(entries: ReadonlyArray<WorkLogPresentationEnt
     priority: summaryActionPriority(action),
     ...(group.t3Action
       ? summarizeT3ToolCalls(group.t3Action, group.entries.map(t3ToolSummaryCall))
-      : {
-          label: toolGroupActionLabel(
-            group.action,
-            toolGroupActionCount(group.action, group.entries),
-          ),
-          failedCount: group.entries.filter(workEntryDisplayIndicatesToolFailure).length,
-        }),
+      : genericGroupSummary(group.action, group.entries)),
   }));
   const selected = [...summaries]
     .sort((a, b) => a.priority - b.priority || a.index - b.index)

@@ -110,6 +110,18 @@ function summarizeDynamicValue(value: unknown): unknown {
   };
 }
 
+/** Count added and removed lines in a unified diff. Returns nothing when no line changed. */
+export function countDiffLines(diff: string): { additions: number; deletions: number } | undefined {
+  let additions = 0;
+  let deletions = 0;
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+++") || line.startsWith("---")) continue;
+    if (line.startsWith("+")) additions += 1;
+    else if (line.startsWith("-")) deletions += 1;
+  }
+  return additions === 0 && deletions === 0 ? undefined : { additions, deletions };
+}
+
 export function projectTurnItemForWire(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
   switch (item.type) {
     case "handoff": {
@@ -131,9 +143,15 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
     }
     case "file_change": {
       const { diffStr, oldStr: _old, newStr: _new, ...projected } = item;
+      // The diff text stays on the server; clients get only the line counts.
+      const counts =
+        item.additions === undefined && item.deletions === undefined && diffStr !== undefined
+          ? countDiffLines(diffStr)
+          : undefined;
+      const withCounts = counts === undefined ? projected : { ...projected, ...counts };
       return item.status === "failed" && diffStr?.trim()
-        ? { ...projected, diffStr: truncateDetail(diffStr) }
-        : projected;
+        ? { ...withCounts, diffStr: truncateDetail(diffStr) }
+        : withCounts;
     }
     case "subagent":
       return {

@@ -2166,7 +2166,7 @@ describe("MessagesTimeline", () => {
       />,
     );
 
-    expect(markup).toContain("Ran 2 commands and got 1 notice");
+    expect(markup).toContain("Ran 2 commands (1 failed) and got 1 notice");
     expect(markup).not.toContain('aria-label="Hidden work includes a failure"');
   });
 

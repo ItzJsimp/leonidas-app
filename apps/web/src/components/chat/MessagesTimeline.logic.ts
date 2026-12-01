@@ -19,8 +19,11 @@ import {
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
   toolGroupAction,
+  toolGroupLineStats,
   toolGroupSummaryKind,
+  workEntryCommandDescription,
   type ToolGroupSummaryKind,
+  type WorkLogLineStats,
 } from "@t3tools/client-runtime/work-log/presentation";
 export {
   normalizeCompactToolLabel,
@@ -137,6 +140,8 @@ export function workEntryDisplayLabel(entry: WorkLogEntry, workspaceRoot: string
   }
   const toolPresentation = resolveWorkEntryToolPresentation(entry);
   if (toolPresentation) return toolPresentation.displayName;
+  const commandTitle = workEntryCommandDescription(entry);
+  if (commandTitle) return commandTitle;
   if (entry.command?.trim()) return commandDisplayText(entry.command);
   const action = toolGroupAction(entry);
   if (action === "code-search" || action === "search") {
@@ -255,6 +260,8 @@ export function liveWorkEntryLabel(
     toolLifecycleStatus: status,
   });
   if (toolPresentation) return toolPresentation.displayName;
+  const commandTitle = workEntryCommandDescription(entry);
+  if (commandTitle) return commandTitle;
   const command = entry.command?.trim();
   if (command) {
     const verb =
@@ -608,6 +615,8 @@ type MessagesTimelineRowContent =
       toolIcon?: WorkLogEntry["toolIcon"];
       summaryToolIcon?: "browser" | "device" | "leonidas" | "pull-request";
       hasFailure: boolean;
+      /** Added and removed lines across the group's file changes, when known. */
+      lineStats?: WorkLogLineStats;
     }
   | {
       kind: "turn-fold";
@@ -1871,6 +1880,7 @@ export function deriveMessagesTimelineRows(input: {
             primarySourceIcon ??
             visibleGroupedEntries.findLast((entry) => entry.toolIcon !== undefined)?.toolIcon;
           const latestToolEntry = visibleGroupedEntries.findLast(workLogEntryIsToolLike);
+          const lineStats = toolGroupLineStats(visibleGroupedEntries);
           const singleEntry =
             visibleGroupedEntries.length === 1 ? (visibleGroupedEntries[0] ?? null) : null;
           const usesSingleToolCallLabel =
@@ -1897,6 +1907,7 @@ export function deriveMessagesTimelineRows(input: {
             ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
             ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
             ...(summaryToolIcon ? { summaryToolIcon } : {}),
+            ...(lineStats ? { lineStats } : {}),
             hasFailure:
               latestToolEntry !== undefined &&
               workEntryDisplayIndicatesToolFailure(latestToolEntry),
@@ -2517,6 +2528,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.expanded === bw.expanded &&
         a.summary === bw.summary &&
         a.summaryKind === bw.summaryKind &&
+        a.lineStats?.additions === bw.lineStats?.additions &&
+        a.lineStats?.deletions === bw.lineStats?.deletions &&
         a.toolSurface === bw.toolSurface &&
         Equal.equals(a.toolIcon, bw.toolIcon) &&
         a.hasFailure === bw.hasFailure
