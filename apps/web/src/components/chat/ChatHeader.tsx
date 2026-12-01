@@ -265,8 +265,8 @@ export const ChatHeader = memo(function ChatHeader({
         rightPanelOpen
           ? "[--chat-header-cluster:2.5rem]"
           : hostsShellCorner
-            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:8rem]"
-            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:8rem]",
+            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:7rem]"
+            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:7rem]",
       )}
       style={
         {
