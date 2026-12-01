@@ -78,3 +78,26 @@ async function storeAsset(cache, request, response) {
     keys.slice(0, Math.max(0, keys.length - MAX_ASSETS)).map((key) => cache.delete(key)),
   );
 }
+
+// Alerts with the app closed. The push carries no text (the server sends none), so the message
+// is fixed. A push must always show something, or the browser stops allowing alerts.
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("Leonidas needs you", {
+      body: "An agent is waiting on you, or a run failed. Tap to open.",
+      icon: "/icon-192.png",
+      tag: "leonidas-needs-you",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows[0];
+      if (open) return open.navigate("/inbox").then((client) => client?.focus());
+      return self.clients.openWindow("/inbox");
+    }),
+  );
+});

@@ -2,7 +2,7 @@ import type { FoldedFeedEvent } from "@t3tools/contracts";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { Link } from "@tanstack/react-router";
 import { BellRingIcon, Volume2Icon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import {
   useClientSettings,
@@ -24,6 +24,7 @@ import { Switch } from "~/components/ui/switch";
 import { toastManager } from "~/components/ui/toast";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { useEventFeedStore } from "~/eventFeedStore";
+
 import { NOTIFICATION_RULES, type NotificationRule, ruleGroups } from "~/notificationRules";
 import {
   hasDesktopNotifications,
@@ -33,6 +34,8 @@ import {
   unlockNotificationAudio,
 } from "~/threadNotifications";
 
+import { PhoneAlertsRow } from "./PhoneAlertsRow";
+import { SettingRow } from "./SettingRow";
 import { changedLabel } from "../../twoState/areaRows";
 import { Tip } from "../../twoState/Tip";
 
@@ -47,29 +50,6 @@ function summarizeLabels(labels: ReadonlyArray<string>, fallback: string): strin
   if (labels.length === 0) return fallback;
   if (labels.length <= 3) return labels.join(", ");
   return `${labels.slice(0, 3).join(", ")} +${labels.length - 3} more`;
-}
-
-function SettingRow({
-  title,
-  description,
-  note,
-  children,
-}: {
-  readonly title: string;
-  readonly description: string;
-  readonly note?: string | null;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground">{description}</p>
-        {note ? <p className="mt-0.5 text-xs text-destructive-foreground">{note}</p> : null}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 /** Toast, Inbox only or Off for one event type. The change saves at once. */
@@ -245,6 +225,7 @@ export function NotificationRules({
           Delivery and alert settings
         </h2>
         <div className="divide-y divide-border/60 px-4">
+          <PhoneAlertsRow />
           <SettingRow
             title="In-app toasts"
             description="Show pop-up banners inside Leonidas for notification types set to Toast."
