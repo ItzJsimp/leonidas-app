@@ -53,6 +53,8 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <Button
             key={option.decision}
             size="xs"
+            // A phone shows two big buttons that share the row, like the approved design.
+            className="pointer-coarse:h-11 pointer-coarse:flex-1"
             variant={option.decision === "accept" ? "default" : "outline"}
             disabled={disabled || isResponding || !canRespond}
             aria-description={option.warning}
