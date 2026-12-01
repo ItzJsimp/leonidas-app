@@ -371,10 +371,7 @@ import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useRemoveClonedProject } from "../hooks/useRemoveClonedProject";
 import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
 import { resolveAppModelSelectionForInstance } from "../modelSelection";
-import {
-  getComposerPromptInjectionState,
-  getComposerProviderState,
-} from "../composerProviderState";
+import { resolveModelTraits } from "../modelTraits";
 import { confirmTerminalClose, isTerminalCloseConfirmPending } from "../lib/terminalCloseConfirm";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
@@ -8906,19 +8903,20 @@ export default function ChatView(props: ChatViewProps) {
         setThreadError(threadIdForSend, providerBlockReason);
         return;
       }
-      const providerState = getComposerProviderState({
+      const modelTraits = resolveModelTraits({
         provider: provider.driverKind,
         model: selection.model,
         models: provider.models,
         modelOptions: selection.options,
-        promptInjectionState: getComposerPromptInjectionState(messageTextForSend),
+        prompt: messageTextForSend,
+        defaultReasoningEffort: settings.defaultReasoningEffort,
         planModeEnabled: settings.planModeEnabled,
       });
       const text = formatOutgoingPrompt({
         provider: provider.driverKind,
         model: selection.model,
         models: provider.models,
-        effort: providerState.promptEffort,
+        effort: modelTraits.promptEffort,
         text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
       });
       if (composerRef.current?.validateProviderInput(text) === false) return;
@@ -8926,7 +8924,7 @@ export default function ChatView(props: ChatViewProps) {
         selection: createModelSelection(
           selection.instanceId,
           selection.model,
-          providerState.modelOptionsForDispatch,
+          modelTraits.modelOptionsForDispatch,
         ),
         text,
         interactionMode: resolveComposerInteractionMode({

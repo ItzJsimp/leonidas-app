@@ -53,6 +53,13 @@ Terms whose meaning matters across Leonidas. Architecture and lifecycle constrai
 | Pull request sync    | The worker that refreshes each distinct linked review once per cadence and discovers native stack layers. Explicit refreshes and failed stack reads trigger another read.                |
 | Current pull request | The link used by single-review controls and older clients. Open work takes precedence; a completed single chain points at its top layer. Unrelated terminal links use the latest update. |
 
+## Composer
+
+| Term             | Meaning                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Model traits     | The resolved option set for one model on one provider, including effort, speed, prompt-driven ultrathink, and explicit dispatch options. |
+| Composer session | The live input state for one active chat or draft, including its draft text, selected model, attachments, and send state.                |
+
 ## Composer context
 
 | Term                 | Meaning                                                                                                                             |
