@@ -11,7 +11,7 @@ vi.mock("@t3tools/client-runtime/state/usage", () => ({
   refreshUsageLimits: (_environmentId: string, refresh: () => Promise<unknown>) => refresh(),
 }));
 vi.mock("../../hooks/useConnectedUsageAccounts", () => ({
-  useConnectedUsageAccounts: () => ({ active: [], others: [] }),
+  useConnectedUsageAccounts: () => ({ active: [], others: [], known: true }),
 }));
 vi.mock("../../hooks/useSettings", () => ({
   useClientSettings: (select: (settings: { usageOverlayEnabled: boolean }) => unknown) =>

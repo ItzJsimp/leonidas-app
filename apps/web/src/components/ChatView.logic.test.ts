@@ -36,6 +36,7 @@ import type { Thread, TurnDiffSummary } from "../types";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
   agentControlledBrowserCloseConfirmation,
+  ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS,
   ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   getAntigravitySendBlockReason,
   resolveBackgroundDraftWorkspaceOptions,
@@ -1315,6 +1316,18 @@ describe("computer reconnect warning grace", () => {
 
     scheduleEnvironmentReconnectWarning(showWarning);
     vi.advanceTimersByTime(ENVIRONMENT_RECONNECT_WARNING_GRACE_MS - 1);
+    expect(showWarning).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(showWarning).toHaveBeenCalledOnce();
+  });
+
+  it("waits longer before warning about a slow first connection", () => {
+    vi.useFakeTimers();
+    const showWarning = vi.fn();
+
+    scheduleEnvironmentReconnectWarning(showWarning, "connecting");
+    vi.advanceTimersByTime(ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS - 1);
     expect(showWarning).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);

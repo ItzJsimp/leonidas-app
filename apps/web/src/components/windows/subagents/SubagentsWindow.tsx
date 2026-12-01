@@ -2,7 +2,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { SubagentRun } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { BotIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AgentProfile } from "~/components/subagents/AgentProfile";
 import { StartersTab } from "~/components/subagents/StartersTab";
@@ -177,8 +177,10 @@ function RunsTab() {
   const history = useHistoryRuns(true, filters, running.signature);
   const stop = useOrchestrationCommand(threadEnvironment.interruptTurn, { reportFailure: false });
 
-  useEffect(() => {
+  // Measured before the first paint: a wide first frame shows the side pane, then drops it.
+  useLayoutEffect(() => {
     if (!frame) return;
+    setNarrow(frame.getBoundingClientRect().width < NARROW_PANE);
     return observeResize(frame, (entries) => {
       const width = entries.at(-1)?.contentRect.width;
       if (width !== undefined) setNarrow(width < NARROW_PANE);

@@ -212,7 +212,10 @@ export function useTaskBoard(input: {
     rail,
     dashboard,
     now,
-    isLoading: environmentId !== null && data === null && workspace.error === null,
+    // Also loading before the environment and scope are known: an empty board drawn then is
+    // replaced by the real one, and its cap notice pushes the whole board down.
+    // The shared boards count too: their tasks can push a project over its cap after the board shows.
+    isLoading: (data === null && workspace.error === null) || !shared.answered,
     isRefreshing: workspace.isPending || shared.isPending,
     error: workspace.error,
     sharedError: shared.error,

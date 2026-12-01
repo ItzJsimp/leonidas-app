@@ -1,13 +1,15 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { StoredFile } from "@t3tools/contracts";
+import { FilesListResult, type StoredFile } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FolderOpenIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import * as Schema from "effect/Schema";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
 import { toastManager } from "~/components/ui/toast";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { observeResize } from "~/lib/observeResize";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -22,6 +24,8 @@ import { useFilesList } from "./useFilesList";
 
 /** Below this pane width the list and the preview take turns. */
 const NARROW_PANE = 720;
+const COUNTS_STORAGE_KEY = "t3code:files-tab-counts";
+const CountsSchema = Schema.NullOr(FilesListResult.fields.counts);
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1";
 
 /**
@@ -34,6 +38,12 @@ export function FilesWindow() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const list = useFilesList(tab, query);
+  // The tabs show the counts from the last visit until fresh ones arrive. Tabs that gain a count
+  // late grow wider and push the tabs beside them.
+  const [lastCounts, setLastCounts] = useLocalStorage(COUNTS_STORAGE_KEY, null, CountsSchema);
+  useEffect(() => {
+    if (list.counts !== null) setLastCounts(list.counts);
+  }, [list.counts, setLastCounts]);
   const runDelete = useAtomCommand(filesDelete, { reportFailure: false });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -42,8 +52,10 @@ export function FilesWindow() {
   const [narrow, setNarrow] = useState(false);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  // Measured before the first paint: a wide first frame shows the side pane, then drops it.
+  useLayoutEffect(() => {
     if (!frame) return;
+    setNarrow(frame.getBoundingClientRect().width < NARROW_PANE);
     return observeResize(frame, (entries) => {
       const width = entries.at(-1)?.contentRect.width;
       if (width !== undefined) setNarrow(width < NARROW_PANE);
@@ -129,12 +141,28 @@ export function FilesWindow() {
   );
 
   return (
-    <RailWindow title="Files" tabs={filesTabs(list.counts)} actions={actions}>
+    <RailWindow title="Files" tabs={filesTabs(list.counts ?? lastCounts)} actions={actions}>
       {list.status === "loading" ? (
-        <div role="status" aria-label="Loading your files" className={GRID}>
-          {Array.from({ length: 12 }, (_, key) => (
-            <Skeleton key={key} className="aspect-square w-full" shape="card" />
-          ))}
+        // The same lines as the loaded list above its grid, so the tiles do not drop when it loads.
+        <div role="status" aria-label="Loading your files">
+          <Skeleton className="mb-3 h-4 w-20" />
+          {tab === "documents" ? (
+            // A file row is 52 px: two text lines and its padding.
+            <div className="flex flex-col gap-0.5">
+              {Array.from({ length: 8 }, (_, key) => (
+                <Skeleton key={key} className="h-13 w-full" shape="card" />
+              ))}
+            </div>
+          ) : (
+            <>
+              {tab === "all" ? <Skeleton className="mb-2 h-4 w-12" /> : null}
+              <div className={GRID}>
+                {Array.from({ length: 12 }, (_, key) => (
+                  <Skeleton key={key} className="aspect-square w-full" shape="card" />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       ) : list.status === "error" ? (
         <WindowError

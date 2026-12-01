@@ -44,7 +44,9 @@ export function UsageCard() {
       tip="How much of each plan limit you have used. The big number is the account your next chat uses."
       stretch
     >
-      {main === null ? (
+      {!accounts.known ? (
+        <WidgetSkeleton />
+      ) : main === null ? (
         <WidgetEmpty>No AI account has reported its limits yet.</WidgetEmpty>
       ) : (
         <div className="grid gap-3">

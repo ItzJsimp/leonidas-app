@@ -64,26 +64,19 @@ function NotificationsBell() {
   const label = railLinkLabel("Notifications", count);
   return (
     <Tip text={label}>
+      {/* One size with or without a count: the count arrives after first paint, and a wider
+          button would push the controls beside it. The badge sits on the corner instead. */}
       <Button
         variant="ghost"
-        size={count > 0 ? "sm" : "icon-sm"}
+        size="icon-sm"
         aria-label={label}
-        render={
-          <Link
-            to="/inbox"
-            className={
-              count > 0
-                ? "gap-1.5 px-1.5 [-webkit-app-region:no-drag]"
-                : "[-webkit-app-region:no-drag]"
-            }
-          />
-        }
+        render={<Link to="/inbox" className="relative [-webkit-app-region:no-drag]" />}
       >
         <BellIcon className="size-4 shrink-0" />
         {count > 0 ? (
           <span
             aria-hidden
-            className="min-w-4 rounded-full bg-warning px-1.5 text-center text-3xs leading-4 font-semibold text-background tabular-nums"
+            className="absolute -top-1 -right-1 min-w-4 rounded-full bg-warning px-1 text-center text-3xs leading-4 font-semibold text-background tabular-nums"
           >
             {badgeText(count)}
           </span>
