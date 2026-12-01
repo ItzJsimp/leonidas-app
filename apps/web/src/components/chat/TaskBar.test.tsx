@@ -119,11 +119,18 @@ describe("TaskBar expanded", () => {
   });
 });
 
+describe("TaskBar surface", () => {
+  it.each([false, true])("is a composer tab like the ones above it (open: %s)", (open) => {
+    const html = renderAt(open, "remote-env", "idle-thread");
+    expect(html).toMatch(/^<div data-slot="composer-banner-attachment"/);
+    expect(html).toContain('data-composer-banner-surface="attached"');
+  });
+});
+
 describe("TaskBar hidden", () => {
-  it("shows only the screen reader notice for a closed card", () => {
-    const html = renderAt(true, "remote-env", "done-thread");
-    expect(html).not.toContain("Done card");
-    expect(html).toContain('aria-live="polite"');
+  // The tab column hides only while it is empty, so a hidden bar must leave no element behind.
+  it("renders nothing for a closed card", () => {
+    expect(renderAt(true, "remote-env", "done-thread")).toBe("");
   });
 });
 

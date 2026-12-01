@@ -2,7 +2,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { TaskBar } from "./TaskBar";
+import { TaskBar, TaskNotice } from "./TaskBar";
 
 // The one card on the board. The test moves it the way a board refresh does.
 const board = vi.hoisted(() => ({ status: "in_progress" }));
@@ -47,11 +47,16 @@ vi.mock("~/state/query", () => ({
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
 
+const target = {
+  environmentId: EnvironmentId.make("primary-env"),
+  threadId: ThreadId.make("moving-thread"),
+};
+// The chat mounts both: the notice stays put while the bar hides and shows.
 const bar = () => (
-  <TaskBar
-    environmentId={EnvironmentId.make("primary-env")}
-    threadId={ThreadId.make("moving-thread")}
-  />
+  <>
+    <TaskNotice {...target} />
+    <TaskBar {...target} />
+  </>
 );
 
 const mount = async () => {
@@ -80,7 +85,7 @@ describe("TaskBar screen reader notice", () => {
     expect(view.liveRegion().textContent).toBe("Task ready for review: Moving card");
   });
 
-  it("says done in the same live region that was there before the bar hid", async () => {
+  it("says done in the same live region that was there before the move", async () => {
     const view = await mount();
     await using _screen = view.screen;
     await view.moveTo("review");

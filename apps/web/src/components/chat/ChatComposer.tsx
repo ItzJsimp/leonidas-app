@@ -637,6 +637,8 @@ export interface ChatComposerProps {
 
   // Queued runs strip rendered above the composer (v2 queue/steer).
   queuedRunsControl?: ReactNode;
+  /** The chat's task card tab. It is always the tab directly on the message box. */
+  taskBar?: ReactNode;
 
   // Callbacks
   onSend: (
@@ -6188,6 +6190,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           ) : null}
+          {/* Keep last: every other tab and card stacks above the task card. */}
+          {props.taskBar}
         </ComposerBanner.Column>
       </>
       <div className="relative">

@@ -497,7 +497,7 @@ import {
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { TaskBar } from "./chat/TaskBar";
+import { TaskBar, TaskNotice } from "./chat/TaskBar";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
@@ -10338,6 +10338,10 @@ export default function ChatView(props: ChatViewProps) {
       openFileAttachment,
     ],
   );
+  const composerTaskBar =
+    isServerThread && activeThread ? (
+      <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
+    ) : null;
   const composerQueuedRunsControl = useMemo(() => {
     if (!isServerThread || !activeThread) return null;
     return (
@@ -11045,30 +11049,34 @@ export default function ChatView(props: ChatViewProps) {
                       >
                         <div className="relative z-10">
                           {isServerThread ? (
-                            <TaskBar
+                            <TaskNotice
                               environmentId={activeThread.environmentId}
                               threadId={activeThread.id}
                             />
                           ) : null}
+                          {/* A helper chat has no message box, so the task tab sits on its bar. */}
+                          {showProviderSubagentBar ? composerTaskBar : null}
                           {showProviderSubagentBar ? (
-                            <ProviderSubagentBar
-                              provider={selectedProviderEntry ?? null}
-                              showInstanceBadge={
-                                selectedProviderEntry !== undefined &&
-                                shouldShowInstanceBadge(
-                                  selectedProviderEntry,
-                                  providerInstanceEntries,
-                                )
-                              }
-                              modelLabel={providerSubagentModelLabel}
-                              effortLabel={providerSubagentEffortLabel}
-                              status={providerSubagentStatus}
-                              onOpenParent={
-                                parentThreadLink
-                                  ? () => onOpenRelatedThread(parentThreadLink.threadId)
-                                  : null
-                              }
-                            />
+                            <ComposerSurface.Main>
+                              <ProviderSubagentBar
+                                provider={selectedProviderEntry ?? null}
+                                showInstanceBadge={
+                                  selectedProviderEntry !== undefined &&
+                                  shouldShowInstanceBadge(
+                                    selectedProviderEntry,
+                                    providerInstanceEntries,
+                                  )
+                                }
+                                modelLabel={providerSubagentModelLabel}
+                                effortLabel={providerSubagentEffortLabel}
+                                status={providerSubagentStatus}
+                                onOpenParent={
+                                  parentThreadLink
+                                    ? () => onOpenRelatedThread(parentThreadLink.threadId)
+                                    : null
+                                }
+                              />
+                            </ComposerSurface.Main>
                           ) : null}
                           <BenchmarkHost
                             environmentId={activeThread.environmentId}
@@ -11142,6 +11150,7 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                               queuedRunsControl={composerQueuedRunsControl}
+                              taskBar={composerTaskBar}
                               bannerItems={composerBannerItems}
                               resumeCompactionTokens={resumeCompactionTokens}
                               keepFullHistory={keepFullHistory}
