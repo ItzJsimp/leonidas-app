@@ -1,18 +1,11 @@
 import { Link, useLocation, useParams } from "@tanstack/react-router";
-import {
-  BellIcon,
-  EllipsisIcon,
-  LayoutDashboardIcon,
-  ListChecksIcon,
-  MessageSquareIcon,
-} from "lucide-react";
+import { BellIcon, LayoutDashboardIcon, ListChecksIcon, MessageSquareIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 import { cn } from "~/lib/utils";
 
 import { badgeText } from "./AppRail";
-import { openPhoneDrawer } from "./phoneDrawerBus";
 import { PHONE_TABS, phoneActiveTab } from "./phoneTabs";
 import { activeRailId, railLinkLabel } from "./railItems";
 import { useTwoStateStore } from "./twoStateStore";
@@ -29,7 +22,7 @@ const TAB_CLASS =
   "relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 /**
- * The phone's bottom tab bar: Chat, Home, Tasks, Alerts and More. More opens the menu drawer.
+ * The phone's bottom tab bar: Chat, Home, Tasks and Alerts. The menu button at the top left opens the drawer.
  * It sits at the bottom of the flex column, so the keyboard covers it like any bottom bar.
  */
 export function PhoneTabBar() {
@@ -90,15 +83,6 @@ export function PhoneTabBar() {
           </Link>
         );
       })}
-      <button
-        type="button"
-        aria-label="More"
-        onClick={openPhoneDrawer}
-        className={cn(TAB_CLASS, tone(active === "more"))}
-      >
-        <EllipsisIcon aria-hidden className="size-5.5" />
-        More
-      </button>
     </nav>
   );
 }

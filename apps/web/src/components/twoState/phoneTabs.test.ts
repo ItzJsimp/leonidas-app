@@ -7,7 +7,7 @@ describe("phoneActiveTab", () => {
     for (const tab of PHONE_TABS) expect(phoneActiveTab(tab.id)).toBe(tab.id);
   });
   it("lights More for a page with no tab of its own", () => {
-    expect(phoneActiveTab("memory")).toBe("more");
-    expect(phoneActiveTab(null)).toBe("more");
+    expect(phoneActiveTab("memory")).toBe("none");
+    expect(phoneActiveTab(null)).toBe("none");
   });
 });

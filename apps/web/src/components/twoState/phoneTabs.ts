@@ -1,6 +1,6 @@
 import type { RailTo } from "./railItems";
 
-/** The phone's bottom tabs. Everything else lives behind "More", which opens the menu drawer. */
+/** The phone's bottom tabs. Everything else lives in the menu drawer. */
 export const PHONE_TABS: ReadonlyArray<{
   readonly id: "chat" | "command-center" | "tasks" | "inbox";
   readonly label: string;
@@ -12,7 +12,7 @@ export const PHONE_TABS: ReadonlyArray<{
   { id: "inbox", label: "Alerts", to: "/inbox" },
 ];
 
-/** The tab to light up. A page that has no tab of its own lights "More", as iOS does. */
+/** The tab to light up, or "none" on a page that has no tab of its own. */
 export function phoneActiveTab(current: string | null): string {
-  return PHONE_TABS.some((tab) => tab.id === current) ? (current as string) : "more";
+  return PHONE_TABS.some((tab) => tab.id === current) ? (current as string) : "none";
 }
