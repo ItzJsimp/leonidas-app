@@ -2,6 +2,44 @@
   "version": 1,
   "tasks": [
     {
+      "id": "task-optimize-leonidas-app-start-time-under-5-seconds",
+      "project": "leonidas-app",
+      "title": "Optimize Leonidas app start time under 5 seconds",
+      "description": "",
+      "status": "in_progress",
+      "priority": "high",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1796108400000,
+      "updatedAt": 1796167177526.2124,
+      "labels": [
+        "grill"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": "Medium",
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 3
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-optimize-leonidas-app-start-time-under-5-seconds",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
       "id": "task-show-task-status-inside-leonidas-code-chats",
       "project": "leonidas-app",
       "title": "Show task status inside Leonidas Code chats",
@@ -15,7 +53,7 @@
       "completedAt": 1795849200000,
       "completionSummary": null,
       "createdAt": 1794121200000,
-      "updatedAt": 1796166579720.931,
+      "updatedAt": 1796170426609.6133,
       "labels": [
         "grill"
       ],
@@ -10578,44 +10616,6 @@
           "note": "Imported from the project's issue tracker"
         }
       ]
-    },
-    {
-      "id": "task-optimize-leonidas-app-start-time-under-5-seconds",
-      "project": "leonidas-app",
-      "title": "Optimize Leonidas app start time under 5 seconds",
-      "description": "",
-      "status": "in_progress",
-      "priority": "high",
-      "claimedBy": null,
-      "claimedAt": null,
-      "claimedAgent": null,
-      "completedBy": null,
-      "completedAt": null,
-      "completionSummary": null,
-      "createdAt": 1796108400000,
-      "updatedAt": 1796167177526.2124,
-      "labels": [
-        "grill"
-      ],
-      "source": "aios_card",
-      "projectSlug": "leonidas-app",
-      "effort": "Medium",
-      "due": null,
-      "milestone": null,
-      "verify": null,
-      "startFiles": [],
-      "blockedBy": [],
-      "checklist": {
-        "done": 0,
-        "total": 3
-      },
-      "shared": true,
-      "sharedBy": "ItzJsimp",
-      "assignee": null,
-      "sourceId": "task-optimize-leonidas-app-start-time-under-5-seconds",
-      "sourceFile": null,
-      "issueUrl": null,
-      "history": []
     }
   ]
 }
