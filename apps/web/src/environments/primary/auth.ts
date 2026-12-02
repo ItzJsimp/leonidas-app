@@ -178,7 +178,7 @@ function getDesktopBootstrapCredential(): string | null {
     : null;
 }
 
-const AUTH_SESSION_CACHE_TTL_MS = 2_000;
+const AUTH_SESSION_CACHE_TTL_MS = 10_000;
 let cachedAuthenticatedSession: {
   readonly value: AuthSessionState;
   readonly expiresAt: number;

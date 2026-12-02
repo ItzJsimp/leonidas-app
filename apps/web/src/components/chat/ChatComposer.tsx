@@ -1312,8 +1312,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     hadWorkspaceSnapshotRef.current = hasWorkspaceSnapshot;
   }, [gitCwd, selectedProviderStatus]);
+  const startupSettled = useStartupSettled();
   useEffect(() => {
     if (!gitCwd || !selectedProviderEntry) return;
+    if (!startupSettled && prompt.length === 0) return;
     const key = `${environmentId}:${selectedProviderEntry.instanceId}:${gitCwd}`;
     const now = Date.now();
     const lastRequest = workspaceRefreshKeyRef.current;
@@ -1358,6 +1360,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt,
     refreshProviders,
     selectedProviderEntry,
+    startupSettled,
     workspaceRefreshRetry,
   ]);
   const selectedProviderModels = useMemo<ReadonlyArray<ServerProvider["models"][number]>>(
@@ -1402,7 +1405,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [selectedInstanceId, selectedModel, selectedModelOptionsForDispatch],
   );
   const cacheWarning = useCacheActionWarning();
-  const startupSettled = useStartupSettled();
   const benchmarkIndex = useModelBenchmarkIndex(startupSettled ? environmentId : null);
   const aaKeySaved =
     useEnvironmentSettings(environmentId, (s) => s.artificialAnalysisApiKey) !== "";

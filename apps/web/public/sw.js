@@ -1,12 +1,16 @@
-// Leonidas service worker: an offline app shell and a durable cache for hashed build files.
-// Pages always come from the network first, so an online phone never runs an old build.
-// Everything else (API, WebSocket, attachments, previews) passes through untouched.
+// Leonidas service worker: fast cached app shell and durable cache for build and static assets.
+// App pages use stale-while-revalidate so repeat opens paint immediately while refreshing in the background.
+// Pairing, API, WebSocket, attachments, and previews always bypass the shell cache.
 
 const CACHE = "leonidas-shell-v1";
 const SHELL_KEY = "/__shell";
 // shortcut: evicts by insertion order, not last use; upgrade to LRU if old builds crowd the cap.
 const MAX_ASSETS = 400;
 const HASHED_ASSET = /^\/assets\/.+-[\w-]{8}\.[^/]+$/;
+const IMMUTABLE_FONT_ASSET = /^\/fonts\/.+\.woff2$/;
+const STATIC_SHELL_ASSET =
+  /^(?:\/brand\/.+|\/apple-touch-icon\.png|\/icon-192\.png|\/manifest\.webmanifest)$/;
+const NETWORK_ONLY_NAVIGATION = /^\/(?:pair(?:\/|$)|api\/|attachments\/)/;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -28,22 +32,60 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstPage(request, event));
+    if (NETWORK_ONLY_NAVIGATION.test(url.pathname)) {
+      event.respondWith(networkFirstPage(request, event, false));
+    } else {
+      event.respondWith(staleWhileRevalidatePage(request, event));
+    }
   } else if (HASHED_ASSET.test(url.pathname)) {
-    event.respondWith(cacheFirstAsset(request, event));
+    event.respondWith(cacheFirstAsset(request, event, true));
+  } else if (IMMUTABLE_FONT_ASSET.test(url.pathname)) {
+    event.respondWith(cacheFirstAsset(request, event, false));
+  } else if (STATIC_SHELL_ASSET.test(url.pathname)) {
+    event.respondWith(staleWhileRevalidateAsset(request, event));
   }
 });
 
-async function networkFirstPage(request, event) {
-  try {
-    const response = await fetch(request);
+async function staleWhileRevalidatePage(request, event) {
+  const cache = await caches.open(CACHE);
+  const cachedShell = await cache.match(SHELL_KEY);
+  const networkFetch = fetch(request).then((response) => {
     if (response.ok && (response.headers.get("content-type") ?? "").includes("text/html")) {
       event.waitUntil(saveShell(response.clone()));
     }
     return response;
+  });
+
+  if (cachedShell) {
+    event.waitUntil(networkFetch.catch(() => undefined));
+    return cachedShell;
+  }
+
+  try {
+    return await networkFetch;
   } catch (error) {
-    const shell = await caches.open(CACHE).then((cache) => cache.match(SHELL_KEY));
+    const shell = await cache.match(SHELL_KEY);
     if (shell) return shell;
+    throw error;
+  }
+}
+
+async function networkFirstPage(request, event, allowShellFallback) {
+  try {
+    const response = await fetch(request);
+    if (
+      allowShellFallback &&
+      response.ok &&
+      (response.headers.get("content-type") ?? "").includes("text/html")
+    ) {
+      event.waitUntil(saveShell(response.clone()));
+    }
+    return response;
+  } catch (error) {
+    if (allowShellFallback) {
+      const shell = await caches.open(CACHE).then((cache) => cache.match(SHELL_KEY));
+      if (shell) return shell;
+    }
     throw error;
   }
 }
@@ -59,16 +101,37 @@ async function saveShell(response) {
   );
 }
 
-async function cacheFirstAsset(request, event) {
+async function cacheFirstAsset(request, event, requireImmutableHeader) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
   // The server marks only real build output immutable; a custom file with a hash-like name is not.
-  if (response.ok && (response.headers.get("cache-control") ?? "").includes("immutable")) {
+  const canCache =
+    response.ok &&
+    (!requireImmutableHeader ||
+      (response.headers.get("cache-control") ?? "").includes("immutable"));
+  if (canCache) {
     event.waitUntil(storeAsset(cache, request, response.clone()));
   }
   return response;
+}
+
+async function staleWhileRevalidateAsset(request, event) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  const networkFetch = fetch(request).then((response) => {
+    if (response.ok) {
+      event.waitUntil(storeAsset(cache, request, response.clone()));
+    }
+    return response;
+  });
+
+  if (cached) {
+    event.waitUntil(networkFetch.catch(() => undefined));
+    return cached;
+  }
+  return networkFetch;
 }
 
 async function storeAsset(cache, request, response) {
