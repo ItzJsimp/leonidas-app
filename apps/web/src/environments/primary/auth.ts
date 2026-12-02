@@ -312,10 +312,11 @@ async function waitForAuthenticatedSessionAfterBootstrap(): Promise<AuthSessionS
 
 const TRANSIENT_BOOTSTRAP_STATUS_CODES = new Set([502, 503, 504]);
 const BOOTSTRAP_RETRY_TIMEOUT_MS = 15_000;
-const BOOTSTRAP_RETRY_STEP_MS = 500;
+const BOOTSTRAP_RETRY_STEPS_MS = [50, 75, 100, 150, 250, 500] as const;
 
 export async function retryTransientBootstrap<T>(operation: () => Promise<T>): Promise<T> {
   const startedAt = Date.now();
+  let attempt = 0;
   while (true) {
     try {
       return await operation();
@@ -328,7 +329,10 @@ export async function retryTransientBootstrap<T>(operation: () => Promise<T>): P
         throw error;
       }
 
-      await waitForBootstrapRetry(BOOTSTRAP_RETRY_STEP_MS);
+      const delayMs =
+        BOOTSTRAP_RETRY_STEPS_MS[Math.min(attempt, BOOTSTRAP_RETRY_STEPS_MS.length - 1)] ?? 500;
+      attempt += 1;
+      await waitForBootstrapRetry(delayMs);
     }
   }
 }
@@ -339,16 +343,24 @@ function waitForBootstrapRetry(delayMs: number): Promise<void> {
   });
 }
 
-function isTransientBootstrapError(error: unknown): boolean {
-  if (isPrimaryEnvironmentRequestError(error)) {
-    return TRANSIENT_BOOTSTRAP_STATUS_CODES.has(error.status);
-  }
-
-  if (error instanceof TypeError) {
+function isTransientTransportCause(cause: unknown): boolean {
+  if (HttpClientError.isHttpClientError(cause) && cause.response === undefined) {
     return true;
   }
+  if (cause instanceof TypeError) {
+    return true;
+  }
+  return cause instanceof DOMException && cause.name === "AbortError";
+}
 
-  return error instanceof DOMException && error.name === "AbortError";
+function isTransientBootstrapError(error: unknown): boolean {
+  if (isPrimaryEnvironmentRequestError(error)) {
+    return (
+      TRANSIENT_BOOTSTRAP_STATUS_CODES.has(error.status) || isTransientTransportCause(error.cause)
+    );
+  }
+
+  return isTransientTransportCause(error);
 }
 
 async function bootstrapServerAuth(urlCredential: string | null): Promise<ServerAuthGateState> {
