@@ -178,8 +178,30 @@ function getDesktopBootstrapCredential(): string | null {
     : null;
 }
 
-export async function fetchSessionState(): Promise<AuthSessionState> {
-  return retryTransientBootstrap(async () => {
+const AUTH_SESSION_CACHE_TTL_MS = 2_000;
+let cachedAuthenticatedSession: {
+  readonly value: AuthSessionState;
+  readonly expiresAt: number;
+} | null = null;
+let inFlightSessionStatePromise: Promise<AuthSessionState> | null = null;
+
+function clearCachedSessionState() {
+  cachedAuthenticatedSession = null;
+  inFlightSessionStatePromise = null;
+}
+
+async function fetchSessionStateInternal(fresh: boolean): Promise<AuthSessionState> {
+  if (
+    !fresh &&
+    cachedAuthenticatedSession !== null &&
+    cachedAuthenticatedSession.expiresAt > Date.now()
+  ) {
+    return cachedAuthenticatedSession.value;
+  }
+  if (!fresh && inFlightSessionStatePromise !== null) {
+    return inFlightSessionStatePromise;
+  }
+  const request = retryTransientBootstrap(async () => {
     try {
       return await runPrimaryHttp(
         PrimaryEnvironmentHttpClient.pipe(
@@ -192,7 +214,27 @@ export async function fetchSessionState(): Promise<AuthSessionState> {
         cause: error,
       });
     }
-  });
+  })
+    .then((session) => {
+      if (session.authenticated) {
+        cachedAuthenticatedSession = {
+          value: session,
+          expiresAt: Date.now() + AUTH_SESSION_CACHE_TTL_MS,
+        };
+      }
+      return session;
+    })
+    .finally(() => {
+      if (inFlightSessionStatePromise === request) {
+        inFlightSessionStatePromise = null;
+      }
+    });
+  inFlightSessionStatePromise = request;
+  return request;
+}
+
+export async function fetchSessionState(): Promise<AuthSessionState> {
+  return fetchSessionStateInternal(false);
 }
 
 function readHttpApiStatus(error: unknown): number | null {
@@ -251,7 +293,7 @@ async function waitForAuthenticatedSessionAfterBootstrap(): Promise<AuthSessionS
   const startedAt = Date.now();
 
   while (true) {
-    const session = await fetchSessionState();
+    const session = await fetchSessionStateInternal(true);
     if (session.authenticated) {
       return session;
     }
@@ -310,7 +352,10 @@ function isTransientBootstrapError(error: unknown): boolean {
 }
 
 async function bootstrapServerAuth(urlCredential: string | null): Promise<ServerAuthGateState> {
-  const currentSession = await fetchSessionState();
+  if (urlCredential) {
+    clearCachedSessionState();
+  }
+  const currentSession = await fetchSessionStateInternal(urlCredential !== null);
   if (currentSession.authenticated && !urlCredential) {
     return { status: "authenticated" };
   }
@@ -324,10 +369,12 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
   }
 
   try {
+    clearCachedSessionState();
     await exchangeBootstrapCredential(bootstrapCredential);
     await waitForAuthenticatedSessionAfterBootstrap();
     return { status: "authenticated" };
   } catch (error) {
+    clearCachedSessionState();
     return {
       status: "requires-auth",
       auth: currentSession.auth,
@@ -344,6 +391,7 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
     });
   }
 
+  clearCachedSessionState();
   resolvedAuthenticatedGateState = null;
   await exchangeBootstrapCredential(trimmedCredential);
   await waitForAuthenticatedSessionAfterBootstrap();
@@ -440,7 +488,8 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
     explicitPairingRequested = true;
   }
   if (explicitPairingRequested) {
-    const currentSession = await fetchSessionState();
+    clearCachedSessionState();
+    const currentSession = await fetchSessionStateInternal(true);
     return { status: "requires-auth", auth: currentSession.auth };
   }
 
@@ -482,6 +531,7 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
 }
 
 export function __resetServerAuthBootstrapForTests() {
+  clearCachedSessionState();
   bootstrapPromise = null;
   resolvedAuthenticatedGateState = null;
   explicitPairingRequested = false;

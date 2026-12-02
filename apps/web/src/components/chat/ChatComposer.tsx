@@ -2,6 +2,7 @@ import { cacheActionImpact } from "@t3tools/client-runtime/cache-awareness";
 import { useBenchmarkUi } from "../../benchmarkUiStore";
 import { useStaleCacheBanner, useStaleCacheTokens } from "./staleCacheBanner";
 import { useModelBenchmarkIndex } from "../../hooks/useModelBenchmarkIndex";
+import { useStartupSettled } from "../../hooks/useStartupSettled";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { pickerModelStats } from "../../lib/pickerModelStats";
 import { estimateSwitchCost, withSwitchCost } from "../../lib/switchCost";
@@ -1395,7 +1396,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [selectedInstanceId, selectedModel, selectedModelOptionsForDispatch],
   );
   const cacheWarning = useCacheActionWarning();
-  const benchmarkIndex = useModelBenchmarkIndex(environmentId);
+  const startupSettled = useStartupSettled();
+  const benchmarkIndex = useModelBenchmarkIndex(startupSettled ? environmentId : null);
   const aaKeySaved =
     useEnvironmentSettings(environmentId, (s) => s.artificialAnalysisApiKey) !== "";
   const openBenchmarkWindow = useBenchmarkUi((state) => state.openWindow);
