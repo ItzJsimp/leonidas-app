@@ -16,8 +16,6 @@ export type SharedBoards = {
   /** First failure message; boards that did load still show. */
   readonly error: string | null;
   readonly isPending: boolean;
-  /** True once every board has answered at least once (a value or a failure). */
-  readonly answered: boolean;
   readonly refresh: () => void;
 };
 
@@ -56,8 +54,6 @@ export function useSharedBoards(
             tasks: Option.getOrNull(AsyncResult.value(result))?.tasks ?? NONE,
             error: result._tag === "Failure" ? formatEnvironmentQueryError(result.cause) : null,
             pending: result.waiting,
-            // A value or a failure: the board has answered once. A refresh keeps the old value.
-            answered: Option.isSome(AsyncResult.value(result)) || result._tag === "Failure",
           };
         }),
       ),
@@ -76,7 +72,6 @@ export function useSharedBoards(
       ),
       error: boards.find((board) => board.error)?.error ?? null,
       isPending: boards.some((board) => board.pending),
-      answered: boards.every((board) => board.answered),
       refresh,
     }),
     [boards, refresh],

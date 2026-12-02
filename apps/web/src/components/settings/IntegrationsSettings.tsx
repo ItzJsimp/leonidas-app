@@ -683,7 +683,11 @@ function DeviceIntegrationControls({
 
   // True after the user changes a device setting here. Until then the platform rows do not animate.
   const [revealByClick, setRevealByClick] = useState(false);
-  const platformSlot = useRememberedHeight("settings-device-platforms", enabled && !loaded);
+  // The rows show once the device host is ready, after the page paints.
+  const platformSlot = useRememberedHeight(
+    "settings-device-platforms",
+    enabled && !platformsRevealed,
+  );
   const update = async (
     kind: NonNullable<typeof pending>,
     input: { enabled?: boolean; agentAccessEnabled?: boolean },
