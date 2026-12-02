@@ -33,7 +33,7 @@ const defaultAccounts = () => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@t3tools/client-runtime/state/usage", () => ({ refreshUsageLimits: vi.fn() }));
 vi.mock("../../hooks/useConnectedUsageAccounts", () => ({
-  useConnectedUsageAccounts: () => state.accounts,
+  useConnectedUsageAccounts: () => ({ known: true, ...state.accounts }),
 }));
 vi.mock("../../hooks/useSettings", () => ({
   useClientSettings: (select: (settings: { usageOverlayEnabled: boolean }) => unknown) =>

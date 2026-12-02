@@ -20,6 +20,8 @@ import { SidebarInset } from "../ui/sidebar";
 import { DeveloperStrip } from "../windows/developer/DeveloperStrip";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
+
 import { GitLane } from "./GitLane";
 import { GitLaneActions } from "./GitLaneActions";
 import {
@@ -112,6 +114,11 @@ function ProjectGitCard(props: {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const data = status.data;
+  // While the folder is read, the card keeps the height it had last time, so the cards below stay.
+  const { ref, minHeight } = useRememberedHeight<HTMLElement>(
+    `git-card:${props.cwd}`,
+    data === null,
+  );
   const banner = data ? mainBranchBanner(data) : null;
 
   const backToMain = async () => {
@@ -142,7 +149,11 @@ function ProjectGitCard(props: {
   };
 
   return (
-    <section className="rounded-2xl border bg-card/60 p-4">
+    <section
+      ref={ref}
+      style={minHeight === undefined ? undefined : { minHeight }}
+      className="rounded-2xl border bg-card/60 p-4"
+    >
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="min-w-0 truncate text-base font-medium">{props.title}</h2>
         {data?.isRepo && data.refName ? (

@@ -8,6 +8,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { aiosLimitsQuery, taskBoardWorkspaceQuery, voiceLimitQuery } from "~/state/taskBoard";
 
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AiosLimitEditor } from "./AiosLimitEditor";
 import { VoiceLimitEditor } from "./VoiceLimitEditor";
@@ -34,40 +35,50 @@ export function LimitsSettings() {
     [data],
   );
 
+  // One row per project arrives with the task data. Until then the section keeps last visit's
+  // height, so the AIOS rules below it do not drop.
+  const projectsSlot = useRememberedHeight("settings-limits-projects", data === null);
   return (
     <SettingsPageContainer>
-      <SettingsSection title="Open tasks per project">
-        <SettingsRow
-          title="Inbox"
-          description="Tasks with no project. This limit is fixed at 30."
-        />
-        {entries.map((entry) => (
+      <div
+        ref={projectsSlot.ref}
+        style={
+          projectsSlot.minHeight === undefined ? undefined : { minHeight: projectsSlot.minHeight }
+        }
+      >
+        <SettingsSection title="Open tasks per project">
           <SettingsRow
-            key={entry.slug}
-            title={entry.name}
-            description={`${entry.capOpen ?? entry.open} open`}
-            control={
-              entry.cap === undefined ? undefined : (
-                <CapEditor
-                  environmentId={environmentId}
-                  projectSlug={entry.slug}
-                  cap={entry.cap}
-                  warn={entry.warn ?? entry.cap}
-                  open={entry.capOpen ?? entry.open}
-                  saveOn="commit"
-                  onSaved={refresh}
-                />
-              )
-            }
+            title="Inbox"
+            description="Tasks with no project. This limit is fixed at 30."
           />
-        ))}
-        <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
-          Press Enter or leave a field to save.
-        </p>
-        {data !== null && entries.length === 0 ? (
-          <SettingsRow title="No projects yet" description="Projects with tasks show up here." />
-        ) : null}
-      </SettingsSection>
+          {entries.map((entry) => (
+            <SettingsRow
+              key={entry.slug}
+              title={entry.name}
+              description={`${entry.capOpen ?? entry.open} open`}
+              control={
+                entry.cap === undefined ? undefined : (
+                  <CapEditor
+                    environmentId={environmentId}
+                    projectSlug={entry.slug}
+                    cap={entry.cap}
+                    warn={entry.warn ?? entry.cap}
+                    open={entry.capOpen ?? entry.open}
+                    saveOn="commit"
+                    onSaved={refresh}
+                  />
+                )
+              }
+            />
+          ))}
+          <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
+            Press Enter or leave a field to save.
+          </p>
+          {data !== null && entries.length === 0 ? (
+            <SettingsRow title="No projects yet" description="Projects with tasks show up here." />
+          ) : null}
+        </SettingsSection>
+      </div>
       <SettingsSection title="AIOS rules">
         {limits.isPending && limits.data === null ? (
           <SettingsRow title="Loading AIOS rules" />

@@ -143,20 +143,9 @@ export function BottomStatusRail() {
         </div>
       ) : null}
       <div className="ms-auto flex shrink-0 items-center gap-1">
-        <Tip text={agentsStatus.tooltip}>
-          <Link
-            to="/command-center"
-            aria-label={`Agents: ${agentsStatus.label}`}
-            className={ITEM_CLASS}
-          >
-            <ActivityIcon aria-hidden className="size-3 shrink-0" />
-            <StatusDot tone={agentsStatus.tone} />
-            <span className="tabular-nums">{agentsStatus.label}</span>
-          </Link>
-        </Tip>
+        {/* First in this right-aligned group: when the count arrives, the items after it stay put. */}
         {needsYou > 0 ? (
           <>
-            <RailDivider />
             <Tip
               text={`${needsYou} item${needsYou === 1 ? "" : "s"} waiting for you. Select to open Notifications.`}
             >
@@ -170,8 +159,20 @@ export function BottomStatusRail() {
                 <span className="tabular-nums">{needsYou} need you</span>
               </Link>
             </Tip>
+            <RailDivider />
           </>
         ) : null}
+        <Tip text={agentsStatus.tooltip}>
+          <Link
+            to="/command-center"
+            aria-label={`Agents: ${agentsStatus.label}`}
+            className={ITEM_CLASS}
+          >
+            <ActivityIcon aria-hidden className="size-3 shrink-0" />
+            <StatusDot tone={agentsStatus.tone} />
+            <span className="tabular-nums">{agentsStatus.label}</span>
+          </Link>
+        </Tip>
         <RailDivider />
         <Tip text={updateStatus.tooltip}>
           <button
