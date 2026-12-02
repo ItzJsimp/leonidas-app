@@ -12,6 +12,10 @@ import {
   CommandId,
   MessageId,
   OrchestrationV2StopBackgroundCommandError,
+  OrchestrationV2BackgroundCommandError,
+  type OrchestrationV2BackgroundCommandInput,
+  type OrchestrationV2ReadBackgroundCommandOutputInput,
+  type OrchestrationV2ReadBackgroundCommandOutputResult,
   type OrchestrationV2StopBackgroundCommandInput,
   OrchestrationV2StopWorkflowError,
   type OrchestrationV2StopWorkflowInput,
@@ -422,6 +426,15 @@ export interface ThreadManagementServiceShape {
   readonly stopWorkflow: (
     input: OrchestrationV2StopWorkflowInput,
   ) => Effect.Effect<void, OrchestrationV2StopWorkflowError>;
+  readonly readBackgroundCommandOutput: (
+    input: OrchestrationV2ReadBackgroundCommandOutputInput,
+  ) => Effect.Effect<
+    OrchestrationV2ReadBackgroundCommandOutputResult,
+    OrchestrationV2BackgroundCommandError
+  >;
+  readonly backgroundCommand: (
+    input: OrchestrationV2BackgroundCommandInput,
+  ) => Effect.Effect<void, OrchestrationV2BackgroundCommandError>;
   readonly stopBackgroundCommand: (
     input: OrchestrationV2StopBackgroundCommandInput,
   ) => Effect.Effect<void, OrchestrationV2StopBackgroundCommandError>;
@@ -1128,6 +1141,59 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const backgroundCommand: ThreadManagementServiceShape["backgroundCommand"] = Effect.fn(
+    "ThreadManagementService.backgroundCommand",
+  )(function* (input) {
+    const fail = (reason: "nothing-running" | "unsupported" | "failed", cause?: unknown) =>
+      new OrchestrationV2BackgroundCommandError({ ...input, reason, cause });
+    const records = yield* orchestrator
+      .getThreadRecords(input.threadId, ["providerThreads"])
+      .pipe(Effect.mapError((cause) => fail("failed", cause)));
+    let supported = false;
+    for (const providerThread of records.providerThreads) {
+      if (providerThread.providerSessionId == null) continue;
+      const runtime = yield* sessions
+        .get(providerThread.providerSessionId)
+        .pipe(Effect.mapError((cause) => fail("failed", cause)));
+      if (Option.isNone(runtime) || runtime.value.backgroundCommands === undefined) continue;
+      supported = true;
+      const moved = yield* runtime.value.backgroundCommands({ providerThread }).pipe(
+        Effect.timeout("15 seconds"),
+        Effect.mapError((cause) => fail("failed", cause)),
+      );
+      if (moved) return;
+    }
+    return yield* fail(supported ? "nothing-running" : "unsupported");
+  });
+
+  const readBackgroundCommandOutput: ThreadManagementServiceShape["readBackgroundCommandOutput"] =
+    Effect.fn("ThreadManagementService.readBackgroundCommandOutput")(function* (input) {
+      const fail = (reason: "unsupported" | "failed", cause?: unknown) =>
+        new OrchestrationV2BackgroundCommandError({ threadId: input.threadId, reason, cause });
+      const records = yield* orchestrator
+        .getThreadRecords(input.threadId, ["providerThreads"])
+        .pipe(Effect.mapError((cause) => fail("failed", cause)));
+      const providerThread = records.providerThreads.find((candidate) =>
+        candidate.pendingBackgroundTasks?.some(
+          (task) => task.taskId === input.taskId && task.kind === "command",
+        ),
+      );
+      if (providerThread?.providerSessionId == null) return yield* fail("unsupported");
+      const runtime = yield* sessions
+        .get(providerThread.providerSessionId)
+        .pipe(Effect.mapError((cause) => fail("failed", cause)));
+      if (Option.isNone(runtime) || runtime.value.readTaskOutput === undefined) {
+        return yield* fail("unsupported");
+      }
+      const text = yield* runtime.value
+        .readTaskOutput({ providerThread, taskId: input.taskId })
+        .pipe(
+          Effect.timeout("5 seconds"),
+          Effect.mapError((cause) => fail("failed", cause)),
+        );
+      return { text };
+    });
+
   const stopDelegatedTasks: ThreadManagementServiceShape["stopDelegatedTasks"] = Effect.fn(
     "ThreadManagementService.stopDelegatedTasks",
   )(function* (input) {
@@ -1219,6 +1285,8 @@ const make = Effect.gen(function* () {
     stopDelegatedTasks,
     stopWorkflow,
     stopBackgroundCommand,
+    backgroundCommand,
+    readBackgroundCommandOutput,
     getThreadEventSequence: orchestrator.getThreadEventSequence,
     recoverDelegatedTask: orchestrator.recoverDelegatedTask,
     delegatedTaskResultPending: orchestrator.delegatedTaskResultPending,

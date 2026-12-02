@@ -24,6 +24,8 @@ export interface ComposerTasksProgress {
     /** Opens and scrolls to the tool call's row in the chat. */
     readonly onShowItem: (itemId: string) => void;
     readonly onTogglePanel: () => void;
+    /** Ctrl+B: move the running foreground command to the background. */
+    readonly onBackground?: () => void;
     readonly panelOpen: boolean;
   };
   readonly live?: boolean;
@@ -154,6 +156,11 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
               agent={{ status: "running", startedAt: since, completedAt: null }}
             />
           </span>
+        ) : null}
+        {activity?.onBackground && now?.kind === "command" && now.running ? (
+          <Button size="xs" variant="ghost-muted" onClick={activity.onBackground}>
+            Send to background
+          </Button>
         ) : null}
         {activity ? (
           <Button

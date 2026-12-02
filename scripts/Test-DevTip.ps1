@@ -34,6 +34,22 @@ function Get-Package([string]$file) { if ($file -match '^(apps/[^/]+|packages/[^
 $lockHash = (Get-FileHash -LiteralPath (Join-Path $Worktree 'pnpm-lock.yaml') -Algorithm SHA1).Hash
 $stamp = Join-Path $Worktree 'node_modules/.dev-gate-lock'
 $vp = Join-Path $Worktree 'node_modules/.bin/vp.cmd'
+
+# A test file that hangs (a browser launch from a shell) must not freeze the whole queue: stop the run's own
+# process tree by the PID we started, then report no result. 2026-12-01: one hung run blocked every entry.
+$TestRunMinutes = 15
+function Invoke-VitestLimited([string]$report, [string[]]$files) {
+    $log = [System.IO.Path]::GetTempFileName()
+    try {
+        $run = Start-Process -FilePath $vp -ArgumentList (@('test', 'run', '--reporter=json', "--outputFile=$report") + $files) `
+            -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        if (-not $run.WaitForExit($TestRunMinutes * 60000)) {
+            & taskkill /T /F /PID $run.Id *> $null
+            Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue
+            $script:testRunTimedOut = $true
+        }
+    } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
+}
 if (-not (Test-Path -LiteralPath $vp) -or -not (Test-Path -LiteralPath $stamp) -or ((Get-Content -LiteralPath $stamp -Raw).Trim() -ne $lockHash)) {
     $notes.Add('installing dependencies in the merge worktree')
     Push-Location $Worktree
@@ -104,7 +120,7 @@ function Get-BaselineFailedTests([string]$package, [string[]]$files) {
         if ($present.Count -eq 0) { return $out }
         $report = Join-Path $env:TEMP ("dev-gate-base-{0}.json" -f [guid]::NewGuid().ToString('N'))
         Push-Location (Join-Path $Worktree $package)
-        try { & $vp test run --reporter=json --outputFile=$report @present *> $null } finally { Pop-Location }
+        try { Invoke-VitestLimited $report $present } finally { Pop-Location }
         if (-not (Test-Path -LiteralPath $report)) { return $out }
         $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
         Remove-Item -LiteralPath $report -Force
@@ -169,11 +185,12 @@ foreach ($group in ($plan | Where-Object { $_ -like 'test|*' } | Group-Object { 
     $report = Join-Path $env:TEMP ("dev-gate-{0}.json" -f [guid]::NewGuid().ToString('N'))
     if ($files -match '\.browser\.test\.tsx?$') { Install-TestBrowser }
     Push-Location (Join-Path $Worktree $pkg)
-    try { & $vp test run --reporter=json --outputFile=$report @files *> $null } finally { Pop-Location }
+    $script:testRunTimedOut = $false
+    try { Invoke-VitestLimited $report $files } finally { Pop-Location }
     if (-not (Test-Path -LiteralPath $report)) {
         # No report means the runner itself broke (bad config or a missing file): count every file as failed.
         foreach ($f in $files) { $fail.Add("test|$pkg|$f") }
-        $notes.Add("test runner in $pkg produced no report")
+        $notes.Add($(if ($script:testRunTimedOut) { "test run in $pkg hung for over $TestRunMinutes minutes and was stopped" } else { "test runner in $pkg produced no report" }))
         continue
     }
     $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json

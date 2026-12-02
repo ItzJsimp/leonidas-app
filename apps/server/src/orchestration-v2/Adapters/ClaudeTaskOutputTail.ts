@@ -28,10 +28,46 @@ export function claudeTaskOutputRoot(
   path: Path.Path,
 ): string | undefined {
   const uid = process.getuid?.();
-  if (uid === undefined) return undefined;
+  if (uid === undefined) {
+    // Windows: Claude Code writes to <temp>/claude/<project>/<session>/tasks.
+    const temp = environment?.CLAUDE_CODE_TMPDIR?.trim() || environment?.TEMP?.trim();
+    return temp ? path.join(temp, "claude") : undefined;
+  }
   const base = environment?.CLAUDE_CODE_TMPDIR?.trim() || "/tmp";
   return path.join(base, `claude-${uid}`);
 }
+
+/** Bytes of a command's output the panel shows. */
+const PANEL_TAIL_BYTES = 4096;
+
+/** The last bytes of one command's output file; "" when the file is missing. */
+export const readClaudeTaskOutputTail = Effect.fn("ClaudeTaskOutputTail.readTail")(
+  function* (input: {
+    readonly root: string;
+    readonly sessionId: string;
+    readonly taskId: string;
+  }) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const file = yield* locate(input);
+    if (Option.isNone(file)) return "";
+    const size = yield* fileSystem.stat(file.value).pipe(
+      Effect.map((info) => Number(info.size)),
+      Effect.orElseSucceed(() => 0),
+    );
+    const start = Math.max(0, size - PANEL_TAIL_BYTES);
+    const bytes = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fileSystem.open(file.value, { flag: "r" });
+        yield* handle.seek(BigInt(start), "start");
+        return yield* handle.readAlloc(size - start);
+      }),
+    ).pipe(Effect.orElseSucceed(() => Option.none<Uint8Array>()));
+    if (Option.isNone(bytes)) return "";
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.value);
+    // A cut at the start can split a line: drop the partial first line.
+    return start > 0 ? text.slice(text.indexOf("\n") + 1) : text;
+  },
+);
 
 const locate = Effect.fn("ClaudeTaskOutputTail.locate")(function* (input: {
   readonly root: string;

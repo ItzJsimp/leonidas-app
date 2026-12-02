@@ -461,6 +461,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationGetWorkflowScriptError,
   OrchestrationV2StopBackgroundCommandError,
+  OrchestrationV2BackgroundCommandError,
   OrchestrationV2StopWorkflowError,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
@@ -4191,6 +4192,28 @@ const WsOrchestrationV2StopBackgroundCommandRpc = defineWsRpc(
   },
 );
 
+const WsOrchestrationV2BackgroundCommandRpc = defineWsRpc(
+  ORCHESTRATION_V2_WS_METHODS.backgroundCommand,
+  {
+    scope: AuthOrchestrationOperateScope,
+    category: "orchestration",
+    payload: OrchestrationV2RpcSchemas.backgroundCommand.input,
+    success: OrchestrationV2RpcSchemas.backgroundCommand.output,
+    error: Schema.Union([OrchestrationV2BackgroundCommandError, EnvironmentAuthorizationError]),
+  },
+);
+
+const WsOrchestrationV2ReadBackgroundCommandOutputRpc = defineWsRpc(
+  ORCHESTRATION_V2_WS_METHODS.readBackgroundCommandOutput,
+  {
+    scope: AuthOrchestrationOperateScope,
+    category: "orchestration",
+    payload: OrchestrationV2RpcSchemas.readBackgroundCommandOutput.input,
+    success: OrchestrationV2RpcSchemas.readBackgroundCommandOutput.output,
+    error: Schema.Union([OrchestrationV2BackgroundCommandError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2StopWorkflowRpc = defineWsRpc(ORCHESTRATION_V2_WS_METHODS.stopWorkflow, {
   scope: AuthOrchestrationOperateScope,
   category: "orchestration",
@@ -4901,6 +4924,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2StopWorkflowRpc,
   WsOrchestrationV2StopBackgroundCommandRpc,
+  WsOrchestrationV2BackgroundCommandRpc,
+  WsOrchestrationV2ReadBackgroundCommandOutputRpc,
   WsOrchestrationV2GetTurnItemRpc,
   WsOrchestrationV2GetTurnDiffRpc,
   WsOrchestrationV2GetFullThreadDiffRpc,

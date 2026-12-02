@@ -622,6 +622,7 @@ import { fileAttachmentCapabilityBlockReason } from "./chat/composerAttachmentFi
 import { assetEnvironment } from "../state/assets";
 import { readEnvironmentScope, readPreparedConnection } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { orchestrationEnvironment } from "../state/orchestration";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { Button, InlineButton } from "./ui/button";
@@ -5002,6 +5003,17 @@ export default function ChatView(props: ChatViewProps) {
     },
     [activeThreadRef, activityPanelOpen, shouldUsePlanSidebarSheet],
   );
+  const backgroundCommand = useAtomCommand(orchestrationEnvironment.backgroundCommand);
+  const sendToBackground = useCallback(async () => {
+    if (!activeThread) return;
+    const result = await backgroundCommand({
+      environmentId,
+      input: { threadId: activeThread.id },
+    });
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: "Could not send the command to the background." });
+    }
+  }, [activeThread, backgroundCommand, environmentId]);
   const toggleActivityPanel = useCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().toggle(activeThreadRef, "activity");
   }, [activeThreadRef]);
@@ -5018,6 +5030,7 @@ export default function ChatView(props: ChatViewProps) {
               onOpenFile: openFileSurface,
               onShowItem: showActivityItem,
               onTogglePanel: toggleActivityPanel,
+              onBackground: sendToBackground,
               panelOpen: activityPanelOpen,
             },
           }
@@ -5028,6 +5041,7 @@ export default function ChatView(props: ChatViewProps) {
       openFileSurface,
       showActivityItem,
       toggleActivityPanel,
+      sendToBackground,
       activityPanelOpen,
     ],
   );
@@ -7187,7 +7201,11 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      title: presentation.title,
+      // The rows below name each command in full, so the title only counts them.
+      title:
+        commandRows.length > 0 && commandRows.length === presentation.items.length
+          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
+          : presentation.title,
       // A single named item is already in the title.
       // Commands show in full in the rows below, so the one-line list stays out.
       children:
@@ -7221,16 +7239,18 @@ export default function ChatView(props: ChatViewProps) {
                 </Fragment>
               );
             }),
-      actions: (
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={!canOperateThread || isStoppingBackgroundWork}
-          onClick={() => void handleStopBackgroundWork()}
-        >
-          {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
-        </Button>
-      ),
+      // One command row has its own Stop, so the banner adds none.
+      actions:
+        commandRows.length === 1 && presentation.items.length === 1 ? undefined : (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!canOperateThread || isStoppingBackgroundWork}
+            onClick={() => void handleStopBackgroundWork()}
+          >
+            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+          </Button>
+        ),
     };
   }, [
     activeBackgroundTasks,

@@ -105,6 +105,14 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       label: "environment-data:orchestration:stop-background-command",
       tag: ORCHESTRATION_V2_WS_METHODS.stopBackgroundCommand,
     }),
+    backgroundCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:orchestration:background-command",
+      tag: ORCHESTRATION_V2_WS_METHODS.backgroundCommand,
+    }),
+    readBackgroundCommandOutput: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:orchestration:read-background-command-output",
+      tag: ORCHESTRATION_V2_WS_METHODS.readBackgroundCommandOutput,
+    }),
     stopWorkflow: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:stop-workflow",
       tag: ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
