@@ -2,44 +2,6 @@
   "version": 1,
   "tasks": [
     {
-      "id": "task-optimize-leonidas-app-start-time-under-5-seconds",
-      "project": "leonidas-app",
-      "title": "Optimize Leonidas app start time under 5 seconds",
-      "description": "",
-      "status": "in_progress",
-      "priority": "high",
-      "claimedBy": null,
-      "claimedAt": null,
-      "claimedAgent": null,
-      "completedBy": null,
-      "completedAt": null,
-      "completionSummary": null,
-      "createdAt": 1796108400000,
-      "updatedAt": 1796167177526.2124,
-      "labels": [
-        "grill"
-      ],
-      "source": "aios_card",
-      "projectSlug": "leonidas-app",
-      "effort": "Medium",
-      "due": null,
-      "milestone": null,
-      "verify": null,
-      "startFiles": [],
-      "blockedBy": [],
-      "checklist": {
-        "done": 0,
-        "total": 3
-      },
-      "shared": true,
-      "sharedBy": "ItzJsimp",
-      "assignee": null,
-      "sourceId": "task-optimize-leonidas-app-start-time-under-5-seconds",
-      "sourceFile": null,
-      "issueUrl": null,
-      "history": []
-    },
-    {
       "id": "task-show-task-status-inside-leonidas-code-chats",
       "project": "leonidas-app",
       "title": "Show task status inside Leonidas Code chats",
@@ -73,6 +35,44 @@
       "sharedBy": "ItzJsimp",
       "assignee": "ItzJsimp",
       "sourceId": "task-show-task-status-inside-leonidas-code-chats",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
+      "id": "task-optimize-leonidas-app-start-time-under-5-seconds",
+      "project": "leonidas-app",
+      "title": "Optimize Leonidas app start time under 5 seconds",
+      "description": "",
+      "status": "review",
+      "priority": "high",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1796108400000,
+      "updatedAt": 1796188797729.016,
+      "labels": [
+        "grill"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": "Medium",
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 3
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-optimize-leonidas-app-start-time-under-5-seconds",
       "sourceFile": null,
       "issueUrl": null,
       "history": []
@@ -120,7 +120,7 @@
       "project": "leonidas-app",
       "title": "Fix layout shifts across the web app",
       "description": "",
-      "status": "in_progress",
+      "status": "review",
       "priority": "medium",
       "claimedBy": null,
       "claimedAt": null,
@@ -129,7 +129,7 @@
       "completedAt": null,
       "completionSummary": null,
       "createdAt": 1796108400000,
-      "updatedAt": 1796164805941.0244,
+      "updatedAt": 1796187277956.163,
       "labels": [
         "grill"
       ],
