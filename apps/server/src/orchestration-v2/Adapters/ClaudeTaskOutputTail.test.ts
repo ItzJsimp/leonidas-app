@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 
-import { tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
+import { readClaudeTaskOutputTail, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 
 const SESSION_ID = "0c91bb28-9e89-4889-bd22-3de9880233d3";
 const TASK_ID = "bk6xreeye";
@@ -122,5 +122,25 @@ describe("tailClaudeTaskOutput", () => {
         yield* Fiber.join(fiber);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
+  );
+});
+
+describe("readClaudeTaskOutputTail", () => {
+  it.live("returns the last lines of a long file and nothing for a missing one", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const { root, tasks, file } = yield* makeTaskFile;
+        const input = { root, sessionId: SESSION_ID, taskId: TASK_ID };
+        assert.equal(yield* readClaudeTaskOutputTail(input), "");
+        yield* fileSystem.makeDirectory(tasks, { recursive: true });
+        const lines = Array.from({ length: 2000 }, (_, index) => `line ${index}\n`).join("");
+        yield* fileSystem.writeFileString(file, lines);
+        const tail = yield* readClaudeTaskOutputTail(input);
+        assert.isTrue(tail.endsWith("line 1999\n"));
+        assert.isTrue(tail.startsWith("line "));
+        assert.isTrue(tail.length <= 4096);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -3246,6 +3246,8 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getWorkflowScript: "orchestration.getWorkflowScript",
   stopWorkflow: "orchestration.stopWorkflow",
   stopBackgroundCommand: "orchestration.stopBackgroundCommand",
+  backgroundCommand: "orchestration.backgroundCommand",
+  readBackgroundCommandOutput: "orchestration.readBackgroundCommandOutput",
   getTurnItem: "orchestration.getTurnItem",
   getThreadContextBreakdown: "orchestration.getThreadContextBreakdown",
   launchThread: "orchestration.launchThread",
@@ -3593,6 +3595,44 @@ export class OrchestrationV2StopBackgroundCommandError extends Schema.TaggedErro
   }
 }
 
+export const OrchestrationV2BackgroundCommandInput = Schema.Struct({ threadId: ThreadId });
+export type OrchestrationV2BackgroundCommandInput =
+  typeof OrchestrationV2BackgroundCommandInput.Type;
+
+export const OrchestrationV2ReadBackgroundCommandOutputInput = Schema.Struct({
+  threadId: ThreadId,
+  taskId: TrimmedNonEmptyString,
+});
+export type OrchestrationV2ReadBackgroundCommandOutputInput =
+  typeof OrchestrationV2ReadBackgroundCommandOutputInput.Type;
+export const OrchestrationV2ReadBackgroundCommandOutputResult = Schema.Struct({
+  /** The last lines the command wrote; empty when it wrote none yet. */
+  text: Schema.String,
+});
+
+export type OrchestrationV2ReadBackgroundCommandOutputResult =
+  typeof OrchestrationV2ReadBackgroundCommandOutputResult.Type;
+
+export class OrchestrationV2BackgroundCommandError extends Schema.TaggedError<OrchestrationV2BackgroundCommandError>()(
+  "OrchestrationV2BackgroundCommandError",
+  {
+    threadId: ThreadId,
+    reason: Schema.Literals(["nothing-running", "unsupported", "failed"]),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "nothing-running":
+        return "No command is running in the foreground.";
+      case "unsupported":
+        return "This AI service cannot send a command to the background.";
+      case "failed":
+        return "Could not send the command to the background.";
+    }
+  }
+}
+
 export const OrchestrationV2RpcError = Schema.Union([
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetThreadProjectionError,
@@ -3600,6 +3640,7 @@ export const OrchestrationV2RpcError = Schema.Union([
   OrchestrationV2ThreadLaunchError,
   OrchestrationV2StopWorkflowError,
   OrchestrationV2StopBackgroundCommandError,
+  OrchestrationV2BackgroundCommandError,
 ]);
 export type OrchestrationV2RpcError = typeof OrchestrationV2RpcError.Type;
 
@@ -3780,6 +3821,14 @@ export const OrchestrationV2RpcSchemas = {
   stopBackgroundCommand: {
     input: OrchestrationV2StopBackgroundCommandInput,
     output: Schema.Void,
+  },
+  backgroundCommand: {
+    input: OrchestrationV2BackgroundCommandInput,
+    output: Schema.Void,
+  },
+  readBackgroundCommandOutput: {
+    input: OrchestrationV2ReadBackgroundCommandOutputInput,
+    output: OrchestrationV2ReadBackgroundCommandOutputResult,
   },
   getWorkflowScript: {
     input: OrchestrationV2GetWorkflowScriptInput,

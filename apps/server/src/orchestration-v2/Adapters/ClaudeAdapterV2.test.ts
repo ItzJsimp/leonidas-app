@@ -2938,7 +2938,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       taskId: string,
     ) => Effect.Effect<void, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
     readonly backgroundTasks?: (
-      toolUseId: string,
+      toolUseId?: string,
     ) => Effect.Effect<boolean, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
     readonly environment?: NodeJS.ProcessEnv;
     readonly subagentLaunchToolUseId?: string;
@@ -17853,7 +17853,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           let beforeAnswer: Effect.Effect<void> = Effect.void;
           const harness = yield* makeWakeHarnessWithOptions({
             backgroundTasks: (toolUseId) =>
-              Effect.sync(() => calls.push(toolUseId)).pipe(
+              Effect.sync(() => calls.push(toolUseId ?? "")).pipe(
                 Effect.andThen(
                   backgrounding === "answers after the turn ended" ||
                     backgrounding === "answers after the subagent ran again"
