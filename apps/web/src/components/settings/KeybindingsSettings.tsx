@@ -1478,7 +1478,8 @@ export function KeybindingsSettingsPanel() {
         </div>
       </SettingsSection>
 
-      {!canWriteSettings ? (
+      {/* Not while the first connection is still starting: the line would show, then go. */}
+      {!canWriteSettings && primaryEnvironment?.connection.phase !== "connecting" ? (
         <p className="text-xs text-muted-foreground">
           {connectedEnvironments.length === 0
             ? "Connect an environment to change keybindings."

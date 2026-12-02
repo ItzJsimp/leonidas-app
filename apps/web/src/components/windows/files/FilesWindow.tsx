@@ -143,8 +143,13 @@ export function FilesWindow() {
   return (
     <RailWindow title="Files" tabs={filesTabs(list.counts ?? lastCounts)} actions={actions}>
       {list.status === "loading" ? (
-        // The same lines as the loaded list above its grid, so the tiles do not drop when it loads.
-        <div role="status" aria-label="Loading your files">
+        // The loaded list's frame: flush to the window edges with its own padding. The same box
+        // keeps its place when the list replaces it.
+        <div
+          role="status"
+          aria-label="Loading your files"
+          className="-m-4 h-[calc(100%+2rem)] min-h-0 overflow-hidden p-4"
+        >
           <Skeleton className="mb-3 h-4 w-20" />
           {tab === "documents" ? (
             // A file row is 52 px: two text lines and its padding.

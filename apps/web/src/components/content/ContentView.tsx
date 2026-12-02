@@ -315,7 +315,9 @@ export function ContentScreen(props: {
         title="Content"
         {...(list ? { count: rows.length } : {})}
         actions={
-          list && (props.canAct || list.deals.length > 1) ? (
+          // Shown before the list loads when the user can act: on a phone these buttons take a
+          // second header row, and a late row pushes the page down.
+          props.canAct || (list && list.deals.length > 1) ? (
             <div className="flex items-center gap-2">
               {props.canAct ? (
                 <>
@@ -329,7 +331,7 @@ export function ContentScreen(props: {
                   />
                 </>
               ) : null}
-              {list.deals.length > 1 ? (
+              {list && list.deals.length > 1 ? (
                 <DealFilter list={list} value={deal} onChange={setDeal} />
               ) : null}
             </div>

@@ -3,6 +3,7 @@ import { FlaskConicalIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { useAllEnvironmentShellsBootstrapped } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Badge } from "../ui/badge";
@@ -133,6 +134,7 @@ const VIEWS: ReadonlyArray<{ id: ImagesView; label: string }> = [
 ];
 
 const PICKER_SHOWN_KEY = "t3code:images-project-picker";
+const SETUP_SHOWN_KEY = "t3code:images-setup-shown";
 
 /** Make pictures with models on this computer, compare models and keep the best results. */
 function ImagesPageBody() {
@@ -150,6 +152,15 @@ function ImagesPageBody() {
   useEffect(() => {
     if (shellsReady) setHadPicker(showPicker);
   }, [shellsReady, showPicker, setHadPicker]);
+  // The setup card shows only after the image server check. While it checks, the card keeps the
+  // slot it had on the last visit, so the form below does not drop when the check ends offline.
+  const checkingSource = !api.ready || sourcePhase(api.source) === "checking";
+  const offline = api.ready && sourcePhase(api.source) === "offline";
+  const [wasOffline, setWasOffline] = useLocalStorage(SETUP_SHOWN_KEY, false, Schema.Boolean);
+  useEffect(() => {
+    if (!checkingSource) setWasOffline(offline);
+  }, [checkingSource, offline, setWasOffline]);
+  const setupSlot = useRememberedHeight("images-setup", checkingSource);
   const queue = useMemo(() => describeQueue(items), [items]);
   const latestJob = items[0]?.jobId ?? null;
   const latest = useMemo(
@@ -258,13 +269,30 @@ function ImagesPageBody() {
             ) : null}
           </div>
 
-          {api.ready && sourcePhase(api.source) === "offline" ? (
-            <SetupCard
-              source={api.source}
-              checking={api.checking}
-              onRecheck={api.recheck}
-              onSaveAddress={api.setBaseUrl}
-            />
+          {offline || (checkingSource && wasOffline) ? (
+            <div
+              ref={setupSlot.ref}
+              style={
+                setupSlot.minHeight === undefined ? undefined : { minHeight: setupSlot.minHeight }
+              }
+            >
+              {offline ? (
+                <SetupCard
+                  source={api.source}
+                  checking={api.checking}
+                  onRecheck={api.recheck}
+                  onSaveAddress={api.setBaseUrl}
+                />
+              ) : (
+                <Skeleton
+                  shape="card"
+                  className="h-40"
+                  style={
+                    setupSlot.minHeight === undefined ? undefined : { height: setupSlot.minHeight }
+                  }
+                />
+              )}
+            </div>
           ) : null}
 
           <ImagesQueueBar queue={queue} clockSkew={api.clockSkew} onCancel={api.cancel} />
