@@ -307,13 +307,82 @@ const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .filter((entry) => entry.length > 0);
 const allowedHosts = [".ts.net", ...configuredAllowedHosts];
 
+type StaticReachabilityCtx = {
+  getModuleInfo(
+    id: string,
+  ): { readonly importers?: readonly string[]; readonly isEntry?: boolean } | null;
+};
+
+function stripUnusedMicromarkMathHtmlPlugin(): Plugin {
+  return {
+    name: "leonidas:strip-unused-micromark-math-html",
+    load(id) {
+      const normalized = id.replaceAll("\\", "/");
+      if (
+        normalized.endsWith("/micromark-extension-llm-math/dev/index.js") ||
+        normalized.endsWith("/micromark-extension-llm-math/index.js")
+      ) {
+        return 'export { math } from "./lib/syntax.js";\n';
+      }
+      return null;
+    },
+  };
+}
+
+function createStartupReachabilityChecker(targets: readonly string[]) {
+  const cache = new Map<string, boolean>();
+  return (moduleId: string, ctx: StaticReachabilityCtx): boolean => {
+    const cached = cache.get(moduleId);
+    if (cached !== undefined) return cached;
+    const seen = new Set<string>([moduleId]);
+    const queue = [moduleId];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      const normalized = current.replaceAll("\\", "/");
+      if (targets.some((suffix) => normalized.endsWith(suffix))) {
+        cache.set(moduleId, true);
+        return true;
+      }
+      const info = ctx.getModuleInfo(current);
+      if (!info?.importers) continue;
+      for (const importer of info.importers) {
+        if (seen.has(importer)) continue;
+        if (cache.get(importer) === true) {
+          cache.set(moduleId, true);
+          return true;
+        }
+        seen.add(importer);
+        queue.push(importer);
+      }
+    }
+    cache.set(moduleId, false);
+    return false;
+  };
+}
+
 export default defineConfig(() => {
+  const isMainStatic = createStartupReachabilityChecker([
+    "/apps/web/src/main.tsx",
+    "/apps/web/index.html",
+  ]);
+  const isChatStatic = createStartupReachabilityChecker([
+    "/apps/web/src/routes/_chat.tsx",
+    "/apps/web/src/routes/_chat.index.tsx",
+    "/apps/web/src/components/ChatView.tsx",
+  ]);
+  const isStartupStatic = (id: string, ctx: StaticReachabilityCtx) =>
+    isMainStatic(id, ctx) || isChatStatic(id, ctx);
+  const isChunkableJs = (id: string) =>
+    !id.startsWith("\0") &&
+    !id.replaceAll("\\", "/").includes("node_modules/lucide-react/dist/esm/icons/") &&
+    !/\.(css|scss|less|svg|png|jpg|jpeg|webp|woff2?)(\?|$)/i.test(id);
   return {
     // One dependency cache per dev port. Agents run several Vite servers from one checkout, and
     // a shared cache lets them rewrite each other's optimized deps and stall mid-request.
     cacheDir: `node_modules/.vite-${port}`,
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      stripUnusedMicromarkMathHtmlPlugin(),
       devCompressionPlugin(),
       precompressBrotliPlugin(),
       devIconPlugin(),
@@ -402,6 +471,8 @@ export default defineConfig(() => {
           "./src/components/files/office/fonts-cjk.ts",
           import.meta.url,
         ).pathname,
+        // lucide@0.564.0 package.json points "module" at a missing path, causing fallback to its 534 KB CJS bundle.
+        lucide: "lucide/dist/esm/lucide/src/lucide.js",
       },
       dedupe: ["react", "react-dom"],
     },
@@ -472,8 +543,65 @@ export default defineConfig(() => {
           codeSplitting: {
             groups: [
               {
-                name: "lucide-icons",
-                test: /node_modules[\/]lucide-react[\/]dist[\/]esm[\/]icons[\/]/,
+                // Group icons shared across startup and lazy chunks without bundling the ~1,500 icons
+                // imported exclusively by the lazy lucideIconByName chunk.
+                name: (moduleId, ctx) => (isStartupStatic(moduleId, ctx) ? "lucide-icons" : null),
+                test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
+                priority: 40,
+              },
+              {
+                name: "react-vendor",
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: (moduleId, ctx) =>
+                  isStartupStatic(moduleId, ctx) ? "tanstack-vendor" : null,
+                test: /node_modules[\\/]@tanstack[\\/]/,
+                priority: 30,
+              },
+              {
+                name: (moduleId, ctx) => (isStartupStatic(moduleId, ctx) ? "base-ui-vendor" : null),
+                test: /node_modules[\\/]@base-ui[\\/]/,
+                priority: 28,
+              },
+              {
+                name: (moduleId, ctx) => (isStartupStatic(moduleId, ctx) ? "effect-vendor" : null),
+                test: /node_modules[\\/](effect|@effect)[\\/]/,
+                priority: 25,
+              },
+              {
+                // Collapse tiny shared modules statically reachable from main.tsx into one chunk
+                // without pulling in any dynamically imported feature code.
+                name: (moduleId, ctx) => {
+                  if (!isChunkableJs(moduleId)) return null;
+                  const info = ctx.getModuleInfo(moduleId);
+                  if (info?.isEntry) return null;
+                  const normalized = moduleId.replaceAll("\\", "/");
+                  if (normalized.endsWith("/apps/web/src/main.tsx")) return null;
+                  if (isMainStatic(moduleId, ctx)) return "app-core";
+                  return null;
+                },
+                priority: 10,
+              },
+              {
+                // Collapse shared modules statically reachable from the chat shell / ChatView.
+                name: (moduleId, ctx) => {
+                  if (!isChunkableJs(moduleId)) return null;
+                  const info = ctx.getModuleInfo(moduleId);
+                  if (info?.isEntry) return null;
+                  const normalized = moduleId.replaceAll("\\", "/");
+                  if (
+                    normalized.endsWith("/apps/web/src/routes/_chat.tsx") ||
+                    normalized.endsWith("/apps/web/src/routes/_chat.index.tsx") ||
+                    normalized.endsWith("/apps/web/src/components/ChatView.tsx")
+                  ) {
+                    return null;
+                  }
+                  if (isChatStatic(moduleId, ctx)) return "chat-core";
+                  return null;
+                },
+                priority: 5,
               },
             ],
           },

@@ -865,7 +865,6 @@
           render();
         };
 
-        checkServer();
         const tick = setInterval(() => {
           if (!document.getElementById("boot-progress")) {
             clearInterval(tick);
@@ -874,7 +873,7 @@
           const elapsed = Date.now() - started;
           if (state === "loading" && elapsed > SLOW_MS) state = "slow";
           if (state !== "failed" && elapsed > FAIL_MS) state = "failed";
-          if (server.state !== "up" && elapsed % 5000 < 500) checkServer();
+          if (server.state !== "up" && elapsed >= 2500 && elapsed % 5000 < 500) checkServer();
           render();
         }, 500);
         render();

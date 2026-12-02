@@ -1,6 +1,6 @@
 import { createPromptPredictionPlugin, promptPredictionKey } from "./promptPredictionPlugin";
 import type { PromptCandidate } from "@t3tools/shared/promptPrediction";
-import { documentIconColorForFileName } from "~/pierre-icons";
+import { basenameOfPath, documentIconColorForFileName } from "~/pierre-icons.helpers";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import {
@@ -103,9 +103,8 @@ import {
   markAsClipboardEdit,
 } from "~/composer-undo-grouping";
 import { collectInlineContextIds } from "~/lib/composerContextReferences";
-import { resolveDiffThemeName } from "~/lib/diffRendering";
+import { resolveDiffThemeName } from "~/lib/diffTheme";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { basenameOfPath } from "~/pierre-icons";
 import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { readClipboardFiles } from "./chat/composerAttachmentFiles";

@@ -1,10 +1,16 @@
 import type { EnvironmentId, ModelSelection } from "@t3tools/contracts";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { useBenchmarkUi } from "../../benchmarkUiStore";
 import type { BenchmarkCandidate } from "../../lib/modelBenchmarks";
-import { BenchmarksWindow } from "./BenchmarksWindow";
-import { BlindTestDialog, type StartBenchmarkArena } from "./BenchmarkExplorer";
+import type { StartBenchmarkArena } from "./BenchmarkExplorer";
+
+const BenchmarksWindow = lazy(() =>
+  import("./BenchmarksWindow").then((module) => ({ default: module.BenchmarksWindow })),
+);
+const BlindTestDialog = lazy(() =>
+  import("./BenchmarkExplorer").then((module) => ({ default: module.BlindTestDialog })),
+);
 
 /**
  * Draws the benchmarks window and the blind test. Mounted once in the chat view, which owns the
@@ -25,35 +31,39 @@ export function BenchmarkHost(props: {
   return (
     <>
       {windowOpen ? (
-        <BenchmarksWindow
-          open
-          onOpenChange={(open) => (open ? undefined : closeWindow())}
-          environmentId={props.environmentId}
-          candidates={props.candidates}
-          focusModel={focusModel}
-          onStartChat={
-            onStartChat
-              ? (selection) => {
-                  closeWindow();
-                  onStartChat(selection);
-                }
-              : null
-          }
-          onBlindTest={() => {
-            closeWindow();
-            setBlindTest(true);
-          }}
-        />
+        <Suspense fallback={null}>
+          <BenchmarksWindow
+            open
+            onOpenChange={(open) => (open ? undefined : closeWindow())}
+            environmentId={props.environmentId}
+            candidates={props.candidates}
+            focusModel={focusModel}
+            onStartChat={
+              onStartChat
+                ? (selection) => {
+                    closeWindow();
+                    onStartChat(selection);
+                  }
+                : null
+            }
+            onBlindTest={() => {
+              closeWindow();
+              setBlindTest(true);
+            }}
+          />
+        </Suspense>
       ) : null}
       {blindTest ? (
-        <BlindTestDialog
-          open
-          onOpenChange={setBlindTest}
-          environmentId={props.environmentId}
-          candidates={props.candidates}
-          onStartChat={onStartChat}
-          onStartArena={props.onStartArena}
-        />
+        <Suspense fallback={null}>
+          <BlindTestDialog
+            open
+            onOpenChange={setBlindTest}
+            environmentId={props.environmentId}
+            candidates={props.candidates}
+            onStartChat={onStartChat}
+            onStartArena={props.onStartArena}
+          />
+        </Suspense>
       ) : null}
     </>
   );

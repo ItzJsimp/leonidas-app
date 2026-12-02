@@ -34,17 +34,8 @@ const TABS = [
   { id: "settings", label: "Settings", render: ScribeSettingsTab },
 ] as const;
 
-export type ScribeTabId = (typeof TABS)[number]["id"];
-
-export function isScribeTabId(value: unknown): value is ScribeTabId {
-  return TABS.some((tab) => tab.id === value);
-}
-
-/** Old links: Goals and Insights became Progress. Meetings has its own page, so it opens Home. */
-export function scribeTabFromSearch(value: unknown): ScribeTabId | undefined {
-  if (value === "goals" || value === "insights") return "progress";
-  return isScribeTabId(value) ? value : undefined;
-}
+import { isScribeTabId, type ScribeTabId } from "./scribeTab.logic";
+export { isScribeTabId, type ScribeTabId };
 
 const STATUS_DOT = {
   success: "bg-state",
