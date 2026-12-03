@@ -1,6 +1,6 @@
 # Persistence gate
 
-A composed prompt stays in chat unless it earns a file.
+A composed prompt stays in chat unless it earns a file. The save steps below fit a repository that has a `prompts/` folder and a `scripts/Build-Index.ps1` script (an AIOS). In any other repository, keep the prompt in chat and ask where the user wants it saved.
 
 1. **Reuse test.** Will the prompt run 3 to 5+ times, or on a cadence (daily briefing, substrate audit, release checklist)?
    - No: keep it in chat or in the task notes.

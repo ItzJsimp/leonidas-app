@@ -1,0 +1,30 @@
+{
+  "skills": [
+    {
+      "name": "diagnosing-bugs",
+      "description": "Diagnosis loop for hard bugs: reproduce, isolate, fix, prove. Use when something is broken, throwing or failing."
+    },
+    {
+      "name": "performance-gate",
+      "description": "Pre-ship gate that audits memory, speed and bloat with measured evidence. Use before any commit on code."
+    },
+    {
+      "name": "grill-me",
+      "description": "Interview the user about a plan until it is settled. Use to stress-test a plan.",
+      "manual": true
+    },
+    {
+      "name": "deep-research",
+      "description": "Run a source-ledgered research pass with citations. Use for literature or multi-source questions."
+    },
+    {
+      "name": "reui-design",
+      "description": "Build UI with shadcn components. Use for any screen, page or form."
+    },
+    {
+      "name": "release-notes",
+      "description": "Write plain-language release notes for user-visible changes."
+    }
+  ],
+  "agents_md": "# Rules\n\n1. Every code change passes [`performance-gate`](./.agents/skills/performance-gate/SKILL.md) before done.\n"
+}
