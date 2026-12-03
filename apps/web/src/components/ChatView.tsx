@@ -1,3 +1,4 @@
+import { ThreadSpawnApprovals } from "./subagents/SpawnApprovalCoordinator";
 import { BackgroundCommandRows, commandTasks } from "./chat/BackgroundCommandRows";
 import { resolveThreadDetailsModelSelection } from "./chat/threadDetailsModelSelection";
 import { useComposerOutputActions } from "./chat/useComposerOutputActions";
@@ -11182,6 +11183,10 @@ export default function ChatView(props: ChatViewProps) {
                               />
                             </ComposerSurface.Main>
                           ) : null}
+                          <ThreadSpawnApprovals
+                            environmentId={activeThread.environmentId}
+                            threadId={activeThread.id}
+                          />
                           <BenchmarkHost
                             environmentId={activeThread.environmentId}
                             candidates={connectedBenchmarkCandidates(

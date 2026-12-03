@@ -17,6 +17,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSnapshotAtom } from "./shell";
+import { subagentSpawnApprovalsLive } from "./subagents";
 
 export const threadEnvironment = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
@@ -26,9 +27,20 @@ const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRunti
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );
+// A server without the spawn stream fails it; the set then stays empty.
+const spawnWaitThreadIdsAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): ReadonlySet<ThreadId> => {
+    const approvals = Option.getOrNull(
+      AsyncResult.value(get(subagentSpawnApprovalsLive({ environmentId, input: {} }))),
+    );
+    return new Set(approvals?.map((approval) => approval.threadId));
+  }).pipe(Atom.withLabel(`environment-spawn-wait-threads:${environmentId}`)),
+);
+
 export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: threadEnvironment.snapshotAtom,
+  spawnWaitThreadIdsAtom,
 });
 
 const EMPTY_THREAD_STATE_ATOM = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(

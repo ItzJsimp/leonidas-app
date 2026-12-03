@@ -30,6 +30,8 @@ import { popsUp } from "../notificationRules";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useEnvironmentIds } from "../state/environments";
 import { eventFeedLive, eventsAppend } from "../state/eventFeed";
+import { subagentSpawnApprovalsLive } from "../state/subagents";
+import { modelDisplayName } from "./subagents/spawnApproval.logic";
 import { useEnvironmentQuery } from "../state/query";
 import { environmentShell } from "../state/shell";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -131,6 +133,9 @@ interface NotificationState {
 }
 
 type ThreadNotificationKind = "input" | "completion";
+
+/** A spawn card open this long raises an alert. Shorter waits stay quiet. */
+const SPAWN_WAIT_ALERT_MS = 120_000;
 
 function threadEventType(
   kind: ThreadNotificationKind,
@@ -312,6 +317,38 @@ function EnvironmentNotifications({
   useEffect(() => {
     for (const event of feed.data?.fresh ?? []) present(event);
   }, [feed.data, present]);
+
+  // A spawn card that stays open for SPAWN_WAIT_ALERT_MS raises one alert (toast, phone).
+  // A card answered sooner clears its timer, so a quick answer never alerts.
+  const spawnApprovals = useEnvironmentQuery(
+    subagentSpawnApprovalsLive({ environmentId, input: {} }),
+  ).data;
+  const emitRef = useRef(emit);
+  useEffect(() => {
+    emitRef.current = emit;
+  });
+  useEffect(() => {
+    const timers = (spawnApprovals ?? []).map((approval) =>
+      setTimeout(
+        () =>
+          emitRef.current({
+            level: "needs_you",
+            type: "agent.needs_permission",
+            title: "Chat is waiting to start a helper",
+            body: `${approval.threadTitle || "A chat"}: ${approval.subagent} on ${modelDisplayName(approval.model)}`.slice(
+              0,
+              500,
+            ),
+            actor: { kind: "app", name: "Leonidas" },
+            target: { thread: approval.threadId },
+            actions: [{ label: "Open chat", kind: "open_thread", ref: approval.threadId }],
+            dedupe: `${environmentId}:spawn:${approval.id}`,
+          }),
+        Math.max(0, SPAWN_WAIT_ALERT_MS - (Date.now() - Date.parse(approval.requestedAt))),
+      ),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [environmentId, spawnApprovals]);
 
   useEffect(() => {
     if (threads === null) {

@@ -20,7 +20,6 @@ import { DesktopUpdateLaunchNotice } from "../components/sidebar/updateEverythin
 import { LegacyThreadMigrationToast } from "../components/LegacyThreadMigrationToast";
 import { ThreadNotificationCoordinator } from "../components/ThreadNotificationCoordinator";
 import { TaskCelebrationCoordinator } from "../components/taskCelebration/TaskCelebrationCoordinator";
-import { SpawnApprovalCoordinator } from "../components/subagents/SpawnApprovalCoordinator";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { PullRequestGuideRunCoordinator } from "../components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { HostFreezeToastCoordinator } from "../components/HostFreezeToastCoordinator";
@@ -62,7 +61,6 @@ export function DeferredRootHosts({
       <ThreadNotificationCoordinator />
       <CacheNoticeCoordinator />
       <TaskCelebrationCoordinator />
-      <SpawnApprovalCoordinator />
       <ReleaseHistoryDialogHost />
       <CustomSnoozeDialogHost />
       <CaptureDialogHost />

@@ -87,7 +87,13 @@ import {
   primaryServerConfigEventAtom,
   primaryServerWelcomeAtom,
 } from "../state/server";
-import { readProject, setActiveEnvironmentId, useActiveEnvironmentId } from "../state/entities";
+import {
+  readProject,
+  setActiveEnvironmentId,
+  useActiveEnvironmentId,
+  useThreadShells,
+} from "../state/entities";
+import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
 import {
   createKeybindingsUpdateToastController,
   type KeybindingsUpdateToastController,
@@ -447,9 +453,15 @@ function DocumentTitleSync() {
     primaryServerVersion,
   });
 
+  // The count of chats that wait on you, so a hidden window still shows it.
+  const waiting = useThreadShells().filter((thread) => {
+    const status = resolveSidebarThreadStatus(thread);
+    return thread.archivedAt === null && (status === "approval" || status === "input");
+  }).length;
+
   useEffect(() => {
-    document.title = title;
-  }, [title]);
+    document.title = waiting > 0 ? `(${waiting}) ${title}` : title;
+  }, [title, waiting]);
 
   return null;
 }
