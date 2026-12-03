@@ -1,7 +1,29 @@
 import { FileIcon, FolderIcon } from "lucide-react";
-import { memo, useInsertionEffect } from "react";
+import { memo, useEffect, useState } from "react";
 
-import { ensurePierreIconSprite, resolvePierreIconForEntry } from "../../pierre-icons";
+import type { PierreIconResolution } from "../../pierre-icons";
+
+type PierreIconsModule = {
+  ensurePierreIconSprite: () => void;
+  resolvePierreIconForEntry: (
+    pathValue: string,
+    kind: "file" | "directory",
+    mimeType?: string,
+  ) => PierreIconResolution | null;
+};
+
+let cachedPierreIcons: PierreIconsModule | null = null;
+let pierreIconsPromise: Promise<PierreIconsModule> | null = null;
+
+function loadPierreIcons(): Promise<PierreIconsModule> {
+  if (!pierreIconsPromise) {
+    pierreIconsPromise = import("../../pierre-icons").then((module) => {
+      cachedPierreIcons = module;
+      return module;
+    });
+  }
+  return pierreIconsPromise;
+}
 import { cn } from "~/lib/utils";
 
 const ICON_COLORS: Record<string, readonly [light: string, dark: string]> = {
@@ -66,8 +88,27 @@ export const PierreEntryIcon = memo(function PierreEntryIcon(props: {
   theme: "light" | "dark";
   className?: string;
 }) {
-  useInsertionEffect(ensurePierreIconSprite, []);
-  const icon = resolvePierreIconForEntry(props.pathValue, props.kind, props.mimeType);
+  const [iconsModule, setIconsModule] = useState<PierreIconsModule | null>(cachedPierreIcons);
+
+  useEffect(() => {
+    if (props.kind === "directory") return;
+    if (iconsModule) {
+      iconsModule.ensurePierreIconSprite();
+      return;
+    }
+    let cancelled = false;
+    void loadPierreIcons().then((module) => {
+      module.ensurePierreIconSprite();
+      if (!cancelled) setIconsModule(module);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [iconsModule, props.kind]);
+
+  const icon = iconsModule
+    ? iconsModule.resolvePierreIconForEntry(props.pathValue, props.kind, props.mimeType)
+    : null;
 
   if (!icon) {
     return props.kind === "directory" ? (

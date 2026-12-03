@@ -1,11 +1,8 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { type PullRequestListSort } from "../components/pullRequest/pullRequestListPreferences";
-import {
-  LeonidasPullRequestsPage,
-  SORT_OPTIONS,
-} from "../components/pullRequest/LeonidasPullRequestsPage";
+import { PullRequestListSort } from "../components/pullRequest/pullRequestListPreferences";
+import { LeonidasPullRequestsPage } from "../components/pullRequest/LeonidasPullRequestsPage";
 import { type PullRequestsSearch } from "../components/pullRequest/leonidasPullRequestsSearch";
 
 const MAX_SEARCH_LABEL_CANDIDATES = 100;
@@ -35,7 +32,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
       raw.involvement === "reviewing" || raw.involvement === "authored" ? raw.involvement : "all",
     state:
       raw.state === "closed" || raw.state === "merged" || raw.state === "all" ? raw.state : "open",
-    ...(SORT_OPTIONS.some((option) => option.value === raw.sort)
+    ...(PullRequestListSort.literals.some((value) => value === raw.sort)
       ? { sort: raw.sort as PullRequestListSort }
       : {}),
     ...(typeof raw.repository === "string" && raw.repository

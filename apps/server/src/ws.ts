@@ -646,6 +646,29 @@ function projectFileFailureContext(
 }
 
 const PROVIDER_STATUS_DEBOUNCE_MS = 200;
+const INITIAL_PROVIDER_METADATA_DELAY_MS = 1_800;
+
+function stripHeavyProviderStartupMetadata(
+  providers: ClientServerConfig["providers"],
+): ClientServerConfig["providers"] {
+  let stripped = false;
+  const next = providers.map((provider) => {
+    const hasSkills = (provider.skills?.length ?? 0) > 0;
+    const hasSlashCommands = (provider.slashCommands?.length ?? 0) > 0;
+    const hasWorkspaceSnapshots = (provider.workspaceSnapshots?.length ?? 0) > 0;
+    if (!hasSkills && !hasSlashCommands && !hasWorkspaceSnapshots) {
+      return provider;
+    }
+    stripped = true;
+    return {
+      ...provider,
+      ...(hasSkills ? { skills: [] } : {}),
+      ...(hasSlashCommands ? { slashCommands: [] } : {}),
+      ...(hasWorkspaceSnapshots ? { workspaceSnapshots: [] } : {}),
+    };
+  });
+  return stripped ? next : providers;
+}
 
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
@@ -3971,6 +3994,11 @@ export const layerWsRpc = (
               const keybindingsChanges = yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
               const config = yield* loadServerConfig({ usageLimitsCommand });
+              const initialProviders = stripHeavyProviderStartupMetadata(config.providers);
+              const hasDeferredProviderMetadata = initialProviders !== config.providers;
+              const initialSnapshotConfig = hasDeferredProviderMetadata
+                ? { ...config, providers: initialProviders }
+                : config;
               const keybindingsUpdates = keybindingsChanges.pipe(
                 Stream.map((event) => ({
                   version: 1 as const,
@@ -3986,7 +4014,13 @@ export const layerWsRpc = (
                 // providers so a source refresh that lands before any provider change
                 // still pairs up and reaches the client.
                 Stream.concat(
-                  Stream.fromEffect(providerRegistry.getProviders),
+                  Stream.fromEffect(
+                    hasDeferredProviderMetadata
+                      ? Effect.sleep(Duration.millis(INITIAL_PROVIDER_METADATA_DELAY_MS)).pipe(
+                          Effect.andThen(providerRegistry.getProviders),
+                        )
+                      : providerRegistry.getProviders,
+                  ),
                   providerRegistry.streamChanges,
                 ),
                 usageLimitSources.streamChanges.pipe(
@@ -4001,7 +4035,7 @@ export const layerWsRpc = (
                 // repeats the snapshot the client already holds. Compare against that
                 // snapshot rather than dropping blindly: a refresh that landed between
                 // the snapshot and the subscription still goes out.
-                (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),
+                (updates) => Stream.concat(rpcInitialItems([initialProviders]), updates),
                 Stream.changesWith(
                   (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
                 ),
@@ -4058,7 +4092,9 @@ export const layerWsRpc = (
               );
 
               return Stream.concat(
-                rpcInitialItems([{ version: 1 as const, type: "snapshot" as const, config }]),
+                rpcInitialItems([
+                  { version: 1 as const, type: "snapshot" as const, config: initialSnapshotConfig },
+                ]),
                 withLateEditorConfig(config, liveUpdates, externalLauncher),
               );
             }),

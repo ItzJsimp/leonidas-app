@@ -2,6 +2,7 @@ import { cacheActionImpact } from "@t3tools/client-runtime/cache-awareness";
 import { useBenchmarkUi } from "../../benchmarkUiStore";
 import { useStaleCacheBanner, useStaleCacheTokens } from "./staleCacheBanner";
 import { useModelBenchmarkIndex } from "../../hooks/useModelBenchmarkIndex";
+import { useStartupSettled } from "../../hooks/useStartupSettled";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { pickerModelStats } from "../../lib/pickerModelStats";
 import { estimateSwitchCost, withSwitchCost } from "../../lib/switchCost";
@@ -20,7 +21,11 @@ import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
+const AttachmentFilePreview = lazy(() =>
+  import("../files/AttachmentFilePreview").then((module) => ({
+    default: module.AttachmentFilePreview,
+  })),
+);
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
 import { importPastedComposerText, readPastedComposerContext } from "../composerInlineTokenPaste";
@@ -74,6 +79,8 @@ import { folderDropTarget, resolveDroppedFolderPath } from "./folderDrop";
 import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
+  Suspense,
+  lazy,
   memo,
   type ReactNode,
   useCallback,
@@ -334,7 +341,7 @@ import {
   subscribeToPendingSnapShotAnimations,
 } from "../../lib/snapShotAnimation";
 import { resizeSnapShotSource } from "../../lib/snapShotSource";
-import { basenameOfPath } from "../../pierre-icons";
+import { basenameOfPath } from "../../pierre-icons.helpers";
 import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import {
   getComposerPromptLengthValidationMessage,
@@ -1305,8 +1312,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     hadWorkspaceSnapshotRef.current = hasWorkspaceSnapshot;
   }, [gitCwd, selectedProviderStatus]);
+  const startupSettled = useStartupSettled();
   useEffect(() => {
     if (!gitCwd || !selectedProviderEntry) return;
+    if (!startupSettled && prompt.length === 0) return;
     const key = `${environmentId}:${selectedProviderEntry.instanceId}:${gitCwd}`;
     const now = Date.now();
     const lastRequest = workspaceRefreshKeyRef.current;
@@ -1351,6 +1360,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt,
     refreshProviders,
     selectedProviderEntry,
+    startupSettled,
     workspaceRefreshRetry,
   ]);
   const selectedProviderModels = useMemo<ReadonlyArray<ServerProvider["models"][number]>>(
@@ -1395,7 +1405,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [selectedInstanceId, selectedModel, selectedModelOptionsForDispatch],
   );
   const cacheWarning = useCacheActionWarning();
-  const benchmarkIndex = useModelBenchmarkIndex(environmentId);
+  const benchmarkIndex = useModelBenchmarkIndex(startupSettled ? environmentId : null);
   const aaKeySaved =
     useEnvironmentSettings(environmentId, (s) => s.artificialAnalysisApiKey) !== "";
   const openBenchmarkWindow = useBenchmarkUi((state) => state.openWindow);
@@ -6727,27 +6737,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       showCloseButton={false}
                     >
                       <DialogTitle className="sr-only">{previewFile.name}</DialogTitle>
-                      <AttachmentFilePreview
-                        key={previewFile.id}
-                        name={previewFile.name}
-                        mimeType={previewFile.mimeType}
-                        sizeBytes={previewFile.sizeBytes}
-                        file={previewFile.file}
-                        origin="Draft"
-                        {...(previewFile.uploadedAttachmentId && previewFile.uploadEnvironmentId
-                          ? {
-                              asset: {
-                                environmentId: previewFile.uploadEnvironmentId,
-                                attachmentId: previewFile.uploadedAttachmentId,
-                              },
-                            }
-                          : {})}
-                        onRemove={() => {
-                          removeComposerFileFromDraft(previewFile.id);
-                          setPreviewFileId(null);
-                        }}
-                        onClose={() => setPreviewFileId(null)}
-                      />
+                      <Suspense fallback={null}>
+                        <AttachmentFilePreview
+                          key={previewFile.id}
+                          name={previewFile.name}
+                          mimeType={previewFile.mimeType}
+                          sizeBytes={previewFile.sizeBytes}
+                          file={previewFile.file}
+                          origin="Draft"
+                          {...(previewFile.uploadedAttachmentId && previewFile.uploadEnvironmentId
+                            ? {
+                                asset: {
+                                  environmentId: previewFile.uploadEnvironmentId,
+                                  attachmentId: previewFile.uploadedAttachmentId,
+                                },
+                              }
+                            : {})}
+                          onRemove={() => {
+                            removeComposerFileFromDraft(previewFile.id);
+                            setPreviewFileId(null);
+                          }}
+                          onClose={() => setPreviewFileId(null)}
+                        />
+                      </Suspense>
                     </DialogPopup>
                   </Dialog>
                 ) : null}

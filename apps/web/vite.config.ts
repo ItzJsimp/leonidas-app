@@ -2,6 +2,8 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -307,13 +309,170 @@ const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .filter((entry) => entry.length > 0);
 const allowedHosts = [".ts.net", ...configuredAllowedHosts];
 
+type StaticReachabilityCtx = {
+  getModuleInfo(
+    id: string,
+  ): { readonly importers?: readonly string[]; readonly isEntry?: boolean } | null;
+};
+
+const LUCIDE_FULL_NAMESPACE_VIRTUAL_ID = "\0leonidas:lucide-react-full-namespace";
+
+function collectUsedLucideIconsPlugin(usedIconFiles: Set<string>): Plugin {
+  const exportToFile = new Map<string, string>();
+  let lucideEsmDirPosix = "";
+  let lucideEsmBarrelSource = "";
+  return {
+    name: "leonidas:collect-used-lucide-icons",
+    apply: "build",
+    enforce: "pre",
+    buildStart() {
+      exportToFile.clear();
+      usedIconFiles.clear();
+      lucideEsmDirPosix = "";
+      lucideEsmBarrelSource = "";
+      try {
+        const req = NodeModule.createRequire(import.meta.url);
+        const cjsEntry = req.resolve("lucide-react");
+        const esmDir = NodePath.resolve(NodePath.dirname(cjsEntry), "../esm");
+        const esmBarrel = NodePath.join(esmDir, "lucide-react.js");
+        const source = NodeFS.readFileSync(esmBarrel, "utf8");
+        lucideEsmDirPosix = esmDir.replaceAll("\\", "/");
+        lucideEsmBarrelSource = source;
+        const exportLinePattern = /export\s*\{([^}]+)\}\s*from\s*["']\.\/icons\/([^"']+)["']/g;
+        for (const match of source.matchAll(exportLinePattern)) {
+          const specifiers = match[1];
+          const iconFile = match[2];
+          if (!specifiers || !iconFile) continue;
+          for (const part of specifiers.split(",")) {
+            const asMatch = /\bas\s+([A-Za-z0-9_$]+)/.exec(part);
+            const name = asMatch?.[1]?.trim();
+            if (name) {
+              exportToFile.set(name, iconFile);
+            }
+          }
+        }
+      } catch (error) {
+        console.warn("[lucide-icons] failed to index lucide-react exports:", error);
+      }
+    },
+    resolveId(source, importer) {
+      if (
+        source === "lucide-react" &&
+        importer &&
+        importer.replaceAll("\\", "/").endsWith("/src/lib/lucideIconByName.ts")
+      ) {
+        return LUCIDE_FULL_NAMESPACE_VIRTUAL_ID;
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== LUCIDE_FULL_NAMESPACE_VIRTUAL_ID || !lucideEsmDirPosix || !lucideEsmBarrelSource) {
+        return null;
+      }
+      // Give lucideIconByName its own barrel module so its `import * as Lucide` does not retain
+      // all 1,680 icons on the shared lucide-react barrel statically imported at startup.
+      return lucideEsmBarrelSource.replaceAll("from './", `from '${lucideEsmDirPosix}/`);
+    },
+    transform(code, id) {
+      const normalized = id.replaceAll("\\", "/");
+      if (
+        normalized.includes("/node_modules/lucide-react/") ||
+        normalized.endsWith("/src/lib/lucideIconByName.ts") ||
+        !code.includes("lucide-react")
+      ) {
+        return null;
+      }
+      const importPattern = /import\s*\{([^}]+)\}\s*from\s*["']lucide-react["']/g;
+      for (const match of code.matchAll(importPattern)) {
+        const specifiers = match[1];
+        if (!specifiers) continue;
+        for (const part of specifiers.split(",")) {
+          const cleaned = part.replace(/^\s*type\s+/, "").trim();
+          const importedName = cleaned.split(/\s+as\s+/)[0]?.trim();
+          if (!importedName) continue;
+          const iconFile = exportToFile.get(importedName);
+          if (iconFile) {
+            usedIconFiles.add(iconFile);
+          }
+        }
+      }
+      return null;
+    },
+  };
+}
+
+function stripUnusedMicromarkMathHtmlPlugin(): Plugin {
+  return {
+    name: "leonidas:strip-unused-micromark-math-html",
+    load(id) {
+      const normalized = id.replaceAll("\\", "/");
+      if (
+        normalized.endsWith("/micromark-extension-llm-math/dev/index.js") ||
+        normalized.endsWith("/micromark-extension-llm-math/index.js")
+      ) {
+        return 'export { math } from "./lib/syntax.js";\n';
+      }
+      return null;
+    },
+  };
+}
+
+function createStartupReachabilityChecker(targets: readonly string[]) {
+  const cache = new Map<string, boolean>();
+  return (moduleId: string, ctx: StaticReachabilityCtx): boolean => {
+    const cached = cache.get(moduleId);
+    if (cached !== undefined) return cached;
+    const seen = new Set<string>([moduleId]);
+    const queue = [moduleId];
+    while (queue.length > 0) {
+      const current = queue.pop()!;
+      const normalized = current.replaceAll("\\", "/");
+      if (targets.some((suffix) => normalized.endsWith(suffix))) {
+        cache.set(moduleId, true);
+        return true;
+      }
+      const info = ctx.getModuleInfo(current);
+      if (!info?.importers) continue;
+      for (const importer of info.importers) {
+        if (seen.has(importer)) continue;
+        if (cache.get(importer) === true) {
+          cache.set(moduleId, true);
+          return true;
+        }
+        seen.add(importer);
+        queue.push(importer);
+      }
+    }
+    cache.set(moduleId, false);
+    return false;
+  };
+}
+
 export default defineConfig(() => {
+  const usedLucideIconFiles = new Set<string>();
+  const isMainStatic = createStartupReachabilityChecker([
+    "/apps/web/src/main.tsx",
+    "/apps/web/index.html",
+  ]);
+  const isChatStatic = createStartupReachabilityChecker([
+    "/apps/web/src/routes/_chat.tsx",
+    "/apps/web/src/routes/_chat.index.tsx",
+    "/apps/web/src/components/ChatView.tsx",
+  ]);
+  const isStartupStatic = (id: string, ctx: StaticReachabilityCtx) =>
+    isMainStatic(id, ctx) || isChatStatic(id, ctx);
+  const isChunkableJs = (id: string) =>
+    !id.startsWith("\0") &&
+    !id.replaceAll("\\", "/").includes("node_modules/lucide-react/") &&
+    !/\.(css|scss|less|svg|png|jpg|jpeg|webp|woff2?)(\?|$)/i.test(id);
   return {
     // One dependency cache per dev port. Agents run several Vite servers from one checkout, and
     // a shared cache lets them rewrite each other's optimized deps and stall mid-request.
     cacheDir: `node_modules/.vite-${port}`,
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      collectUsedLucideIconsPlugin(usedLucideIconFiles),
+      stripUnusedMicromarkMathHtmlPlugin(),
       devCompressionPlugin(),
       precompressBrotliPlugin(),
       devIconPlugin(),
@@ -402,6 +561,8 @@ export default defineConfig(() => {
           "./src/components/files/office/fonts-cjk.ts",
           import.meta.url,
         ).pathname,
+        // lucide@0.564.0 package.json points "module" at a missing path, causing fallback to its 534 KB CJS bundle.
+        lucide: "lucide/dist/esm/lucide/src/lucide.js",
       },
       dedupe: ["react", "react-dom"],
     },
@@ -472,8 +633,90 @@ export default defineConfig(() => {
           codeSplitting: {
             groups: [
               {
-                name: "lucide-icons",
-                test: /node_modules[\/]lucide-react[\/]dist[\/]esm[\/]icons[\/]/,
+                // Group only icons explicitly imported by app modules (plus tiny runtime helpers) so
+                // the ~1,400 icons referenced solely through `import * as Lucide` stay lazy.
+                name: (moduleId) => {
+                  const normalized = moduleId.replaceAll("\\", "/");
+                  const iconMatch = /node_modules\/lucide-react\/dist\/esm\/icons\/([^/]+)$/.exec(
+                    normalized,
+                  );
+                  if (iconMatch?.[1]) {
+                    if (iconMatch[1] === "index.js") return null;
+                    if (usedLucideIconFiles.size === 0) return "lucide-icons";
+                    return usedLucideIconFiles.has(iconMatch[1]) ? "lucide-icons" : null;
+                  }
+                  if (
+                    /node_modules\/lucide-react\/dist\/esm\/(createLucideIcon|defaultAttributes|Icon)\.js$/.test(
+                      normalized,
+                    ) ||
+                    normalized.includes("node_modules/lucide-react/dist/esm/shared/")
+                  ) {
+                    return "lucide-icons";
+                  }
+                  return null;
+                },
+                debugName: "lucide-icons",
+                test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]/,
+                priority: 40,
+              },
+              {
+                name: "react-vendor",
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: (moduleId, ctx) =>
+                  isStartupStatic(moduleId, ctx) ? "tanstack-vendor" : null,
+                debugName: "tanstack-vendor",
+                test: /node_modules[\\/]@tanstack[\\/]/,
+                priority: 30,
+              },
+              {
+                name: (moduleId, ctx) => (isStartupStatic(moduleId, ctx) ? "base-ui-vendor" : null),
+                debugName: "base-ui-vendor",
+                test: /node_modules[\\/]@base-ui[\\/]/,
+                priority: 28,
+              },
+              {
+                name: (moduleId, ctx) => (isStartupStatic(moduleId, ctx) ? "effect-vendor" : null),
+                debugName: "effect-vendor",
+                test: /node_modules[\\/](effect|@effect)[\\/]/,
+                priority: 25,
+              },
+              {
+                // Collapse tiny shared modules statically reachable from main.tsx into one chunk
+                // without pulling in any dynamically imported feature code.
+                name: (moduleId, ctx) => {
+                  if (!isChunkableJs(moduleId)) return null;
+                  const info = ctx.getModuleInfo(moduleId);
+                  if (info?.isEntry) return null;
+                  const normalized = moduleId.replaceAll("\\", "/");
+                  if (normalized.endsWith("/apps/web/src/main.tsx")) return null;
+                  if (isMainStatic(moduleId, ctx)) return "app-core";
+                  return null;
+                },
+                debugName: "app-core",
+                priority: 10,
+              },
+              {
+                // Collapse shared modules statically reachable from the chat shell / ChatView.
+                name: (moduleId, ctx) => {
+                  if (!isChunkableJs(moduleId)) return null;
+                  const info = ctx.getModuleInfo(moduleId);
+                  if (info?.isEntry) return null;
+                  const normalized = moduleId.replaceAll("\\", "/");
+                  if (
+                    normalized.endsWith("/apps/web/src/routes/_chat.tsx") ||
+                    normalized.endsWith("/apps/web/src/routes/_chat.index.tsx") ||
+                    normalized.endsWith("/apps/web/src/components/ChatView.tsx")
+                  ) {
+                    return null;
+                  }
+                  if (isChatStatic(moduleId, ctx)) return "chat-core";
+                  return null;
+                },
+                debugName: "chat-core",
+                priority: 5,
               },
             ],
           },

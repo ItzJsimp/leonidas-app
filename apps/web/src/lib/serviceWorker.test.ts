@@ -78,12 +78,43 @@ describe("sw.js", () => {
     expect(online.cache.entries.has(`${ORIGIN}/__shell`)).toBe(true);
   });
 
-  it("falls back to the saved shell only when the network fails", async () => {
+  it("serves the saved shell immediately on repeat visits and updates it in the background", async () => {
+    let version = 1;
+    const worker = loadWorker(async () => html(`<div id="root"></div>v${version}`));
+    const first = await worker.dispatch(page());
+    expect(await first!.text()).toContain("v1");
+
+    version = 2;
+    const second = await worker.dispatch(page("/settings"));
+    expect(await second!.text()).toContain("v1");
+    expect(worker.fetch).toHaveBeenCalledTimes(2);
+
+    const third = await worker.dispatch(page("/settings"));
+    expect(await third!.text()).toContain("v2");
+  });
+
+  it("serves the saved shell when offline", async () => {
     const worker = loadWorker(async () => html('<div id="root"></div>saved'));
     await worker.dispatch(page());
     worker.fetch.mockRejectedValueOnce(new TypeError("offline"));
     const response = await worker.dispatch(page("/settings"));
     expect(await response!.text()).toContain("saved");
+  });
+
+  it("caches static font and brand assets for repeat visits", async () => {
+    const worker = loadWorker(
+      async (request) => new Response(`asset:${new URL(request.url).pathname}`),
+    );
+    const font = new Request(`${ORIGIN}/fonts/inter.woff2`);
+    await worker.dispatch(font);
+    await worker.dispatch(font);
+    expect(worker.fetch).toHaveBeenCalledTimes(1);
+
+    const logo = new Request(`${ORIGIN}/brand/helmet-cutout-red-320.png`);
+    await worker.dispatch(logo);
+    const cachedLogo = await worker.dispatch(logo);
+    expect(await cachedLogo!.text()).toContain("/brand/helmet-cutout-red-320.png");
+    expect(worker.fetch).toHaveBeenCalledTimes(3);
   });
 
   it("does not save a non-app HTML page as the shell", async () => {

@@ -97,6 +97,8 @@ import {
 import { requestThreadAction } from "./chat/threadActionBus";
 import { requestThreadFindOpen } from "./chat/threadFindActionBus";
 import {
+  Suspense,
+  lazy,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -108,6 +110,15 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+
+const ProjectFilePicker = lazy(() =>
+  import("./files/ProjectFilePicker").then((module) => ({ default: module.ProjectFilePicker })),
+);
+const ProjectContentSearchDialog = lazy(() =>
+  import("./search/ProjectContentSearchDialog").then((module) => ({
+    default: module.ProjectContentSearchDialog,
+  })),
+);
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 
@@ -234,10 +245,8 @@ import { sourceControlIcon } from "~/sourceControlPresentation";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { openReleaseHistoryDialog } from "./desktop/ReleaseHistoryDialog";
-import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { toggleThemeEditorForTheme } from "./settings/themeEditorStore";
 import { searchSettings, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
 import {
@@ -631,9 +640,13 @@ function CommandPaletteDialog(props: {
       }}
     >
       {props.mode === "files" ? (
-        <ProjectFilePicker setOpen={props.setOpen} />
+        <Suspense fallback={null}>
+          <ProjectFilePicker setOpen={props.setOpen} />
+        </Suspense>
       ) : props.mode === "content" ? (
-        <ProjectContentSearchDialog onOpenChange={props.setOpen} />
+        <Suspense fallback={null}>
+          <ProjectContentSearchDialog onOpenChange={props.setOpen} />
+        </Suspense>
       ) : (
         <OpenCommandPaletteDialog
           openIntent={props.openIntent}

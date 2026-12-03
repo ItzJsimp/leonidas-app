@@ -822,4 +822,39 @@ describe("resolveInitialServerAuthGateState", () => {
       { label: "Julius iPhone", scopes: ["orchestration:read"] },
     ]);
   });
+
+  it("retries PrimaryEnvironmentRequestError wrapping a transport failure during backend boot", async () => {
+    const { PrimaryEnvironmentRequestError, retryTransientBootstrap } =
+      await import("./environments/primary/auth");
+    let attempts = 0;
+    const value = await retryTransientBootstrap(async () => {
+      attempts += 1;
+      if (attempts < 3) {
+        throw PrimaryEnvironmentRequestError.fromCause({
+          operation: "fetch-session-state",
+          cause: new TypeError("Failed to fetch"),
+        });
+      }
+      return "ready";
+    });
+    expect(value).toBe("ready");
+    expect(attempts).toBe(3);
+  });
+
+  it("does not retry a real HTTP 500 response during bootstrap", async () => {
+    const { PrimaryEnvironmentRequestError, retryTransientBootstrap } =
+      await import("./environments/primary/auth");
+    let attempts = 0;
+    await expect(
+      retryTransientBootstrap(async () => {
+        attempts += 1;
+        throw new PrimaryEnvironmentRequestError({
+          operation: "fetch-session-state",
+          status: 500,
+          cause: { response: { status: 500 } },
+        });
+      }),
+    ).rejects.toThrow("HTTP 500");
+    expect(attempts).toBe(1);
+  });
 });

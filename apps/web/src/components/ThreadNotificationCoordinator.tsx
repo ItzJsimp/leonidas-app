@@ -22,7 +22,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { feedEventOpenTarget, openFeedEvent } from "../eventFeedOpen";
 import { useEventFeedStore } from "../eventFeedStore";
@@ -271,7 +271,24 @@ function EnvironmentNotifications({
   }, [threads]);
   const present = usePresentFeedEvent(environmentId, onNotification, threadsRef);
   const runAppend = useAtomCommand(eventsAppend, { reportFailure: false });
-  const feedAtom = scope === null ? null : eventFeedLive({ environmentId, input: scope });
+  const shellLive = threads !== null;
+  const [feedReady, setFeedReady] = useState(false);
+  useEffect(() => {
+    if (!shellLive || feedReady) return;
+    let rafId = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    rafId = window.requestAnimationFrame(() => {
+      timerId = setTimeout(() => setFeedReady(true), 150);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [shellLive, feedReady]);
+  const feedAtom =
+    scope === null || !shellLive || !feedReady
+      ? null
+      : eventFeedLive({ environmentId, input: scope });
   const feed = useEnvironmentQuery(feedAtom);
 
   useEffect(() => {

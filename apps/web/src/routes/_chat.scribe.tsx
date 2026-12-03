@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 
-import { ScribePage, scribeTabFromSearch, type ScribeTabId } from "../components/scribe/ScribePage";
+import { ScribePage } from "../components/scribe/ScribePage";
+import { scribeTabFromSearch, type ScribeTabId } from "../components/scribe/scribeTab.logic";
 
 export interface ScribeSearch {
   readonly tab?: ScribeTabId;
