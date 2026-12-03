@@ -79,6 +79,7 @@ it.effect.each(["on time", "after restart"])(
           runId: RunId.make("run:limited"),
           resetAt,
           autoResume: true,
+          attempt: 1,
           requestId: CommandId.make("recovery:choice"),
         },
       };
@@ -146,10 +147,13 @@ it.effect.each(["on time", "after restart"])(
           assert.deepEqual(yield* Ref.get(commands), []);
         }
         yield* TestClock.adjust("5 seconds");
-        assert.deepEqual([yield* Queue.take(receipts), yield* Queue.take(receipts)].sort(), [
-          "retry",
-          "task",
-        ]);
+        assert.equal(yield* Queue.take(receipts), "task");
+        assert.deepEqual(yield* Ref.get(commands), []);
+        // An automatic send waits 2 minutes past the reset (LIMIT_RESUME_BUFFER_MS). The
+        // 60 second task keeps firing meanwhile, so read receipts until the retry arrives.
+        yield* TestClock.adjust("125 seconds");
+        let received = yield* Queue.take(receipts);
+        while (received !== "retry") received = yield* Queue.take(receipts);
         const delivered = yield* Ref.get(commands);
         assert.equal(delivered.length, 1);
         expect(delivered[0]).toMatchObject({

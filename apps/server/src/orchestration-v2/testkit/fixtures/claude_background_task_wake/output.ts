@@ -76,7 +76,10 @@ export function assertClaudeBackgroundTaskWakeOutput(
       event.type === "provider-thread.updated" ? (event.payload.pendingBackgroundTasks ?? []) : [],
     )
     .find((task) => task.taskId === BACKGROUND_TASK_ID);
-  assert.deepEqual(rosterTask, {
+  // The roster notes when the app first saw the command running, for the time-limit display.
+  assert.isDefined(rosterTask && "startedAt" in rosterTask ? rosterTask.startedAt : undefined);
+  const { startedAt: _startedAt, ...rosterTaskRest } = rosterTask ?? {};
+  assert.deepEqual(rosterTaskRest, {
     taskId: BACKGROUND_TASK_ID,
     description: "Background sleep test",
     kind: "command",
