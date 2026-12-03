@@ -111,7 +111,12 @@ function ReadyPill({
             <button
               type="button"
               aria-label="Update ready. Show what changed."
-              className={cn(PILL_CLASS, expanded ? "pr-3 pl-2.5" : "w-7 justify-center")}
+              className={cn(
+                PILL_CLASS,
+                // Eases in once when an update lands. Reduced motion keeps the fade, not the scale.
+                "transition-[color,background-color,border-color,opacity,scale] ease-drawer starting:scale-97 starting:opacity-0 motion-reduce:starting:scale-100",
+                expanded ? "pr-3 pl-2.5" : "w-7 justify-center",
+              )}
             />
           }
         >

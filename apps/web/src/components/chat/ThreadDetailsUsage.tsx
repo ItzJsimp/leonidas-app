@@ -8,7 +8,7 @@ import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { limitsNotice } from "@t3tools/shared/usageLimits";
 import { useNavigate } from "@tanstack/react-router";
 import { RotateCcwIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useConnectedUsageAccounts } from "../../hooks/useConnectedUsageAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -395,6 +395,8 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
   const shown = useClientSettings((settings) => settings.usageOverlayEnabled);
   const updateSettings = useUpdateClientSettings();
   const setShown = (next: boolean) => void updateSettings({ usageOverlayEnabled: next });
+  // Only a user unfold eases the ledger in. Mounting with Limits open (every chat switch) stays still.
+  const [unfolded, setUnfolded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const minute = useNowMinute();
   const now = Date.parse(`${minute}:00Z`);
@@ -413,8 +415,8 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
     return () => clearInterval(timer);
   }, [environmentId, refreshProviders]);
 
-  const activeIds = useMemo(() => new Set(active.map((account) => account.id)), [active]);
-  const accounts = useMemo(() => [...active, ...others], [active, others]);
+  const activeIds = new Set(active.map((account) => account.id));
+  const accounts = [...active, ...others];
   const chatQuotaRefreshKey = active
     .flatMap((account) => account.limits.windows.map((window) => window.usedPercent))
     .join(",");
@@ -429,13 +431,11 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
       setRefreshing(false);
     }
   };
-  const nextReset = useMemo(() => {
-    const times = accounts
-      .flatMap((account) => account.limits.windows)
-      .map((window) => (window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt)))
-      .filter((at) => at > now);
-    return times.length > 0 ? Math.min(...times) : null;
-  }, [accounts, now]);
+  const resetTimes = accounts
+    .flatMap((account) => account.limits.windows)
+    .map((window) => (window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt)))
+    .filter((at) => at > now);
+  const nextReset = resetTimes.length > 0 ? Math.min(...resetTimes) : null;
   // A window that resets while the panel is open is gone from the provider's answer: re-read once.
   useEffect(() => {
     if (nextReset === null) return;
@@ -489,7 +489,10 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
             ? `Limits: ${titleOf(lead)} ${usedPercentLabel(tightest.usedPercent)}% used. Show all accounts`
             : "Limits. Show all accounts"
         }
-        onOpen={() => setShown(true)}
+        onOpen={() => {
+          setUnfolded(true);
+          setShown(true);
+        }}
       >
         {lead ? (
           <>
@@ -565,7 +568,13 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
         </>
       }
     >
-      <div className="flex flex-col gap-1.5">
+      <div
+        className={cn(
+          "flex flex-col gap-1.5",
+          unfolded &&
+            "transition-[opacity,translate] duration-150 ease-drawer starting:-translate-y-0.5 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0",
+        )}
+      >
         {!known ? (
           <Skeleton
             ref={ledgerRef}
