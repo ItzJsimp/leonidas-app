@@ -28,6 +28,6 @@ A feature only Jake needs (content, marketing, SimplyGersi tools) may ship to ev
 
 ## Proof
 
-- Run `node scripts/smoke.mjs --first-run`. It starts the server in an empty sandbox with no AIOS and no sign-ins, adds a project, restarts it, and checks that it boots both times. The merge queue runs it when setup, settings or AIOS-loading files change. It warns for now.
+- Run `node scripts/smoke.mjs --first-run`. It starts the server in an empty sandbox with no AIOS and no sign-ins, adds a project, restarts it, and checks that it boots both times. The merge queue runs it when setup, settings or AIOS-loading files change. It blocks the push when it fails.
 - For a visual check, run `pwsh scripts/dev-isolated.ps1 -Mode web -FirstRun`.
 - The pre-commit hook warns about owner values in `apps/` and `packages/`. A line that must keep one adds `allow-owner-value: <why>`.
