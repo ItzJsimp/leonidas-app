@@ -80,9 +80,10 @@ describe("stored orchestration schemas", () => {
     expect(findUndecodableNodes(Schema.toEncoded(both).ast)).toEqual([]);
   });
 
-  for (const [name, schema] of jsonSchemas) {
-    it(`${name} decodes from stored JSON text in every field`, () => {
+  it.each(jsonSchemas.map(([name, schema]) => ({ name, schema })))(
+    "$name decodes from stored JSON text in every field",
+    ({ schema }) => {
       expect(findUndecodableNodes(Schema.toEncoded(schema).ast)).toEqual([]);
-    });
-  }
+    },
+  );
 });
