@@ -101,3 +101,48 @@ it("only offers notice details when the description cannot fit", async () => {
   await act(() => resize());
   expect(details()).toHaveLength(0);
 });
+
+it("shows every notice above the activity row and collapses them on request", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "MutationObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("getComputedStyle", () => ({ position: "static" }));
+  const titles = () =>
+    renderer.root
+      .findAll((node) => node.type === "span" && typeof node.props.children === "string")
+      .map((node) => node.props.children as string);
+  await act(() => {
+    renderer = create(
+      <ComposerBannerStack
+        items={[
+          { id: "turns", variant: "info", icon: null, title: "46 turns" },
+          { id: "work", variant: "default", priority: "activity", content: "Getting started" },
+          { id: "cache", variant: "info", icon: null, title: "Cache expired" },
+        ]}
+      />,
+      { createNodeMock: () => ({ offsetWidth: 0, clientWidth: 100, scrollWidth: 50 }) },
+    );
+  });
+  const text = () => titles().join("|");
+  expect(text()).toContain("2 notices");
+  expect(text().indexOf("46 turns")).toBeLessThan(text().indexOf("Cache expired"));
+  expect(text()).toContain("Cache expired");
+  const toggle = () => renderer.root.findByProps({ "aria-label": "Hide notices" });
+  await act(() => toggle().props.onClick());
+  expect(text()).not.toContain("Cache expired");
+  expect(text()).toContain("2 notices");
+  await act(() => renderer.root.findByProps({ "aria-label": "Show notices" }).props.onClick());
+  expect(text()).toContain("Cache expired");
+});
