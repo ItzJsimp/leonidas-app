@@ -19,6 +19,7 @@ import {
   appOptions,
   foldRewrites,
   takeFilter,
+  wordDiff,
 } from "./transcripts.logic";
 
 const item = (id: string, at: string, rawText: string, cleanedText: string): ScribeHistoryItem => ({
@@ -240,6 +241,36 @@ describe("foldRewrites and takeFilter", () => {
     expect(appOptions(all)).toEqual([
       { key: "leonidas code", label: "Leonidas Code", count: 3 },
       { key: "discord", label: "Discord", count: 1 },
+    ]);
+  });
+});
+
+describe("wordDiff", () => {
+  it("marks the words the polish removed or added, in order", () => {
+    expect(
+      wordDiff("um so the side panel cannot drag", "The side panel cannot be dragged."),
+    ).toEqual([
+      { kind: "removed", text: "um" },
+      { kind: "removed", text: "so" },
+      { kind: "removed", text: "the" },
+      { kind: "added", text: "The" },
+      { kind: "same", text: "side" },
+      { kind: "same", text: "panel" },
+      { kind: "same", text: "cannot" },
+      { kind: "removed", text: "drag" },
+      { kind: "added", text: "be" },
+      { kind: "added", text: "dragged." },
+    ]);
+  });
+
+  it("returns only same words for identical text and only added words for an empty raw", () => {
+    expect(wordDiff("a b", "a  b\n")).toEqual([
+      { kind: "same", text: "a" },
+      { kind: "same", text: "b" },
+    ]);
+    expect(wordDiff("", "Hi there")).toEqual([
+      { kind: "added", text: "Hi" },
+      { kind: "added", text: "there" },
     ]);
   });
 });

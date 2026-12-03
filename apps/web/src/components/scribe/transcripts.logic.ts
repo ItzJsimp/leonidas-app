@@ -226,3 +226,43 @@ export function foldRewrites(items: readonly ScribeHistoryItem[]): {
   }
   return { sources, rewrites };
 }
+
+export interface WordDiffPart {
+  readonly kind: "same" | "added" | "removed";
+  readonly text: string;
+}
+
+/**
+ * Word-level diff from what you said (`raw`) to the polished text, in reading order. Line breaks
+ * do not count, so the diff reads as one flow of words.
+ * shortcut: O(n*m) table, fine for dictation-length text, upgrade to a Myers diff if a long card stalls.
+ */
+export function wordDiff(raw: string, polished: string): WordDiffPart[] {
+  const a = raw.split(/\s+/).filter(Boolean);
+  const b = polished.split(/\s+/).filter(Boolean);
+  // shared[i][j]: the most words a[i..] and b[j..] share, in order.
+  const shared = Array.from({ length: a.length + 1 }, () => Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      shared[i]![j] =
+        a[i] === b[j]
+          ? shared[i + 1]![j + 1]! + 1
+          : Math.max(shared[i + 1]![j]!, shared[i]![j + 1]!);
+    }
+  }
+  const parts: WordDiffPart[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      parts.push({ kind: "same", text: a[i]! });
+      i++;
+      j++;
+    } else if (j >= b.length || (i < a.length && shared[i + 1]![j]! >= shared[i]![j + 1]!)) {
+      parts.push({ kind: "removed", text: a[i++]! });
+    } else {
+      parts.push({ kind: "added", text: b[j++]! });
+    }
+  }
+  return parts;
+}

@@ -72,10 +72,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   });
   const handleActivate = () => onNavigate(draftId);
   const handleKeyDown = (event: ReactKeyboardEvent) => {
-    // Keys targeting the nested discard button belong to the button:
-    // preventDefault here would swallow Space's synthesized click and
-    // navigate instead of discarding.
-    if ((event.target as HTMLElement).closest("button")) return;
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
       const rect = event.currentTarget.getBoundingClientRect();
@@ -97,22 +93,27 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   return (
     <li className="list-none py-0.5">
       <div
-        role="button"
-        tabIndex={0}
-        aria-label={accessibility.label}
-        aria-current={accessibility.current}
-        data-testid="sidebar-draft-row"
         className={cn(
-          "group/sidebar-row relative min-h-12 w-full cursor-pointer overflow-hidden rounded-md border px-2 py-1.5 text-left text-sidebar-foreground outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+          "group/sidebar-row relative min-h-12 w-full cursor-pointer overflow-hidden rounded-md border px-2 py-1.5 text-left text-sidebar-foreground select-none transition-colors motion-reduce:transition-none",
           props.isActive
             ? "border-warning/40 bg-sidebar-row-active"
             : cn("border-warning/25", draftSurfaceClassName),
         )}
         onClick={handleActivate}
         onContextMenu={handleContextMenu}
-        onKeyDown={handleKeyDown}
       >
-        <span className="sr-only">{preview}</span>
+        {/* The row's button sits beside the Discard control, not around it (axe nested-interactive). */}
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={accessibility.label}
+          aria-current={accessibility.current}
+          data-testid="sidebar-draft-row"
+          className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onKeyDown={handleKeyDown}
+        >
+          <span className="sr-only">{preview}</span>
+        </div>
         <div className="relative z-10 flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
