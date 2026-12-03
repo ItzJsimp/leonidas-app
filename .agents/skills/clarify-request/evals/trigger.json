@@ -1,0 +1,85 @@
+{
+  "description_sha256": "96fb710e4ad8da21369c4cbc0f3481c3761476f5c336e1fd9bea8efae6f06210",
+  "queries": [
+    {
+      "query": "make the dashboard better",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the bug",
+      "should_trigger": true
+    },
+    {
+      "query": "add auth to the app",
+      "should_trigger": true
+    },
+    {
+      "query": "clean up the settings page, it feels off",
+      "should_trigger": true
+    },
+    {
+      "query": "make it faster",
+      "should_trigger": true
+    },
+    {
+      "query": "refactor that thing we talked about",
+      "should_trigger": true
+    },
+    {
+      "query": "improve the onboarding, users keep dropping off",
+      "should_trigger": true
+    },
+    {
+      "query": "update the docs",
+      "should_trigger": true
+    },
+    {
+      "query": "can you set up notifcations for the app",
+      "should_trigger": true
+    },
+    {
+      "query": "optimize the queries",
+      "should_trigger": true
+    },
+    {
+      "query": "write a prompt for an agent that fixes the sidebar scroll bug",
+      "should_trigger": false
+    },
+    {
+      "query": "grade this prompt out of 100",
+      "should_trigger": false
+    },
+    {
+      "query": "fix the null check on line 42 of apps/server/src/hardwareWatch/SystemCare.ts",
+      "should_trigger": false
+    },
+    {
+      "query": "rename the variable userId to accountId in apps/web/src/store.ts",
+      "should_trigger": false
+    },
+    {
+      "query": "grill me on my plan to move the release flow to a queue",
+      "should_trigger": false
+    },
+    {
+      "query": "what does the git-workflow skill say about worktrees",
+      "should_trigger": false
+    },
+    {
+      "query": "add a dark mode toggle to the settings page next to the theme picker, store it in localStorage",
+      "should_trigger": false
+    },
+    {
+      "query": "research three vector databases and compare them",
+      "should_trigger": false
+    },
+    {
+      "query": "make ten prompts for tonight",
+      "should_trigger": false
+    },
+    {
+      "query": "run the tests",
+      "should_trigger": false
+    }
+  ]
+}

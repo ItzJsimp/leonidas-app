@@ -1,0 +1,85 @@
+{
+  "description_sha256": "6621d5dbc22dd15bc704ea2dbf1a704b8c0c9f4453771452abab153753f94495",
+  "queries": [
+    {
+      "query": "write a prompt for a background agent that fixes the sidebar scroll bug in apps/web",
+      "should_trigger": true
+    },
+    {
+      "query": "can you grade this prompt i wrote for codex out of 100 and tell me whats missing",
+      "should_trigger": true
+    },
+    {
+      "query": "improve this brief before i send it to the other agent: 'make the settings page better'",
+      "should_trigger": true
+    },
+    {
+      "query": "compose a handoff prompt so a fresh session can finish the migration where i left off",
+      "should_trigger": true
+    },
+    {
+      "query": "which skills should i put in the prompt for an agent that builds the new Scribe tray menu",
+      "should_trigger": true
+    },
+    {
+      "query": "audit my subagent instructions, they keep skipping the test step",
+      "should_trigger": true
+    },
+    {
+      "query": "turn this long rambling voice note into one paste ready prompt for claude code",
+      "should_trigger": true
+    },
+    {
+      "query": "need a task prompt for a research agent comparing 3 vector db options, score it before you give it to me",
+      "should_trigger": true
+    },
+    {
+      "query": "rewrite my agent prompt so it scores 100 on the rubric",
+      "should_trigger": true
+    },
+    {
+      "query": "draft the prompt i paste into a new chat for the release checklist work, with the right skills named",
+      "should_trigger": true
+    },
+    {
+      "query": "write a midjourney style image prompt for a felt avatar of a knight",
+      "should_trigger": false
+    },
+    {
+      "query": "make me ten prompts i can run overnight while i sleep",
+      "should_trigger": false
+    },
+    {
+      "query": "edit the AGENTS.md in the app repo so agents stop re-reading the whole file",
+      "should_trigger": false
+    },
+    {
+      "query": "create a new skill from the last chat so we stop repeating this correction",
+      "should_trigger": false
+    },
+    {
+      "query": "make the app faster",
+      "should_trigger": false
+    },
+    {
+      "query": "fix the failing test in apps/server/src/hardwareWatch/parsers.test.ts",
+      "should_trigger": false
+    },
+    {
+      "query": "what is the system prompt style Anthropic recommends for tool use",
+      "should_trigger": false
+    },
+    {
+      "query": "write marketing copy for the landing page headline",
+      "should_trigger": false
+    },
+    {
+      "query": "i want it to feel more premium but i cant say how, help me figure out what i mean",
+      "should_trigger": false
+    },
+    {
+      "query": "summarize this thread and tell me what is next",
+      "should_trigger": false
+    }
+  ]
+}

@@ -1,19 +1,12 @@
 ---
 name: "prompt-composer"
-description: "Write, audit and grade prompts, briefs and agent instructions that one agent hands to another: pick the skills the receiving agent can load, score the prompt out of 100 and revise it until it passes. Also clarifies a vague request with research. Use when writing or improving a prompt, handoff or instruction, or when a request is underspecified."
-category: "agents"
-scope: "structural"
-distribution: "portable"
-type: "skill"
-id: "skill-prompt-composer"
-title: "Prompt Composer"
-kind: "procedure"
-load: "on-demand"
-owner: "shared"
-verified: "2026-12-02"
-related: ["skills-index", "writing-for-agents", "model-router", "prompt-standard"]
-generated: false
+description: "Write, audit and grade prompts, briefs and agent instructions that one agent hands to another: pick the skills the receiving agent can load, score the prompt out of 100 and revise it until it passes. Use when writing or improving a prompt, handoff or instruction. Not for a vague request that needs questions first."
 license: MIT
+metadata:
+  scope: structural
+  category: agents
+  reach: aios
+  distribution: portable
 ---
 
 # Prompt Composer
@@ -25,9 +18,8 @@ Write a prompt that another agent can run alone and get right. Output: a diagnos
 - **Compose:** a request with no draft. Start at Phase 0.
 - **Audit:** a draft exists. Keep its intent. Run Phase 0 only when the target model is unknown, then run Phases 1 to 4. A wrong skill line fails the audit.
 - **Compress:** a long conversational request. Run Phases 0 to 4.
-- **Clarify:** a vague request that needs research and a choice before work starts. Follow the Clarify section below. Formerly `prompt-improver`.
 
-Neighbors: agent-read files (skills, AGENTS.md, CLAUDE.md) go to [`writing-for-agents`](../writing-for-agents/SKILL.md), which also holds the theory behind Phase 2. Image prompts go to `image-prompt-craft`. Ten prompts at once go to [`autonomous-prompts`](../autonomous-prompts/SKILL.md), which calls this skill for each prompt.
+Neighbors: agent-read files (skills, AGENTS.md, CLAUDE.md) go to [`writing-for-agents`](../writing-for-agents/SKILL.md), which also holds the theory behind Phase 2. A vague request that needs research and questions first goes to [`clarify-request`](../clarify-request/SKILL.md). Image prompts go to `image-prompt-craft`. Ten prompts at once go to [`autonomous-prompts`](../autonomous-prompts/SKILL.md), which calls this skill for each prompt.
 
 ## Pipeline
 
@@ -113,16 +105,6 @@ Print the diagnosis (profile line, skills table, criterion summary with `Score: 
 
 Done when: the diagnosis and one fenced prompt are printed, and the reuse question is asked when the prompt qualifies.
 
-## Clarify a vague request
-
-Use this for a request with a missing target, an unclear scope or unclear criteria. Skip Phases 0 to 5 and follow [references/clarify-workflow.md](references/clarify-workflow.md):
-
-1. **Research first.** Read the conversation history, the codebase and the docs before you ask anything. Base every option on a real finding.
-2. **Options.** Write 1 to 3 multiple-choice questions grounded in the findings. Mark one option "(Recommended)" with its technical reason. Ask no open-ended or yes/no question.
-3. **Ask, then execute.** Ask with the structured question tool. Then carry out the original intent with the chosen options, as if it had been specified clearly. Check the result with tests or diagnostics.
-
-More: [question patterns](references/clarify-question-patterns.md), [research strategies](references/clarify-research-strategies.md), [examples](references/clarify-examples.md).
-
 ## Examples
 
 Worked examples: read [`references/examples.md`](references/examples.md) for a skill selection, a prompt that scores 100, a prompt that stops under 100 and a no-fit case.
@@ -139,4 +121,3 @@ Do every step of this skill in the chat: compose, audit, grade and rewrite. Neve
 4. Every named skill resolves under the target root, or the no-fit line is printed.
 5. No subagent and no delegated task was used.
 6. Nothing is written to a prompt file before the user says yes.
-7. A Clarify run asked no question that its research could answer, and ended with the chosen option carried out.

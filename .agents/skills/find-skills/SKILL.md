@@ -11,7 +11,7 @@ kind: procedure
 load: on-demand
 owner: shared
 verified: 2026-08-21
-related: ["skills-index", "system-prompt-authoring", "prompt-improver", "master-instructions"]
+related: ["skills-index", "system-prompt-authoring", "clarify-request", "master-instructions"]
 generated: false
 license: MIT
 ---

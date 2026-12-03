@@ -1,6 +1,6 @@
-# Prompt Improver Skill
+# Clarify a vague request
 
-Moved whole from the retired `prompt-improver` skill on 2026-11-20. It was the `/prompt-improver` skill. A prompt hook, when the repository has one, can nudge the agent to this branch.
+This was the Clarify branch of `prompt-composer` and, before 2026-11-20, the `prompt-improver` skill. A prompt hook, when the repository has one, can nudge the agent to this skill.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ Transform vague, ambiguous prompts into actionable, well-defined requests throug
 
 **Manual Invocation:**
 
-- When an operator or agent explicitly invokes `@skills/prompt-improver` or requests prompt enrichment.
+- When an operator or agent explicitly invokes `@skills/clarify-request` or requests prompt enrichment.
 - When prompt lacks sufficient context even with conversation history.
 
 **Assumptions:**
@@ -106,6 +106,6 @@ Once the operator responds:
 
 For comprehensive reference:
 
-- **Research strategies**: [`clarify-research-strategies.md`](clarify-research-strategies.md)
-- **Question patterns**: [`clarify-question-patterns.md`](clarify-question-patterns.md)
-- **Comprehensive examples**: [`clarify-examples.md`](clarify-examples.md)
+- **Research strategies**: [`research-strategies.md`](research-strategies.md)
+- **Question patterns**: [`question-patterns.md`](question-patterns.md)
+- **Comprehensive examples**: [`examples.md`](examples.md)
