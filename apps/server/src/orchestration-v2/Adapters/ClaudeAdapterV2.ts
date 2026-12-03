@@ -1409,7 +1409,7 @@ export function makeClaudeQueryOptions(input: {
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   /** Lean persona start: own prompt, no setting sources (no CLAUDE.md chain). */
-  readonly persona?: Pick<OrchestrationV2ThreadPersona, "systemPrompt">;
+  readonly persona?: Pick<OrchestrationV2ThreadPersona, "systemPrompt" | "raw">;
   readonly appendSystemPromptFileText?: string;
   /** Local Claude plugin that holds the core skills (ADR-0102). A lean persona start skips it. */
   readonly corePluginDir?: string;
@@ -1526,7 +1526,10 @@ export function makeClaudeQueryOptions(input: {
           },
         }
       : {
-          systemPrompt: `${input.persona.systemPrompt}\n\n${leonidasOutputStandard(input.replyStyle)}`,
+          systemPrompt:
+            input.persona.raw === true
+              ? input.persona.systemPrompt
+              : `${input.persona.systemPrompt}\n\n${leonidasOutputStandard(input.replyStyle)}`,
           settingSources: [],
         }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),

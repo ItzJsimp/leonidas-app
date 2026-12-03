@@ -92,6 +92,7 @@ import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { personaEngineSupport } from "../subagents/personaEngines.ts";
 import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.ts";
+import { resolveDelegateContext } from "../subagents/delegateContext.ts";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { seedTitle } from "@t3tools/shared/String";
 import { linkedThreadIds, taskPresence } from "@t3tools/shared/taskPresence";
@@ -2754,6 +2755,16 @@ const make = Effect.gen(function* () {
         if (personaEngine?.kind === "unsupported") {
           return yield* failure("invalid_request", personaEngine.message);
         }
+        // A raw child starts with only the message (see subagents/delegateContext.ts).
+        const contextDecision = resolveDelegateContext({
+          request: input,
+          driver:
+            providers.find((entry) => entry.instanceId === target.modelSelection.instanceId)
+              ?.driver ?? "",
+        });
+        if (contextDecision.kind === "error") {
+          return yield* failure("invalid_request", contextDecision.message);
+        }
         const targetProvider = providers.find(
           (provider) => provider.instanceId === target.modelSelection.instanceId,
         );
@@ -2863,7 +2874,9 @@ const make = Effect.gen(function* () {
             ...(input.title === undefined ? {} : { title: input.title }),
             modelSelection: target.modelSelection,
             ...(persona === undefined
-              ? {}
+              ? contextDecision.kind === "raw"
+                ? { persona: contextDecision.persona }
+                : {}
               : {
                   persona: {
                     name: persona.spec.name,

@@ -777,6 +777,23 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     assert.include(options.systemPrompt as string, "leo:table");
   });
 
+  it("starts a raw persona with its own prompt only", () => {
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-haiku-4-5",
+      },
+      nativeThreadId: "raw-persona-test",
+      resume: false,
+      cwd: "/workspace",
+      persona: { systemPrompt: "Raw prompt only", raw: true },
+      replyStyle: "Custom style marker",
+    });
+    assert.equal(options.systemPrompt, "Raw prompt only");
+    assert.deepEqual(options.settingSources, []);
+    assert.isUndefined(options.plugins);
+  });
+
   it("invalidates live-query reuse when MCP credentials rotate", () => {
     const threadId = ThreadId.make("thread-claude-mcp-credential-rotation");
     const mcpSession = mcpSessionFor(threadId);
