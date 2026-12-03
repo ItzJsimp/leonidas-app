@@ -1514,17 +1514,30 @@ const make = Effect.gen(function* () {
     );
   }
 
-  /** Where a new card goes: the native board for the default workspace, else that workspace's AIOS. */
-  const writeRootFor = (projects: ReadonlyArray<Project>, target: WorkspaceTarget = {}) => {
+  /**
+   * Where a new card goes: the `tasks/` folder of the AIOS that holds its project, else the target
+   * workspace, so scripts, TASKS.md and the health sweep see it. Agent-run records and users with
+   * no AIOS use the native board.
+   */
+  const writeRootFor = (
+    projects: ReadonlyArray<Project>,
+    target: WorkspaceTarget = {},
+    card: { readonly projectId?: string | undefined; readonly kind?: string | undefined } = {},
+  ) => {
     const scope = scopeFor(projects, target);
     if (unknownWorkspace(target, scope.root)) return null;
-    return scope.root !== null && scope.root !== scope.defaultRoot
-      ? scope.root
-      : (nativeRoot ?? scope.root);
+    if (card.kind === "agent_run") return nativeRoot ?? scope.root;
+    const named = "workspaceId" in target && target.workspaceId ? undefined : card.projectId;
+    const owner = named === undefined ? undefined : projects.find((p) => p.id === named);
+    return (owner ? rootForProject(owner) : scope.root) ?? nativeRoot;
   };
 
-  const rootOrFail = (projects: ReadonlyArray<Project>, target: WorkspaceTarget = {}) => {
-    const root = writeRootFor(projects, target);
+  const rootOrFail = (
+    projects: ReadonlyArray<Project>,
+    target: WorkspaceTarget = {},
+    card: { readonly projectId?: string | undefined; readonly kind?: string | undefined } = {},
+  ) => {
+    const root = writeRootFor(projects, target, card);
     return root === null
       ? Effect.fail(
           new TaskBoardReadError({ reason: "aios_not_found", cause: "No AIOS tasks folder" }),
@@ -1874,7 +1887,7 @@ const make = Effect.gen(function* () {
 
   const cardCreate = (input: TaskBoardCardCreateInput, projects: ReadonlyArray<Project>) =>
     Effect.gen(function* () {
-      const root = yield* rootOrFail(projects, input);
+      const root = yield* rootOrFail(projects, input, input);
       const now = yield* Clock.currentTimeMillis;
       return yield* Effect.try({
         try: () => {
@@ -1888,15 +1901,16 @@ const make = Effect.gen(function* () {
             );
             if (existing) return { ...existing, sourceRoot: root };
           }
+          const scope = scopeFor(projects, input);
           const taskProject =
             input.projectId === undefined
               ? undefined
               : projects.find(
-                  (project) =>
-                    project.id === input.projectId && scopeFor(projects, input).inScope(project),
+                  (project) => project.id === input.projectId && scope.inScope(project),
                 );
           cardReader.invalidate(root);
-          if (root !== nativeRoot) {
+          // The default workspace skips the cap: its cards were free before they moved to the AIOS.
+          if (root !== nativeRoot && root !== scope.defaultRoot) {
             const slug =
               input.projectSlug ?? (taskProject === undefined ? null : aiosSlugFor(taskProject));
             assertRoom(root, cardReader.read(root, now), slug);
