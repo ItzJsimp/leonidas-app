@@ -136,12 +136,18 @@ const layerWakeups = Wakeups.layer({
                 Queue.offerUnsafe(queue, "application-active");
               }
             };
+            // iOS restores a frozen Home Screen app with pageshow, not always with visibilitychange.
+            const onPageShow = (event: PageTransitionEvent) => {
+              if (event.persisted) listener();
+            };
             document.addEventListener("visibilitychange", listener);
-            return listener;
+            window.addEventListener("pageshow", onPageShow);
+            return { listener, onPageShow };
           }),
-          (listener) =>
+          ({ listener, onPageShow }) =>
             Effect.sync(() => {
               document.removeEventListener("visibilitychange", listener);
+              window.removeEventListener("pageshow", onPageShow);
             }),
         ).pipe(Effect.asVoid),
       ),

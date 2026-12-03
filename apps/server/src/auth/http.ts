@@ -199,22 +199,26 @@ export const failEnvironmentInternal =
     return yield* new EnvironmentInternalError({ code: "internal_error", reason, traceId });
   });
 
+/** A proxy that ends HTTPS (Tailscale Serve) says so in X-Forwarded-Proto; then the cookie must never travel over plain HTTP. */
+const isHttpsRequest = (request: HttpServerRequest.HttpServerRequest) =>
+  request.headers["x-forwarded-proto"]?.split(",")[0]?.trim() === "https";
+
 const appendSessionCookie = (cookieName: string, token: string, expiresAt: DateTime.DateTime) =>
-  Effect.fromResult(
-    Cookies.set(Cookies.empty, cookieName, token, {
-      expires: DateTime.toDate(expiresAt),
-      httpOnly: true,
-      path: "/",
-      sameSite: "lax",
-    }),
-  ).pipe(
-    Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")),
-    Effect.flatMap((cookies) =>
-      HttpEffect.appendPreResponseHandler((_request, response) =>
-        Effect.succeed(HttpServerResponse.mergeCookies(response, cookies)),
-      ),
-    ),
-  );
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const cookies = yield* Effect.fromResult(
+      Cookies.set(Cookies.empty, cookieName, token, {
+        expires: DateTime.toDate(expiresAt),
+        httpOnly: true,
+        path: "/",
+        sameSite: "lax",
+        secure: isHttpsRequest(request),
+      }),
+    ).pipe(Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")));
+    yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+      Effect.succeed(HttpServerResponse.mergeCookies(response, cookies)),
+    );
+  });
 
 export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope")(function* (
   scope: AuthEnvironmentScope,
@@ -321,6 +325,7 @@ export const layer = HttpApiBuilder.group(
                 httpOnly: true,
                 path: "/",
                 sameSite: "lax",
+                secure: isHttpsRequest(request),
               }),
             ).pipe(Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")));
             const sessionCookies = result.expireNormalCookie
@@ -329,6 +334,7 @@ export const layer = HttpApiBuilder.group(
                     httpOnly: true,
                     path: "/",
                     sameSite: "lax",
+                    secure: isHttpsRequest(request),
                   }),
                 ).pipe(Effect.catch(() => failEnvironmentInternal("browser_session_cookie_failed")))
               : selectedCookie;
