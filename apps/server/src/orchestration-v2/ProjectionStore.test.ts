@@ -3824,6 +3824,18 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     assert.isFalse(ProjectionStore.isActivityEvent("thread.pull-request-synced"));
   });
 
+  it("does not count a cancelled run, item or question as activity", () => {
+    const event = (type: string, status: string) =>
+      ({ type, payload: { status } }) as unknown as Parameters<
+        typeof ProjectionStore.isActivityDomainEvent
+      >[0];
+    for (const type of ["run.updated", "turn-item.updated", "runtime-request.updated"]) {
+      assert.isFalse(ProjectionStore.isActivityDomainEvent(event(type, "cancelled")), type);
+      assert.isTrue(ProjectionStore.isActivityDomainEvent(event(type, "completed")), type);
+    }
+    assert.isTrue(ProjectionStore.isActivityDomainEvent(event("message.updated", "cancelled")));
+  });
+
   it("classifies every background and lifecycle-sync event as non-activity", () => {
     const notActivity = [
       "provider-session.attached",
