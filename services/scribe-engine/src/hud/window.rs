@@ -31,6 +31,9 @@ const FRAME_MS: u32 = 33;
 const MEETING_FRAME_MS: u32 = 100;
 /// Gap between the pill and the bottom of the work area, at 100% scale.
 const BOTTOM_GAP: f32 = 48.0;
+/// Gap between the meeting pill and the top of the work area, at 100% scale. The meeting pill
+/// sits at the top so it never covers the dictation pill at the bottom.
+const TOP_GAP: f32 = 16.0;
 
 /// Peak mic level since the last frame, as `f32` bits. The capture callback raises it with
 /// `fetch_max` (non-negative `f32` bits order like the numbers); each frame takes it back to 0.
@@ -122,6 +125,8 @@ fn create_window() -> Result<HWND, String> {
         let wc = WNDCLASSW {
             lpfnWndProc: Some(DefWindowProcW),
             hInstance: instance,
+            // Without a class cursor Windows shows the busy cursor over the pill buttons.
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
         };
@@ -148,11 +153,14 @@ fn create_window() -> Result<HWND, String> {
     }
 }
 
-/// Where the pill goes: bottom center of the work area of the monitor under the cursor.
+/// Where the pill goes: bottom center (top center for the meeting pill) of the work area of the monitor under the cursor.
 struct Placement {
     center_x: i32,
     bottom: i32,
+    top: i32,
     scale: f32,
+    /// The monitor this placement was computed for.
+    monitor: isize,
 }
 
 fn placement() -> Placement {
@@ -160,6 +168,7 @@ fn placement() -> Placement {
         let mut cursor = POINT { x: 0, y: 0 };
         GetCursorPos(&mut cursor);
         let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        let monitor_id = monitor as isize;
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
         GetMonitorInfoW(monitor, &mut info);
@@ -170,8 +179,19 @@ fn placement() -> Placement {
         Placement {
             center_x: (work.left + work.right) / 2,
             bottom: work.bottom - (BOTTOM_GAP * scale) as i32,
+            top: work.top + (TOP_GAP * scale) as i32,
+            monitor: monitor_id,
             scale,
         }
+    }
+}
+
+/// The monitor under the mouse right now.
+fn cursor_monitor() -> isize {
+    unsafe {
+        let mut cursor = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut cursor);
+        MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST) as isize
     }
 }
 
@@ -443,8 +463,12 @@ fn frame(
     if view != f.shown {
         f.since = Instant::now();
     }
-    if f.place.is_none() {
+    // The dictation pill follows the mouse to another monitor. The meeting pill stays put.
+    let moved = view != View::Meeting
+        && f.place.as_ref().is_some_and(|p| p.monitor != cursor_monitor());
+    if f.place.is_none() || moved {
         f.place = Some(placement());
+        f.last_key = None;
     }
     let place = f.place.as_ref().unwrap();
     if view == View::Recording {
@@ -498,7 +522,7 @@ fn frame(
     }
     let pos = POINT {
         x: place.center_x - w / 2,
-        y: place.bottom - h,
+        y: if meeting_view { place.top } else { place.bottom - h },
     };
     let size = SIZE { cx: w, cy: h };
     let origin = POINT { x: 0, y: 0 };

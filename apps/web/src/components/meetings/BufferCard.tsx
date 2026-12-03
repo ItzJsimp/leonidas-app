@@ -61,6 +61,13 @@ export function BufferCard(props: { readonly environmentId: EnvironmentId }) {
         />
         min
       </label>
+      <p className="basis-full text-muted-foreground">
+        {prefs.mode === "always"
+          ? "Always on: Leonidas keeps the last minutes of every call. Hover the pill at the top of the screen to record."
+          : prefs.mode === "ask"
+            ? "Ask on calls: Leonidas asks when it detects a call. Choose Always on to skip the question and keep the buffer ready."
+            : "Off: Leonidas never keeps a buffer."}
+      </p>
       {error !== null ? (
         <p role="alert" className="text-destructive-foreground">
           {error}
