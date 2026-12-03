@@ -1,17 +1,22 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import { FolderKanbanIcon, FolderIcon, PlusIcon } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
+import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { useAiosProjectRoot } from "~/components/workspace/useAiosProjectRoot";
 
 import { RailWindow } from "../../twoState/RailWindow";
 import { activityLabel } from "./projects.logic";
 import { useProjectRows } from "./useProjectRows";
 
+const NEW_PROJECT_SHOWN_KEY = "t3code:projects-new-project-shown";
 const addProject = () => openCommandPalette({ open: "add-project" });
 const BUTTON_LINK =
   "inline-flex h-7 items-center rounded-md border border-border px-2 text-xs font-medium hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 sm:h-6";
@@ -20,6 +25,18 @@ const BUTTON_LINK =
 export function ProjectsWindow() {
   const { rows } = useProjectRows();
   const canMakeProject = useAiosProjectRoot().root !== null;
+  const { scopeReady } = useActiveAiosWorkspace();
+  // Until the workspace list loads, keep the button the last visit had, disabled. On a phone the
+  // two buttons share the row, so a late "New project" would halve "Add a folder" under a finger.
+  const [hadNewProject, setHadNewProject] = useLocalStorage(
+    NEW_PROJECT_SHOWN_KEY,
+    false,
+    Schema.Boolean,
+  );
+  useEffect(() => {
+    if (scopeReady) setHadNewProject(canMakeProject);
+  }, [scopeReady, canMakeProject, setHadNewProject]);
+  const showNewProject = scopeReady ? canMakeProject : hadNewProject;
   const navigate = useNavigate();
   const now = Date.parse(`${useNowMinute()}Z`);
   return (
@@ -27,8 +44,8 @@ export function ProjectsWindow() {
       title="Projects"
       actions={
         <>
-          {canMakeProject ? (
-            <Button size="xs" onClick={openNewAiosProject}>
+          {showNewProject ? (
+            <Button size="xs" disabled={!scopeReady} onClick={openNewAiosProject}>
               <PlusIcon aria-hidden />
               New project
             </Button>

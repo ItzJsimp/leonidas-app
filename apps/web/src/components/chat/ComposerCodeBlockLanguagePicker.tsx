@@ -7,7 +7,7 @@ import {
   codeLanguageEntry,
   codeLanguageLabel,
 } from "~/composer-code-languages";
-import { syntheticFileNameForLanguageId } from "~/pierre-icons";
+import { syntheticFileNameForLanguageId } from "~/pierre-icons.helpers";
 
 import { Button } from "../ui/button";
 import {

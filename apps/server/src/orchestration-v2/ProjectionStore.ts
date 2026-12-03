@@ -782,6 +782,20 @@ export function isActivityEvent(type: OrchestrationV2DomainEvent["type"]): boole
   );
 }
 
+const CANCELLABLE_EVENT_TYPES: ReadonlySet<OrchestrationV2DomainEvent["type"]> = new Set([
+  "run.updated",
+  "run-attempt.updated",
+  "runtime-request.updated",
+  "turn-item.updated",
+]);
+
+/** Like `isActivityEvent`, but a run, item or question that ends as cancelled is not work. */
+export function isActivityDomainEvent(event: OrchestrationV2DomainEvent): boolean {
+  if (!isActivityEvent(event.type)) return false;
+  if (!CANCELLABLE_EVENT_TYPES.has(event.type)) return true;
+  return (event.payload as { status?: unknown }).status !== "cancelled";
+}
+
 export function applyToProjection(
   projection: OrchestrationV2ThreadProjection,
   event: OrchestrationV2DomainEvent,
@@ -791,7 +805,7 @@ export function applyToProjection(
     thread: {
       ...projection.thread,
       updatedAt: event.occurredAt,
-      ...(isActivityEvent(event.type) ? { lastActivityAt: event.occurredAt } : {}),
+      ...(isActivityDomainEvent(event) ? { lastActivityAt: event.occurredAt } : {}),
     },
     updatedAt: event.occurredAt,
   };
@@ -2950,7 +2964,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
               payload_json = json_set(
                 payload_json,
                 '$.updatedAt', ${updatedAt}
-                ${isActivityEvent(event.type) ? sql`, '$.lastActivityAt', ${updatedAt}` : sql``}
+                ${isActivityDomainEvent(event) ? sql`, '$.lastActivityAt', ${updatedAt}` : sql``}
               )
             WHERE thread_id = ${event.threadId}
           `;

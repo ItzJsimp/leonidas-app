@@ -1288,6 +1288,8 @@ function useKeybindingCatalog() {
   };
 }
 
+const STARTING_PHASES = new Set(["available", "connecting", "reconnecting"]);
+
 export function KeybindingsSettingsPanel() {
   const { environment: primaryEnvironment, connectedEnvironments } = useSettingsScope();
   const canOpenKeybindingsFile = useEnvironmentScope(
@@ -1478,7 +1480,8 @@ export function KeybindingsSettingsPanel() {
         </div>
       </SettingsSection>
 
-      {!canWriteSettings ? (
+      {/* Not while the connection is still starting: the line would show, then go. */}
+      {!canWriteSettings && !STARTING_PHASES.has(primaryEnvironment?.connection.phase ?? "") ? (
         <p className="text-xs text-muted-foreground">
           {connectedEnvironments.length === 0
             ? "Connect an environment to change keybindings."

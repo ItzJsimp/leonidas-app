@@ -1,6 +1,3 @@
-import { CacheNoticeCoordinator } from "../components/chat/CacheAwareness";
-import { ReleaseStatusWatcher } from "../components/commandCenter/ReleaseStatusWatcher";
-import { PermissionUpdateNotice } from "../components/PermissionUpdateNotice";
 import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -16,7 +13,15 @@ import {
 import { Check, Copy } from "lucide";
 import { resolveRootErrorHint } from "../lib/rootErrorHint.logic";
 import { isChunkLoadError, reloadOnceForChunkLoadError } from "../lib/chunkReloadGuard";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useStartupSettled } from "../hooks/useStartupSettled";
+
+const DeferredRootHosts = lazy(() =>
+  import("./-DeferredRootHosts").then((module) => ({ default: module.DeferredRootHosts })),
+);
+const WelcomeDeferredHosts = lazy(() =>
+  import("./-DeferredRootHosts").then((module) => ({ default: module.WelcomeDeferredHosts })),
+);
 
 import {
   APP_DISPLAY_NAME,
@@ -28,45 +33,17 @@ import {
 import { resolveServerBackedAppDisplayName } from "../branding.logic";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
-import { CaptureDialogHost } from "../components/capture/CaptureDialog";
-import { CommunityCoordinator } from "../components/community/CommunityCoordinator";
-import { ArtificialAnalysisKeyDialogHost } from "../components/chat/ArtificialAnalysisKeyDialog";
-import { StuckDialogHost } from "../components/community/StuckDialog";
-import { FeedbackDialogHost } from "../components/feedback/FeedbackDialog";
-import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
-import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
-import { ReleaseHistoryDialogHost } from "../components/desktop/ReleaseHistoryDialog";
 import { KeybindingsConfigWarning } from "../components/KeybindingsConfigWarning";
 import { FirstRunGate } from "../components/onboarding/FirstRunGate";
-import { ConnectOnboardingDialog } from "../components/cloud/ConnectOnboardingDialog";
-import { RelayClientInstallDialog } from "../components/cloud/RelayClientInstallDialog";
-import { SshPasswordPromptDialog } from "../components/desktop/SshPasswordPromptDialog";
-import { RegenerateTitleHintDialog } from "../components/RegenerateTitleHintDialog";
-import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
 import { DesktopUpdateCoordinator } from "../components/desktop/DesktopUpdateCoordinator";
 import { CrashRecoveryUpdate } from "../components/desktop/CrashRecoveryUpdate";
-import { FeatureTourSpotlight } from "../features/tour/FeatureTourSpotlight";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-import { ProviderUpdateLaunchNotification } from "../components/ProviderUpdateLaunchNotification";
-import { DesktopUpdateLaunchNotice } from "../components/sidebar/updateEverythingRun";
-import { LegacyThreadMigrationToast } from "../components/LegacyThreadMigrationToast";
-import { ThreadNotificationCoordinator } from "../components/ThreadNotificationCoordinator";
-import { TaskCelebrationCoordinator } from "../components/taskCelebration/TaskCelebrationCoordinator";
-import { SpawnApprovalCoordinator } from "../components/subagents/SpawnApprovalCoordinator";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
-import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
-import { PullRequestGuideRunCoordinator } from "../components/pullRequest/guide/PullRequestGuideRunCoordinator";
-import { HostFreezeToastCoordinator } from "../components/HostFreezeToastCoordinator";
-import { SlowRpcRequestToastCoordinator } from "../components/SlowRpcRequestToastCoordinator";
-import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { sendUsageEvent } from "../lib/usageAnalytics/sendUsageEvent";
-import { UsageAnalyticsCoordinator } from "../components/usageAnalytics/UsageAnalyticsCoordinator";
-import { LimitsFocusRefresh } from "../components/usage/LimitsFocusRefresh";
 import { ProviderAuthCallbackCoordinator } from "../components/settings/ProviderAuthCallbackCoordinator";
-import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useDefaultThemeAdoption } from "../hooks/useDefaultTheme";
 import { useEnvironmentThemeSync } from "../hooks/useEnvironmentTheme";
@@ -222,11 +199,9 @@ function RootRouteView() {
           <LeonidasAtmosphereSync />
           <WallpaperLayer />
           <ProviderAuthCallbackCoordinator />
-          <CustomSnoozeDialogHost />
-          <CaptureDialogHost />
-          <FeedbackDialogHost />
-          <StuckDialogHost />
-          <CommunityCoordinator />
+          <Suspense fallback={null}>
+            <WelcomeDeferredHosts />
+          </Suspense>
           <CommandPalette>
             <AppSidebarLayout>
               <Outlet />
@@ -267,9 +242,6 @@ function RootRouteView() {
         <LeonidasAtmosphereSync />
         <WallpaperLayer />
         <ProviderAuthCallbackCoordinator />
-        <ChatGptWelcomeCoordinator />
-        <UsageAnalyticsCoordinator />
-        <LimitsFocusRefresh />
         <FirstRunGate
           enabled={primaryEnvironmentAuthenticated}
           hostedStatic={authGateState.status === "hosted-static"}
@@ -280,47 +252,54 @@ function RootRouteView() {
           {primaryEnvironmentAuthenticated && window.desktopBridge ? <RendererReloadGuard /> : null}
           {isElectron ? <RunningThreadKeepAlive /> : null}
           {isElectron ? <DesktopUpdateCoordinator /> : null}
-          <FeatureTourSpotlight />
-          <RelayClientInstallDialog />
-          <ConnectOnboardingDialog />
-          <SshPasswordPromptDialog />
-          <RegenerateTitleHintDialog />
-          <SnapShotCoordinator />
-          <ThreadNotificationCoordinator />
-          <CacheNoticeCoordinator />
-          <TaskCelebrationCoordinator />
-          <SpawnApprovalCoordinator />
           <ReopenClosedViewShortcut />
           <ConfirmDialogHost />
-          <ReleaseHistoryDialogHost />
-          <CustomSnoozeDialogHost />
-          <CaptureDialogHost />
-          <FeedbackDialogHost />
-          <StuckDialogHost />
-          <ArtificialAnalysisKeyDialogHost />
-          <CommunityCoordinator />
-          <SlowRpcRequestToastCoordinator />
-          <HostFreezeToastCoordinator />
-          <PermissionUpdateNotice />
-          <ReleaseStatusWatcher />
-          {primaryEnvironmentAuthenticated ? <LegacyThreadMigrationToast /> : null}
           {primaryEnvironmentAuthenticated ? <LeonidasThemeAdoptionNotice /> : null}
-          <ProjectCloneToastCoordinator />
-          <AddProjectToMachineDialogHost />
-          <PullRequestGuideRunCoordinator />
           <HostedStaticEnvironmentBootstrap />
           {primaryEnvironmentAuthenticated ? (
             <EventRouter skipInitialBootstrapNavigation={returningFromWelcome} />
           ) : null}
-          {primaryEnvironmentAuthenticated ? <ProviderUpdateLaunchNotification /> : null}
-          {isElectron ? <DesktopUpdateLaunchNotice /> : null}
           {appShell}
-          {/* Above the router: a theme draft is judged by walking the app, so the
-              editor has to survive navigation away from settings. */}
-          <ThemeEditorHost />
+          <DeferredRootHostsGate
+            primaryEnvironmentAuthenticated={primaryEnvironmentAuthenticated}
+            hostedStatic={authGateState.status === "hosted-static"}
+          />
         </FirstRunGate>
       </AnchoredToastProvider>
     </ToastProvider>
+  );
+}
+
+function DeferredRootHostsGate({
+  primaryEnvironmentAuthenticated,
+  hostedStatic,
+}: {
+  readonly primaryEnvironmentAuthenticated: boolean;
+  readonly hostedStatic: boolean;
+}) {
+  const startupSettled = useStartupSettled(primaryEnvironmentAuthenticated);
+  const [hostedReady, setHostedReady] = useState(false);
+
+  useEffect(() => {
+    if (!hostedStatic || hostedReady) return;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      timerId = setTimeout(() => setHostedReady(true), 150);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [hostedStatic, hostedReady]);
+
+  if (!startupSettled && !(hostedStatic && hostedReady)) {
+    return null;
+  }
+
+  return (
+    <Suspense fallback={null}>
+      <DeferredRootHosts primaryEnvironmentAuthenticated={primaryEnvironmentAuthenticated} />
+    </Suspense>
   );
 }
 

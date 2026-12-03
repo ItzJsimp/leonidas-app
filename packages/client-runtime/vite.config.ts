@@ -5,6 +5,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
-    setupFiles: ["../shared/src/testing/longTempDir.ts"],
+    setupFiles: [
+      "../shared/src/testing/longTempDir.ts",
+      "./src/environment/resetDescriptorCache.setup.ts",
+    ],
   },
 });

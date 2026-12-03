@@ -864,7 +864,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     <TooltipProvider delay={0}>
       <div
         ref={pickerContentRef}
-        className="relative flex max-h-86.5 w-[calc(100vw-1rem)] max-w-90 flex-row overflow-hidden"
+        className="relative flex max-h-86.5 w-[calc(100vw-1rem)] max-w-90 flex-row overflow-hidden max-sm:h-96 max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:flex-col"
         // Hold the height from when the search started; results scroll instead of resizing.
         style={isSearching ? { height: searchHeight } : undefined}
         data-model-picker-content="true"
@@ -935,7 +935,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           <div
             className={cn(
               "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
+              showSidebar && "border-l border-border/70 max-sm:border-t max-sm:border-l-0",
             )}
           >
             <ComboboxSearchInput

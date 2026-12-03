@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDownIcon, RefreshCwIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
@@ -76,8 +76,10 @@ export function InboxWindow() {
   const searchRef = useRef<HTMLInputElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
-  useEffect(() => {
+  // Measured before the first paint: a wide first frame shows the side pane, then drops it.
+  useLayoutEffect(() => {
     if (!frame) return;
+    setNarrow(frame.getBoundingClientRect().width < NARROW_PANE);
     return observeResize(frame, (entries) => {
       const width = entries.at(-1)?.contentRect.width;
       if (width !== undefined) setNarrow(width < NARROW_PANE);
@@ -272,10 +274,24 @@ export function InboxWindow() {
         tab === "rules" ? (
           <NotificationRules events={allEvents} now={now} />
         ) : feed.loading ? (
-          <div role="status" aria-label="Loading notifications" className="flex flex-col gap-2">
-            {[0, 1, 2, 3, 4].map((key) => (
-              <Skeleton key={key} className="h-11 w-full" shape="card" />
-            ))}
+          // The loaded list's frame: flush to the edges, its filter bar, then rows. Rows drawn in
+          // the padded body instead drop and widen when the list arrives.
+          <div
+            role="status"
+            aria-label="Loading notifications"
+            className="-m-4 flex h-[calc(100%+2rem)] min-h-0 flex-col border-t border-border"
+          >
+            <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+              <Skeleton className="h-8 w-full sm:h-7 sm:w-56" />
+              <Skeleton className="h-8 w-28 sm:h-7" />
+              <Skeleton className="h-8 w-32 sm:h-7" />
+              <Skeleton className="h-8 w-18 sm:h-7" />
+            </div>
+            <div className="flex flex-col gap-2 px-4 py-3">
+              {[0, 1, 2, 3, 4].map((key) => (
+                <Skeleton key={key} className="h-11 w-full" shape="card" />
+              ))}
+            </div>
           </div>
         ) : feed.failed ? (
           <WindowError message="Could not load notifications." onRetry={feed.refresh} />

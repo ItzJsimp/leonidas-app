@@ -29,12 +29,9 @@ vi.mock("./ThreadRelationshipsControl", () => ({
 }));
 vi.mock("./ThreadDetailsContext", () => ({ ThreadDetailsContext: () => null }));
 vi.mock("./ThreadDetailsUsage", () => ({ ThreadDetailsLimits: () => null }));
-vi.mock("./ThreadDetailsCard", () => ({
-  ThreadDetailsCard: ({ children }: { children: (density: "full") => React.ReactNode }) =>
-    children("full"),
-}));
 
-import { ThreadDetailsPanel, type ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
+import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
+import ThreadDetailsPanelBody from "./ThreadDetailsPanelBody";
 
 describe("ThreadDetailsPanel", () => {
   beforeEach(() => {
@@ -90,7 +87,7 @@ describe("ThreadDetailsPanel", () => {
       },
     };
 
-    renderToStaticMarkup(<ThreadDetailsPanel {...props} />);
+    renderToStaticMarkup(<ThreadDetailsPanelBody props={props} density="full" />);
 
     expect(testState.useT3ProjectFileScripts).toHaveBeenCalledWith(environmentId, gitCwd);
     expect(testState.projectScriptsControl).toHaveBeenCalledWith(

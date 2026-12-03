@@ -178,8 +178,30 @@ function getDesktopBootstrapCredential(): string | null {
     : null;
 }
 
-export async function fetchSessionState(): Promise<AuthSessionState> {
-  return retryTransientBootstrap(async () => {
+const AUTH_SESSION_CACHE_TTL_MS = 10_000;
+let cachedAuthenticatedSession: {
+  readonly value: AuthSessionState;
+  readonly expiresAt: number;
+} | null = null;
+let inFlightSessionStatePromise: Promise<AuthSessionState> | null = null;
+
+function clearCachedSessionState() {
+  cachedAuthenticatedSession = null;
+  inFlightSessionStatePromise = null;
+}
+
+async function fetchSessionStateInternal(fresh: boolean): Promise<AuthSessionState> {
+  if (
+    !fresh &&
+    cachedAuthenticatedSession !== null &&
+    cachedAuthenticatedSession.expiresAt > Date.now()
+  ) {
+    return cachedAuthenticatedSession.value;
+  }
+  if (!fresh && inFlightSessionStatePromise !== null) {
+    return inFlightSessionStatePromise;
+  }
+  const request = retryTransientBootstrap(async () => {
     try {
       return await runPrimaryHttp(
         PrimaryEnvironmentHttpClient.pipe(
@@ -192,7 +214,27 @@ export async function fetchSessionState(): Promise<AuthSessionState> {
         cause: error,
       });
     }
-  });
+  })
+    .then((session) => {
+      if (session.authenticated) {
+        cachedAuthenticatedSession = {
+          value: session,
+          expiresAt: Date.now() + AUTH_SESSION_CACHE_TTL_MS,
+        };
+      }
+      return session;
+    })
+    .finally(() => {
+      if (inFlightSessionStatePromise === request) {
+        inFlightSessionStatePromise = null;
+      }
+    });
+  inFlightSessionStatePromise = request;
+  return request;
+}
+
+export async function fetchSessionState(): Promise<AuthSessionState> {
+  return fetchSessionStateInternal(false);
 }
 
 function readHttpApiStatus(error: unknown): number | null {
@@ -251,7 +293,7 @@ async function waitForAuthenticatedSessionAfterBootstrap(): Promise<AuthSessionS
   const startedAt = Date.now();
 
   while (true) {
-    const session = await fetchSessionState();
+    const session = await fetchSessionStateInternal(true);
     if (session.authenticated) {
       return session;
     }
@@ -270,10 +312,14 @@ async function waitForAuthenticatedSessionAfterBootstrap(): Promise<AuthSessionS
 
 const TRANSIENT_BOOTSTRAP_STATUS_CODES = new Set([502, 503, 504]);
 const BOOTSTRAP_RETRY_TIMEOUT_MS = 15_000;
-const BOOTSTRAP_RETRY_STEP_MS = 500;
+const BOOTSTRAP_RETRY_FAST_WINDOW_MS = 4_000;
+const BOOTSTRAP_RETRY_FAST_STEPS_MS = [50, 75, 100] as const;
+const BOOTSTRAP_RETRY_SLOW_STEPS_MS = [150, 250, 500] as const;
 
 export async function retryTransientBootstrap<T>(operation: () => Promise<T>): Promise<T> {
   const startedAt = Date.now();
+  let attempt = 0;
+  let slowAttempt = 0;
   while (true) {
     try {
       return await operation();
@@ -282,11 +328,26 @@ export async function retryTransientBootstrap<T>(operation: () => Promise<T>): P
         throw error;
       }
 
-      if (Date.now() - startedAt >= BOOTSTRAP_RETRY_TIMEOUT_MS) {
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs >= BOOTSTRAP_RETRY_TIMEOUT_MS) {
         throw error;
       }
 
-      await waitForBootstrapRetry(BOOTSTRAP_RETRY_STEP_MS);
+      let delayMs: number;
+      if (elapsedMs < BOOTSTRAP_RETRY_FAST_WINDOW_MS) {
+        delayMs =
+          BOOTSTRAP_RETRY_FAST_STEPS_MS[
+            Math.min(attempt, BOOTSTRAP_RETRY_FAST_STEPS_MS.length - 1)
+          ] ?? 100;
+      } else {
+        delayMs =
+          BOOTSTRAP_RETRY_SLOW_STEPS_MS[
+            Math.min(slowAttempt, BOOTSTRAP_RETRY_SLOW_STEPS_MS.length - 1)
+          ] ?? 500;
+        slowAttempt += 1;
+      }
+      attempt += 1;
+      await waitForBootstrapRetry(delayMs);
     }
   }
 }
@@ -297,20 +358,31 @@ function waitForBootstrapRetry(delayMs: number): Promise<void> {
   });
 }
 
-function isTransientBootstrapError(error: unknown): boolean {
-  if (isPrimaryEnvironmentRequestError(error)) {
-    return TRANSIENT_BOOTSTRAP_STATUS_CODES.has(error.status);
-  }
-
-  if (error instanceof TypeError) {
+function isTransientTransportCause(cause: unknown): boolean {
+  if (HttpClientError.isHttpClientError(cause) && cause.response === undefined) {
     return true;
   }
+  if (cause instanceof TypeError) {
+    return true;
+  }
+  return cause instanceof DOMException && cause.name === "AbortError";
+}
 
-  return error instanceof DOMException && error.name === "AbortError";
+function isTransientBootstrapError(error: unknown): boolean {
+  if (isPrimaryEnvironmentRequestError(error)) {
+    return (
+      TRANSIENT_BOOTSTRAP_STATUS_CODES.has(error.status) || isTransientTransportCause(error.cause)
+    );
+  }
+
+  return isTransientTransportCause(error);
 }
 
 async function bootstrapServerAuth(urlCredential: string | null): Promise<ServerAuthGateState> {
-  const currentSession = await fetchSessionState();
+  if (urlCredential) {
+    clearCachedSessionState();
+  }
+  const currentSession = await fetchSessionStateInternal(urlCredential !== null);
   if (currentSession.authenticated && !urlCredential) {
     return { status: "authenticated" };
   }
@@ -324,10 +396,12 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
   }
 
   try {
+    clearCachedSessionState();
     await exchangeBootstrapCredential(bootstrapCredential);
     await waitForAuthenticatedSessionAfterBootstrap();
     return { status: "authenticated" };
   } catch (error) {
+    clearCachedSessionState();
     return {
       status: "requires-auth",
       auth: currentSession.auth,
@@ -344,6 +418,7 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
     });
   }
 
+  clearCachedSessionState();
   resolvedAuthenticatedGateState = null;
   await exchangeBootstrapCredential(trimmedCredential);
   await waitForAuthenticatedSessionAfterBootstrap();
@@ -440,7 +515,8 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
     explicitPairingRequested = true;
   }
   if (explicitPairingRequested) {
-    const currentSession = await fetchSessionState();
+    clearCachedSessionState();
+    const currentSession = await fetchSessionStateInternal(true);
     return { status: "requires-auth", auth: currentSession.auth };
   }
 
@@ -482,6 +558,7 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
 }
 
 export function __resetServerAuthBootstrapForTests() {
+  clearCachedSessionState();
   bootstrapPromise = null;
   resolvedAuthenticatedGateState = null;
   explicitPairingRequested = false;

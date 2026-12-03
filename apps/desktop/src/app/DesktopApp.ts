@@ -317,11 +317,20 @@ const bootstrap = Effect.gen(function* () {
   }
 
   if (!(yield* Ref.get(state.quitting))) {
-    if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
+    const wslOnlyStartup = settings.wslOnly === true && settings.wslBackendEnabled === true;
+    if (wslOnlyStartup) {
       yield* desktopWindow.showConnectingSplash;
     }
     yield* primaryBackend.start;
     yield* logBootstrapInfo("bootstrap backend start requested");
+    if (!wslOnlyStartup) {
+      // Launch the main renderer window in parallel with backend server boot.
+      // The renderer loads from the local desktop protocol and retries its
+      // initial auth bootstrap until the backend HTTP port opens.
+      yield* desktopWindow.ensureMain.pipe(
+        Effect.catch((error) => logStartupError("desktop early window creation failed", { error })),
+      );
+    }
     yield* appActivation.start.pipe(
       Effect.tap(() => logBootstrapInfo("desktop app control socket ready")),
       Effect.catch((error) => logStartupError("desktop app control socket unavailable", { error })),

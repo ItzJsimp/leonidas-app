@@ -1,6 +1,7 @@
 import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { CalendarSettingsSection } from "../calendar/CalendarSettingsSection";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceHostsSettings } from "./DeviceHostsSettings";
@@ -680,12 +681,20 @@ function DeviceIntegrationControls({
     setPlatformsRevealed(true);
   }
 
+  // True after the user changes a device setting here. Until then the platform rows do not animate.
+  const [revealByClick, setRevealByClick] = useState(false);
+  // The rows show once the device host is ready, after the page paints.
+  const platformSlot = useRememberedHeight(
+    "settings-device-platforms",
+    enabled && !platformsRevealed,
+  );
   const update = async (
     kind: NonNullable<typeof pending>,
     input: { enabled?: boolean; agentAccessEnabled?: boolean },
   ) => {
     if (!environmentId || !readEnvironmentScope(environmentId, AuthSettingsWriteScope)) return;
     setPending(kind);
+    setRevealByClick(true);
     try {
       const results = await Promise.allSettled(
         environments.map(async (environment) => {
@@ -778,6 +787,40 @@ function DeviceIntegrationControls({
     );
   };
 
+  const platformRows = platformsRevealed ? (
+    <SettingsRow
+      {...searchableSetting("device-platform-support")}
+      description={
+        connectedEnvironments.length > 1
+          ? `Status for ${connectedEnvironments.find((environment) => environment.environmentId === environmentId)?.label}. Choose a computer to see its simulator support.`
+          : undefined
+      }
+      status={
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <PlatformStatus compact platform="iOS" status={platformSetupStatus(state, "ios")} />
+          <PlatformStatus
+            compact
+            platform="Android"
+            status={platformSetupStatus(state, "android")}
+          />
+        </div>
+      }
+      control={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!environmentId || !enabled || busy || pending !== null}
+          onClick={() => {
+            if (!environmentId) return;
+            setPending("check");
+            void list({ environmentId, input: {} }).finally(() => setPending(null));
+          }}
+        >
+          {pending === "check" ? "Checking…" : "Refresh"}
+        </Button>
+      }
+    />
+  ) : null;
   return (
     <>
       <SettingsRow
@@ -815,42 +858,21 @@ function DeviceIntegrationControls({
           </>
         }
       />
-      <AnimatedHeight>
-        {platformsRevealed ? (
-          <SettingsRow
-            {...searchableSetting("device-platform-support")}
-            description={
-              connectedEnvironments.length > 1
-                ? `Status for ${connectedEnvironments.find((environment) => environment.environmentId === environmentId)?.label}. Choose a computer to see its simulator support.`
-                : undefined
-            }
-            status={
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                <PlatformStatus compact platform="iOS" status={platformSetupStatus(state, "ios")} />
-                <PlatformStatus
-                  compact
-                  platform="Android"
-                  status={platformSetupStatus(state, "android")}
-                />
-              </div>
-            }
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!environmentId || !enabled || busy || pending !== null}
-                onClick={() => {
-                  if (!environmentId) return;
-                  setPending("check");
-                  void list({ environmentId, input: {} }).finally(() => setPending(null));
-                }}
-              >
-                {pending === "check" ? "Checking…" : "Refresh"}
-              </Button>
-            }
-          />
-        ) : null}
-      </AnimatedHeight>
+      {/* Animated only after a click. On load the rows arrive with the data: sliding them in
+          would move the rows below while the page settles. */}
+      {revealByClick ? (
+        <AnimatedHeight>{platformRows}</AnimatedHeight>
+      ) : (
+        // While the device state loads, the row keeps the height it had on the last visit.
+        <div
+          ref={platformSlot.ref}
+          style={
+            platformSlot.minHeight === undefined ? undefined : { minHeight: platformSlot.minHeight }
+          }
+        >
+          {platformRows}
+        </div>
+      )}
       <SettingsRow
         {...searchableSetting("agent-device-access")}
         serverScoped

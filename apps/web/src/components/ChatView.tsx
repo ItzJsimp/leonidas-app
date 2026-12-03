@@ -290,7 +290,7 @@ import { resolveDiscoveredServerUrl } from "../browser/browserTargetResolver";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { addBrowserSurface } from "./preview/addBrowserSurface";
 import { closePreviewSession } from "./preview/closePreviewSession";
-import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
+
 import { usePreviewSession } from "./preview/usePreviewSession";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 import { getConfiguredPreviewUrls } from "./preview/previewEmptyStateLogic";
@@ -305,14 +305,14 @@ import {
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
 } from "./pullRequest/pullRequestDetail.logic";
-import { PullRequestDetailPanel } from "./pullRequest/PullRequestDetailPanel";
+
 import { PullRequestDetailGhost } from "./pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "./pullRequest/PullRequestsUnavailableState";
-import { RightPanelTabs } from "./RightPanelTabs";
+
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
-import { ThreadPullRequestsPanel } from "./pullRequest/ThreadPullRequestsPanel";
+
 import { useDeviceState } from "~/state/device";
-import { DeviceSetup } from "./device/DeviceSetup";
+
 import { Dialog } from "./ui/dialog";
 import { WizardPopup } from "./ui/wizard";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
@@ -480,10 +480,8 @@ import { createPageScrollController, type PageScrollKey } from "./chat/pageScrol
 import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
 import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
-import { PullRequestThreadDialog } from "./PullRequestThreadDialog";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
-import { MessagesTimeline, type MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
+import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
@@ -619,6 +617,7 @@ import { fileAttachmentCapabilityBlockReason } from "./chat/composerAttachmentFi
 import { assetEnvironment } from "../state/assets";
 import { readEnvironmentScope, readPreparedConnection } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { orchestrationEnvironment } from "../state/orchestration";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { Button, InlineButton } from "./ui/button";
@@ -682,14 +681,57 @@ const DevicePanel = lazy(() =>
 );
 const FilePreviewPanel = lazy(() => import("./files/FilePreviewPanel"));
 
-import { ActivityPanel } from "./chat/ActivityPanel";
 import {
-  PersistentThreadTerminalDrawer,
-  PersistentThreadTerminalPanel,
   SCRIPT_TERMINAL_COLS,
   SCRIPT_TERMINAL_ROWS,
   type TerminalLaunchContext,
-} from "./chat/PersistentThreadTerminal";
+} from "./chat/persistentThreadTerminal.types";
+
+const MessagesTimeline = lazy(() =>
+  import("./chat/MessagesTimeline").then((module) => ({ default: module.MessagesTimeline })),
+);
+const ActivityPanel = lazy(() =>
+  import("./chat/ActivityPanel").then((module) => ({ default: module.ActivityPanel })),
+);
+const PersistentThreadTerminalDrawer = lazy(() =>
+  import("./chat/PersistentThreadTerminal").then((module) => ({
+    default: module.PersistentThreadTerminalDrawer,
+  })),
+);
+const PersistentThreadTerminalPanel = lazy(() =>
+  import("./chat/PersistentThreadTerminal").then((module) => ({
+    default: module.PersistentThreadTerminalPanel,
+  })),
+);
+const PullRequestDetailPanel = lazy(() =>
+  import("./pullRequest/PullRequestDetailPanel").then((module) => ({
+    default: module.PullRequestDetailPanel,
+  })),
+);
+const ThreadPullRequestsPanel = lazy(() =>
+  import("./pullRequest/ThreadPullRequestsPanel").then((module) => ({
+    default: module.ThreadPullRequestsPanel,
+  })),
+);
+const PullRequestThreadDialog = lazy(() =>
+  import("./PullRequestThreadDialog").then((module) => ({
+    default: module.PullRequestThreadDialog,
+  })),
+);
+const DeviceSetup = lazy(() =>
+  import("./device/DeviceSetup").then((module) => ({ default: module.DeviceSetup })),
+);
+const ThreadPreviewMiniPlayer = lazy(() =>
+  import("./preview/ThreadPreviewMiniPlayer").then((module) => ({
+    default: module.ThreadPreviewMiniPlayer,
+  })),
+);
+const RightPanelTabs = lazy(() =>
+  import("./RightPanelTabs").then((module) => ({ default: module.RightPanelTabs })),
+);
+const ExpandedImageDialog = lazy(() =>
+  import("./chat/ExpandedImageDialog").then((module) => ({ default: module.ExpandedImageDialog })),
+);
 import { useLocalDispatchState } from "./chat/useLeoLocalDispatchState";
 import { useDraftHeroLayoutTransition } from "./chat/useLeoDraftHeroLayoutTransition";
 import {
@@ -1918,6 +1960,8 @@ export default function ChatView(props: ChatViewProps) {
     activeEnvironmentConnectionPhase === "reconnecting"
       ? (activeEnvironment?.environmentId ?? null)
       : null;
+  const activeReconnectingPhase =
+    activeEnvironmentConnectionPhase === "connecting" ? "connecting" : "reconnecting";
   const [reconnectWarningGraceElapsedEnvironmentId, setReconnectWarningGraceElapsedEnvironmentId] =
     useState<EnvironmentId | null>(null);
   const reconnectWarningGraceElapsed = hasEnvironmentReconnectWarningGraceElapsed(
@@ -1927,10 +1971,11 @@ export default function ChatView(props: ChatViewProps) {
   useEffect(() => {
     setReconnectWarningGraceElapsedEnvironmentId(null);
     if (activeReconnectingEnvironmentId === null) return;
-    return scheduleEnvironmentReconnectWarning(() =>
-      setReconnectWarningGraceElapsedEnvironmentId(activeReconnectingEnvironmentId),
+    return scheduleEnvironmentReconnectWarning(
+      () => setReconnectWarningGraceElapsedEnvironmentId(activeReconnectingEnvironmentId),
+      activeReconnectingPhase,
     );
-  }, [activeReconnectingEnvironmentId]);
+  }, [activeReconnectingEnvironmentId, activeReconnectingPhase]);
   const activeEnvironmentUnavailableLabel = activeEnvironment?.label ?? null;
   const activeEnvironmentUnavailableState = useMemo<EnvironmentUnavailableState | null>(() => {
     if (!activeEnvironmentUnavailable || !activeEnvironmentUnavailableLabel || !activeEnvironment) {
@@ -4999,6 +5044,17 @@ export default function ChatView(props: ChatViewProps) {
     },
     [activeThreadRef, activityPanelOpen, shouldUsePlanSidebarSheet],
   );
+  const backgroundCommand = useAtomCommand(orchestrationEnvironment.backgroundCommand);
+  const sendToBackground = useCallback(async () => {
+    if (!activeThread) return;
+    const result = await backgroundCommand({
+      environmentId,
+      input: { threadId: activeThread.id },
+    });
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: "Could not send the command to the background." });
+    }
+  }, [activeThread, backgroundCommand, environmentId]);
   const toggleActivityPanel = useCallback(() => {
     if (activeThreadRef) useRightPanelStore.getState().toggle(activeThreadRef, "activity");
   }, [activeThreadRef]);
@@ -5015,6 +5071,7 @@ export default function ChatView(props: ChatViewProps) {
               onOpenFile: openFileSurface,
               onShowItem: showActivityItem,
               onTogglePanel: toggleActivityPanel,
+              onBackground: sendToBackground,
               panelOpen: activityPanelOpen,
             },
           }
@@ -5025,6 +5082,7 @@ export default function ChatView(props: ChatViewProps) {
       openFileSurface,
       showActivityItem,
       toggleActivityPanel,
+      sendToBackground,
       activityPanelOpen,
     ],
   );
@@ -7184,7 +7242,11 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      title: presentation.title,
+      // The rows below name each command in full, so the title only counts them.
+      title:
+        commandRows.length > 0 && commandRows.length === presentation.items.length
+          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
+          : presentation.title,
       // A single named item is already in the title.
       // Commands show in full in the rows below, so the one-line list stays out.
       children:
@@ -7218,16 +7280,18 @@ export default function ChatView(props: ChatViewProps) {
                 </Fragment>
               );
             }),
-      actions: (
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={!canOperateThread || isStoppingBackgroundWork}
-          onClick={() => void handleStopBackgroundWork()}
-        >
-          {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
-        </Button>
-      ),
+      // One command row has its own Stop, so the banner adds none.
+      actions:
+        commandRows.length === 1 && presentation.items.length === 1 ? undefined : (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!canOperateThread || isStoppingBackgroundWork}
+            onClick={() => void handleStopBackgroundWork()}
+          >
+            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+          </Button>
+        ),
     };
   }, [
     activeBackgroundTasks,
@@ -10387,24 +10451,26 @@ export default function ChatView(props: ChatViewProps) {
         />
       </Suspense>
     ) : renderedRightPanelSurface?.kind === "terminal" ? (
-      <PersistentThreadTerminalPanel
-        visible={rightPanelOpen}
-        threadRef={activeThreadRef}
-        surface={renderedRightPanelSurface}
-        launchContext={activeTerminalLaunchContext ?? null}
-        focusRequestId={terminalFocusRequestId}
-        keybindings={keybindings}
-        onAddTerminalContext={addTerminalContextToDraft}
-        onSplitTerminal={splitPanelTerminal}
-        onSplitTerminalVertical={splitPanelTerminalVertical}
-        onNewTerminal={addTerminalSurface}
-        onActiveTerminalChange={activatePanelTerminal}
-        onCloseTerminal={closePanelTerminal}
-        splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
-        splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
-        newShortcutLabel={newTerminalShortcutLabel ?? undefined}
-        closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
-      />
+      <Suspense fallback={null}>
+        <PersistentThreadTerminalPanel
+          visible={rightPanelOpen}
+          threadRef={activeThreadRef}
+          surface={renderedRightPanelSurface}
+          launchContext={activeTerminalLaunchContext ?? null}
+          focusRequestId={terminalFocusRequestId}
+          keybindings={keybindings}
+          onAddTerminalContext={addTerminalContextToDraft}
+          onSplitTerminal={splitPanelTerminal}
+          onSplitTerminalVertical={splitPanelTerminalVertical}
+          onNewTerminal={addTerminalSurface}
+          onActiveTerminalChange={activatePanelTerminal}
+          onCloseTerminal={closePanelTerminal}
+          splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
+          splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
+          newShortcutLabel={newTerminalShortcutLabel ?? undefined}
+          closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
+        />
+      </Suspense>
     ) : renderedRightPanelSurface?.kind === "diff" ? (
       <Suspense fallback={null}>
         <DiffPanel
@@ -10427,48 +10493,52 @@ export default function ChatView(props: ChatViewProps) {
       // is only right for the thread's own pull request, whose branch is already under the
       // reader's feet. A link the agent wrote can open any other one here, and that one has to be
       // checkable out like it is anywhere else.
-      <PullRequestDetailPanel
-        getShortcutContext={getShortcutContext}
-        shortcutsEnabled={
-          rightPanelOpen && activeRightPanelSurface?.id === renderedRightPanelSurface.id
-        }
-        key={`${renderedRightPanelSurface.host ?? ""}:${renderedRightPanelSurface.repository}#${renderedRightPanelSurface.number}`}
-        environmentId={activeThread.environmentId}
-        onSelectPullRequest={(reference) => {
-          if (activeThreadRef)
-            useRightPanelStore.getState().openPullRequest(activeThreadRef, {
-              projectId: reference.projectId,
-              repository: reference.repository,
-              number: reference.number,
-              ...(reference.host ? { host: reference.host } : {}),
-            });
-        }}
-        threadRef={activeThreadRef}
-        reference={{
-          projectId: renderedRightPanelSurface.projectId as ProjectId,
-          ...(renderedRightPanelSurface.host ? { host: renderedRightPanelSurface.host } : {}),
-          repository: renderedRightPanelSurface.repository,
-          number: renderedRightPanelSurface.number,
-        }}
-        context={pullRequestPanelContext(
-          {
-            projectId: activeThread.projectId,
-            pullRequests: visiblePullRequests,
-            linkedPullRequest: linkedThreadPullRequest,
-            branchPullRequest:
-              activeThreadShell?.branchPullRequest ?? activeThread.branchPullRequest,
-          },
-          renderedRightPanelSurface,
-        )}
-        composerDraftTarget={composerDraftTarget}
-        onBack={
-          activeThreadRef !== null && pullRequestsSurfaceAvailable && visiblePullRequestCount > 1
-            ? addPullRequestsSurface
-            : undefined
-        }
-      />
+      <Suspense fallback={null}>
+        <PullRequestDetailPanel
+          getShortcutContext={getShortcutContext}
+          shortcutsEnabled={
+            rightPanelOpen && activeRightPanelSurface?.id === renderedRightPanelSurface.id
+          }
+          key={`${renderedRightPanelSurface.host ?? ""}:${renderedRightPanelSurface.repository}#${renderedRightPanelSurface.number}`}
+          environmentId={activeThread.environmentId}
+          onSelectPullRequest={(reference) => {
+            if (activeThreadRef)
+              useRightPanelStore.getState().openPullRequest(activeThreadRef, {
+                projectId: reference.projectId,
+                repository: reference.repository,
+                number: reference.number,
+                ...(reference.host ? { host: reference.host } : {}),
+              });
+          }}
+          threadRef={activeThreadRef}
+          reference={{
+            projectId: renderedRightPanelSurface.projectId as ProjectId,
+            ...(renderedRightPanelSurface.host ? { host: renderedRightPanelSurface.host } : {}),
+            repository: renderedRightPanelSurface.repository,
+            number: renderedRightPanelSurface.number,
+          }}
+          context={pullRequestPanelContext(
+            {
+              projectId: activeThread.projectId,
+              pullRequests: visiblePullRequests,
+              linkedPullRequest: linkedThreadPullRequest,
+              branchPullRequest:
+                activeThreadShell?.branchPullRequest ?? activeThread.branchPullRequest,
+            },
+            renderedRightPanelSurface,
+          )}
+          composerDraftTarget={composerDraftTarget}
+          onBack={
+            activeThreadRef !== null && pullRequestsSurfaceAvailable && visiblePullRequestCount > 1
+              ? addPullRequestsSurface
+              : undefined
+          }
+        />
+      </Suspense>
     ) : renderedRightPanelSurface?.kind === "pull-requests" && activeThreadRef ? (
-      <ThreadPullRequestsPanel threadRef={activeThreadRef} />
+      <Suspense fallback={null}>
+        <ThreadPullRequestsPanel threadRef={activeThreadRef} />
+      </Suspense>
     ) : renderedRightPanelSurface?.kind === "device" ? (
       <Suspense fallback={null}>
         <DevicePanel
@@ -10529,13 +10599,15 @@ export default function ChatView(props: ChatViewProps) {
         />
       </Suspense>
     ) : renderedRightPanelSurface?.kind === "activity" ? (
-      <ActivityPanel
-        activity={runActivity}
-        live={activityLive}
-        startedAt={activeWorkStartedAt}
-        onOpenFile={openFileSurface}
-        onShowItem={showActivityItem}
-      />
+      <Suspense fallback={null}>
+        <ActivityPanel
+          activity={runActivity}
+          live={activityLive}
+          startedAt={activeWorkStartedAt}
+          onOpenFile={openFileSurface}
+          onShowItem={showActivityItem}
+        />
+      </Suspense>
     ) : renderedRightPanelSurface?.kind === "vault" ? (
       <Suspense fallback={null}>
         <LeonidasVaultPanel initialView="vault" />
@@ -10702,15 +10774,20 @@ export default function ChatView(props: ChatViewProps) {
         }}
       >
         <WizardPopup>
-          {activeThreadRef ? (
-            <DeviceSetup
-              environmentId={activeThreadRef.environmentId}
-              state={deviceState}
-              onComplete={() => {
-                useRightPanelStore.getState().open(activeThreadRef, "device");
-                setDeviceSetupThread(null);
-              }}
-            />
+          {activeThreadRef &&
+          deviceSetupThread !== null &&
+          deviceSetupThread.environmentId === activeThreadRef.environmentId &&
+          deviceSetupThread.threadId === activeThreadRef.threadId ? (
+            <Suspense fallback={null}>
+              <DeviceSetup
+                environmentId={activeThreadRef.environmentId}
+                state={deviceState}
+                onComplete={() => {
+                  useRightPanelStore.getState().open(activeThreadRef, "device");
+                  setDeviceSetupThread(null);
+                }}
+              />
+            </Suspense>
           ) : null}
         </WizardPopup>
       </Dialog>
@@ -10858,112 +10935,141 @@ export default function ChatView(props: ChatViewProps) {
                 environmentId={environmentId}
                 projectId={activeProject?.id ?? null}
               />
-              {/* Messages — LegendList handles virtualization and scrolling internally */}
+              {/* Messages: skip loading MessagesTimeline on empty drafts so first paint avoids markdown and diff bundles. */}
               <AnswerBlockActionsContext value={answerBlockActions}>
-                <MessagesTimeline
-                  revealRequest={timelineReveal}
-                  citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
-                  citationHistoryLoading={threadDetailLoading}
-                  {...(!paintOnlyDisplayedTimeline
-                    ? {
-                        onCiteAssistantText: citeAssistantText,
-                        ...(activeProject ? { onRunShellCommand: runShellCommand } : {}),
+                {displayedTimeline.entries.length === 0 &&
+                !(!paintOnlyDisplayedTimeline && isWorking) &&
+                !(!paintOnlyDisplayedTimeline && isPreparingWorktree) &&
+                (paintOnlyDisplayedTimeline ? null : worktreeSetup) === null &&
+                (paintOnlyDisplayedTimeline ? null : parentThreadLink) === null &&
+                (paintOnlyDisplayedTimeline || threadHistoryControls === undefined) &&
+                (paintOnlyDisplayedTimeline ? null : threadStatusLine) === null &&
+                runlessWorkStartedAt === null ? (
+                  isDraftHeroState || threadDetailLoading ? (
+                    <div className="h-full min-h-0" data-timeline-loading="true" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center">
+                      <p className="text-sm text-muted-foreground">
+                        No messages yet. Type a message below to start.
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <Suspense
+                    fallback={<div className="h-full min-h-0" data-timeline-loading="true" />}
+                  >
+                    <MessagesTimeline
+                      revealRequest={timelineReveal}
+                      citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
+                      citationHistoryLoading={threadDetailLoading}
+                      {...(!paintOnlyDisplayedTimeline
+                        ? {
+                            onCiteAssistantText: citeAssistantText,
+                            ...(activeProject ? { onRunShellCommand: runShellCommand } : {}),
+                          }
+                        : {})}
+                      isWorking={!paintOnlyDisplayedTimeline && isWorking}
+                      runlessWorkActive={runlessWorkStartedAt !== null}
+                      activeTurnInProgress={
+                        !paintOnlyDisplayedTimeline && (isWorking || !latestRunSettled)
                       }
-                    : {})}
-                  isWorking={!paintOnlyDisplayedTimeline && isWorking}
-                  runlessWorkActive={runlessWorkStartedAt !== null}
-                  activeTurnInProgress={
-                    !paintOnlyDisplayedTimeline && (isWorking || !latestRunSettled)
-                  }
-                  isCompacting={!paintOnlyDisplayedTimeline && isCompacting}
-                  awaitingUser={
-                    !paintOnlyDisplayedTimeline &&
-                    (activePendingApproval !== null ||
-                      activePendingUserInput !== null ||
-                      // A secret request has no runtime request; the shell carries it.
-                      activeThreadShell?.hasPendingUserInput === true)
-                  }
-                  activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
-                  worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
-                  onCancelWorktreeSetup={onCancelWorktreeSetup}
-                  {...(paintOnlyDisplayedTimeline
-                    ? {}
-                    : { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation })}
-                  {...(draftId ? { onWorktreeSetupWorkLocally } : {})}
-                  {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
-                  isPreparingWorktree={!paintOnlyDisplayedTimeline && isPreparingWorktree}
-                  footer={paintOnlyDisplayedTimeline ? null : threadStatusLine}
-                  listRef={legendListRef}
-                  timelineEntries={displayedTimeline.entries}
-                  providerStatuses={
-                    providersByEnvironment.get(
-                      displayedThreadRef?.environmentId ?? activeThread.environmentId,
-                    ) ?? EMPTY_PROVIDERS
-                  }
-                  runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
-                  latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
-                  runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
-                  turnDiffSummaries={
-                    paintOnlyDisplayedTimeline ? EMPTY_HELD_TURN_DIFF_SUMMARIES : turnDiffSummaries
-                  }
-                  activeThreadEnvironmentId={
-                    displayedThreadRef?.environmentId ?? activeThread.environmentId
-                  }
-                  routeThreadKey={displayedTimelineKey}
-                  displayThreadKey={displayedTimelineKey}
-                  onOpenTurnDiff={paintOnlyDisplayedTimeline ? noopHeldTurnDiff : onOpenTurnDiff}
-                  onOpenThread={onOpenRelatedThread}
-                  parentThreadLink={paintOnlyDisplayedTimeline ? null : parentThreadLink}
-                  onForkFromRun={paintOnlyDisplayedTimeline ? async () => {} : onForkFromRun}
-                  onRollbackCheckpoint={onTimelineRollbackCheckpoint}
-                  supportsConversationRollback={
-                    !paintOnlyDisplayedTimeline && supportsConversationRollback
-                  }
-                  onRevertToTurnCount={
-                    paintOnlyDisplayedTimeline ? noopHeldRevert : onRevertTimelineTurn
-                  }
-                  {...(!paintOnlyDisplayedTimeline
-                    ? {
-                        onUseArtifactTemplate: useArtifactTemplate,
-                        onSendAppMessage: sendAppMessage,
-                        onDockReply: fillDockReply,
+                      isCompacting={!paintOnlyDisplayedTimeline && isCompacting}
+                      awaitingUser={
+                        !paintOnlyDisplayedTimeline &&
+                        (activePendingApproval !== null ||
+                          activePendingUserInput !== null ||
+                          // A secret request has no runtime request; the shell carries it.
+                          activeThreadShell?.hasPendingUserInput === true)
                       }
-                    : {})}
-                  isRevertingCheckpoint={isRevertingCheckpoint}
-                  onImageExpand={onExpandTimelineImage}
-                  onFileOpen={paintOnlyDisplayedTimeline ? noopHeldAttachment : openFileAttachment}
-                  onFileDownload={
-                    paintOnlyDisplayedTimeline ? noopHeldAttachment : downloadFileAttachment
-                  }
-                  markdownCwd={
-                    paintOnlyDisplayedTimeline
-                      ? (heldPaintContext?.markdownCwd ?? undefined)
-                      : (gitCwd ?? undefined)
-                  }
-                  resolvedTheme={resolvedTheme}
-                  timestampFormat={timestampFormat}
-                  workspaceRoot={
-                    paintOnlyDisplayedTimeline
-                      ? (heldPaintContext?.workspaceRoot ?? undefined)
-                      : activeWorkspaceRoot
-                  }
-                  skills={timelineSkills}
-                  anchorMessageId={paintOnlyDisplayedTimeline ? null : timelineAnchorMessageId}
-                  onAnchorReady={onTimelineAnchorReady}
-                  onAnchorSizeChanged={onTimelineAnchorSizeChanged}
-                  contentInsetEndAdjustment={composerTimelineInset}
-                  liveFollowEnabled={!paintOnlyDisplayedTimeline && timelineLiveFollowEnabled}
-                  onIsAtEndChange={onIsAtEndChange}
-                  onContentOverflowChange={setTimelineOverflows}
-                  onToolOutputCollapsedAtEnd={onToolOutputCollapsedAtEnd}
-                  onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
-                  cancelPositionRestoreRef={cancelPositionRestoreRef}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                  topFadeEnabled={!hasTimelineTopBanner}
-                  {...(paintOnlyDisplayedTimeline || threadHistoryControls === undefined
-                    ? {}
-                    : { historyControls: threadHistoryControls })}
-                />
+                      activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
+                      worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
+                      onCancelWorktreeSetup={onCancelWorktreeSetup}
+                      {...(paintOnlyDisplayedTimeline
+                        ? {}
+                        : { retryableWorkspacePreparationRunIds, onRetryWorkspacePreparation })}
+                      {...(draftId ? { onWorktreeSetupWorkLocally } : {})}
+                      {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
+                      isPreparingWorktree={!paintOnlyDisplayedTimeline && isPreparingWorktree}
+                      footer={paintOnlyDisplayedTimeline ? null : threadStatusLine}
+                      listRef={legendListRef}
+                      timelineEntries={displayedTimeline.entries}
+                      providerStatuses={
+                        providersByEnvironment.get(
+                          displayedThreadRef?.environmentId ?? activeThread.environmentId,
+                        ) ?? EMPTY_PROVIDERS
+                      }
+                      runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
+                      latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
+                      runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
+                      turnDiffSummaries={
+                        paintOnlyDisplayedTimeline
+                          ? EMPTY_HELD_TURN_DIFF_SUMMARIES
+                          : turnDiffSummaries
+                      }
+                      activeThreadEnvironmentId={
+                        displayedThreadRef?.environmentId ?? activeThread.environmentId
+                      }
+                      routeThreadKey={displayedTimelineKey}
+                      displayThreadKey={displayedTimelineKey}
+                      onOpenTurnDiff={
+                        paintOnlyDisplayedTimeline ? noopHeldTurnDiff : onOpenTurnDiff
+                      }
+                      onOpenThread={onOpenRelatedThread}
+                      parentThreadLink={paintOnlyDisplayedTimeline ? null : parentThreadLink}
+                      onForkFromRun={paintOnlyDisplayedTimeline ? async () => {} : onForkFromRun}
+                      onRollbackCheckpoint={onTimelineRollbackCheckpoint}
+                      supportsConversationRollback={
+                        !paintOnlyDisplayedTimeline && supportsConversationRollback
+                      }
+                      onRevertToTurnCount={
+                        paintOnlyDisplayedTimeline ? noopHeldRevert : onRevertTimelineTurn
+                      }
+                      {...(!paintOnlyDisplayedTimeline
+                        ? {
+                            onUseArtifactTemplate: useArtifactTemplate,
+                            onSendAppMessage: sendAppMessage,
+                            onDockReply: fillDockReply,
+                          }
+                        : {})}
+                      isRevertingCheckpoint={isRevertingCheckpoint}
+                      onImageExpand={onExpandTimelineImage}
+                      onFileOpen={
+                        paintOnlyDisplayedTimeline ? noopHeldAttachment : openFileAttachment
+                      }
+                      onFileDownload={
+                        paintOnlyDisplayedTimeline ? noopHeldAttachment : downloadFileAttachment
+                      }
+                      markdownCwd={
+                        paintOnlyDisplayedTimeline
+                          ? (heldPaintContext?.markdownCwd ?? undefined)
+                          : (gitCwd ?? undefined)
+                      }
+                      resolvedTheme={resolvedTheme}
+                      timestampFormat={timestampFormat}
+                      workspaceRoot={
+                        paintOnlyDisplayedTimeline
+                          ? (heldPaintContext?.workspaceRoot ?? undefined)
+                          : activeWorkspaceRoot
+                      }
+                      skills={timelineSkills}
+                      anchorMessageId={paintOnlyDisplayedTimeline ? null : timelineAnchorMessageId}
+                      onAnchorReady={onTimelineAnchorReady}
+                      onAnchorSizeChanged={onTimelineAnchorSizeChanged}
+                      contentInsetEndAdjustment={composerTimelineInset}
+                      liveFollowEnabled={!paintOnlyDisplayedTimeline && timelineLiveFollowEnabled}
+                      onIsAtEndChange={onIsAtEndChange}
+                      onContentOverflowChange={setTimelineOverflows}
+                      onToolOutputCollapsedAtEnd={onToolOutputCollapsedAtEnd}
+                      onManualNavigation={cancelTimelineLiveFollowForUserNavigation}
+                      cancelPositionRestoreRef={cancelPositionRestoreRef}
+                      hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                      topFadeEnabled={!hasTimelineTopBanner}
+                      {...(paintOnlyDisplayedTimeline || threadHistoryControls === undefined
+                        ? {}
+                        : { historyControls: threadHistoryControls })}
+                    />
+                  </Suspense>
+                )}
               </AnswerBlockActionsContext>
 
               {/* scroll to end pill — shown when user has scrolled away from the live edge */}
@@ -11312,11 +11418,13 @@ export default function ChatView(props: ChatViewProps) {
             activePreviewMiniPlayer &&
             previewMiniPlayerVisible &&
             (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview) ? (
-              <ThreadPreviewMiniPlayer
-                key={`${activeThreadKey}:${previewMiniPlayerSourceKey(activePreviewMiniPlayer.source)}`}
-                threadRef={activeThreadRef}
-                miniPlayer={activePreviewMiniPlayer}
-              />
+              <Suspense fallback={null}>
+                <ThreadPreviewMiniPlayer
+                  key={`${activeThreadKey}:${previewMiniPlayerSourceKey(activePreviewMiniPlayer.source)}`}
+                  threadRef={activeThreadRef}
+                  miniPlayer={activePreviewMiniPlayer}
+                />
+              </Suspense>
             ) : null}
 
             <AlertDialog open={branchRestoreConfirmOpen} onOpenChange={setBranchRestoreConfirmOpen}>
@@ -11353,20 +11461,22 @@ export default function ChatView(props: ChatViewProps) {
             <ThreadDetailsPanel {...threadDetailsPanelProps} />
 
             {pullRequestDialogState ? (
-              <PullRequestThreadDialog
-                key={pullRequestDialogState.key}
-                open
-                environmentId={activeThread.environmentId}
-                threadId={activeThread.id}
-                cwd={activeProject?.workspaceRoot ?? null}
-                initialReference={pullRequestDialogState.initialReference}
-                onOpenChange={(open) => {
-                  if (!open) {
-                    closePullRequestDialog();
-                  }
-                }}
-                onPrepared={handlePreparedPullRequestThread}
-              />
+              <Suspense fallback={null}>
+                <PullRequestThreadDialog
+                  key={pullRequestDialogState.key}
+                  open
+                  environmentId={activeThread.environmentId}
+                  threadId={activeThread.id}
+                  cwd={activeProject?.workspaceRoot ?? null}
+                  initialReference={pullRequestDialogState.initialReference}
+                  onOpenChange={(open) => {
+                    if (!open) {
+                      closePullRequestDialog();
+                    }
+                  }}
+                  onPrepared={handlePreparedPullRequestThread}
+                />
+              </Suspense>
             ) : null}
           </ThreadFindCanvas>
           {/* end chat column */}
@@ -11374,97 +11484,36 @@ export default function ChatView(props: ChatViewProps) {
         {/* end horizontal flex container */}
 
         {mountedTerminalThreadRefs.map(({ key: mountedThreadKey, threadRef: mountedThreadRef }) => (
-          <PersistentThreadTerminalDrawer
-            key={mountedThreadKey}
-            threadRef={mountedThreadRef}
-            threadId={mountedThreadRef.threadId}
-            active={mountedThreadKey === activeThreadKey}
-            launchContext={
-              mountedThreadKey === activeThreadKey ? (activeTerminalLaunchContext ?? null) : null
-            }
-            focusRequestId={mountedThreadKey === activeThreadKey ? terminalFocusRequestId : 0}
-            splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
-            splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
-            newShortcutLabel={newTerminalShortcutLabel ?? undefined}
-            closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
-            keybindings={keybindings}
-            onAddTerminalContext={addTerminalContextToDraft}
-          />
+          <Suspense key={mountedThreadKey} fallback={null}>
+            <PersistentThreadTerminalDrawer
+              key={mountedThreadKey}
+              threadRef={mountedThreadRef}
+              threadId={mountedThreadRef.threadId}
+              active={mountedThreadKey === activeThreadKey}
+              launchContext={
+                mountedThreadKey === activeThreadKey ? (activeTerminalLaunchContext ?? null) : null
+              }
+              focusRequestId={mountedThreadKey === activeThreadKey ? terminalFocusRequestId : 0}
+              splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
+              splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
+              newShortcutLabel={newTerminalShortcutLabel ?? undefined}
+              closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
+              keybindings={keybindings}
+              onAddTerminalContext={addTerminalContextToDraft}
+            />
+          </Suspense>
         ))}
       </div>
 
       {rightPanelPresent && !shouldUsePlanSidebarSheet && activeThreadRef ? (
-        <RightPanelTabs
-          mode="inline"
-          open={rightPanelOpen}
-          keybindings={keybindings}
-          getShortcutContext={getShortcutContext}
-          maximized={rightPanelMaximized}
-          inlineSize={previewPanelInlineSize}
-          surfaces={renderedRightPanelSurfaces}
-          environmentId={activeThreadRef.environmentId}
-          activeSurfaceId={renderedRightPanelSurface?.id ?? null}
-          pendingSurfaceIds={pendingFileSurfaceIds}
-          previewSessions={activePreviewState.sessions}
-          desktopByTabId={activePreviewState.desktopByTabId}
-          previewRuntimeTabId={resolvePreviewRuntimeTabId}
-          terminalLabelsById={activeTerminalLabelsById}
-          onActivate={activateRightPanelSurface}
-          onCloseSurface={closeRightPanelSurface}
-          onRenameDevice={(surfaceId, title) => {
-            if (activeThreadRef)
-              useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
-          }}
-          onCloseOtherSurfaces={closeOtherRightPanelSurfaces}
-          onCloseSurfacesToRight={closeRightPanelSurfacesToRight}
-          onCloseAllSurfaces={closeAllRightPanelSurfaces}
-          onMoveSurface={moveRightPanelSurface}
-          onCopyFilePath={copyRightPanelFilePath}
-          onAddBrowser={() => createBrowserSurface()}
-          onAddBrowserInProfile={createBrowserSurface}
-          onAddTerminal={addTerminalSurface}
-          onAddDiff={addDiffSurface}
-          onAddFiles={addFilesSurface}
-          onAddPullRequest={addPullRequestSurface}
-          onAddPullRequests={addPullRequestsSurface}
-          onAddDevice={addDeviceSurface}
-          onAddActivity={addActivitySurface}
-          onAddVault={addVaultSurface}
-          onAddGraph={addGraphSurface}
-          vaultAvailable={true}
-          graphAvailable={true}
-          browserAvailable={canOperatePreview && browserAvailable}
-          terminalAvailable={activeProject !== null && canOperateTerminal}
-          diffAvailable={isServerThread && isGitRepo}
-          filesAvailable={activeProject !== null}
-          pullRequestAvailable={pullRequestSurfaceAvailable}
-          pullRequestsAvailable={pullRequestsSurfaceAvailable}
-          deviceAvailable={activeThreadRef !== null}
-        >
-          {rightPanelContent}
-        </RightPanelTabs>
-      ) : null}
-      {rightPanelPresent && shouldUsePlanSidebarSheet && activeThreadRef ? (
-        <RightPanelSheet
-          animationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
-          open={rightPanelOpen}
-          onClose={closePreviewPanel}
-        >
+        <Suspense fallback={null}>
           <RightPanelTabs
-            mode="sheet"
+            mode="inline"
             open={rightPanelOpen}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
+            maximized={rightPanelMaximized}
             inlineSize={previewPanelInlineSize}
-            // Same effective inset as the closed-state titlebar controls
-            // (pr-3 in the tab bar plus this pixel equals the absolute
-            // right inset plus mr-px), so the cluster does not creep when
-            // the sheet opens.
-            layoutControls={
-              rightPanelOpen ? (
-                <div className="mr-px flex items-center">{panelToggleControls}</div>
-              ) : null
-            }
             surfaces={renderedRightPanelSurfaces}
             environmentId={activeThreadRef.environmentId}
             activeSurfaceId={renderedRightPanelSurface?.id ?? null}
@@ -11507,16 +11556,85 @@ export default function ChatView(props: ChatViewProps) {
           >
             {rightPanelContent}
           </RightPanelTabs>
+        </Suspense>
+      ) : null}
+      {rightPanelPresent && shouldUsePlanSidebarSheet && activeThreadRef ? (
+        <RightPanelSheet
+          animationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
+          open={rightPanelOpen}
+          onClose={closePreviewPanel}
+        >
+          <Suspense fallback={null}>
+            <RightPanelTabs
+              mode="sheet"
+              open={rightPanelOpen}
+              keybindings={keybindings}
+              getShortcutContext={getShortcutContext}
+              inlineSize={previewPanelInlineSize}
+              // Same effective inset as the closed-state titlebar controls
+              // (pr-3 in the tab bar plus this pixel equals the absolute
+              // right inset plus mr-px), so the cluster does not creep when
+              // the sheet opens.
+              layoutControls={
+                rightPanelOpen ? (
+                  <div className="mr-px flex items-center">{panelToggleControls}</div>
+                ) : null
+              }
+              surfaces={renderedRightPanelSurfaces}
+              environmentId={activeThreadRef.environmentId}
+              activeSurfaceId={renderedRightPanelSurface?.id ?? null}
+              pendingSurfaceIds={pendingFileSurfaceIds}
+              previewSessions={activePreviewState.sessions}
+              desktopByTabId={activePreviewState.desktopByTabId}
+              previewRuntimeTabId={resolvePreviewRuntimeTabId}
+              terminalLabelsById={activeTerminalLabelsById}
+              onActivate={activateRightPanelSurface}
+              onCloseSurface={closeRightPanelSurface}
+              onRenameDevice={(surfaceId, title) => {
+                if (activeThreadRef)
+                  useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
+              }}
+              onCloseOtherSurfaces={closeOtherRightPanelSurfaces}
+              onCloseSurfacesToRight={closeRightPanelSurfacesToRight}
+              onCloseAllSurfaces={closeAllRightPanelSurfaces}
+              onMoveSurface={moveRightPanelSurface}
+              onCopyFilePath={copyRightPanelFilePath}
+              onAddBrowser={() => createBrowserSurface()}
+              onAddBrowserInProfile={createBrowserSurface}
+              onAddTerminal={addTerminalSurface}
+              onAddDiff={addDiffSurface}
+              onAddFiles={addFilesSurface}
+              onAddPullRequest={addPullRequestSurface}
+              onAddPullRequests={addPullRequestsSurface}
+              onAddDevice={addDeviceSurface}
+              onAddActivity={addActivitySurface}
+              onAddVault={addVaultSurface}
+              onAddGraph={addGraphSurface}
+              vaultAvailable={true}
+              graphAvailable={true}
+              browserAvailable={canOperatePreview && browserAvailable}
+              terminalAvailable={activeProject !== null && canOperateTerminal}
+              diffAvailable={isServerThread && isGitRepo}
+              filesAvailable={activeProject !== null}
+              pullRequestAvailable={pullRequestSurfaceAvailable}
+              pullRequestsAvailable={pullRequestsSurfaceAvailable}
+              deviceAvailable={activeThreadRef !== null}
+            >
+              {rightPanelContent}
+            </RightPanelTabs>
+          </Suspense>
         </RightPanelSheet>
       ) : null}
 
       <LinkPullRequestDialogHost />
       {expandedImage && (
-        <ExpandedImageDialog
-          key={expandedImageKey(expandedImage)}
-          preview={expandedImage}
-          onClose={closeExpandedImage}
-        />
+        <Suspense fallback={null}>
+          <ExpandedImageDialog
+            key={expandedImageKey(expandedImage)}
+            preview={expandedImage}
+            onClose={closeExpandedImage}
+          />
+        </Suspense>
       )}
     </div>
   );

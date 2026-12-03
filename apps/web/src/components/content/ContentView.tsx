@@ -9,7 +9,8 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { Link } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { ClapperboardIcon } from "lucide-react";
-import { type ReactElement, useMemo, useState } from "react";
+import * as Schema from "effect/Schema";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
@@ -23,6 +24,7 @@ import {
 } from "~/components/ui/select";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -174,6 +176,8 @@ function FilmNext(props: {
 }
 
 /** The Content screen: every video of every deal by stage, with the next one to film on top. */
+const ACTIONS_SHOWN_KEY = "t3code:content-actions-shown";
+
 export function ContentScreen(props: {
   readonly list: ContentListResult | null;
   readonly error: string | null;
@@ -309,15 +313,26 @@ export function ContentScreen(props: {
     </>
   );
 
+  const [hadActions, setHadActions] = useLocalStorage(ACTIONS_SHOWN_KEY, false, Schema.Boolean);
+  useEffect(() => {
+    if (list) setHadActions(props.canAct);
+  }, [list, props.canAct, setHadActions]);
+  const showActions = props.canAct || hadActions;
   return (
     <SidebarInset className="isolate h-full min-h-0 overflow-hidden overscroll-y-none">
       <WindowHeader
         title="Content"
         {...(list ? { count: rows.length } : {})}
         actions={
-          list && (props.canAct || list.deals.length > 1) ? (
-            <div className="flex items-center gap-2">
-              {props.canAct ? (
+          // Permission and the list arrive after the first paint. The buttons show as on the last
+          // visit, inert until permission is known: on a phone they take a second header row,
+          // and a late row pushes the page down.
+          showActions || (list && list.deals.length > 1) ? (
+            <div
+              inert={!props.canAct}
+              className={cn("flex items-center gap-2", !props.canAct && "opacity-60")}
+            >
+              {showActions ? (
                 <>
                   <SyncButton busy={busy} onSync={() => void runSync()} />
                   <NewDealButton
@@ -329,7 +344,7 @@ export function ContentScreen(props: {
                   />
                 </>
               ) : null}
-              {list.deals.length > 1 ? (
+              {list && list.deals.length > 1 ? (
                 <DealFilter list={list} value={deal} onChange={setDeal} />
               ) : null}
             </div>

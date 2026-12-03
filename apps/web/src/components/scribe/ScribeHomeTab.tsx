@@ -19,6 +19,7 @@ import {
   scribeStart,
   scribeStop,
 } from "~/state/scribe";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -265,27 +266,44 @@ function Shortcuts(props: { readonly environmentId: ScribeTabProps["environmentI
   const settings = useEnvironmentQuery(
     scribeSettingsQuery({ environmentId: props.environmentId, input: {} }),
   ).data;
-  // Hidden until the settings load, so the card does not jump or show wrong keys.
-  if (settings === null) return null;
+  // Placeholders until the settings load: no wrong keys, and the cards below do not drop when
+  // the keys arrive. The block keeps the height it had on the last visit.
+  const loading = settings === null;
+  const { ref, minHeight } = useRememberedHeight<HTMLDListElement>("scribe-shortcuts", loading);
   return (
-    <dl className="grid gap-x-6 gap-y-3 border-t border-border/60 px-5 py-4 sm:grid-cols-3">
-      {homeShortcuts(settings.sections.hotkeys).map((row) => (
-        <div key={row.label} className="flex min-w-0 flex-col gap-1.5">
-          <dt className="text-xs text-muted-foreground">{row.label}</dt>
-          <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {row.bindings.length === 0 ? (
-              <span className="text-sm text-muted-foreground">Not set</span>
-            ) : (
-              row.bindings.map((binding, index) => (
-                <span key={binding} className="inline-flex items-center gap-2">
-                  {index > 0 ? <span className="text-xs text-muted-foreground">or</span> : null}
-                  <KeyCaps binding={binding} />
-                </span>
-              ))
-            )}
-          </dd>
-        </div>
-      ))}
+    <dl
+      ref={ref}
+      style={minHeight === undefined ? undefined : { minHeight }}
+      aria-busy={loading || undefined}
+      className="grid gap-x-6 gap-y-3 border-t border-border/60 px-5 py-4 sm:grid-cols-3"
+    >
+      {loading
+        ? [0, 1, 2].map((key) => (
+            <div key={key} className="flex min-w-0 flex-col gap-1.5">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-6 w-24" />
+            </div>
+          ))
+        : null}
+      {settings === null
+        ? null
+        : homeShortcuts(settings.sections.hotkeys).map((row) => (
+            <div key={row.label} className="flex min-w-0 flex-col gap-1.5">
+              <dt className="text-xs text-muted-foreground">{row.label}</dt>
+              <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {row.bindings.length === 0 ? (
+                  <span className="text-sm text-muted-foreground">Not set</span>
+                ) : (
+                  row.bindings.map((binding, index) => (
+                    <span key={binding} className="inline-flex items-center gap-2">
+                      {index > 0 ? <span className="text-xs text-muted-foreground">or</span> : null}
+                      <KeyCaps binding={binding} />
+                    </span>
+                  ))
+                )}
+              </dd>
+            </div>
+          ))}
     </dl>
   );
 }

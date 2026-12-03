@@ -5,7 +5,6 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
 import type { DiffThemeName } from "~/lib/diffRendering";
 import { languageOfInfoString } from "~/composer-code-languages";
-import { getSyntaxHighlighterPromise } from "~/lib/syntaxHighlighting";
 
 interface HighlightedBlock {
   readonly signature: string;
@@ -131,7 +130,11 @@ export function composerCodeBlockHighlight(options: {
                     languageOfInfoString(String(node.attrs.language ?? "")) || "text";
                   const signature = blockSignature(node, theme);
                   // Cache failure as plain text to clear retained colors.
-                  const highlighter = await getSyntaxHighlighterPromise(language).catch(() => null);
+                  const highlighter = await import("~/lib/syntaxHighlighting")
+                    .then(({ getSyntaxHighlighterPromise }) =>
+                      getSyntaxHighlighterPromise(language),
+                    )
+                    .catch(() => null);
                   // An older request must not bypass the debounce if its text returns.
                   if (disposed || live !== signatures || cache.has(signature)) return;
                   cache.set(signature, {
@@ -170,7 +173,9 @@ export function composerCodeBlockHighlight(options: {
   });
 }
 
-type Highlighter = Awaited<ReturnType<typeof getSyntaxHighlighterPromise>>;
+type Highlighter = Awaited<
+  ReturnType<(typeof import("~/lib/syntaxHighlighting"))["getSyntaxHighlighterPromise"]>
+>;
 
 export function tokenizeBlock(
   highlighter: Highlighter,

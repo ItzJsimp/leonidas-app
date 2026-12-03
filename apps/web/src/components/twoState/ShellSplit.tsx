@@ -1,12 +1,6 @@
 import { Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { LayoutDashboardIcon } from "lucide-react";
-
-import { TeamLensProvider } from "~/components/team/TeamLensContext";
-import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
-import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
-import { isElectron } from "~/env";
 import { useIsShortTouchScreen } from "~/hooks/useMediaQuery";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -14,15 +8,13 @@ import type { ThreadRouteTarget } from "~/threadRoutes";
 
 import { ChatPane } from "./ChatPane";
 import { CodeForwardContext } from "./codeForwardContext";
-import { CommandCenterForward } from "./CommandCenterForward";
 import { DIVIDER_PX, PaneDivider } from "./PaneDivider";
 import { clampRatio, DRAWER_BELOW_WIDTH, paneLayout } from "./shellLayout";
 import { isLeftPagePath, LeftPagePane } from "./leftPages";
-import { HomeCardsOutlet } from "./SlotOutlet";
 import { useTwoStateStore } from "./twoStateStore";
 import { useViewportWidth } from "./useViewportWidth";
 
-const CC_CONTEXT = { forward: "cc" } as const;
+const CommandCenterHomePane = lazy(() => import("./CommandCenterHomePane"));
 
 /**
  * The shell body: a rail window (or the Command Center home) on the left and the chat on the
@@ -111,7 +103,9 @@ export function ShellSplit({
             ) : leftPage && leftPage.path !== "/command-center" ? (
               <LeftPagePane page={leftPage} />
             ) : (
-              <CommandCenterHome />
+              <Suspense fallback={null}>
+                <CommandCenterHomePane />
+              </Suspense>
             )}
           </div>
         ) : null}
@@ -135,25 +129,5 @@ export function ShellSplit({
       </div>
       {modalOpen ? <Outlet /> : null}
     </CodeForwardContext>
-  );
-}
-
-/** The left pane while a chat is open: the Command Center as it looks when forward. */
-function CommandCenterHome(): ReactNode {
-  const { scope } = useActiveAiosWorkspace();
-  return (
-    <TeamLensProvider scopeKey={JSON.stringify(scope)}>
-      <section aria-label="Command Center" className="flex min-h-0 flex-1 flex-col bg-background">
-        {/* The same top bar as the full page, so the window drags from here too. */}
-        <WorkspacePageHeader electron={isElectron} reserveNativeControls={false}>
-          <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <p className="truncate text-sm font-medium">Command Center</p>
-        </WorkspacePageHeader>
-        <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-6">
-          <CommandCenterForward />
-          <HomeCardsOutlet context={CC_CONTEXT} />
-        </div>
-      </section>
-    </TeamLensProvider>
   );
 }

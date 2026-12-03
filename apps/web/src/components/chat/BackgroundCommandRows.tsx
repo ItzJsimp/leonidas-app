@@ -4,7 +4,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { DateTime } from "effect";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { TASK_COMMAND_HOLD_ENABLED } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
@@ -18,6 +18,53 @@ import { AgentElapsed, formatCompactElapsedSeconds } from "./AgentElapsed";
 
 // Same default as the server limit (BackgroundCommandLimit.ts). An extension is not sent yet.
 const DEFAULT_LIMIT_MS = 30 * 60_000;
+
+/** The last lines a command wrote. It loads when opened and refreshes while open. */
+function CommandOutput(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly taskId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const read = useAtomCommand(orchestrationEnvironment.readBackgroundCommandOutput, {
+    reportFailure: false,
+  });
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const load = async () => {
+      const result = await read({
+        environmentId: props.environmentId,
+        input: { threadId: props.threadId, taskId: props.taskId },
+      });
+      if (live) setText(result._tag === "Success" ? result.value.text : "");
+    };
+    void load();
+    const timer = setInterval(() => void load(), 2000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [open, read, props.environmentId, props.threadId, props.taskId]);
+  return (
+    <div className="mt-0.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="text-xs text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Hide output" : "Show output"}
+      </button>
+      {open ? (
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-sm bg-muted p-1.5 font-mono text-2xs text-foreground">
+          {text === null ? "Loading..." : text.trim().length === 0 ? "No output yet." : text}
+        </pre>
+      ) : null}
+    </div>
+  );
+}
 
 type CommandTask = Extract<OrchestrationV2PendingBackgroundTask, { kind: "command" }>;
 
@@ -100,6 +147,11 @@ export function BackgroundCommandRows(props: {
                     </>
                   )}
                 </div>
+                <CommandOutput
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  taskId={task.taskId}
+                />
               </div>
               <Button
                 size="xs"

@@ -12,6 +12,7 @@ import type { ModelTraits } from "../../modelTraits";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EffortNumbers, EffortNumbersCard } from "./PickerEffortNumbers";
+import { PickerEffortSlider } from "./PickerEffortSlider";
 import {
   hasTraitPersistenceTarget,
   type TraitsPersistence,
@@ -66,10 +67,37 @@ function ChoiceGroup(props: {
   hint?: ReactNode;
   choices: ReadonlyArray<Choice>;
   disabled?: boolean;
+  /** A phone shows these choices as a stepped slider. */
+  slider?: boolean;
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-col">
+    <>
+      {props.slider ? (
+        <div className="flex flex-col sm:hidden">
+          <PickerEffortSlider
+            label={props.label}
+            steps={props.choices}
+            {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
+            onPick={props.onPick}
+          />
+        </div>
+      ) : null}
+      <ChoiceList {...props} className={props.slider ? "max-sm:hidden" : undefined} />
+    </>
+  );
+}
+
+function ChoiceList(props: {
+  label: string;
+  hint?: ReactNode;
+  choices: ReadonlyArray<Choice>;
+  disabled?: boolean;
+  className?: string | undefined;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className={cn("flex flex-col", props.className)}>
       <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{props.label}</span>
         {props.hint ? (
@@ -175,6 +203,7 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
             label={isPrimary ? "Effort" : descriptor.label}
             hint={isPrimary ? displayName : undefined}
             disabled={isPrimary && traits.ultrathink.inBodyText}
+            slider={isPrimary}
             choices={pickable(descriptor).map((option) => ({
               id: option.id,
               label: option.label,

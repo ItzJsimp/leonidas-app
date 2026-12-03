@@ -90,7 +90,7 @@ Do not create ten task cards or persist the generated prompts unless asked. Reus
 - Each selected candidate has fresh activity evidence and passes both active-work and pairwise overlap checks.
 - Both existing-work and fresh-opportunity pools were inspected; origin labels and the selected mix are shown.
 - Ten prompts are delivered, or the smaller verified count and reason are explicit.
-- `prompt-composer` was read in full this run, and each prompt went through its pipeline and carries a rubric score of 85 or more, or a stated weakness.
+- `prompt-composer` was read in full this run, and each prompt went through its pipeline and scored 100 out of 100 on the prompt-composer grading checklist, graded in the chat with no subagent.
 - Each prompt names verified relevant skills, bounded ownership, a launch-time recheck, unattended fallback and observable acceptance checks.
 - Each prompt has two model picks, one effort level and a one-line reason from live capability, usage and benchmark data, or a stated tool gap.
 - No proposed task was launched, and no absent user reply was treated as authorization.
