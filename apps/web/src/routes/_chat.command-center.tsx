@@ -41,7 +41,7 @@ function CommandCenterPage() {
           {disconnected.length > 0 ? (
             <div
               role="status"
-              className="rounded-lg border border-warning/30 bg-warning/5 p-4 text-sm"
+              className="rounded-lg border border-warning/30 bg-warning/5 p-4 text-sm transition-opacity duration-240 ease-drawer starting:opacity-0"
             >
               <p className="font-medium">Some computers are not connected</p>
               <p className="mt-1 text-muted-foreground">
