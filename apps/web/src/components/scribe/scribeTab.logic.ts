@@ -1,4 +1,4 @@
-export const SCRIBE_TAB_IDS = [
+const SCRIBE_TAB_IDS = [
   "home",
   "transcripts",
   "dictionary",

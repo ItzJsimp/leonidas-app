@@ -11,7 +11,7 @@ import type {
 
 export const RAW_CHILD_DEFAULT_TOOLS: ReadonlyArray<string> = ["Read", "Grep", "Glob"];
 
-export const RAW_CHILD_PROMPT =
+const RAW_CHILD_PROMPT =
   "You are a bounded worker. Do only the task in the user message. Read a file only when the task names it or needs it. " +
   "Reply with the result in as few words as the task allows. " +
   "If the message lacks context you need, reply with `NEEDS_CONTEXT:` and one line naming what is missing.";
