@@ -242,7 +242,7 @@ def selftest():
     assert rows["D4"] == "JUDGE" and rows["P1"] == "PASS", rows
     assert sum(POINTS.values()) == 100, sum(POINTS.values())
     rubric = open(os.path.join(SKILL_DIR, "references", "rubric.md"), encoding="utf-8").read()
-    table = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\| ([A-Z]\d) \| (\d+) \|", rubric, re.M)}
+    table = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\|\s*([A-Z]\d)\s*\|\s*(\d+)\s*\|", rubric, re.M)}
     assert table == POINTS, f"rubric.md table differs from POINTS: {set(table.items()) ^ set(POINTS.items())}"
     with tempfile.TemporaryDirectory() as root:
         load_fixture(root)
