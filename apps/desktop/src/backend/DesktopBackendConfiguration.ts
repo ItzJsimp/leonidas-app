@@ -874,24 +874,36 @@ export const make = Effect.gen(function* () {
   });
 
   const buildWindowsPrimaryConfig = Effect.gen(function* () {
-    const shared = yield* sharedInputs;
-    const resourceMonitorPath = yield* resolveResourceMonitorPath().pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+    const {
+      shared,
+      resourceMonitorPath,
+      scribeEnginePath,
+      coreSkillsPluginPath,
+      cliPath,
+      shellEnvironmentPrepared,
+    } = yield* Effect.all(
+      {
+        shared: sharedInputs,
+        resourceMonitorPath: resolveResourceMonitorPath().pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        scribeEnginePath: resolveScribeEnginePath().pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        coreSkillsPluginPath: resolveCoreSkillsPluginPath().pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        cliPath: DesktopCliShim.install.pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
+        ),
+        shellEnvironmentPrepared: shellEnvironment.installIntoProcess,
+      },
+      { concurrency: "unbounded" },
     );
-    const scribeEnginePath = yield* resolveScribeEnginePath().pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
-    );
-    const coreSkillsPluginPath = yield* resolveCoreSkillsPluginPath().pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
-    );
-    const cliPath = yield* DesktopCliShim.install.pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
-    );
-    const shellEnvironmentPrepared = yield* shellEnvironment.installIntoProcess;
     return yield* resolvePrimaryStartConfig({
       ...shared,
       resourceMonitorPath,

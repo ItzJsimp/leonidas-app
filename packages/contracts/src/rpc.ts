@@ -4340,6 +4340,16 @@ export const WsSubscribeServerConfigRpc = defineWsRpc(WS_METHODS.subscribeServer
      * client would send it to the provider as an ordinary prompt.
      */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
+    /**
+     * Hash of the heavy provider metadata the client already holds. When it
+     * matches, the server omits the deferred `providerStatuses` resend.
+     */
+    knownProviderMetadataHash: Schema.optional(TrimmedNonEmptyString),
+    /**
+     * Set when the client preserves carried heavy provider metadata across
+     * `providerStatuses` updates flagged `providersMetadataUnchanged: true`.
+     */
+    carryUnchangedProviderMetadata: Schema.optional(Schema.Boolean),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
