@@ -17,10 +17,10 @@ import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } 
 import { useStartupSettled } from "../hooks/useStartupSettled";
 
 const DeferredRootHosts = lazy(() =>
-  import("./DeferredRootHosts").then((module) => ({ default: module.DeferredRootHosts })),
+  import("./-DeferredRootHosts").then((module) => ({ default: module.DeferredRootHosts })),
 );
 const WelcomeDeferredHosts = lazy(() =>
-  import("./DeferredRootHosts").then((module) => ({ default: module.WelcomeDeferredHosts })),
+  import("./-DeferredRootHosts").then((module) => ({ default: module.WelcomeDeferredHosts })),
 );
 
 import {

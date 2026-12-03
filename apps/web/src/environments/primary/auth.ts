@@ -312,11 +312,14 @@ async function waitForAuthenticatedSessionAfterBootstrap(): Promise<AuthSessionS
 
 const TRANSIENT_BOOTSTRAP_STATUS_CODES = new Set([502, 503, 504]);
 const BOOTSTRAP_RETRY_TIMEOUT_MS = 15_000;
-const BOOTSTRAP_RETRY_STEPS_MS = [50, 75, 100, 150, 250, 500] as const;
+const BOOTSTRAP_RETRY_FAST_WINDOW_MS = 4_000;
+const BOOTSTRAP_RETRY_FAST_STEPS_MS = [50, 75, 100] as const;
+const BOOTSTRAP_RETRY_SLOW_STEPS_MS = [150, 250, 500] as const;
 
 export async function retryTransientBootstrap<T>(operation: () => Promise<T>): Promise<T> {
   const startedAt = Date.now();
   let attempt = 0;
+  let slowAttempt = 0;
   while (true) {
     try {
       return await operation();
@@ -325,12 +328,24 @@ export async function retryTransientBootstrap<T>(operation: () => Promise<T>): P
         throw error;
       }
 
-      if (Date.now() - startedAt >= BOOTSTRAP_RETRY_TIMEOUT_MS) {
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs >= BOOTSTRAP_RETRY_TIMEOUT_MS) {
         throw error;
       }
 
-      const delayMs =
-        BOOTSTRAP_RETRY_STEPS_MS[Math.min(attempt, BOOTSTRAP_RETRY_STEPS_MS.length - 1)] ?? 500;
+      let delayMs: number;
+      if (elapsedMs < BOOTSTRAP_RETRY_FAST_WINDOW_MS) {
+        delayMs =
+          BOOTSTRAP_RETRY_FAST_STEPS_MS[
+            Math.min(attempt, BOOTSTRAP_RETRY_FAST_STEPS_MS.length - 1)
+          ] ?? 100;
+      } else {
+        delayMs =
+          BOOTSTRAP_RETRY_SLOW_STEPS_MS[
+            Math.min(slowAttempt, BOOTSTRAP_RETRY_SLOW_STEPS_MS.length - 1)
+          ] ?? 500;
+        slowAttempt += 1;
+      }
       attempt += 1;
       await waitForBootstrapRetry(delayMs);
     }

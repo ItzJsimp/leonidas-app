@@ -646,7 +646,7 @@ function projectFileFailureContext(
 }
 
 const PROVIDER_STATUS_DEBOUNCE_MS = 200;
-const INITIAL_PROVIDER_METADATA_DELAY_MS = 1_200;
+const INITIAL_PROVIDER_METADATA_DELAY_MS = 1_800;
 
 function stripHeavyProviderStartupMetadata(
   providers: ClientServerConfig["providers"],
