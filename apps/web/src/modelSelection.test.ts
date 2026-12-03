@@ -9,7 +9,7 @@ import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contrac
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "@t3tools/shared/model";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
-import { getComposerProviderState } from "./composerProviderState";
+import { resolveModelTraits } from "./modelTraits";
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "./providerInstances";
 import {
   getCustomModelOptionsByInstance,
@@ -565,11 +565,12 @@ describe("instance-scoped model selection", () => {
       projectModelSelection: null,
       settings: settingsWithProviderInstances(),
     });
-    const dispatch = getComposerProviderState({
+    const dispatch = resolveModelTraits({
       provider: driver,
       model: state.selectedModel,
       models: providers[0]!.models,
       modelOptions: state.modelOptions?.[instanceId],
+      defaultReasoningEffort: null,
       planModeEnabled: false,
     });
 
@@ -769,11 +770,12 @@ describe("instance-scoped model selection", () => {
       projectModelSelection: null,
       settings: settingsWithProviderInstances(),
     });
-    const dispatch = getComposerProviderState({
+    const dispatch = resolveModelTraits({
       provider: driver,
       model: state.selectedModel,
       models: providers[0]!.models,
       modelOptions: state.modelOptions?.[instanceId],
+      defaultReasoningEffort: null,
       planModeEnabled: false,
     });
 
@@ -807,11 +809,12 @@ describe("instance-scoped model selection", () => {
       projectModelSelection: null,
       settings: settingsWithProviderInstances(),
     });
-    const dispatch = getComposerProviderState({
+    const dispatch = resolveModelTraits({
       provider: driver,
       model: state.selectedModel,
       models: providers[1]!.models,
       modelOptions: state.modelOptions?.[instanceId],
+      defaultReasoningEffort: null,
       planModeEnabled: false,
     });
 
@@ -1005,11 +1008,12 @@ describe("default model settings and new-thread composer parity", () => {
       });
       const effective = resolveEffectiveDefaultModelSelection(settings, providers, stored);
       const traits = (model: string, modelOptions: typeof stored.options) =>
-        getComposerProviderState({
+        resolveModelTraits({
           provider: driver,
           model,
           models,
           modelOptions,
+          defaultReasoningEffort: settings.defaultReasoningEffort,
           planModeEnabled: settings.planModeEnabled,
         });
       const composerTraits = traits(composer.selectedModel, composer.modelOptions?.[instanceId]);
