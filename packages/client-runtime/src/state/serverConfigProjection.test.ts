@@ -59,6 +59,69 @@ describe("applyServerConfigProjection snapshot", () => {
     expect(providersOf(second)[0]!.checkedAt).toBe("b");
     expect(providersOf(second)[0]!.skills).toBe(providersOf(first)[0]!.skills);
   });
+
+  it("carries prior heavy provider metadata when reconnect snapshot sets providersMetadataUnchanged", () => {
+    const first = applyServerConfigProjection(Option.none(), {
+      type: "snapshot",
+      config: {
+        environment: { capabilities: {} },
+        providers: [
+          {
+            instanceId: "claude",
+            checkedAt: "a",
+            skills: [{ name: "review" }],
+            slashCommands: [{ name: "compact" }],
+            workspaceSnapshots: [{ cwd: "/repo", checkedAt: "a", slashCommands: [], skills: [] }],
+          },
+        ],
+      },
+    } as unknown as ServerConfigStreamEvent);
+    const second = applyServerConfigProjection(first, {
+      type: "snapshot",
+      providersMetadataUnchanged: true,
+      config: {
+        environment: { capabilities: {} },
+        providers: [
+          {
+            instanceId: "claude",
+            checkedAt: "b",
+            skills: [],
+            slashCommands: [],
+            workspaceSnapshots: [],
+          },
+        ],
+      },
+    } as unknown as ServerConfigStreamEvent);
+    expect(providersOf(second)[0]!.checkedAt).toBe("b");
+    expect(providersOf(second)[0]!.skills).toBe(providersOf(first)[0]!.skills);
+    expect(providersOf(second)[0]!.slashCommands).toBe(providersOf(first)[0]!.slashCommands);
+    expect(providersOf(second)[0]!.workspaceSnapshots).toBe(
+      providersOf(first)[0]!.workspaceSnapshots,
+    );
+
+    const statusUpdate = applyServerConfigProjection(second, {
+      version: 1,
+      type: "providerStatuses",
+      providersMetadataUnchanged: true,
+      payload: {
+        providers: [
+          {
+            instanceId: "claude",
+            checkedAt: "c",
+            skills: [],
+            slashCommands: [],
+            workspaceSnapshots: [],
+          },
+        ],
+      },
+    } as unknown as ServerConfigStreamEvent);
+    expect(providersOf(statusUpdate)[0]!.checkedAt).toBe("c");
+    expect(providersOf(statusUpdate)[0]!.skills).toBe(providersOf(first)[0]!.skills);
+    expect(providersOf(statusUpdate)[0]!.slashCommands).toBe(providersOf(first)[0]!.slashCommands);
+    expect(providersOf(statusUpdate)[0]!.workspaceSnapshots).toBe(
+      providersOf(first)[0]!.workspaceSnapshots,
+    );
+  });
 });
 
 describe("applyServerConfigProjection settingsUpdated", () => {

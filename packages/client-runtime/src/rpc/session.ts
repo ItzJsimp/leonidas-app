@@ -1,4 +1,6 @@
 import {
+  type EnvironmentId,
+  hashServerProviderMetadata,
   type ServerConfig,
   type ServerConfigStreamEvent,
   WsSubscribeServerConfigRpc,
@@ -42,9 +44,11 @@ import {
 } from "../connection/model.ts";
 import {
   applyServerConfigProjection,
+  mergeCarriedProviderMetadata,
   type ServerConfigProjection,
   withoutEnvironmentThemes,
 } from "../state/serverConfigProjection.ts";
+import * as Persistence from "../platform/persistence.ts";
 import { environmentMismatchError } from "../connection/errors.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
@@ -164,10 +168,14 @@ function socketFailureLocation(via: "relay" | "direct") {
 }
 
 /** @public Service construction is part of the canonical Effect module API. */
+const CACHED_PROVIDER_METADATA_LOAD_TIMEOUT = Duration.millis(400);
+
 export const make = Effect.fn("RpcSessionFactory.make")(function* (
   options: RpcSessionOptions = {},
 ) {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
+  const cacheStore = yield* Effect.serviceOption(Persistence.EnvironmentCacheStore);
+  const lastKnownProvidersByEnvironment = new Map<EnvironmentId, ServerConfig["providers"]>();
   const serverConfigInput: ServerConfigSubscriptionInput = {
     ...(options.environmentThemes === true ? { environmentThemes: true } : {}),
     ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
@@ -243,6 +251,24 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       Effect.forkScoped,
     );
     const protocolClient = yield* makeWsRpcProtocolClient.pipe(Effect.provide(protocolContext));
+    let cachedProviders = lastKnownProvidersByEnvironment.get(connection.environmentId);
+    if (cachedProviders === undefined && Option.isSome(cacheStore)) {
+      const cachedConfig = yield* cacheStore.value.loadServerConfig(connection.environmentId).pipe(
+        Effect.timeoutOption(CACHED_PROVIDER_METADATA_LOAD_TIMEOUT),
+        Effect.map((timed) => Option.flatten(timed)),
+        Effect.orElseSucceed(() => Option.none<ServerConfig>()),
+      );
+      if (Option.isSome(cachedConfig)) {
+        cachedProviders = cachedConfig.value.providers;
+      }
+    }
+    const knownProviderMetadataHash =
+      cachedProviders === undefined ? undefined : hashServerProviderMetadata(cachedProviders);
+    const subscribeConfigInput: ServerConfigSubscriptionInput = {
+      ...serverConfigInput,
+      carryUnchangedProviderMetadata: true,
+      ...(knownProviderMetadataHash === undefined ? {} : { knownProviderMetadataHash }),
+    };
     const initialConfigDeferred = yield* Deferred.make<ServerConfig>();
     const serverConfigExit = yield* Deferred.make<void, ServerConfigSubscriptionError>();
     const configSubscriptionClosed = yield* Deferred.make<never, ConnectionAttemptError>();
@@ -253,10 +279,25 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       detail: `${connection.label} config subscription ended.`,
     });
     const serverConfigSource = protocolClient[WS_METHODS.subscribeServerConfig](
-      serverConfigInput,
+      subscribeConfigInput,
     ).pipe(
-      Stream.runForEach((event) =>
+      Stream.runForEach((rawEvent) =>
         Effect.gen(function* () {
+          const event: ServerConfigStreamEvent =
+            rawEvent.type === "snapshot" &&
+            rawEvent.providersMetadataUnchanged === true &&
+            cachedProviders !== undefined
+              ? {
+                  ...rawEvent,
+                  config: {
+                    ...rawEvent.config,
+                    providers: mergeCarriedProviderMetadata(
+                      cachedProviders,
+                      rawEvent.config.providers,
+                    ),
+                  },
+                }
+              : rawEvent;
           const buffered = yield* Ref.modify(serverConfigState, (current) => {
             const projection = applyServerConfigProjection(
               Option.map(current, (state) => state.projection),
@@ -292,6 +333,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
             ] as const;
           });
           if (Option.isSome(buffered)) {
+            const nextProviders = buffered.value.replay.projection.config.providers;
+            if (hashServerProviderMetadata(nextProviders) !== undefined) {
+              lastKnownProvidersByEnvironment.set(connection.environmentId, nextProviders);
+            }
             yield* PubSub.publish(serverConfigUpdates, buffered.value);
           }
           if (event.type === "snapshot") {

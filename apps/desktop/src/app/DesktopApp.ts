@@ -321,15 +321,25 @@ const bootstrap = Effect.gen(function* () {
     if (wslOnlyStartup) {
       yield* desktopWindow.showConnectingSplash;
     }
-    yield* primaryBackend.start;
-    yield* logBootstrapInfo("bootstrap backend start requested");
+    const startPrimaryBackend = primaryBackend.start.pipe(
+      Effect.tap(() => logBootstrapInfo("bootstrap backend start requested")),
+    );
     if (!wslOnlyStartup) {
-      // Launch the main renderer window in parallel with backend server boot.
-      // The renderer loads from the local desktop protocol and retries its
-      // initial auth bootstrap until the backend HTTP port opens.
-      yield* desktopWindow.ensureMain.pipe(
-        Effect.catch((error) => logStartupError("desktop early window creation failed", { error })),
+      // Launch the main renderer window concurrently with backend start so
+      // even a cold shell environment probe does not delay window creation.
+      yield* Effect.all(
+        [
+          startPrimaryBackend,
+          desktopWindow.ensureMain.pipe(
+            Effect.catch((error) =>
+              logStartupError("desktop early window creation failed", { error }),
+            ),
+          ),
+        ],
+        { concurrency: 2 },
       );
+    } else {
+      yield* startPrimaryBackend;
     }
     yield* appActivation.start.pipe(
       Effect.tap(() => logBootstrapInfo("desktop app control socket ready")),
@@ -354,7 +364,13 @@ const startup = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
 
-  yield* shellEnvironment.installIntoProcess;
+  if (environment.platform === "win32") {
+    // Warm in parallel with Electron ready on Windows; Linux and macOS keep
+    // synchronous hydration for XDG/DBUS and GUI locale setup before whenReady.
+    yield* Effect.forkScoped(shellEnvironment.installIntoProcess);
+  } else {
+    yield* shellEnvironment.installIntoProcess;
+  }
   const hasCommandLinePasswordStore =
     preReadyElectronOptions.linuxPasswordStoreCommandLine !== null;
   const linuxElectronOptions =
