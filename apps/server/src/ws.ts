@@ -1999,20 +1999,46 @@ export const layerWsRpc = (
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
       }) {
-        const keybindingsConfig = yield* keybindings.loadConfigState;
-        const currentProviders = yield* providerRegistry.getProviders;
-        const providers = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
-          : currentProviders;
-        const settings = ServerSettings.redactServerSettingsForClient(
-          yield* serverSettings.getSettings,
+        const {
+          keybindingsConfig,
+          currentProviders,
+          usageSources,
+          rawSettings,
+          environment,
+          auth,
+          scratchWorkspaceRoot,
+          lastEventLoopStall,
+          availableEditors,
+          remoteOpenTargetList,
+          directEndpointList,
+        } = yield* Effect.all(
+          {
+            keybindingsConfig: keybindings.loadConfigState,
+            currentProviders: providerRegistry.getProviders,
+            usageSources: options.usageLimitsCommand
+              ? usageLimitSources.current
+              : Effect.succeed([] as const),
+            rawSettings: serverSettings.getSettings,
+            environment: serverEnvironment.getDescriptor,
+            auth: serverAuth.getDescriptor(),
+            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
+            availableEditors: resolveAvailableEditorsForConfig(
+              externalLauncher.resolveAvailableEditors(),
+            ),
+            remoteOpenTargetList: resolveAvailableEditorsForConfig(
+              remoteOpenTargets.resolveTargets(),
+            ),
+            directEndpointList: resolveAvailableEditorsForConfig(directEndpoints.resolve()),
+          },
+          { concurrency: "unbounded" },
         );
-        const environment = yield* serverEnvironment.getDescriptor;
-        const auth = yield* serverAuth.getDescriptor();
-        const scratchWorkspaceRoot = yield* managedFolders.scratchRoot;
-        const lastEventLoopStall = yield* eventLoopMonitor.latestNoticeableStall;
+        const providers = options.usageLimitsCommand
+          ? withUsageLimitsCommands(currentProviders, usageSources)
+          : currentProviders;
+        const settings = ServerSettings.redactServerSettingsForClient(rawSettings);
         const editorConfig = yield* resolveEditorConfig(
-          yield* resolveAvailableEditorsForConfig(externalLauncher.resolveAvailableEditors()),
+          availableEditors,
           resolveFileManagerRevealKindForConfig(externalLauncher.resolveFileManagerRevealKind()),
         );
 
@@ -2025,10 +2051,8 @@ export const layerWsRpc = (
           issues: keybindingsConfig.issues,
           providers,
           ...editorConfig,
-          remoteOpenTargets: yield* resolveAvailableEditorsForConfig(
-            remoteOpenTargets.resolveTargets(),
-          ),
-          directEndpoints: yield* resolveAvailableEditorsForConfig(directEndpoints.resolve()),
+          remoteOpenTargets: remoteOpenTargetList,
+          directEndpoints: directEndpointList,
           observability: {
             logsDirectoryPath: config.logsDir,
             localTracingEnabled: true,
