@@ -345,31 +345,28 @@ it.effect("publishes native tasks through the existing shared project board", ()
   });
 });
 
-it.effect("keeps imported cards editable while new tasks use native storage", () =>
+it.effect("writes a new task into the AIOS tasks folder next to imported cards", () =>
   withAios({ "plan.md": cardFile("task-plan-the-day", "Plan the day") }, (root, project) => {
     const stateDir = NodePath.join(root, "native-state");
     return Effect.gen(function* () {
       const board = yield* TaskBoardService.TaskBoardService;
-      const native = yield* board.cardCreate({ title: "Plan the day", actor: "Jake" }, [project]);
-      expect(native.id).not.toBe("task-plan-the-day");
+      const created = yield* board.cardCreate({ title: "Call the dentist", actor: "Jake" }, [
+        project,
+      ]);
+      expect(created.sourceRoot).toBe(root);
+      expect(NodeFS.readdirSync(NodePath.join(root, "tasks")).toSorted()).toEqual([
+        "call-the-dentist.md",
+        "plan.md",
+      ]);
+      expect(NodeFS.existsSync(NodePath.join(stateDir, "task-board", "tasks"))).toBe(false);
       const imported = yield* board.cardUpdate(
         { taskId: "task-plan-the-day", actor: "Jake", due: "2026-10-13" },
         [project],
       );
       expect(imported.due).toBe("2026-10-13");
       const workspace = yield* board.workspace([project]);
+      expect(workspace.tasks.map((item) => item.id)).toContain(created.id);
       expect(workspace.tasks).toHaveLength(2);
-      expect(workspace.tasks.find((item) => item.id === native.id)?.sourceRoot).toBe(
-        NodePath.join(stateDir, "task-board"),
-      );
-      expect(NodeFS.readdirSync(NodePath.join(root, "tasks"))).toEqual(["plan.md"]);
-      NodeFS.writeFileSync(
-        NodePath.join(root, "tasks", "copy.md"),
-        cardFile(native.id, "Imported copy"),
-      );
-      const deduped = yield* board.workspace([project]);
-      expect(deduped.tasks).toHaveLength(2);
-      expect(deduped.tasks.find((item) => item.id === native.id)?.title).toBe("Plan the day");
     }).pipe(
       Effect.provide(
         boardLayer(noGithub).pipe(
@@ -965,13 +962,6 @@ it.effect(
           const set = (cap: number, warn: number, projectSlug = "leonidas-code") =>
             board.capSet([project], { projectSlug, cap, warn }).pipe(Effect.flip);
 
-          // The full project refuses a third card until the limit goes up.
-          const full = yield* board
-            .cardCreate({ title: "Charlie", actor: "Jake", projectSlug: "leonidas-code" }, [
-              project,
-            ])
-            .pipe(Effect.flip);
-          expect(full).toMatchObject({ reason: "project_full" });
           yield* board.capSet([project], { projectSlug: "leonidas-code", cap: 3, warn: 2 });
           expect(NodeFS.readFileSync(file, "utf8")).toBe(
             "---\ntype: project\nname: Code\ncap: 3\nwarn: 2\n---\nNotes stay.\n",
@@ -997,23 +987,22 @@ it.effect(
     ).pipe(Effect.provide(boardLayer(noGithub))),
 );
 
-it.effect("refuses a create past the project cap and names cards to swap", () =>
+it.effect("lets a default workspace create pass the project cap", () =>
   withAios(
     { "a.md": cardFile("task-a", "Alpha"), "b.md": cardFile("task-b", "Bravo") },
     (root, project) =>
       Effect.gen(function* () {
         NodeFS.writeFileSync(
           NodePath.join(root, "projects", "leonidas-code", "project.md"),
-          "---\ntype: project\ncap: 2\n---\n",
+          ["---", "type: project", "cap: 2", "---", ""].join("\n"),
         );
         const board = yield* TaskBoardService.TaskBoardService;
-        const error = yield* board
-          .cardCreate({ title: "Charlie", actor: "Jake", projectSlug: "leonidas-code" }, [project])
-          .pipe(Effect.flip);
-        expect(error).toMatchObject({ reason: "project_full" });
-        expect(error.message).toContain("cap 2");
-        expect(error.message).toContain("Alpha");
-        expect(NodeFS.existsSync(NodePath.join(root, "tasks", "charlie.md"))).toBe(false);
+        const created = yield* board.cardCreate(
+          { title: "Charlie", actor: "Jake", projectSlug: "leonidas-code" },
+          [project],
+        );
+        expect(created.sourceRoot).toBe(root);
+        expect(NodeFS.existsSync(NodePath.join(root, "tasks", "charlie.md"))).toBe(true);
       }),
   ).pipe(Effect.provide(boardLayer(noGithub))),
 );
@@ -1084,12 +1073,15 @@ it.effect("reports each project's cap and warn line in the workspace snapshot", 
 it.effect("counts only cards in the AIOS folder toward a project's cap", () =>
   withAios({ "a.md": cardFile("task-a", "Alpha") }, (root, project) => {
     const stateDir = NodePath.join(root, "native-state");
+    // A card made before cards moved to the AIOS still lives in the native board.
+    const nativeTasks = NodePath.join(stateDir, "task-board", "tasks");
+    NodeFS.mkdirSync(nativeTasks, { recursive: true });
+    NodeFS.writeFileSync(
+      NodePath.join(nativeTasks, "native-card.md"),
+      cardFile("task-native-card", "Native card"),
+    );
     return Effect.gen(function* () {
       const board = yield* TaskBoardService.TaskBoardService;
-      yield* board.cardCreate(
-        { title: "Native card", actor: "Jake", projectSlug: "leonidas-code" },
-        [project],
-      );
       const entry = (yield* board.workspace([project])).projects.find(
         (item) => item.slug === "leonidas-code",
       );
