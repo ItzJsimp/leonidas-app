@@ -1,6 +1,6 @@
 # Prompt Improver Skill
 
-Moved whole from the retired `prompt-improver` skill on 2026-11-20. It was the `/prompt-improver` skill. The prompt hook (`scripts/prompt-improver/engine.py`) nudges the agent to this branch.
+Moved whole from the retired `prompt-improver` skill on 2026-11-20. It was the `/prompt-improver` skill. A prompt hook, when the repository has one, can nudge the agent to this branch.
 
 ## Purpose
 
@@ -106,6 +106,6 @@ Once the operator responds:
 
 For comprehensive reference:
 
-- **Research strategies**: [`references/research-strategies.md`](clarify-research-strategies.md)
-- **Question patterns**: [`references/question-patterns.md`](clarify-question-patterns.md)
-- **Comprehensive examples**: [`references/examples.md`](clarify-examples.md)
+- **Research strategies**: [`clarify-research-strategies.md`](clarify-research-strategies.md)
+- **Question patterns**: [`clarify-question-patterns.md`](clarify-question-patterns.md)
+- **Comprehensive examples**: [`clarify-examples.md`](clarify-examples.md)

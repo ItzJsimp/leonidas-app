@@ -1,6 +1,6 @@
 ---
 name: "prompt-composer"
-description: "Write, audit and grade prompts and agent instructions, or clarify a vague request with research. Use when writing or improving a prompt, brief or instruction, or a request is underspecified."
+description: "Write, audit and grade prompts, briefs and agent instructions that one agent hands to another: pick the skills the receiving agent can load, score the prompt out of 100 and revise it until it passes. Also clarifies a vague request with research. Use when writing or improving a prompt, handoff or instruction, or when a request is underspecified."
 category: "agents"
 scope: "structural"
 distribution: "portable"
@@ -18,117 +18,100 @@ license: MIT
 
 # Prompt Composer
 
-Compose, audit and grade prompts so the receiving agent takes the same path every run. Output: a scored diagnosis and one paste-ready prompt.
+Write a prompt that another agent can run alone and get right. Output: a diagnosis (profile, skills, score) and one paste-ready prompt that scores 100 out of 100, or a list of each point lost and why.
 
 ## Branches
 
 - **Compose:** a request with no draft. Start at Phase 0.
-- **Audit:** a draft exists. Keep its intent. Run Phase 0 only when the target model is unknown, then start at Phase 2.
-- **Compress:** a long conversational request. Run Phase 0 and Phase 2, then Phase 3.
+- **Audit:** a draft exists. Keep its intent. Run Phase 0 only when the target model is unknown, then run Phases 1 to 4. A wrong skill line fails the audit.
+- **Compress:** a long conversational request. Run Phases 0 to 4.
 - **Clarify:** a vague request that needs research and a choice before work starts. Follow the Clarify section below. Formerly `prompt-improver`.
 
-Neighbors: agent-read files (skills, AGENTS.md, CLAUDE.md) go to [`writing-for-agents`](../writing-for-agents/SKILL.md). The document theory behind Phase 2 is in [`writing-for-agents`](../writing-for-agents/SKILL.md). Image prompts go to `image-prompt-craft`. Ten prompts at once go to [`autonomous-prompts`](../autonomous-prompts/SKILL.md), which calls this skill per prompt.
+Neighbors: agent-read files (skills, AGENTS.md, CLAUDE.md) go to [`writing-for-agents`](../writing-for-agents/SKILL.md), which also holds the theory behind Phase 2. Image prompts go to `image-prompt-craft`. Ten prompts at once go to [`autonomous-prompts`](../autonomous-prompts/SKILL.md), which calls this skill for each prompt.
 
 ## Pipeline
 
 ### Phase 0: Target model
 
-Read the provider and model from the harness's live capabilities, not the app name. Live model names: `tools/model-router.md`. Pick one profile:
+Read the provider and model from the harness's live capabilities, not the app name. Pick one profile from [`references/profiles.md`](references/profiles.md):
 
-- **A, Minimal:** Claude. High steerability and native extended thinking.
-- **B, Tool-centric:** Gemini, Antigravity.
+- **A, Minimal:** Claude.
+- **B, Tool-centric:** Gemini.
 - **C, Procedural:** Hermes, GLM, kanban workers, cron fleets.
 - **D, Universal:** the target stays unknown after reading the context.
+- **E, Outcome and stop rules:** OpenAI and Codex models.
 
 Ask the user only when two profiles stay plausible.
 
 Done when: one profile letter and a one-line reason are written down.
 
-### Phase 1: Intent and skills
+### Phase 1: Purpose and skills
 
-1. Label the intent: Build, Bug fix, Refactor, Audit or System instruction.
-2. Match the intent to `skills-index.md`. Open each chosen `SKILL.md` to confirm it exists.
-3. Place each skill by mode. A manual copy-paste prompt gets its slash command on line 1 (`/grill-me`, `/implement`). An autonomous prompt gets this line in the body: `- **Required Skill:** Load and follow .agents/skills/<name>/SKILL.md before executing.`
+Skills: read [`references/skill-selection.md`](references/skill-selection.md) and follow its 9 steps.
 
-Done when: every chosen skill resolves on disk, or the prompt names none.
+1. Write the purpose, the stack tags, the target root (the folder where the receiving agent starts) and the run mode.
+2. Run `python scripts/rank-skills.py --root <target root> --task "<one sentence>" --mode <mode>`. It lists the skills in the target project and the skills its root rules name.
+3. Drop a skill that the root file already loads for every task of this purpose. Score the rest on Fit. Keep 5 or fewer, each with a reason of 10 words or fewer.
+4. Place each skill by run mode: a slash command on line 1 (manual), a `Required Skill` line (autonomous), or paths in the brief (subagent).
+5. When nothing fits, write `Skills: none fit (<n> scanned, best score <x>)` and name no skill.
+
+Done when: every named skill resolves under the target root (`lint-prompt.py --root` passes), or the no-fit line is written.
 
 ### Phase 2: Precision audit
 
-Test each sentence of the draft against five levers. Rewrite or delete it at the first fail.
+Test each sentence of the draft against seven levers. Rewrite or delete it at the first fail.
 
 - **No-op:** the model already obeys it by default ("write clean code", "think carefully"). Delete the whole sentence.
 - **Positive:** state the target behavior, not the banned one. A prohibition stays only as a hard guardrail, paired with its positive target.
 - **Checkable:** each done criterion is binary and observable ("`npm test` exits 0"). Replace "ensure code works".
 - **Pointer:** branch-specific material sits behind a pointer, and the pointer's first word is its trigger.
-- **Cache:** the agent can look up file trees and package lists with a tool. Cut them. Keep only the unwritten convention, the reason and the gotcha.
+- **Cache:** the agent can look up file trees and package lists with a tool. Cut them. Keep the unwritten convention, the reason and the gotcha.
+- **Reason:** each rule that is not obvious carries its reason in a few words.
+- **Consistent:** no two rules conflict, and a MUST or NEVER word appears at most twice.
 
-Done when: every sentence has survived all five levers or been rewritten.
+Done when: every sentence has survived all seven levers or been rewritten.
 
 ### Phase 3: Structure
 
-Open the chosen profile in [`references/profiles.md`](references/profiles.md) and write the prompt in that shape. Every profile has a goal, context pointers, rules and a verification step with a command or an observable end state.
+Structure: open the chosen profile in [`references/profiles.md`](references/profiles.md) and write the prompt in that shape. Every profile has a goal, context pointers, rules, a blocked branch, a verification step with a command or an observable end state, and a report line.
 
-Done when: `python .agents/skills/prompt-composer/scripts/lint-prompt.py -` exits 0 with the prompt on stdin.
+Done when: `python scripts/lint-prompt.py <file> --root <target root> --mode <mode>` exits 0.
 
-### Phase 4: Grade in the chat until 100
+### Phase 4: Score and revise
 
-Grade the prompt yourself, in this chat, with the checklist in "Grading checklist". Grade each prompt in turn when there are several. Do not delegate: see "No delegation".
+Scoring: read [`references/rubric.md`](references/rubric.md) for the 28 checks, the examples and the print format. Failures: read [`references/failure-catalog.md`](references/failure-catalog.md) for the smallest fix per check.
 
-1. Run every check. Write PASS or FAIL for each. For each FAIL, quote the failing line and write the fix.
-2. Give a check its points only on PASS. A check is all or nothing. Never deduct for taste or style. Never deduct for a flaw you cannot quote.
-3. Rewrite each failing line. Run `scripts/lint-prompt.py`. Grade every check again, because a rewrite can break a check that passed.
-4. Repeat until the score is 100 and the linter exits 0. Never deliver a prompt that scores below 100. Never print a score that the checklist did not produce.
-5. Escalate in two cases: the same check fails 3 rounds in a row, or the fix needs a fact only the user has (a path, a command, a limit). Ask one question with the structured question tool, apply the answer, and continue the loop.
+The score is 100 points over 8 criteria. Every check is binary and needs a quoted line as evidence.
 
-Done when: the last round shows PASS on every check, the total is 100, and the linter exits 0.
+| Criterion                  | Pts | Checks      |
+| -------------------------- | --- | ----------- |
+| C1 Goal and scope          | 10  | G1 G2 G3    |
+| C2 Done criteria           | 20  | D1 D2 D3 D4 |
+| C3 Skill selection         | 15  | S1 S2 S3 S4 |
+| C4 Context                 | 15  | X1 X2 X3 X4 |
+| C5 Model fit               | 10  | M1 M2 M3    |
+| C6 Precision               | 10  | P1 P2 P3 P4 |
+| C7 Guardrails and autonomy | 15  | R1 R2 R3 R4 |
+| C8 Size and language       | 5   | L1 L2       |
+
+Total: 10 + 20 + 15 + 15 + 10 + 10 + 15 + 5 = 100.
+
+Grade the prompt yourself, in this chat. Grade each prompt in turn when there are several. Do not delegate (see "No delegation").
+
+1. **Dry run.** Read the prompt as the receiving agent with only the files it names. List the first 5 actions and each point where it must guess.
+2. **Score.** Run `python scripts/lint-prompt.py <file> --root <target root> --mode <mode> --score`. A FAIL row is final. Score the JUDGE rows and confirm the HINT rows. Write all 28 rows. A PASS quotes a line. A check earns its points only on PASS. A FAIL quotes the failing line or the missing part. Never deduct for taste or for a flaw you cannot quote.
+3. **Revise.** The bar is 100. When the score is lower, fix every failed check, highest points first (tie: lowest criterion number). Make the smallest edit for each. Prefer a rewrite or a deletion to an addition. Then rescore all 28 checks, because an edit can break another check.
+4. **Stop** at 100, or after 3 revise rounds. Stop early when one check fails twice for the same cause, or when the fix needs a fact only the user has (a path, a command, a limit). Mark the check blocked.
+5. **Blocked.** In a chat with the user, ask one question with the structured question tool, apply the answer, and continue the loop. When nobody can answer (an autonomous run, or a batch), deliver the best-scoring version with its real score and a table of check id, points lost, why it cannot pass and what fixes it. Never round up. Never change a weight. Never print a score that the 28 rows did not produce.
+6. **Batch bar.** For 4 or more prompts (autonomous-prompts), the bar is 90 with 1 revise round. A prompt under 90 ships with its lost points. A prompt under 85 gets one more round first.
+
+Done when: the score is 100, or the lost points table is printed and the total matches the 28 rows.
 
 ### Phase 5: Deliver and persist
 
-Print the score block, then one prompt in a fenced block. Make a second variant only when the user asks or two distinct run modes exist. Then apply the reuse test in [`references/persistence.md`](references/persistence.md). Write to `prompts/` only after the user says yes.
+Print the diagnosis (profile line, skills table, criterion summary with `Score: XX / 100`), then one prompt in a fenced block. Print all 28 rows when the score is under 100 or when the user asks. Make a second variant only when the user asks or two distinct run modes exist. Persistence: apply the reuse test in [`references/persistence.md`](references/persistence.md). Write a prompt file only after the user says yes.
 
-Done when: the score block and one fenced prompt are printed, and the reuse question is asked when the prompt qualifies.
-
-## Grading checklist (100 points)
-
-Each check is all or nothing. The points of the checks in a group add up to the group total.
-
-**Clarity & Definition of Done (25)**
-
-- **C1 (10):** The goal is one sentence with an action verb and an exact scope (a path, a surface or a count).
-- **C2 (10):** Every verification line names a command and its expected result, a file that exists, or a table with named columns.
-- **C3 (5):** Every deliverable names its format and where it goes (a chat table or a file path).
-
-**Model Scaffolding Calibration (20)**
-
-- **S1 (10):** The sections match the chosen profile in [`references/profiles.md`](references/profiles.md), in order. A slash command is line 1 in manual mode only.
-- **S2 (10):** The prompt states a goal and a gate and has no numbered step script. Profile C only: each numbered gate ends on a checkable condition.
-
-**Context Hygiene & Pointers (20)**
-
-- **H1 (10):** Every file, doc and skill is a pointer with a path. The prompt pastes no file tree, no package list and no text copied from a pointed file.
-- **H2 (10):** Each pointer path was checked with `ls` or `rg` in this session, and each cited fact was read in this session.
-
-**Positive Framing & No-Op Pruning (20)**
-
-- **P1 (10):** `scripts/lint-prompt.py` finds no no-op phrase and no vague done criterion.
-- **P2 (10):** Every rule states a target behavior. Every prohibition sits in the same bullet as the positive target it protects.
-
-**Scope & Guardrail Boundaries (15)**
-
-- **G1 (8):** The prompt names the paths the agent may write and the paths it must leave untouched, or says it writes nothing.
-- **G2 (7):** The prompt bounds each risky action that applies (commit, push, install, server start, secrets, spend), or states that none applies.
-
-## Score block
-
-Print the result of the last grading round:
-
-- **Score:** `100 / 100`
-- _Clarity & Definition of Done (25/25):_ C1, C2, C3 PASS.
-- _Model Scaffolding Calibration (20/20):_ S1, S2 PASS.
-- _Context Hygiene & Pointers (20/20):_ H1, H2 PASS.
-- _Positive Framing & No-Op Pruning (20/20):_ P1, P2 PASS.
-- _Scope & Guardrail Boundaries (15/15):_ G1, G2 PASS.
-- **Key Enhancements:** 2 to 3 bullets naming what the grading rounds pruned or sharpened.
+Done when: the diagnosis and one fenced prompt are printed, and the reuse question is asked when the prompt qualifies.
 
 ## Clarify a vague request
 
@@ -140,15 +123,20 @@ Use this for a request with a missing target, an unclear scope or unclear criter
 
 More: [question patterns](references/clarify-question-patterns.md), [research strategies](references/clarify-research-strategies.md), [examples](references/clarify-examples.md).
 
+## Examples
+
+Worked examples: read [`references/examples.md`](references/examples.md) for a skill selection, a prompt that scores 100, a prompt that stops under 100 and a no-fit case.
+
 ## No delegation
 
 Do every step of this skill in the chat: compose, audit, grade and rewrite. Never start a subagent, delegate a task, or call another model to write, grade or rewrite a prompt. The rule holds for any number of prompts. A skill that calls this one, such as `autonomous-prompts`, follows the same rule.
 
 ## Done when
 
-1. `scripts/lint-prompt.py` exits 0 on the delivered prompt, and `--selftest` prints `selftest ok`.
-2. The final grading round shows PASS on every check and a total of 100.
-3. The score block lists all five lines, and they sum to 100.
-4. No subagent and no delegated task was used.
-5. Nothing is written to `prompts/` before the user says yes.
-6. A Clarify run asked no question that its research could answer, and ended with the chosen option carried out.
+1. `python scripts/lint-prompt.py --selftest` and `python scripts/rank-skills.py --selftest` print `selftest ok`.
+2. The delivered prompt exits 0 from the linter with `--root` and `--mode`.
+3. The criterion points sum to 100, and the printed total matches the 28 rows.
+4. Every named skill resolves under the target root, or the no-fit line is printed.
+5. No subagent and no delegated task was used.
+6. Nothing is written to a prompt file before the user says yes.
+7. A Clarify run asked no question that its research could answer, and ended with the chosen option carried out.
