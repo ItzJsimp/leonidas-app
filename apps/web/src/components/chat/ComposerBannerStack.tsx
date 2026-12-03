@@ -1,5 +1,5 @@
 import { InfoIcon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -48,18 +48,17 @@ interface ComposerBannerStackProps {
   readonly attachedAbove?: ReactNode;
 }
 
+// The collapse choice lasts until the app closes and applies to every thread.
+let noticesCollapsedForSession = false;
+
+const TUCK = "-mb-[calc(1rem+1px)]";
+
 export function ComposerBannerStack({ className, items, attachedAbove }: ComposerBannerStackProps) {
-  const [stackHovered, setStackHovered] = useState(false);
-  // Warnings must stay readable above activity, even while the pointer is elsewhere.
-  const hasPersistentNotice = items.some(
-    (item) => item.priority === "urgent" || item.variant === "warning" || item.variant === "error",
-  );
-  const stackExpanded = stackHovered || hasPersistentNotice;
-  const noticesRef = useRef<HTMLDivElement>(null);
-  const peekRef = useRef<HTMLButtonElement>(null);
-  const expandedItemsRef = useRef<HTMLDivElement>(null);
-  const pendingFocusRef = useRef<"peek" | "notice" | null>(null);
-  const expandedItemsId = useId();
+  const [collapsed, setCollapsedState] = useState(noticesCollapsedForSession);
+  const setCollapsed = (next: boolean) => {
+    noticesCollapsedForSession = next;
+    setCollapsedState(next);
+  };
   const [requestedExitingItemId, setExitingItemId] = useState<string | null>(null);
   const dismissTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitingItemId =
@@ -75,39 +74,13 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
     };
   }, []);
 
-  useEffect(() => {
-    if (items.length < 2) setStackHovered(false);
-  }, [items.length]);
-
-  useLayoutEffect(() => {
-    if (stackExpanded && pendingFocusRef.current === "notice") {
-      pendingFocusRef.current = null;
-      const firstControl = expandedItemsRef.current?.querySelector<HTMLElement>(
-        'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]',
-      );
-      (firstControl ?? expandedItemsRef.current)?.focus({ preventScroll: true });
-    } else if (!stackExpanded && pendingFocusRef.current === "peek") {
-      pendingFocusRef.current = null;
-      peekRef.current?.focus({ preventScroll: true });
-    }
-  }, [stackExpanded]);
-
-  // Activity stays attached. Urgency and severity only order the notices behind it.
+  // One joined card: notices on top (most severe first), activity rows below.
   const orderedItems = items.toSorted((a, b) => bannerPriority(a) - bannerPriority(b));
-  const frontItem = orderedItems[0];
-  if (!frontItem) {
-    return (
-      <>
-        {null}
-        {attachedAbove}
-        {null}
-      </>
-    );
-  }
-  const stackedItems = orderedItems.slice(1);
-  const hasStack = stackedItems.length > 0;
-  const showCollapsedStackCap = hasStack && !hasPersistentNotice && exitingItemId !== frontItem.id;
-  const firstStackedItem = stackedItems[0];
+  const activityItems = orderedItems.filter((item) => item.priority === "activity");
+  const noticeItems = orderedItems.filter((item) => item.priority !== "activity");
+  const worstNotice = noticeItems[0];
+  const canCollapse = noticeItems.length >= 2;
+  const noticesHidden = canCollapse && collapsed;
 
   const requestDismiss = (item: ComposerBannerStackEntry) => {
     if (!("onDismiss" in item) || !item.onDismiss || exitingItemId) {
@@ -123,133 +96,80 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
     }, DISMISS_TRANSITION_MS);
   };
 
+  const renderRow = (item: ComposerBannerStackEntry, last: boolean) => (
+    <ComposerBanner.Attachment
+      key={item.id}
+      className={cn(last && "mb-0", className)}
+      data-composer-banner-drawer="true"
+      data-chat-composer-collapsed-controls="true"
+    >
+      <div
+        className={cn(
+          "relative transition-[opacity,translate] duration-220 ease-in",
+          exitingItemId === item.id
+            ? "pointer-events-none translate-y-16 opacity-0"
+            : "opacity-100",
+        )}
+      >
+        <ComposerBannerStackAlert
+          item={item}
+          attached
+          exiting={exitingItemId === item.id}
+          onDismissRequest={() => requestDismiss(item)}
+        />
+      </div>
+    </ComposerBanner.Attachment>
+  );
+
   return (
     <>
-      {hasStack ? (
-        <div
-          ref={noticesRef}
-          data-chat-composer-collapsed-controls="true"
-          className={cn("relative z-20 min-h-3", stackExpanded && "z-50")}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "touch") return;
-            if (document.activeElement === peekRef.current) {
-              pendingFocusRef.current = "notice";
-            }
-            setStackHovered(true);
-          }}
-          onPointerLeave={(event) => {
-            if (!event.currentTarget.contains(document.activeElement)) setStackHovered(false);
-          }}
-          onBlurCapture={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              !event.currentTarget.matches(":hover")
-            ) {
-              setStackHovered(false);
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !stackExpanded || hasPersistentNotice) return;
-            event.preventDefault();
-            event.stopPropagation();
-            pendingFocusRef.current = "peek";
-            setStackHovered(false);
-          }}
+      {noticeItems.length > 0 ? (
+        <ComposerBanner.Attachment
+          data-composer-notice-card="true"
+          className={cn(
+            "max-h-[35dvh] overflow-y-auto overscroll-contain",
+            // Keep the seam under the next row inside the clipped box.
+            !attachedAbove && activityItems.length === 0 && "mb-0",
+          )}
         >
-          {showCollapsedStackCap && firstStackedItem ? (
-            <ComposerBanner.Peek
-              ref={peekRef}
-              variant={firstStackedItem.variant}
-              aria-label="Show other notices"
-              aria-expanded={stackExpanded}
-              aria-controls={expandedItemsId}
-              aria-hidden={stackExpanded || undefined}
-              tabIndex={stackExpanded ? -1 : 0}
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                pendingFocusRef.current = "notice";
-                setStackHovered(true);
-              }}
-              className={cn(stackExpanded && "pointer-events-none invisible opacity-0")}
-            />
-          ) : null}
-          <div
-            id={expandedItemsId}
-            ref={expandedItemsRef}
-            role="group"
-            aria-label="Other notices"
-            tabIndex={-1}
-            data-composer-banner-stack-expanded-items="true"
-            className={cn(
-              "grid transition-[grid-template-rows] duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-              stackExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-            )}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <div
-                className={cn(
-                  "transform-gpu space-y-2 pb-2 transition-[opacity,transform] duration-150 ease-out will-change-[opacity,transform]",
-                  stackExpanded
-                    ? "pointer-events-auto visible translate-y-0 opacity-100"
-                    : "pointer-events-none invisible translate-y-1 opacity-0",
-                )}
+          {canCollapse ? (
+            <ComposerBanner.Attachment className={TUCK}>
+              <ComposerBanner.Root
+                density="comfortable"
+                variant={worstNotice?.variant ?? "default"}
               >
-                {stackedItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className={cn(
-                      "transition-[opacity,translate] duration-220 ease-in",
-                      exitingItemId === item.id
-                        ? "pointer-events-none translate-y-28 opacity-0"
-                        : "opacity-100",
-                    )}
-                  >
-                    <ComposerBannerStackAlert
-                      item={item}
-                      attached={false}
-                      exiting={exitingItemId === item.id}
-                      onDismissRequest={() => requestDismiss(item)}
+                <ComposerBanner.Row
+                  render={
+                    <button
+                      type="button"
+                      aria-expanded={!collapsed}
+                      aria-label={collapsed ? "Show notices" : "Hide notices"}
+                      onClick={() => setCollapsed(!collapsed)}
                     />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+                  }
+                >
+                  <ComposerBanner.Icon>
+                    <InfoIcon />
+                  </ComposerBanner.Icon>
+                  <ComposerBanner.Content>
+                    <span className="min-w-0 truncate font-medium">
+                      {`${noticeItems.length} notices`}
+                    </span>
+                  </ComposerBanner.Content>
+                  <ComposerBanner.Actions>
+                    <ComposerBanner.ToggleIcon expanded={!collapsed} />
+                  </ComposerBanner.Actions>
+                </ComposerBanner.Row>
+              </ComposerBanner.Root>
+            </ComposerBanner.Attachment>
+          ) : null}
+          {noticesHidden
+            ? null
+            : noticeItems.map((item, index) => renderRow(item, index === noticeItems.length - 1))}
+        </ComposerBanner.Attachment>
       ) : null}
       {attachedAbove}
-      <ComposerBanner.Attachment
-        className={className}
-        data-composer-banner-drawer="true"
-        data-chat-composer-collapsed-controls="true"
-      >
-        <div
-          key={frontItem.id}
-          className={cn(
-            "relative z-10 transition-[opacity,translate] duration-220 ease-in",
-            exitingItemId === frontItem.id
-              ? "pointer-events-none translate-y-16 opacity-0"
-              : "opacity-100",
-          )}
-          onPointerDownCapture={() => {
-            setStackHovered(false);
-            const activeElement = document.activeElement;
-            if (
-              activeElement instanceof HTMLElement &&
-              noticesRef.current?.contains(activeElement)
-            ) {
-              activeElement.blur();
-            }
-          }}
-        >
-          <ComposerBannerStackAlert
-            item={frontItem}
-            attached
-            exiting={exitingItemId === frontItem.id}
-            onDismissRequest={() => requestDismiss(frontItem)}
-          />
-        </div>
-      </ComposerBanner.Attachment>
+      {activityItems.map((item, index) => renderRow(item, index === activityItems.length - 1))}
     </>
   );
 }
