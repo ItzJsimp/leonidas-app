@@ -857,4 +857,92 @@ describe("resolveInitialServerAuthGateState", () => {
     ).rejects.toThrow("HTTP 500");
     expect(attempts).toBe(1);
   });
+
+  it("boots optimistically with a stored auth hint and revokes cleanly if background check fails", async () => {
+    const storage = new Map<string, string>();
+    const testWindow = installTestBrowser("http://localhost/");
+    (testWindow as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storage.delete(key);
+      },
+      clear: () => {
+        storage.clear();
+      },
+      key: () => null,
+      length: 0,
+    };
+
+    const {
+      PRIMARY_AUTH_HINT_STORAGE_KEY,
+      PRIMARY_ENVIRONMENT_DESCRIPTOR_CACHE_KEY,
+      resolveInitialServerAuthGateState,
+      subscribePrimaryAuthRevocation,
+    } = await import("./environments/primary");
+
+    storage.set(PRIMARY_AUTH_HINT_STORAGE_KEY, "1");
+    storage.set(
+      PRIMARY_ENVIRONMENT_DESCRIPTOR_CACHE_KEY,
+      JSON.stringify({ key: "http://localhost/", environmentId: "env-1", label: "Host" }),
+    );
+
+    const sessionGate = createSignal();
+    await installAuthApi({
+      session: () => unauthenticatedSession(LOOPBACK_AUTH),
+    });
+
+    const revocations: Array<unknown> = [];
+    const unsubscribe = subscribePrimaryAuthRevocation((state) => {
+      revocations.push(state);
+      sessionGate.resolve();
+    });
+
+    // Resolves immediately without waiting for the HTTP round-trip
+    await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
+      status: "authenticated",
+    });
+
+    await sessionGate.promise;
+    unsubscribe();
+
+    expect(revocations).toEqual([{ status: "requires-auth", auth: LOOPBACK_AUTH }]);
+    expect(storage.has(PRIMARY_AUTH_HINT_STORAGE_KEY)).toBe(false);
+    expect(storage.has(PRIMARY_ENVIRONMENT_DESCRIPTOR_CACHE_KEY)).toBe(false);
+  });
+
+  it("bypasses optimistic boot when a URL pairing token is present", async () => {
+    const storage = new Map<string, string>();
+    const testWindow = installTestBrowser("http://localhost/?token=fresh-pair-token");
+    (testWindow as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storage.delete(key);
+      },
+      clear: () => {
+        storage.clear();
+      },
+      key: () => null,
+      length: 0,
+    };
+
+    const { PRIMARY_AUTH_HINT_STORAGE_KEY, resolveInitialServerAuthGateState } =
+      await import("./environments/primary");
+    storage.set(PRIMARY_AUTH_HINT_STORAGE_KEY, "1");
+
+    const testApi = await installAuthApi({
+      session: sequence(unauthenticatedSession(LOOPBACK_AUTH), authenticatedSession(LOOPBACK_AUTH)),
+      browserSession: () => Effect.succeed(browserSession(["orchestration:read"])),
+    });
+
+    await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
+      status: "authenticated",
+    });
+    expect(testApi.calls.browserSession).toEqual([{ credential: "fresh-pair-token" }]);
+  });
 });

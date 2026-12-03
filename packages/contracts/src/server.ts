@@ -319,6 +319,66 @@ export type ServerProvider = typeof ServerProvider.Type;
 export const ServerProviders = ForwardCompatibleArray(ServerProvider);
 export type ServerProviders = typeof ServerProviders.Type;
 
+const FNV_OFFSET_BASIS_64 = 0xcbf29ce484222325n;
+const FNV_PRIME_64 = 0x100000001b3n;
+const FNV_MASK_64 = 0xffffffffffffffffn;
+
+/**
+ * Deterministic 64-bit FNV-1a fingerprint of the heavy provider metadata
+ * (skills, slash commands, workspace snapshots) deferred from initial config
+ * snapshots. Returns undefined when no provider carries any of those fields.
+ */
+export function hashServerProviderMetadata(providers: ServerProviders): string | undefined {
+  let hasHeavyMetadata = false;
+  for (const provider of providers) {
+    if (
+      (provider.skills?.length ?? 0) > 0 ||
+      (provider.slashCommands?.length ?? 0) > 0 ||
+      (provider.workspaceSnapshots?.length ?? 0) > 0
+    ) {
+      hasHeavyMetadata = true;
+      break;
+    }
+  }
+  if (!hasHeavyMetadata) {
+    return undefined;
+  }
+  const canonicalize = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(canonicalize);
+    }
+    if (value !== null && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(record).sort()) {
+        const entry = record[key];
+        if (entry !== undefined) {
+          sorted[key] = canonicalize(entry);
+        }
+      }
+      return sorted;
+    }
+    return value;
+  };
+  const serialized = JSON.stringify(
+    canonicalize(
+      providers.map((provider) => [
+        provider.instanceId,
+        provider.driver,
+        provider.skills ?? [],
+        provider.slashCommands ?? [],
+        provider.workspaceSnapshots ?? [],
+      ]),
+    ),
+  );
+  let hash = FNV_OFFSET_BASIS_64;
+  for (let i = 0; i < serialized.length; i += 1) {
+    hash ^= BigInt(serialized.charCodeAt(i));
+    hash = (hash * FNV_PRIME_64) & FNV_MASK_64;
+  }
+  return hash.toString(16).padStart(16, "0");
+}
+
 export const isProviderAvailable = (snapshot: ServerProvider): boolean =>
   snapshot.availability !== "unavailable";
 
@@ -747,6 +807,11 @@ export const ServerConfigStreamSnapshotEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("snapshot"),
   config: ServerConfig,
+  /**
+   * True when the client sent a matching `knownProviderMetadataHash` and the
+   * server skipped re-sending unchanged heavy provider metadata.
+   */
+  providersMetadataUnchanged: Schema.optional(Schema.Boolean),
 });
 export type ServerConfigStreamSnapshotEvent = typeof ServerConfigStreamSnapshotEvent.Type;
 
@@ -762,6 +827,7 @@ export const ServerConfigStreamProviderStatusesEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("providerStatuses"),
   payload: ServerConfigProviderStatusesPayload,
+  providersMetadataUnchanged: Schema.optional(Schema.Boolean),
 });
 export type ServerConfigStreamProviderStatusesEvent =
   typeof ServerConfigStreamProviderStatusesEvent.Type;

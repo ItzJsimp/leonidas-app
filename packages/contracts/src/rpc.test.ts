@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS, WsRpcGroup, WsSubscribeServerConfigRpc } from "./rpc.ts";
+import { hashServerProviderMetadata, type ServerProviders } from "./server.ts";
 
 describe("subscribeServerConfig payload compatibility", () => {
   it("is carried by a server that declares it", () => {
@@ -16,6 +17,45 @@ describe("subscribeServerConfig payload compatibility", () => {
   it("stays optional, so a client that never sends it still subscribes", () => {
     const decoded = Schema.decodeSync(WsSubscribeServerConfigRpc.payloadSchema)({});
     expect(decoded).toEqual({});
+  });
+
+  it("accepts optional knownProviderMetadataHash and hashes heavy provider metadata deterministically", () => {
+    const decoded = Schema.decodeSync(WsSubscribeServerConfigRpc.payloadSchema)({
+      knownProviderMetadataHash: "0123456789abcdef",
+    });
+    expect(decoded).toEqual({ knownProviderMetadataHash: "0123456789abcdef" });
+
+    const empty = [
+      { instanceId: "claude", driver: "claudeAgent", skills: [] },
+    ] as unknown as ServerProviders;
+    expect(hashServerProviderMetadata(empty)).toBeUndefined();
+
+    const withSkillsA = [
+      {
+        instanceId: "claude",
+        driver: "claudeAgent",
+        skills: [{ name: "review", path: "/a", enabled: true }],
+      },
+    ] as unknown as ServerProviders;
+    const withSkillsB = [
+      {
+        instanceId: "claude",
+        driver: "claudeAgent",
+        skills: [{ name: "ship", path: "/b", enabled: true }],
+      },
+    ] as unknown as ServerProviders;
+    const hashA = hashServerProviderMetadata(withSkillsA);
+    expect(hashA).toMatch(/^[0-9a-f]{16}$/);
+    expect(hashServerProviderMetadata(withSkillsA)).toBe(hashA);
+    expect(hashServerProviderMetadata(withSkillsB)).not.toBe(hashA);
+    const withSkillsReordered = [
+      {
+        instanceId: "claude",
+        driver: "claudeAgent",
+        skills: [{ enabled: true, path: "/a", name: "review", extra: undefined }],
+      },
+    ] as unknown as ServerProviders;
+    expect(hashServerProviderMetadata(withSkillsReordered)).toBe(hashA);
   });
 });
 

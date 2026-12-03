@@ -62,6 +62,47 @@ export function reuseUnchanged<T>(previous: unknown, next: T): T {
   return (same ? previous : merged) as T;
 }
 
+/**
+ * Restores deferred heavy metadata (skills, slash commands, workspace
+ * snapshots) from cached or prior providers when the server reports that
+ * heavy provider metadata is unchanged on reconnect or warm start.
+ */
+export function mergeCarriedProviderMetadata(
+  previousProviders: ServerConfig["providers"],
+  nextProviders: ServerConfig["providers"],
+): ServerConfig["providers"] {
+  if (previousProviders.length === 0 || nextProviders.length === 0) {
+    return nextProviders;
+  }
+  const previousByInstanceId = new Map(
+    previousProviders.map((provider) => [provider.instanceId, provider] as const),
+  );
+  let changed = false;
+  const merged = nextProviders.map((provider) => {
+    const previous = previousByInstanceId.get(provider.instanceId);
+    if (previous === undefined) {
+      return provider;
+    }
+    const carrySkills = (provider.skills?.length ?? 0) === 0 && (previous.skills?.length ?? 0) > 0;
+    const carrySlashCommands =
+      (provider.slashCommands?.length ?? 0) === 0 && (previous.slashCommands?.length ?? 0) > 0;
+    const carryWorkspaceSnapshots =
+      (provider.workspaceSnapshots?.length ?? 0) === 0 &&
+      (previous.workspaceSnapshots?.length ?? 0) > 0;
+    if (!carrySkills && !carrySlashCommands && !carryWorkspaceSnapshots) {
+      return provider;
+    }
+    changed = true;
+    return {
+      ...provider,
+      ...(carrySkills ? { skills: previous.skills } : {}),
+      ...(carrySlashCommands ? { slashCommands: previous.slashCommands } : {}),
+      ...(carryWorkspaceSnapshots ? { workspaceSnapshots: previous.workspaceSnapshots } : {}),
+    };
+  });
+  return changed ? merged : nextProviders;
+}
+
 export function applyServerConfigProjection(
   current: Option.Option<ServerConfigProjection>,
   event: ServerConfigStreamEvent,
@@ -80,8 +121,13 @@ export function applyServerConfigProjection(
         capabilities.usageLimitSources === true && Option.isSome(current)
           ? current.value.config.usageLimitSources
           : undefined;
+      const providers =
+        event.providersMetadataUnchanged === true && Option.isSome(current)
+          ? mergeCarriedProviderMetadata(current.value.config.providers, event.config.providers)
+          : event.config.providers;
       const config: ServerConfig = {
         ...event.config,
+        providers,
         ...(carriedThemes === undefined ? {} : { environmentThemes: carriedThemes }),
         ...(carriedSources === undefined ? {} : { usageLimitSources: carriedSources }),
       };
@@ -106,7 +152,12 @@ export function applyServerConfigProjection(
       return Option.map(current, (projection) => ({
         config: {
           ...projection.config,
-          providers: reuseUnchanged(projection.config.providers, event.payload.providers),
+          providers: reuseUnchanged(
+            projection.config.providers,
+            event.providersMetadataUnchanged === true
+              ? mergeCarriedProviderMetadata(projection.config.providers, event.payload.providers)
+              : event.payload.providers,
+          ),
         },
         latestEvent: event,
         source: "live",

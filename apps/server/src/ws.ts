@@ -162,6 +162,7 @@ import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type ServerConfig as ClientServerConfig,
+  hashServerProviderMetadata,
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
   type FilesystemBrowseFailure,
@@ -3996,6 +3997,19 @@ export const layerWsRpc = (
               const config = yield* loadServerConfig({ usageLimitsCommand });
               const initialProviders = stripHeavyProviderStartupMetadata(config.providers);
               const hasDeferredProviderMetadata = initialProviders !== config.providers;
+              const fullProviderMetadataHash = hasDeferredProviderMetadata
+                ? hashServerProviderMetadata(config.providers)
+                : undefined;
+              const providersMetadataUnchanged =
+                hasDeferredProviderMetadata &&
+                input.knownProviderMetadataHash !== undefined &&
+                fullProviderMetadataHash !== undefined &&
+                input.knownProviderMetadataHash === fullProviderMetadataHash;
+              const canCarryUnchangedProviderMetadata =
+                input.carryUnchangedProviderMetadata === true;
+              let lastSentProviderMetadataHash = providersMetadataUnchanged
+                ? fullProviderMetadataHash
+                : undefined;
               const initialSnapshotConfig = hasDeferredProviderMetadata
                 ? { ...config, providers: initialProviders }
                 : config;
@@ -4015,7 +4029,7 @@ export const layerWsRpc = (
                 // still pairs up and reaches the client.
                 Stream.concat(
                   Stream.fromEffect(
-                    hasDeferredProviderMetadata
+                    hasDeferredProviderMetadata && !providersMetadataUnchanged
                       ? Effect.sleep(Duration.millis(INITIAL_PROVIDER_METADATA_DELAY_MS)).pipe(
                           Effect.andThen(providerRegistry.getProviders),
                         )
@@ -4035,16 +4049,38 @@ export const layerWsRpc = (
                 // repeats the snapshot the client already holds. Compare against that
                 // snapshot rather than dropping blindly: a refresh that landed between
                 // the snapshot and the subscription still goes out.
-                (updates) => Stream.concat(rpcInitialItems([initialProviders]), updates),
+                (updates) =>
+                  Stream.concat(
+                    rpcInitialItems([
+                      providersMetadataUnchanged ? config.providers : initialProviders,
+                    ]),
+                    updates,
+                  ),
                 Stream.changesWith(
                   (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
                 ),
                 Stream.drop(1),
-                Stream.map((providers) => ({
-                  version: 1 as const,
-                  type: "providerStatuses" as const,
-                  payload: { providers },
-                })),
+                Stream.map((providers) => {
+                  const nextHash = hashServerProviderMetadata(providers);
+                  if (
+                    canCarryUnchangedProviderMetadata &&
+                    nextHash !== undefined &&
+                    nextHash === lastSentProviderMetadataHash
+                  ) {
+                    return {
+                      version: 1 as const,
+                      type: "providerStatuses" as const,
+                      payload: { providers: stripHeavyProviderStartupMetadata(providers) },
+                      providersMetadataUnchanged: true as const,
+                    };
+                  }
+                  lastSentProviderMetadataHash = nextHash;
+                  return {
+                    version: 1 as const,
+                    type: "providerStatuses" as const,
+                    payload: { providers },
+                  };
+                }),
                 Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
               );
               // Gated on the subscriber's capability flag because an
@@ -4093,7 +4129,12 @@ export const layerWsRpc = (
 
               return Stream.concat(
                 rpcInitialItems([
-                  { version: 1 as const, type: "snapshot" as const, config: initialSnapshotConfig },
+                  {
+                    version: 1 as const,
+                    type: "snapshot" as const,
+                    config: initialSnapshotConfig,
+                    ...(providersMetadataUnchanged ? { providersMetadataUnchanged: true } : {}),
+                  },
                 ]),
                 withLateEditorConfig(config, liveUpdates, externalLauncher),
               );

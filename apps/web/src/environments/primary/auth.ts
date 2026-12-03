@@ -19,6 +19,7 @@ import {
   stripPairingTokenFromUrl as stripPairingTokenUrl,
 } from "../../pairingUrl";
 
+import { clearCachedPrimaryEnvironmentDescriptor } from "./descriptorCache";
 import { PrimaryEnvironmentHttpClient } from "./httpClient";
 import { runPrimaryHttp } from "../../lib/runtime";
 
@@ -139,11 +140,117 @@ type ServerAuthGateState =
       errorMessage?: string;
     };
 
+type RequiresAuthGateState = Extract<ServerAuthGateState, { status: "requires-auth" }>;
+type PrimaryAuthRevocationListener = (state: RequiresAuthGateState) => void;
+
+export const PRIMARY_AUTH_HINT_STORAGE_KEY = "leonidas:primary-auth-hint:v1";
+
 let bootstrapPromise: Promise<ServerAuthGateState> | null = null;
 let resolvedAuthenticatedGateState: ServerAuthGateState | null = null;
 let explicitPairingRequested = false;
+let optimisticVerificationPromise: Promise<void> | null = null;
+let pendingAuthRevocation: RequiresAuthGateState | null = null;
+let onlineReverifyCleanup: (() => void) | null = null;
+const primaryAuthRevocationListeners = new Set<PrimaryAuthRevocationListener>();
 const AUTH_SESSION_ESTABLISH_TIMEOUT_MS = 2_000;
 const AUTH_SESSION_ESTABLISH_STEP_MS = 100;
+
+function readPrimaryAuthHint(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  try {
+    return window.localStorage?.getItem(PRIMARY_AUTH_HINT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writePrimaryAuthHint(authenticated: boolean): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (authenticated) {
+      window.localStorage?.setItem(PRIMARY_AUTH_HINT_STORAGE_KEY, "1");
+    } else {
+      window.localStorage?.removeItem(PRIMARY_AUTH_HINT_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be blocked in private browsing modes.
+  }
+}
+
+function clearOnlineReverifyListener(): void {
+  if (onlineReverifyCleanup !== null) {
+    onlineReverifyCleanup();
+    onlineReverifyCleanup = null;
+  }
+}
+
+function notifyPrimaryAuthRevocation(state: RequiresAuthGateState): void {
+  pendingAuthRevocation = state;
+  for (const listener of primaryAuthRevocationListeners) {
+    listener(state);
+  }
+}
+
+export function subscribePrimaryAuthRevocation(
+  listener: PrimaryAuthRevocationListener,
+): () => void {
+  primaryAuthRevocationListeners.add(listener);
+  if (pendingAuthRevocation !== null) {
+    listener(pendingAuthRevocation);
+  }
+  return () => {
+    primaryAuthRevocationListeners.delete(listener);
+  };
+}
+
+function startOptimisticBackgroundAuthVerification(): void {
+  if (optimisticVerificationPromise !== null || resolvedAuthenticatedGateState !== null) {
+    return;
+  }
+  clearOnlineReverifyListener();
+  const verification = bootstrapServerAuth(null)
+    .then((result) => {
+      if (optimisticVerificationPromise !== verification) {
+        return;
+      }
+      if (result.status === "authenticated") {
+        resolvedAuthenticatedGateState = result;
+        pendingAuthRevocation = null;
+        writePrimaryAuthHint(true);
+        return;
+      }
+      resolvedAuthenticatedGateState = null;
+      writePrimaryAuthHint(false);
+      clearCachedPrimaryEnvironmentDescriptor();
+      notifyPrimaryAuthRevocation(result);
+    })
+    .catch(() => {
+      if (optimisticVerificationPromise !== verification) {
+        return;
+      }
+      // Keep the cached shell usable while offline; verify again once online.
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        const onOnline = () => {
+          clearOnlineReverifyListener();
+          startOptimisticBackgroundAuthVerification();
+        };
+        window.addEventListener("online", onOnline, { once: true });
+        onlineReverifyCleanup = () => {
+          window.removeEventListener("online", onOnline);
+        };
+      }
+    })
+    .finally(() => {
+      if (optimisticVerificationPromise === verification) {
+        optimisticVerificationPromise = null;
+      }
+    });
+  optimisticVerificationPromise = verification;
+}
 
 export function peekPairingTokenFromUrl(): string | null {
   return getPairingTokenFromUrl(new URL(window.location.href));
@@ -423,6 +530,10 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   await exchangeBootstrapCredential(trimmedCredential);
   await waitForAuthenticatedSessionAfterBootstrap();
   resolvedAuthenticatedGateState = { status: "authenticated" };
+  pendingAuthRevocation = null;
+  optimisticVerificationPromise = null;
+  clearOnlineReverifyListener();
+  writePrimaryAuthHint(true);
   bootstrapPromise = null;
   explicitPairingRequested = false;
   stripPairingTokenFromUrl();
@@ -509,13 +620,19 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
   // An explicit pairing link replaces this browser's grant, even when the
   // current cookie or a cached gate already authenticates it. Keep that intent
   // after stripping the token, which causes the router to load this gate again.
-  if (window.location.pathname.replace(/\/+$/, "") !== "/pair") {
+  const normalizedPathname = window.location.pathname.replace(/\/+$/, "");
+  if (normalizedPathname !== "/pair") {
     explicitPairingRequested = false;
   } else if (peekPairingTokenFromUrl()) {
     explicitPairingRequested = true;
   }
   if (explicitPairingRequested) {
     clearCachedSessionState();
+    pendingAuthRevocation = null;
+    optimisticVerificationPromise = null;
+    clearOnlineReverifyListener();
+    writePrimaryAuthHint(false);
+    clearCachedPrimaryEnvironmentDescriptor();
     const currentSession = await fetchSessionStateInternal(true);
     return { status: "requires-auth", auth: currentSession.auth };
   }
@@ -524,13 +641,27 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
   const previousPromise = bootstrapPromise;
   if (urlCredential) {
     resolvedAuthenticatedGateState = null;
+    pendingAuthRevocation = null;
+    optimisticVerificationPromise = null;
+    clearOnlineReverifyListener();
   } else {
+    if (pendingAuthRevocation !== null) {
+      const revoked = pendingAuthRevocation;
+      pendingAuthRevocation = null;
+      return revoked;
+    }
+
     if (previousPromise) {
       return previousPromise;
     }
 
     if (resolvedAuthenticatedGateState?.status === "authenticated") {
       return resolvedAuthenticatedGateState;
+    }
+
+    if (normalizedPathname !== "/pair" && readPrimaryAuthHint()) {
+      startOptimisticBackgroundAuthVerification();
+      return { status: "authenticated" };
     }
   }
 
@@ -545,8 +676,15 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
   bootstrapPromise = nextPromise;
   return nextPromise
     .then((result) => {
-      if (bootstrapPromise === nextPromise && result.status === "authenticated") {
-        resolvedAuthenticatedGateState = result;
+      if (bootstrapPromise === nextPromise) {
+        if (result.status === "authenticated") {
+          resolvedAuthenticatedGateState = result;
+          pendingAuthRevocation = null;
+          writePrimaryAuthHint(true);
+        } else {
+          writePrimaryAuthHint(false);
+          clearCachedPrimaryEnvironmentDescriptor();
+        }
       }
       return result;
     })
@@ -562,4 +700,10 @@ export function __resetServerAuthBootstrapForTests() {
   bootstrapPromise = null;
   resolvedAuthenticatedGateState = null;
   explicitPairingRequested = false;
+  optimisticVerificationPromise = null;
+  pendingAuthRevocation = null;
+  clearOnlineReverifyListener();
+  primaryAuthRevocationListeners.clear();
+  writePrimaryAuthHint(false);
+  clearCachedPrimaryEnvironmentDescriptor();
 }
