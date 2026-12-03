@@ -432,7 +432,11 @@ fn cursor_over(hwnd: HWND) -> bool {
     unsafe {
         let (mut at, mut r) = (POINT { x: 0, y: 0 }, std::mem::zeroed());
         GetCursorPos(&mut at);
-        GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom
+        GetWindowRect(hwnd, &mut r) != 0
+            && at.x >= r.left
+            && at.x < r.right
+            && at.y >= r.top
+            && at.y < r.bottom
     }
 }
 
@@ -465,7 +469,9 @@ fn frame(
     }
     // The dictation pill follows the mouse to another monitor. The meeting pill stays put.
     let moved = view != View::Meeting
-        && f.place.as_ref().is_some_and(|p| p.monitor != cursor_monitor());
+        && f.place
+            .as_ref()
+            .is_some_and(|p| p.monitor != cursor_monitor());
     if f.place.is_none() || moved {
         f.place = Some(placement());
         f.last_key = None;
@@ -522,7 +528,11 @@ fn frame(
     }
     let pos = POINT {
         x: place.center_x - w / 2,
-        y: if meeting_view { place.top } else { place.bottom - h },
+        y: if meeting_view {
+            place.top
+        } else {
+            place.bottom - h
+        },
     };
     let size = SIZE { cx: w, cy: h };
     let origin = POINT { x: 0, y: 0 };
@@ -664,13 +674,46 @@ mod tests {
                 ("5-meeting-recording", pill::PillMode::Recording),
                 ("6-meeting-paused", pill::PillMode::Paused),
                 ("7-meeting-writing", pill::PillMode::Finishing { left: 3 }),
-                ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
+                (
+                    "8-buffer-armed",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: false,
+                    },
+                ),
                 ("10-buffer-ask", pill::PillMode::Ask { app: "Zoom" }),
-                ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
-                ("11-buffer-mic-only", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: true }),
-                ("12-buffer-saving", pill::PillMode::Saving { window_min: 30 }),
-                ("13-buffer-call-ended", pill::PillMode::CallEnded { left_s: 102 }),
-                ("14-error", pill::PillMode::Error { error: pill::PillError::MicMissing, retry: true }),
+                (
+                    "9-buffer-hover",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: false,
+                    },
+                ),
+                (
+                    "11-buffer-mic-only",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: true,
+                    },
+                ),
+                (
+                    "12-buffer-saving",
+                    pill::PillMode::Saving { window_min: 30 },
+                ),
+                (
+                    "13-buffer-call-ended",
+                    pill::PillMode::CallEnded { left_s: 102 },
+                ),
+                (
+                    "14-error",
+                    pill::PillMode::Error {
+                        error: pill::PillError::MicMissing,
+                        retry: true,
+                    },
+                ),
                 ("15-started-toast", pill::PillMode::Recording),
             ] {
                 let state = PillState {
@@ -678,9 +721,10 @@ mod tests {
                     elapsed_ms: 754_000,
                     levels: [0.6, 0.3],
                     hover: name.contains("hover"),
-                    toast: name
-                        .contains("toast")
-                        .then_some(pill::Toast::Started { age_min: 30, left_pct: 70 }),
+                    toast: name.contains("toast").then_some(pill::Toast::Started {
+                        age_min: 30,
+                        left_pct: 70,
+                    }),
                 };
                 let (pixmap, _) = render_pill(&state, &meters, 0.15, scale, &GdiText).unwrap();
                 save(name, scale, &pixmap);

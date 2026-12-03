@@ -13,7 +13,11 @@ impl Meetings {
     pub(super) fn arm(&self, start: StartBody) -> Reply {
         let mut active = self.active.lock().unwrap();
         if active.as_ref().is_some_and(|s| s.phase() != Phase::Done) {
-            return fail(409, "already_recording", "A meeting or the buffer is already running.");
+            return fail(
+                409,
+                "already_recording",
+                "A meeting or the buffer is already running.",
+            );
         }
         if let Some(old) = active.take() {
             old.join();
@@ -69,7 +73,12 @@ impl Meetings {
                 return fail(409, "not_armed", "The buffer is not armed.");
             };
             session.request_save();
-            (session.live.clone(), session.dir.clone(), session.id.clone(), session.clock())
+            (
+                session.live.clone(),
+                session.dir.clone(),
+                session.id.clone(),
+                session.clock(),
+            )
         };
         let until = Instant::now() + SAVE_WAIT;
         while live.lock().unwrap().phase == Phase::Armed && Instant::now() < until {
@@ -136,13 +145,23 @@ mod tests {
     #[test]
     fn arm_save_stop_makes_a_back_dated_meeting() {
         let m = test_meetings("buffer-api", fake_opener(50.0, Some(50.0)));
-        assert_eq!(m.handle("POST", "/v1/meetings/buffer/save", Value::Null).0, 409);
-        let (status, armed) = m.handle("POST", "/v1/meetings/buffer/arm", json!({ "windowMin": 500 }));
+        assert_eq!(
+            m.handle("POST", "/v1/meetings/buffer/save", Value::Null).0,
+            409
+        );
+        let (status, armed) = m.handle(
+            "POST",
+            "/v1/meetings/buffer/arm",
+            json!({ "windowMin": 500 }),
+        );
         assert_eq!((status, armed["windowMin"].as_f64()), (200, Some(120.0)));
         // Armed: no meeting in the list, and a second arm is refused.
         let items = m.handle("GET", "/v1/meetings", Value::Null).1["items"].clone();
         assert!(items.as_array().unwrap().is_empty());
-        assert_eq!(m.handle("POST", "/v1/meetings/buffer/arm", json!({})).0, 409);
+        assert_eq!(
+            m.handle("POST", "/v1/meetings/buffer/arm", json!({})).0,
+            409
+        );
         std::thread::sleep(Duration::from_millis(1200));
         let (status, saved) = m.handle("POST", "/v1/meetings/buffer/save", Value::Null);
         assert_eq!(status, 200, "{saved}");
@@ -151,7 +170,9 @@ mod tests {
         assert_eq!(list["items"][0]["id"], id.as_str());
         assert_eq!(m.handle("POST", "/v1/meetings/stop", Value::Null).0, 200);
         wait_done(&m);
-        let meeting = m.handle("GET", &format!("/v1/meetings/{id}"), Value::Null).1;
+        let meeting = m
+            .handle("GET", &format!("/v1/meetings/{id}"), Value::Null)
+            .1;
         let lines = meeting["transcript"].as_array().map_or(0, |t| t.len());
         assert!(lines > 0, "{meeting}");
     }
@@ -161,8 +182,14 @@ mod tests {
         let m = test_meetings("buffer-api-stop", fake_opener(30.0, Some(30.0)));
         let armed = m.handle("POST", "/v1/meetings/buffer/arm", json!({})).1;
         let id = armed["id"].as_str().unwrap().to_owned();
-        assert_eq!(m.handle("POST", "/v1/meetings/buffer/stop", Value::Null).0, 200);
+        assert_eq!(
+            m.handle("POST", "/v1/meetings/buffer/stop", Value::Null).0,
+            200
+        );
         assert!(!m.store().main_root().join(id).exists());
-        assert_eq!(m.handle("POST", "/v1/meetings/buffer/stop", Value::Null).0, 409);
+        assert_eq!(
+            m.handle("POST", "/v1/meetings/buffer/stop", Value::Null).0,
+            409
+        );
     }
 }

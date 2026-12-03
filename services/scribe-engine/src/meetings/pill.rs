@@ -1,12 +1,12 @@
 //! What the floating pill shows for a meeting, and what its buttons do. The pill (`hud::pill`)
 //! draws it; this reads the live session. A child of `meetings`, so it reads `active` directly.
 
+use super::session::Fault;
 use super::session::Phase;
 use super::Meetings;
 use crate::hud::pill::{PillAction, PillError, PillMode, PillState, Toast};
-use super::session::Fault;
-use std::sync::Arc;
 use serde_json::Value;
+use std::sync::Arc;
 
 impl Meetings {
     /// The pill state, or `None` when nothing needs to show.
@@ -25,7 +25,9 @@ impl Meetings {
         // Starting and arm or save errors come first: they happen before or between sessions.
         if watch.saving {
             let minutes = session.map_or(0, |s| window_min(&s.live.lock().unwrap()));
-            return Some(quiet(PillMode::Saving { window_min: minutes }));
+            return Some(quiet(PillMode::Saving {
+                window_min: minutes,
+            }));
         }
         if let Some(error) = watch.error {
             return Some(quiet(PillMode::Error { error, retry: true }));
