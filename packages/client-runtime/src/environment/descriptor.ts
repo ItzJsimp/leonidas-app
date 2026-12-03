@@ -22,6 +22,12 @@ const inFlightDescriptors = new Map<
   Deferred.Deferred<ExecutionEnvironmentDescriptor, boolean>
 >();
 
+// Tests reuse one URL with different answers, so each test starts with an empty cache.
+export function clearEnvironmentDescriptorCache(): void {
+  descriptorCache.clear();
+  inFlightDescriptors.clear();
+}
+
 function rememberDescriptor(key: string, value: ExecutionEnvironmentDescriptor, now: number): void {
   if (descriptorCache.size >= DESCRIPTOR_CACHE_MAX_ENTRIES && !descriptorCache.has(key)) {
     const oldest = descriptorCache.keys().next().value;
