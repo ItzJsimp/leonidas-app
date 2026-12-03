@@ -29,15 +29,11 @@ import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime"
 
 const ThreadTerminalDrawer = lazy(() => import("../ThreadTerminalDrawer"));
 
-export const SCRIPT_TERMINAL_COLS = 120;
-
-export const SCRIPT_TERMINAL_ROWS = 30;
-
-export interface TerminalLaunchContext {
-  threadId: ThreadId;
-  cwd: string;
-  worktreePath: string | null;
-}
+import {
+  SCRIPT_TERMINAL_COLS,
+  SCRIPT_TERMINAL_ROWS,
+  type TerminalLaunchContext,
+} from "./persistentThreadTerminal.types";
 
 type PersistentTerminalLaunchContext = Pick<TerminalLaunchContext, "cwd" | "worktreePath">;
 

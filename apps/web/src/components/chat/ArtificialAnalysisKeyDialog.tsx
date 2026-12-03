@@ -223,7 +223,7 @@ export function ArtificialAnalysisKeyDialogHost() {
   const environmentId = usePrimaryEnvironmentId();
   const open = useBenchmarkUi((state) => state.keyDialogOpen);
   const closeKeyDialog = useBenchmarkUi((state) => state.closeKeyDialog);
-  if (!environmentId) return null;
+  if (!environmentId || !open) return null;
   return (
     <ArtificialAnalysisKeyDialog
       environmentId={environmentId}

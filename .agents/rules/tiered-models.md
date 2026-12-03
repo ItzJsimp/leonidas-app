@@ -33,6 +33,14 @@ The app enforces two gates on every `delegate_task`, not only on named subagents
 - You rank, dedupe and decide. Workers do not make product decisions; they flag them.
 - Review a worker's diff or findings before building on it. Spot-check line numbers when you act on them.
 
+## Context level of a child
+
+- **Raw** (`context: "raw"`, the `auto` default for a plain Claude child): only the message and read-only tools. About 3,500 tokens at start. Use it for lookups, grading, summaries and read-only scans. Put every needed fact in `task`.
+- **Lean** (`subagent: "<name>"`): a named persona from `.agents/subagents/`. No instruction-file chain.
+- **Full** (`context: "full"`, and the `auto` default for worktree, implementation or Codex children): the whole project context, about 35,000 tokens. Use it when the child edits code or must follow the project's rules.
+- A raw child that lacks context replies `NEEDS_CONTEXT:`. Start it again as full.
+- Measured 2026-12-02: a one-file task cost about 34,900 tokens in a native subagent and about 3,600 in a raw child.
+
 ## Do not delegate
 
 - Tightly coupled or sequential work.

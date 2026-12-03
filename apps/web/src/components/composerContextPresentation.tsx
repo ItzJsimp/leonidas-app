@@ -1,11 +1,24 @@
-import ChatMarkdown from "./ChatMarkdown";
 import { isSvgAttachment } from "@t3tools/shared/image";
-import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type { PreviewAnnotationPayload, ThreadContextRecord } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { videoMimeType } from "@t3tools/shared/video";
 import { MessageCircleIcon, MousePointerClickIcon } from "lucide-react";
-import { createContext, type MouseEvent, type ReactElement, type ReactNode, use } from "react";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  use,
+} from "react";
+
+const LazyChatMarkdown = lazy(() => import("./ChatMarkdown"));
+const LazyReadOnlySourcePreview = lazy(() =>
+  import("./files/AttachmentFilePreview").then((module) => ({
+    default: module.ReadOnlySourcePreview,
+  })),
+);
 import type { EnvironmentId } from "@t3tools/contracts";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
@@ -294,10 +307,16 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
           {comment.sectionTitle} · {comment.rangeLabel}
         </div>
       </div>
-      {comment.text.trim() ? <ChatMarkdown text={comment.text.trim()} cwd={undefined} /> : null}
+      {comment.text.trim() ? (
+        <Suspense fallback={null}>
+          <LazyChatMarkdown text={comment.text.trim()} cwd={undefined} />
+        </Suspense>
+      ) : null}
       {comment.diff.trim() ? (
         <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
-          <ReadOnlySourcePreview name="review.diff" text={comment.diff} />
+          <Suspense fallback={null}>
+            <LazyReadOnlySourcePreview name="review.diff" text={comment.diff} />
+          </Suspense>
         </div>
       ) : null}
     </div>

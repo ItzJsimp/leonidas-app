@@ -6,6 +6,7 @@
 // no error. The second start catches data the build saves but cannot read back.
 //   node scripts/smoke.mjs                    run the server from source
 //   node scripts/smoke.mjs --entry <bin>      run a built entry (apps/server/dist/bin.mjs)
+//   node scripts/smoke.mjs --first-run        boot as a new user: no AIOS, no AI sign-ins, empty profile
 //   node scripts/smoke.mjs --runtime <Leonidas.exe> --entry <server.asar>/apps/server/dist/bin.mjs
 //                                             run a packaged server with the app's Electron as Node
 // Exit 0 = pass, 1 = fail. Prints one line per step with its time in ms.
@@ -86,6 +87,21 @@ const env = {
   T3CODE_NO_BROWSER: "1",
   ELECTRON_RUN_AS_NODE: "1",
 };
+if (argv.includes("--first-run")) {
+  // Same isolation as scripts/dev-isolated.ps1 -FirstRun: the server must not find a parent AIOS
+  // or the real sign-ins, so a pass means a new user can start it. See .agents/rules/every-user.md.
+  const userHome = join(home, "user");
+  mkdirSync(userHome);
+  Object.assign(env, {
+    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "false",
+    USERPROFILE: userHome,
+    HOME: userHome,
+    CLAUDE_CONFIG_DIR: join(userHome, ".claude"),
+    CODEX_HOME: join(userHome, ".codex"),
+  });
+  delete env.LEONIDAS_AIOS_ROOT;
+  delete env.AIOS_ROOT;
+}
 
 async function waitReady(origin, since = started) {
   const deadline = since + BOOT_DEADLINE_MS;

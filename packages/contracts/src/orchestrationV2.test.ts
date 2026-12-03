@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 
 import {
   CheckpointId,
@@ -1603,5 +1604,65 @@ describe("latestProviderTurnForAttempt", () => {
     ];
     expect(latestProviderTurnForAttempt(turns, RunAttemptId.make("goal-attempt"))?.id).toBe("last");
     expect(latestProviderTurnForAttempt(turns, null)).toBeUndefined();
+  });
+});
+
+/** Live provider events are validated with `decodeUnknown`, so each value form must decode. */
+describe("live DateTime values in event schemas", () => {
+  function stringOnlyDatePaths(root: SchemaAST.AST): Array<string> {
+    const failures: Array<string> = [];
+    const seen = new Set<SchemaAST.AST>();
+    const isValue = (ast: SchemaAST.AST) =>
+      !SchemaAST.isObjects(ast) &&
+      !SchemaAST.isArrays(ast) &&
+      !SchemaAST.isSuspend(ast) &&
+      !SchemaAST.isUnion(ast);
+    // A value that holds a DateTime must also decode one.
+    const rejectsLiveDate = (ast: SchemaAST.AST) => {
+      const schema = Schema.make<Schema.Codec<unknown>>(ast);
+      return (
+        Schema.is(Schema.toType(schema))(now) &&
+        Schema.decodeUnknownResult(schema)(now)._tag === "Failure"
+      );
+    };
+    const walk = (ast: SchemaAST.AST, path: string) => {
+      if (seen.has(ast)) return;
+      seen.add(ast);
+      if (SchemaAST.isObjects(ast)) {
+        for (const property of ast.propertySignatures) {
+          walk(property.type, `${path}.${String(property.name)}`);
+        }
+        for (const index of ast.indexSignatures) walk(index.type, `${path}[key]`);
+      } else if (SchemaAST.isArrays(ast)) {
+        for (const element of [...ast.elements, ...ast.rest]) walk(element, `${path}[]`);
+      } else if (SchemaAST.isSuspend(ast)) {
+        walk(ast.thunk(), path);
+      } else if (SchemaAST.isUnion(ast) && !ast.types.every(isValue)) {
+        ast.types.forEach((member, index) => walk(member, `${path}|${index}`));
+      } else if (rejectsLiveDate(ast)) {
+        failures.push(path);
+      }
+    };
+    walk(root, "event");
+    return failures;
+  }
+
+  it("detects a string-only date", () => {
+    const schema = Schema.Struct({ at: Schema.optional(Schema.DateTimeUtcFromString) });
+    expect(stringOnlyDatePaths(schema.ast)).not.toEqual([]);
+  });
+
+  it("has no string-only date in a domain event", () => {
+    expect(stringOnlyDatePaths(OrchestrationV2DomainEvent.ast)).toEqual([]);
+  });
+
+  it.each([now, "2026-04-20T00:00:00.000Z"])("decodes a command start time of %s", (startedAt) => {
+    const task = Schema.decodeUnknownSync(
+      OrchestrationV2ProviderThread.fields.pendingBackgroundTasks,
+    )([{ kind: "command", taskId: "task-1", startedAt }]);
+    expect(task?.[0]).toMatchObject({ kind: "command", startedAt: now });
+    expect(
+      Schema.encodeUnknownSync(OrchestrationV2ProviderThread.fields.pendingBackgroundTasks)(task),
+    ).toMatchObject([{ startedAt: "2026-04-20T00:00:00.000Z" }]);
   });
 });

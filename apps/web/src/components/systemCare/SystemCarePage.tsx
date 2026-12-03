@@ -23,6 +23,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { TelemetryExportSettings } from "../settings/TelemetryExportSettings";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { CoreGrid, PartsCard, PcTabs, QuickWinsCard, ScoreRing, type PcTab } from "./PcInsights";
 import { healthScore, quickWins, speedReached, uptimeText } from "./pcInsights.logic";
 import {
@@ -213,13 +214,19 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
       ]
     : [];
 
+  // The summary grows when the readings arrive. Until then it keeps last visit's height.
+  const summary = useRememberedHeight<HTMLElement>("system-care-summary", !inv);
   return (
     <PageFrame embedded={embedded}>
       <div className="scrollbar-gutter-both flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background">
         <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4 p-4 sm:p-6">
           <PcTabs value={tab} onChange={setTab} />
 
-          <section className="flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-5">
+          <section
+            ref={summary.ref}
+            style={summary.minHeight === undefined ? undefined : { minHeight: summary.minHeight }}
+            className="flex flex-wrap items-center gap-5 rounded-2xl border bg-card p-5"
+          >
             <ScoreRing health={score} />
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold">{score.headline}</p>

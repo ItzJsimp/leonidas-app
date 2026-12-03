@@ -118,6 +118,8 @@ export const OrchestrationV2ThreadPersona = Schema.Struct({
   tools: Schema.Array(TrimmedNonEmptyString),
   /** The agent file's `canSpawn`. Only an orchestrator child may start subagents (ADR-0098). */
   canSpawn: Schema.optional(Schema.Boolean),
+  /** A raw child: the prompt stands alone, with no reply-style standard appended. */
+  raw: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2ThreadPersona = typeof OrchestrationV2ThreadPersona.Type;
 
@@ -899,10 +901,11 @@ export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(
       timeoutMs: Schema.optional(Schema.Int),
       /**
        * When the app first saw the command running; the panel shows time against the limit.
-       * FromString, not DateTimeUtc: provider threads are stored as JSON text and a plain
-       * DateTimeUtc cannot decode that text, which stopped the server at startup.
+       * Both forms must decode. Stored provider threads hold JSON text (a plain DateTimeUtc
+       * stopped the server at startup). Live provider events hold a DateTime value (a
+       * string-only schema failed the turn). The string member is first, so it encodes.
        */
-      startedAt: Schema.optional(Schema.DateTimeUtcFromString),
+      startedAt: Schema.optional(Schema.Union([Schema.DateTimeUtcFromString, Schema.DateTimeUtc])),
     }),
     Schema.Struct({ ...PendingBackgroundTaskFields, kind: Schema.Literal("monitor") }),
     Schema.Struct({ ...PendingBackgroundTaskFields, kind: Schema.Literal("background_task") }),
@@ -3254,6 +3257,8 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getWorkflowScript: "orchestration.getWorkflowScript",
   stopWorkflow: "orchestration.stopWorkflow",
   stopBackgroundCommand: "orchestration.stopBackgroundCommand",
+  backgroundCommand: "orchestration.backgroundCommand",
+  readBackgroundCommandOutput: "orchestration.readBackgroundCommandOutput",
   getTurnItem: "orchestration.getTurnItem",
   getThreadContextBreakdown: "orchestration.getThreadContextBreakdown",
   launchThread: "orchestration.launchThread",
@@ -3601,6 +3606,44 @@ export class OrchestrationV2StopBackgroundCommandError extends Schema.TaggedErro
   }
 }
 
+export const OrchestrationV2BackgroundCommandInput = Schema.Struct({ threadId: ThreadId });
+export type OrchestrationV2BackgroundCommandInput =
+  typeof OrchestrationV2BackgroundCommandInput.Type;
+
+export const OrchestrationV2ReadBackgroundCommandOutputInput = Schema.Struct({
+  threadId: ThreadId,
+  taskId: TrimmedNonEmptyString,
+});
+export type OrchestrationV2ReadBackgroundCommandOutputInput =
+  typeof OrchestrationV2ReadBackgroundCommandOutputInput.Type;
+export const OrchestrationV2ReadBackgroundCommandOutputResult = Schema.Struct({
+  /** The last lines the command wrote; empty when it wrote none yet. */
+  text: Schema.String,
+});
+
+export type OrchestrationV2ReadBackgroundCommandOutputResult =
+  typeof OrchestrationV2ReadBackgroundCommandOutputResult.Type;
+
+export class OrchestrationV2BackgroundCommandError extends Schema.TaggedError<OrchestrationV2BackgroundCommandError>()(
+  "OrchestrationV2BackgroundCommandError",
+  {
+    threadId: ThreadId,
+    reason: Schema.Literals(["nothing-running", "unsupported", "failed"]),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "nothing-running":
+        return "No command is running in the foreground.";
+      case "unsupported":
+        return "This AI service cannot send a command to the background.";
+      case "failed":
+        return "Could not send the command to the background.";
+    }
+  }
+}
+
 export const OrchestrationV2RpcError = Schema.Union([
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetThreadProjectionError,
@@ -3608,6 +3651,7 @@ export const OrchestrationV2RpcError = Schema.Union([
   OrchestrationV2ThreadLaunchError,
   OrchestrationV2StopWorkflowError,
   OrchestrationV2StopBackgroundCommandError,
+  OrchestrationV2BackgroundCommandError,
 ]);
 export type OrchestrationV2RpcError = typeof OrchestrationV2RpcError.Type;
 
@@ -3788,6 +3832,14 @@ export const OrchestrationV2RpcSchemas = {
   stopBackgroundCommand: {
     input: OrchestrationV2StopBackgroundCommandInput,
     output: Schema.Void,
+  },
+  backgroundCommand: {
+    input: OrchestrationV2BackgroundCommandInput,
+    output: Schema.Void,
+  },
+  readBackgroundCommandOutput: {
+    input: OrchestrationV2ReadBackgroundCommandOutputInput,
+    output: OrchestrationV2ReadBackgroundCommandOutputResult,
   },
   getWorkflowScript: {
     input: OrchestrationV2GetWorkflowScriptInput,

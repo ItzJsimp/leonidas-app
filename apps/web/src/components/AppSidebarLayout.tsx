@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { isElectron } from "../env";
 import { useIsShortTouchScreen } from "../hooks/useMediaQuery";
+import { useSoftwareKeyboardOpen } from "../hooks/useSoftwareKeyboardOpen";
 import { getLocalStorageItem } from "../hooks/useLocalStorage";
 import { resolveShortcutCommand } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -210,11 +211,15 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   });
   // Under 728 px the rail becomes a drawer behind a menu button.
   const isShortTouchScreen = useIsShortTouchScreen();
+  // The keyboard takes the tab bar's place, so the composer gets the room.
+  const keyboardOpen = useSoftwareKeyboardOpen();
   const railVisible = viewportWidth >= DRAWER_BELOW_WIDTH && !isShortTouchScreen;
   // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
   const tabBarVisible =
     viewportWidth < DRAWER_BELOW_WIDTH && !isShortTouchScreen && pathname !== "/welcome";
   const sidebarProviderStyle = {
+    // The whole screen, or what the iPhone keyboard leaves visible.
+    height: "var(--app-height, 100dvh)",
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...(isMacosDesktop && !isWindowFullscreen
@@ -251,7 +256,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0! flex-col"
+        className="min-h-0! flex-col"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         defaultOpen
         style={sidebarProviderStyle}
@@ -265,7 +270,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         </div>
         {/* The tab bar replaces the status bar on a phone: the menu drawer shows the version. */}
         {pathname === "/welcome" || tabBarVisible ? null : <BottomStatusRail />}
-        {tabBarVisible ? <PhoneTabBar /> : null}
+        {tabBarVisible && !keyboardOpen ? <PhoneTabBar /> : null}
         <ShellCornerFallback />
         <NavigationHistoryShortcuts />
         <MainAppLocationTracker />

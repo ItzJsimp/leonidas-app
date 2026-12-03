@@ -5,7 +5,11 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import { claudeTurnEnvironment } from "./claudeFreeModelRetries.ts";
-import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
+import {
+  claudeTaskOutputRoot,
+  readClaudeTaskOutputTail,
+  tailClaudeTaskOutput,
+} from "./ClaudeTaskOutputTail.ts";
 import {
   dynamicToolTitle,
   formatReadToolLabel,
@@ -555,7 +559,7 @@ export interface ClaudeAgentSdkQuerySession {
   ) => Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
   readonly stopTask: (taskId: string) => Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
   readonly backgroundTasks: (
-    toolUseId: string,
+    toolUseId?: string,
   ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
   readonly interrupt: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
   /** Optional so replay fakes need not model it; the real query always provides it. */
@@ -761,7 +765,7 @@ export type ClaudeAgentSdkProtocolLogEvent =
       readonly stage: "decoded";
       readonly payload: {
         readonly type: "query.background_tasks";
-        readonly toolUseId: string;
+        readonly toolUseId?: string;
       };
     }
   | {
@@ -1202,7 +1206,10 @@ export const layerQueryRunner: Layer.Layer<
                 logProtocolEvent({
                   direction: "outgoing",
                   stage: "decoded",
-                  payload: { type: "query.background_tasks", toolUseId },
+                  payload: {
+                    type: "query.background_tasks",
+                    ...(toolUseId === undefined ? {} : { toolUseId }),
+                  },
                 }),
               ),
             ),
@@ -1402,7 +1409,7 @@ export function makeClaudeQueryOptions(input: {
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   /** Lean persona start: own prompt, no setting sources (no CLAUDE.md chain). */
-  readonly persona?: Pick<OrchestrationV2ThreadPersona, "systemPrompt">;
+  readonly persona?: Pick<OrchestrationV2ThreadPersona, "systemPrompt" | "raw">;
   readonly appendSystemPromptFileText?: string;
   /** Local Claude plugin that holds the core skills (ADR-0102). A lean persona start skips it. */
   readonly corePluginDir?: string;
@@ -1519,7 +1526,10 @@ export function makeClaudeQueryOptions(input: {
           },
         }
       : {
-          systemPrompt: `${input.persona.systemPrompt}\n\n${leonidasOutputStandard(input.replyStyle)}`,
+          systemPrompt:
+            input.persona.raw === true
+              ? input.persona.systemPrompt
+              : `${input.persona.systemPrompt}\n\n${leonidasOutputStandard(input.replyStyle)}`,
           settingSources: [],
         }),
     ...(Object.keys(extraArgs).length === 0 ? {} : { extraArgs }),
@@ -10840,6 +10850,43 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   new ProviderAdapter.ProviderAdapterProtocolError({
                     driver: CLAUDE_PROVIDER,
                     detail: "Workflow stop request failed",
+                    cause,
+                  }),
+              ),
+            );
+          }),
+          readTaskOutput: Effect.fn("ClaudeAdapterV2.readTaskOutput")(function* ({
+            providerThread,
+            taskId,
+          }) {
+            const sessionId = providerThread.nativeThreadRef?.nativeId;
+            if (taskOutputRoot === undefined || sessionId == null) return "";
+            return yield* readClaudeTaskOutputTail({
+              root: taskOutputRoot,
+              sessionId,
+              taskId,
+            }).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+            );
+          }),
+          backgroundCommands: Effect.fn("ClaudeAdapterV2.backgroundCommands")(function* ({
+            providerThread,
+          }) {
+            const liveQuery = yield* Ref.get(queryContext);
+            if (
+              liveQuery === null ||
+              liveQuery.stopping ||
+              liveQuery.nativeThreadId !== providerThread.nativeThreadRef?.nativeId
+            ) {
+              return false;
+            }
+            return yield* liveQuery.query.backgroundTasks().pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "Background request failed",
                     cause,
                   }),
               ),

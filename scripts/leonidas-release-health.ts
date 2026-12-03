@@ -76,6 +76,8 @@ async function main() {
     publishSeconds: null as number | null,
     verified: false,
     problems: [] as string[],
+    // Slow but delivered: report it in the issue, never turn a shipped release red.
+    slow: [] as string[],
     jobs: jobs.jobs
       .filter((job) => job.name !== "Verify delivery and timings")
       .map((job) => ({
@@ -159,7 +161,7 @@ async function main() {
         report.publishSeconds !== null &&
         report.publishSeconds > 600
       )
-        report.problems.push(`Push-to-publication took ${report.publishSeconds}s (target <=600s)`);
+        report.slow.push(`Push-to-publication took ${report.publishSeconds}s (target <=600s)`);
     }
   } catch (error) {
     report.problems.push(error instanceof Error ? error.message : String(error));
@@ -177,10 +179,10 @@ async function main() {
             .join("\n"),
       )
       .join("\n") +
-    `\n\n${report.problems.join("\n")}\n\n[Workflow](${run.html_url})\n`;
+    `\n\n${[...report.problems, ...report.slow].join("\n")}\n\n[Workflow](${run.html_url})\n`;
   if (process.env.GITHUB_STEP_SUMMARY)
     NodeFS.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
-  if (report.problems.length) {
+  if (report.problems.length || report.slow.length) {
     NodeFS.writeFileSync("release-health-issue.md", summary);
     // One open tracking issue accumulates regressions rather than creating one per push.
     const title = "Release delivery needs attention";
@@ -227,7 +229,7 @@ async function main() {
           ],
       { stdio: "inherit" },
     );
-    process.exitCode = 1;
+    if (report.problems.length) process.exitCode = 1;
   }
   console.log(summary);
 }

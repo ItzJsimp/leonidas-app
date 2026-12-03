@@ -277,7 +277,10 @@ impl Meetings {
             ("GET", ["buffer", "settings"]) => (200, json!(self.buffer_prefs())),
             ("PUT", ["buffer", "settings"]) => self.set_buffer_prefs(normalize(body)),
             ("POST", ["buffer", "save"]) => self.save_buffer(),
-            ("POST", ["buffer", "stop"]) => self.stop_buffer(),
+            ("POST", ["buffer", "stop"]) => {
+                eprintln!("buffer: stopped by a request (Not now, Stop, or the app)");
+                self.stop_buffer()
+            }
             ("POST", ["stop"]) => self.stop(),
             ("POST", ["pause"]) => self.pause(true),
             ("POST", ["resume"]) => self.pause(false),
@@ -480,7 +483,10 @@ impl Meetings {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             // A buffer that was never saved (the app closed while armed) is thrown away.
-            if Some(&name) != active.as_ref() && entry.path().join("armed.json").is_file() && !entry.path().join("manifest.json").is_file() {
+            if Some(&name) != active.as_ref()
+                && entry.path().join("armed.json").is_file()
+                && !entry.path().join("manifest.json").is_file()
+            {
                 let _ = std::fs::remove_dir_all(entry.path());
             } else if Some(&name) != active.as_ref() && session::recover(&entry.path()) {
                 finish(&entry.path());

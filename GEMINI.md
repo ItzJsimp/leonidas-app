@@ -25,6 +25,7 @@ This project lives inside its builder's AI operating system at `../../`. If `../
 11. **ASD-STE100 language:** write all prose in ASD-STE100 Simplified Technical English: short active sentences (20 words or fewer in instructions), one meaning per word, no idioms. Code, paths and identifiers stay as written. Short form lives in [outputStandard.ts](./packages/provider-core/src/server/outputStandard.ts).
 12. **Constraints:** read [CONSTRAINTS.md](./CONSTRAINTS.md) before you edit. Never weaken it to make a change pass.
 13. **Code search:** use `codebase-memory-mcp` (`search_graph`) to find where a symbol is defined. Use `rg` to find who uses it: the graph returns no callers for Effect services. Run `rg` before you trust an empty graph result.
+14. **Build for every user:** Leonidas is public and Jake's machine is not typical. Check each feature against Alex, a new user with no AIOS, one provider or none, and none of Jake's data. Say which checks applied in your closing message: [every-user](./.agents/rules/every-user.md).
 
 ## 3. Read when the task calls for it
 
@@ -34,6 +35,7 @@ This project lives inside its builder's AI operating system at `../../`. If `../
 | Any UI task: screens, components, colors, theme, tokens, layout (design in Doop first)                                | [DESIGN.md](./DESIGN.md)                                               |
 | Pushing, branching, roadmap lanes, versions, release notes, dev copy                                                  | [team-workflow](./.agents/rules/team-workflow.md)                      |
 | Starting or closing work, task cards                                                                                  | [task-driven-work](./.agents/rules/task-driven-work.md)                |
+| Any feature, setting, setup or data change: who else it reaches                                                       | [every-user](./.agents/rules/every-user.md)                            |
 | Hooks, skills, config, or how Claude, Codex and the app layer together                                                | [harness-layers](./.agents/rules/harness-layers.md)                    |
 | Adding or changing a hook or lint rule; the register of existing ones                                                 | [guardrails](./.agents/rules/guardrails.md)                            |
 | Delegating to another model                                                                                           | [tiered-models](./.agents/rules/tiered-models.md)                      |

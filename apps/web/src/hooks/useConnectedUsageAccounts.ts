@@ -12,6 +12,8 @@ export interface ConnectedUsageAccounts {
   readonly active: ReadonlyArray<Account>;
   /** Every other connected subscription account. */
   readonly others: ReadonlyArray<Account>;
+  /** False until this environment's config and providers arrive. Show a placeholder, not "no account". */
+  readonly known: boolean;
 }
 
 /** Connected accounts split into this chat's own account and the rest. */
@@ -64,6 +66,9 @@ export function useConnectedUsageAccounts(
     return {
       active: report.accounts.filter((account) => activeIds.has(account.id)),
       others: report.accounts.filter((account) => !activeIds.has(account.id)),
+      known:
+        (presentations.get(environmentId)?.serverConfig ?? null) !== null &&
+        providersByEnvironment.has(environmentId),
     };
   }, [presentations, providersByEnvironment, environmentId, instanceId]);
 }

@@ -15,7 +15,7 @@ import {
   readCustomModelEntries,
   resolveSelectableModel,
 } from "@t3tools/shared/model";
-import { getComposerProviderState } from "./composerProviderState";
+import { resolveModelTraits } from "./modelTraits";
 import { UnifiedSettings } from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -363,11 +363,12 @@ export function resolveAppModelSelectionState(
       return createModelSelection(entry.instanceId, "", []);
     }
     const provider = entry.driverKind;
-    const { modelOptionsForDispatch } = getComposerProviderState({
+    const { modelOptionsForDispatch } = resolveModelTraits({
       provider,
       model,
       models: entry.models,
       modelOptions: selectedEntry ? selection.options : undefined,
+      defaultReasoningEffort: settings.defaultReasoningEffort,
       planModeEnabled: settings.planModeEnabled || selectsPlanAgent(selection.options),
     });
 

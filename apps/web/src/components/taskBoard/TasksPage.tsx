@@ -442,6 +442,18 @@ export function TasksPage() {
         <WorkspacePageHeader electron={isElectron} className="gap-2 border-b border-border">
           <ListChecksIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <h1 className="truncate text-sm font-medium">Tasks</h1>
+          {/* In the header, not a row under it: the caps arrive late, and a new row pushed the
+              whole board down. */}
+          {fullProjects.length > 0 && !inPractice ? (
+            <p
+              role="status"
+              title="Park or retire a task before adding more."
+              className="min-w-0 truncate rounded-md bg-destructive/8 px-2 py-0.5 text-xs text-destructive-foreground"
+            >
+              At the open-task cap:{" "}
+              {fullProjects.map((entry) => `${entry.name} (${capBadge(entry)?.label})`).join(", ")}
+            </p>
+          ) : null}
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
@@ -466,17 +478,6 @@ export function TasksPage() {
             </Button>
           </div>
         </WorkspacePageHeader>
-
-        {fullProjects.length > 0 && !inPractice ? (
-          <p
-            role="status"
-            className="border-b bg-destructive/8 px-4 py-1.5 text-xs text-destructive-foreground"
-          >
-            At the open-task cap:{" "}
-            {fullProjects.map((entry) => `${entry.name} (${capBadge(entry)?.label})`).join(", ")}.
-            Park or retire a task before adding more.
-          </p>
-        ) : null}
 
         <div className="flex min-h-0 flex-1">
           {/* An open task takes the rail's width until the pane is wide, so the list keeps room. */}

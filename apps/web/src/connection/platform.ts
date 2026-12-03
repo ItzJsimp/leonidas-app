@@ -34,6 +34,7 @@ import {
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -45,6 +46,10 @@ import { FetchHttpClient } from "effect/http";
 import { APP_VERSION } from "../branding";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
+import {
+  readCachedPrimaryEnvironmentDescriptor,
+  writeCachedPrimaryEnvironmentDescriptor,
+} from "../environments/primary/descriptorCache";
 import {
   readPrimaryEnvironmentTarget,
   type PrimaryEnvironmentTarget,
@@ -136,12 +141,18 @@ const layerWakeups = Wakeups.layer({
                 Queue.offerUnsafe(queue, "application-active");
               }
             };
+            // iOS restores a frozen Home Screen app with pageshow, not always with visibilitychange.
+            const onPageShow = (event: PageTransitionEvent) => {
+              if (event.persisted) listener();
+            };
             document.addEventListener("visibilitychange", listener);
-            return listener;
+            window.addEventListener("pageshow", onPageShow);
+            return { listener, onPageShow };
           }),
-          (listener) =>
+          ({ listener, onPageShow }) =>
             Effect.sync(() => {
               document.removeEventListener("visibilitychange", listener);
+              window.removeEventListener("pageshow", onPageShow);
             }),
         ).pipe(Effect.asVoid),
       ),
@@ -423,6 +434,10 @@ const loadPrimaryConnectionRegistration = Effect.fn(
     Effect.provide(PrimaryEnvironmentHttpLayer.layer),
     Effect.mapError(mapRemoteEnvironmentError),
   );
+  writeCachedPrimaryEnvironmentDescriptor(resolved, {
+    environmentId: descriptor.environmentId,
+    label: descriptor.label,
+  });
   return new PrimaryConnectionRegistration({
     target: new PrimaryConnectionTarget({
       environmentId: descriptor.environmentId,
@@ -515,6 +530,7 @@ interface CachedPlatformRegistration {
   readonly expiresAtEpochMs?: number;
   readonly refreshAtEpochMs?: number;
   readonly bootstrapToken?: string;
+  readonly verified?: boolean;
 }
 
 export type PrimaryEnvironmentTargetRead =
@@ -551,6 +567,7 @@ export function canReuseCachedPlatformRegistration(
 ): boolean {
   return (
     cached.signature === signature &&
+    cached.verified !== false &&
     (cached.refreshAtEpochMs === undefined || nowEpochMs < cached.refreshAtEpochMs)
   );
 }
@@ -667,6 +684,36 @@ const layerPlatformConnectionSource = Layer.effect(
         ) {
           next.set(PRIMARY_LOCAL_ENVIRONMENT_ID, cached);
           registrations.push(cached.registration);
+        } else if (cached === undefined) {
+          const cachedDescriptor = readCachedPrimaryEnvironmentDescriptor(primaryTarget);
+          if (cachedDescriptor !== null) {
+            const seeded = new PrimaryConnectionRegistration({
+              target: new PrimaryConnectionTarget({
+                environmentId: cachedDescriptor.environmentId,
+                label: cachedDescriptor.label,
+                httpBaseUrl: primaryTarget.target.httpBaseUrl,
+                wsBaseUrl: primaryTarget.target.wsBaseUrl,
+              }),
+            });
+            next.set(PRIMARY_LOCAL_ENVIRONMENT_ID, {
+              signature,
+              registration: seeded,
+              verified: false,
+            });
+            registrations.push(seeded);
+          } else {
+            const built = yield* loadPrimaryConnectionRegistration(primaryTarget).pipe(
+              Effect.tapError((error) =>
+                Effect.logWarning("Could not discover the primary environment.", { error }),
+              ),
+              Effect.option,
+            );
+            if (Option.isSome(built)) {
+              const cacheEntry = { signature, registration: built.value, verified: true };
+              next.set(PRIMARY_LOCAL_ENVIRONMENT_ID, cacheEntry);
+              registrations.push(built.value);
+            }
+          }
         } else {
           const built = yield* loadPrimaryConnectionRegistration(primaryTarget).pipe(
             Effect.tapError((error) =>
@@ -675,9 +722,12 @@ const layerPlatformConnectionSource = Layer.effect(
             Effect.option,
           );
           if (Option.isSome(built)) {
-            const cacheEntry = { signature, registration: built.value };
+            const cacheEntry = { signature, registration: built.value, verified: true };
             next.set(PRIMARY_LOCAL_ENVIRONMENT_ID, cacheEntry);
             registrations.push(built.value);
+          } else if (cached.signature === signature) {
+            next.set(PRIMARY_LOCAL_ENVIRONMENT_ID, cached);
+            registrations.push(cached.registration);
           }
         }
       }
@@ -791,10 +841,17 @@ const layerPlatformConnectionSource = Layer.effect(
       return registrations as ReadonlyArray<PlatformConnectionRegistration>;
     }).pipe(Effect.provide(FetchHttpClient.layer));
 
-    return PlatformConnectionSource.PlatformConnectionSource.of({
-      registrations: Stream.tick(PLATFORM_POLL_INTERVAL).pipe(
-        Stream.mapEffect(() => buildPlatformRegistrations),
+    const pollTicks = Stream.concat(
+      Stream.fromIterable([0, 150, 350, 750, 1_500]).pipe(
+        Stream.mapEffect((delayMs) =>
+          delayMs === 0 ? Effect.void : Effect.sleep(Duration.millis(delayMs)),
+        ),
       ),
+      Stream.tick(PLATFORM_POLL_INTERVAL),
+    );
+
+    return PlatformConnectionSource.PlatformConnectionSource.of({
+      registrations: pollTicks.pipe(Stream.mapEffect(() => buildPlatformRegistrations)),
     });
   }),
 );

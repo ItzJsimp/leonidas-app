@@ -1,12 +1,17 @@
+import * as Schema from "effect/Schema";
 import { FlaskConicalIcon } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
+import { useAllEnvironmentShellsBootstrapped } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SidebarInset } from "../ui/sidebar";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Skeleton } from "../ui/skeleton";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -128,6 +133,9 @@ const VIEWS: ReadonlyArray<{ id: ImagesView; label: string }> = [
   { id: "gallery", label: "Gallery" },
 ];
 
+const PICKER_SHOWN_KEY = "t3code:images-project-picker";
+const SETUP_SHOWN_KEY = "t3code:images-setup-shown";
+
 /** Make pictures with models on this computer, compare models and keep the best results. */
 function ImagesPageBody() {
   const sampleApi = useImagesCatalog();
@@ -136,6 +144,23 @@ function ImagesPageBody() {
   const api: ImagesApi = sample ? sampleApi : liveApi;
   const [memory, patch] = useCreateMemory();
   const { items, catalog } = api;
+  // Projects arrive with the environment shell, after the first paint. Until then the picker
+  // keeps the slot it had on the last visit, so the form below does not drop when it shows.
+  const shellsReady = useAllEnvironmentShellsBootstrapped();
+  const showPicker = api.projects.length > 1;
+  const [hadPicker, setHadPicker] = useLocalStorage(PICKER_SHOWN_KEY, false, Schema.Boolean);
+  useEffect(() => {
+    if (shellsReady) setHadPicker(showPicker);
+  }, [shellsReady, showPicker, setHadPicker]);
+  // The setup card shows only after the image server check. While it checks, the card keeps the
+  // slot it had on the last visit, so the form below does not drop when the check ends offline.
+  const checkingSource = !api.ready || sourcePhase(api.source) === "checking";
+  const offline = api.ready && sourcePhase(api.source) === "offline";
+  const [wasOffline, setWasOffline] = useLocalStorage(SETUP_SHOWN_KEY, false, Schema.Boolean);
+  useEffect(() => {
+    if (!checkingSource) setWasOffline(offline);
+  }, [checkingSource, offline, setWasOffline]);
+  const setupSlot = useRememberedHeight("images-setup", checkingSource);
   const queue = useMemo(() => describeQueue(items), [items]);
   const latestJob = items[0]?.jobId ?? null;
   const latest = useMemo(
@@ -219,7 +244,10 @@ function ImagesPageBody() {
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
               Make pictures on your own PC. Give many models the same prompt and compare them.
             </p>
-            {api.projects.length > 1 ? (
+            {!showPicker && !shellsReady && hadPicker ? (
+              <Skeleton className="h-9 w-48 sm:h-8" />
+            ) : null}
+            {showPicker ? (
               <Select
                 value={api.projectId ?? ""}
                 onValueChange={(value) => value && api.setProjectId(value)}
@@ -241,13 +269,30 @@ function ImagesPageBody() {
             ) : null}
           </div>
 
-          {api.ready && sourcePhase(api.source) === "offline" ? (
-            <SetupCard
-              source={api.source}
-              checking={api.checking}
-              onRecheck={api.recheck}
-              onSaveAddress={api.setBaseUrl}
-            />
+          {offline || (checkingSource && wasOffline) ? (
+            <div
+              ref={setupSlot.ref}
+              style={
+                setupSlot.minHeight === undefined ? undefined : { minHeight: setupSlot.minHeight }
+              }
+            >
+              {offline ? (
+                <SetupCard
+                  source={api.source}
+                  checking={api.checking}
+                  onRecheck={api.recheck}
+                  onSaveAddress={api.setBaseUrl}
+                />
+              ) : (
+                <Skeleton
+                  shape="card"
+                  className="h-40"
+                  style={
+                    setupSlot.minHeight === undefined ? undefined : { height: setupSlot.minHeight }
+                  }
+                />
+              )}
+            </div>
           ) : null}
 
           <ImagesQueueBar queue={queue} clockSkew={api.clockSkew} onCancel={api.cancel} />

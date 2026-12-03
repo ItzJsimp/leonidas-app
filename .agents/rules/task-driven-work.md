@@ -18,6 +18,7 @@ Work in Leonidas is organized around tasks. The Tasks page (Inbox, Today, Upcomi
 ## Finish
 
 - Set `review` when a human must check it, or `done` when it is verified. Put the exact check and its result in `note`. Never mark `done` for something you did not verify.
+- For a feature, setting or data change, `note` also says which [every-user](./every-user.md) checks applied.
 - Leave blocked work as `blocked` with the reason in `note`, not as `in_progress`.
 
 ## Boundaries

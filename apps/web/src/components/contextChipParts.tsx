@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
-import { documentIconColorForFileName } from "~/pierre-icons";
+import { documentIconColorForFileName } from "~/pierre-icons.helpers";
 
 import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
 import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";

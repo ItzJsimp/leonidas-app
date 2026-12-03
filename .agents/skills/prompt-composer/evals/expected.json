@@ -1,0 +1,52 @@
+{
+  "prompts": {
+    "g1-app-build.md": {
+      "mode": "autonomous",
+      "machine_fail": []
+    },
+    "g2-bug-fix.md": {
+      "mode": "autonomous",
+      "machine_fail": []
+    },
+    "g3-research.md": {
+      "mode": "autonomous",
+      "machine_fail": []
+    },
+    "g4-manual-slash.md": {
+      "mode": "manual",
+      "machine_fail": []
+    },
+    "g5-subagent-brief.md": {
+      "mode": "subagent",
+      "machine_fail": []
+    },
+    "g6-no-fit-audit.md": {
+      "mode": "autonomous",
+      "machine_fail": []
+    },
+    "b1-vague.md": {
+      "mode": "autonomous",
+      "machine_fail": ["D1", "G1", "P1"]
+    },
+    "b2-ghost-skill.md": {
+      "mode": "autonomous",
+      "machine_fail": ["S2"]
+    },
+    "b3-interactive-skill.md": {
+      "mode": "autonomous",
+      "machine_fail": ["S2"]
+    },
+    "b4-too-many-skills.md": {
+      "mode": "subagent",
+      "machine_fail": ["S3"]
+    },
+    "b5-history.md": {
+      "mode": "autonomous",
+      "machine_fail": ["X1"]
+    },
+    "b6-noisy.md": {
+      "mode": "autonomous",
+      "machine_fail": ["L1", "P4", "X2"]
+    }
+  }
+}

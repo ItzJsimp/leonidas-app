@@ -119,6 +119,12 @@ describe("RPC authorization scopes", () => {
   });
 
   it("requires operate access to stop one command", () => {
+    expect(requiredScopeForRpcMethod(ORCHESTRATION_V2_WS_METHODS.backgroundCommand)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    expect(requiredScopeForRpcMethod(ORCHESTRATION_V2_WS_METHODS.readBackgroundCommandOutput)).toBe(
+      AuthOrchestrationOperateScope,
+    );
     expect(requiredScopeForRpcMethod(ORCHESTRATION_V2_WS_METHODS.stopBackgroundCommand)).toBe(
       AuthOrchestrationOperateScope,
     );

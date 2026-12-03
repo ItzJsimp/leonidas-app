@@ -39,7 +39,9 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as TestClock from "effect/testing/TestClock";
@@ -4301,6 +4303,93 @@ it.effect.each([true, false])(
     }),
 );
 
+it.effect("stops the provider turn when event ingestion fails the run", () =>
+  Effect.gen(function* () {
+    const interrupted: Array<ProviderTurnId> = [];
+    const { observed } = yield* captureRootRunTermination({
+      key: "ingest-failure-interrupt",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      ingestNormalized: () => Effect.die("ingestion failed"),
+      interruptTurn: (request) => Effect.sync(() => void interrupted.push(request.providerTurnId)),
+    });
+    assert.deepEqual(interrupted, [
+      backgroundScenarioIds("ingest-failure-interrupt").rootProviderTurnId,
+    ]);
+    assert.include(observed, "run:failed");
+  }),
+);
+
+it.effect("keeps the turn when one provider event does not match the schema", () =>
+  Effect.gen(function* () {
+    const invalid = yield* Schema.decodeUnknownEffect(Schema.String)(1).pipe(Effect.flip);
+    const { observed } = yield* captureRootRunTermination({
+      key: "invalid-event-dropped",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      seedOpenSubagent: true,
+      ingestNormalized: (request) =>
+        request.event.type === "node.updated"
+          ? Effect.fail(
+              new ProviderEventIngestor.ProviderEventNormalizeError({
+                providerSessionId: request.providerSessionId,
+                threadId: request.threadId,
+                providerEvent: request.event,
+                cause: invalid,
+              }),
+            )
+          : Effect.succeed([]),
+    });
+    assert.include(observed, "run:interrupted");
+    assert.notInclude(observed, "run:failed");
+  }),
+);
+
+it.effect("records the cause of a failed run after the starting span ends", () =>
+  Effect.gen(function* () {
+    const release = yield* Deferred.make<void>();
+    const recorded: Array<string> = [];
+    // Like the trace file: a span keeps only the events it holds when it ends.
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        const end = span.end.bind(span);
+        span.end = (time, exit) => {
+          recorded.push(...span.events.map((event) => JSON.stringify(event, stringifyBigInt)));
+          end(time, exit);
+        };
+        return span;
+      },
+    });
+    const { written } = yield* captureRootRunTermination({
+      key: "failure-cause-recorded",
+      shouldFinalizeRun: () => Effect.succeed(true),
+      ingestNormalized: (request) =>
+        Deferred.await(release).pipe(
+          Effect.andThen(
+            Effect.fail(
+              new ProviderEventIngestor.ProviderEventPublishError({
+                providerSessionId: request.providerSessionId,
+                eventCount: 1,
+                cause: "disk-is-full",
+              }),
+            ),
+          ),
+        ),
+      afterStart: () => Deferred.succeed(release, undefined),
+    }).pipe(
+      Effect.withSpan("starting-span"),
+      Effect.provideService(Tracer.Tracer, tracer),
+      Effect.provide(Logger.layer([Logger.tracerLogger])),
+    );
+    assert.isTrue(
+      recorded.some(
+        (event) => event.includes("ingestion failed") && event.includes("disk-is-full"),
+      ),
+    );
+    const failure = written.find((item) => item.type === "error");
+    assert.include(failure?.type === "error" ? failure.failure.message : "", "could not save");
+  }),
+);
+
 it.effect("stops pending recovery at service shutdown", () =>
   Effect.gen(function* () {
     const failedWrite = yield* Deferred.make<void>();
@@ -4329,6 +4418,9 @@ it.effect("stops pending recovery at service shutdown", () =>
   }),
 );
 
+const stringifyBigInt = (_key: string, value: unknown) =>
+  typeof value === "bigint" ? String(value) : value;
+
 function captureRootRunTermination(input: {
   readonly key: string;
   readonly shouldFinalizeRun: () => Effect.Effect<boolean, ProjectionStore.ProjectionStoreV2Error>;
@@ -4342,6 +4434,7 @@ function captureRootRunTermination(input: {
     ProviderAdapter.ProviderAdapterV2Error
   >;
   readonly startTurn?: ProviderAdapter.ProviderAdapterV2SessionRuntime["startTurn"];
+  readonly interruptTurn?: ProviderAdapter.ProviderAdapterV2SessionRuntime["interruptTurn"];
   readonly onStartFailure?: (
     error: RunExecutionService.RunExecutionServiceV2Error,
   ) => Effect.Effect<void>;
@@ -4450,6 +4543,7 @@ function captureRootRunTermination(input: {
         providerSessionId: ProviderSessionId.make(`session:${input.key}`),
         session: {
           events: Stream.empty,
+          interruptTurn: input.interruptTurn ?? (() => Effect.void),
           subscribeEvents: Effect.succeed({
             events:
               input.events?.(ids) ??

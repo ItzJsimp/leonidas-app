@@ -68,6 +68,8 @@ export function ChatPane({
   useLayoutEffect(() => {
     const element = rootRef.current;
     if (!element) return;
+    // Measure before the first paint: waiting for the observer paints the pane without its list first.
+    setWide(element.getBoundingClientRect().width >= LIST_BESIDE_MIN_WIDTH);
     return observeResize(element, ([entry]) => {
       if (entry) setWide(entry.contentRect.width >= LIST_BESIDE_MIN_WIDTH);
     });

@@ -1,17 +1,17 @@
-import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
+import type { ProviderInstanceId, ServerProviderModel } from "@t3tools/contracts";
 import { memo, useState } from "react";
 
 import { cheapModelsFor, suggestDownshift } from "../../lib/downshift";
+import type { ModelTraits } from "../../modelTraits";
 import { useThreadShell } from "../../state/entities";
 import { Button } from "../ui/button";
 import {
-  getDescriptorStringValue,
-  useTraitsSelection,
-  type TraitsMenuContentProps,
+  hasTraitPersistenceTarget,
   type TraitsPersistence,
+  useModelTraitChangeHandler,
 } from "./TraitsPicker";
 
-export interface DownshiftExtras {
+interface DownshiftExtras {
   /** Scopes the dismissal and the switch-back to one chat. */
   readonly chatKey: string;
   readonly attachmentCount: number;
@@ -20,6 +20,16 @@ export interface DownshiftExtras {
   /** Switches the composer to another model of the same account. */
   readonly onSwitchModel: (slug: string) => void;
 }
+
+type DownshiftNoticeProps = {
+  traits: ModelTraits;
+  instanceId?: ProviderInstanceId;
+  models: ReadonlyArray<ServerProviderModel>;
+  model: string | null | undefined;
+  prompt: string;
+  onPromptChange: (prompt: string) => void;
+} & TraitsPersistence &
+  DownshiftExtras;
 
 type Applied = {
   readonly chatKey: string;
@@ -35,30 +45,23 @@ type Applied = {
  * a lower effort first, then a cheaper model. After you take it, a failed reply offers the
  * way back with one click. It never changes a setting on its own.
  */
-export const DownshiftNotice = memo(function DownshiftNotice(
-  props: TraitsMenuContentProps & TraitsPersistence & DownshiftExtras,
-) {
-  const { chatKey, attachmentCount, contextTokens, onSwitchModel, models, model, prompt } = props;
-  const {
-    modelSelection,
-    selectDescriptors,
-    ultrathinkPromptControlled,
-    modelIsUnavailable,
-    handleSelectChange,
-  } = useTraitsSelection(props);
+export const DownshiftNotice = memo(function DownshiftNotice(props: DownshiftNoticeProps) {
+  const { traits, chatKey, attachmentCount, contextTokens, onSwitchModel, models, model, prompt } =
+    props;
+  const onTraitChange = useModelTraitChangeHandler(props);
   const [dismissedChat, setDismissedChat] = useState<string | null>(null);
   const [applied, setApplied] = useState<Applied | null>(null);
   const latestRun = useThreadShell(props.threadRef ?? null)?.latestRun;
 
-  const effort = selectDescriptors.find((descriptor) =>
-    REASONING_EFFORT_OPTION_IDS.includes(descriptor.id),
-  );
+  if (!hasTraitPersistenceTarget(props)) {
+    return null;
+  }
+
+  const effort = traits.slots.effort;
   const effortOptions = (effort?.options ?? []).filter(
     (option) => !effort?.promptInjectedValues?.includes(option.id),
   );
-  const currentEffortId = effort
-    ? getDescriptorStringValue(effort, modelSelection, props.reportedModelSelection)
-    : null;
+  const currentEffortId = traits.currentEffortId;
   const labelOf = (id: string | null) => effortOptions.find((option) => option.id === id)?.label;
 
   const mine = applied?.chatKey === chatKey ? applied : null;
@@ -68,7 +71,7 @@ export const DownshiftNotice = memo(function DownshiftNotice(
     Date.parse(latestRun.completedAt ?? latestRun.requestedAt ?? "") >= mine.at;
 
   const suggestion =
-    dismissedChat === chatKey || modelIsUnavailable || ultrathinkPromptControlled
+    dismissedChat === chatKey || traits.modelIsUnavailable || traits.ultrathink.promptControlled
       ? null
       : suggestDownshift({
           prompt,
@@ -85,7 +88,9 @@ export const DownshiftNotice = memo(function DownshiftNotice(
         text={`That reply failed on ${mine.toLabel}.`}
         action={`Switch back to ${mine.from.kind === "effort" ? `${mine.from.label} effort` : mine.from.name}`}
         onAction={() => {
-          if (mine.from.kind === "effort" && effort) handleSelectChange(effort, mine.from.id);
+          if (mine.from.kind === "effort" && effort) {
+            onTraitChange({ kind: "select", descriptorId: effort.id, value: mine.from.id });
+          }
           if (mine.from.kind === "model") onSwitchModel(mine.from.slug);
           setApplied(null);
         }}
@@ -112,7 +117,7 @@ export const DownshiftNotice = memo(function DownshiftNotice(
             toLabel: `${suggestion.label} effort`,
           });
           setDismissedChat(chatKey);
-          handleSelectChange(effort, suggestion.optionId);
+          onTraitChange({ kind: "select", descriptorId: effort.id, value: suggestion.optionId });
         }}
         onDismiss={() => setDismissedChat(chatKey)}
       />

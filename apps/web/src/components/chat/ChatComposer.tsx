@@ -2,6 +2,7 @@ import { cacheActionImpact } from "@t3tools/client-runtime/cache-awareness";
 import { useBenchmarkUi } from "../../benchmarkUiStore";
 import { useStaleCacheBanner, useStaleCacheTokens } from "./staleCacheBanner";
 import { useModelBenchmarkIndex } from "../../hooks/useModelBenchmarkIndex";
+import { useStartupSettled } from "../../hooks/useStartupSettled";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { pickerModelStats } from "../../lib/pickerModelStats";
 import { estimateSwitchCost, withSwitchCost } from "../../lib/switchCost";
@@ -20,7 +21,11 @@ import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
+const AttachmentFilePreview = lazy(() =>
+  import("../files/AttachmentFilePreview").then((module) => ({
+    default: module.AttachmentFilePreview,
+  })),
+);
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
 import { importPastedComposerText, readPastedComposerContext } from "../composerInlineTokenPaste";
@@ -71,9 +76,15 @@ import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { subscribeThreadAction, type ThreadAction } from "./threadActionBus";
 import { useSplitPane } from "../split/splitPaneContext";
 import { folderDropTarget, resolveDroppedFolderPath } from "./folderDrop";
-import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
+import {
+  createModelSelection,
+  isClaudeUltrathinkPrompt,
+  normalizeModelSlug,
+} from "@t3tools/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
+  Suspense,
+  lazy,
   memo,
   type ReactNode,
   useCallback,
@@ -307,11 +318,9 @@ import {
   searchSlashCommandItems,
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
-import {
-  getComposerPromptInjectionState,
-  getComposerProviderState,
-} from "../../composerProviderState";
-import { ProviderDownshiftNotice, renderProviderReasoningColumn } from "./composerProviderState";
+import { resolveModelTraits } from "../../modelTraits";
+import { DownshiftNotice } from "./DownshiftNotice";
+import { PickerReasoningColumn } from "./PickerReasoningColumn";
 
 import type { ComposerContextSlice } from "./composerContextSlice";
 import type { ComposerAttachmentSlice } from "./composerAttachments";
@@ -334,7 +343,7 @@ import {
   subscribeToPendingSnapShotAnimations,
 } from "../../lib/snapShotAnimation";
 import { resizeSnapShotSource } from "../../lib/snapShotSource";
-import { basenameOfPath } from "../../pierre-icons";
+import { basenameOfPath } from "../../pierre-icons.helpers";
 import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import {
   getComposerPromptLengthValidationMessage,
@@ -637,6 +646,8 @@ export interface ChatComposerProps {
 
   // Queued runs strip rendered above the composer (v2 queue/steer).
   queuedRunsControl?: ReactNode;
+  /** The chat's task card tab. It is always the tab directly on the message box. */
+  taskBar?: ReactNode;
 
   // Callbacks
   onSend: (
@@ -1303,8 +1314,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     hadWorkspaceSnapshotRef.current = hasWorkspaceSnapshot;
   }, [gitCwd, selectedProviderStatus]);
+  const startupSettled = useStartupSettled();
   useEffect(() => {
     if (!gitCwd || !selectedProviderEntry) return;
+    if (!startupSettled && prompt.length === 0) return;
     const key = `${environmentId}:${selectedProviderEntry.instanceId}:${gitCwd}`;
     const now = Date.now();
     const lastRequest = workspaceRefreshKeyRef.current;
@@ -1349,6 +1362,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt,
     refreshProviders,
     selectedProviderEntry,
+    startupSettled,
     workspaceRefreshRetry,
   ]);
   const selectedProviderModels = useMemo<ReadonlyArray<ServerProvider["models"][number]>>(
@@ -1356,33 +1370,30 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [selectedProviderEntry],
   );
 
-  const composerPromptInjectionState = useMemo(
-    () => getComposerPromptInjectionState(prompt),
-    [prompt],
-  );
-  const composerProviderState = useMemo(
-    () =>
-      getComposerProviderState({
-        provider: selectedProvider,
-        model: selectedModel,
-        models: selectedProviderModels,
-        promptInjectionState: composerPromptInjectionState,
-        modelOptions: composerModelOptions?.[selectedInstanceId],
-        planModeEnabled: settings.planModeEnabled,
-      }),
-    [
-      composerModelOptions,
-      composerPromptInjectionState,
-      selectedInstanceId,
-      selectedModel,
-      selectedProvider,
-      selectedProviderModels,
-      settings.planModeEnabled,
-    ],
-  );
+  // Composer trait controls hide prompt-injected levels and only strip an existing prefix,
+  // so pass the prompt only while ultrathink is active to keep modelTraits stable per keystroke.
+  const ultrathinkPrompt = isClaudeUltrathinkPrompt(prompt) ? prompt : "";
+  const modelTraits = resolveModelTraits({
+    provider: selectedProvider,
+    instanceId: selectedInstanceId,
+    model: selectedModel,
+    models: selectedProviderModels,
+    modelOptions: composerModelOptions?.[selectedInstanceId],
+    reportedModelSelection,
+    prompt: ultrathinkPrompt,
+    defaultReasoningEffort: settings.defaultReasoningEffort,
+    planModeEnabled: settings.planModeEnabled,
+  });
 
-  const selectedPromptEffort = composerProviderState.promptEffort;
-  const selectedModelOptionsForDispatch = composerProviderState.modelOptionsForDispatch;
+  const selectedPromptEffort = modelTraits.promptEffort;
+  const selectedModelOptionsForDispatch = modelTraits.modelOptionsForDispatch;
+  const ultrathinkFrameClassName = modelTraits.ultrathink.active ? "ultrathink-frame" : undefined;
+  const ultrathinkSurfaceClassName = modelTraits.ultrathink.active
+    ? "ultrathink-surface"
+    : undefined;
+  const ultrathinkPickerIconClassName = modelTraits.ultrathink.active
+    ? "ultrathink-chroma"
+    : undefined;
   const { enabled: planModeUiEnabled, interactionMode } = resolveComposerInteractionMode({
     planModeEnabled: settings.planModeEnabled,
     provider: selectedProviderStatus,
@@ -1393,7 +1404,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [selectedInstanceId, selectedModel, selectedModelOptionsForDispatch],
   );
   const cacheWarning = useCacheActionWarning();
-  const benchmarkIndex = useModelBenchmarkIndex(environmentId);
+  const benchmarkIndex = useModelBenchmarkIndex(startupSettled ? environmentId : null);
   const aaKeySaved =
     useEnvironmentSettings(environmentId, (s) => s.artificialAnalysisApiKey) !== "";
   const openBenchmarkWindow = useBenchmarkUi((state) => state.openWindow);
@@ -2108,24 +2119,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const reasoningInput: Parameters<typeof renderProviderReasoningColumn>[0] = {
-    provider: selectedProvider,
-    instanceId: selectedInstanceId,
-    ...(routeKind === "server" ? { threadRef: routeThreadRef } : {}),
-    ...(routeKind === "draft" && draftId ? { draftId } : {}),
-    model: selectedModel,
-    models: selectedProviderModels,
-    modelOptions: composerModelOptions?.[selectedInstanceId],
-    reportedModelSelection,
-    prompt,
-    onPromptChange: setPromptFromTraits,
-    planModeEnabled: settings.planModeEnabled,
-  };
-  const providerReasoningColumn = renderProviderReasoningColumn(reasoningInput, {
-    stats: selectedModelStats,
-    onOpenBenchmarks: () => openBenchmarkWindow(selectedModel),
-    ...(aaKeySaved ? {} : { onConnectKey: openBenchmarkKeyDialog }),
-  });
+  const traitPersistenceTarget =
+    routeKind === "server"
+      ? { threadRef: routeThreadRef }
+      : routeKind === "draft" && draftId
+        ? { draftId }
+        : null;
+  const providerReasoningColumn =
+    traitPersistenceTarget && modelTraits.hasAnyControls && !modelTraits.modelIsUnavailable ? (
+      <PickerReasoningColumn
+        traits={modelTraits}
+        instanceId={selectedInstanceId}
+        {...traitPersistenceTarget}
+        model={selectedModel}
+        modelName={selectedModelName ?? selectedModel}
+        onPromptChange={setPromptFromTraits}
+        stats={selectedModelStats}
+        onOpenBenchmarks={() => openBenchmarkWindow(selectedModel)}
+        {...(aaKeySaved ? {} : { onConnectKey: openBenchmarkKeyDialog })}
+      />
+    ) : null;
   const [inlineRestingControlsHost, setInlineRestingControlsHost] = useState<HTMLDivElement | null>(
     null,
   );
@@ -4768,8 +4781,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ? (activeThreadModelSelection?.model ?? selectedModelForPickerWithCustomFallback)
             : selectedModelForPickerWithCustomFallback
         }
-        speedIcon={composerProviderState.speedIcon}
-        effortLabel={composerProviderState.effortLabel}
+        speedIcon={modelTraits.speedIcon}
+        effortLabel={modelTraits.effortLabel}
         lockedProvider={lockedProvider}
         lockedContinuationGroupKey={lockedContinuationGroupKey}
         instanceEntries={providerInstanceEntries}
@@ -4794,10 +4807,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
             : "var(--contrast-input)"
         }
-        {...(composerProviderState.modelPickerIconClassName || composerControlsCollapsed
+        {...(ultrathinkPickerIconClassName || composerControlsCollapsed
           ? {
               activeProviderIconClassName: cn(
-                composerProviderState.modelPickerIconClassName,
+                ultrathinkPickerIconClassName,
                 composerControlsCollapsed &&
                   "fill-muted-foreground/70! text-muted-foreground/70! [&_path]:fill-muted-foreground/70! [&_rect]:fill-muted-foreground/70! [&_[data-icon-detail]]:fill-transparent!",
               ),
@@ -5969,19 +5982,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         to={selectedModelSelection}
         hasReusableContext={(activeContextWindow?.cachedInputTokens ?? 0) > 0}
       />
-      <ProviderDownshiftNotice
-        input={reasoningInput}
-        extras={{
-          chatKey:
+      {traitPersistenceTarget ? (
+        <DownshiftNotice
+          traits={modelTraits}
+          instanceId={selectedInstanceId}
+          {...traitPersistenceTarget}
+          models={selectedProviderModels}
+          model={selectedModel}
+          prompt={prompt}
+          onPromptChange={setPromptFromTraits}
+          chatKey={
             routeKind === "server" && routeThreadRef
               ? `${routeThreadRef.environmentId}:${routeThreadRef.threadId}`
-              : (draftId ?? ""),
-          attachmentCount: composerImages.length + composerFiles.length,
-          contextTokens: activeContextWindow?.usedTokens ?? null,
-          onSwitchModel: (slug) =>
-            onProviderModelSelect(selectedInstanceId, slug, { focusComposer: false }),
-        }}
-      />
+              : (draftId ?? "")
+          }
+          attachmentCount={composerImages.length + composerFiles.length}
+          contextTokens={activeContextWindow?.usedTokens ?? null}
+          onSwitchModel={(slug) =>
+            onProviderModelSelect(selectedInstanceId, slug, { focusComposer: false })
+          }
+        />
+      ) : null}
       {composerControlsCollapsed && restingControlsHost
         ? createPortal(
             <div
@@ -6024,7 +6045,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column className="mx-auto -mb-[calc(1rem+1px)] w-[calc(100%-2*var(--chat-composer-drawer-inset))] flex-none">
           {/* Shoulder tabs (saved drafts, tasks) sit above the status line, never between it and the composer. */}
           {pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
-            <ComposerBanner.Attachment>
+            <ComposerBanner.Attachment data-shoulder="end">
               <ComposerStashBadge
                 count={stashQueue.length}
                 menuOpen={isStashMenuOpen}
@@ -6188,6 +6209,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           ) : null}
+          {/* Keep last: every other tab and card stacks above the task card. */}
+          {props.taskBar}
         </ComposerBanner.Column>
       </>
       <div className="relative">
@@ -6197,7 +6220,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           data-model-only-strip={
             restingControlsHost?.closest("[data-composer-model-strip]") ? "true" : undefined
           }
-          className={composerProviderState.composerFrameClassName}
+          className={ultrathinkFrameClassName}
         >
           <div
             ref={composerSurfaceRef}
@@ -6208,7 +6231,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
-              composerProviderState.composerSurfaceClassName,
+              ultrathinkSurfaceClassName,
             )}
           >
             {showCollapsedMobilePromptRow ? (
@@ -6723,27 +6746,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       showCloseButton={false}
                     >
                       <DialogTitle className="sr-only">{previewFile.name}</DialogTitle>
-                      <AttachmentFilePreview
-                        key={previewFile.id}
-                        name={previewFile.name}
-                        mimeType={previewFile.mimeType}
-                        sizeBytes={previewFile.sizeBytes}
-                        file={previewFile.file}
-                        origin="Draft"
-                        {...(previewFile.uploadedAttachmentId && previewFile.uploadEnvironmentId
-                          ? {
-                              asset: {
-                                environmentId: previewFile.uploadEnvironmentId,
-                                attachmentId: previewFile.uploadedAttachmentId,
-                              },
-                            }
-                          : {})}
-                        onRemove={() => {
-                          removeComposerFileFromDraft(previewFile.id);
-                          setPreviewFileId(null);
-                        }}
-                        onClose={() => setPreviewFileId(null)}
-                      />
+                      <Suspense fallback={null}>
+                        <AttachmentFilePreview
+                          key={previewFile.id}
+                          name={previewFile.name}
+                          mimeType={previewFile.mimeType}
+                          sizeBytes={previewFile.sizeBytes}
+                          file={previewFile.file}
+                          origin="Draft"
+                          {...(previewFile.uploadedAttachmentId && previewFile.uploadEnvironmentId
+                            ? {
+                                asset: {
+                                  environmentId: previewFile.uploadEnvironmentId,
+                                  attachmentId: previewFile.uploadedAttachmentId,
+                                },
+                              }
+                            : {})}
+                          onRemove={() => {
+                            removeComposerFileFromDraft(previewFile.id);
+                            setPreviewFileId(null);
+                          }}
+                          onClose={() => setPreviewFileId(null)}
+                        />
+                      </Suspense>
                     </DialogPopup>
                   </Dialog>
                 ) : null}

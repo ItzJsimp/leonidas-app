@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { SearchIcon, SquarePenIcon } from "lucide-react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
@@ -7,10 +8,14 @@ import { startNewThreadFromContext } from "~/lib/chatThreadActions";
 import { useProjects, useThreadShells } from "~/state/entities";
 import { cn } from "~/lib/utils";
 
-import { PHONE_RECENT_CHAT_LIMIT, phoneRecentChats } from "./phoneRecentChats";
+import {
+  PHONE_RECENT_CHAT_LIMIT,
+  PHONE_ALL_CHAT_LIMIT,
+  phoneRecentChats,
+} from "./phoneRecentChats";
 
 /** Starts a chat in the current project. Without a project, the start page explains how to begin. */
-export function usePhoneNewChat() {
+function usePhoneNewChat() {
   const navigate = useNavigate();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -80,13 +85,17 @@ export function PhoneRecentChats() {
   const projectTitles = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project.title]),
   );
+  const threads = useThreadShells();
+  const [showAll, setShowAll] = useState(false);
   const rows = phoneRecentChats(
-    useThreadShells(),
+    threads,
     Date.now(),
-    PHONE_RECENT_CHAT_LIMIT,
+    showAll ? PHONE_ALL_CHAT_LIMIT : PHONE_RECENT_CHAT_LIMIT,
     projectTitles,
   );
   if (rows.length === 0) return null;
+  const hasMore =
+    showAll || threads.filter((thread) => thread.archivedAt === null).length > rows.length;
   return (
     <section aria-label="Recent chats" className="mt-2">
       <p
@@ -141,6 +150,15 @@ export function PhoneRecentChats() {
           </li>
         ))}
       </ul>
+      {hasMore ? (
+        <button
+          type="button"
+          onClick={() => setShowAll((all) => !all)}
+          className="mt-1 flex min-h-11 w-full items-center rounded-lg px-2.5 text-sm font-medium text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {showAll ? "Show fewer chats" : "Show all chats"}
+        </button>
+      ) : null}
     </section>
   );
 }

@@ -13,6 +13,8 @@ const SETTINGS_FILE: &str = "buffer-settings.json";
 /// How long an Ask-armed buffer lives after its call ends.
 pub const CALL_END_GRACE: Duration = Duration::from_secs(120);
 /// How long the "Recording from N min ago" toast shows.
+/// How long a "microphone not found" pill waits before the engine tries to arm again.
+pub const MIC_RETRY: Duration = Duration::from_secs(10);
 pub const TOAST_FOR: Duration = Duration::from_secs(8);
 
 use std::time::Duration;
@@ -34,7 +36,10 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { mode: Mode::Ask, window_min: buffer::DEFAULT_WINDOW_S / 60.0 }
+        Self {
+            mode: Mode::Ask,
+            window_min: buffer::DEFAULT_WINDOW_S / 60.0,
+        }
     }
 }
 
@@ -47,8 +52,10 @@ pub struct Watch {
     declined: Option<&'static str>,
     /// Start was pressed and the buffer is being saved.
     pub saving: bool,
-    /// An arm or save failure. Always mode waits for the user before it tries again.
+    /// An arm or save failure. Only a missing mic is tried again by itself.
     pub error: Option<PillError>,
+    /// When the arm error was set. A missing mic is tried again every `MIC_RETRY` after it.
+    error_at: Option<Instant>,
     /// When the buffer became a meeting, for the toast.
     pub started_at: Option<Instant>,
     /// The buffer was armed by a Yes to the call prompt, so it follows the call.
@@ -101,6 +108,7 @@ impl Meetings {
         let before = self.watch.lock().unwrap().ask;
         // Turned off while armed: the buffer goes away.
         if armed && prefs.mode == Mode::Off {
+            eprintln!("buffer: stopped, the setting was turned off");
             let _ = self.stop_buffer();
             self.wake();
         }
@@ -118,8 +126,27 @@ impl Meetings {
             }
         };
         if expired {
+            eprintln!(
+                "buffer: stopped, its call ended {} s ago",
+                CALL_END_GRACE.as_secs()
+            );
             let _ = self.stop_buffer();
             self.watch.lock().unwrap().from_ask = false;
+            self.wake();
+        }
+        // A missing mic may come back (a new default device, a setting fixed): try again, so the
+        // red pill goes away by itself once arming works.
+        let retry_mic = {
+            let watch = self.watch.lock().unwrap();
+            watch.error == Some(PillError::MicMissing)
+                && watch.error_at.is_some_and(|t| t.elapsed() >= MIC_RETRY)
+        };
+        if retry_mic
+            && !busy
+            && (prefs.mode == Mode::Always || (prefs.mode == Mode::Ask && !calls.is_empty()))
+        {
+            let app = self.watch.lock().unwrap().last_app;
+            self.arm_for(prefs, app, false);
             self.wake();
         }
         let mut ask = None;
@@ -155,17 +182,27 @@ impl Meetings {
 
     /// Arm the buffer. A failure goes to the pill and stops Always mode from retrying at once.
     pub(super) fn arm_for(&self, prefs: Prefs, app: Option<&'static str>, from_ask: bool) {
-        let body = json!({ "windowMin": prefs.window_min, "apps": app.into_iter().collect::<Vec<_>>() });
+        let body =
+            json!({ "windowMin": prefs.window_min, "apps": app.into_iter().collect::<Vec<_>>() });
         let Ok(start) = serde_json::from_value::<StartBody>(body) else {
             return;
         };
         let (status, _) = self.arm(start);
+        eprintln!(
+            "buffer: arm {} (window {} min, app {:?}, asked: {from_ask})",
+            if status == 200 { "ok" } else { "failed" },
+            prefs.window_min,
+            app
+        );
         let mut watch = self.watch.lock().unwrap();
         watch.last_app = app;
         if status == 200 {
             watch.from_ask = from_ask;
+            watch.error = None;
+            watch.error_at = None;
         } else if self.phase_unlocked_busy_is_false() {
             watch.error = Some(PillError::MicMissing);
+            watch.error_at = Some(Instant::now());
         }
         drop(watch);
         self.wake();
@@ -192,20 +229,22 @@ impl Meetings {
         }
         self.wake();
         let me = self.clone();
-        let _ = std::thread::Builder::new().name("buffer-save".into()).spawn(move || {
-            let (status, _) = me.save_buffer();
-            let mut watch = me.watch.lock().unwrap();
-            watch.saving = false;
-            if status == 200 {
-                watch.started_at = Some(Instant::now());
-                watch.from_ask = false;
-                watch.gone_since = None;
-            } else {
-                watch.error = Some(PillError::SaveFailed);
-            }
-            drop(watch);
-            me.wake();
-        });
+        let _ = std::thread::Builder::new()
+            .name("buffer-save".into())
+            .spawn(move || {
+                let (status, _) = me.save_buffer();
+                let mut watch = me.watch.lock().unwrap();
+                watch.saving = false;
+                if status == 200 {
+                    watch.started_at = Some(Instant::now());
+                    watch.from_ask = false;
+                    watch.gone_since = None;
+                } else {
+                    watch.error = Some(PillError::SaveFailed);
+                }
+                drop(watch);
+                me.wake();
+            });
     }
 
     /// Try again on an error pill.
@@ -221,6 +260,7 @@ impl Meetings {
                 // A live fault on an armed buffer: throw it away and arm a new one.
                 let app = self.watch.lock().unwrap().last_app;
                 if self.phase() == Some(Phase::Armed) {
+                    eprintln!("buffer: thrown away after a fault, arming a new one (the window starts empty)");
                     let _ = self.stop_buffer();
                     self.arm_for(self.buffer_prefs(), app, false);
                 }
@@ -249,6 +289,7 @@ impl Meetings {
 
     /// Delete an armed buffer when the app closes: it was never saved.
     pub fn shutdown(&self) {
+        eprintln!("buffer: stopped, the app is closing");
         let _ = self.stop_buffer();
     }
 
@@ -291,7 +332,13 @@ mod tests {
     #[test]
     fn off_never_asks_and_always_arms_at_once() {
         let m = test_meetings("watch-modes", fake_opener(30.0, Some(30.0)));
-        let put = |mode: &str| m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": mode, "windowMin": 10 }));
+        let put = |mode: &str| {
+            m.handle(
+                "PUT",
+                "/v1/meetings/buffer/settings",
+                json!({ "mode": mode, "windowMin": 10 }),
+            )
+        };
         assert_eq!(put("off").0, 200);
         m.buffer_tick_with(&["Zoom"]);
         assert_eq!(m.watch.lock().unwrap().ask, None);
@@ -299,9 +346,22 @@ mod tests {
         put("always");
         m.buffer_tick_with(&[]);
         assert_eq!(m.live().1["phase"], "armed");
-        let got = m.handle("GET", "/v1/meetings/buffer/settings", Value::Null).1;
-        assert_eq!((got["mode"].as_str(), got["windowMin"].as_f64()), (Some("always"), Some(10.0)));
-        assert_eq!(m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": "sometimes" })).0, 400);
+        let got = m
+            .handle("GET", "/v1/meetings/buffer/settings", Value::Null)
+            .1;
+        assert_eq!(
+            (got["mode"].as_str(), got["windowMin"].as_f64()),
+            (Some("always"), Some(10.0))
+        );
+        assert_eq!(
+            m.handle(
+                "PUT",
+                "/v1/meetings/buffer/settings",
+                json!({ "mode": "sometimes" })
+            )
+            .0,
+            400
+        );
         // Turned off while armed: the next tick deletes the buffer.
         put("off");
         m.buffer_tick_with(&[]);
@@ -312,7 +372,11 @@ mod tests {
     fn a_failed_arm_shows_an_error_and_always_waits_for_the_user() {
         let failing: session::TrackOpener = Arc::new(|_, _| Err("no mic".into()));
         let m = test_meetings("watch-error", failing);
-        m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": "always", "windowMin": 10 }));
+        m.handle(
+            "PUT",
+            "/v1/meetings/buffer/settings",
+            json!({ "mode": "always", "windowMin": 10 }),
+        );
         m.buffer_tick_with(&[]);
         assert_eq!(m.watch.lock().unwrap().error, Some(PillError::MicMissing));
         // No second try until the user presses Try again or Dismiss.
@@ -320,6 +384,38 @@ mod tests {
         assert_eq!(m.watch.lock().unwrap().ask, None);
         m.dismiss();
         assert_eq!(m.watch.lock().unwrap().error, None);
+    }
+
+    #[test]
+    fn a_missing_mic_is_tried_again_after_the_wait_and_clears_when_it_works() {
+        let working = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = working.clone();
+        let inner = fake_opener(30.0, Some(30.0));
+        let opener: session::TrackOpener = Arc::new(move |a, b| {
+            if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                inner(a, b)
+            } else {
+                Err("no mic".into())
+            }
+        });
+        let m = test_meetings("watch-mic-retry", opener);
+        m.handle(
+            "PUT",
+            "/v1/meetings/buffer/settings",
+            json!({ "mode": "always", "windowMin": 10 }),
+        );
+        m.buffer_tick_with(&[]);
+        assert_eq!(m.watch.lock().unwrap().error, Some(PillError::MicMissing));
+        // The mic comes back, but the wait has not passed: the error stays.
+        working.store(true, std::sync::atomic::Ordering::SeqCst);
+        m.buffer_tick_with(&[]);
+        assert_eq!(m.watch.lock().unwrap().error, Some(PillError::MicMissing));
+        // After the wait, the next tick arms the buffer and clears the error.
+        m.watch.lock().unwrap().error_at = Some(Instant::now() - MIC_RETRY);
+        m.buffer_tick_with(&[]);
+        assert_eq!(m.watch.lock().unwrap().error, None);
+        assert_eq!(m.phase(), Some(Phase::Armed));
+        m.stop_buffer();
     }
 
     #[test]

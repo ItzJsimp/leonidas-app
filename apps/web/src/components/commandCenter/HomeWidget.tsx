@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon, RefreshCwIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId, useLayoutEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { cn } from "~/lib/utils";
 
 import { ICONS } from "../twoState/AppRail";
@@ -23,6 +24,9 @@ const TABS = {
 } as const;
 
 export type HomeTab = keyof typeof TABS;
+
+/** Lets a WidgetSkeleton tell its card that it is loading, so the card can keep its real height. */
+const CardLoadingContext = createContext<((loading: boolean) => void) | null>(null);
 
 /** One card with a bold title, a muted count and a body. Today uses it. */
 export function HomeWidget({
@@ -81,8 +85,13 @@ export function HomeCard({
   const titleId = useId();
   const { to, label } = TABS[tab];
   const Icon = ICONS[tab];
+  const [loading, setLoading] = useState(false);
+  // While its skeleton shows, the card keeps the height its content had last time.
+  const { ref, minHeight } = useRememberedHeight<HTMLElement>(`home-card:${tab}`, loading);
   return (
     <section
+      ref={ref}
+      style={minHeight === undefined ? undefined : { minHeight }}
       aria-labelledby={titleId}
       className={cn(
         "relative flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs shadow-black/30 inset-shadow-2xs inset-shadow-white/4",
@@ -115,7 +124,7 @@ export function HomeCard({
           </Link>
         </Tip>
       </div>
-      {children}
+      <CardLoadingContext value={setLoading}>{children}</CardLoadingContext>
     </section>
   );
 }
@@ -165,6 +174,12 @@ export function HomeBody({
 
 /** A quiet placeholder while a read is under way. */
 export function WidgetSkeleton({ rows = 3 }: { readonly rows?: number }) {
+  const setCardLoading = useContext(CardLoadingContext);
+  useLayoutEffect(() => {
+    if (!setCardLoading) return;
+    setCardLoading(true);
+    return () => setCardLoading(false);
+  }, [setCardLoading]);
   return (
     <div role="status" aria-label="Loading" className="grid gap-3">
       {Array.from({ length: rows }, (_, index) => (

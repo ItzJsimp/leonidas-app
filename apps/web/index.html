@@ -10,6 +10,14 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The splash and first screen use Geist. Fetch it now, not when the app CSS arrives. -->
+    <link
+      rel="preload"
+      href="/fonts/gyByhwUxId8gMEwcGFU.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Leonidas" />
@@ -493,6 +501,19 @@
       })();
     </script>
     <style>
+      /* Latin Geist, the same file as src/styles/fonts.css. Declared here so the splash text
+         uses it from the first paint instead of swapping fonts when the app CSS loads. */
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url(/fonts/gyByhwUxId8gMEwcGFU.woff2) format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
       html,
       body,
       #root {
@@ -562,7 +583,9 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        max-width: min(440px, 86vw);
+        /* A fixed width: a width that follows the text jumps each time the status line changes. */
+        box-sizing: border-box;
+        width: min(440px, 86vw);
         padding: 24px;
         text-align: center;
       }
@@ -665,12 +688,16 @@
         transition: width 400ms ease-out;
       }
 
+      /* Two lines reserved: the slow and failed messages are longer than the loading one. */
       #boot-progress-text {
         margin: 8px 0 0;
+        min-height: 3em;
       }
 
+      /* Hidden, not removed: the buttons keep their space so the card does not grow when they show. */
       #boot-actions {
-        display: none;
+        display: flex;
+        visibility: hidden;
         gap: 8px;
         justify-content: center;
         margin-top: 14px;
@@ -694,7 +721,7 @@
 
       #boot-progress[data-state="slow"] #boot-actions,
       #boot-progress[data-state="failed"] #boot-actions {
-        display: flex;
+        visibility: visible;
       }
 
       #boot-progress[data-state="failed"] #boot-progress-text {
@@ -865,7 +892,6 @@
           render();
         };
 
-        checkServer();
         const tick = setInterval(() => {
           if (!document.getElementById("boot-progress")) {
             clearInterval(tick);
@@ -874,7 +900,7 @@
           const elapsed = Date.now() - started;
           if (state === "loading" && elapsed > SLOW_MS) state = "slow";
           if (state !== "failed" && elapsed > FAIL_MS) state = "failed";
-          if (server.state !== "up" && elapsed % 5000 < 500) checkServer();
+          if (server.state !== "up" && elapsed >= 2500 && elapsed % 5000 < 500) checkServer();
           render();
         }, 500);
         render();

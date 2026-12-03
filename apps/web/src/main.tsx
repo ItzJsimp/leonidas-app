@@ -19,6 +19,7 @@ import { clearChunkReloadGuard, reloadOnceForChunkLoadError } from "./lib/chunkR
 import { installUnhandledRejectionToasts, registerUserErrorNavigator } from "./lib/userErrorToast";
 import { registerServiceWorker } from "./lib/serviceWorker";
 import { installDynamicType } from "./lib/dynamicType";
+import { installViewportHeight } from "./lib/viewportHeight";
 
 // Read ?sim= before the router redirects and drops the query.
 captureOnboardingSimRequest();
@@ -29,6 +30,13 @@ const history = isElectron ? createHashHistory() : createBrowserHistory();
 
 const router = getRouter(history);
 registerUserErrorNavigator((to) => router.history.push(to));
+// A tapped phone alert asks the open app to move itself, so the app does not reload.
+navigator.serviceWorker?.addEventListener("message", (event: MessageEvent<unknown>) => {
+  const data = event.data as { type?: string; to?: string } | null;
+  if (data?.type === "open" && typeof data.to === "string" && /^\/(?!\/)/u.test(data.to)) {
+    router.history.push(data.to);
+  }
+});
 installUnhandledRejectionToasts();
 
 if (isElectron) {
@@ -37,6 +45,7 @@ if (isElectron) {
 }
 
 installDynamicType();
+installViewportHeight();
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 

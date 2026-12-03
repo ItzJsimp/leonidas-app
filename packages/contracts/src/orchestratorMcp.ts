@@ -175,6 +175,20 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
         "Name of a subagent in .agents/subagents/. The child starts as that persona. Its model applies when `target` names none.",
     }),
   ),
+  context: Schema.optional(
+    Schema.Literals(["auto", "raw", "full"]).annotate({
+      description:
+        "What the child loads at start. 'raw': only your message, no instruction files, no skills; it can Read files when it needs them. 'full': the normal start with the project's instruction files. Default 'auto': full for a worktree child, an implementation role or a named subagent, raw otherwise. Put everything the child needs in `task`. A raw child that lacks context replies `NEEDS_CONTEXT:`; start it again with 'full'.",
+    }),
+  ),
+  tools: Schema.optional(
+    Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(64)))
+      .check(Schema.isMaxLength(16))
+      .annotate({
+        description:
+          "Raw child only. The built-in tools it may use. Default Read, Grep and Glob. Pass an empty list for a child that only answers from the message.",
+      }),
+  ),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
       description:

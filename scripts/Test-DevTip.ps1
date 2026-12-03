@@ -9,10 +9,11 @@
   - vitest on the changed test files and on the sibling test of each changed source file. For apps/web this includes
     the sibling browser tests, except the files in apps/web/browserTestsKnownFailing.ts.
     A test fails the gate only when origin/main (-Base) does not already fail it (compared by test name).
+  - node scripts/lint-ratchet.ts (the CI lint gate), when the script exists.
   - -Keys re-runs only the named checks (used while bisecting to a culprit branch).
   Returns one object: Status (green | red | unavailable), FailKeys, Notes.
   `unavailable` means the gate could not run (no dependencies, install failed); callers fail open.
-  Check keys: `tsc|<package>` and `test|<package>|<test file relative to the package>`.
+  Check keys: `tsc|<package>`, `test|<package>|<test file relative to the package>` and `lint|ratchet`.
 #>
 [CmdletBinding()]
 param(
@@ -34,6 +35,22 @@ function Get-Package([string]$file) { if ($file -match '^(apps/[^/]+|packages/[^
 $lockHash = (Get-FileHash -LiteralPath (Join-Path $Worktree 'pnpm-lock.yaml') -Algorithm SHA1).Hash
 $stamp = Join-Path $Worktree 'node_modules/.dev-gate-lock'
 $vp = Join-Path $Worktree 'node_modules/.bin/vp.cmd'
+
+# A test file that hangs (a browser launch from a shell) must not freeze the whole queue: stop the run's own
+# process tree by the PID we started, then report no result. 2026-12-01: one hung run blocked every entry.
+$TestRunMinutes = 15
+function Invoke-VitestLimited([string]$report, [string[]]$files) {
+    $log = [System.IO.Path]::GetTempFileName()
+    try {
+        $run = Start-Process -FilePath $vp -ArgumentList (@('test', 'run', '--reporter=json', "--outputFile=$report") + $files) `
+            -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        if (-not $run.WaitForExit($TestRunMinutes * 60000)) {
+            & taskkill /T /F /PID $run.Id *> $null
+            Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue
+            $script:testRunTimedOut = $true
+        }
+    } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
+}
 if (-not (Test-Path -LiteralPath $vp) -or -not (Test-Path -LiteralPath $stamp) -or ((Get-Content -LiteralPath $stamp -Raw).Trim() -ne $lockHash)) {
     $notes.Add('installing dependencies in the merge worktree')
     Push-Location $Worktree
@@ -104,7 +121,7 @@ function Get-BaselineFailedTests([string]$package, [string[]]$files) {
         if ($present.Count -eq 0) { return $out }
         $report = Join-Path $env:TEMP ("dev-gate-base-{0}.json" -f [guid]::NewGuid().ToString('N'))
         Push-Location (Join-Path $Worktree $package)
-        try { & $vp test run --reporter=json --outputFile=$report @present *> $null } finally { Pop-Location }
+        try { Invoke-VitestLimited $report $present } finally { Pop-Location }
         if (-not (Test-Path -LiteralPath $report)) { return $out }
         $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
         Remove-Item -LiteralPath $report -Force
@@ -154,6 +171,8 @@ else {
     }
     if ($tests.Count -gt $MaxTestFiles) { $notes.Add("test files capped at $MaxTestFiles of $($tests.Count)") }
     $tests | Select-Object -First $MaxTestFiles | ForEach-Object { $plan.Add($_) }
+    # The CI lint gate: any lint error missing from scripts/lint-baseline.json fails the landing.
+    if (Test-Path -LiteralPath (Join-Path $Worktree 'scripts/lint-ratchet.ts')) { $plan.Add('lint|ratchet') }
 }
 
 $fail = [System.Collections.Generic.List[string]]::new()
@@ -169,11 +188,12 @@ foreach ($group in ($plan | Where-Object { $_ -like 'test|*' } | Group-Object { 
     $report = Join-Path $env:TEMP ("dev-gate-{0}.json" -f [guid]::NewGuid().ToString('N'))
     if ($files -match '\.browser\.test\.tsx?$') { Install-TestBrowser }
     Push-Location (Join-Path $Worktree $pkg)
-    try { & $vp test run --reporter=json --outputFile=$report @files *> $null } finally { Pop-Location }
+    $script:testRunTimedOut = $false
+    try { Invoke-VitestLimited $report $files } finally { Pop-Location }
     if (-not (Test-Path -LiteralPath $report)) {
         # No report means the runner itself broke (bad config or a missing file): count every file as failed.
         foreach ($f in $files) { $fail.Add("test|$pkg|$f") }
-        $notes.Add("test runner in $pkg produced no report")
+        $notes.Add($(if ($script:testRunTimedOut) { "test run in $pkg hung for over $TestRunMinutes minutes and was stopped" } else { "test runner in $pkg produced no report" }))
         continue
     }
     $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
@@ -189,6 +209,17 @@ foreach ($group in ($plan | Where-Object { $_ -like 'test|*' } | Group-Object { 
         $new = @(if ($names.Count -eq 0 -or $null -eq $known) { $rel } else { $names | Where-Object { $_ -notin $known } })
         if ($new.Count -gt 0) { $fail.Add("test|$pkg|$rel"); $notes.Add("test|$pkg|$rel : $($new.Count) new failure(s), first: $($new[0])") }
         else { $notes.Add("test|$pkg|$rel : only failures origin/main already has") }
+    }
+}
+if ($plan -contains 'lint|ratchet') {
+    $savedPath = $env:PATH
+    $env:PATH = "$(Join-Path $Worktree 'node_modules/.bin');$env:PATH"
+    Push-Location $Worktree
+    try { $out = @(& node scripts/lint-ratchet.ts 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE }
+    finally { Pop-Location; $env:PATH = $savedPath }
+    if ($code -ne 0) {
+        $fail.Add('lint|ratchet')
+        $notes.Add("lint|ratchet : $(@($out | Where-Object { $_ -match '\S' -and $_ -notmatch 'DeprecationWarning|trace-deprecation' })[0..3] -join ' | ')")
     }
 }
 if ($fail.Count -gt 0) { return Result 'red' $fail }

@@ -40,6 +40,7 @@ const noProcesses = ProcessRunner.ProcessRunner.of({
 
 const withWorkspaces = <A, E>(
   use: (fixture: {
+    temp: string;
     personal: string;
     business: string;
     bare: string;
@@ -60,6 +61,7 @@ const withWorkspaces = <A, E>(
     }),
     ({ temp, personal, business, bare }) =>
       use({
+        temp,
         personal,
         business,
         bare,
@@ -261,7 +263,7 @@ it.effect("keeps every native card visible to callers that send no workspace id"
       const board = yield* TaskBoardService.TaskBoardService;
       // An agent run in a SimplyGersi thread files a native card with no id (TaskAutoLog).
       const run = yield* board.cardCreate(
-        { title: "Agent run", actor: "Leonidas", projectId: projects[1]!.id },
+        { title: "Agent run", actor: "Leonidas", kind: "agent_run", projectId: projects[1]!.id },
         projects,
       );
       const ids = (target?: string) =>
@@ -511,6 +513,26 @@ it.effect("resolves focus project links inside their workspace when project slug
       expect((yield* board.focus(all)).sections.every((s) => s.projectId !== businessApp.id)).toBe(
         true,
       );
+    }),
+  ),
+);
+
+it.effect("files a task in the AIOS that holds its project and keeps run records native", () =>
+  withWorkspaces(({ personal, business, temp, projects }) =>
+    Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const task = yield* board.cardCreate(
+        { title: "Business task", actor: "Gersi", projectId: projects[1]!.id },
+        projects,
+      );
+      expect(task.sourceRoot).toBe(business);
+      expect(NodeFS.existsSync(NodePath.join(business, "tasks", "business-task.md"))).toBe(true);
+      expect(NodeFS.existsSync(NodePath.join(personal, "tasks", "business-task.md"))).toBe(false);
+      const run = yield* board.cardCreate(
+        { title: "Agent run", actor: "Leonidas", kind: "agent_run", projectId: projects[1]!.id },
+        projects,
+      );
+      expect(run.sourceRoot).toBe(NodePath.join(temp, "native-state", "task-board"));
     }),
   ),
 );

@@ -2,7 +2,7 @@
 
 Moved whole from the retired `daily-closeout` skill on 2026-11-20. It was the `/daily-closeout` command. AIOS only.
 
-Conduct an interactive, low-friction evening closeout. Gathers deterministic substrate telemetry for today's accomplishments, runs a workspace hygiene gate to catch uncommitted Git drift or unsynced tasks, captures open loose ends and tomorrow's seed priorities, logs a structured dashboard to `logs/closeouts/`, and primes tomorrow morning's [`daily-briefing`](../../daily-briefing/SKILL.md) for continuous loop closure.
+Conduct an interactive, low-friction evening closeout. Gathers deterministic substrate telemetry for today's accomplishments, runs a workspace hygiene gate to catch uncommitted Git drift or unsynced tasks, captures open loose ends and tomorrow's seed priorities, logs a structured dashboard to `logs/closeouts/`, and primes tomorrow morning's `daily-briefing` (an AIOS-only skill) for continuous loop closure.
 
 **Chain position:** Step 4 of the Session Ritual Chain: the end-of-day gate, run after the last [`chat-closeout`](chat-closeout.md) of the day. It consumes deterministic telemetry only and never re-runs chat-closeout's extraction.
 

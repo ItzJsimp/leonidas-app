@@ -71,7 +71,9 @@ export function RailWindow({
         className={
           active !== undefined && active === flushTab
             ? "min-h-0 flex-1 overflow-hidden"
-            : "min-h-0 flex-1 overflow-y-auto p-4"
+            : // A reserved gutter: content that grows past the screen adds a scrollbar without
+              // narrowing the page.
+              "min-h-0 flex-1 overflow-y-auto p-4 scrollbar-gutter-stable"
         }
       >
         {typeof children === "function" ? children(active) : children}

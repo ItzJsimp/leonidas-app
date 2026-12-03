@@ -31,6 +31,9 @@ const FRAME_MS: u32 = 33;
 const MEETING_FRAME_MS: u32 = 100;
 /// Gap between the pill and the bottom of the work area, at 100% scale.
 const BOTTOM_GAP: f32 = 48.0;
+/// Gap between the meeting pill and the top of the work area, at 100% scale. The meeting pill
+/// sits at the top so it never covers the dictation pill at the bottom.
+const TOP_GAP: f32 = 16.0;
 
 /// Peak mic level since the last frame, as `f32` bits. The capture callback raises it with
 /// `fetch_max` (non-negative `f32` bits order like the numbers); each frame takes it back to 0.
@@ -122,6 +125,8 @@ fn create_window() -> Result<HWND, String> {
         let wc = WNDCLASSW {
             lpfnWndProc: Some(DefWindowProcW),
             hInstance: instance,
+            // Without a class cursor Windows shows the busy cursor over the pill buttons.
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             lpszClassName: class.as_ptr(),
             ..std::mem::zeroed()
         };
@@ -148,11 +153,14 @@ fn create_window() -> Result<HWND, String> {
     }
 }
 
-/// Where the pill goes: bottom center of the work area of the monitor under the cursor.
+/// Where the pill goes: bottom center (top center for the meeting pill) of the work area of the monitor under the cursor.
 struct Placement {
     center_x: i32,
     bottom: i32,
+    top: i32,
     scale: f32,
+    /// The monitor this placement was computed for.
+    monitor: isize,
 }
 
 fn placement() -> Placement {
@@ -160,6 +168,7 @@ fn placement() -> Placement {
         let mut cursor = POINT { x: 0, y: 0 };
         GetCursorPos(&mut cursor);
         let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        let monitor_id = monitor as isize;
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
         GetMonitorInfoW(monitor, &mut info);
@@ -170,8 +179,19 @@ fn placement() -> Placement {
         Placement {
             center_x: (work.left + work.right) / 2,
             bottom: work.bottom - (BOTTOM_GAP * scale) as i32,
+            top: work.top + (TOP_GAP * scale) as i32,
+            monitor: monitor_id,
             scale,
         }
+    }
+}
+
+/// The monitor under the mouse right now.
+fn cursor_monitor() -> isize {
+    unsafe {
+        let mut cursor = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut cursor);
+        MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST) as isize
     }
 }
 
@@ -412,7 +432,11 @@ fn cursor_over(hwnd: HWND) -> bool {
     unsafe {
         let (mut at, mut r) = (POINT { x: 0, y: 0 }, std::mem::zeroed());
         GetCursorPos(&mut at);
-        GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom
+        GetWindowRect(hwnd, &mut r) != 0
+            && at.x >= r.left
+            && at.x < r.right
+            && at.y >= r.top
+            && at.y < r.bottom
     }
 }
 
@@ -443,8 +467,14 @@ fn frame(
     if view != f.shown {
         f.since = Instant::now();
     }
-    if f.place.is_none() {
+    // The dictation pill follows the mouse to another monitor. The meeting pill stays put.
+    let moved = view != View::Meeting
+        && f.place
+            .as_ref()
+            .is_some_and(|p| p.monitor != cursor_monitor());
+    if f.place.is_none() || moved {
         f.place = Some(placement());
+        f.last_key = None;
     }
     let place = f.place.as_ref().unwrap();
     if view == View::Recording {
@@ -498,7 +528,11 @@ fn frame(
     }
     let pos = POINT {
         x: place.center_x - w / 2,
-        y: place.bottom - h,
+        y: if meeting_view {
+            place.top
+        } else {
+            place.bottom - h
+        },
     };
     let size = SIZE { cx: w, cy: h };
     let origin = POINT { x: 0, y: 0 };
@@ -640,13 +674,46 @@ mod tests {
                 ("5-meeting-recording", pill::PillMode::Recording),
                 ("6-meeting-paused", pill::PillMode::Paused),
                 ("7-meeting-writing", pill::PillMode::Finishing { left: 3 }),
-                ("8-buffer-armed", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
+                (
+                    "8-buffer-armed",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: false,
+                    },
+                ),
                 ("10-buffer-ask", pill::PillMode::Ask { app: "Zoom" }),
-                ("9-buffer-hover", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: false }),
-                ("11-buffer-mic-only", pill::PillMode::Armed { window_min: 30, fill_pct: 62, mic_only: true }),
-                ("12-buffer-saving", pill::PillMode::Saving { window_min: 30 }),
-                ("13-buffer-call-ended", pill::PillMode::CallEnded { left_s: 102 }),
-                ("14-error", pill::PillMode::Error { error: pill::PillError::MicMissing, retry: true }),
+                (
+                    "9-buffer-hover",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: false,
+                    },
+                ),
+                (
+                    "11-buffer-mic-only",
+                    pill::PillMode::Armed {
+                        window_min: 30,
+                        fill_pct: 62,
+                        mic_only: true,
+                    },
+                ),
+                (
+                    "12-buffer-saving",
+                    pill::PillMode::Saving { window_min: 30 },
+                ),
+                (
+                    "13-buffer-call-ended",
+                    pill::PillMode::CallEnded { left_s: 102 },
+                ),
+                (
+                    "14-error",
+                    pill::PillMode::Error {
+                        error: pill::PillError::MicMissing,
+                        retry: true,
+                    },
+                ),
                 ("15-started-toast", pill::PillMode::Recording),
             ] {
                 let state = PillState {
@@ -654,9 +721,10 @@ mod tests {
                     elapsed_ms: 754_000,
                     levels: [0.6, 0.3],
                     hover: name.contains("hover"),
-                    toast: name
-                        .contains("toast")
-                        .then_some(pill::Toast::Started { age_min: 30, left_pct: 70 }),
+                    toast: name.contains("toast").then_some(pill::Toast::Started {
+                        age_min: 30,
+                        left_pct: 70,
+                    }),
                 };
                 let (pixmap, _) = render_pill(&state, &meters, 0.15, scale, &GdiText).unwrap();
                 save(name, scale, &pixmap);

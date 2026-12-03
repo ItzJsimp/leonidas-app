@@ -777,6 +777,23 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     assert.include(options.systemPrompt as string, "leo:table");
   });
 
+  it("starts a raw persona with its own prompt only", () => {
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-haiku-4-5",
+      },
+      nativeThreadId: "raw-persona-test",
+      resume: false,
+      cwd: "/workspace",
+      persona: { systemPrompt: "Raw prompt only", raw: true },
+      replyStyle: "Custom style marker",
+    });
+    assert.equal(options.systemPrompt, "Raw prompt only");
+    assert.deepEqual(options.settingSources, []);
+    assert.isUndefined(options.plugins);
+  });
+
   it("invalidates live-query reuse when MCP credentials rotate", () => {
     const threadId = ThreadId.make("thread-claude-mcp-credential-rotation");
     const mcpSession = mcpSessionFor(threadId);
@@ -2938,7 +2955,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       taskId: string,
     ) => Effect.Effect<void, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
     readonly backgroundTasks?: (
-      toolUseId: string,
+      toolUseId?: string,
     ) => Effect.Effect<boolean, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
     readonly environment?: NodeJS.ProcessEnv;
     readonly subagentLaunchToolUseId?: string;
@@ -4025,7 +4042,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             { model: "claude-opus-5-5" },
             { effortLevel: "xhigh", fastMode: true, ultracode: true },
             { model: "claude-sonnet-4-6" },
-            { effortLevel: "high", fastMode: null, ultracode: null },
+            { effortLevel: "medium", fastMode: null, ultracode: null },
           ]);
           assert.strictEqual(harness.getOpenedOptions(), originalOptions);
           assert.lengthOf(harness.offeredMessages, 4);
@@ -17853,7 +17870,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           let beforeAnswer: Effect.Effect<void> = Effect.void;
           const harness = yield* makeWakeHarnessWithOptions({
             backgroundTasks: (toolUseId) =>
-              Effect.sync(() => calls.push(toolUseId)).pipe(
+              Effect.sync(() => calls.push(toolUseId ?? "")).pipe(
                 Effect.andThen(
                   backgrounding === "answers after the turn ended" ||
                     backgrounding === "answers after the subagent ran again"

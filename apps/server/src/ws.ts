@@ -162,6 +162,7 @@ import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type ServerConfig as ClientServerConfig,
+  hashServerProviderMetadata,
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
   type FilesystemBrowseFailure,
@@ -646,6 +647,29 @@ function projectFileFailureContext(
 }
 
 const PROVIDER_STATUS_DEBOUNCE_MS = 200;
+const INITIAL_PROVIDER_METADATA_DELAY_MS = 1_800;
+
+function stripHeavyProviderStartupMetadata(
+  providers: ClientServerConfig["providers"],
+): ClientServerConfig["providers"] {
+  let stripped = false;
+  const next = providers.map((provider) => {
+    const hasSkills = (provider.skills?.length ?? 0) > 0;
+    const hasSlashCommands = (provider.slashCommands?.length ?? 0) > 0;
+    const hasWorkspaceSnapshots = (provider.workspaceSnapshots?.length ?? 0) > 0;
+    if (!hasSkills && !hasSlashCommands && !hasWorkspaceSnapshots) {
+      return provider;
+    }
+    stripped = true;
+    return {
+      ...provider,
+      ...(hasSkills ? { skills: [] } : {}),
+      ...(hasSlashCommands ? { slashCommands: [] } : {}),
+      ...(hasWorkspaceSnapshots ? { workspaceSnapshots: [] } : {}),
+    };
+  });
+  return stripped ? next : providers;
+}
 
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
@@ -1975,20 +1999,46 @@ export const layerWsRpc = (
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
       }) {
-        const keybindingsConfig = yield* keybindings.loadConfigState;
-        const currentProviders = yield* providerRegistry.getProviders;
-        const providers = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
-          : currentProviders;
-        const settings = ServerSettings.redactServerSettingsForClient(
-          yield* serverSettings.getSettings,
+        const {
+          keybindingsConfig,
+          currentProviders,
+          usageSources,
+          rawSettings,
+          environment,
+          auth,
+          scratchWorkspaceRoot,
+          lastEventLoopStall,
+          availableEditors,
+          remoteOpenTargetList,
+          directEndpointList,
+        } = yield* Effect.all(
+          {
+            keybindingsConfig: keybindings.loadConfigState,
+            currentProviders: providerRegistry.getProviders,
+            usageSources: options.usageLimitsCommand
+              ? usageLimitSources.current
+              : Effect.succeed([] as const),
+            rawSettings: serverSettings.getSettings,
+            environment: serverEnvironment.getDescriptor,
+            auth: serverAuth.getDescriptor(),
+            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
+            availableEditors: resolveAvailableEditorsForConfig(
+              externalLauncher.resolveAvailableEditors(),
+            ),
+            remoteOpenTargetList: resolveAvailableEditorsForConfig(
+              remoteOpenTargets.resolveTargets(),
+            ),
+            directEndpointList: resolveAvailableEditorsForConfig(directEndpoints.resolve()),
+          },
+          { concurrency: "unbounded" },
         );
-        const environment = yield* serverEnvironment.getDescriptor;
-        const auth = yield* serverAuth.getDescriptor();
-        const scratchWorkspaceRoot = yield* managedFolders.scratchRoot;
-        const lastEventLoopStall = yield* eventLoopMonitor.latestNoticeableStall;
+        const providers = options.usageLimitsCommand
+          ? withUsageLimitsCommands(currentProviders, usageSources)
+          : currentProviders;
+        const settings = ServerSettings.redactServerSettingsForClient(rawSettings);
         const editorConfig = yield* resolveEditorConfig(
-          yield* resolveAvailableEditorsForConfig(externalLauncher.resolveAvailableEditors()),
+          availableEditors,
           resolveFileManagerRevealKindForConfig(externalLauncher.resolveFileManagerRevealKind()),
         );
 
@@ -2001,10 +2051,8 @@ export const layerWsRpc = (
           issues: keybindingsConfig.issues,
           providers,
           ...editorConfig,
-          remoteOpenTargets: yield* resolveAvailableEditorsForConfig(
-            remoteOpenTargets.resolveTargets(),
-          ),
-          directEndpoints: yield* resolveAvailableEditorsForConfig(directEndpoints.resolve()),
+          remoteOpenTargets: remoteOpenTargetList,
+          directEndpoints: directEndpointList,
           observability: {
             logsDirectoryPath: config.logsDir,
             localTracingEnabled: true,
@@ -2160,6 +2208,10 @@ export const layerWsRpc = (
         [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: (input) => threadManagement.stopWorkflow(input),
         [ORCHESTRATION_V2_WS_METHODS.stopBackgroundCommand]: (input) =>
           threadManagement.stopBackgroundCommand(input),
+        [ORCHESTRATION_V2_WS_METHODS.backgroundCommand]: (input) =>
+          threadManagement.backgroundCommand(input),
+        [ORCHESTRATION_V2_WS_METHODS.readBackgroundCommandOutput]: (input) =>
+          threadManagement.readBackgroundCommandOutput(input),
         [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: (input) =>
           readWorkflowScript({ scriptPath: input.scriptPath }),
         [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: (input) =>
@@ -3967,6 +4019,24 @@ export const layerWsRpc = (
               const keybindingsChanges = yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
               const config = yield* loadServerConfig({ usageLimitsCommand });
+              const initialProviders = stripHeavyProviderStartupMetadata(config.providers);
+              const hasDeferredProviderMetadata = initialProviders !== config.providers;
+              const fullProviderMetadataHash = hasDeferredProviderMetadata
+                ? hashServerProviderMetadata(config.providers)
+                : undefined;
+              const providersMetadataUnchanged =
+                hasDeferredProviderMetadata &&
+                input.knownProviderMetadataHash !== undefined &&
+                fullProviderMetadataHash !== undefined &&
+                input.knownProviderMetadataHash === fullProviderMetadataHash;
+              const canCarryUnchangedProviderMetadata =
+                input.carryUnchangedProviderMetadata === true;
+              let lastSentProviderMetadataHash = providersMetadataUnchanged
+                ? fullProviderMetadataHash
+                : undefined;
+              const initialSnapshotConfig = hasDeferredProviderMetadata
+                ? { ...config, providers: initialProviders }
+                : config;
               const keybindingsUpdates = keybindingsChanges.pipe(
                 Stream.map((event) => ({
                   version: 1 as const,
@@ -3982,7 +4052,13 @@ export const layerWsRpc = (
                 // providers so a source refresh that lands before any provider change
                 // still pairs up and reaches the client.
                 Stream.concat(
-                  Stream.fromEffect(providerRegistry.getProviders),
+                  Stream.fromEffect(
+                    hasDeferredProviderMetadata && !providersMetadataUnchanged
+                      ? Effect.sleep(Duration.millis(INITIAL_PROVIDER_METADATA_DELAY_MS)).pipe(
+                          Effect.andThen(providerRegistry.getProviders),
+                        )
+                      : providerRegistry.getProviders,
+                  ),
                   providerRegistry.streamChanges,
                 ),
                 usageLimitSources.streamChanges.pipe(
@@ -3997,16 +4073,38 @@ export const layerWsRpc = (
                 // repeats the snapshot the client already holds. Compare against that
                 // snapshot rather than dropping blindly: a refresh that landed between
                 // the snapshot and the subscription still goes out.
-                (updates) => Stream.concat(rpcInitialItems([config.providers]), updates),
+                (updates) =>
+                  Stream.concat(
+                    rpcInitialItems([
+                      providersMetadataUnchanged ? config.providers : initialProviders,
+                    ]),
+                    updates,
+                  ),
                 Stream.changesWith(
                   (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
                 ),
                 Stream.drop(1),
-                Stream.map((providers) => ({
-                  version: 1 as const,
-                  type: "providerStatuses" as const,
-                  payload: { providers },
-                })),
+                Stream.map((providers) => {
+                  const nextHash = hashServerProviderMetadata(providers);
+                  if (
+                    canCarryUnchangedProviderMetadata &&
+                    nextHash !== undefined &&
+                    nextHash === lastSentProviderMetadataHash
+                  ) {
+                    return {
+                      version: 1 as const,
+                      type: "providerStatuses" as const,
+                      payload: { providers: stripHeavyProviderStartupMetadata(providers) },
+                      providersMetadataUnchanged: true as const,
+                    };
+                  }
+                  lastSentProviderMetadataHash = nextHash;
+                  return {
+                    version: 1 as const,
+                    type: "providerStatuses" as const,
+                    payload: { providers },
+                  };
+                }),
                 Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
               );
               // Gated on the subscriber's capability flag because an
@@ -4054,7 +4152,14 @@ export const layerWsRpc = (
               );
 
               return Stream.concat(
-                rpcInitialItems([{ version: 1 as const, type: "snapshot" as const, config }]),
+                rpcInitialItems([
+                  {
+                    version: 1 as const,
+                    type: "snapshot" as const,
+                    config: initialSnapshotConfig,
+                    ...(providersMetadataUnchanged ? { providersMetadataUnchanged: true } : {}),
+                  },
+                ]),
                 withLateEditorConfig(config, liveUpdates, externalLauncher),
               );
             }),

@@ -8,7 +8,7 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 
 import {
   LAYOUT_PRESET_IDS,
@@ -48,9 +48,14 @@ const MOVES: ReadonlyArray<{ direction: MoveDirection; label: string }> = [
 /**
  * The "three dots" for a chat pane: split in any direction, move the pane,
  * pick a ready-made layout, or close it. Works from the ordinary single-chat
- * view too, where splitting is how a second pane first appears.
+ * view too, where splitting is how a second pane first appears. `panels` adds
+ * the page's own toggles (terminal, side panel) under a separator.
  */
-export const SplitLayoutMenu = memo(function SplitLayoutMenu() {
+export const SplitLayoutMenu = memo(function SplitLayoutMenu({
+  panels,
+}: {
+  readonly panels?: ReactNode;
+}) {
   const { leafId } = useSplitPane();
   const root = useSplitLayoutStore((state) => state.root);
   const actions = useSplitActions();
@@ -81,7 +86,7 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu() {
                   variant="ghost"
                   size="icon-sm"
                   type="button"
-                  aria-label="Choose pane layout"
+                  aria-label="Layout, terminal and side panel"
                   className="shrink-0 [-webkit-app-region:no-drag]"
                 />
               }
@@ -90,7 +95,9 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu() {
         >
           <Columns2Icon className="size-4" />
         </TooltipTrigger>
-        <TooltipPopup side="bottom">Chat panes: split and layout</TooltipPopup>
+        <TooltipPopup side="bottom">
+          Chat panes: split, layout, terminal and side panel
+        </TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" sideOffset={6}>
         <MenuItem
@@ -154,6 +161,12 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu() {
               <XIcon /> Close pane
             </MenuItem>
             <MenuItem onClick={actions.collapse}>Close split view</MenuItem>
+          </>
+        ) : null}
+        {panels ? (
+          <>
+            <MenuSeparator />
+            {panels}
           </>
         ) : null}
       </MenuPopup>

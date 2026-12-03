@@ -1,7 +1,7 @@
 /** Time limits and cache wakes for live task commands (decision 0103). */
 
 const MINUTE_MS = 60_000;
-export const DEFAULT_LIMIT_MS = 30 * MINUTE_MS;
+const DEFAULT_LIMIT_MS = 30 * MINUTE_MS;
 export const MAX_LIMIT_MS = 4 * 60 * MINUTE_MS;
 /** How long the agent has to answer before the command counts as unanswered. */
 export const REPLY_DEADLINE_MS = 10 * MINUTE_MS;

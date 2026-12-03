@@ -22,7 +22,7 @@ import {
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { feedEventOpenTarget, openFeedEvent } from "../eventFeedOpen";
 import { useEventFeedStore } from "../eventFeedStore";
@@ -30,6 +30,8 @@ import { popsUp } from "../notificationRules";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useEnvironmentIds } from "../state/environments";
 import { eventFeedLive, eventsAppend } from "../state/eventFeed";
+import { subagentSpawnApprovalsLive } from "../state/subagents";
+import { modelDisplayName } from "./subagents/spawnApproval.logic";
 import { useEnvironmentQuery } from "../state/query";
 import { environmentShell } from "../state/shell";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -131,6 +133,9 @@ interface NotificationState {
 }
 
 type ThreadNotificationKind = "input" | "completion";
+
+/** A spawn card open this long raises an alert. Shorter waits stay quiet. */
+const SPAWN_WAIT_ALERT_MS = 120_000;
 
 function threadEventType(
   kind: ThreadNotificationKind,
@@ -271,7 +276,24 @@ function EnvironmentNotifications({
   }, [threads]);
   const present = usePresentFeedEvent(environmentId, onNotification, threadsRef);
   const runAppend = useAtomCommand(eventsAppend, { reportFailure: false });
-  const feedAtom = scope === null ? null : eventFeedLive({ environmentId, input: scope });
+  const shellLive = threads !== null;
+  const [feedReady, setFeedReady] = useState(false);
+  useEffect(() => {
+    if (!shellLive || feedReady) return;
+    let rafId = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    rafId = window.requestAnimationFrame(() => {
+      timerId = setTimeout(() => setFeedReady(true), 150);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [shellLive, feedReady]);
+  const feedAtom =
+    scope === null || !shellLive || !feedReady
+      ? null
+      : eventFeedLive({ environmentId, input: scope });
   const feed = useEnvironmentQuery(feedAtom);
 
   useEffect(() => {
@@ -295,6 +317,38 @@ function EnvironmentNotifications({
   useEffect(() => {
     for (const event of feed.data?.fresh ?? []) present(event);
   }, [feed.data, present]);
+
+  // A spawn card that stays open for SPAWN_WAIT_ALERT_MS raises one alert (toast, phone).
+  // A card answered sooner clears its timer, so a quick answer never alerts.
+  const spawnApprovals = useEnvironmentQuery(
+    subagentSpawnApprovalsLive({ environmentId, input: {} }),
+  ).data;
+  const emitRef = useRef(emit);
+  useEffect(() => {
+    emitRef.current = emit;
+  });
+  useEffect(() => {
+    const timers = (spawnApprovals ?? []).map((approval) =>
+      setTimeout(
+        () =>
+          emitRef.current({
+            level: "needs_you",
+            type: "agent.needs_permission",
+            title: "Chat is waiting to start a helper",
+            body: `${approval.threadTitle || "A chat"}: ${approval.subagent} on ${modelDisplayName(approval.model)}`.slice(
+              0,
+              500,
+            ),
+            actor: { kind: "app", name: "Leonidas" },
+            target: { thread: approval.threadId },
+            actions: [{ label: "Open chat", kind: "open_thread", ref: approval.threadId }],
+            dedupe: `${environmentId}:spawn:${approval.id}`,
+          }),
+        Math.max(0, SPAWN_WAIT_ALERT_MS - (Date.now() - Date.parse(approval.requestedAt))),
+      ),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [environmentId, spawnApprovals]);
 
   useEffect(() => {
     if (threads === null) {

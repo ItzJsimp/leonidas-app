@@ -8,10 +8,11 @@ import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { limitsNotice } from "@t3tools/shared/usageLimits";
 import { useNavigate } from "@tanstack/react-router";
 import { RotateCcwIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useConnectedUsageAccounts } from "../../hooks/useConnectedUsageAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { useRememberedHeight } from "../../hooks/useRememberedHeight";
 import { useClientSettings, useUpdateClientSettings } from "../../hooks/useSettings";
 import type { ContextWindowSnapshot } from "../../lib/contextWindow";
 import {
@@ -36,6 +37,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { RefreshIcon } from "../ui/refresh-icon";
+import { Skeleton } from "../ui/skeleton";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ResetCreditDialog, resetCreditsSummary, useResetCredit } from "../usage/UsageLimits";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
@@ -383,11 +385,18 @@ function AccountRows({
 export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUsageProps }) {
   const { environmentId, instanceId } = usage;
   const navigate = useNavigate();
-  const { active, others } = useConnectedUsageAccounts(environmentId, instanceId);
+  const { active, others, known } = useConnectedUsageAccounts(environmentId, instanceId);
+  // The placeholder takes the ledger's last height, so the rows below stay put when it arrives.
+  const { ref: ledgerRef, minHeight: ledgerMinHeight } = useRememberedHeight(
+    "limits-ledger",
+    !known,
+  );
   // The setting first showed the old usage card, so a user who turned that card off keeps limits folded.
   const shown = useClientSettings((settings) => settings.usageOverlayEnabled);
   const updateSettings = useUpdateClientSettings();
   const setShown = (next: boolean) => void updateSettings({ usageOverlayEnabled: next });
+  // Only a user unfold eases the ledger in. Mounting with Limits open (every chat switch) stays still.
+  const [unfolded, setUnfolded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const minute = useNowMinute();
   const now = Date.parse(`${minute}:00Z`);
@@ -406,29 +415,25 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
     return () => clearInterval(timer);
   }, [environmentId, refreshProviders]);
 
-  const activeIds = useMemo(() => new Set(active.map((account) => account.id)), [active]);
-  const accounts = useMemo(() => [...active, ...others], [active, others]);
+  const activeIds = new Set(active.map((account) => account.id));
+  const accounts = [...active, ...others];
   const chatQuotaRefreshKey = active
     .flatMap((account) => account.limits.windows.map((window) => window.usedPercent))
     .join(",");
-  const refreshNow = async () => {
+  const refreshNow = () => {
     if (refreshing) return;
     setRefreshing(true);
-    try {
-      await refreshUsageLimits(environmentId, () => refreshProviders({ environmentId, input: {} }));
-    } catch {
-      // The bars keep their last numbers; the freshness label shows they are old.
-    } finally {
-      setRefreshing(false);
-    }
+    return refreshUsageLimits(environmentId, () => refreshProviders({ environmentId, input: {} }))
+      .catch(() => {
+        // The bars keep their last numbers; the freshness label shows they are old.
+      })
+      .finally(() => setRefreshing(false));
   };
-  const nextReset = useMemo(() => {
-    const times = accounts
-      .flatMap((account) => account.limits.windows)
-      .map((window) => (window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt)))
-      .filter((at) => at > now);
-    return times.length > 0 ? Math.min(...times) : null;
-  }, [accounts, now]);
+  const resetTimes = accounts
+    .flatMap((account) => account.limits.windows)
+    .map((window) => (window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt)))
+    .filter((at) => at > now);
+  const nextReset = resetTimes.length > 0 ? Math.min(...resetTimes) : null;
   // A window that resets while the panel is open is gone from the provider's answer: re-read once.
   useEffect(() => {
     if (nextReset === null) return;
@@ -482,7 +487,10 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
             ? `Limits: ${titleOf(lead)} ${usedPercentLabel(tightest.usedPercent)}% used. Show all accounts`
             : "Limits. Show all accounts"
         }
-        onOpen={() => setShown(true)}
+        onOpen={() => {
+          setUnfolded(true);
+          setShown(true);
+        }}
       >
         {lead ? (
           <>
@@ -558,9 +566,27 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
         </>
       }
     >
-      <div className="flex flex-col gap-1.5">
-        {accounts.length > 0 ? (
-          <div className="overflow-hidden rounded-lg border border-border bg-background">
+      <div
+        className={cn(
+          "flex flex-col gap-1.5",
+          unfolded &&
+            "transition-[opacity,translate] duration-150 ease-drawer starting:-translate-y-0.5 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0",
+        )}
+      >
+        {!known ? (
+          <Skeleton
+            ref={ledgerRef}
+            role="status"
+            aria-label="Loading limits"
+            shape="card"
+            className="h-14"
+            style={ledgerMinHeight === undefined ? undefined : { height: ledgerMinHeight }}
+          />
+        ) : accounts.length > 0 ? (
+          <div
+            ref={ledgerRef}
+            className="overflow-hidden rounded-lg border border-border bg-background"
+          >
             <div
               aria-hidden
               className={cn(

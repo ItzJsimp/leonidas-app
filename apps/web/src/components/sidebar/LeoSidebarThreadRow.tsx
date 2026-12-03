@@ -84,7 +84,7 @@ import { type SnoozePreset, resolveSnoozePresets, pickSnoozePreset } from "../Si
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuShortcut, MenuSeparator } from "../ui/menu";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import { requestCustomSnooze } from "../CustomSnoozeDialog";
+import { requestCustomSnooze } from "../customSnoozeStore";
 import { type SidebarSweepAction, type SortableThreadRowBag } from "./LeoSidebarListMarkers";
 import { type EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";

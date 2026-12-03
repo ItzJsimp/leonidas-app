@@ -9,6 +9,7 @@ import { useState, type FormEvent } from "react";
 import { Input } from "~/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { Kbd } from "~/components/ui/kbd";
+import { cn } from "~/lib/utils";
 import { taskBoardCardCreate } from "~/state/taskBoard";
 import { workspaceScopeInput } from "~/components/workspace/aiosWorkspace.logic";
 import { activeWorkspaceId } from "~/components/workspace/aiosWorkspaceStore";
@@ -88,7 +89,8 @@ export function TaskQuickAdd(props: {
             </InputGroupAddon>
           )}
         </InputGroup>
-        <div className="w-36">
+        {/* A phone shows the date field only once a title is typed. */}
+        <div className={cn("w-36", !title && "max-sm:hidden")}>
           <Input
             size="sm"
             aria-label="Quick add due date"

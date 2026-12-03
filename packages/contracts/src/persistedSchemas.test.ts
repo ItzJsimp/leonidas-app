@@ -33,9 +33,16 @@ function findUndecodableNodes(root: SchemaAST.AST): ReadonlyArray<string> {
         ast.elements.forEach((element, i) => walk(element, `${path}[${i}]`));
         ast.rest.forEach((element) => walk(element, `${path}[]`));
         return;
-      case "Union":
-        ast.types.forEach((member) => walk(member, path));
+      case "Union": {
+        // A field that accepts the string form too decodes from stored text; the date form is
+        // for live events (see OrchestrationV2PendingBackgroundTask.startedAt).
+        const hasStringForm = ast.types.some((member) => member._tag === "String");
+        for (const member of ast.types) {
+          if (hasStringForm && member._tag === "Declaration") continue;
+          walk(member, path);
+        }
         return;
+      }
       case "Suspend":
         walk(ast.thunk(), path);
         return;
@@ -67,11 +74,16 @@ describe("stored orchestration schemas", () => {
     const good = Schema.Struct({ startedAt: Schema.optional(Schema.DateTimeUtcFromString) });
     expect(findUndecodableNodes(Schema.toEncoded(bad).ast)).toEqual(["$.startedAt"]);
     expect(findUndecodableNodes(Schema.toEncoded(good).ast)).toEqual([]);
+    const both = Schema.Struct({
+      startedAt: Schema.optional(Schema.Union([Schema.DateTimeUtcFromString, Schema.DateTimeUtc])),
+    });
+    expect(findUndecodableNodes(Schema.toEncoded(both).ast)).toEqual([]);
   });
 
-  for (const [name, schema] of jsonSchemas) {
-    it(`${name} decodes from stored JSON text in every field`, () => {
+  it.each(jsonSchemas.map(([name, schema]) => ({ name, schema })))(
+    "$name decodes from stored JSON text in every field",
+    ({ schema }) => {
       expect(findUndecodableNodes(Schema.toEncoded(schema).ast)).toEqual([]);
-    });
-  }
+    },
+  );
 });

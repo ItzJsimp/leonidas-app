@@ -142,7 +142,7 @@ function makeEnvironmentSessionAtoms<R, E>(
         });
       })
       .pipe(
-        Atom.swr({ staleTime: 30_000, revalidateOnMount: true }),
+        Atom.swr({ staleTime: 30_000, revalidateOnMount: false }),
         Atom.setIdleTTL(5 * 60_000),
         Atom.withLabel(`environment-session-state:${environmentId}`),
       ),

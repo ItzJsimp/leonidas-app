@@ -1,3 +1,4 @@
+import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { SessionPermissions } from "./SessionPermissions";
 import { AUTH_SCOPE_OPTIONS as PAIRING_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
 import {
@@ -2242,6 +2243,10 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
     DesktopServerExposureState["mode"] | null
   >(null);
   const primaryServerConfig = primaryEnvironment?.serverConfig ?? null;
+  const thisComputerSlot = useRememberedHeight(
+    "settings-this-computer",
+    primaryServerConfig === null,
+  );
   const primaryVersionMismatch = resolveServerConfigVersionMismatch(primaryServerConfig);
   const primaryServerUpdateState = useAtomValue(
     serverEnvironment.updateStateAtom(primaryEnvironmentId),
@@ -3652,129 +3657,140 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
       {primaryEnvironmentId !== null ? (
         <>
           {view === "environments" ? (
-            <SettingsSection
-              {...searchableSetting("connections-environment")}
-              title={
-                primaryEnvironment?.label ?? (desktopBridge ? "This computer" : "Main computer")
-              }
-              icon={
-                <EnvironmentMachineIcon
-                  aria-hidden
-                  kind={
-                    primaryServerConfig
-                      ? resolveEnvironmentMachineKind(primaryServerConfig)
-                      : "desktop"
-                  }
-                  className="size-4"
-                />
-              }
-              headerAction={
-                primaryEnvironmentId !== null ? (
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost-muted"
-                          size="icon-xs"
-                          aria-label="Show more options for this computer"
-                        />
-                      }
-                    >
-                      <EllipsisIcon className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end">
-                      <EnvironmentIconMenu
-                        environmentId={primaryEnvironmentId}
-                        serverConfig={primaryServerConfig}
-                      />
-                    </MenuPopup>
-                  </Menu>
-                ) : null
+            // Rows join this section as the computer's config arrives. Until then it keeps last
+            // visit's height, so the Computers section below does not move.
+            <div
+              ref={thisComputerSlot.ref}
+              style={
+                thisComputerSlot.minHeight === undefined
+                  ? undefined
+                  : { minHeight: thisComputerSlot.minHeight }
               }
             >
-              <LocalEnvironmentSetting />
-              {canManageLocalBackend ? (
-                <SettingsRow
-                  title="Version"
-                  description={
-                    primaryServerUpdateState.status !== "idle" ? (
-                      <ServerUpdateProgress state={primaryServerUpdateState} />
-                    ) : (
-                      [
-                        primaryServerConfig?.environment.serverVersion ?? null,
-                        primaryEnvironment?.displayUrl ?? null,
-                      ]
-                        .filter((value): value is string => value !== null)
-                        .join(" · ") || "Loading…"
-                    )
-                  }
-                  control={
-                    primaryVersionMismatch &&
-                    primaryEnvironmentId !== null &&
-                    primaryServerUpdateState.status !== "running" ? (
-                      <ServerUpdateAction
-                        size="sm"
-                        environmentId={primaryEnvironmentId}
-                        serverLabel={
-                          primaryEnvironment ? `${primaryEnvironment.label} server` : "server"
-                        }
-                        selfUpdate={resolveServerSelfUpdateCapability(primaryServerConfig)}
-                        installation={
-                          primaryServerConfig?.environment.capabilities.serverInstallation
-                        }
-                        desktopAppUpdate={supportsDesktopAppUpdate(primaryServerConfig)}
-                        threadContinuation={supportsServerUpdateThreadContinuation(
-                          primaryServerConfig,
-                        )}
-                        targetVersion={primaryVersionMismatch.clientVersion}
-                        label={
-                          primaryServerUpdateState.status === "failed"
-                            ? "Retry update"
-                            : `Update to ${primaryVersionMismatch.clientVersion}`
-                        }
-                      />
-                    ) : !desktopBridge &&
-                      primaryEnvironmentId !== null &&
-                      primaryServerConfig &&
-                      supportsDesktopAppUpdate(primaryServerConfig) &&
-                      primaryServerUpdateState.status !== "running" ? (
-                      // A browser has no desktop update button, so it asks the host app to check.
-                      <ServerUpdateAction
-                        size="sm"
-                        environmentId={primaryEnvironmentId}
-                        serverLabel={primaryEnvironment?.label ?? "computer"}
-                        selfUpdate="desktop-managed"
-                        desktopAppUpdate
-                        threadContinuation={supportsServerUpdateThreadContinuation(
-                          primaryServerConfig,
-                        )}
-                        targetVersion={primaryServerConfig.environment.serverVersion}
-                        label="Check for updates"
-                        confirmMessage="Check for a newer version and install it? Leonidas closes and opens again on that computer. Running chats may stop."
-                      />
-                    ) : primaryServerUpdateState.status === "idle" && primaryServerConfig ? (
-                      <span className="text-xs text-muted-foreground">Up to date</span>
-                    ) : undefined
-                  }
-                />
-              ) : null}
-              {primaryEnvironment ? (
-                <details className="group px-3 sm:px-4">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                    Permissions
-                    <ChevronRightIcon
-                      aria-hidden
-                      className="size-3 text-muted-foreground group-open:rotate-90"
-                    />
-                  </summary>
-                  <SessionPermissions
-                    environmentId={primaryEnvironment.environmentId}
-                    connected={primaryEnvironment.connection.phase === "connected"}
+              <SettingsSection
+                {...searchableSetting("connections-environment")}
+                title={
+                  primaryEnvironment?.label ?? (desktopBridge ? "This computer" : "Main computer")
+                }
+                icon={
+                  <EnvironmentMachineIcon
+                    aria-hidden
+                    kind={
+                      primaryServerConfig
+                        ? resolveEnvironmentMachineKind(primaryServerConfig)
+                        : "desktop"
+                    }
+                    className="size-4"
                   />
-                </details>
-              ) : null}
-            </SettingsSection>
+                }
+                headerAction={
+                  primaryEnvironmentId !== null ? (
+                    <Menu>
+                      <MenuTrigger
+                        render={
+                          <Button
+                            type="button"
+                            variant="ghost-muted"
+                            size="icon-xs"
+                            aria-label="Show more options for this computer"
+                          />
+                        }
+                      >
+                        <EllipsisIcon className="size-3.5" />
+                      </MenuTrigger>
+                      <MenuPopup align="end">
+                        <EnvironmentIconMenu
+                          environmentId={primaryEnvironmentId}
+                          serverConfig={primaryServerConfig}
+                        />
+                      </MenuPopup>
+                    </Menu>
+                  ) : null
+                }
+              >
+                <LocalEnvironmentSetting />
+                {canManageLocalBackend ? (
+                  <SettingsRow
+                    title="Version"
+                    description={
+                      primaryServerUpdateState.status !== "idle" ? (
+                        <ServerUpdateProgress state={primaryServerUpdateState} />
+                      ) : (
+                        [
+                          primaryServerConfig?.environment.serverVersion ?? null,
+                          primaryEnvironment?.displayUrl ?? null,
+                        ]
+                          .filter((value): value is string => value !== null)
+                          .join(" · ") || "Loading…"
+                      )
+                    }
+                    control={
+                      primaryVersionMismatch &&
+                      primaryEnvironmentId !== null &&
+                      primaryServerUpdateState.status !== "running" ? (
+                        <ServerUpdateAction
+                          size="sm"
+                          environmentId={primaryEnvironmentId}
+                          serverLabel={
+                            primaryEnvironment ? `${primaryEnvironment.label} server` : "server"
+                          }
+                          selfUpdate={resolveServerSelfUpdateCapability(primaryServerConfig)}
+                          installation={
+                            primaryServerConfig?.environment.capabilities.serverInstallation
+                          }
+                          desktopAppUpdate={supportsDesktopAppUpdate(primaryServerConfig)}
+                          threadContinuation={supportsServerUpdateThreadContinuation(
+                            primaryServerConfig,
+                          )}
+                          targetVersion={primaryVersionMismatch.clientVersion}
+                          label={
+                            primaryServerUpdateState.status === "failed"
+                              ? "Retry update"
+                              : `Update to ${primaryVersionMismatch.clientVersion}`
+                          }
+                        />
+                      ) : !desktopBridge &&
+                        primaryEnvironmentId !== null &&
+                        primaryServerConfig &&
+                        supportsDesktopAppUpdate(primaryServerConfig) &&
+                        primaryServerUpdateState.status !== "running" ? (
+                        // A browser has no desktop update button, so it asks the host app to check.
+                        <ServerUpdateAction
+                          size="sm"
+                          environmentId={primaryEnvironmentId}
+                          serverLabel={primaryEnvironment?.label ?? "computer"}
+                          selfUpdate="desktop-managed"
+                          desktopAppUpdate
+                          threadContinuation={supportsServerUpdateThreadContinuation(
+                            primaryServerConfig,
+                          )}
+                          targetVersion={primaryServerConfig.environment.serverVersion}
+                          label="Check for updates"
+                          confirmMessage="Check for a newer version and install it? Leonidas closes and opens again on that computer. Running chats may stop."
+                        />
+                      ) : primaryServerUpdateState.status === "idle" && primaryServerConfig ? (
+                        <span className="text-xs text-muted-foreground">Up to date</span>
+                      ) : undefined
+                    }
+                  />
+                ) : null}
+                {primaryEnvironment ? (
+                  <details className="group px-3 sm:px-4">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      Permissions
+                      <ChevronRightIcon
+                        aria-hidden
+                        className="size-3 text-muted-foreground group-open:rotate-90"
+                      />
+                    </summary>
+                    <SessionPermissions
+                      environmentId={primaryEnvironment.environmentId}
+                      connected={primaryEnvironment.connection.phase === "connected"}
+                    />
+                  </details>
+                ) : null}
+              </SettingsSection>
+            </div>
           ) : null}
           {view === "access" && canManageLocalBackend ? (
             <SettingsSection id="network-access-section" title="Network and remote access">

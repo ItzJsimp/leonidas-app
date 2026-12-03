@@ -44,13 +44,38 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
       ]),
     ),
   });
+  const spawnWaits = Atom.make<ReadonlySet<ThreadId>>(new Set());
   return {
     registry: AtomRegistry.make(),
     snapshotAtom,
     catalogValueAtom,
-    threads: createEnvironmentThreadShellAtoms({ catalogValueAtom, snapshotAtom }),
+    spawnWaits,
+    threads: createEnvironmentThreadShellAtoms({
+      catalogValueAtom,
+      snapshotAtom,
+      spawnWaitThreadIdsAtom: () => spawnWaits,
+    }),
   };
 }
+
+describe("spawn waits", () => {
+  it("reads a thread that waits on a spawn card as needing approval, then clears", () => {
+    const { registry, threads, snapshotAtom, spawnWaits } = makeHarness();
+    const root = { ...v2ThreadShell, id: ThreadId.make("spawn-root") };
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root] });
+    const shell = threads.threadShellAtom({ environmentId, threadId: root.id });
+    const dispose = registry.mount(shell);
+    expect(registry.get(shell)?.pendingSubagentRequest ?? null).toBeNull();
+
+    registry.set(spawnWaits, new Set([root.id]));
+    expect(registry.get(shell)?.pendingSubagentRequest).toBe("approval");
+
+    registry.set(spawnWaits, new Set());
+    expect(registry.get(shell)?.pendingSubagentRequest ?? null).toBeNull();
+    dispose();
+    registry.dispose();
+  });
+});
 
 describe("v2 thread shell lists", () => {
   it("preserves ordered reference arrays when a middle thread changes", () => {

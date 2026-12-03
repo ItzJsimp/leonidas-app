@@ -15,7 +15,7 @@ use crate::groq::{GroqClient, SpeechSegment};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -156,7 +156,15 @@ impl Session {
         finisher: Finisher,
         window_s: f32,
     ) -> Result<Self, String> {
-        Self::launch(id, dir, opener, sources, segmenter, finisher, Some(window_s))
+        Self::launch(
+            id,
+            dir,
+            opener,
+            sources,
+            segmenter,
+            finisher,
+            Some(window_s),
+        )
     }
 
     fn launch(
@@ -181,7 +189,11 @@ impl Session {
         };
         let live = Arc::new(Mutex::new(Live {
             id: id.clone(),
-            phase: if window_s.is_some() { Phase::Armed } else { Phase::Recording },
+            phase: if window_s.is_some() {
+                Phase::Armed
+            } else {
+                Phase::Recording
+            },
             clock: ActiveClock::new(),
             segments: Vec::new(),
             levels: [0.0; 2],
@@ -246,6 +258,7 @@ impl Session {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     dir: PathBuf,
     me: Track,
@@ -401,8 +414,9 @@ fn send_saved(
     sender: &mpsc::Sender<Job>,
     voice: &mut Vec<(f32, super::speakers::Features)>,
 ) {
-    let loaded = read_flac(&ring.path(held.kind, held.index))
-        .and_then(|(pcm, rate)| crate::audio::encode(&pcm, rate).map(|a| (rms(&pcm) < SILENCE_RMS, a)));
+    let loaded = read_flac(&ring.path(held.kind, held.index)).and_then(|(pcm, rate)| {
+        crate::audio::encode(&pcm, rate).map(|a| (rms(&pcm) < SILENCE_RMS, a))
+    });
     match loaded {
         Ok((silent, audio)) => {
             if held.kind == TrackKind::Them && !silent {
@@ -410,7 +424,12 @@ fn send_saved(
             }
             if !silent {
                 live.lock().unwrap().pending += 1;
-                let _ = sender.send(Job { kind: held.kind, index: held.index, t0: held.t0, audio });
+                let _ = sender.send(Job {
+                    kind: held.kind,
+                    index: held.index,
+                    t0: held.t0,
+                    audio,
+                });
             }
         }
         Err(e) => note(live, format!("Cannot read saved audio: {e}")),
@@ -570,6 +589,7 @@ pub fn recover(dir: &Path) -> bool {
 pub(crate) mod tests {
     use super::*;
     use crate::meetings::store::tests::temp_root;
+    use std::sync::atomic::AtomicBool;
     use std::sync::atomic::AtomicUsize;
 
     /// Returns one segment per chunk with the chunk length in the text. Fails the first
@@ -689,7 +709,10 @@ pub(crate) mod tests {
 
     #[test]
     fn an_armed_session_transcribes_nothing_until_saved() {
-        let seg = Arc::new(FakeSegmenter { calls: AtomicUsize::new(0), fail_first: 0 });
+        let seg = Arc::new(FakeSegmenter {
+            calls: AtomicUsize::new(0),
+            fail_first: 0,
+        });
         let session = armed("armed-save", &seg);
         let dir = session.dir.clone();
         thread::sleep(Duration::from_millis(1200));
@@ -706,16 +729,25 @@ pub(crate) mod tests {
         let live = session.live.clone();
         session.join();
         assert_eq!(live.lock().unwrap().phase, Phase::Done);
-        assert!(seg.calls.load(Ordering::SeqCst) > 0, "buffered chunks were transcribed");
+        assert!(
+            seg.calls.load(Ordering::SeqCst) > 0,
+            "buffered chunks were transcribed"
+        );
         let transcript = read_json(&dir.join("transcript.json")).unwrap();
         let first = transcript[0]["t0"].as_f64().unwrap();
-        assert!(first < 2.0, "the meeting starts at the buffer start: {first}");
+        assert!(
+            first < 2.0,
+            "the meeting starts at the buffer start: {first}"
+        );
         assert!(dir.join("me").join("seg-00001.flac").is_file());
     }
 
     #[test]
     fn stopping_an_armed_session_deletes_the_buffer() {
-        let seg = Arc::new(FakeSegmenter { calls: AtomicUsize::new(0), fail_first: 0 });
+        let seg = Arc::new(FakeSegmenter {
+            calls: AtomicUsize::new(0),
+            fail_first: 0,
+        });
         let session = armed("armed-stop", &seg);
         let dir = session.dir.clone();
         thread::sleep(Duration::from_millis(800));

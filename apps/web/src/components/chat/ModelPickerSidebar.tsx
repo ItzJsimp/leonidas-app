@@ -88,7 +88,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
 
   return (
     <Toolbar.Root
-      className="w-11 shrink-0 overflow-hidden bg-muted/30"
+      className="w-11 pointer-coarse:w-14 shrink-0 overflow-hidden bg-muted/30 max-sm:h-14 max-sm:w-full"
       data-model-picker-sidebar="true"
       aria-label="AI accounts"
       orientation="vertical"
@@ -101,18 +101,25 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
         }
       }}
     >
-      <div className="h-full overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div ref={sidebarContentRef} className="relative flex min-h-full flex-col gap-1 p-1">
+      <div className="h-full overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:overflow-x-auto max-sm:overflow-y-hidden">
+        {/* A phone shows the accounts as one row that scrolls sideways. */}
+        <div
+          ref={sidebarContentRef}
+          className="relative flex min-h-full flex-col gap-1 p-1 max-sm:flex-row max-sm:items-center max-sm:gap-1.5 max-sm:px-3"
+        >
           {selectedIndicatorTop !== null ? (
             <div
               data-model-picker-selected-indicator="true"
-              className="pointer-events-none absolute right-1 z-10 h-5 w-0.75 rounded-full bg-primary transition-[top] duration-200 ease-out"
+              className="pointer-events-none absolute right-1 z-10 h-5 w-0.75 rounded-full bg-primary transition-[top] duration-200 ease-out max-sm:hidden"
               style={{ top: selectedIndicatorTop }}
             />
           ) : null}
           {showFavorites ? (
             <>
-              <div className="relative w-full" data-model-picker-provider="favorites">
+              <div
+                className="relative w-full max-sm:w-12 max-sm:shrink-0"
+                data-model-picker-provider="favorites"
+              >
                 <Tooltip>
                   <TooltipTrigger
                     render={
@@ -244,7 +251,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
             return (
               <div
                 key={entry.instanceId}
-                className="relative w-full"
+                className="relative w-full max-sm:w-12 max-sm:shrink-0"
                 data-model-picker-provider={entry.instanceId}
               >
                 <Tooltip

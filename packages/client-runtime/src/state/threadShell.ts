@@ -133,6 +133,10 @@ export function createEnvironmentThreadShellAtoms(input: {
   readonly snapshotAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<OrchestrationV2ShellSnapshot | null>;
+  /** Threads that wait on a spawn card. They read as "approval" like a child's request. */
+  readonly spawnWaitThreadIdsAtom?: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<ReadonlySet<ThreadId>>;
 }) {
   // Point reads and aggregate lists share values without keeping an atom alive
   // for every listed thread. Replaced source objects can be collected.
@@ -180,7 +184,17 @@ export function createEnvironmentThreadShellAtoms(input: {
   const pendingSubagentRequestsAtom = Atom.family((environmentId: EnvironmentId) => {
     let previous = EMPTY_SUBAGENT_REQUESTS;
     return Atom.make((get) => {
-      const next = pendingSubagentRequestsByThread(get(environmentThreadsAtom(environmentId)));
+      const fromChildren = pendingSubagentRequestsByThread(
+        get(environmentThreadsAtom(environmentId)),
+      );
+      const waiting = input.spawnWaitThreadIdsAtom?.(environmentId);
+      const spawnWaits = waiting === undefined ? undefined : get(waiting);
+      let next = fromChildren;
+      if (spawnWaits !== undefined && spawnWaits.size > 0) {
+        const merged = new Map(fromChildren);
+        for (const threadId of spawnWaits) merged.set(threadId, "approval");
+        next = merged;
+      }
       if (
         next.size === previous.size &&
         [...next].every(([threadId, request]) => previous.get(threadId) === request)

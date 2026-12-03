@@ -95,7 +95,8 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      // test/e2e/serverSetup.ts starts fakeCodex.mjs by a joined path knip cannot trace.
+      "entry": ["scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs", "test/e2e/fakeCodex.mjs"],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.

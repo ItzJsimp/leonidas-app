@@ -55,11 +55,11 @@ An interactive skill that requires unanswered choices is unsuitable as the prima
 
 Run each prompt through the composer pipeline:
 
-1. **Engine (Phase 0):** infer the target engine from the request or the launch provider. Use the matching scaffolding profile. When the engine is unknown, use the Universal Safe Default.
-2. **Skills (Phase 1):** use Autonomous Agent Mode. Add a "Required Skill" directive with the verified skill paths inside the prompt body.
+1. **Engine (Phase 0):** infer the target engine from the request or the launch provider. Use the matching scaffolding profile. When the engine is unknown, use Profile D (universal).
+2. **Skills (Phase 1):** run the composer's skill selection with the target project as the root and the mode autonomous. Add one "Required Skill" line per chosen skill, with the verified path, inside the prompt body.
 3. **Audit (Phase 2):** remove no-op lines. State required behavior in positive terms. Keep negative rules only for hard boundaries: writes outside scope, push, delete, spend, secrets. Make every done check binary and observable. Point to evidence by path instead of pasting it.
 4. **Structure (Phase 3):** lay out the sections of [the prompt contract](references/prompt-contract.md) in the profile's format. Give an absolute launch folder, specific starting evidence, exact write scope, selected skill paths, observable gates and a useful fallback for unavailable evidence. Include the execution-time activity recheck: lists become stale after generation.
-5. **Grade:** score every prompt with the composer's 100-point rubric. The composer sets no pass mark, so this skill sets one: revise any prompt below 85 and regrade it. Report a prompt that stays below 85 with its weakness.
+5. **Grade:** score every prompt with the composer's 28-check rubric, in the chat with no subagent. A batch uses the composer's batch bar: 90, with one revise round. A prompt under 85 gets one more round. A prompt that stays under 90 ships with its lost points table.
 
 These prompts run once. Skip the composer's save-to-`prompts/` question unless the user asks to keep a prompt.
 
@@ -90,7 +90,7 @@ Do not create ten task cards or persist the generated prompts unless asked. Reus
 - Each selected candidate has fresh activity evidence and passes both active-work and pairwise overlap checks.
 - Both existing-work and fresh-opportunity pools were inspected; origin labels and the selected mix are shown.
 - Ten prompts are delivered, or the smaller verified count and reason are explicit.
-- `prompt-composer` was read in full this run, and each prompt went through its pipeline and carries a rubric score of 85 or more, or a stated weakness.
+- `prompt-composer` was read in full this run, and each prompt went through its pipeline and scored 90 or more under the composer's batch bar, graded in the chat with no subagent, or ships with its lost points table.
 - Each prompt names verified relevant skills, bounded ownership, a launch-time recheck, unattended fallback and observable acceptance checks.
 - Each prompt has two model picks, one effort level and a one-line reason from live capability, usage and benchmark data, or a stated tool gap.
 - No proposed task was launched, and no absent user reply was treated as authorization.

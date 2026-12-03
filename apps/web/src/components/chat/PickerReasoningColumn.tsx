@@ -1,26 +1,26 @@
-import type { ProviderOptionDescriptor } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
+import { rovingGroup } from "~/lib/rovingGroup";
 import { cn } from "~/lib/utils";
 import {
   effortRowStats,
   type PickerEffortStats,
   type PickerModelStats,
 } from "../../lib/pickerModelStats";
+import type { ModelTraits } from "../../modelTraits";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EffortNumbers, EffortNumbersCard } from "./PickerEffortNumbers";
+import { PickerEffortSlider } from "./PickerEffortSlider";
 import {
-  getDescriptorStringValue,
-  replaceDescriptorCurrentValue,
-  useTraitsSelection,
-  type TraitsMenuContentProps,
+  hasTraitPersistenceTarget,
   type TraitsPersistence,
+  useModelTraitChangeHandler,
 } from "./TraitsPicker";
-import { rovingGroup } from "~/lib/rovingGroup";
 
 /** What the picker adds on top of the traits: this model's benchmark numbers and the two ways out. */
-export interface PickerColumnExtras {
+interface PickerColumnExtras {
   /** Benchmark numbers for the selected model; null while the catalog loads. */
   stats?: PickerModelStats | null;
   /** Opens the benchmarks window on this model. */
@@ -28,6 +28,15 @@ export interface PickerColumnExtras {
   /** Opens the Artificial Analysis key dialog. Only set while no key is saved. */
   onConnectKey?: () => void;
 }
+
+type PickerReasoningColumnProps = {
+  traits: ModelTraits;
+  instanceId?: ProviderInstanceId;
+  model: string | null | undefined;
+  modelName: string | null | undefined;
+  onPromptChange: (prompt: string) => void;
+} & TraitsPersistence &
+  PickerColumnExtras;
 
 type Choice = {
   id: string;
@@ -58,10 +67,37 @@ function ChoiceGroup(props: {
   hint?: ReactNode;
   choices: ReadonlyArray<Choice>;
   disabled?: boolean;
+  /** A phone shows these choices as a stepped slider. */
+  slider?: boolean;
   onPick: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-col">
+    <>
+      {props.slider ? (
+        <div className="flex flex-col sm:hidden">
+          <PickerEffortSlider
+            label={props.label}
+            steps={props.choices}
+            {...(props.disabled === undefined ? {} : { disabled: props.disabled })}
+            onPick={props.onPick}
+          />
+        </div>
+      ) : null}
+      <ChoiceList {...props} className={props.slider ? "max-sm:hidden" : undefined} />
+    </>
+  );
+}
+
+function ChoiceList(props: {
+  label: string;
+  hint?: ReactNode;
+  choices: ReadonlyArray<Choice>;
+  disabled?: boolean;
+  className?: string | undefined;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className={cn("flex flex-col", props.className)}>
       <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{props.label}</span>
         {props.hint ? (
@@ -125,40 +161,30 @@ function ChoiceGroup(props: {
 
 /**
  * The model picker's right column: every trait of the selected model, with the effort levels first.
- * It reads and writes the same options the old traits menu did.
+ * Consumes pre-resolved `ModelTraits` and writes updates through the shared trait change handler.
  */
 export const PickerReasoningColumn = memo(function PickerReasoningColumn(
-  props: TraitsMenuContentProps & TraitsPersistence & PickerColumnExtras,
+  props: PickerReasoningColumnProps,
 ) {
-  const { stats, onOpenBenchmarks, onConnectKey, ...traitsProps } = props;
-  const { models, model } = traitsProps;
-  const {
-    modelSelection,
-    descriptors,
-    selectDescriptors,
-    booleanDescriptors,
-    primarySelectDescriptor,
-    ultrathinkPromptControlled,
-    ultrathinkInBodyText,
-    hasAnyControls,
-    modelIsUnavailable,
-    updateDescriptors,
-    handleSelectChange,
-  } = useTraitsSelection(traitsProps);
-  if (!hasAnyControls || modelIsUnavailable) return null;
+  const { traits, modelName, stats, onOpenBenchmarks, onConnectKey } = props;
+  const onTraitChange = useModelTraitChangeHandler(props);
 
-  const modelName = models.find((entry) => entry.slug === model)?.name ?? model;
+  if (!hasTraitPersistenceTarget(props) || !traits.hasAnyControls || traits.modelIsUnavailable) {
+    return null;
+  }
+
   // Ultrathink is typed in the prompt, so the column does not list it as a level.
-  const pickable = (descriptor: (typeof selectDescriptors)[number]) =>
+  const pickable = (descriptor: (typeof traits.selectDescriptors)[number]) =>
     descriptor.options.filter((option) => !descriptor.promptInjectedValues?.includes(option.id));
-  const selects = selectDescriptors.filter((descriptor) => pickable(descriptor).length > 1);
-  if (selects.length === 0 && booleanDescriptors.length === 0) return null;
-  const primaryOptions = selects.find(
-    (descriptor) => descriptor.id === primarySelectDescriptor?.id,
-  );
+  const selects = traits.selectDescriptors.filter((descriptor) => pickable(descriptor).length > 1);
+  if (selects.length === 0 && traits.booleanDescriptors.length === 0) return null;
+
+  const primaryId = traits.slots.primarySelect?.id ?? null;
+  const primaryOptions = selects.find((descriptor) => descriptor.id === primaryId);
   const hasNumbers =
     primaryOptions !== undefined &&
     pickable(primaryOptions).some((option) => effortRowStats(stats, option.id) !== undefined);
+  const displayName = modelName ?? props.model;
 
   return (
     <div
@@ -169,17 +195,15 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
       data-picker-reasoning-column="true"
     >
       {selects.map((descriptor) => {
-        const isPrimary = descriptor.id === primarySelectDescriptor?.id;
-        const current =
-          isPrimary && ultrathinkPromptControlled
-            ? "ultrathink"
-            : getDescriptorStringValue(descriptor, modelSelection, props.reportedModelSelection);
+        const isPrimary = descriptor.id === primaryId;
+        const current = traits.currentSelectValues[descriptor.id] ?? null;
         return (
           <ChoiceGroup
             key={descriptor.id}
             label={isPrimary ? "Effort" : descriptor.label}
-            hint={isPrimary ? modelName : undefined}
-            disabled={isPrimary && ultrathinkInBodyText}
+            hint={isPrimary ? displayName : undefined}
+            disabled={isPrimary && traits.ultrathink.inBodyText}
+            slider={isPrimary}
             choices={pickable(descriptor).map((option) => ({
               id: option.id,
               label: option.label,
@@ -191,7 +215,9 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
                 ? { numbers: effortRowStats(stats, option.id) ?? null }
                 : {}),
             }))}
-            onPick={(id) => handleSelectChange(descriptor, id)}
+            onPick={(id) =>
+              onTraitChange({ kind: "select", descriptorId: descriptor.id, value: id })
+            }
           />
         );
       })}
@@ -201,7 +227,7 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
           onClick={onOpenBenchmarks}
           className="mx-1.5 flex min-h-8 items-center justify-between gap-2 rounded-md px-2 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
         >
-          <span className="min-w-0 truncate">All metrics for {modelName}</span>
+          <span className="min-w-0 truncate">All metrics for {displayName}</span>
           <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
       ) : null}
@@ -217,7 +243,7 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
           <ChevronRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
       ) : null}
-      {booleanDescriptors.map((descriptor) => (
+      {traits.booleanDescriptors.map((descriptor) => (
         <label
           key={descriptor.id}
           className="mx-1.5 flex min-h-9 cursor-pointer items-center justify-between gap-2 border-t border-border/70 px-2 text-sm"
@@ -225,15 +251,9 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
           {descriptor.label}
           <Switch
             size="sm"
-            checked={descriptor.currentValue === true}
+            checked={traits.currentBooleanValues[descriptor.id] === true}
             onCheckedChange={(on) =>
-              updateDescriptors(
-                replaceDescriptorCurrentValue(
-                  descriptors as ReadonlyArray<ProviderOptionDescriptor>,
-                  descriptor.id,
-                  on,
-                ),
-              )
+              onTraitChange({ kind: "boolean", descriptorId: descriptor.id, value: on })
             }
           />
         </label>
