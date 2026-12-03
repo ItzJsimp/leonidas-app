@@ -1,4 +1,4 @@
-import { beforeEach } from "vitest";
+import { beforeEach } from "@effect/vitest";
 
 import { clearEnvironmentDescriptorCache } from "./descriptor.ts";
 
