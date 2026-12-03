@@ -108,6 +108,8 @@ export default defineConfig({
       // Generated from packages/provider-core outputStandard.ts; formatting it on commit
       // makes it drift from the harness source that `sync-output-standard --check` compares.
       ".agents/rules/output-standard.md",
+      // The Leonidas AIOS owns these skill files and links them in; its own checks format them.
+      ".agents/skills/**",
       ".alchemy",
       "dist",
       "dist-electron",
