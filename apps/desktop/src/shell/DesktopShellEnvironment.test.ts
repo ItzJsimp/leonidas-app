@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The process fixture runs real shell commands with isolated config files.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -759,7 +760,8 @@ describe("DesktopShellEnvironment", () => {
       }),
   );
 
-  it.effect(
+  // The profile paths use backslashes, so only a Windows host can stat the temp profile file.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
     "invalidates cached Windows shell environment when PATH or PowerShell profile changes",
     () =>
       Effect.gen(function* () {
