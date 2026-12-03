@@ -15,7 +15,7 @@ use crate::groq::{GroqClient, SpeechSegment};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -258,6 +258,7 @@ impl Session {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run(
     dir: PathBuf,
     me: Track,
@@ -588,6 +589,7 @@ pub fn recover(dir: &Path) -> bool {
 pub(crate) mod tests {
     use super::*;
     use crate::meetings::store::tests::temp_root;
+    use std::sync::atomic::AtomicBool;
     use std::sync::atomic::AtomicUsize;
 
     /// Returns one segment per chunk with the chunk length in the text. Fails the first

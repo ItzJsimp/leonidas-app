@@ -31,6 +31,7 @@ fn rounded(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, color: (
 }
 
 /// A text button: an outline (two nested capsules) or a filled one.
+#[allow(clippy::too_many_arguments)]
 fn text_button(
     pixmap: &mut Pixmap,
     hits: &mut Vec<Hit>,
@@ -114,7 +115,8 @@ pub fn render_notice(
     let (h, pad, gap, pad_right) = ((40.0 * s).round(), 14.0 * s, 10.0 * s, 6.0 * s);
     let word = |t: &str, size: u32| text.mask(t, size);
     let w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| m.width as f32);
-    let (body, edge, lead): ((u8, u8, u8, u8), (u8, u8, u8, u8), f32);
+    type Rgba = (u8, u8, u8, u8);
+    let (body, edge, lead): (Rgba, Rgba, f32);
     let (line1, line2, button) = match state.mode {
         PillMode::Saving { window_min } => {
             (body, edge, lead) = (BODY, EDGE, 14.0 * s);

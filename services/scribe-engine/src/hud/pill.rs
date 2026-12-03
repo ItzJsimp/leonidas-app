@@ -618,7 +618,7 @@ fn meter(
         for r in [2.4, 4.4] {
             let mut pb = PathBuilder::new();
             for k in 0..=6 {
-                let a = (-0.9 + 1.8 * k as f32 / 6.0) as f32;
+                let a = -0.9 + 1.8 * k as f32 / 6.0;
                 let (px, py) = (ix + (6.8 + r * a.cos()) * s, iy + (6.0 + r * a.sin()) * s);
                 if k == 0 {
                     pb.move_to(px, py);
@@ -765,9 +765,8 @@ mod tests {
                 render_pill(&state(mode), &Meters::default(), 0.0, 1.0, &BoxText).unwrap();
             assert_eq!(pixmap.pixel(0, 0).unwrap().alpha(), 0, "{mode:?} corner");
             let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
-            assert_eq!(
+            assert!(
                 pixmap.pixel(w as u32 / 2, 2).unwrap().alpha() > 200,
-                true,
                 "{mode:?} body"
             );
             assert_eq!(
