@@ -424,8 +424,6 @@
   "apps/web/src/components/split/SplitWorkspace.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/split/SplitWorkspace.tsx\tt3code(no-manual-memo)": 5,
   "apps/web/src/components/split/useSplitActions.ts\treact(refs)": 1,
-  "apps/web/src/components/subagents/SpawnApprovalCoordinator.tsx\tshadcn(no-arbitrary-values)": 1,
-  "apps/web/src/components/subagents/SpawnApprovalCoordinator.tsx\tt3code(no-native-title-tooltip)": 2,
   "apps/web/src/components/subagents/SubagentEditor.tsx\tshadcn(no-restyle)": 4,
   "apps/web/src/components/subagents/SubagentEditor.tsx\tt3code(no-native-title-tooltip)": 1,
   "apps/web/src/components/subagents/SubagentStudio.tsx\tt3code(no-manual-memo)": 1,
