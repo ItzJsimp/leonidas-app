@@ -277,7 +277,10 @@ impl Meetings {
             ("GET", ["buffer", "settings"]) => (200, json!(self.buffer_prefs())),
             ("PUT", ["buffer", "settings"]) => self.set_buffer_prefs(normalize(body)),
             ("POST", ["buffer", "save"]) => self.save_buffer(),
-            ("POST", ["buffer", "stop"]) => self.stop_buffer(),
+            ("POST", ["buffer", "stop"]) => {
+                eprintln!("buffer: stopped by a request (Not now, Stop, or the app)");
+                self.stop_buffer()
+            }
             ("POST", ["stop"]) => self.stop(),
             ("POST", ["pause"]) => self.pause(true),
             ("POST", ["resume"]) => self.pause(false),
