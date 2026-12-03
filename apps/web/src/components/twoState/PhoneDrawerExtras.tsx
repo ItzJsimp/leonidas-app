@@ -15,7 +15,7 @@ import {
 } from "./phoneRecentChats";
 
 /** Starts a chat in the current project. Without a project, the start page explains how to begin. */
-export function usePhoneNewChat() {
+function usePhoneNewChat() {
   const navigate = useNavigate();
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();

@@ -9,7 +9,7 @@ export function sheetOffset(drag: number, height: number): number {
 }
 
 /** Where the sheet would come to rest if the finger let go now (px, y positive = down). */
-export function projectedRest(offset: number, velocity: number): number {
+function projectedRest(offset: number, velocity: number): number {
   // Apple's projection with a fast deceleration rate (0.99): rest = offset + v * 0.099.
   return offset + (velocity / 1000) * (0.99 / (1 - 0.99));
 }

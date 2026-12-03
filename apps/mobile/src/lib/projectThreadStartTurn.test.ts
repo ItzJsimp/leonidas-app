@@ -94,11 +94,11 @@ describe("project thread title", () => {
   it.each([
     {
       comment: undefined,
-      title: "Keep `cache[key]` & <parser> shared. Retry!",
+      title: "Keep `cache[key]` & <parser> shared.…",
     },
     {
       comment: 'Why "shared"?',
-      title: "Keep `cache[key]` & <parser> shared. Retry! Commen...",
+      title: "Keep `cache[key]` & <parser> shared.…",
     },
   ])("uses readable titles and intact links with comment $comment", ({ comment, title }) => {
     const quoteText = "Keep `cache[key]` & <parser> shared.\n  Retry!";

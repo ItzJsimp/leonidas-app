@@ -1972,7 +1972,8 @@ describe("MessagesTimeline", () => {
     expect(markup).toContain("GPT 5.6 Sol");
     expect(markup).toContain("Claude Fable 5");
     expect(markup).not.toContain("Full conversation context");
-    expect(markup).not.toContain("·");
+    // The strategy shows as plain words after the models.
+    expect(markup).toContain("Summary of the whole chat");
 
     // Items persisted before models were stamped recover them from the
     // projection runs: the handoff's run is the target, the newest earlier

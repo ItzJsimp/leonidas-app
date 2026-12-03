@@ -11,7 +11,9 @@ export {
   peekPairingTokenFromUrl,
   PrimaryEnvironmentPairingCredentialRejectedError,
   PrimaryEnvironmentRequestError,
+  PRIMARY_AUTH_HINT_STORAGE_KEY,
   resolveInitialServerAuthGateState,
+  subscribePrimaryAuthRevocation,
   revokeOtherServerClientSessions,
   revokeServerClientSession,
   revokeServerPairingLink,
@@ -22,6 +24,14 @@ export {
   type ServerPairingLinkRecord,
   __resetServerAuthBootstrapForTests,
 } from "./auth";
+
+export {
+  clearCachedPrimaryEnvironmentDescriptor,
+  PRIMARY_ENVIRONMENT_DESCRIPTOR_CACHE_KEY,
+  readCachedPrimaryEnvironmentDescriptor,
+  writeCachedPrimaryEnvironmentDescriptor,
+  type CachedPrimaryEnvironmentDescriptor,
+} from "./descriptorCache";
 
 export { usePrimarySessionState } from "./sessionState";
 

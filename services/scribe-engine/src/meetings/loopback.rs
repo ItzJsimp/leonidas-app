@@ -110,7 +110,9 @@ impl Drop for AppCapture {
 /// Stereo f32 little-endian frames to mono.
 pub fn mono_from_f32_stereo(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(8)
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|f| {
             let l = f32::from_le_bytes([f[0], f[1], f[2], f[3]]);
             let r = f32::from_le_bytes([f[4], f[5], f[6], f[7]]);

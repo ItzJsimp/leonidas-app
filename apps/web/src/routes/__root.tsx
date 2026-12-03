@@ -76,7 +76,10 @@ import {
   THEME_PREFERENCE_STORAGE_KEY,
 } from "../leonidasThemeNotice";
 import { configureClientTracing } from "../observability/clientTracing";
-import { resolveInitialServerAuthGateState } from "../environments/primary";
+import {
+  resolveInitialServerAuthGateState,
+  subscribePrimaryAuthRevocation,
+} from "../environments/primary";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
 import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -160,9 +163,20 @@ function RootRouteNotFoundView() {
 
 function RootRouteView() {
   useEffect(() => installDesktopPasteAsText(window.desktopBridge, window), []);
+  const router = useRouter();
+  const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const { authGateState } = Route.useRouteContext();
   const primaryEnvironmentAuthenticated = authGateState.status === "authenticated";
+  useEffect(() => {
+    if (!primaryEnvironmentAuthenticated) {
+      return;
+    }
+    return subscribePrimaryAuthRevocation(() => {
+      void router.invalidate();
+      void navigate({ to: "/pair", replace: true });
+    });
+  }, [navigate, primaryEnvironmentAuthenticated, router]);
   // Once true, stays true: a visit to /welcome means the bootstrap already chose a route.
   const [returningFromWelcome, setReturningFromWelcome] = useState(pathname === "/welcome");
   if (pathname === "/welcome" && !returningFromWelcome) setReturningFromWelcome(true);

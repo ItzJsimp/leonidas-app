@@ -3,6 +3,7 @@ import {
   listLoginShellCandidates,
   setWindowsPath,
 } from "@t3tools/shared/shell";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -21,6 +23,8 @@ type EnvironmentPatch = Record<string, string>;
 interface ShellEnvironmentConfig {
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
+  readonly baseDir?: string | undefined;
+  readonly refreshScope?: Scope.Scope | undefined;
 }
 
 interface WindowsProbeOptions {
@@ -356,15 +360,120 @@ const readWindowsEnvironment = Effect.fn("desktop.shellEnvironment.readWindowsEn
   },
 );
 
-const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWindowsEnvironment")(
-  function* (
-    config: ShellEnvironmentConfig,
-  ): Effect.fn.Return<boolean, never, ChildProcessSpawner.ChildProcessSpawner> {
+const WINDOWS_SHELL_ENV_CACHE_VERSION = 1;
+const WINDOWS_SHELL_ENV_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const WINDOWS_SHELL_ENV_REFRESH_DELAY = Duration.seconds(5);
+const WINDOWS_SHELL_ENV_CACHE_FILENAME = "windows-shell-env.v1.json";
+
+const WindowsShellEnvCacheSchema = Schema.Struct({
+  version: Schema.Literal(WINDOWS_SHELL_ENV_CACHE_VERSION),
+  updatedAtMs: Schema.Number,
+  basePath: Schema.String,
+  profileStamp: Schema.String,
+  noProfilePath: Schema.String,
+  profilePath: Schema.String,
+  fnmDir: Schema.optional(Schema.String),
+  fnmMultishellPath: Schema.optional(Schema.String),
+});
+type WindowsShellEnvCache = typeof WindowsShellEnvCacheSchema.Type;
+const WindowsShellEnvCacheJson = Schema.fromJsonString(WindowsShellEnvCacheSchema);
+const decodeWindowsShellEnvCache = Schema.decodeUnknownOption(WindowsShellEnvCacheJson);
+const encodeWindowsShellEnvCache = Schema.encodeSync(WindowsShellEnvCacheJson);
+
+const resolveWindowsShellCachePaths = (
+  baseDir: string | undefined,
+): { readonly dir: string; readonly file: string } | null => {
+  if (typeof baseDir !== "string" || baseDir.trim().length === 0) {
+    return null;
+  }
+  const normalizedBaseDir = baseDir.trim().replace(/[\\/]+$/u, "");
+  const dir = `${normalizedBaseDir}/caches`;
+  return { dir, file: `${dir}/${WINDOWS_SHELL_ENV_CACHE_FILENAME}` };
+};
+
+const listWindowsPowerShellProfileCandidates = (env: NodeJS.ProcessEnv): ReadonlyArray<string> => {
+  const roots: string[] = [];
+  const userProfile = trimNonEmpty(env.USERPROFILE);
+  if (Option.isSome(userProfile)) {
+    roots.push(userProfile.value.replace(/[\\/]+$/u, ""));
+  }
+  const oneDrive = trimNonEmpty(env.OneDrive ?? env.OneDriveConsumer ?? env.OneDriveCommercial);
+  if (Option.isSome(oneDrive)) {
+    const normalized = oneDrive.value.replace(/[\\/]+$/u, "");
+    if (!roots.some((existing) => existing.toLowerCase() === normalized.toLowerCase())) {
+      roots.push(normalized);
+    }
+  }
+  return roots.flatMap((root) => [
+    `${root}\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1`,
+    `${root}\\Documents\\WindowsPowerShell\\Microsoft.PowerShell_profile.ps1`,
+  ]);
+};
+
+const computeWindowsProfileStamp = Effect.fn("desktop.shellEnvironment.computeWindowsProfileStamp")(
+  function* (env: NodeJS.ProcessEnv): Effect.fn.Return<string, never, FileSystem.FileSystem> {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const candidates = listWindowsPowerShellProfileCandidates(env);
+    if (candidates.length === 0) {
+      return "none";
+    }
+    const entries = yield* Effect.forEach(
+      candidates,
+      (candidate) =>
+        fileSystem.stat(candidate).pipe(
+          Effect.map((info) => {
+            const mtimeMs = Option.match(info.mtime, {
+              onNone: () => 0,
+              onSome: (date) => date.getTime(),
+            });
+            return `${candidate.toLowerCase()}:${mtimeMs}:${String(info.size)}`;
+          }),
+          Effect.orElseSucceed(() => `${candidate.toLowerCase()}:missing`),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return entries.join("|");
+  },
+);
+
+const applyWindowsEnvironmentPatch = (
+  env: NodeJS.ProcessEnv,
+  patch: {
+    readonly noProfilePath: string | undefined;
+    readonly profilePath: string | undefined;
+    readonly fnmDir: string | undefined;
+    readonly fnmMultishellPath: string | undefined;
+  },
+): void => {
+  const mergedPath = mergePaths("win32", [
+    trimNonEmpty(patch.profilePath),
+    trimNonEmpty(knownWindowsCliDirs(env).join(";")),
+    trimNonEmpty(patch.noProfilePath),
+    readEnvPath(env),
+  ]);
+
+  if (Option.isSome(mergedPath)) {
+    setWindowsPath(env, mergedPath.value);
+  }
+  if (!env.FNM_DIR && patch.fnmDir) {
+    env.FNM_DIR = patch.fnmDir;
+  }
+  if (!env.FNM_MULTISHELL_PATH && patch.fnmMultishellPath) {
+    env.FNM_MULTISHELL_PATH = patch.fnmMultishellPath;
+  }
+};
+
+const probeWindowsEnvironment = Effect.fn("desktop.shellEnvironment.probeWindowsEnvironment")(
+  function* (): Effect.fn.Return<
+    {
+      readonly noProfile: EnvironmentPatch;
+      readonly profile: EnvironmentPatch;
+    },
+    never,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
     // Concurrent, not sequential: these two probes are independent (only their
-    // results are combined below) and each spawns its own PowerShell. Run in
-    // series they sit at offset 0 of desktop.startup, before anything else, and
-    // launch traces measured them at 2718ms then 2066ms — the entire 4.8s
-    // startup span, of which desktop.bootstrap is ~30ms.
+    // results are combined below) and each spawns its own PowerShell.
     const [noProfile, profile] = yield* Effect.all(
       [
         readWindowsEnvironment(["PATH"], { loadProfile: false }),
@@ -372,23 +481,117 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
       ],
       { concurrency: 2 },
     );
-    const mergedPath = mergePaths("win32", [
-      trimNonEmpty(profile.PATH),
-      trimNonEmpty(knownWindowsCliDirs(config.env).join(";")),
-      trimNonEmpty(noProfile.PATH),
-      readEnvPath(config.env),
-    ]);
+    return { noProfile, profile };
+  },
+);
 
-    if (Option.isSome(mergedPath)) {
-      setWindowsPath(config.env, mergedPath.value);
+const writeWindowsShellEnvCache = Effect.fn("desktop.shellEnvironment.writeWindowsShellEnvCache")(
+  function* (
+    cachePaths: { readonly dir: string; readonly file: string },
+    payload: WindowsShellEnvCache,
+  ): Effect.fn.Return<void, never, FileSystem.FileSystem> {
+    const fileSystem = yield* FileSystem.FileSystem;
+    yield* fileSystem
+      .makeDirectory(cachePaths.dir, { recursive: true })
+      .pipe(
+        Effect.andThen(
+          Effect.suspend(() =>
+            fileSystem.writeFileString(cachePaths.file, encodeWindowsShellEnvCache(payload)),
+          ),
+        ),
+        Effect.ignore,
+      );
+  },
+);
+
+const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWindowsEnvironment")(
+  function* (
+    config: ShellEnvironmentConfig,
+  ): Effect.fn.Return<
+    boolean,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+  > {
+    const cachePaths = resolveWindowsShellCachePaths(config.baseDir);
+    const basePath = Option.getOrElse(readEnvPath(config.env), () => "");
+    const nowMs = yield* Clock.currentTimeMillis;
+    const profileStamp = cachePaths === null ? "" : yield* computeWindowsProfileStamp(config.env);
+
+    if (cachePaths !== null) {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const rawCache = yield* fileSystem.readFileString(cachePaths.file).pipe(Effect.option);
+      const cached = Option.flatMap(rawCache, (content) => decodeWindowsShellEnvCache(content));
+      if (
+        Option.isSome(cached) &&
+        cached.value.basePath === basePath &&
+        cached.value.profileStamp === profileStamp &&
+        cached.value.noProfilePath.length > 0 &&
+        cached.value.profilePath.length > 0 &&
+        nowMs - cached.value.updatedAtMs >= 0 &&
+        nowMs - cached.value.updatedAtMs <= WINDOWS_SHELL_ENV_CACHE_TTL_MS
+      ) {
+        applyWindowsEnvironmentPatch(config.env, {
+          noProfilePath: cached.value.noProfilePath,
+          profilePath: cached.value.profilePath,
+          fnmDir: cached.value.fnmDir,
+          fnmMultishellPath: cached.value.fnmMultishellPath,
+        });
+        if (config.refreshScope !== undefined) {
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+          const refresh = Effect.sleep(WINDOWS_SHELL_ENV_REFRESH_DELAY).pipe(
+            Effect.andThen(probeWindowsEnvironment()),
+            Effect.flatMap(({ noProfile, profile }) => {
+              if (!noProfile.PATH || !profile.PATH) {
+                return Effect.void;
+              }
+              return Clock.currentTimeMillis.pipe(
+                Effect.flatMap((refreshedAtMs) =>
+                  writeWindowsShellEnvCache(cachePaths, {
+                    version: WINDOWS_SHELL_ENV_CACHE_VERSION,
+                    updatedAtMs: refreshedAtMs,
+                    basePath,
+                    profileStamp,
+                    noProfilePath: noProfile.PATH!,
+                    profilePath: profile.PATH!,
+                    ...(profile.FNM_DIR ? { fnmDir: profile.FNM_DIR } : {}),
+                    ...(profile.FNM_MULTISHELL_PATH
+                      ? { fnmMultishellPath: profile.FNM_MULTISHELL_PATH }
+                      : {}),
+                  }),
+                ),
+              );
+            }),
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.ignore,
+          );
+          yield* Effect.forkIn(refresh, config.refreshScope);
+        }
+        return true;
+      }
     }
-    if (!config.env.FNM_DIR && profile.FNM_DIR) {
-      config.env.FNM_DIR = profile.FNM_DIR;
+
+    const { noProfile, profile } = yield* probeWindowsEnvironment();
+    applyWindowsEnvironmentPatch(config.env, {
+      noProfilePath: noProfile.PATH,
+      profilePath: profile.PATH,
+      fnmDir: profile.FNM_DIR,
+      fnmMultishellPath: profile.FNM_MULTISHELL_PATH,
+    });
+    const prepared = Boolean(noProfile.PATH && profile.PATH);
+    if (prepared && cachePaths !== null) {
+      yield* writeWindowsShellEnvCache(cachePaths, {
+        version: WINDOWS_SHELL_ENV_CACHE_VERSION,
+        updatedAtMs: nowMs,
+        basePath,
+        profileStamp,
+        noProfilePath: noProfile.PATH!,
+        profilePath: profile.PATH!,
+        ...(profile.FNM_DIR ? { fnmDir: profile.FNM_DIR } : {}),
+        ...(profile.FNM_MULTISHELL_PATH ? { fnmMultishellPath: profile.FNM_MULTISHELL_PATH } : {}),
+      });
     }
-    if (!config.env.FNM_MULTISHELL_PATH && profile.FNM_MULTISHELL_PATH) {
-      config.env.FNM_MULTISHELL_PATH = profile.FNM_MULTISHELL_PATH;
-    }
-    return Boolean(noProfile.PATH && profile.PATH);
+    return prepared;
   },
 );
 
@@ -527,11 +730,14 @@ export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const refreshScope = yield* Effect.scope;
   const installIntoProcess: DesktopShellEnvironment["Service"]["installIntoProcess"] =
     yield* Effect.cached(
       installShellEnvironment({
         env: process.env,
         platform: environment.platform,
+        baseDir: environment.baseDir,
+        refreshScope,
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

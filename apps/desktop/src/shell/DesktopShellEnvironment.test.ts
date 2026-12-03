@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The process fixture runs real shell commands with isolated config files.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -75,6 +76,7 @@ function withProcessEnv<A, E, R>(
 function runShellEnvironment(input: {
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
+  readonly baseDir?: string;
   readonly userShell?: string;
   readonly handler: (
     command: ChildProcess.Command,
@@ -85,6 +87,7 @@ function runShellEnvironment(input: {
     DesktopEnvironment.DesktopEnvironment,
     DesktopEnvironment.DesktopEnvironment.of({
       platform: input.platform,
+      ...(input.baseDir !== undefined ? { baseDir: input.baseDir } : {}),
     } as DesktopEnvironment.DesktopEnvironment["Service"]),
   );
   const layerSpawner = Layer.succeed(
@@ -693,4 +696,137 @@ describe("DesktopShellEnvironment", () => {
       Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
     );
   });
+
+  it.effect(
+    "reuses cached Windows shell environment on warm launch without spawning PowerShell",
+    () =>
+      Effect.gen(function* () {
+        const tempRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-win-shell-cache-"));
+        try {
+          const baseDir = NodePath.join(tempRoot, "base");
+          const userProfile = NodePath.join(tempRoot, "home");
+          NodeFS.mkdirSync(userProfile, { recursive: true });
+          let spawns = 0;
+
+          const firstEnv: NodeJS.ProcessEnv = {
+            PATH: "C:\\Windows\\System32",
+            USERPROFILE: userProfile,
+          };
+          const firstPrepared = yield* runShellEnvironment({
+            env: firstEnv,
+            platform: "win32",
+            baseDir,
+            handler: (command) => {
+              spawns += 1;
+              const args = command._tag === "StandardCommand" ? command.args : [];
+              if (args.includes("-NoProfile")) {
+                return envOutput({ PATH: "C:\\Users\\dev\\bin;C:\\Windows\\System32" });
+              }
+              return envOutput({
+                PATH: "C:\\Users\\dev\\.fnm\\node-versions\\v22\\installation;C:\\Windows\\System32",
+                FNM_DIR: "C:\\Users\\dev\\.fnm",
+                FNM_MULTISHELL_PATH: "C:\\Users\\dev\\.fnm\\multishell",
+              });
+            },
+          });
+          assert.isTrue(firstPrepared);
+          assert.equal(spawns, 2);
+
+          const secondEnv: NodeJS.ProcessEnv = {
+            PATH: "C:\\Windows\\System32",
+            USERPROFILE: userProfile,
+          };
+          const secondPrepared = yield* runShellEnvironment({
+            env: secondEnv,
+            platform: "win32",
+            baseDir,
+            handler: () => {
+              spawns += 1;
+              return "";
+            },
+          });
+          assert.isTrue(secondPrepared);
+          assert.equal(spawns, 2);
+          assert.include(
+            secondEnv.PATH ?? "",
+            "C:\\Users\\dev\\.fnm\\node-versions\\v22\\installation",
+          );
+          assert.include(secondEnv.PATH ?? "", "C:\\Users\\dev\\bin");
+          assert.equal(secondEnv.FNM_DIR, "C:\\Users\\dev\\.fnm");
+          assert.equal(secondEnv.FNM_MULTISHELL_PATH, "C:\\Users\\dev\\.fnm\\multishell");
+        } finally {
+          NodeFS.rmSync(tempRoot, { recursive: true, force: true });
+        }
+      }),
+  );
+
+  // The profile paths use backslashes, so only a Windows host can stat the temp profile file.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
+    "invalidates cached Windows shell environment when PATH or PowerShell profile changes",
+    () =>
+      Effect.gen(function* () {
+        const tempRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-win-shell-inval-"));
+        try {
+          const baseDir = NodePath.join(tempRoot, "base");
+          const userProfile = NodePath.join(tempRoot, "home");
+          const profileDir = NodePath.join(userProfile, "Documents", "PowerShell");
+          const profilePath = NodePath.join(profileDir, "Microsoft.PowerShell_profile.ps1");
+          NodeFS.mkdirSync(profileDir, { recursive: true });
+          NodeFS.writeFileSync(profilePath, "# initial profile\n", "utf8");
+
+          let spawns = 0;
+          const makeHandler = (tag: string) => (command: ChildProcess.Command) => {
+            spawns += 1;
+            const args = command._tag === "StandardCommand" ? command.args : [];
+            if (args.includes("-NoProfile")) {
+              return envOutput({ PATH: `C:\\tools\\${tag};C:\\Windows\\System32` });
+            }
+            return envOutput({ PATH: `C:\\profile\\${tag};C:\\Windows\\System32` });
+          };
+
+          const env1: NodeJS.ProcessEnv = {
+            PATH: "C:\\Windows\\System32",
+            USERPROFILE: userProfile,
+          };
+          yield* runShellEnvironment({
+            env: env1,
+            platform: "win32",
+            baseDir,
+            handler: makeHandler("v1"),
+          });
+          assert.equal(spawns, 2);
+
+          // Changing inherited PATH invalidates the cache
+          const env2: NodeJS.ProcessEnv = {
+            PATH: "C:\\Windows\\System32;C:\\Extra",
+            USERPROFILE: userProfile,
+          };
+          yield* runShellEnvironment({
+            env: env2,
+            platform: "win32",
+            baseDir,
+            handler: makeHandler("v2"),
+          });
+          assert.equal(spawns, 4);
+          assert.include(env2.PATH ?? "", "C:\\profile\\v2");
+
+          // Changing PowerShell profile file size/mtime invalidates the cache
+          NodeFS.writeFileSync(profilePath, "# updated profile with extra content\n", "utf8");
+          const env3: NodeJS.ProcessEnv = {
+            PATH: "C:\\Windows\\System32;C:\\Extra",
+            USERPROFILE: userProfile,
+          };
+          yield* runShellEnvironment({
+            env: env3,
+            platform: "win32",
+            baseDir,
+            handler: makeHandler("v3"),
+          });
+          assert.equal(spawns, 6);
+          assert.include(env3.PATH ?? "", "C:\\profile\\v3");
+        } finally {
+          NodeFS.rmSync(tempRoot, { recursive: true, force: true });
+        }
+      }),
+  );
 });

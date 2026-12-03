@@ -56,7 +56,12 @@ impl Ring {
         write_chunk(&self.dir, kind, index, audio)?;
         self.next[slot] += 1;
         let end = t0 + audio.duration_ms as f32 / 1000.0;
-        self.entries.push_back(Entry { kind, index, t0, end });
+        self.entries.push_back(Entry {
+            kind,
+            index,
+            t0,
+            end,
+        });
         self.prune(end);
         Ok(())
     }
@@ -65,7 +70,11 @@ impl Ring {
     pub fn held(&self) -> Vec<Held> {
         self.entries
             .iter()
-            .map(|e| Held { kind: e.kind, index: e.index, t0: e.t0 })
+            .map(|e| Held {
+                kind: e.kind,
+                index: e.index,
+                t0: e.t0,
+            })
             .collect()
     }
 
@@ -78,7 +87,9 @@ impl Ring {
     }
 
     pub fn path(&self, kind: TrackKind, index: u32) -> PathBuf {
-        self.dir.join(kind.dir()).join(format!("seg-{index:05}.flac"))
+        self.dir
+            .join(kind.dir())
+            .join(format!("seg-{index:05}.flac"))
     }
 
     /// Turn the ring into the start of a meeting. Both tracks are cut to the same start `base`
@@ -113,7 +124,12 @@ impl Ring {
                 std::fs::rename(&from, &to).map_err(|x| x.to_string())?;
             }
             self.next[slot] += 1;
-            self.entries.push_back(Entry { kind: e.kind, index, t0, end: e.end - base });
+            self.entries.push_back(Entry {
+                kind: e.kind,
+                index,
+                t0,
+                end: e.end - base,
+            });
         }
         Ok((base, self.held()))
     }
@@ -135,15 +151,22 @@ impl Ring {
 
 /// Decode one FLAC file to mono samples and its rate.
 pub fn read_flac(path: &Path) -> Result<(Vec<f32>, u32), String> {
-    let mut reader = claxon::FlacReader::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut reader =
+        claxon::FlacReader::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let info = reader.streaminfo();
-    let (channels, scale) = (info.channels as usize, (1i64 << (info.bits_per_sample - 1)) as f32);
+    let (channels, scale) = (
+        info.channels as usize,
+        (1i64 << (info.bits_per_sample - 1)) as f32,
+    );
     let samples: Vec<f32> = reader
         .samples()
         .map(|s| s.map(|v| v as f32 / scale))
         .collect::<Result<_, _>>()
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mono = samples.chunks(channels).map(|f| f.iter().sum::<f32>() / channels as f32).collect();
+    let mono = samples
+        .chunks(channels)
+        .map(|f| f.iter().sum::<f32>() / channels as f32)
+        .collect();
     Ok((mono, info.sample_rate))
 }
 
@@ -179,7 +202,11 @@ mod tests {
             for kind in [TrackKind::Me, TrackKind::Them] {
                 ring.push(kind, i as f32 * 20.0, &chunk(20)).unwrap();
             }
-            assert!(files(&dir) <= 2 * 6, "{} files after chunk {i}", files(&dir));
+            assert!(
+                files(&dir) <= 2 * 6,
+                "{} files after chunk {i}",
+                files(&dir)
+            );
         }
         assert_eq!(files(&dir), ring.held().len());
         assert!(ring.held().iter().all(|h| h.t0 >= 480.0));
@@ -209,7 +236,11 @@ mod tests {
         let (base, held) = ring.promote().unwrap();
         assert_eq!(base, 5.0);
         // Me chunk 1 straddles 5 s and is trimmed to 15 s. Their starts are 0, 15, 35.
-        let me: Vec<f32> = held.iter().filter(|h| h.kind == TrackKind::Me).map(|h| h.t0).collect();
+        let me: Vec<f32> = held
+            .iter()
+            .filter(|h| h.kind == TrackKind::Me)
+            .map(|h| h.t0)
+            .collect();
         assert_eq!(me, vec![0.0, 15.0, 35.0]);
         let (pcm, rate) = read_flac(&ring.path(TrackKind::Me, 1)).unwrap();
         assert_eq!(pcm.len() as u32 / rate, 15);
