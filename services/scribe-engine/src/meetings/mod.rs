@@ -483,7 +483,10 @@ impl Meetings {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             // A buffer that was never saved (the app closed while armed) is thrown away.
-            if Some(&name) != active.as_ref() && entry.path().join("armed.json").is_file() && !entry.path().join("manifest.json").is_file() {
+            if Some(&name) != active.as_ref()
+                && entry.path().join("armed.json").is_file()
+                && !entry.path().join("manifest.json").is_file()
+            {
                 let _ = std::fs::remove_dir_all(entry.path());
             } else if Some(&name) != active.as_ref() && session::recover(&entry.path()) {
                 finish(&entry.path());

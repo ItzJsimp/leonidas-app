@@ -36,7 +36,10 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { mode: Mode::Ask, window_min: buffer::DEFAULT_WINDOW_S / 60.0 }
+        Self {
+            mode: Mode::Ask,
+            window_min: buffer::DEFAULT_WINDOW_S / 60.0,
+        }
     }
 }
 
@@ -123,7 +126,10 @@ impl Meetings {
             }
         };
         if expired {
-            eprintln!("buffer: stopped, its call ended {} s ago", CALL_END_GRACE.as_secs());
+            eprintln!(
+                "buffer: stopped, its call ended {} s ago",
+                CALL_END_GRACE.as_secs()
+            );
             let _ = self.stop_buffer();
             self.watch.lock().unwrap().from_ask = false;
             self.wake();
@@ -135,7 +141,10 @@ impl Meetings {
             watch.error == Some(PillError::MicMissing)
                 && watch.error_at.is_some_and(|t| t.elapsed() >= MIC_RETRY)
         };
-        if retry_mic && !busy && (prefs.mode == Mode::Always || (prefs.mode == Mode::Ask && !calls.is_empty())) {
+        if retry_mic
+            && !busy
+            && (prefs.mode == Mode::Always || (prefs.mode == Mode::Ask && !calls.is_empty()))
+        {
             let app = self.watch.lock().unwrap().last_app;
             self.arm_for(prefs, app, false);
             self.wake();
@@ -173,7 +182,8 @@ impl Meetings {
 
     /// Arm the buffer. A failure goes to the pill and stops Always mode from retrying at once.
     pub(super) fn arm_for(&self, prefs: Prefs, app: Option<&'static str>, from_ask: bool) {
-        let body = json!({ "windowMin": prefs.window_min, "apps": app.into_iter().collect::<Vec<_>>() });
+        let body =
+            json!({ "windowMin": prefs.window_min, "apps": app.into_iter().collect::<Vec<_>>() });
         let Ok(start) = serde_json::from_value::<StartBody>(body) else {
             return;
         };
@@ -219,20 +229,22 @@ impl Meetings {
         }
         self.wake();
         let me = self.clone();
-        let _ = std::thread::Builder::new().name("buffer-save".into()).spawn(move || {
-            let (status, _) = me.save_buffer();
-            let mut watch = me.watch.lock().unwrap();
-            watch.saving = false;
-            if status == 200 {
-                watch.started_at = Some(Instant::now());
-                watch.from_ask = false;
-                watch.gone_since = None;
-            } else {
-                watch.error = Some(PillError::SaveFailed);
-            }
-            drop(watch);
-            me.wake();
-        });
+        let _ = std::thread::Builder::new()
+            .name("buffer-save".into())
+            .spawn(move || {
+                let (status, _) = me.save_buffer();
+                let mut watch = me.watch.lock().unwrap();
+                watch.saving = false;
+                if status == 200 {
+                    watch.started_at = Some(Instant::now());
+                    watch.from_ask = false;
+                    watch.gone_since = None;
+                } else {
+                    watch.error = Some(PillError::SaveFailed);
+                }
+                drop(watch);
+                me.wake();
+            });
     }
 
     /// Try again on an error pill.
@@ -320,7 +332,13 @@ mod tests {
     #[test]
     fn off_never_asks_and_always_arms_at_once() {
         let m = test_meetings("watch-modes", fake_opener(30.0, Some(30.0)));
-        let put = |mode: &str| m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": mode, "windowMin": 10 }));
+        let put = |mode: &str| {
+            m.handle(
+                "PUT",
+                "/v1/meetings/buffer/settings",
+                json!({ "mode": mode, "windowMin": 10 }),
+            )
+        };
         assert_eq!(put("off").0, 200);
         m.buffer_tick_with(&["Zoom"]);
         assert_eq!(m.watch.lock().unwrap().ask, None);
@@ -328,9 +346,22 @@ mod tests {
         put("always");
         m.buffer_tick_with(&[]);
         assert_eq!(m.live().1["phase"], "armed");
-        let got = m.handle("GET", "/v1/meetings/buffer/settings", Value::Null).1;
-        assert_eq!((got["mode"].as_str(), got["windowMin"].as_f64()), (Some("always"), Some(10.0)));
-        assert_eq!(m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": "sometimes" })).0, 400);
+        let got = m
+            .handle("GET", "/v1/meetings/buffer/settings", Value::Null)
+            .1;
+        assert_eq!(
+            (got["mode"].as_str(), got["windowMin"].as_f64()),
+            (Some("always"), Some(10.0))
+        );
+        assert_eq!(
+            m.handle(
+                "PUT",
+                "/v1/meetings/buffer/settings",
+                json!({ "mode": "sometimes" })
+            )
+            .0,
+            400
+        );
         // Turned off while armed: the next tick deletes the buffer.
         put("off");
         m.buffer_tick_with(&[]);
@@ -341,7 +372,11 @@ mod tests {
     fn a_failed_arm_shows_an_error_and_always_waits_for_the_user() {
         let failing: session::TrackOpener = Arc::new(|_, _| Err("no mic".into()));
         let m = test_meetings("watch-error", failing);
-        m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": "always", "windowMin": 10 }));
+        m.handle(
+            "PUT",
+            "/v1/meetings/buffer/settings",
+            json!({ "mode": "always", "windowMin": 10 }),
+        );
         m.buffer_tick_with(&[]);
         assert_eq!(m.watch.lock().unwrap().error, Some(PillError::MicMissing));
         // No second try until the user presses Try again or Dismiss.
@@ -364,7 +399,11 @@ mod tests {
             }
         });
         let m = test_meetings("watch-mic-retry", opener);
-        m.handle("PUT", "/v1/meetings/buffer/settings", json!({ "mode": "always", "windowMin": 10 }));
+        m.handle(
+            "PUT",
+            "/v1/meetings/buffer/settings",
+            json!({ "mode": "always", "windowMin": 10 }),
+        );
         m.buffer_tick_with(&[]);
         assert_eq!(m.watch.lock().unwrap().error, Some(PillError::MicMissing));
         // The mic comes back, but the wait has not passed: the error stays.

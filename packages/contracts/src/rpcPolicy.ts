@@ -32,7 +32,7 @@ export interface RpcPolicyValue {
   readonly category: string;
 }
 
-export class RpcPolicy extends Context.Service<RpcPolicy, RpcPolicyValue>()(
+class RpcPolicy extends Context.Service<RpcPolicy, RpcPolicyValue>()(
   "@t3tools/contracts/rpcPolicy",
 ) {}
 

@@ -105,7 +105,8 @@ mod tests {
     #[test]
     fn pause_drops_the_audio_and_keeps_the_timeline_whole() {
         let dir = temp_root("pause");
-        let sink: Arc<Mutex<Option<Arc<Mutex<Vec<f32>>>>>> = Arc::default();
+        type Sink = Arc<Mutex<Option<Arc<Mutex<Vec<f32>>>>>>;
+        let sink: Sink = Arc::default();
         let handle = sink.clone();
         let opener: TrackOpener = Arc::new(move |kind, _| {
             if kind == TrackKind::Them {
