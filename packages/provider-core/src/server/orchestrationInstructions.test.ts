@@ -28,6 +28,7 @@ describe("T3 orchestration provider instructions", () => {
 
   it("guides model discovery, bounded delegation, and review", () => {
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Tiered orchestration");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "NEEDS_CONTEXT:");
     assert.include(
       LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
       "Keep planning, architecture, integration, and final review",

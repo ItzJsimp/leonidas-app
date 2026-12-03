@@ -118,6 +118,8 @@ export const OrchestrationV2ThreadPersona = Schema.Struct({
   tools: Schema.Array(TrimmedNonEmptyString),
   /** The agent file's `canSpawn`. Only an orchestrator child may start subagents (ADR-0098). */
   canSpawn: Schema.optional(Schema.Boolean),
+  /** A raw child: the prompt stands alone, with no reply-style standard appended. */
+  raw: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2ThreadPersona = typeof OrchestrationV2ThreadPersona.Type;
 
