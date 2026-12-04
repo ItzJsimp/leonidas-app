@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { appLogo } from "./appLogos";
 import {
   chosenApps,
   type AudioChoice,
@@ -17,17 +18,26 @@ import {
 
 const SYSTEM_DEFAULT = "default";
 
-/** A round tile with the app's first letter. The engine gives names, not icons. */
+/** A round tile with the app's logo, or its first letter when the logo is not known. */
 export function AppTile(props: { readonly name: string; readonly className?: string }) {
+  const logo = appLogo(props.name);
   return (
     <span
       aria-hidden
+      style={logo ? { backgroundColor: logo.color } : undefined}
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-full bg-secondary text-2xs font-semibold text-secondary-foreground uppercase",
+        "grid size-5 shrink-0 place-items-center rounded-full text-2xs font-semibold uppercase",
+        logo ? "text-white" : "bg-secondary text-secondary-foreground",
         props.className,
       )}
     >
-      {props.name.slice(0, 1)}
+      {logo ? (
+        <svg viewBox="0 0 24 24" className="size-3 fill-current">
+          <path d={logo.path} />
+        </svg>
+      ) : (
+        props.name.slice(0, 1)
+      )}
     </span>
   );
 }
