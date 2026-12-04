@@ -1,7 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CircleCheckIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { groupCommandCenterThreads } from "~/commandCenter";
 import { Button } from "~/components/ui/button";
@@ -104,6 +104,8 @@ function NeedsYouCard({ className }: { readonly className?: string }) {
   const { needsYou } = useMemo(() => splitFeed(feed.events, marks), [feed.events, marks]);
   const { shown, hidden } = capRows(needsYou, NEEDS_YOU_ROWS);
   const oldest = oldestAt(needsYou);
+  // Only a user clear eases the check in. Opening the page with nothing waiting stays still.
+  const [cleared, setCleared] = useState(false);
 
   const open = (event: MergedFeedEvent) => {
     if (!environmentId) return;
@@ -114,6 +116,7 @@ function NeedsYouCard({ className }: { readonly className?: string }) {
     const ids = needsYou.flatMap(eventIds);
     const before = Object.fromEntries(ids.map((id) => [id, marks[id]]));
     dismissAll(ids);
+    setCleared(true);
     const toastId = toastManager.add({
       type: "success",
       title: `${needsYou.length} ${plural(needsYou.length, "item", "items")} done`,
@@ -147,7 +150,14 @@ function NeedsYouCard({ className }: { readonly className?: string }) {
           />
           {needsYou.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
-              <CircleCheckIcon aria-hidden className="size-6 text-muted-foreground" />
+              <CircleCheckIcon
+                aria-hidden
+                className={cn(
+                  "size-6 text-muted-foreground",
+                  cleared &&
+                    "transition-[opacity,scale] duration-240 ease-drawer starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100",
+                )}
+              />
               <p className="max-w-64 text-sm text-muted-foreground">
                 Questions, permission requests and failures show here.
               </p>
