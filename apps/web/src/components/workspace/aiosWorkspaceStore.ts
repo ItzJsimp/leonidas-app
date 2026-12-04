@@ -4,7 +4,7 @@ import { create } from "zustand";
 // Per device: which AIOS workspace this window shows, keyed by environment id.
 const ACTIVE_WORKSPACE_KEY = "leonidas:workspace:active";
 // Per device: last known AIOS workspace list per environment, so cached shells scope immediately.
-export const WORKSPACE_LIST_CACHE_KEY = "leonidas:workspace:list:v1";
+const WORKSPACE_LIST_CACHE_KEY = "leonidas:workspace:list:v1";
 const MAX_CACHED_ENVIRONMENTS = 32;
 
 const WORKSPACE_STATUSES = new Set(["ready", "missing", "invalid"]);
