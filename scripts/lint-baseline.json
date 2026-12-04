@@ -492,7 +492,6 @@
   "apps/web/src/components/twoState/headerNoStats.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/twoState/PaneDivider.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/twoState/PaneDivider.test.tsx\tt3code(require-disposable-render)": 3,
-  "apps/web/src/components/twoState/PhoneDrawerExtras.tsx\treact(purity)": 1,
   "apps/web/src/components/twoState/RailDrawer.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/twoState/RailDrawer.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/twoState/shellFrame.test.tsx\tt3code(no-dom-test-environment)": 1,
