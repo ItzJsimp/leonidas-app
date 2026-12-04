@@ -68,4 +68,19 @@ describe("web push", () => {
     expect(store.count()).toBe(1);
     expect(makePushStore(dir, send).count()).toBe(1);
   });
+
+  it("reports a refusal that is not a gone phone", async () => {
+    const send = (async () => ({ status: 403 }) as Response) as unknown as typeof fetch;
+    const seen: Array<[string, number]> = [];
+    const store = makePushStore(
+      tmp(),
+      send,
+      () => 0,
+      (host, status) => seen.push([host, status]),
+    );
+    store.add(APPLE);
+    await store.notify();
+    expect(seen).toEqual([[new URL(APPLE).host, 403]]);
+    expect(store.count()).toBe(1);
+  });
 });

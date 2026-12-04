@@ -91,6 +91,8 @@ export function makePushStore(
   dir: string,
   send: typeof fetch = fetch,
   now: () => number = () => Date.now(),
+  /** Called when a push service refuses a wake-up, so a broken setup shows in the log. */
+  onRejected: (host: string, status: number) => void = () => {},
 ): PushStore {
   const vapid = loadVapid(dir);
   const file = NodePath.join(dir, "subscriptions.json");
@@ -124,6 +126,7 @@ export function makePushStore(
               signal: AbortSignal.timeout(10_000),
             });
             if (response.status === 404 || response.status === 410) gone.push(endpoint);
+            else if (response.status >= 300) onRejected(new URL(endpoint).host, response.status);
           } catch {
             // A phone that is offline or a push service that is down: the next alert tries again.
           }

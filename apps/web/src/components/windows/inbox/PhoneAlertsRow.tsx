@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 
 import { Switch } from "~/components/ui/switch";
-import { currentPushSubscription, phoneAlertsSupport, subscribeToPush } from "~/lib/phoneAlerts";
+import {
+  askPushPermission,
+  currentPushSubscription,
+  phoneAlertsSupport,
+  subscribeToPush,
+} from "~/lib/phoneAlerts";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { pushKey, pushSubscribe } from "~/state/phoneAlerts";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -42,21 +47,24 @@ export function PhoneAlertsRow() {
         setOn(false);
         return;
       }
-      const key = await runKey({ environmentId, input: {} });
-      if (key._tag !== "Success") throw new Error("The server did not give a key.");
-      const subscription = await subscribeToPush(key.value.publicKey);
-      if (subscription === "denied") {
+      // Ask first: iOS only shows the prompt while the tap is fresh.
+      if (!(await askPushPermission())) {
         setNote("Alerts are blocked. Turn them on for Leonidas in iPhone Settings.");
         return;
       }
+      const key = await runKey({ environmentId, input: {} });
+      if (key._tag !== "Success") throw new Error("The server did not give a key.");
+      const subscription = await subscribeToPush(key.value.publicKey);
       const saved = await runSubscribe({
         environmentId,
         input: { endpoint: subscription.endpoint },
       });
       if (saved._tag !== "Success") throw new Error("The server did not save this phone.");
       setOn(true);
-    } catch {
-      setNote("Could not turn alerts on. Try again in a moment.");
+    } catch (error) {
+      setNote(
+        `Could not turn alerts on: ${error instanceof Error ? error.message : "unknown error"}`,
+      );
     } finally {
       setBusy(false);
     }

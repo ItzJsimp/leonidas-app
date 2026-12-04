@@ -28,7 +28,13 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const store = makePushStore(NodePath.join(config.stateDir, "push"));
+  const store = makePushStore(
+    NodePath.join(config.stateDir, "push"),
+    fetch,
+    () => Date.now(),
+    (host, status) =>
+      Effect.runFork(Effect.logWarning("push service refused an alert", { host, status })),
+  );
   const alerted = new Set<string>();
   let lastAt = 0;
 

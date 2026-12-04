@@ -18,15 +18,29 @@ export function keyToBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/** The worker is ready once registered. Without one the promise never ends, so give up with a clear reason. */
+async function readyRegistration(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("The app is still starting. Try again.")), 8000),
+    ),
+  ]);
+}
+
 export async function currentPushSubscription(): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await readyRegistration();
   return registration.pushManager.getSubscription();
 }
 
-/** Asks for permission (call from a tap), then subscribes with the server's key. */
-export async function subscribeToPush(publicKey: string): Promise<PushSubscription | "denied"> {
-  if ((await Notification.requestPermission()) !== "granted") return "denied";
-  const registration = await navigator.serviceWorker.ready;
+/** Call first inside the tap: iOS drops the permission prompt once the tap has waited on a network call. */
+export async function askPushPermission(): Promise<boolean> {
+  return (await Notification.requestPermission()) === "granted";
+}
+
+/** Subscribes with the server's key. Permission must already be granted. */
+export async function subscribeToPush(publicKey: string): Promise<PushSubscription> {
+  const registration = await readyRegistration();
   return registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: keyToBytes(publicKey),
