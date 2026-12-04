@@ -37,6 +37,8 @@ import { userErrorToastFields } from "~/lib/userErrorToast";
 interface ChatHeaderProps {
   /** The goal dialog; the title menu opens it through `onOpenGoal`. */
   goalControls?: ReactNode;
+  /** The keep-warm menu, shown beside the title when the cache lasts long enough. */
+  keepWarmControls?: ReactNode;
   hasGoal?: boolean;
   onOpenGoal?: (() => void) | undefined;
   /** True when this header's layout cluster also holds the bell and split toggle. */
@@ -86,6 +88,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   goalControls,
+  keepWarmControls,
   hasGoal = false,
   onOpenGoal,
   hostsShellCorner = false,
@@ -356,6 +359,7 @@ export const ChatHeader = memo(function ChatHeader({
         </div>
 
         {goalControls}
+        {keepWarmControls}
         {isServerThread && aiDesktopOpen ? (
           <LocalVmPanel
             key={`${activeThreadEnvironmentId}:${activeThreadId}`}

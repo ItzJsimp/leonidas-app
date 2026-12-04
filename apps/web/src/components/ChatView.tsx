@@ -7,6 +7,7 @@ import { reportMessageSent } from "../lib/usageAnalytics/reportMessageSent";
 import { setFeedbackActiveModel } from "./feedback/feedbackContext";
 import { deriveVelocitySummary } from "./chat/AgentVelocityMeter.logic";
 import { ThreadGoalControls } from "./chat/ThreadGoalControls";
+import { KeepWarmControl } from "./chat/KeepWarmControl";
 import { GoalBannerActions } from "./chat/GoalBannerActions";
 import { ShellCornerControls } from "./shellCorner/ShellCornerControls";
 import { parseThreadGoalCommand } from "@t3tools/shared/threadGoalCommand";
@@ -10784,6 +10785,25 @@ export default function ChatView(props: ChatViewProps) {
           {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
           {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
           <ChatHeader
+            keepWarmControls={
+              isServerThread ? (
+                <KeepWarmControl
+                  key={`${environmentId}:${activeThread.id}`}
+                  environmentId={environmentId}
+                  threadId={activeThread.id}
+                  untilMs={
+                    serverProjection?.thread.keepWarmUntil
+                      ? DateTime.toEpochMillis(serverProjection.thread.keepWarmUntil)
+                      : null
+                  }
+                  cacheTtlMs={activeContextWindow?.promptCacheTtlMs}
+                  disabled={
+                    !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
+                    activeEnvironmentUnavailable
+                  }
+                />
+              ) : null
+            }
             goalControls={
               isServerThread ? (
                 <ThreadGoalControls
