@@ -112,10 +112,8 @@ describe("TaskBar expanded", () => {
     expect(html).not.toContain("Mark done");
   });
 
-  it("calls an automatic request card a task", () => {
-    const html = renderAt(true, "remote-env", "auto-thread");
-    expect(html).toContain("Task · High");
-    expect(html).not.toContain("Task card");
+  it("shows nothing for a card an older version made from the request", () => {
+    expect(renderAt(true, "remote-env", "auto-thread")).toBe("");
   });
 });
 

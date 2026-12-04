@@ -92,7 +92,7 @@ export function TaskBar(props: {
   const inReview = task.status === "review";
   const isDone = task.status === "done";
   const working = !inReview && !isDone && shell?.runtime?.status === "running";
-  const kind = task.kind === "agent_run" ? "Task" : "Task card";
+  const kind = "Task card";
   const note = inReview ? lastNote(task) : null;
   const open = expanded && !isDone;
   const meta = [kind, priorityLabel(task.priority), task.projectSlug].filter(Boolean).join(" · ");

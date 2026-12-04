@@ -114,7 +114,6 @@ const withBoard = <A, E, R>(
             makeAutoLog({
               taskBoard: board,
               allProjects: Effect.succeed([project]),
-              threadProjectId: () => Effect.succeed(project.id),
               ...(worked ? { worked } : {}),
               ...(notify ? { notify } : {}),
             }),
@@ -158,13 +157,40 @@ const newCard = (board: TaskBoardServiceModule.TaskBoardService["Service"], proj
     project,
   ]);
 
+/** A real card a chat already works on, as one that an agent or a person claimed. */
+const linkedCard = (
+  board: TaskBoardServiceModule.TaskBoardService["Service"],
+  project: Project,
+  threadId: string,
+) =>
+  Effect.gen(function* () {
+    const card = yield* newCard(board, project);
+    return yield* board.cardUpdate(
+      { taskId: card.id, actor: "Mob", agent: { threadId }, status: "in_progress" },
+      [project],
+    );
+  });
+
 describe("TaskAutoLog persistence", () => {
-  it.effect("links a thread to one card and ignores a replayed request", () =>
+  it.effect("files no card for a typed request", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
         yield* log.handle(request("m1", "thread-1"));
-        yield* log.handle(request("m1", "thread-1"));
+        yield* log.handle(request("m2", "thread-1", "Also update the sidebar copy"));
+        yield* log.handle(runEvent("thread-1", "run-1", "completed"));
+        expect((yield* board.workspace([project])).tasks).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect("ignores a replayed request for an explicit card", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const card = yield* newCard(board, project);
+        const log = newLog();
+        yield* log.handle(request("m1", "thread-1", sendPrompt(card)));
+        yield* log.handle(request("m1", "thread-1", sendPrompt(card)));
         const { tasks } = yield* board.workspace([project]);
         expect(tasks).toHaveLength(1);
         expect(tasks[0]!.claimedAgent?.threadId).toBe("thread-1");
@@ -177,7 +203,7 @@ describe("TaskAutoLog persistence", () => {
   it.effect("keeps appending to the same card after a restart", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
-        yield* newLog().handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         const restarted = newLog();
         const followUp = request("m2", "thread-1", "Also update the sidebar copy");
         yield* restarted.handle(followUp);
@@ -241,7 +267,7 @@ describe("TaskAutoLog persistence", () => {
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
-        yield* log.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         yield* log.handle(runEvent("thread-1", "run-1", "completed"));
         yield* log.handle(runEvent("thread-1", "run-1", "completed"));
         const [task] = (yield* board.workspace([project])).tasks;
@@ -251,12 +277,25 @@ describe("TaskAutoLog persistence", () => {
     ),
   );
 
-  it.effect("notifies when a run moves a real card to review, never for the request card", () =>
+  it.effect("notifies when a run moves a real card to review, never for an old request card", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const notices: string[] = [];
         const log = newLog(undefined, (draft) => Effect.sync(() => void notices.push(draft.type)));
-        yield* log.handle(request("m1", "thread-auto"));
+        // A request card from an older version still ends quietly with its chat.
+        const legacy = yield* board.cardCreate(
+          { kind: "agent_run", title: "Fix the login redirect bug", actor: "Leonidas" },
+          [project],
+        );
+        yield* board.cardUpdate(
+          {
+            taskId: legacy.id,
+            actor: "Leonidas",
+            agent: { threadId: "thread-auto" },
+            status: "in_progress",
+          },
+          [project],
+        );
         yield* log.handle(runEvent("thread-auto", "run-a", "completed"));
         expect(notices).toEqual([]);
 
@@ -352,8 +391,7 @@ describe("TaskAutoLog persistence", () => {
   it.effect("retries a failed ledger write on the next event for the same run", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
-        const log0 = newLog();
-        yield* log0.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         let attempts = 0;
         const log = newLog(() =>
           ++attempts === 1
@@ -375,7 +413,7 @@ describe("TaskAutoLog persistence", () => {
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
-        yield* log.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         yield* log.handle(runEvent("thread-1", "run-1", "failed"));
         yield* log.handle(runEvent("thread-1", "run-2", "cancelled"));
         yield* log.handle(runEvent("thread-1", "run-1", "failed"));
@@ -399,7 +437,7 @@ describe("TaskAutoLog sweeper", () => {
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
-        yield* log.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         const now = wallNow + 7 * HOUR;
         yield* log.sweep(now, () => false);
         yield* log.sweep(now, () => false);
@@ -416,7 +454,7 @@ describe("TaskAutoLog sweeper", () => {
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
-        yield* log.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         yield* log.sweep(wallNow + 5 * HOUR, () => false);
         yield* log.sweep(wallNow + 99 * HOUR, (id) => id === "thread-1");
         const { tasks } = yield* board.workspace([project]);
@@ -428,7 +466,7 @@ describe("TaskAutoLog sweeper", () => {
   it.effect("records a run that ended while the server was off, once", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
-        yield* newLog().handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         const restarted = newLog();
         const runs = (id: string) =>
           Effect.succeed(
@@ -448,7 +486,7 @@ describe("TaskAutoLog sweeper", () => {
   it.effect("backfills no ledger entry for a run that ended before the card was last edited", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
-        yield* newLog().handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         const written: Array<string> = [];
         const restarted = newLog(({ run }) => Effect.sync(() => void written.push(run.id)));
         const runs = [
@@ -467,7 +505,7 @@ describe("TaskAutoLog sweeper", () => {
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
-        yield* log.handle(request("m1", "thread-1"));
+        yield* linkedCard(board, project, "thread-1");
         const old = [
           {
             id: "run-old",

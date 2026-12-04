@@ -6,16 +6,16 @@ import { isOpen } from "../taskBoard/taskBoard.logic";
 type Linkable = Pick<TaskBoardTask, "status" | "updatedAt" | "threadIds" | "claimedAgent" | "kind">;
 
 /**
- * The card this chat works on. A real card beats the card made from the request itself
- * (`agent_run`), an open card beats a closed one, and the newest wins a tie.
+ * The card this chat works on. A card an older version made from the request (`agent_run`) is
+ * not one: only a real card counts. An open card beats a closed one, and the newest wins a tie.
  */
 export function pickLinkedCard<T extends Linkable>(
   tasks: ReadonlyArray<T>,
   threadId: string,
 ): T | null {
-  const linked = tasks.filter((task) => linkedThreadIds(task).includes(threadId));
-  const real = linked.filter((task) => task.kind !== "agent_run");
-  const cards = real.length > 0 ? real : linked;
+  const cards = tasks.filter(
+    (task) => task.kind !== "agent_run" && linkedThreadIds(task).includes(threadId),
+  );
   const open = cards.filter(isOpen);
   const pool = open.length > 0 ? open : cards;
   return pool.reduce<T | null>(

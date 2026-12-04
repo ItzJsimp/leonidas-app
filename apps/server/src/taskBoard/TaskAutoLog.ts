@@ -4,7 +4,6 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   Project,
-  ProjectId,
   TaskBoardTask,
   ThreadId,
 } from "@t3tools/contracts";
@@ -23,7 +22,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { aiosSlugFor, TaskBoardService } from "./TaskBoardService.ts";
+import { TaskBoardService } from "./TaskBoardService.ts";
 import { gitRunSummary, replyHeadOf, taskMoveDraft, workedDraft } from "./TaskLedger.ts";
 
 const ACTOR = "Leonidas";
@@ -85,9 +84,8 @@ export type AutoLogEvent =
     };
 
 /**
- * Files every user request as a task card, one card per thread: later messages
- * and the run outcome are appended to the same card's activity log. The card
- * is the log; the agent and the nightly auditor add detail on top of it.
+ * Keeps the cards a chat already works on current: later messages and each run outcome go to the
+ * card's activity log. It never files a card for a chat; a person or an agent does that on purpose.
  *
  * The thread-to-card link is the card's own `thread_id`, never process memory, so a restart,
  * a replayed event or a client that failed to claim the card all resolve to the same card.
@@ -95,7 +93,6 @@ export type AutoLogEvent =
 export const makeAutoLog = (deps: {
   readonly taskBoard: TaskBoardService["Service"];
   readonly allProjects: Effect.Effect<ReadonlyArray<Project>, ProjectService.ProjectOperationError>;
-  readonly threadProjectId: (threadId: ThreadId) => Effect.Effect<ProjectId | undefined>;
   /** Writes the ledger entry for one linked card. A failure leaves the card unmarked, so a replay retries. */
   readonly worked?: (input: {
     readonly task: TaskBoardTask;
@@ -147,31 +144,8 @@ export const makeAutoLog = (deps: {
         return;
       }
 
-      const projectId = yield* deps.threadProjectId(message.threadId);
-      const project = projects.find((candidate) => candidate.id === projectId);
-      // A stable key makes a replay or a racing duplicate resolve to the same card.
-      const task = yield* taskBoard.cardCreate(
-        {
-          idempotencyKey: `task-auto-log:${message.threadId}`,
-          kind: "agent_run",
-          title: titleFromRequest(message.text),
-          description: `${message.text.trim()}\n\nThread: ${message.threadId}`,
-          projectSlug: project ? aiosSlugFor(project) : null,
-          actor: ACTOR,
-        },
-        projects,
-      );
-      if (hasMarker(task, marker)) return;
-      yield* taskBoard.cardUpdate(
-        {
-          taskId: task.id,
-          actor: ACTOR,
-          status: "in_progress",
-          agent: { threadId: message.threadId },
-          note: `Agent started on this request. ${marker}`,
-        },
-        projects,
-      );
+      // No card: a chat is not a task. A card is for work another thread or agent picks up, or
+      // for facts that must not get lost, so a person or an agent files it on purpose.
     });
 
   // Every card sharing the thread (a batch sends several to one agent) gets the outcome. A run
@@ -362,11 +336,6 @@ export const make = Effect.gen(function* () {
         ),
       ),
     allProjects: projectService.snapshot.pipe(Effect.map((snapshot) => snapshot.projects)),
-    threadProjectId: (threadId) =>
-      projections.getThreadShell(threadId).pipe(
-        Effect.map((shell) => shell?.projectId),
-        Effect.catchCause(() => Effect.succeed(undefined)),
-      ),
   });
 
   const liveThreads = projections

@@ -226,7 +226,7 @@ const BoardTaskUpdateTool = Tool.make("leo_board_task_update", {
 
 const BoardTaskCreateTool = Tool.make("leo_board_task_create", {
   description:
-    "Create a new task card for the user, in this thread's project unless you pass projectSlug. Use it for follow-up work you find but should not do now, not for work you are about to finish.",
+    "Create a task card in this thread's project unless you pass projectSlug. Only for work another thread or agent will pick up later, or a fact that must not get lost. Never for a chat or for work you finish now. Title: the outcome, 8 words or fewer.",
   parameters: OrchestratorMcpBoardTaskCreateInput,
   success: OrchestratorMcpBoardTaskRow,
   failure: OrchestratorMcpFailure,
