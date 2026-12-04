@@ -71,13 +71,9 @@ const execPowerShell = (exe: string, script: string, action: string) =>
 
 /** Runs the control script from `dir`. Uses `pwsh`, or Windows PowerShell when `pwsh` is missing. */
 export function makeScriptRun(dir: string): Run {
-  let script: Promise<string> | undefined;
   return async (action) => {
-    script ??= installGameModeScripts(dir);
-    const file = await script.catch((error: unknown) => {
-      script = undefined;
-      throw error;
-    });
+    // Checked on every run: a script changed on disk is written back before it runs.
+    const file = await installGameModeScripts(dir);
     try {
       return await execPowerShell("pwsh", file, action);
     } catch (error) {
