@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { observeResize } from "~/lib/observeResize";
+import { useClientSettings } from "../../hooks/useSettings";
 import { createHeroDots, stepHeroDots } from "./heroDots";
 
 // 30 frames a second is plenty for a slow drift and halves the cost.
@@ -12,11 +13,13 @@ const SPRITE_PX = 64;
 /**
  * Slow soft red dots behind every chat, dimmer behind an active chat. They
  * always drift (Jake's choice: the drift is slow, so it ignores the system
- * reduced-motion setting). The browser stops animation frames in a hidden
- * window, so it costs nothing there.
+ * reduced-motion setting). The Calm motion setting is the one switch that
+ * freezes them: they are drawn once and stay still. The browser stops
+ * animation frames in a hidden window, so it costs nothing there.
  */
 export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const calmMotion = useClientSettings((settings) => settings.calmMotion);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -79,13 +82,13 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
     };
 
     const unobserve = observeResize(canvas, resize);
-    // A phone draws the dots once and keeps them still: a 30 fps canvas drains the battery.
-    if (!window.matchMedia("(pointer: coarse)").matches) start();
+    // Calm motion and a phone draw the dots once and keep them still: a 30 fps canvas drains the battery.
+    if (!calmMotion && !window.matchMedia("(pointer: coarse)").matches) start();
     return () => {
       stop();
       unobserve();
     };
-  }, []);
+  }, [calmMotion]);
 
   return (
     <canvas
