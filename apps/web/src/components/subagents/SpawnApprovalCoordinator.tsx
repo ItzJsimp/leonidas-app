@@ -94,7 +94,10 @@ function SpawnApprovalCard(props: {
     approval.accountUsage === undefined
       ? approval.account
       : `${approval.account} · ${approval.accountUsage}`,
-    approval.roughCost === undefined ? null : `About ${approval.roughCost}`,
+    // roughCost already reads "about $0.03" or "under $0.01".
+    approval.roughCost === undefined
+      ? null
+      : approval.roughCost.charAt(0).toUpperCase() + approval.roughCost.slice(1),
   ].filter((chip): chip is string => chip !== null && chip.length > 0);
 
   return (
