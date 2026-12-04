@@ -37,6 +37,7 @@ import {
   sameThreadPullRequests,
 } from "./shellReducer.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
+import { batchStreamByFrame } from "./frameBatch.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
 
 export type EnvironmentShellStatus = "empty" | "cached" | "synchronizing" | "live";
@@ -411,10 +412,27 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   return state;
 });
 
+// Connection phase, errors and the first snapshot show at once. Streamed thread
+// updates from every running agent share one React commit per frame, so scrolling
+// is not starved when many threads stream together.
+export function isShellStateFrameBoundary(
+  previous: EnvironmentShellState,
+  next: EnvironmentShellState,
+): boolean {
+  return (
+    previous.status !== next.status ||
+    Option.getOrNull(previous.error) !== Option.getOrNull(next.error) ||
+    Option.isSome(previous.snapshot) !== Option.isSome(next.snapshot)
+  );
+}
+
 function shellStateChanges(environmentId: EnvironmentId) {
   return followStreamInEnvironment(
     environmentId,
-    Stream.unwrap(makeEnvironmentShellState().pipe(Effect.map(SubscriptionRef.changes))),
+    batchStreamByFrame(
+      Stream.unwrap(makeEnvironmentShellState().pipe(Effect.map(SubscriptionRef.changes))),
+      isShellStateFrameBoundary,
+    ),
   );
 }
 
