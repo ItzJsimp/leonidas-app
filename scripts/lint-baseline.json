@@ -55,8 +55,6 @@
   "apps/server/src/diagnostics/perfMonitor.ts\tt3code(namespace-node-imports)": 4,
   "apps/server/src/events/AiosChangeLog.ts\tt3code(prefer-effect-fn)": 1,
   "apps/server/src/files/AttachmentArchive.ts\tt3code(prefer-effect-fn)": 4,
-  "apps/server/src/gameMode/gameMode.test.ts\tt3code(no-global-process-runtime)": 3,
-  "apps/server/src/gameMode/gameMode.ts\tt3code(no-global-process-runtime)": 1,
   "apps/server/src/hardwareWatch/deepSensors.ts\tt3code(prefer-effect-fn)": 1,
   "apps/server/src/hardwareWatch/HardwareWatch.ts\tt3code(prefer-effect-fn)": 8,
   "apps/server/src/hardwareWatch/history.ts\tt3code(prefer-effect-fn)": 1,
