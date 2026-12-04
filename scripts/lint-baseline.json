@@ -300,8 +300,6 @@
   "apps/web/src/components/marketing/MarketingView.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/marketing/MarketingView.test.tsx\tt3code(require-disposable-render)": 3,
   "apps/web/src/components/marketing/MarketingView.tsx\tt3code(no-manual-memo)": 2,
-  "apps/web/src/components/meetings/DiscordNamesCard.tsx\treact(set-state-in-effect)": 1,
-  "apps/web/src/components/meetings/DiscordNamesCard.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/meetings/MeetingReader.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/meetings/MeetingReader.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/meetings/MeetingReader.tsx\tt3code(no-manual-memo)": 2,

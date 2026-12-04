@@ -278,8 +278,8 @@ impl Meetings {
             ("PUT", ["buffer", "settings"]) => self.set_buffer_prefs(normalize(body)),
             ("POST", ["buffer", "save"]) => self.save_buffer(),
             ("POST", ["buffer", "stop"]) => {
-                eprintln!("buffer: stopped by a request (Not now, Stop, or the app)");
-                self.stop_buffer()
+                eprintln!("buffer: turned off by a request (the setting is now Off)");
+                self.turn_off_buffer()
             }
             ("POST", ["stop"]) => self.stop(),
             ("POST", ["pause"]) => self.pause(true),

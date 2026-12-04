@@ -91,6 +91,22 @@ impl Meetings {
         (200, json!(prefs))
     }
 
+    /// The user turned the buffer off (pill or Meetings page). Save mode Off first, or the next
+    /// tick arms it again.
+    pub(super) fn turn_off_buffer(&self) -> Reply {
+        let prefs = Prefs {
+            mode: Mode::Off,
+            ..self.buffer_prefs()
+        };
+        if let Err(e) = write_json(&self.store.main_root().join(SETTINGS_FILE), &json!(prefs)) {
+            return fail(500, "store_error", &e);
+        }
+        self.watch.lock().unwrap().ask = None;
+        let reply = self.stop_buffer();
+        self.wake();
+        reply
+    }
+
     fn phase(&self) -> Option<Phase> {
         self.active.lock().unwrap().as_ref().map(|s| s.phase())
     }
@@ -416,6 +432,26 @@ mod tests {
         assert_eq!(m.watch.lock().unwrap().error, None);
         assert_eq!(m.phase(), Some(Phase::Armed));
         m.stop_buffer();
+    }
+
+    #[test]
+    fn turning_the_buffer_off_keeps_it_off() {
+        let m = test_meetings("watch-turn-off", fake_opener(30.0, Some(30.0)));
+        m.handle(
+            "PUT",
+            "/v1/meetings/buffer/settings",
+            json!({ "mode": "always", "windowMin": 10 }),
+        );
+        m.buffer_tick_with(&[]);
+        assert_eq!(m.phase(), Some(Phase::Armed));
+        assert_eq!(
+            m.handle("POST", "/v1/meetings/buffer/stop", Value::Null).0,
+            200
+        );
+        m.buffer_tick_with(&["Zoom"]);
+        assert_eq!(m.phase(), None);
+        assert_eq!(m.buffer_prefs().mode, Mode::Off);
+        assert_eq!(m.watch.lock().unwrap().ask, None);
     }
 
     #[test]
