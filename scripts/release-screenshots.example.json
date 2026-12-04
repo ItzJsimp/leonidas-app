@@ -1,0 +1,20 @@
+{
+  "baseUrl": "http://localhost:5733",
+  "outDir": "release-posts",
+  "screens": [
+    {
+      "id": "example-command-center",
+      "route": "/command-center",
+      "viewport": { "width": 1280, "height": 800 },
+      "alt": "Command Center view with its greeting and workflow panels",
+      "steps": [{ "waitFor": "text=Command Center" }]
+    },
+    {
+      "id": "example-home-phone",
+      "route": "/",
+      "viewport": { "width": 390, "height": 844 },
+      "alt": "Leonidas chat home at phone width with the bottom tab bar",
+      "steps": [{ "waitFor": "text=Type a message" }]
+    }
+  ]
+}
