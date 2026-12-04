@@ -1,9 +1,11 @@
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as LogLevel from "effect/LogLevel";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -237,6 +239,18 @@ export const layerTest = (cwd: string, baseDirOrPrefix: string | { readonly pref
 export const resolveStaticDir = Effect.fn(function* () {
   const { join, resolve } = yield* Path.Path;
   const { exists } = yield* FileSystem.FileSystem;
+  // Jake's instant reload: serve a locally built UI (`vp build --watch` in apps/web) from the installed app.
+  const override = yield* Config.String("LEONIDAS_WEB_DIST").pipe(
+    Config.option,
+    Effect.map(Option.getOrUndefined),
+    Effect.orElseSucceed(() => undefined),
+  );
+  if (override !== undefined && override.trim() !== "") {
+    const overrideClient = resolve(override.trim());
+    if (yield* exists(join(overrideClient, "index.html")).pipe(Effect.orElseSucceed(() => false))) {
+      return overrideClient;
+    }
+  }
   const bundledClient = resolve(join(import.meta.dirname, "client"));
   const bundledStat = yield* exists(join(bundledClient, "index.html")).pipe(
     Effect.orElseSucceed(() => false),
