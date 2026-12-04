@@ -1,3 +1,4 @@
+import { MiddleTruncateText } from "../MiddleTruncateText";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo } from "react";
 
@@ -38,6 +39,19 @@ export function UsageCard() {
     [accounts.active, accounts.others],
   );
   const main = glance.main;
+  // Accounts with no limit data still show, so a missing account does not look like a bug.
+  const silent = [...accounts.active, ...accounts.others]
+    .filter((account) => account.limits.windows.length === 0)
+    .slice(0, Math.max(0, 3 - glance.rest.length));
+  const resetLabel = main
+    ? formatResetLabel(main.window.resetsAt, now, (at) =>
+        new Date(at).toLocaleString("en-US", {
+          weekday: "long",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      )
+    : null;
   return (
     <HomeCard
       tab="usage"
@@ -50,20 +64,18 @@ export function UsageCard() {
         <WidgetEmpty>No AI account has reported its limits yet.</WidgetEmpty>
       ) : (
         <div className="grid gap-3">
-          <BigNumber
-            value={`${usedPercentLabel(main.window.usedPercent)}%`}
-            unit={`${accountName(main.account)} · ${limitLabel(main.window, "glance").toLowerCase()}`}
-            note={
-              formatResetLabel(main.window.resetsAt, now, (at) =>
-                new Date(at).toLocaleString("en-US", {
-                  weekday: "long",
-                  hour: "numeric",
-                  minute: "2-digit",
-                }),
-              ) ?? undefined
-            }
-          />
-          {glance.rest.length > 0 ? (
+          {/* The limit name sits next to the number, so a long account name cannot push it out. */}
+          <div className="min-w-0">
+            <BigNumber
+              value={`${usedPercentLabel(main.window.usedPercent)}%`}
+              unit={limitLabel(main.window, "glance").toLowerCase()}
+              note={<MiddleTruncateText text={accountName(main.account)} />}
+            />
+            {resetLabel ? (
+              <p className="mt-1 truncate text-sm text-muted-foreground">{resetLabel}</p>
+            ) : null}
+          </div>
+          {glance.rest.length + silent.length > 0 ? (
             <ul aria-label="Other accounts" className="grid gap-1.5">
               {glance.rest.map(({ account, window }) => (
                 <MeterRow
@@ -71,6 +83,14 @@ export function UsageCard() {
                   label={accountName(account)}
                   percent={window.usedPercent}
                   value={`${usedPercentLabel(window.usedPercent)}%`}
+                />
+              ))}
+              {silent.map((account) => (
+                <MeterRow
+                  key={account.id}
+                  label={accountName(account)}
+                  percent={null}
+                  value="No limits reported"
                 />
               ))}
             </ul>

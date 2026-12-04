@@ -18,6 +18,7 @@ import {
   waitingLabel,
 } from "../Sidebar.logic";
 import { formatRelativeTimeLabel, parseTimestampDate } from "../../timestampFormat";
+import { splitForMiddleTruncation } from "../MiddleTruncateText";
 import { resolveSettledThreadTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import {
   useState,
@@ -40,6 +41,7 @@ import {
   type EnvironmentId,
   type ScopedThreadRef,
   AuthOrchestrationOperateScope,
+  THREAD_TITLE_MAX_CHARS,
 } from "@t3tools/contracts";
 import {
   type TerminalStatusIndicator,
@@ -1086,12 +1088,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     isActive: props.isActive,
   });
 
+  // File names and emails differ at the end, so their ellipsis goes in the middle.
+  const titleParts = splitForMiddleTruncation(thread.title);
   const title =
     isRenaming && canOperateThread ? (
       <input
         autoFocus
         value={renamingTitle}
         aria-label="Chat title"
+        maxLength={THREAD_TITLE_MAX_CHARS}
         onChange={(event) => onRenameTitleChange(event.target.value)}
         onFocus={(event) => event.currentTarget.select()}
         onKeyDown={handleRenameKeyDown}
@@ -1103,6 +1108,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     ) : (
       <span
         aria-hidden
+        dir="auto"
         className={cn(
           "min-w-0 flex-1 text-sm transition-opacity motion-reduce:transition-none",
           shouldRecede ? "font-normal" : "font-medium",
@@ -1126,10 +1132,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
                       : "text-secondary-label/70",
               ),
           isRegeneratingTitle && "opacity-55",
+          titleParts && "flex",
         )}
       >
         <ReplyStatusMark mark={resolveReplyStatusMark(status, thread.lastReplyStatus)} />
-        {thread.title}
+        {titleParts ? (
+          <>
+            <span className="min-w-0 truncate">{titleParts[0]}</span>
+            <span className="shrink-0 whitespace-pre">{titleParts[1]}</span>
+          </>
+        ) : (
+          thread.title
+        )}
       </span>
     );
   const accessibleTitle = isRenaming ? null : <span className="sr-only">{thread.title}</span>;

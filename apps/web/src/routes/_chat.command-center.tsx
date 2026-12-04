@@ -10,6 +10,7 @@ import { HomeCardsOutlet } from "../components/twoState/SlotOutlet";
 import { SidebarInset } from "../components/ui/sidebar";
 import { isElectron } from "../env";
 import { useEnvironments } from "../state/environments";
+import { WorstCaseToggle } from "../dev/WorstCaseToggle";
 
 const HOME_CONTEXT = { forward: "cc" } as const;
 
@@ -30,6 +31,7 @@ function CommandCenterPage() {
         <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <p className="truncate text-sm font-medium">Command Center</p>
       </WorkspacePageHeader>
+      <WorstCaseToggle />
       <main className="min-h-0 flex-1 overflow-y-auto">
         <WorkspacePageContainer width="expanded" className="max-w-[96rem] px-4 min-[1440px]:px-8">
           <div data-tour="command-home">

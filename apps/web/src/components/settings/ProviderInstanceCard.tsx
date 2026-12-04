@@ -28,6 +28,7 @@ import {
   type ProviderDriverKind,
   type ServerProvider,
   type ServerProviderModel,
+  PROVIDER_DISPLAY_NAME_MAX_CHARS,
 } from "@t3tools/contracts";
 
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
@@ -1029,6 +1030,7 @@ export function ProviderInstanceCard({
               />
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}
+                maxLength={PROVIDER_DISPLAY_NAME_MAX_CHARS}
                 size="sm"
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}

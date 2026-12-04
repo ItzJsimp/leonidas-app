@@ -4,6 +4,7 @@ import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
+  PROVIDER_DISPLAY_NAME_MAX_CHARS,
 } from "@t3tools/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
@@ -1388,6 +1389,7 @@ export function EnvironmentProviderSettings({
       {accountPanel?.kind === "rename" && panelRow ? (
         <TextValueDialog
           title="Rename account"
+          maxLength={PROVIDER_DISPLAY_NAME_MAX_CHARS}
           description="Pick a name you will know in the model picker, for example Personal or Work."
           label="Name"
           initialValue={panelName}

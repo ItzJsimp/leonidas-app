@@ -333,3 +333,18 @@ describe("formatElapsedDurationLabel", () => {
     expect(formatElapsedDurationLabel("2026-04-03T12:00:00.000Z")).toBe("4d");
   });
 });
+
+describe("formatRelativeTimeLabel past one week", () => {
+  const now = Date.parse("2026-12-03T12:00:00.000Z");
+
+  it("keeps days up to six days", () => {
+    expect(formatRelativeTimeLabel("2026-11-27T12:00:00.000Z", now)).toBe("6d ago");
+  });
+
+  it("shows a date from seven days on, with the year only when it differs", () => {
+    const thisYear = formatRelativeTimeLabel("2026-11-21T12:00:00.000Z", now);
+    expect(thisYear).not.toMatch(/ago|2026/);
+    expect(thisYear).toMatch(/21/);
+    expect(formatRelativeTimeLabel("2023-12-03T12:00:00.000Z", now)).toMatch(/2023/);
+  });
+});

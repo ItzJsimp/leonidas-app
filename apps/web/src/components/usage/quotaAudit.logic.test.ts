@@ -1,7 +1,7 @@
 import type { ChatQuotaReport, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildQuotaRows, quotaRangeFor } from "./quotaAudit.logic";
+import { buildQuotaRows, quotaPercentLabel, quotaRangeFor } from "./quotaAudit.logic";
 
 const chat = (
   threadId: string,
@@ -39,17 +39,27 @@ describe("buildQuotaRows", () => {
       projectName: "Leonidas AIOS",
       accountName: "Claude (Justine)",
       plan: "Pro",
-      fiveHour: 168,
-      weekly: 11,
+      fiveHour: 168.4,
+      weekly: 11.2,
       shared: true,
     });
     expect(rows[1]).toMatchObject({
       title: "Chat no longer in the list",
       projectName: null,
-      accountName: "claudeAgent_x",
+      accountName: "Removed account",
+      accountId: "claudeAgent_x",
       plan: null,
       shared: false,
     });
+  });
+});
+
+describe("quotaPercentLabel", () => {
+  it("never shows 0% for a chat that used quota", () => {
+    expect(quotaPercentLabel(0.4)).toBe("<1%");
+    expect(quotaPercentLabel(0)).toBe("0%");
+    expect(quotaPercentLabel(0.5)).toBe("1%");
+    expect(quotaPercentLabel(142.4)).toBe("142%");
   });
 });
 

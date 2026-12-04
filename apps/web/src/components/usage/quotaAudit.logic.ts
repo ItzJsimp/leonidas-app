@@ -17,7 +17,10 @@ export interface QuotaAuditRow {
   readonly title: string;
   readonly projectName: string | null;
   readonly accountName: string;
+  /** The provider instance id, shown as a title when the account was removed. */
+  readonly accountId: string;
   readonly plan: string | null;
+  /** Raw points: round only for display, with `quotaPercentLabel`. */
   readonly fiveHour: number;
   readonly weekly: number;
   /** Another chat or device may share the points, so they are a ceiling. */
@@ -45,13 +48,19 @@ export function buildQuotaRows(
         key: `${chat.providerInstanceId}:${chat.threadId}`,
         title: thread?.title ?? "Chat no longer in the list",
         projectName: thread ? (lookups.projects.get(thread.projectId) ?? null) : null,
-        accountName: account?.name ?? chat.providerInstanceId,
+        accountName: account?.name ?? "Removed account",
+        accountId: chat.providerInstanceId,
         plan: account?.plan ?? null,
-        fiveHour: Math.round(chat.fiveHour.points),
-        weekly: Math.round(chat.weekly.points),
+        fiveHour: chat.fiveHour.points,
+        weekly: chat.weekly.points,
         shared: chat.fiveHour.sharedPoints > 0 || chat.weekly.sharedPoints > 0,
         lastAt: chat.lastAt,
       };
     })
     .toSorted((a, b) => b.weekly - a.weekly || b.fiveHour - a.fiveHour);
+}
+
+/** "<1%" for use under half a point, so a chat that did use quota never reads "0%". */
+export function quotaPercentLabel(points: number): string {
+  return points > 0 && points < 0.5 ? "<1%" : `${Math.round(points)}%`;
 }

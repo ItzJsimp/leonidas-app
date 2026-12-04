@@ -14,6 +14,7 @@ import {
   type EnvironmentId,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
+  PROVIDER_DISPLAY_NAME_MAX_CHARS,
 } from "@t3tools/contracts";
 
 import {
@@ -570,6 +571,7 @@ export function AddProviderInstanceDialog({
                   control={
                     <Input
                       id="add-provider-label"
+                      maxLength={PROVIDER_DISPLAY_NAME_MAX_CHARS}
                       aria-describedby="add-provider-label-description"
                       size="sm"
                       className="w-full @min-[32rem]/settings-row:w-56"
