@@ -29,7 +29,7 @@ This folder lives inside its owner's AIOS at \`../../\`. If \`../../AGENTS.md\` 
 
 ## 3. Rules
 
-1. **Task first.** Make a task card in the AIOS \`tasks/\` folder with \`project: {{PROJECT_SLUG}}\` before substantive work. Do not add a task folder here.
+1. **Cards for lasting work.** Make a task card in the AIOS \`tasks/\` folder with \`project: {{PROJECT_SLUG}}\` only when another session will pick the work up later, or a fact must not get lost. A chat is not a task. Do not add a task folder here.
 2. **Stay in scope.** Work on this project only. If a request belongs to another project, say so and stop.
 3. **Verify before done.** Run the check that proves the result. Report what you ran and what it showed.
 4. **Write back.** At the end of each session, add one line to section 7 of [agent-playbook.md](./agent-playbook.md). Update the Feedback section of [project.md](./project.md) when a milestone ends.
