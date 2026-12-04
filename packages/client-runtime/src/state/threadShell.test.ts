@@ -44,7 +44,7 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
       ]),
     ),
   });
-  const spawnWaits = Atom.make<ReadonlySet<ThreadId>>(new Set());
+  const spawnWaits = Atom.make(new Set<ThreadId>());
   return {
     registry: AtomRegistry.make(),
     snapshotAtom,
