@@ -61,11 +61,11 @@ jobs:
       # Windows-only test failures, so add them once they are green.
       - name: Check types and fast tests
         run: |
-          (cd packages/shared && vp run typecheck)
-          (cd packages/client-runtime && vp run typecheck && vp test run)
-          (cd packages/provider-core && vp run typecheck)
-          (cd apps/server && vp run typecheck)
-          (cd apps/web && vp run typecheck)
+          # One list for this job and the landing gate (scripts/Test-DevTip.ps1).
+          for PKG in $(node -p "require('./scripts/release-gate-packages.json').typecheck.join(' ')"); do
+            (cd "$PKG" && vp run typecheck)
+          done
+          (cd packages/client-runtime && vp test run)
           (cd packages/shared && vp test run src/usageLimits.test.ts src/promptPrediction.test.ts src/harnessReliability.test.ts src/hardwareWatch.test.ts src/turnLedger.test.ts)
 
   # Renders real screens in headless Chromium. This is the check that catches a screen that
