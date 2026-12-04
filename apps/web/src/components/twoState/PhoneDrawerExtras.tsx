@@ -43,13 +43,10 @@ export function PhoneNewChatButton() {
  */
 export function PhoneChatList() {
   return (
-    <Sidebar
-      collapsible="none"
-      role="navigation"
-      aria-label="Chats"
-      className="mt-2 h-[65dvh] w-full rounded-lg border border-border"
-    >
-      <ThreadSidebar embedded />
-    </Sidebar>
+    <div className="mt-2 overflow-hidden rounded-lg border border-border">
+      <Sidebar collapsible="none" role="navigation" aria-label="Chats" className="h-[65dvh] w-full">
+        <ThreadSidebar embedded />
+      </Sidebar>
+    </div>
   );
 }

@@ -31,7 +31,7 @@ const make = Effect.gen(function* () {
   const store = makePushStore(
     NodePath.join(config.stateDir, "push"),
     fetch,
-    () => Date.now(),
+    undefined,
     (host, status) =>
       Effect.runFork(Effect.logWarning("push service refused an alert", { host, status })),
   );
