@@ -127,3 +127,22 @@ export function splitThreadSearchTerms(text: string, query: string): ThreadSearc
   }
   return parts.length > 0 ? parts : [{ text, highlighted: false, start: 0 }];
 }
+
+/**
+ * The one rule the sidebar and the command palette share to decide if a chat
+ * matches a search. Words may match in different fields; a quoted phrase must sit in one
+ * field. A chat the server found by message text (`hasContentMatch`) matches too, unless one
+ * of its fields has an excluded word.
+ */
+export function matchesThreadSearchFields(
+  fields: readonly string[],
+  terms: readonly ThreadSearchTerm[],
+  hasContentMatch = false,
+): boolean {
+  const text = fields.join("\n");
+  const hasExcluded = terms.some(
+    (term) => term.negated && countThreadSearchOccurrences(text, term.text) > 0,
+  );
+  if (hasExcluded) return false;
+  return hasContentMatch || matchesThreadSearch(text, terms);
+}

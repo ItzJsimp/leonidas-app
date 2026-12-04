@@ -1,4 +1,6 @@
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
+import { matchesThreadSearchFields, parseThreadSearch } from "@t3tools/shared/threadSearch";
+import { threadSearchFields } from "./threadSearchFields";
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import {
   type EnvironmentId,
@@ -149,6 +151,8 @@ export interface CommandPaletteItem {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly threadContentMatch?: CommandPaletteThreadContentMatch;
+  /** Set on chats: the fields the shared chat search rule matches against. */
+  readonly threadMatchFields?: ReadonlyArray<string>;
   readonly timestamp?: string;
   readonly searchRecency?: number;
   readonly icon: ReactNode;
@@ -435,6 +439,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
       leadingContent ? { titleLeadingContent: leadingContent } : {},
       trailingContent ? { titleTrailingContent: trailingContent } : {},
       contentMatch ? { threadContentMatch: contentMatch } : {},
+      { threadMatchFields: threadSearchFields(thread, projectTitle) },
       {
         run: async () => {
           await input.runThread(thread);
@@ -543,10 +548,21 @@ export function filterCommandPaletteGroups(input: {
     }
   }
 
+  const searchTerms = parseThreadSearch(searchQuery);
   return searchableGroups.flatMap((group) => {
     const items = Arr.filterMap(group.items, (item, index) => {
-      const haystack = normalizeSearchText(item.searchTerms.join(" "));
-      if (!queryTokens.every((token) => haystack.includes(token))) {
+      // Chats use the rule the sidebar uses, so both give the same chats for a search.
+      const matches =
+        group.value === "threads-search" && item.threadMatchFields !== undefined
+          ? matchesThreadSearchFields(
+              item.threadMatchFields,
+              searchTerms,
+              item.threadContentMatch !== undefined,
+            )
+          : queryTokens.every((token) =>
+              normalizeSearchText(item.searchTerms.join(" ")).includes(token),
+            );
+      if (!matches) {
         return Result.failVoid;
       }
 

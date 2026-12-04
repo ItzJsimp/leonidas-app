@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import type { Project, Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
+import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { searchSidebarThreads } from "./Sidebar.logic";
 import {
   buildBrowseGroups,
   buildCommandPaletteProjectMetadata,
@@ -1011,5 +1013,80 @@ describe("returning from file and content search", () => {
       ...root,
       openIntent: { kind: "search", query: "fresh" },
     });
+  });
+});
+
+describe("chat search parity between the palette and the sidebar", () => {
+  const PROJECT_TITLE = "Alpha";
+  const threads = [
+    makeThread({ id: ThreadId.make("t-fix"), title: "Fix auth bug" }),
+    makeThread({ id: ThreadId.make("t-login"), title: "Login page", branch: "feature/auth-flow" }),
+    makeThread({ id: ThreadId.make("t-legacy"), title: "Legacy auth bug" }),
+    makeThread({ id: ThreadId.make("t-notes"), title: "Notes" }),
+    makeThread({ id: ThreadId.make("zeb-123"), title: "Zebra" }),
+  ];
+  // The server finds the "Notes" chat by its message text, but only for this search.
+  const contentSearch = "needle";
+  const contentThread = threads[3]!;
+
+  const paletteIds = (query: string) => {
+    const items = buildThreadActionItems({
+      threads,
+      projectTitleById: new Map([[PROJECT_ID, PROJECT_TITLE]]),
+      sortOrder: "updated_at",
+      icon: null,
+      getContentMatch: (thread) =>
+        query === contentSearch && thread.id === contentThread.id
+          ? { source: "user", snippet: "a needle", query }
+          : undefined,
+      runThread: async () => undefined,
+    });
+    const groups = filterCommandPaletteGroups({
+      activeGroups: [],
+      query,
+      isInSubmenu: false,
+      projectSearchItems: [],
+      threadSearchItems: items,
+    });
+    return (groups[0]?.items ?? []).map((item) => item.value.replace("thread:", "")).toSorted();
+  };
+  const sidebarIds = (query: string) =>
+    searchSidebarThreads(
+      threads,
+      query,
+      new Set(
+        query === contentSearch
+          ? [
+              threadSearchMatchKey({
+                environmentId: contentThread.environmentId,
+                threadId: contentThread.id,
+              }),
+            ]
+          : [],
+      ),
+      () => PROJECT_TITLE,
+    )
+      .map((thread) => thread.id as string)
+      .toSorted();
+
+  it.each([
+    ["auth", ["t-fix", "t-legacy", "t-login"]],
+    ["bug auth", ["t-fix", "t-legacy"]],
+    ['"auth bug"', ["t-fix", "t-legacy"]],
+    ['"bug auth"', []],
+    ["auth -legacy", ["t-fix", "t-login"]],
+    ["feature auth-flow", ["t-login"]],
+    ["login alpha", ["t-login"]],
+    ["zeb-1", ["zeb-123"]],
+    ["needle", ["t-notes"]],
+    ["nothing here", []],
+  ])("returns the same chats for %s", (query, expected) => {
+    expect(paletteIds(query)).toEqual(expected);
+    expect(sidebarIds(query)).toEqual(expected);
+  });
+
+  it("matches the project name in both", () => {
+    expect(paletteIds("alpha")).toHaveLength(threads.length);
+    expect(sidebarIds("alpha")).toHaveLength(threads.length);
   });
 });
