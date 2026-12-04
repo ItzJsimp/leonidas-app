@@ -128,3 +128,34 @@ it("merges successful environments and silently ignores failures", () => {
 
   registry.dispose();
 });
+
+it("keeps the key unchanged without filters and sorts project ids with them", () => {
+  const p1 = ProjectId.make("p1");
+  const p2 = ProjectId.make("p2");
+  expect(makeThreadSearchKey([envA], "needle", {})).toBe(makeThreadSearchKey([envA], "needle"));
+  expect(makeThreadSearchKey([envA], "needle", { projectIds: [p2, p1] })).toBe(
+    makeThreadSearchKey([envA], "needle", { projectIds: [p1, p2] }),
+  );
+  expect(makeThreadSearchKey([envA], "needle", { after: "2026-01-01T00:00:00.000Z" })).not.toBe(
+    makeThreadSearchKey([envA], "needle"),
+  );
+});
+
+it("passes the filters from the key to the search", () => {
+  const seen: unknown[] = [];
+  const searchAtom = createThreadSearchResultsAtomFamily<Error>({
+    getSearchAtom: (_environmentId, _query, filters) => {
+      seen.push(filters);
+      return Atom.make(AsyncResult.success({ matches: [] }));
+    },
+    labelPrefix: "test:thread-search",
+  });
+  const registry = AtomRegistry.make();
+  const filters = { projectIds: [ProjectId.make("p1")], after: "2026-01-01T00:00:00.000Z" };
+
+  registry.get(searchAtom(makeThreadSearchKey([envA], "needle", filters)));
+  registry.get(searchAtom(makeThreadSearchKey([envA], "needle")));
+
+  expect(seen).toEqual([filters, undefined]);
+  registry.dispose();
+});

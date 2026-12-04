@@ -1,5 +1,11 @@
 import { expect, it } from "vite-plus/test";
-import { findThreadSearchOccurrences, splitThreadSearchText } from "./threadSearch.ts";
+import {
+  findThreadSearchOccurrences,
+  matchesThreadSearch,
+  parseThreadSearch,
+  splitThreadSearchTerms,
+  splitThreadSearchText,
+} from "./threadSearch.ts";
 
 it("finds non-overlapping occurrences without invalidating Unicode offsets", () => {
   expect(findThreadSearchOccurrences("Deploy the Deployment", "deploy")).toEqual([0, 11]);
@@ -20,4 +26,43 @@ it("matches both Greek sigma forms without changing source offsets", () => {
   expect(findThreadSearchOccurrences("ΟΣ ος οσ", "Σ")).toEqual([1, 4, 7]);
   expect(findThreadSearchOccurrences("ΟΣ ος οσ", "ς")).toEqual([1, 4, 7]);
   expect(findThreadSearchOccurrences("İ ΟΣ", "Σ")).toEqual([3]);
+});
+
+it("parses words, quoted phrases and excluded terms", () => {
+  expect(parseThreadSearch('auth "login flow" -legacy')).toEqual([
+    { text: "auth", negated: false },
+    { text: "login flow", negated: false },
+    { text: "legacy", negated: true },
+  ]);
+  expect(parseThreadSearch('"auth bug')).toEqual([
+    { text: "auth", negated: false },
+    { text: "bug", negated: false },
+  ]);
+});
+
+it("reads a search with no wanted term as one literal term", () => {
+  expect(parseThreadSearch("-foo")).toEqual([{ text: "-foo", negated: false }]);
+  expect(parseThreadSearch("   ")).toEqual([]);
+});
+
+it("matches every wanted term in any order and rejects excluded terms", () => {
+  const terms = parseThreadSearch("auth bug -legacy");
+  expect(matchesThreadSearch("A bug in the AUTH code", terms)).toBe(true);
+  expect(matchesThreadSearch("only auth here", terms)).toBe(false);
+  expect(matchesThreadSearch("legacy auth bug", terms)).toBe(false);
+  expect(matchesThreadSearch("anything", [])).toBe(false);
+});
+
+it("highlights every wanted term and merges overlaps", () => {
+  expect(splitThreadSearchTerms("bug in auth, authentication", "auth bug")).toEqual([
+    { text: "bug", highlighted: true, start: 0 },
+    { text: " in ", highlighted: false, start: 3 },
+    { text: "auth", highlighted: true, start: 7 },
+    { text: ", ", highlighted: false, start: 11 },
+    { text: "auth", highlighted: true, start: 13 },
+    { text: "entication", highlighted: false, start: 17 },
+  ]);
+  expect(splitThreadSearchTerms("plain", "zzz")).toEqual([
+    { text: "plain", highlighted: false, start: 0 },
+  ]);
 });

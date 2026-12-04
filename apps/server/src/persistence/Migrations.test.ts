@@ -134,6 +134,7 @@ describe("runMigrations", () => {
         [69, "CodexUsageNativeTurnIndex"],
         [70, "RepairClientSettlementTimestamps"],
         [71, "WebhookDedupe"],
+        [72, "ThreadSearchIndex"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
       const created = yield* sql<{ readonly name: string }>`
