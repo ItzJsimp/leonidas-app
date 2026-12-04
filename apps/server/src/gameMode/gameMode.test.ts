@@ -1,6 +1,20 @@
+// @effect-diagnostics nodeBuiltinImport:off - the test writes the shipped scripts to a temp folder.
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "@effect/vitest";
 
-import { makeGameModeRunner, parseStatus } from "./gameMode.ts";
+import {
+  installGameModeScripts,
+  makeGameModeRunner,
+  makeScriptRun,
+  parseStatus,
+} from "./gameMode.ts";
+import { CONTROL_SCRIPT, WATCHER_SCRIPT } from "./scripts.ts";
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- the skip decision needs the real host platform, outside any Effect runtime.
+const WINDOWS = process.platform === "win32";
 
 const LINE = '{"mode":"on","watcher":true,"throttled":12,"virtualDisplay":"off"}';
 
@@ -16,8 +30,67 @@ describe("Game Mode runner", () => {
       game: null,
       gameSource: null,
       forcedUntil: null,
+      gameThreads: null,
+      agentThreads: null,
+      gpu: null,
       error: null,
     });
+  });
+
+  it("reads the core split, the GPU and a PC without a virtual display", () => {
+    const line =
+      '{"mode":"auto","level":"soft","watcher":true,"throttled":9,"virtualDisplay":"none","active":true,"game":"ROB RUN","why":"name","forcedUntil":null,"gameThreads":8,"agentThreads":16,"gpu":"NVIDIA GeForce RTX 4070"}';
+    expect(parseStatus(line)).toMatchObject({
+      virtualDisplay: "none",
+      gameThreads: 8,
+      agentThreads: 16,
+      gpu: "NVIDIA GeForce RTX 4070",
+    });
+  });
+
+  it("ships ASCII scripts that name no AIOS folder", () => {
+    for (const script of [CONTROL_SCRIPT, WATCHER_SCRIPT]) {
+      expect([...script].every((c) => c.charCodeAt(0) < 128)).toBe(true);
+      expect(script).not.toContain("Leonidas AIOS");
+      expect(script).not.toContain("0xFF0000");
+    }
+  });
+
+  it("works with no AIOS folder and no LEONIDAS_AIOS_ROOT", async () => {
+    const saved = process.env.LEONIDAS_AIOS_ROOT;
+    delete process.env.LEONIDAS_AIOS_ROOT;
+    const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "game-mode-"));
+    try {
+      const control = await installGameModeScripts(dir);
+      expect(control).toBe(NodePath.join(dir, "Set-GameMode.ps1"));
+      expect(await NodeFSP.readFile(NodePath.join(dir, "Invoke-GameMode.ps1"), "utf8")).toBe(
+        WATCHER_SCRIPT,
+      );
+      if (WINDOWS) {
+        // Status only reads: it starts no watcher, so this is safe on a real PC.
+        const status = parseStatus(await makeScriptRun(dir)("Status"));
+        expect(status).toMatchObject({ mode: "auto", level: "soft", throttled: 0, error: null });
+      }
+    } finally {
+      if (saved !== undefined) process.env.LEONIDAS_AIOS_ROOT = saved;
+      await NodeFSP.rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it.skipIf(!WINDOWS)("starts the watcher when a read finds none", async () => {
+    const seen: string[] = [];
+    const runner = makeGameModeRunner(async (action) => {
+      seen.push(action);
+      return action === "Start" ? LINE : LINE.replace('"watcher":true', '"watcher":false');
+    });
+    expect((await runner.status()).watcher).toBe(true);
+    expect(seen).toEqual(["Status", "Start"]);
+    const off = makeGameModeRunner(async (action) => {
+      seen.push(action);
+      return '{"mode":"off","watcher":false,"throttled":0,"virtualDisplay":"none"}';
+    });
+    await off.status();
+    expect(seen).toEqual(["Status", "Start", "Status"]);
   });
 
   it("reads the detected game and the end of a forced on", () => {
@@ -41,7 +114,7 @@ describe("Game Mode runner", () => {
     expect(parseStatus(LINE).level).toBe("soft");
   });
 
-  it.skipIf(process.platform !== "win32")("maps the level actions to the script", async () => {
+  it.skipIf(!WINDOWS)("maps the level actions to the script", async () => {
     const seen: string[] = [];
     const runner = makeGameModeRunner(async (action) => {
       seen.push(action);
@@ -52,34 +125,28 @@ describe("Game Mode runner", () => {
     expect(seen).toEqual(["Strict", "Soft"]);
   });
 
-  it.skipIf(process.platform !== "win32")(
-    "passes the action name to the script and holds a read for ttl",
-    async () => {
-      const seen: string[] = [];
-      const runner = makeGameModeRunner(async (action) => {
-        seen.push(action);
-        return LINE;
-      }, 60_000);
-      await runner.status();
-      await runner.status();
-      expect(seen).toEqual(["Status"]);
-      const after = await runner.act("vddOff");
-      expect(seen).toEqual(["Status", "VddOff"]);
-      expect(after.virtualDisplay).toBe("off");
-    },
-  );
+  it.skipIf(!WINDOWS)("passes the action name to the script and holds a read for ttl", async () => {
+    const seen: string[] = [];
+    const runner = makeGameModeRunner(async (action) => {
+      seen.push(action);
+      return LINE;
+    }, 60_000);
+    await runner.status();
+    await runner.status();
+    expect(seen).toEqual(["Status"]);
+    const after = await runner.act("vddOff");
+    expect(seen).toEqual(["Status", "VddOff"]);
+    expect(after.virtualDisplay).toBe("off");
+  });
 
-  it.skipIf(process.platform !== "win32")(
-    "reports a script failure as error and does not hold it",
-    async () => {
-      let calls = 0;
-      const runner = makeGameModeRunner(async () => {
-        calls += 1;
-        throw new Error("task not found");
-      }, 60_000);
-      expect((await runner.status()).error).toBe("task not found");
-      await runner.status();
-      expect(calls).toBe(2);
-    },
-  );
+  it.skipIf(!WINDOWS)("reports a script failure as error and does not hold it", async () => {
+    let calls = 0;
+    const runner = makeGameModeRunner(async () => {
+      calls += 1;
+      throw new Error("task not found");
+    }, 60_000);
+    expect((await runner.status()).error).toBe("task not found");
+    await runner.status();
+    expect(calls).toBe(2);
+  });
 });

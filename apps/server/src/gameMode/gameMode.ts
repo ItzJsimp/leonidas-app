@@ -1,14 +1,39 @@
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off - a plain async runner that shells out to the Game Mode control script and keeps a short cache.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import type { GameModeAction, GameModeStatus } from "@t3tools/contracts";
 
-// shortcut: the AIOS folder is fixed, read it from the active workspace when a second machine needs this.
-const AIOS_ROOT = process.env.LEONIDAS_AIOS_ROOT ?? "D:\\Leonidas AIOS";
-const SCRIPT = NodePath.join(AIOS_ROOT, "scripts", "GameMode", "Set-GameMode.ps1");
+import { CONTROL_SCRIPT, WATCHER_SCRIPT } from "./scripts.ts";
 
-const ACTION_ARG: Record<GameModeAction | "status", string> = {
+const SCRIPTS: Record<string, string> = {
+  "Set-GameMode.ps1": CONTROL_SCRIPT,
+  "Invoke-GameMode.ps1": WATCHER_SCRIPT,
+};
+
+/** The per-user folder the server writes the Game Mode scripts and state to. No AIOS needed. */
+export const defaultGameModeDir = (): string =>
+  NodePath.join(
+    process.env.LOCALAPPDATA ?? NodePath.join(NodeOS.homedir(), "AppData", "Local"),
+    "Leonidas",
+    "GameMode",
+  );
+
+/** Writes each shipped script that is missing or changed, and returns the control script path. */
+export async function installGameModeScripts(dir: string): Promise<string> {
+  await NodeFSP.mkdir(dir, { recursive: true });
+  for (const [name, body] of Object.entries(SCRIPTS)) {
+    const file = NodePath.join(dir, name);
+    const old = await NodeFSP.readFile(file, "utf8").catch(() => null);
+    // A changed watcher file makes the running watcher restore everything and exit.
+    if (old !== body) await NodeFSP.writeFile(file, body, "utf8");
+  }
+  return NodePath.join(dir, "Set-GameMode.ps1");
+}
+
+const ACTION_ARG: Record<GameModeAction | "status" | "start", string> = {
   on: "On",
   off: "Off",
   auto: "Auto",
@@ -17,46 +42,73 @@ const ACTION_ARG: Record<GameModeAction | "status", string> = {
   vddOff: "VddOff",
   vddOn: "VddOn",
   status: "Status",
+  start: "Start",
 };
 
 type Run = (action: string) => Promise<string>;
 
-const runScript: Run = (action) =>
-  new Promise((resolve, reject) => {
+const execPowerShell = (exe: string, script: string, action: string) =>
+  new Promise<string>((resolve, reject) => {
     NodeChildProcess.execFile(
-      "pwsh",
-      ["-NoProfile", "-NonInteractive", "-File", SCRIPT, "-Action", action],
+      exe,
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        script,
+        "-Action",
+        action,
+      ],
       { timeout: 30_000, windowsHide: true },
       (error, stdout, stderr) =>
-        error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout),
+        error
+          ? reject(Object.assign(new Error(stderr.trim() || error.message), { code: error.code }))
+          : resolve(stdout),
     );
   });
+
+/** Runs the control script from `dir`. Uses `pwsh`, or Windows PowerShell when `pwsh` is missing. */
+export function makeScriptRun(dir: string): Run {
+  let script: Promise<string> | undefined;
+  return async (action) => {
+    script ??= installGameModeScripts(dir);
+    const file = await script.catch((error: unknown) => {
+      script = undefined;
+      throw error;
+    });
+    try {
+      return await execPowerShell("pwsh", file, action);
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "ENOENT") throw error;
+      return execPowerShell("powershell", file, action);
+    }
+  };
+}
 
 const UNKNOWN: Omit<GameModeStatus, "error"> = {
   mode: "auto",
   level: "soft",
   watcher: false,
   throttled: 0,
-  virtualDisplay: "on",
+  virtualDisplay: "none",
   active: false,
   game: null,
   gameSource: null,
   forcedUntil: null,
+  gameThreads: null,
+  agentThreads: null,
+  gpu: null,
 };
 
 /** The control script prints one JSON line last. Anything before it is ignored. */
 export function parseStatus(stdout: string): GameModeStatus {
   const line = stdout.trim().split(/\r?\n/).at(-1) ?? "";
-  const value = JSON.parse(line) as Omit<
-    GameModeStatus,
-    "error" | "level" | "active" | "game" | "gameSource" | "forcedUntil"
-  > & {
-    readonly level?: GameModeStatus["level"];
-    readonly active?: boolean;
-    readonly game?: string | null;
-    readonly why?: string | null;
-    readonly forcedUntil?: string | null;
-  };
+  const value = JSON.parse(line) as Partial<Omit<GameModeStatus, "gameSource">> &
+    Pick<GameModeStatus, "mode" | "watcher" | "throttled" | "virtualDisplay"> & {
+      readonly why?: string | null;
+    };
   return {
     mode: value.mode,
     // Scripts older than the levels print no level, and they only had the soft behavior.
@@ -69,23 +121,31 @@ export function parseStatus(stdout: string): GameModeStatus {
     game: value.game ?? null,
     gameSource: value.why ?? null,
     forcedUntil: value.forcedUntil ?? null,
+    gameThreads: value.gameThreads ?? null,
+    agentThreads: value.agentThreads ?? null,
+    gpu: value.gpu ?? null,
     error: null,
   };
 }
 
 /**
- * Reads and changes Game Mode through `Set-GameMode.ps1`. A status read starts a PowerShell
- * process, so reads inside `ttlMs` share one answer. An action clears that answer.
+ * Reads and changes Game Mode through the shipped control script. A status read starts a
+ * PowerShell process, so reads inside `ttlMs` share one answer. An action clears that answer.
+ * A read that finds no watcher (and mode not `off`) starts one, so detection runs for every user.
  */
-export function makeGameModeRunner(run: Run = runScript, ttlMs = 5_000) {
+export function makeGameModeRunner(run: Run = makeScriptRun(defaultGameModeDir()), ttlMs = 5_000) {
   let held: { at: number; value: GameModeStatus } | undefined;
 
-  const call = async (action: GameModeAction | "status"): Promise<GameModeStatus> => {
+  const call = async (action: GameModeAction | "status" | "start"): Promise<GameModeStatus> => {
+    // oxlint-disable-next-line t3code/no-global-process-runtime -- a plain async runner outside any Effect runtime.
     if (process.platform !== "win32") {
       return { ...UNKNOWN, error: "Game Mode runs on Windows only." };
     }
     try {
-      const value = parseStatus(await run(ACTION_ARG[action]));
+      let value = parseStatus(await run(ACTION_ARG[action]));
+      if (action === "status" && !value.watcher && value.mode !== "off") {
+        value = parseStatus(await run(ACTION_ARG.start));
+      }
       held = { at: Date.now(), value };
       return value;
     } catch (error) {

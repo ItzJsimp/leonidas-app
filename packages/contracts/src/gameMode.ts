@@ -5,8 +5,8 @@ export const GameModeMode = Schema.Literals(["auto", "on", "off"]);
 export type GameModeMode = typeof GameModeMode.Type;
 
 /**
- * How hard Game Mode holds work back while a game runs. `soft` keeps Leonidas working on the
- * efficiency cores. `strict` pauses agents, git, builds and AIOS tasks until the game closes.
+ * How hard Game Mode holds work back while a game runs. `soft` keeps Leonidas working on every
+ * core the game does not need. `strict` pauses agents, git, builds and AIOS tasks until the game closes.
  */
 export const GameModeLevel = Schema.Literals(["soft", "strict"]);
 export type GameModeLevel = typeof GameModeLevel.Type;
@@ -37,7 +37,8 @@ export const GameModeStatus = Schema.Struct({
   watcher: Schema.Boolean,
   /** Background processes held back right now. */
   throttled: Schema.Number,
-  virtualDisplay: Schema.Literals(["on", "off"]),
+  /** `none`: this PC has no virtual display set up for Game Mode. */
+  virtualDisplay: Schema.Literals(["on", "off", "none"]),
   /** Game Mode is holding work back now. In `auto` this is true only while a game is detected. */
   active: Schema.Boolean,
   /** The game found in `auto` mode, and how: `name`, `game folder` or `fullscreen`. */
@@ -45,6 +46,12 @@ export const GameModeStatus = Schema.Struct({
   gameSource: Schema.NullOr(Schema.String),
   /** When a forced `on` ends and Game Mode goes back to `auto`, as an ISO time. */
   forcedUntil: Schema.NullOr(Schema.String),
+  /** CPU threads kept free for the game, and threads left for agents. Null while no game runs.
+   * Optional: older servers do not send these three fields. */
+  gameThreads: Schema.optional(Schema.NullOr(Schema.Number)),
+  agentThreads: Schema.optional(Schema.NullOr(Schema.Number)),
+  /** The GPU the watcher found, or null when it does not run. */
+  gpu: Schema.optional(Schema.NullOr(Schema.String)),
   error: Schema.NullOr(Schema.String),
 });
 export type GameModeStatus = typeof GameModeStatus.Type;

@@ -2,6 +2,7 @@ import {
   AuthGameModeControlScope,
   type EnvironmentId,
   type GameModeAction,
+  type GameModeStatus,
 } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
@@ -42,10 +43,20 @@ function ScribeToggle({ environmentId }: { readonly environmentId: EnvironmentId
 
 const POLL_MS = 10_000;
 
+/** "8 of 24 CPU threads kept for the game · RTX 4070": shown only while Game Mode holds work back. */
+function describeSplit(status: GameModeStatus): string | null {
+  if (!status.active || !status.gameThreads || !status.agentThreads) return null;
+  const total = status.gameThreads + status.agentThreads;
+  const gpu = status.gpu?.replace(/^(NVIDIA|AMD|Intel\(R\)) (GeForce |Radeon )?/, "");
+  return [`${status.gameThreads} of ${total} CPU threads kept for the game`, gpu]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
  * Game Mode: how many background processes it holds back, the mode, and the virtual display.
- * Renders nothing unless the session holds `game-mode:control`. Leonidas itself keeps running
- * on the efficiency cores while a game plays.
+ * Renders nothing unless the session holds `game-mode:control`. While a game plays, Leonidas
+ * keeps running on every CPU thread the game does not need.
  */
 export function GameModeCard() {
   const environmentId = usePrimaryEnvironmentId();
@@ -84,19 +95,25 @@ export function GameModeCard() {
         <WidgetError message={status.error} onRetry={refresh} />
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <BigNumber value={status.throttled} unit="held back" note={describeGameMode(status)} />
+          <BigNumber
+            value={status.throttled}
+            unit="held back"
+            note={[describeGameMode(status), describeSplit(status)].filter(Boolean).join(" · ")}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <GameModeControls status={status} busy={busy} onAct={(action) => void act(action)} />
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void act(status.virtualDisplay === "on" ? "vddOff" : "vddOn")}
-            >
-              {status.virtualDisplay === "on"
-                ? "Turn virtual display off"
-                : "Turn virtual display on"}
-            </Button>
+            {status.virtualDisplay === "none" ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act(status.virtualDisplay === "on" ? "vddOff" : "vddOn")}
+              >
+                {status.virtualDisplay === "on"
+                  ? "Turn virtual display off"
+                  : "Turn virtual display on"}
+              </Button>
+            )}
             <ScribeToggle environmentId={environmentId} />
           </div>
         </div>
