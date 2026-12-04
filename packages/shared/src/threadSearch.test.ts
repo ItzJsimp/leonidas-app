@@ -2,6 +2,7 @@ import { expect, it } from "vite-plus/test";
 import {
   findThreadSearchOccurrences,
   matchesThreadSearch,
+  matchesThreadSearchFields,
   parseThreadSearch,
   splitThreadSearchTerms,
   splitThreadSearchText,
@@ -65,4 +66,19 @@ it("highlights every wanted term and merges overlaps", () => {
   expect(splitThreadSearchTerms("plain", "zzz")).toEqual([
     { text: "plain", highlighted: false, start: 0 },
   ]);
+});
+
+it("matches words across fields but keeps a quoted phrase inside one field", () => {
+  const fields = ["Fix login", "Alpha", "feature/auth", "thread-1"];
+  expect(matchesThreadSearchFields(fields, parseThreadSearch("auth alpha"))).toBe(true);
+  expect(matchesThreadSearchFields(fields, parseThreadSearch('"login alpha"'))).toBe(false);
+  expect(matchesThreadSearchFields(fields, parseThreadSearch("-alpha login"))).toBe(false);
+});
+
+it("lets a message hit match a chat unless a field has an excluded word", () => {
+  const fields = ["Legacy notes", "Alpha"];
+  const terms = parseThreadSearch("bug");
+  expect(matchesThreadSearchFields(fields, terms)).toBe(false);
+  expect(matchesThreadSearchFields(fields, terms, true)).toBe(true);
+  expect(matchesThreadSearchFields(fields, parseThreadSearch("bug -legacy"), true)).toBe(false);
 });

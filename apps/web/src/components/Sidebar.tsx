@@ -1042,8 +1042,19 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       after === undefined
         ? searchableThreads
         : searchableThreads.filter((thread) => (thread.updatedAt ?? thread.createdAt) >= after);
-    return searchSidebarThreads(inRange, threadSearchQuery, new Set(threadSearchMatchByKey.keys()));
-  }, [searchableThreads, searchFilters.after, threadSearchQuery, threadSearchMatchByKey]);
+    return searchSidebarThreads(
+      inRange,
+      threadSearchQuery,
+      new Set(threadSearchMatchByKey.keys()),
+      (thread) => projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title,
+    );
+  }, [
+    searchableThreads,
+    searchFilters.after,
+    threadSearchQuery,
+    threadSearchMatchByKey,
+    projectByKey,
+  ]);
   const threadSearchResultOrderKey = threadSearchResults
     .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)))
     .join("\0");
