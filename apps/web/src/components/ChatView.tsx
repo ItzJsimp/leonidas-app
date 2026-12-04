@@ -11095,6 +11095,11 @@ export default function ChatView(props: ChatViewProps) {
               ref={setComposerOverlayElement}
               inert={isRevertingCheckpoint}
               data-chat-composer-overlay="true"
+              // Phone: reading older messages shrinks the composer to one slim row. A tap on it returns to the newest message.
+              data-scrolled-away={isMobileViewport && showScrollToBottom ? "true" : undefined}
+              onClickCapture={
+                isMobileViewport && showScrollToBottom ? () => scrollToEnd(true) : undefined
+              }
               className={
                 isDraftHeroState
                   ? "pointer-events-none absolute inset-0 z-20 flex items-end pb-6 sm:pb-[max(4rem,26dvh)]"

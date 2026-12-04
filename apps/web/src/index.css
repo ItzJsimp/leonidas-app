@@ -2768,57 +2768,100 @@ html[data-theme-id]:not([data-theme-id=""])[data-wallpaper] {
   );
 }
 
-/* The phone's effort slider: a calm neutral fill and a white knob. The track fills up to --fill. */
-.effort-slider {
-  appearance: none;
-  width: 100%;
+/* Phone effort slider. --heat is 0 for lower levels and rises to 1 at the top level (see PickerEffortSlider). */
+.effort-track {
+  --heat: 0;
+  position: relative;
   height: 44px;
-  margin: 0;
-  background: transparent;
-  touch-action: pan-y;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.effort-slider:focus-visible {
+.effort-track:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 8px;
 }
-.effort-slider:disabled {
+.effort-track[aria-disabled="true"] {
   opacity: 0.5;
+  pointer-events: none;
 }
-.effort-slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--muted-foreground) var(--fill),
-    var(--input) var(--fill)
-  );
-}
-.effort-slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -12px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--foreground);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--foreground) 16%, transparent);
-}
-.effort-slider::-moz-range-track {
+.effort-rail {
+  position: absolute;
+  inset-inline: 14px;
+  top: 20px;
   height: 4px;
   border-radius: 2px;
   background: var(--input);
 }
-.effort-slider::-moz-range-progress {
-  height: 4px;
+.effort-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
   border-radius: 2px;
-  background: var(--muted-foreground);
+  background: color-mix(in srgb, var(--primary) calc(var(--heat) * 100%), var(--muted-foreground));
+  transition: width 140ms ease-out;
 }
-.effort-slider::-moz-range-thumb {
+.effort-knob {
+  position: absolute;
+  top: 8px;
   width: 28px;
   height: 28px;
-  border: 0;
+  margin-inline-start: -14px;
   border-radius: 50%;
   background: var(--foreground);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--foreground) 16%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--foreground) 16%, transparent),
+    0 0 calc(var(--heat) * 14px)
+      color-mix(in srgb, var(--primary) calc(var(--heat) * 80%), transparent);
+  transition: left 140ms ease-out;
+}
+.effort-track[data-dragging="true"] .effort-fill,
+.effort-track[data-dragging="true"] .effort-knob {
+  transition: none;
+}
+.effort-knob::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--primary) 70%, transparent);
+  opacity: 0;
+}
+.effort-track[data-top="true"] .effort-knob::after {
+  animation: effort-pulse 1.6s ease-out infinite;
+}
+@keyframes effort-pulse {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .effort-fill,
+  .effort-knob {
+    transition: none;
+  }
+  .effort-track[data-top="true"] .effort-knob::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* Phone: while you read older messages the composer shrinks to one slim row (see ChatView). */
+@media (max-width: 639px) {
+  [data-chat-composer-overlay][data-scrolled-away="true"] [data-composer-model-strip="true"] {
+    display: none;
+  }
+  [data-chat-composer-overlay][data-scrolled-away="true"]
+    [data-chat-composer-mobile-collapsed="true"]
+    > div {
+    padding-block: 0;
+    font-size: 0.75rem;
+  }
 }
