@@ -22,35 +22,35 @@ const GROUP_OPTIONS: ReadonlyArray<{
   readonly hint: string;
   readonly Icon: LucideIcon;
 }> = [
+  { value: "none", label: "None", hint: "One list, no groups", Icon: ListIcon },
   { value: "date", label: "Date", hint: "Today, Yesterday, This week", Icon: CalendarIcon },
   {
     value: "status",
     label: "Status",
-    hint: "Needs you, Running, Ready, Recent",
+    hint: "Needs attention, Working, Finished, Earlier",
     Icon: ClockIcon,
   },
   { value: "project", label: "Project", hint: "One group per project", Icon: FolderIcon },
   { value: "account", label: "Account", hint: "One group per account", Icon: UserIcon },
-  { value: "classic", label: "Manual", hint: "Manual drag order", Icon: ListIcon },
 ];
 
 const SHOW_ROWS: ReadonlyArray<readonly [keyof SidebarView & `show${string}`, string]> = [
-  ["showRail", "Project rail"],
   ["showProject", "Project name"],
   ["showReason", "Status line"],
   ["showTime", "Time"],
 ];
 
 const GROUP_LABELS: Readonly<Record<SidebarView["groupBy"], string>> = {
+  none: "No groups",
   date: "By date",
   status: "By status",
   project: "By project",
   account: "By account",
-  classic: "Manual",
 };
 
-/** The current grouping, as the More menu shows it next to Display options. */
-export const viewOptionsLabel = (groupBy: SidebarView["groupBy"]) => GROUP_LABELS[groupBy];
+/** The current layout, as the More menu shows it next to Display options. */
+export const viewOptionsLabel = (view: Pick<SidebarView, "groupBy" | "manualOrder">) =>
+  view.manualOrder ? "Manual" : GROUP_LABELS[view.groupBy];
 
 /** Display options popover: Group by tiles, Sort by & Row density segmented controls, and Show on rows switches. */
 export function SidebarViewMenu(props: {
@@ -130,16 +130,20 @@ export function SidebarViewMenu(props: {
                 aria-label="Sort by"
                 variant="segmented"
                 size="segmented"
-                value={[props.sortOrder]}
+                value={[view.manualOrder ? "manual" : props.sortOrder]}
                 onValueChange={(next) => {
                   const value = next[0];
-                  if (value === "updated_at" || value === "created_at") {
+                  if (value === "manual") {
+                    setView({ groupBy: "none", manualOrder: true });
+                  } else if (value === "updated_at" || value === "created_at") {
+                    setView({ manualOrder: false });
                     props.onSortOrderChange(value);
                   }
                 }}
               >
                 <Toggle value="updated_at">Last activity</Toggle>
                 <Toggle value="created_at">Created</Toggle>
+                <Toggle value="manual">Manual</Toggle>
               </ToggleGroup>
             </div>
             <div className="flex items-center justify-between gap-2">

@@ -5,6 +5,7 @@ import {
   groupSidebarThreads,
   parseSidebarView,
   sidebarDateBucket,
+  SIDEBAR_STATUS_LANE_LABELS,
   sidebarStatusLane,
 } from "./sidebarView.logic";
 
@@ -20,7 +21,7 @@ describe("parseSidebarView", () => {
 
   it("keeps valid fields and drops invalid ones", () => {
     const view = parseSidebarView(
-      JSON.stringify({ groupBy: "status", density: "wrong", showTime: false, showRail: 3 }),
+      JSON.stringify({ groupBy: "status", density: "wrong", showTime: false, showProject: 3 }),
     );
     expect(view).toEqual({ ...DEFAULT_SIDEBAR_VIEW, groupBy: "status", showTime: false });
   });
@@ -30,9 +31,19 @@ describe("parseSidebarView", () => {
     expect(view.groupBy).toBe("account");
   });
 
-  it("defaults to the timeline with the project rail off", () => {
+  it("defaults to the timeline with last activity order", () => {
     expect(DEFAULT_SIDEBAR_VIEW.groupBy).toBe("date");
-    expect(DEFAULT_SIDEBAR_VIEW.showRail).toBe(false);
+    expect(DEFAULT_SIDEBAR_VIEW.manualOrder).toBe(false);
+  });
+
+  it("migrates the old classic group mode to no groups with manual order", () => {
+    const view = parseSidebarView(JSON.stringify({ groupBy: "classic", showRail: true }));
+    expect(view).toEqual({ ...DEFAULT_SIDEBAR_VIEW, groupBy: "none", manualOrder: true });
+  });
+
+  it("never keeps manual order together with groups", () => {
+    const view = parseSidebarView(JSON.stringify({ groupBy: "date", manualOrder: true }));
+    expect(view.manualOrder).toBe(false);
   });
 });
 
@@ -55,7 +66,16 @@ describe("sidebarDateBucket", () => {
 });
 
 describe("sidebarStatusLane", () => {
-  it("puts stalled chats in Needs you", () => {
+  it("names the lanes by what the user does next", () => {
+    expect(Object.values(SIDEBAR_STATUS_LANE_LABELS)).toEqual([
+      "Needs attention",
+      "Working",
+      "Finished",
+      "Earlier",
+    ]);
+  });
+
+  it("puts stalled chats in Needs attention", () => {
     for (const status of ["approval", "input", "failed", "limited"] as const) {
       expect(sidebarStatusLane({ status, isUnread: false, isWoke: false })).toBe("needs-you");
     }
@@ -143,9 +163,23 @@ describe("groupSidebarThreads", () => {
     ]);
   });
 
-  it("returns one unlabeled group in classic mode and keeps the input order", () => {
-    const groups = groupSidebarThreads(threads, { ...options, groupBy: "classic" });
-    expect(groups).toEqual([{ id: "all", label: null, items: threads }]);
+  it("returns one unlabeled group with no groups, newest first", () => {
+    const groups = groupSidebarThreads(threads, { ...options, groupBy: "none" });
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.label).toBeNull();
+    expect(groups[0]?.items.map((item) => item.id)).toEqual(["c", "b", "d", "a"]);
+  });
+
+  it("orders last activity newest first, so the oldest chat sits at the bottom", () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const chats = [
+      { id: "thirty", time: minutesAgo(30), lane: "recent" as const },
+      { id: "nine", time: minutesAgo(9), lane: "recent" as const },
+      { id: "one", time: minutesAgo(1), lane: "recent" as const },
+    ];
+    const groups = groupSidebarThreads(chats, { ...options, groupBy: "date" });
+    expect(groups[0]?.items.map((item) => item.id)).toEqual(["one", "nine", "thirty"]);
   });
 
   it("returns nothing for an empty list", () => {

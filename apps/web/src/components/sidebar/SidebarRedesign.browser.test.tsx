@@ -99,12 +99,14 @@ describe("SidebarViewMenu redesign", () => {
     await expect.element(resetButton).toBeDisabled();
 
     // 5-column Group by tiles
-    for (const label of ["Date", "Status", "Project", "Account", "Manual"]) {
+    for (const label of ["None", "Date", "Status", "Project", "Account"]) {
       await expect.element(page.getByRole("button", { name: label })).toBeVisible();
     }
     await page.getByRole("button", { name: "Status" }).click();
     expect(useSidebarViewStore.getState().view.groupBy).toBe("status");
-    await expect.element(page.getByText("Needs you, Running, Ready, Recent")).toBeVisible();
+    await expect
+      .element(page.getByText("Needs attention, Working, Finished, Earlier"))
+      .toBeVisible();
     await expect.element(resetButton).toBeEnabled();
 
     // Segmented controls for Sort by and Row density
@@ -115,12 +117,20 @@ describe("SidebarViewMenu redesign", () => {
     expect(useSidebarViewStore.getState().view.density).toBe("compact");
 
     // Show on rows must be Switch toggles, not rectangular chips
-    for (const label of ["Project rail", "Project name", "Status line", "Time"]) {
+    for (const label of ["Project name", "Status line", "Time"]) {
       await expect.element(page.getByRole("switch", { name: label })).toBeVisible();
     }
 
-    await page.getByRole("switch", { name: "Project rail" }).click();
-    expect(useSidebarViewStore.getState().view.showRail).toBe(true);
+    await expect
+      .element(page.getByRole("switch", { name: "Project rail" }))
+      .not.toBeInTheDocument();
+
+    // Manual is a sort choice and turns groups off
+    await page.getByRole("button", { name: "Manual" }).click();
+    expect(useSidebarViewStore.getState().view.groupBy).toBe("none");
+    expect(useSidebarViewStore.getState().view.manualOrder).toBe(true);
+    await page.getByRole("button", { name: "Date" }).click();
+    expect(useSidebarViewStore.getState().view.manualOrder).toBe(false);
 
     await page.getByRole("switch", { name: "Time" }).click();
     expect(useSidebarViewStore.getState().view.showTime).toBe(false);

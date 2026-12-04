@@ -1,6 +1,11 @@
 import { create } from "zustand";
 
-import { DEFAULT_SIDEBAR_VIEW, parseSidebarView, type SidebarView } from "./sidebarView.logic";
+import {
+  DEFAULT_SIDEBAR_VIEW,
+  normalizeSidebarView,
+  parseSidebarView,
+  type SidebarView,
+} from "./sidebarView.logic";
 
 // Per device, like the other sidebar shelf toggles: a laptop and a desktop
 // can want different densities.
@@ -33,7 +38,7 @@ interface SidebarViewStore {
 export const useSidebarViewStore = create<SidebarViewStore>((set, get) => ({
   view: readStoredView(),
   setView: (patch) => {
-    const view = { ...get().view, ...patch };
+    const view = normalizeSidebarView({ ...get().view, ...patch });
     writeStoredView(view);
     set({ view });
   },

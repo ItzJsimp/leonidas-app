@@ -137,7 +137,7 @@ export function SidebarThreadHeader({
   const recentVisible = searchFocused && !isSearching && recentSearches.length > 0;
   const [viewOpen, setViewOpen] = useState(false);
   const [sweepOpen, setSweepOpen] = useState(false);
-  const groupBy = useSidebarViewStore((store) => store.view.groupBy);
+  const view = useSidebarViewStore((store) => store.view);
   const resultsVisible = isSearching && searchResultCount > 0;
   // Results shrink as the query narrows, so the active index can outrun the
   // list; pointing aria-activedescendant at a removed option strands the
@@ -257,7 +257,7 @@ export function SidebarThreadHeader({
                 <SlidersHorizontalIcon />
                 <span className="flex-1">Display options</span>
                 <span className="rounded-sm border border-border bg-background px-1.5 py-0.5 text-2xs text-muted-foreground">
-                  {viewOptionsLabel(groupBy)}
+                  {viewOptionsLabel(view)}
                 </span>
               </MenuItem>
               <MenuCheckboxItem

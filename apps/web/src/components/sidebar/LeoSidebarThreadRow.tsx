@@ -445,7 +445,7 @@ export function ReplyStatusMark({ mark }: { mark: "done" | "need-you" | null }) 
     <CheckIcon aria-label="Done" role="img" className="mr-1.5 inline size-3 text-success" />
   ) : (
     <span
-      aria-label="Needs you"
+      aria-label="Needs attention"
       role="img"
       className="mr-1.5 inline-block size-1.5 rounded-full bg-warning align-middle"
     />

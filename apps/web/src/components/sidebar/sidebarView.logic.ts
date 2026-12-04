@@ -3,15 +3,15 @@
 
 import type { SidebarThreadStatus } from "../Sidebar.logic";
 
-export type SidebarGroupBy = "date" | "status" | "project" | "account" | "classic";
+export type SidebarGroupBy = "none" | "date" | "status" | "project" | "account";
 export type SidebarDensity = "comfortable" | "compact";
 
 export interface SidebarView {
-  /** date = timeline, status = lanes, project = one group per project, account = one group per account, classic = drag order. */
+  /** none = one flat list, date = timeline, status = lanes, project = one group per project, account = one group per account. */
   readonly groupBy: SidebarGroupBy;
+  /** Sort by Manual: drag order, no groups. Only valid with groupBy none. */
+  readonly manualOrder: boolean;
   readonly density: SidebarDensity;
-  /** Project icons down the left edge; one click scopes the list. */
-  readonly showRail: boolean;
   /** The project name on each row (redundant once the list is scoped). */
   readonly showProject: boolean;
   /** The second line that says why a chat is in its state. */
@@ -21,22 +21,22 @@ export interface SidebarView {
 
 export const DEFAULT_SIDEBAR_VIEW: SidebarView = {
   groupBy: "date",
+  manualOrder: false,
   density: "comfortable",
-  showRail: false,
   showProject: true,
   showReason: true,
   showTime: true,
 };
 
 const GROUP_BY_VALUES: ReadonlySet<unknown> = new Set<SidebarGroupBy>([
+  "none",
   "date",
   "status",
   "project",
   "account",
-  "classic",
 ]);
 const DENSITY_VALUES: ReadonlySet<unknown> = new Set<SidebarDensity>(["comfortable", "compact"]);
-const BOOLEAN_KEYS = ["showRail", "showProject", "showReason", "showTime"] as const;
+const BOOLEAN_KEYS = ["manualOrder", "showProject", "showReason", "showTime"] as const;
 
 /** Reads a stored view; any unknown or broken field falls back to the default. */
 export function parseSidebarView(raw: string | null): SidebarView {
@@ -50,7 +50,11 @@ export function parseSidebarView(raw: string | null): SidebarView {
   if (typeof parsed !== "object" || parsed === null) return DEFAULT_SIDEBAR_VIEW;
   const record = parsed as Record<string, unknown>;
   const view: { -readonly [K in keyof SidebarView]: SidebarView[K] } = { ...DEFAULT_SIDEBAR_VIEW };
-  if (GROUP_BY_VALUES.has(record.groupBy)) {
+  if (record.groupBy === "classic") {
+    // Older builds stored drag order as a group mode.
+    view.groupBy = "none";
+    view.manualOrder = true;
+  } else if (GROUP_BY_VALUES.has(record.groupBy)) {
     view.groupBy = record.groupBy as SidebarGroupBy;
   }
   if (DENSITY_VALUES.has(record.density)) {
@@ -59,7 +63,12 @@ export function parseSidebarView(raw: string | null): SidebarView {
   for (const key of BOOLEAN_KEYS) {
     if (typeof record[key] === "boolean") view[key] = record[key];
   }
-  return view;
+  return normalizeSidebarView(view);
+}
+
+/** Manual order has no groups: a grouped view cannot also be manual. */
+export function normalizeSidebarView(view: SidebarView): SidebarView {
+  return view.manualOrder && view.groupBy !== "none" ? { ...view, manualOrder: false } : view;
 }
 
 export type SidebarDateBucket = "today" | "yesterday" | "week" | "month" | "older";
@@ -98,11 +107,11 @@ export function sidebarDateBucket(iso: string | null | undefined, now: Date): Si
 export type SidebarStatusLane = "needs-you" | "running" | "ready" | "recent";
 
 const STATUS_LANES: readonly SidebarStatusLane[] = ["needs-you", "running", "ready", "recent"];
-const STATUS_LANE_LABELS: Record<SidebarStatusLane, string> = {
-  "needs-you": "Needs you",
-  running: "Running",
-  ready: "Ready to review",
-  recent: "Recent",
+export const SIDEBAR_STATUS_LANE_LABELS: Record<SidebarStatusLane, string> = {
+  "needs-you": "Needs attention",
+  running: "Working",
+  ready: "Finished",
+  recent: "Earlier",
 };
 
 export function sidebarStatusLane(input: {
@@ -121,18 +130,21 @@ export function sidebarStatusLane(input: {
 
 export interface SidebarThreadGroup<T> {
   readonly id: string;
-  /** Null for the single classic group, which has no header. */
+  /** Null for the single flat group, which has no header. */
   readonly label: string | null;
   readonly items: readonly T[];
 }
 
 function byTimeDesc<T>(items: readonly T[], timeOf: (item: T) => string | null): T[] {
-  const ms = (item: T) => {
-    const value = timeOf(item);
-    const parsed = value ? Date.parse(value) : Number.NaN;
-    return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
-  };
-  return items.toSorted((left, right) => ms(right) - ms(left));
+  // Parse each time once, not once per comparison.
+  return items
+    .map((item) => {
+      const value = timeOf(item);
+      const parsed = value ? Date.parse(value) : Number.NaN;
+      return { item, ms: Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed };
+    })
+    .toSorted((left, right) => right.ms - left.ms)
+    .map(({ item }) => item);
 }
 
 export function groupSidebarThreads<T>(
@@ -150,8 +162,8 @@ export function groupSidebarThreads<T>(
   },
 ): SidebarThreadGroup<T>[] {
   if (items.length === 0) return [];
-  if (options.groupBy === "classic") return [{ id: "all", label: null, items }];
   const sorted = byTimeDesc(items, options.timeOf);
+  if (options.groupBy === "none") return [{ id: "all", label: null, items: sorted }];
   if (options.groupBy === "project") {
     const buckets = new Map<string | null, T[]>();
     for (const item of sorted) {
@@ -204,7 +216,7 @@ export function groupSidebarThreads<T>(
       : options.laneOf;
   const order: readonly string[] = options.groupBy === "date" ? DATE_BUCKETS : STATUS_LANES;
   const labels: Record<string, string> =
-    options.groupBy === "date" ? DATE_BUCKET_LABELS : STATUS_LANE_LABELS;
+    options.groupBy === "date" ? DATE_BUCKET_LABELS : SIDEBAR_STATUS_LANE_LABELS;
   const buckets = new Map<string, T[]>();
   for (const item of sorted) {
     const key = keyOf(item);

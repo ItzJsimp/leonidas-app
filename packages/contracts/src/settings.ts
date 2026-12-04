@@ -631,12 +631,10 @@ export const ClientSettingsSchema = Schema.Struct({
   composerToolbar: ComposerToolbarPrefs.pipe(
     Schema.withDecodingDefault(Effect.succeed({ hidden: [], order: [], custom: [] })),
   ),
-  // Beta: working and monitoring threads fold into a Working shelf and return
-  // to the top of the inbox once they need the user. The inbox then orders by
-  // time, so manual placement there is ignored (and kept) while it is on.
-  sidebarWorkingShelfEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
+  // Working and monitoring threads fold into a Working shelf and return to the
+  // top of the inbox once they need the user. On by default. The inbox then
+  // orders by time, except in Manual order, where drag placement wins.
+  sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),

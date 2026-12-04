@@ -183,6 +183,7 @@ import {
   type SidebarSection,
   sidebarClockNow,
   addRecentSearch,
+  threadActivityTimestamp,
 } from "./Sidebar.logic";
 
 import {
@@ -222,15 +223,8 @@ import {
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import { SidebarProjectRail } from "./sidebar/SidebarProjectRail";
 import { scopeToWorkspace } from "./workspace/aiosWorkspace.logic";
 import { useActiveAiosWorkspace } from "./workspace/useActiveAiosWorkspace";
-import {
-  projectHasCustomIcon,
-  SidebarProjectIconEditor,
-  type SidebarProjectIconMode,
-  useProjectIconSave,
-} from "./sidebar/SidebarProjectIconEditor";
 import { groupSidebarThreads, sidebarStatusLane } from "./sidebar/sidebarView.logic";
 import { useSidebarViewStore } from "./sidebar/sidebarViewStore";
 import { useArchiveMerge } from "./sidebar/useArchiveMerge";
@@ -544,8 +538,13 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const sidebarView = useSidebarViewStore((store) => store.view);
   useArchiveMerge();
-  // Date and status views order rows by time, so manual drag order is off.
-  const groupedSidebar = sidebarView.groupBy !== "classic";
+  // Manual is the only drag order. Every other sort orders rows by time, with
+  // group headers or as one flat list.
+  const groupedSidebar = !sidebarView.manualOrder;
+  // The Status view shows working chats in its Working lane, so the shelf hides.
+  const workingShelfActive = workingShelfEnabled && sidebarView.groupBy !== "status";
+  // Manual order wins over the shelf's time order.
+  const activeTimeOrdered = workingShelfActive && !sidebarView.manualOrder;
   const [needsAttentionOnly, setNeedsAttentionOnly] = useLocalStorage(
     NEEDS_ATTENTION_ONLY_KEY,
     false,
@@ -653,26 +652,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     () => projectGroups.filter((project) => projectScopeKeys.includes(project.projectKey)),
     [projectGroups, projectScopeKeys],
   );
-  const needsYouByProject = useMemo(() => {
-    const groupKeyByProjectRef = new Map<string, string>();
-    for (const group of projectGroups) {
-      for (const ref of group.memberProjectRefs) {
-        groupKeyByProjectRef.set(`${ref.environmentId}:${ref.projectId}`, group.projectKey);
-      }
-    }
-    const counts = new Map<string, number>();
-    const now = sidebarClockNow(nowMinute, snoozeWakeAt);
-    for (const thread of filterSidebarV2VisibleThreads(threads, null)) {
-      if (thread.settledOverride === "settled") continue;
-      const needsUser =
-        sidebarThreadNeedsUser(resolveSidebarThreadStatus(thread)) ||
-        threadWokeAt(thread, { now }) !== null;
-      if (!needsUser) continue;
-      const key = groupKeyByProjectRef.get(`${thread.environmentId}:${thread.projectId}`);
-      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [nowMinute, projectGroups, snoozeWakeAt, threads]);
   const scopedProjectKeys = useMemo(
     () =>
       scopedProjectGroups.length === 0
@@ -739,37 +718,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       });
     },
     [isMobile, router, setOpenMobile],
-  );
-  const [railIconEditor, setRailIconEditor] = useState<{
-    project: SidebarProjectSnapshot;
-    mode: SidebarProjectIconMode;
-  } | null>(null);
-  const saveProjectIcon = useProjectIconSave();
-  const handleRailProjectContextMenu = useCallback(
-    async (project: SidebarProjectSnapshot, position: { x: number; y: number }) => {
-      const api = readLocalApi();
-      if (!api) return;
-      const clicked = await settlePromise(() =>
-        api.contextMenu.show(
-          [
-            { id: "icon", label: "Choose emoji or icon" },
-            { id: "image", label: "Choose image file" },
-            ...(projectHasCustomIcon(project) ? [{ id: "reset", label: "Reset icon" }] : []),
-            { id: "settings", label: "Project settings" },
-          ],
-          position,
-        ),
-      );
-      if (clicked._tag === "Failure") return;
-      if (clicked.value === "icon" || clicked.value === "image") {
-        setRailIconEditor({ project, mode: clicked.value });
-      } else if (clicked.value === "reset") {
-        void saveProjectIcon(project, { faviconPath: null, projectIcon: null });
-      } else if (clicked.value === "settings") {
-        openProjectSettings(project);
-      }
-    },
-    [openProjectSettings, saveProjectIcon],
   );
   // Anchor for the scope popup: the header search field, not its icon trigger.
   const headerSearchRef = useRef<HTMLDivElement | null>(null);
@@ -843,7 +791,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     // Working beta: only inbox threads fold away. Pins stay where the user
     // put them, and snoozed or settled threads keep their shelves.
     const inbox = (thread: EnvironmentThreadShell) =>
-      workingShelfEnabled && isSidebarThreadWorking(thread) ? working : active;
+      workingShelfActive && isSidebarThreadWorking(thread) ? working : active;
     const snoozed: EnvironmentThreadShell[] = [];
     const settled: EnvironmentThreadShell[] = [];
     const draggable = new Set<string>();
@@ -911,7 +859,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     // Threads that stall until the user acts lead the inbox, so a newcomer
     // finds what needs them without scanning every row.
     const sortedActive = floatThreadsNeedingUser(
-      workingShelfEnabled
+      activeTimeOrdered
         ? sortInboxThreadsByReturn(active, inboxReturns.returnedAt)
         : sortThreadsForSidebar(active),
     );
@@ -955,6 +903,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     serverConfigs,
     snoozeWakeAt,
     threads,
+    activeTimeOrdered,
+    workingShelfActive,
     workingShelfEnabled,
   ]);
 
@@ -1240,10 +1190,9 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         }
         return instanceId;
       },
+      // Same time the row label shows, so list order and label never disagree.
       timeOf: (thread) =>
-        threadSortOrder === "created_at"
-          ? thread.createdAt
-          : (thread.updatedAt ?? thread.createdAt),
+        threadSortOrder === "created_at" ? thread.createdAt : threadActivityTimestamp(thread),
       laneOf: (thread) => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         const lastVisitedAt = resolveThreadLastVisitedAt(
@@ -2103,13 +2052,16 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     items.push({ kind: "marker", marker: "active-placeholder" });
     if (groupedSidebar) {
       for (const group of activeGroups) {
-        items.push({
-          kind: "group",
-          id: group.id,
-          label: group.label ?? "",
-          count: group.items.length,
-        });
-        const isGroupExpanded = collapsedGroupIds[group.id] !== true;
+        // The flat list (Group by None) has no heading and cannot collapse.
+        if (group.label !== null) {
+          items.push({
+            kind: "group",
+            id: group.id,
+            label: group.label,
+            count: group.items.length,
+          });
+        }
+        const isGroupExpanded = group.label === null || collapsedGroupIds[group.id] !== true;
         const visibleGroupItems = isGroupExpanded
           ? group.items
           : routeThreadKey === null
@@ -2232,7 +2184,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // slot a drop will land in, not the slot under the pointer.
   const draggedActiveOrder = useMemo(() => {
     const thread = dragState === null ? undefined : threadByKey.get(dragState.activeKey);
-    if (!workingShelfEnabled || dragState === null || thread === undefined) return undefined;
+    if (!activeTimeOrdered || dragState === null || thread === undefined) return undefined;
     const key = (candidate: EnvironmentThreadShell) =>
       scopedThreadKey(scopeThreadRef(candidate.environmentId, candidate.id));
     return sortInboxThreadsByReturn(
@@ -2242,7 +2194,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       ],
       inboxReturns.returnedAt,
     ).map(key);
-  }, [activeThreads, dragState, threadByKey, workingShelfEnabled]);
+  }, [activeThreads, activeTimeOrdered, dragState, threadByKey]);
   const sidebarSortingStrategy = useMemo(
     () =>
       createSidebarSortingStrategy({
@@ -2314,7 +2266,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             activeOrder: activeKeys,
             activeKeysById,
             activeReorderableKeys: activeReorderableThreadKeys,
-            activeTimeOrdered: workingShelfEnabled,
+            activeTimeOrdered,
           }).kind !== "none"
         );
       },
@@ -2336,7 +2288,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     pinnedKeys,
     sidebarListItems,
     threadByKey,
-    workingShelfEnabled,
+    activeTimeOrdered,
   ]);
   const handleThreadDragEnd = useCallback(
     (event: DragEndEvent) => {
@@ -2364,7 +2316,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         activeOrder: activeKeys,
         activeKeysById,
         activeReorderableKeys: activeReorderableThreadKeys,
-        activeTimeOrdered: workingShelfEnabled,
+        activeTimeOrdered,
       });
       if (plan.kind === "none") return;
       if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
@@ -2512,7 +2464,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       unpinThread,
       unsettleThread,
       unsnoozeThread,
-      workingShelfEnabled,
+      activeTimeOrdered,
     ],
   );
   // One snooze per thread at a time — same double-dispatch guard as settle.
@@ -3382,25 +3334,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         </>
       )}
       <div className="flex min-h-0 flex-1">
-        {sidebarView.showRail && projectGroups.length > 1 ? (
-          <SidebarProjectRail
-            projects={projectGroups}
-            selectedKeys={projectScopeKeys}
-            needsYouByProject={needsYouByProject}
-            onSelect={(key) => setProjectScopeKeys(key === null ? [] : [key])}
-            onProjectContextMenu={(project, position) =>
-              void handleRailProjectContextMenu(project, position)
-            }
-          />
-        ) : null}
-        {railIconEditor ? (
-          <SidebarProjectIconEditor
-            key={`${railIconEditor.project.projectKey}:${railIconEditor.mode}`}
-            project={railIconEditor.project}
-            mode={railIconEditor.mode}
-            onClose={() => setRailIconEditor(null)}
-          />
-        ) : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <SidebarContent
             data-tour="sidebar-chats"
