@@ -105,9 +105,9 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
     >
       <div
         className={cn(
-          "relative transition-[opacity,translate] duration-220 ease-in",
+          "relative transition-[opacity,translate] duration-220 ease-drawer",
           exitingItemId === item.id
-            ? "pointer-events-none translate-y-16 opacity-0"
+            ? "pointer-events-none translate-y-16 opacity-0 motion-reduce:translate-y-0"
             : "opacity-100",
         )}
       >
