@@ -1,7 +1,9 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
-import { observeResize } from "~/lib/observeResize";
+import { fadeOnResize } from "~/lib/fadeOnResize";
 import { cn } from "~/lib/utils";
+
+const FADE_MIN_WIDTH_CHANGE = 1;
 
 export function AnimatedWidth({
   children,
@@ -11,26 +13,15 @@ export function AnimatedWidth({
   readonly className?: string;
 }) {
   const contentRef = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const element = contentRef.current;
     if (!element) return;
-    return observeResize(element, (entries) => {
-      const nextWidth = Math.ceil(entries.at(-1)?.contentRect.width ?? 0);
-      if (nextWidth > 0) setWidth(nextWidth);
-    });
+    return fadeOnResize(element, "width", FADE_MIN_WIDTH_CHANGE);
   }, []);
 
   return (
-    <span
-      data-slot="animated-width"
-      className={cn(
-        "inline-block overflow-hidden transition-[width] duration-150 ease-out motion-reduce:transition-none",
-        className,
-      )}
-      style={width === null ? undefined : { width }}
-    >
+    <span data-slot="animated-width" className={cn("inline-block overflow-hidden", className)}>
       <span ref={contentRef} className="block w-max whitespace-nowrap">
         {children}
       </span>

@@ -2171,10 +2171,14 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       const target = event.over
         ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
         : null;
+      const targetSection = target?.section ?? null;
+      // Same section: keep the same object so the sidebar does not re-render mid-drag.
       setDragState((current) =>
-        current === null || current.activeKey !== String(event.active.id)
+        current === null ||
+        current.activeKey !== String(event.active.id) ||
+        current.targetSection === targetSection
           ? current
-          : { ...current, targetSection: target?.section ?? null },
+          : { ...current, targetSection },
       );
     },
     [sidebarListItems],

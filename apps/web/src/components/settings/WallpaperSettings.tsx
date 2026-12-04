@@ -192,6 +192,7 @@ export function WallpaperSettings() {
         settings={settings}
         disabled={off}
         update={update}
+        commitOnRelease
       />
       <WallpaperSlider
         label="Brightness"
@@ -267,8 +268,19 @@ function WallpaperSlider(props: {
   readonly settings: WallpaperSettingsValue;
   readonly disabled: boolean;
   readonly update: (patch: Partial<WallpaperSettingsValue>) => void;
+  /** Re-blurring the full-screen layer on every step drops frames on phones. */
+  readonly commitOnRelease?: boolean;
 }) {
-  const value = props.settings[props.settingKey];
+  const [draft, setDraft] = useState<number | null>(null);
+  const draftRef = useRef<number | null>(null);
+  const commit = () => {
+    const next = draftRef.current;
+    if (next === null) return;
+    draftRef.current = null;
+    setDraft(null);
+    props.update({ [props.settingKey]: next });
+  };
+  const value = draft ?? props.settings[props.settingKey];
   const ratio = (value - props.range.min) / (props.range.max - props.range.min);
   const id = `wallpaper-${props.settingKey}`;
   return (
@@ -300,9 +312,31 @@ function WallpaperSlider(props: {
                 "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
               } as CSSProperties
             }
-            onChange={(event) =>
-              props.update({ [props.settingKey]: Number(event.currentTarget.value) })
+            onChange={(event) => {
+              const next = Number(event.currentTarget.value);
+              if (!props.commitOnRelease) {
+                props.update({ [props.settingKey]: next });
+                return;
+              }
+              draftRef.current = next;
+              setDraft(next);
+            }}
+            onPointerDown={
+              props.commitOnRelease
+                ? () => {
+                    // A release outside the slider still applies the value.
+                    const release = new AbortController();
+                    const finish = () => {
+                      release.abort();
+                      commit();
+                    };
+                    window.addEventListener("pointerup", finish, { signal: release.signal });
+                    window.addEventListener("pointercancel", finish, { signal: release.signal });
+                  }
+                : undefined
             }
+            onKeyUp={props.commitOnRelease ? commit : undefined}
+            onBlur={props.commitOnRelease ? commit : undefined}
           />
         </div>
       }
