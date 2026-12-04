@@ -260,9 +260,11 @@ jobs:
     name: macOS arm64 app
     runs-on: macos-latest
     timeout-minutes: 40
+    # A newer push waits for a running Mac build instead of killing it. The kill used to leave
+    # the Windows release published with no Mac files, and the run read as a failure.
     concurrency:
       group: team-release-build-mac
-      cancel-in-progress: true
+      cancel-in-progress: false
     defaults:
       run:
         shell: bash
