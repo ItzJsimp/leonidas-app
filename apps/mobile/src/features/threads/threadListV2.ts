@@ -1,4 +1,5 @@
-import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
+import { matchesThreadSearchFields, parseThreadSearch } from "@t3tools/shared/threadSearch";
+import { threadSearchFields } from "@t3tools/shared/threadSearchFields";
 import {
   canSnooze,
   effectiveSnoozed,
@@ -559,6 +560,8 @@ export function buildThreadListV2Items(input: {
   }> | null;
   readonly searchQuery: string;
   readonly matchedThreadKeys?: ReadonlySet<string>;
+  /** Project name of a chat. The search matches on it, as the web does. */
+  readonly projectTitleOf?: (thread: EnvironmentThreadShell) => string | undefined;
   readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly settledLimit?: number;
@@ -583,7 +586,7 @@ export function buildThreadListV2Items(input: {
             pendingOrder: null,
           }),
         );
-  const query = input.searchQuery.trim().toLocaleLowerCase();
+  const searchTerms = parseThreadSearch(input.searchQuery);
   const projectKeys = input.projectRefs
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
@@ -603,17 +606,17 @@ export function buildThreadListV2Items(input: {
       continue;
     }
     if (
-      query.length > 0 &&
-      !thread.title.toLocaleLowerCase().includes(query) &&
-      !threadPullRequestSearchTerms(thread).some((term) =>
-        term.toLocaleLowerCase().includes(query),
-      ) &&
-      input.matchedThreadKeys?.has(
-        threadSearchMatchKey({
-          environmentId: thread.environmentId,
-          threadId: thread.id,
-        }),
-      ) !== true
+      searchTerms.length > 0 &&
+      !matchesThreadSearchFields(
+        threadSearchFields(thread, input.projectTitleOf?.(thread)),
+        searchTerms,
+        input.matchedThreadKeys?.has(
+          threadSearchMatchKey({
+            environmentId: thread.environmentId,
+            threadId: thread.id,
+          }),
+        ) === true,
+      )
     ) {
       continue;
     }

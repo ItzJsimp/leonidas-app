@@ -1,6 +1,6 @@
-import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
+import { threadPullRequestSearchTerms } from "./threadPullRequests.ts";
 
-/** The text a chat is searched on. The sidebar and the command palette both match against it. */
+/** The text a chat is searched on. The web sidebar, the web palette and mobile all match against it. */
 export function threadSearchFields(
   thread: Parameters<typeof threadPullRequestSearchTerms>[0] & {
     readonly title: string;

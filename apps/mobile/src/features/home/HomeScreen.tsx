@@ -506,6 +506,8 @@ export function HomeScreen(props: HomeScreenProps) {
       projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
       searchQuery: props.searchQuery,
       matchedThreadKeys,
+      projectTitleOf: (thread) =>
+        projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId))?.title,
       settlementEnvironmentIds,
       snoozeEnvironmentIds,
       queuedThreadKeys,

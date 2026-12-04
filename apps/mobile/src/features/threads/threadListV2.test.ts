@@ -914,6 +914,37 @@ describe("buildThreadListV2Items", () => {
     expect(items.map((item) => item.thread.id)).toEqual(["content-match"]);
   });
 
+  it("matches words in any order, the project name and excluded words like the web", () => {
+    const projectId = ProjectId.make("project-1");
+    const threads = [
+      makeThread({ id: ThreadId.make("both"), projectId, title: "Auth bug in login" }),
+      makeThread({ id: ThreadId.make("legacy"), projectId, title: "Legacy auth bug" }),
+      makeThread({ id: ThreadId.make("other"), projectId, title: "Greeting" }),
+    ];
+    const ids = (searchQuery: string, matchedThreadKeys?: ReadonlySet<string>) =>
+      buildThreadListV2Items({
+        threads,
+        environmentId: null,
+        searchQuery,
+        ...(matchedThreadKeys ? { matchedThreadKeys } : {}),
+        projectTitleOf: () => "Alpha",
+        now: NOW,
+      })
+        .items.map((item) => item.thread.id as string)
+        .toSorted();
+
+    expect(ids("bug auth")).toEqual(["both", "legacy"]);
+    expect(ids('"auth bug"')).toEqual(["both", "legacy"]);
+    expect(ids('"bug auth"')).toEqual([]);
+    expect(ids("auth bug -legacy")).toEqual(["both"]);
+    expect(ids("greeting alpha")).toEqual(["other"]);
+    const legacyHit = new Set([
+      threadSearchMatchKey({ environmentId, threadId: ThreadId.make("legacy") }),
+    ]);
+    expect(ids("nothing", legacyHit)).toEqual(["legacy"]);
+    expect(ids("nothing -legacy", legacyHit)).toEqual([]);
+  });
+
   it("scopes the flat list to one project", () => {
     const projectId = ProjectId.make("project-1");
     const otherProjectId = ProjectId.make("project-2");

@@ -1,18 +1,25 @@
-import { splitThreadSearchText } from "@t3tools/shared/threadSearch";
+import { splitThreadSearchTerms, threadSearchMoreCount } from "@t3tools/shared/threadSearch";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 
-export function ThreadSearchMatchExcerpt(props: {
-  readonly match: EnvironmentThreadSearchMatch;
-  readonly query: string;
-  readonly selected?: boolean;
-  readonly compact?: boolean;
-  readonly sidebar?: boolean;
-}) {
-  const isUser = props.match.source === "user";
-  const parts = splitThreadSearchText(props.match.snippet, props.query);
+type ExcerptLine = {
+  readonly source: "user" | "assistant";
+  readonly snippet: string;
+};
+
+function ThreadSearchMatchLine(
+  props: ExcerptLine & {
+    readonly query: string;
+    readonly selected?: boolean;
+    readonly compact?: boolean;
+    readonly sidebar?: boolean;
+  },
+) {
+  const isUser = props.source === "user";
+  const parts = splitThreadSearchTerms(props.snippet, props.query);
   return (
     <Text
       className={cn(
@@ -60,5 +67,38 @@ export function ThreadSearchMatchExcerpt(props: {
         </Text>
       ))}
     </Text>
+  );
+}
+
+/** The best snippet, a second one when the chat has it, and a count of the rest. */
+export function ThreadSearchMatchExcerpt(props: {
+  readonly match: EnvironmentThreadSearchMatch;
+  readonly query: string;
+  readonly selected?: boolean;
+  readonly compact?: boolean;
+  readonly sidebar?: boolean;
+}) {
+  const { match, ...style } = props;
+  const more = threadSearchMoreCount(match);
+  return (
+    <View>
+      <ThreadSearchMatchLine {...style} source={match.source} snippet={match.snippet} />
+      {match.secondMatch ? <ThreadSearchMatchLine {...style} {...match.secondMatch} /> : null}
+      {more > 0 ? (
+        <Text
+          className={cn(
+            props.compact ? "text-sm" : "text-xs",
+            props.selected
+              ? "text-thread-selected-foreground-muted"
+              : props.sidebar
+                ? "text-drawer-foreground-muted"
+                : "text-foreground-muted",
+          )}
+          numberOfLines={1}
+        >
+          +{more} more {more === 1 ? "match" : "matches"}
+        </Text>
+      ) : null}
+    </View>
   );
 }

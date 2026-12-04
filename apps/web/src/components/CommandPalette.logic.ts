@@ -1,6 +1,6 @@
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import { matchesThreadSearchFields, parseThreadSearch } from "@t3tools/shared/threadSearch";
-import { threadSearchFields } from "./threadSearchFields";
+import { threadSearchFields } from "@t3tools/shared/threadSearchFields";
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import {
   type EnvironmentId,

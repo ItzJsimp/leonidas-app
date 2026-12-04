@@ -5,6 +5,7 @@ import {
   matchesThreadSearchFields,
   parseThreadSearch,
   splitThreadSearchTerms,
+  threadSearchMoreCount,
   splitThreadSearchText,
 } from "./threadSearch.ts";
 
@@ -81,4 +82,12 @@ it("lets a message hit match a chat unless a field has an excluded word", () => 
   expect(matchesThreadSearchFields(fields, terms)).toBe(false);
   expect(matchesThreadSearchFields(fields, terms, true)).toBe(true);
   expect(matchesThreadSearchFields(fields, parseThreadSearch("bug -legacy"), true)).toBe(false);
+});
+
+it("counts the matching messages a result row does not show", () => {
+  expect(threadSearchMoreCount({})).toBe(0);
+  expect(threadSearchMoreCount({ matchCount: 1 })).toBe(0);
+  expect(threadSearchMoreCount({ matchCount: 3 })).toBe(2);
+  expect(threadSearchMoreCount({ matchCount: 3, secondMatch: {} })).toBe(1);
+  expect(threadSearchMoreCount({ matchCount: 2, secondMatch: {} })).toBe(0);
 });

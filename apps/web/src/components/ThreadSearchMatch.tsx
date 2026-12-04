@@ -1,4 +1,4 @@
-import { splitThreadSearchTerms } from "@t3tools/shared/threadSearch";
+import { splitThreadSearchTerms, threadSearchMoreCount } from "@t3tools/shared/threadSearch";
 
 function HighlightedSearchText(props: { text: string; query: string }) {
   return splitThreadSearchTerms(props.text, props.query).map((part) =>
@@ -38,7 +38,7 @@ export function ThreadSearchMatchExcerpt(props: {
   };
 }) {
   const { match } = props;
-  const more = (match.matchCount ?? 1) - (match.secondMatch ? 2 : 1);
+  const more = threadSearchMoreCount(match);
   return (
     <span className="flex min-w-0 flex-col">
       <ThreadSearchMatchLine {...match} />

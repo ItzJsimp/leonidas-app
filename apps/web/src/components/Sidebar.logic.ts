@@ -10,7 +10,7 @@ import {
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { matchesThreadSearchFields, parseThreadSearch } from "@t3tools/shared/threadSearch";
-import { threadSearchFields } from "./threadSearchFields";
+import { threadSearchFields } from "@t3tools/shared/threadSearchFields";
 import type { ContextMenuItem, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import type { AsyncResult } from "effect/reactivity";

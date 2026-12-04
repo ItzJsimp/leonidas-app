@@ -331,6 +331,8 @@ function ThreadNavigationSidebarPane(
       projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
       searchQuery: props.searchQuery,
       matchedThreadKeys,
+      projectTitleOf: (thread) =>
+        projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId))?.title,
       settlementEnvironmentIds,
       snoozeEnvironmentIds,
       queuedThreadKeys,

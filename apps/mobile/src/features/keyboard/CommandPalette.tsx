@@ -30,6 +30,7 @@ import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { threadSearchFields } from "@t3tools/shared/threadSearchFields";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import {
   filterCommandPaletteItems,
@@ -350,6 +351,8 @@ export function CommandPalette(props: {
             thread.branch ?? "",
             ...threadPullRequestSearchTerms(thread),
           ],
+          // The computer name also matches here, because each row shows it.
+          threadMatchFields: [...threadSearchFields(thread, project?.title), environment],
           run: () => selectThread(thread),
         };
       });

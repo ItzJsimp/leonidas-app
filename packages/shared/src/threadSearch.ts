@@ -146,3 +146,11 @@ export function matchesThreadSearchFields(
   if (hasExcluded) return false;
   return hasContentMatch || matchesThreadSearch(text, terms);
 }
+
+/** How many matching messages a result row does not show (it shows the best one and a second). */
+export function threadSearchMoreCount(match: {
+  readonly matchCount?: number | undefined;
+  readonly secondMatch?: unknown;
+}): number {
+  return Math.max(0, (match.matchCount ?? 1) - (match.secondMatch ? 2 : 1));
+}

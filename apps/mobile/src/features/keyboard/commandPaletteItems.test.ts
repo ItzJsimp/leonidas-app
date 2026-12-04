@@ -73,4 +73,28 @@ describe("nextPaletteIndex", () => {
     expect(nextPaletteIndex(0, -1, 0)).toBe(0);
     expect(nextPaletteIndex(0, 1, 0)).toBe(0);
   });
+
+  it("matches chats with the shared rule: any order, phrases, exclusions and message hits", () => {
+    const chat = (key: string, title: string, fields: string[]): CommandPaletteItem => ({
+      ...item(key, title, "thread"),
+      threadMatchFields: [title, ...fields],
+    });
+    const chats = [
+      chat("a", "Fix auth bug", ["Alpha", "feature/login"]),
+      chat("b", "Legacy auth bug", ["Alpha"]),
+      chat("c", "Notes", ["Alpha"]),
+    ];
+    const keys = (query: string, matches = emptyMatches) =>
+      filterCommandPaletteItems(chats, query, matches)
+        .map((entry) => entry.key)
+        .sort();
+
+    expect(keys("bug auth")).toEqual(["a", "b"]);
+    expect(keys('"auth bug"')).toEqual(["a", "b"]);
+    expect(keys('"bug auth"')).toEqual([]);
+    expect(keys("auth login")).toEqual(["a"]);
+    expect(keys("auth -legacy")).toEqual(["a"]);
+    expect(keys("zzz", new Set(["c"]))).toEqual(["c"]);
+    expect(keys("zzz -notes", new Set(["c"]))).toEqual([]);
+  });
 });
