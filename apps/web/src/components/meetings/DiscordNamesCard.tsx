@@ -112,7 +112,7 @@ function DiscordNamesCard(props: {
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
-          className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"
+          className="grid size-6 place-items-center rounded-full bg-info text-info-foreground"
         >
           <MessageCircleIcon className="size-3.5" />
         </span>

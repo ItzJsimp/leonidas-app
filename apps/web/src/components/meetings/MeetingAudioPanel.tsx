@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronDownIcon, MicIcon, Volume2Icon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -22,7 +23,7 @@ export function AppTile(props: { readonly name: string; readonly className?: str
     <span
       aria-hidden
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground uppercase",
+        "grid size-5 shrink-0 place-items-center rounded-full bg-secondary text-2xs font-semibold text-secondary-foreground uppercase",
         props.className,
       )}
     >
@@ -41,6 +42,7 @@ export function MeetingAudioPanel(props: {
   readonly onChange: (choice: AudioChoice) => void;
 }) {
   const { sources, choice, detected, discord, onChange } = props;
+  const [open, setOpen] = useState(false);
   const apps = chosenApps(choice, detected, sources);
   const all = apps.length === 0;
   // A saved app that is not running now still shows, so the user can see it and clear it.
@@ -60,7 +62,11 @@ export function MeetingAudioPanel(props: {
         <button
           type="button"
           className="text-info-foreground underline-offset-2 hover:underline"
-          onClick={props.onSetupDiscord}
+          onClick={() => {
+            // The dialog must not open under the list.
+            setOpen(false);
+            props.onSetupDiscord();
+          }}
         >
           Set up
         </button>
@@ -84,7 +90,7 @@ export function MeetingAudioPanel(props: {
         value={choice.mic}
         onChange={(mic) => onChange({ ...choice, mic })}
       />
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
             <Button size="sm" variant="outline" aria-label="Audio for this meeting">

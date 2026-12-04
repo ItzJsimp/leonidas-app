@@ -255,11 +255,15 @@ export function MeetingsLive(props: {
   }
 
   const tail = liveTail(live, TAIL_LINES);
-  const recorded = recordedApps ?? chosenApps(choice, null, sources);
-  const notRecorded = sources.apps
-    .map((app) => app.name)
-    .filter((name) => !recorded.includes(name));
-  const mic = sources.mics.find((device) => device.id === choice.mic)?.name ?? "Default mic";
+  // After a reload mid-meeting the app list is unknown, so the strip shows no app names.
+  const recorded = recordedApps;
+  const notRecorded =
+    recorded === null
+      ? []
+      : sources.apps.map((app) => app.name).filter((name) => !recorded.includes(name));
+  const mic =
+    (sources.mics.find((device) => device.id === choice.mic) ?? sources.mics.find((d) => d.default))
+      ?.name ?? "Default mic";
   return (
     <div className="flex flex-col gap-3 border-b px-4 py-3">
       <div className="overflow-hidden rounded-lg border">
@@ -289,12 +293,17 @@ export function MeetingsLive(props: {
             Stop
           </Button>
         </div>
-        <div className="grid divide-x border-t sm:grid-cols-3">
+        <div
+          className={cn(
+            "grid divide-x border-t",
+            recorded === null ? "sm:grid-cols-2" : "sm:grid-cols-3",
+          )}
+        >
           <Source heading="Your mic" level={live.levels.me}>
             <span className="truncate">{mic}</span>
           </Source>
           <Source heading="Call audio" level={live.levels.them}>
-            {recorded.length === 0 ? (
+            {recorded === null ? null : recorded.length === 0 ? (
               <span>All computer audio</span>
             ) : (
               recorded.map((name) => (
@@ -305,18 +314,20 @@ export function MeetingsLive(props: {
               ))
             )}
           </Source>
-          <Source heading="Not recorded">
-            {notRecorded.length === 0 ? (
-              <span className="text-muted-foreground">Nothing else is playing</span>
-            ) : (
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                {notRecorded.map((name) => (
-                  <AppTile key={name} name={name} />
-                ))}
-                <span className="truncate">{notRecorded.join(", ")}</span>
-              </span>
-            )}
-          </Source>
+          {recorded === null ? null : (
+            <Source heading="Not recorded">
+              {notRecorded.length === 0 ? (
+                <span className="text-muted-foreground">Nothing else is playing</span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  {notRecorded.map((name) => (
+                    <AppTile key={name} name={name} />
+                  ))}
+                  <span className="truncate">{notRecorded.join(", ")}</span>
+                </span>
+              )}
+            </Source>
+          )}
         </div>
       </div>
       {live.notices.map((notice) => (
