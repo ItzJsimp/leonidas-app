@@ -82,4 +82,6 @@ Start with one `# Title`, a short introduction about what changed for the user, 
 
 Save sanitized screenshots beside the post, preferably WebP or AVIF, at most 2 MB each. Use relative Markdown image links with descriptive alt text. The publisher pins these to the exact source commit; later updates cannot replace an older story image. Public HTTPS image URLs also work. Images must show the verified shipped behavior. Do not commit screenshots used only for PR evidence.
 
+To capture them, write a manifest like [the example](../../../scripts/release-screenshots.example.json), start the isolated dev web app (`pwsh scripts/dev-isolated.ps1 -Mode web`), set `baseUrl` to its Local URL, then run `node scripts/release-screenshots.ts <manifest> --pairing-url <url>`. It saves WebP files and prints `file: alt text` lines to review.
+
 Before committing, verify the post in the dev reader, including images, captions, narrow layout, and full notes. Preserve the existing updater confirmation and waiting-for-agents behavior. Commit locally; push only when the user asks.
