@@ -1232,7 +1232,14 @@ export default function ChatView(props: ChatViewProps) {
   const composerRestingRef = useRef(false);
   // False while a status bar stands in for the composer (a native subagent).
   const composerMountedRef = useRef(true);
-  const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
+  // The composer resizes every frame while it animates. Writing the clearance
+  // to the pill's style keeps those frames from re-rendering ChatView.
+  const scrollToEndClearanceRef = useRef(0);
+  const scrollToEndPillRef = useRef<HTMLDivElement | null>(null);
+  const attachScrollToEndPill = useCallback((node: HTMLDivElement | null) => {
+    scrollToEndPillRef.current = node;
+    if (node) node.style.bottom = `${scrollToEndClearanceRef.current + 4}px`;
+  }, []);
   const isAtEndRef = useRef(true);
   const isTimelineAtLogicalEnd = useCallback(
     () => resolveTimelineIsAtEnd(legendListRef.current?.getState()) ?? isAtEndRef.current,
@@ -6562,7 +6569,9 @@ export default function ChatView(props: ChatViewProps) {
               ),
             })
           : nextHeight;
-      setScrollToEndClearance(clearance);
+      scrollToEndClearanceRef.current = clearance;
+      const pill = scrollToEndPillRef.current;
+      if (pill) pill.style.bottom = `${clearance + 4}px`;
     },
     [composerOverlayElement],
   );
@@ -10769,7 +10778,8 @@ export default function ChatView(props: ChatViewProps) {
           ref={threadPanelPopoverAnchorRef}
           data-chat-header
           className={cn(
-            "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+            // Insets change on fullscreen and layout switches. They snap: padding is a layout property.
+            "relative bg-background",
             isElectron
               ? "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5"
               : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
@@ -11059,8 +11069,8 @@ export default function ChatView(props: ChatViewProps) {
               {/* scroll to end pill — shown when user has scrolled away from the live edge */}
               {showScrollToBottom && !isThreadFindActive && (
                 <div
+                  ref={attachScrollToEndPill}
                   className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
-                  style={{ bottom: scrollToEndClearance + 4 }}
                 >
                   <Button
                     aria-label="Scroll to end"

@@ -793,9 +793,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @layer components {
-  /* AnimatedHeight owns resizing for its contents. Nested collapsibles must
-     expose their final layout immediately, otherwise each animation frame
-     restarts the parent's transition and the dialog trails behind its content. */
+  /* AnimatedHeight snaps to its content and fades it in. Nested collapsibles
+     also snap, so no height animates on the layout path. */
   [data-slot="animated-height"] [data-slot="collapsible-panel"] {
     height: auto !important;
     transition: none !important;
