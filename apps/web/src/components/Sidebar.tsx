@@ -1461,10 +1461,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   }, []);
   const selectThreadSearchResult = useCallback(
     (thread: EnvironmentThreadShell) => {
-      clearThreadSearch();
+      // Keep the query and results so the user can go back to another hit.
       navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
     },
-    [clearThreadSearch, navigateToThread],
+    [navigateToThread],
   );
   const handleThreadSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
