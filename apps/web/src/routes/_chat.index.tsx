@@ -2,7 +2,7 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LinkIcon, PlusIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { isElectron } from "../env";
@@ -22,7 +22,8 @@ import {
 import { useEnvironments } from "../state/environments";
 import { APP_TITLE } from "~/branding";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
-import { useWorkspaceProjects } from "../components/workspace/useWorkspaceProjects";
+import { chatProjectsForWorkspace } from "../components/workspace/aiosWorkspace.logic";
+import { useProjectAiosWorkspace } from "../components/workspace/useProjectAiosWorkspace";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -42,22 +43,29 @@ function ChatIndexRouteView() {
  * recently active project, so the first screen is a prompt instead of a dead
  * end. Falls back to an add-project hero when no project exists yet.
  */
-function IndexDraftLanding({ guidePrompt }: { readonly guidePrompt?: string | undefined }) {
+export function IndexDraftLanding({ guidePrompt }: { readonly guidePrompt?: string | undefined }) {
   const allProjects = useProjects();
-  const projects = useWorkspaceProjects(allProjects);
+  const workspace = useProjectAiosWorkspace();
+  const workspaceScopeReady =
+    workspace.environmentId === null || (workspace.projectScopeReady ?? workspace.scopeReady);
+  const projects = workspaceScopeReady
+    ? chatProjectsForWorkspace({
+        environmentId: workspace.environmentId,
+        workspaces: workspace.workspaces,
+        active: workspace.active,
+        projects: allProjects,
+      })
+    : [];
   const threads = useThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const handleNewThread = useNewThreadHandler();
   const startingRef = useRef(false);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
-  const mostRecentProject = useMemo(
-    () =>
-      bootstrapped
-        ? (sortScopedProjectsForSidebar(projects, threads, "updated_at")[0] ?? null)
-        : null,
-    [bootstrapped, projects, threads],
-  );
+  const mostRecentProject =
+    bootstrapped && workspaceScopeReady
+      ? (sortScopedProjectsForSidebar(projects, threads, "updated_at")[0] ?? null)
+      : null;
 
   useEffect(() => {
     if (mostRecentProject === null || startingRef.current) {
@@ -78,7 +86,7 @@ function IndexDraftLanding({ guidePrompt }: { readonly guidePrompt?: string | un
       });
   }, [guidePrompt, handleNewThread, mostRecentProject, startState.retryRequest]);
 
-  if (!bootstrapped) {
+  if (!bootstrapped || (allProjects.length > 0 && !workspaceScopeReady)) {
     return null;
   }
   if (mostRecentProject !== null) {

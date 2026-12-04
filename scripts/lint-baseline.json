@@ -576,7 +576,6 @@
   "apps/web/src/onboarding/useOnboardingChat.ts\tt3code(no-manual-memo)": 2,
   "apps/web/src/routes/__root.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/routes/_chat.index.tsx\treact(exhaustive-effect-dependencies)": 1,
-  "apps/web/src/routes/_chat.index.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/routes/_chat.trading.crew.tsx\treact(purity)": 1,
   "apps/web/src/routes/_chat.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/state/usage.ts\tt3code(no-manual-memo)": 1,

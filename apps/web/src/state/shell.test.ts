@@ -198,4 +198,63 @@ describe("allEnvironmentShellsBootstrappedAtom", () => {
     expect(registry.get(bootstrapped)).toBe(true);
     registry.dispose();
   });
+
+  it("does not report bootstrapped while an enabled environment is still in initial available state without a snapshot", () => {
+    const { catalog, connections, bootstrapped, registry } = makeBootstrapHarness(true);
+    registry.set(catalog, AsyncResult.success(catalogState([LOCAL])));
+    // Initial placeholder stateAtom value before supervisor emits its first real phase.
+    expect(registry.get(bootstrapped)).toBe(false);
+
+    registry.set(connections(LOCAL), AsyncResult.initial());
+    expect(registry.get(bootstrapped)).toBe(false);
+    registry.dispose();
+  });
+
+  it("reports bootstrapped when an enabled environment settles offline or blocked without a snapshot", () => {
+    const { catalog, connections, bootstrapped, registry } = makeBootstrapHarness(true);
+    registry.set(catalog, AsyncResult.success(catalogState([LOCAL])));
+
+    registry.set(
+      connections(LOCAL),
+      AsyncResult.success({
+        ...AVAILABLE_CONNECTION_STATE,
+        desired: true,
+        phase: "backoff",
+        attempt: 2,
+      }),
+    );
+    expect(registry.get(bootstrapped)).toBe(false);
+
+    registry.set(
+      connections(LOCAL),
+      AsyncResult.success({
+        ...AVAILABLE_CONNECTION_STATE,
+        desired: true,
+        phase: "backoff",
+        attempt: 3,
+      }),
+    );
+    expect(registry.get(bootstrapped)).toBe(true);
+
+    registry.set(
+      connections(LOCAL),
+      AsyncResult.success({
+        ...AVAILABLE_CONNECTION_STATE,
+        desired: true,
+        phase: "offline",
+      }),
+    );
+    expect(registry.get(bootstrapped)).toBe(true);
+
+    registry.set(
+      connections(LOCAL),
+      AsyncResult.success({
+        ...AVAILABLE_CONNECTION_STATE,
+        desired: true,
+        phase: "blocked",
+      }),
+    );
+    expect(registry.get(bootstrapped)).toBe(true);
+    registry.dispose();
+  });
 });
