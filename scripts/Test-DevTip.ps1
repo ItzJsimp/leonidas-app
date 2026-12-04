@@ -144,7 +144,8 @@ if ($Keys) {
 }
 else {
     $changed = @(git -C $Worktree diff --name-only --diff-filter=AM $Base HEAD)
-    foreach ($pkg in 'apps/web', 'apps/server') {
+    # The same packages the release type-checks (team-release.yml). 2026-12-03: client-runtime was missing here, so a type error landed and blocked every release.
+    foreach ($pkg in 'packages/shared', 'packages/client-runtime', 'packages/provider-core', 'apps/server', 'apps/web') {
         if ($changed | Where-Object { $_ -like "$pkg/*" -or $_ -like 'packages/*' }) { $plan.Add("tsc|$pkg") }
     }
     $tests = [System.Collections.Generic.SortedSet[string]]::new()

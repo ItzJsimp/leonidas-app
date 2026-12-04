@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   } | null,
   draft: null as { environmentId: string; projectId: string } | null,
 }));
-vi.mock("react", () => ({ useMemo: (fn: () => unknown) => fn() }));
+vi.mock("react", () => ({ useMemo: (fn: () => unknown) => fn(), useEffect: () => undefined }));
 vi.mock("@tanstack/react-router", () => ({ useParams: () => ({}) }));
 vi.mock("../twoState/shownChatContext", () => ({ useRouteOrShownThreadRef: () => null }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));

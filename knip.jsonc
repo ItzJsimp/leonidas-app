@@ -54,6 +54,7 @@
         "scripts/evaluate-thread-titles.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/measure-pr-preview.ts",
+        "scripts/move-native-cards.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
         "scripts/server-bench-ws.ts",
         "scripts/update-test-shard-weights.ts",
