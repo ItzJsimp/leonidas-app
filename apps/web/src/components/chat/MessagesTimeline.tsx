@@ -40,6 +40,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -1138,6 +1139,23 @@ const ConversationTimeline = memo(function ConversationTimeline({
     return () => cancelAnimationFrame(frame);
   }, [handleScroll, rows.length]);
 
+  // A scroll event fires more than once per frame. The handler reads layout, so it
+  // runs once per frame on the latest state instead of on every event.
+  const scrollFrameRef = useRef<number | null>(null);
+  const flushScroll = useEffectEvent(() => {
+    scrollFrameRef.current = null;
+    handleScroll();
+  });
+  const onListScroll = useCallback(() => {
+    scrollFrameRef.current ??= requestAnimationFrame(flushScroll);
+  }, []);
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!timelineViewportElement) {
       return;
@@ -1527,7 +1545,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                     : maintainVisibleContentPosition
                 }
                 maintainScrollAtEndThreshold={1}
-                onScroll={handleScroll}
+                onScroll={onListScroll}
                 onItemSizeChanged={handleItemSizeChanged}
                 className={cn(
                   "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain",
