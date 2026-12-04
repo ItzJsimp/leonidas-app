@@ -1,5 +1,5 @@
 import type { AiosWorkspaceSummary, ScopedProjectRef } from "@t3tools/contracts";
-import { useMemo } from "react";
+import { useEffect } from "react";
 import { aiosWorkspacesQuery } from "~/state/aiosWorkspaces";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -15,14 +15,27 @@ export function useProjectAiosWorkspace(projectRef: ScopedProjectRef | null = nu
   const query = useEnvironmentQuery(
     environmentId ? aiosWorkspacesQuery({ environmentId, input: {} }) : null,
   );
-  const workspaces = query.data?.workspaces ?? NONE;
+  const cachedWorkspaces = useAiosWorkspaceStore((store) =>
+    environmentId ? store.cached?.[environmentId] : undefined,
+  );
+  const setCached = useAiosWorkspaceStore((store) => store.setCached);
+  const workspaces = query.data?.workspaces ?? cachedWorkspaces ?? NONE;
   const chosenId = useAiosWorkspaceStore((store) =>
     environmentId ? store.chosen[environmentId] : undefined,
   );
-  const active = useMemo(
-    () => workspaceForProject(workspaces, projectRef?.projectId, chosenId),
-    [workspaces, projectRef?.projectId, chosenId],
-  );
-  const scope = useMemo(() => workspaceScopeInput(active?.id ?? undefined), [active?.id]);
-  return { environmentId, workspaces, active, scope, scopeReady: query.data !== null };
+  const active = workspaceForProject(workspaces, projectRef?.projectId, chosenId);
+  const scope = workspaceScopeInput(active?.id ?? undefined);
+
+  useEffect(() => {
+    if (environmentId && query.data !== null) setCached?.(environmentId, query.data.workspaces);
+  }, [environmentId, query.data, setCached]);
+
+  return {
+    environmentId,
+    workspaces,
+    active,
+    scope,
+    scopeReady: query.data !== null,
+    projectScopeReady: query.data !== null || cachedWorkspaces !== undefined,
+  };
 }
