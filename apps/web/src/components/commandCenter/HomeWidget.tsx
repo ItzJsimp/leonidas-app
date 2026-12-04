@@ -1,3 +1,4 @@
+import { MiddleTruncateText } from "../MiddleTruncateText";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon, RefreshCwIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useLayoutEffect, useState } from "react";
@@ -225,9 +226,7 @@ export function MeterRow({
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,7.5rem)_1fr_3rem] items-center gap-2 text-xs">
-      <span title={label} className="truncate text-muted-foreground">
-        {label}
-      </span>
+      <MiddleTruncateText text={label} className="text-muted-foreground" />
       {percent === null ? (
         <span className="col-span-2 text-muted-foreground">{value}</span>
       ) : (

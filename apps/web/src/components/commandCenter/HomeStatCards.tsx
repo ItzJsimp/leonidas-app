@@ -1,3 +1,4 @@
+import { MiddleTruncateText } from "../MiddleTruncateText";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo } from "react";
 
@@ -39,13 +40,9 @@ export function UsageCard() {
   );
   const main = glance.main;
   // Accounts with no limit data still show, so a missing account does not look like a bug.
-  const silent = useMemo(
-    () =>
-      [...accounts.active, ...accounts.others]
-        .filter((account) => account.limits.windows.length === 0)
-        .slice(0, Math.max(0, 3 - glance.rest.length)),
-    [accounts.active, accounts.others, glance.rest.length],
-  );
+  const silent = [...accounts.active, ...accounts.others]
+    .filter((account) => account.limits.windows.length === 0)
+    .slice(0, Math.max(0, 3 - glance.rest.length));
   const resetLabel = main
     ? formatResetLabel(main.window.resetsAt, now, (at) =>
         new Date(at).toLocaleString("en-US", {
@@ -72,7 +69,7 @@ export function UsageCard() {
             <BigNumber
               value={`${usedPercentLabel(main.window.usedPercent)}%`}
               unit={limitLabel(main.window, "glance").toLowerCase()}
-              note={<span title={accountName(main.account)}>{accountName(main.account)}</span>}
+              note={<MiddleTruncateText text={accountName(main.account)} />}
             />
             {resetLabel ? (
               <p className="mt-1 truncate text-sm text-muted-foreground">{resetLabel}</p>

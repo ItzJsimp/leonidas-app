@@ -7,6 +7,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { rovingGroup } from "../lib/rovingGroup";
+
 import { environmentPresentations } from "../state/presentation";
 import { serverEnvironment } from "../state/server";
 import { environmentThreadShells } from "../state/threads";
@@ -103,6 +105,7 @@ export function WorstCaseToggle() {
 
   return createPortal(
     <div
+      ref={rovingGroup}
       role="radiogroup"
       aria-label="Dev data"
       style={{

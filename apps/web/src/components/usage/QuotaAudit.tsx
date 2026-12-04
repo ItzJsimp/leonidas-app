@@ -120,26 +120,26 @@ function QuotaTable({ rows, now }: { rows: ReadonlyArray<QuotaAuditRow>; now: nu
                   className="text-sm font-medium text-foreground"
                 />
                 {row.projectName ? (
-                  <div title={row.projectName} className="truncate text-2xs text-muted-foreground">
-                    {row.projectName}
-                  </div>
+                  <MiddleTruncateText
+                    text={row.projectName}
+                    className="text-2xs text-muted-foreground"
+                  />
                 ) : null}
               </td>
               <td className="pe-3">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    title={row.accountName === "Removed account" ? row.accountId : row.accountName}
-                    className="truncate text-foreground"
-                  >
-                    {row.accountName}
-                  </span>
+                  <MiddleTruncateText
+                    text={row.accountName}
+                    tooltip={
+                      row.accountName === "Removed account" ? row.accountId : row.accountName
+                    }
+                    className="text-foreground"
+                  />
                   {row.plan ? (
-                    <span
-                      title={row.plan}
-                      className="max-w-24 shrink-0 truncate rounded bg-surface-raised px-1.5 text-3xs text-muted-foreground"
-                    >
-                      {row.plan}
-                    </span>
+                    <MiddleTruncateText
+                      text={row.plan}
+                      className="max-w-16 shrink-0 rounded bg-surface-raised px-1.5 text-3xs text-muted-foreground"
+                    />
                   ) : null}
                 </div>
               </td>
