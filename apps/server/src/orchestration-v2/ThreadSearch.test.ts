@@ -174,6 +174,13 @@ it.layer(layerTest)("ThreadSearch", (it) => {
           [assistantOnly, "assistant", "needle in an answer"],
         ],
       );
+      assert.deepEqual(
+        result.matches.map((match) => [match.matchCount, match.secondMatch]),
+        [
+          [3, { source: "user", snippet: "older needle question" }],
+          [1, undefined],
+        ],
+      );
       assert.lengthOf((yield* search.search({ query: "needle", limit: 1 })).matches, 1);
       assert.deepEqual((yield* search.search({ query: "ne%le" })).matches, []);
     }),

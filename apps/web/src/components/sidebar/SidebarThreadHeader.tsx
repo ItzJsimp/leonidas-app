@@ -95,6 +95,9 @@ export interface SidebarThreadHeaderProps {
   searchResultCount: number;
   activeSearchResultIndex: number;
   onClearSearch: () => void;
+  /** Last searches the user opened a result from, newest first. */
+  recentSearches: readonly string[];
+  onPickRecentSearch: (query: string) => void;
 }
 
 export function SidebarThreadHeader({
@@ -127,7 +130,11 @@ export function SidebarThreadHeader({
   searchResultCount,
   activeSearchResultIndex,
   onClearSearch,
+  recentSearches,
+  onPickRecentSearch,
 }: SidebarThreadHeaderProps) {
+  const [searchFocused, setSearchFocused] = useState(false);
+  const recentVisible = searchFocused && !isSearching && recentSearches.length > 0;
   const [viewOpen, setViewOpen] = useState(false);
   const [sweepOpen, setSweepOpen] = useState(false);
   const groupBy = useSidebarViewStore((store) => store.view.groupBy);
@@ -148,7 +155,7 @@ export function SidebarThreadHeader({
       <div className="flex items-center gap-1.5 border-b border-sidebar-border/65 pb-3">
         <div
           ref={searchFieldRef}
-          className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-sidebar-border bg-sidebar-control-surface px-2 text-sm text-sidebar-muted-foreground transition-colors hover:border-input hover:text-sidebar-foreground focus-within:border-input focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70 motion-reduce:transition-none"
+          className="relative flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-sidebar-border bg-sidebar-control-surface px-2 text-sm text-sidebar-muted-foreground transition-colors hover:border-input hover:text-sidebar-foreground focus-within:border-input focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70 motion-reduce:transition-none"
         >
           <SearchIcon aria-hidden className="size-3.5 shrink-0 text-(--sidebar-icon-color)" />
           <SidebarInput
@@ -158,6 +165,8 @@ export function SidebarThreadHeader({
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
             onKeyDown={onSearchKeyDown}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             placeholder="Search chats..."
             aria-label="Search chats"
             role="combobox"
@@ -193,6 +202,27 @@ export function SidebarThreadHeader({
               /
             </kbd>
           )}
+          {recentVisible ? (
+            <ul
+              aria-label="Recent searches"
+              className="absolute inset-x-0 top-full z-20 mt-1 flex flex-col rounded-lg border border-sidebar-border bg-popover p-1 shadow-md"
+            >
+              {recentSearches.map((recent) => (
+                <li key={recent}>
+                  <button
+                    type="button"
+                    // Keep focus in the field so the list stays open until the click lands.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => onPickRecentSearch(recent)}
+                    className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-foreground transition-colors hover:bg-sidebar-row-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+                  >
+                    <HistoryIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{recent}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
 
         {hasProjects ? (

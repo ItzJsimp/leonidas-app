@@ -194,6 +194,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                   source: props.searchMatch.source,
                   snippet: props.searchMatch.snippet,
                   query: props.searchQuery,
+                  matchCount: props.searchMatch.matchCount,
+                  secondMatch: props.searchMatch.secondMatch,
                 }}
               />
             ) : null}

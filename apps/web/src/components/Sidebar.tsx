@@ -182,6 +182,7 @@ import {
   type SidebarListItem,
   type SidebarSection,
   sidebarClockNow,
+  addRecentSearch,
 } from "./Sidebar.logic";
 
 import {
@@ -267,6 +268,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const NEEDS_ATTENTION_ONLY_KEY = "t3code:sidebar:needs-attention-only";
+const RECENT_SEARCHES_KEY = "t3code:sidebar:recent-searches";
 const DRAFTS_SHELF_EXPANDED_KEY = "t3code:sidebar:drafts-expanded";
 const COLLAPSED_GROUP_IDS_KEY = "t3code:sidebar:collapsed-groups";
 
@@ -992,6 +994,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
 
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useLocalStorage(
+    RECENT_SEARCHES_KEY,
+    [] as readonly string[],
+    Schema.Array(Schema.String),
+  );
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const searchableThreads = useMemo(
@@ -1461,10 +1468,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   }, []);
   const selectThreadSearchResult = useCallback(
     (thread: EnvironmentThreadShell) => {
+      setRecentSearches((recent) => addRecentSearch(recent, threadSearchQuery));
       // Keep the query and results so the user can go back to another hit.
       navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
     },
-    [navigateToThread],
+    [navigateToThread, setRecentSearches, threadSearchQuery],
   );
   const handleThreadSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -3560,6 +3568,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   searchResultCount={threadSearchResults.length}
                   activeSearchResultIndex={activeSearchResultIndex}
                   onClearSearch={clearThreadSearch}
+                  recentSearches={recentSearches}
+                  onPickRecentSearch={(value) => {
+                    setThreadSearchQuery(value);
+                    setActiveSearchResultIndex(0);
+                  }}
                 />
               </SidebarGroup>
             }

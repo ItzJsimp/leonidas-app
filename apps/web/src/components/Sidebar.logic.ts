@@ -1061,6 +1061,19 @@ export function searchSidebarThreads<
   return [...titleMatches, ...contentMatches];
 }
 
+export const RECENT_SEARCH_LIMIT = 5;
+
+/** Newest first, no repeats (ignoring case), capped at RECENT_SEARCH_LIMIT. */
+export function addRecentSearch(recent: readonly string[], query: string): string[] {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) return [...recent];
+  const key = trimmed.toLowerCase();
+  return [trimmed, ...recent.filter((entry) => entry.toLowerCase() !== key)].slice(
+    0,
+    RECENT_SEARCH_LIMIT,
+  );
+}
+
 export function pullRequestMatchesSearchQuery(
   pullRequest: Parameters<typeof threadPullRequestSearchTerms>[0],
   query: string,
