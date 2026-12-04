@@ -4,6 +4,7 @@
     "packages/client-runtime",
     "packages/provider-core",
     "apps/server",
-    "apps/web"
+    "apps/web",
+    "scripts"
   ]
 }
