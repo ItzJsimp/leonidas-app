@@ -172,6 +172,8 @@ describe("SidebarThreadHeader redesign", () => {
               searchResultCount={0}
               activeSearchResultIndex={0}
               onClearSearch={() => setQuery("")}
+              recentSearches={[]}
+              onPickRecentSearch={setQuery}
               {...overrides}
             />
           </TooltipProvider>

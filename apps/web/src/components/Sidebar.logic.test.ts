@@ -47,6 +47,8 @@ import {
   resolveWorkingStartedAt,
   pullRequestMatchesSearchQuery,
   searchSidebarThreads,
+  addRecentSearch,
+  RECENT_SEARCH_LIMIT,
   shouldClearThreadSelectionOnMouseDown,
   shouldShowSidebarV2Duration,
   shouldRecedeSidebarThread,
@@ -2681,5 +2683,27 @@ describe("sidebarClockNow", () => {
     expect(sidebarClockNow("2026-11-21T12:01", "2026-11-21T12:00:31.250Z")).toBe(
       "2026-11-21T12:01:00.000Z",
     );
+  });
+});
+
+describe("addRecentSearch", () => {
+  it("puts the newest search first and trims it", () => {
+    expect(addRecentSearch(["auth"], "  billing ")).toEqual(["billing", "auth"]);
+  });
+
+  it("moves a repeated search to the front ignoring case", () => {
+    expect(addRecentSearch(["auth", "billing"], "BILLING")).toEqual(["BILLING", "auth"]);
+  });
+
+  it("ignores an empty search", () => {
+    expect(addRecentSearch(["auth"], "   ")).toEqual(["auth"]);
+  });
+
+  it("keeps only the newest searches up to the limit", () => {
+    const full = Array.from({ length: RECENT_SEARCH_LIMIT }, (_, index) => `q${index}`);
+    const next = addRecentSearch(full, "fresh");
+    expect(next).toHaveLength(RECENT_SEARCH_LIMIT);
+    expect(next[0]).toBe("fresh");
+    expect(next).not.toContain(`q${RECENT_SEARCH_LIMIT - 1}`);
   });
 });

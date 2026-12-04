@@ -1514,6 +1514,8 @@ function OpenCommandPaletteDialog(props: {
                 source: match.source,
                 snippet: match.snippet,
                 query: threadSearch.query,
+                matchCount: match.matchCount,
+                secondMatch: match.secondMatch,
               }
             : undefined;
         },

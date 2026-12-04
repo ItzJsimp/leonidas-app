@@ -136,6 +136,10 @@ export interface CommandPaletteThreadContentMatch {
   readonly source: "user" | "assistant";
   readonly snippet: string;
   readonly query: string;
+  readonly matchCount?: number | undefined;
+  readonly secondMatch?:
+    | { readonly source: "user" | "assistant"; readonly snippet: string }
+    | undefined;
 }
 
 export interface CommandPaletteItem {

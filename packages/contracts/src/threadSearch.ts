@@ -25,6 +25,14 @@ export const OrchestrationThreadSearchMatch = Schema.Struct({
   source: OrchestrationThreadSearchSource,
   snippet: Schema.String.check(Schema.isMaxLength(240)),
   messageCreatedAt: Schema.NullOr(IsoDateTime),
+  // Optional so a client still reads results from an older server.
+  matchCount: Schema.optionalKey(Schema.Int),
+  secondMatch: Schema.optionalKey(
+    Schema.Struct({
+      source: OrchestrationThreadSearchSource,
+      snippet: Schema.String.check(Schema.isMaxLength(240)),
+    }),
+  ),
 });
 export type OrchestrationThreadSearchMatch = typeof OrchestrationThreadSearchMatch.Type;
 

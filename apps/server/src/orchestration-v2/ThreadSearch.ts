@@ -33,6 +33,9 @@ const SearchRow = Schema.Struct({
   source: OrchestrationThreadSearchSource,
   matchText: Schema.String,
   messageCreatedAt: Schema.NullOr(IsoDateTime),
+  matchCount: Schema.Int,
+  secondSource: Schema.NullOr(OrchestrationThreadSearchSource),
+  secondText: Schema.NullOr(Schema.String),
 });
 
 function escapeLikePattern(value: string): string {
@@ -97,34 +100,54 @@ export const make = Effect.gen(function* () {
           AND messages.role IN ('user', 'assistant')
           AND json_extract(messages.payload_json, '$.text') LIKE ${pattern} ESCAPE '!'
       ),
-      ranked AS (
+      -- Pick the page of threads first, then rank messages only inside those threads.
+      -- Windowing every candidate message made the query about 3x slower.
+      top AS (
         SELECT
           thread_id,
-          project_id,
-          role AS source,
-          match_text,
-          message_created_at,
-          CASE role WHEN 'user' THEN 0 ELSE 1 END AS match_rank,
-          thread_updated_at,
-          ROW_NUMBER() OVER (
-            PARTITION BY thread_id
-            ORDER BY
-              CASE role WHEN 'user' THEN 0 ELSE 1 END ASC,
-              message_created_at DESC,
-              message_id ASC
-          ) AS thread_match_rank
+          MIN(CASE role WHEN 'user' THEN 0 ELSE 1 END) AS match_rank,
+          MAX(thread_updated_at) AS thread_updated_at,
+          COUNT(*) AS match_count
         FROM candidate
+        GROUP BY thread_id
+        ORDER BY match_rank ASC, thread_updated_at DESC, thread_id ASC
+        LIMIT ${limit}
+      ),
+      ranked AS (
+        SELECT
+          candidate.thread_id,
+          candidate.project_id,
+          candidate.role AS source,
+          candidate.match_text,
+          candidate.message_created_at,
+          top.match_rank,
+          top.thread_updated_at,
+          top.match_count,
+          ROW_NUMBER() OVER thread_matches AS thread_match_rank,
+          LEAD(candidate.role) OVER thread_matches AS second_source,
+          LEAD(candidate.match_text) OVER thread_matches AS second_text
+        FROM candidate
+        INNER JOIN top ON top.thread_id = candidate.thread_id
+        WINDOW thread_matches AS (
+          PARTITION BY candidate.thread_id
+          ORDER BY
+            CASE candidate.role WHEN 'user' THEN 0 ELSE 1 END ASC,
+            candidate.message_created_at DESC,
+            candidate.message_id ASC
+        )
       )
       SELECT
         thread_id AS "threadId",
         project_id AS "projectId",
         source,
         match_text AS "matchText",
-        message_created_at AS "messageCreatedAt"
+        message_created_at AS "messageCreatedAt",
+        match_count AS "matchCount",
+        second_source AS "secondSource",
+        second_text AS "secondText"
       FROM ranked
       WHERE thread_match_rank = 1
       ORDER BY match_rank ASC, thread_updated_at DESC, thread_id ASC
-      LIMIT ${limit}
     `,
   });
 
@@ -156,6 +179,15 @@ export const make = Effect.gen(function* () {
           source: row.source,
           snippet: buildSearchSnippet(row.matchText, input.query),
           messageCreatedAt: row.messageCreatedAt,
+          matchCount: row.matchCount,
+          ...(row.secondSource !== null && row.secondText !== null
+            ? {
+                secondMatch: {
+                  source: row.secondSource,
+                  snippet: buildSearchSnippet(row.secondText, input.query),
+                },
+              }
+            : {}),
         })),
       };
     },
