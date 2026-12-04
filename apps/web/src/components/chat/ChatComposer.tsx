@@ -239,7 +239,6 @@ import {
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
-  stripInlineContextReferences,
   type ComposerContextReference,
   ensureInlineContextReferences,
   formatInlineContextReference,
@@ -4871,7 +4870,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     // large image is being compressed, and the attachments and errors belong
     // to the thread the paste happened in.
     const threadId = activeThreadId;
-    // Images landing with no prose live on the shelf with no chip. Read before
+    // Pasted images live on the shelf with no chip, even beside prose; the thumbnail's
+    // "Reference in message" button adds one on demand. Read before
     // the awaits below: compression is async and the prompt may change while it
     // runs. An explicit selection replace and states where the editor refuses
     // input (connecting, approval, pending questions, project selection) still
@@ -4882,8 +4882,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       (options?.selection !== undefined ||
         isConnecting ||
         pendingUserInputs.length > 0 ||
-        projectSelectionRequired ||
-        stripInlineContextReferences(promptRef.current).trim().length > 0);
+        projectSelectionRequired);
 
     // Validation happens synchronously so concurrent pastes see each other:
     // accepted files reserve their attachment slots (via the pending counter)
