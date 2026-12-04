@@ -1,4 +1,4 @@
-import { AuthProvidersManageScope } from "@t3tools/contracts";
+import { AuthProvidersManageScope, PROVIDER_DISPLAY_NAME_MAX_CHARS } from "@t3tools/contracts";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -117,6 +117,7 @@ export function AddCodexAccountDialog({
                 control={
                   <Input
                     aria-label="Account name"
+                    maxLength={PROVIDER_DISPLAY_NAME_MAX_CHARS}
                     value={name}
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}

@@ -219,19 +219,28 @@ export function MeterRow({
   value,
 }: {
   readonly label: string;
-  readonly percent: number;
+  /** Null when the account reported no limit: the row says so instead of drawing a bar. */
+  readonly percent: number | null;
   readonly value: string;
 }) {
   return (
     <li className="grid grid-cols-[minmax(0,7.5rem)_1fr_3rem] items-center gap-2 text-xs">
-      <span className="truncate text-muted-foreground">{label}</span>
-      <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted-foreground/25">
-        <span
-          className="block h-full rounded-full bg-state"
-          style={{ width: `${Math.max(2, Math.min(100, percent))}%` }}
-        />
+      <span title={label} className="truncate text-muted-foreground">
+        {label}
       </span>
-      <span className="text-right text-muted-foreground tabular-nums">{value}</span>
+      {percent === null ? (
+        <span className="col-span-2 text-muted-foreground">{value}</span>
+      ) : (
+        <>
+          <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted-foreground/25">
+            <span
+              className="block h-full rounded-full bg-state"
+              style={{ width: `${Math.max(2, Math.min(100, percent))}%` }}
+            />
+          </span>
+          <span className="text-right text-muted-foreground tabular-nums">{value}</span>
+        </>
+      )}
     </li>
   );
 }

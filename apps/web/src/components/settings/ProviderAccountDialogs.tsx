@@ -29,6 +29,7 @@ export function TextValueDialog({
   label,
   initialValue,
   secret = false,
+  maxLength,
   submitLabel,
   onSave,
   onClose,
@@ -38,6 +39,7 @@ export function TextValueDialog({
   readonly label: string;
   readonly initialValue: string;
   readonly secret?: boolean;
+  readonly maxLength?: number;
   readonly submitLabel: string;
   readonly onSave: (value: string) => void;
   readonly onClose: () => void;
@@ -71,6 +73,7 @@ export function TextValueDialog({
               autoComplete="off"
               spellCheck={false}
               value={value}
+              maxLength={maxLength}
               onChange={(event) => setValue(event.target.value)}
               autoFocus
             />

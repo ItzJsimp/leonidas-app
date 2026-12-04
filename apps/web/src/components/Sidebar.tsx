@@ -253,6 +253,7 @@ import { SidebarSearchResultRow } from "./sidebar/SidebarSearchResultRow";
 import { SidebarThreadRow } from "./sidebar/LeoSidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/LeoSidebarDraftBlock";
 import { WorstCaseToggle } from "../dev/WorstCaseToggle";
+import { EAGER_THREAD_ROWS, LazyThreadRow } from "./sidebar/LazyThreadRow";
 
 // Settled-tail paging: recent history is the common lookup; the deep tail
 // stays behind an explicit Show more.
@@ -3808,6 +3809,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                           const renderThreadRow = (
                             thread: EnvironmentThreadShell,
                             section: SidebarSection,
+                            index: number,
                           ) => {
                             const threadKey = scopedThreadKey(
                               scopeThreadRef(thread.environmentId, thread.id),
@@ -3824,7 +3826,27 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                                   optimisticDrop !== null
                                 }
                               >
-                                {(bag) => renderThreadRowInner(thread, section, bag)}
+                                {(bag) => (
+                                  <LazyThreadRow
+                                    threadKey={threadKey}
+                                    eager={
+                                      index < EAGER_THREAD_ROWS ||
+                                      routeThreadKey === threadKey ||
+                                      renamingThreadKey === threadKey ||
+                                      dragState?.activeKey === threadKey
+                                    }
+                                    estimatedHeight={
+                                      section === "active" ||
+                                      section === "pinned" ||
+                                      section === "working"
+                                        ? 92
+                                        : 40
+                                    }
+                                    sortable={bag}
+                                  >
+                                    {() => renderThreadRowInner(thread, section, bag)}
+                                  </LazyThreadRow>
+                                )}
                               </SortableThreadRow>
                             );
                           };
@@ -3844,6 +3866,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                             />,
                           ];
                           let bottomSpacerAdded = false;
+                          let threadRowIndex = 0;
                           for (const item of sidebarListItems) {
                             // Working, Snoozed and Archive sit at the bottom of the sidebar.
                             if (
@@ -3864,7 +3887,13 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                               );
                             }
                             if (item.kind === "thread") {
-                              items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
+                              items.push(
+                                renderThreadRow(
+                                  threadByKey.get(item.key)!,
+                                  item.section,
+                                  threadRowIndex++,
+                                ),
+                              );
                               continue;
                             }
                             if (item.kind === "group") {

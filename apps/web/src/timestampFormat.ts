@@ -260,7 +260,22 @@ export function msUntilRelativeTimeChange(
   return Math.min(nextChangeMs - nowMs, DAY_MS);
 }
 
-export function formatRelativeElapsed(elapsedMs: number): RelativeTimeParts {
+/** "Nov 21", or "Nov 21, 2023" when the year is not this year. */
+function formatShortDate(date: Date, nowMs: number): string {
+  const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+}
+
+/** Pass `at` to show a date past one week: "1095d ago" stops meaning anything. */
+export function formatRelativeElapsed(
+  elapsedMs: number,
+  at?: Date,
+  nowMs: number = Date.now(),
+): RelativeTimeParts {
   const seconds = Math.floor(elapsedMs / 1000);
   if (seconds < 60) return { value: "just now", suffix: null };
   const minutes = Math.floor(seconds / 60);
@@ -268,6 +283,7 @@ export function formatRelativeElapsed(elapsedMs: number): RelativeTimeParts {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return { value: `${hours}h`, suffix: "ago" };
   const days = Math.floor(hours / 24);
+  if (at && days >= 7) return { value: formatShortDate(at, nowMs), suffix: null };
   return { value: `${days}d`, suffix: "ago" };
 }
 
@@ -276,7 +292,8 @@ export function formatRelativeTime(
   nowMs: number = Date.now(),
 ): RelativeTimeParts | null {
   const elapsedMs = relativeTimeElapsedMs(isoDate, nowMs);
-  return elapsedMs === null ? null : formatRelativeElapsed(elapsedMs);
+  if (elapsedMs === null) return null;
+  return formatRelativeElapsed(elapsedMs, parseTimestampDate(isoDate) ?? undefined, nowMs);
 }
 
 export function formatRelativeTimeLabel(isoDate: string, nowMs: number = Date.now()) {

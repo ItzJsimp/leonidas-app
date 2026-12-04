@@ -40,6 +40,7 @@ import {
   WidgetError,
   WidgetSkeleton,
 } from "./HomeWidget";
+import { MiddleTruncateText } from "../MiddleTruncateText";
 import { GameModeCard } from "./GameModeCard";
 import { AutomationsCard, MemoryCard, ProjectsCard, UsageCard } from "./HomeStatCards";
 import { HomeComposer } from "./HomeComposer";
@@ -433,9 +434,10 @@ function AgentsCard({ className }: { readonly className?: string }) {
                             live ? "bg-state" : "bg-muted-foreground/70",
                           )}
                         />
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                          {thread.title || "Untitled chat"}
-                        </span>
+                        <MiddleTruncateText
+                          text={thread.title || "Untitled chat"}
+                          className="min-w-0 flex-1 text-sm font-medium"
+                        />
                         <span
                           className={cn(
                             "shrink-0 text-xs",

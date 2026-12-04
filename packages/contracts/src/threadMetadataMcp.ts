@@ -27,7 +27,12 @@ function hasOnlyPairedSurrogates(value: string): boolean {
   return true;
 }
 
-const ThreadMetadataTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512)).annotate({
+/** Longest thread title an agent or a person can write. Stored titles are not capped, so old data still loads. */
+export const THREAD_TITLE_MAX_CHARS = 512;
+
+const ThreadMetadataTitle = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(THREAD_TITLE_MAX_CHARS),
+).annotate({
   description: "New concise display title. Required only when action is rename.",
 });
 

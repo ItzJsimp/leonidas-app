@@ -8,11 +8,19 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { MiddleTruncateText } from "../MiddleTruncateText";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { buildQuotaRows, type QuotaAuditLookups, type QuotaAuditRow } from "./quotaAudit.logic";
+import {
+  buildQuotaRows,
+  quotaPercentLabel,
+  type QuotaAuditLookups,
+  type QuotaAuditRow,
+} from "./quotaAudit.logic";
 
 const COLLAPSED_ROWS = 8;
+// Rows load in pages: 1,000 rows at once took 550 ms and 22,000 DOM nodes.
+const MORE_ROWS = 50;
 
 function QuotaBar({ value, max, label }: { value: number; max: number; label: string }) {
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -56,26 +64,32 @@ function Figure({
   return (
     <div className="flex items-center gap-2.5">
       <span className="inline-flex w-2 justify-center">{shared ? <SharedMark /> : null}</span>
-      <span className="w-11 font-medium tabular-nums text-foreground">{value}%</span>
-      <QuotaBar value={value} max={max} label={`${label} ${value} percent of one limit`} />
+      <span className="w-11 font-medium tabular-nums text-foreground">
+        {quotaPercentLabel(value)}
+      </span>
+      <QuotaBar
+        value={value}
+        max={max}
+        label={`${label} ${quotaPercentLabel(value)} of one limit`}
+      />
     </div>
   );
 }
 
 function QuotaTable({ rows, now }: { rows: ReadonlyArray<QuotaAuditRow>; now: number }) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? rows : rows.slice(0, COLLAPSED_ROWS);
+  const [limit, setLimit] = useState(COLLAPSED_ROWS);
+  const shown = rows.slice(0, limit);
   const maxFive = Math.max(1, ...shown.map((row) => row.fiveHour));
   const maxWeekly = Math.max(1, ...shown.map((row) => row.weekly));
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
-      <table className="w-full min-w-[44rem] table-fixed text-xs">
+      <table className="w-full min-w-[48rem] table-fixed text-xs">
         <caption className="sr-only">Chats ranked by the plan quota they used</caption>
         <colgroup>
           <col />
           <col className="w-40" />
-          <col className="w-48" />
-          <col className="w-40" />
+          <col className="w-36" />
+          <col className="w-36" />
           <col className="w-24" />
         </colgroup>
         <thead>
@@ -101,16 +115,29 @@ function QuotaTable({ rows, now }: { rows: ReadonlyArray<QuotaAuditRow>; now: nu
           {shown.map((row) => (
             <tr key={row.key} className="h-12">
               <td className="min-w-0 ps-3.5 pe-3">
-                <div className="truncate text-sm font-medium text-foreground">{row.title}</div>
+                <MiddleTruncateText
+                  text={row.title}
+                  className="text-sm font-medium text-foreground"
+                />
                 {row.projectName ? (
-                  <div className="truncate text-2xs text-muted-foreground">{row.projectName}</div>
+                  <div title={row.projectName} className="truncate text-2xs text-muted-foreground">
+                    {row.projectName}
+                  </div>
                 ) : null}
               </td>
               <td className="pe-3">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-foreground">{row.accountName}</span>
+                  <span
+                    title={row.accountName === "Removed account" ? row.accountId : row.accountName}
+                    className="truncate text-foreground"
+                  >
+                    {row.accountName}
+                  </span>
                   {row.plan ? (
-                    <span className="max-w-16 shrink-0 truncate rounded bg-surface-raised px-1.5 text-3xs text-muted-foreground">
+                    <span
+                      title={row.plan}
+                      className="max-w-24 shrink-0 truncate rounded bg-surface-raised px-1.5 text-3xs text-muted-foreground"
+                    >
                       {row.plan}
                     </span>
                   ) : null}
@@ -131,13 +158,25 @@ function QuotaTable({ rows, now }: { rows: ReadonlyArray<QuotaAuditRow>; now: nu
       </table>
       <div className="flex h-9 items-center justify-between border-t border-border px-3.5 text-xs text-muted-foreground">
         <span>
-          {shown.length} of {rows.length} chats
+          {shown.length.toLocaleString()} of {rows.length.toLocaleString()}{" "}
+          {rows.length === 1 ? "chat" : "chats"}
         </span>
-        {rows.length > COLLAPSED_ROWS ? (
-          <Button size="xs" variant="outline" onClick={() => setShowAll((value) => !value)}>
-            {showAll ? "Show fewer" : "Show all"}
-          </Button>
-        ) : null}
+        <span className="flex gap-2">
+          {limit > COLLAPSED_ROWS ? (
+            <Button size="xs" variant="outline" onClick={() => setLimit(COLLAPSED_ROWS)}>
+              Show fewer
+            </Button>
+          ) : null}
+          {rows.length > limit ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => setLimit((value) => value + MORE_ROWS)}
+            >
+              Show {Math.min(MORE_ROWS, rows.length - limit)} more
+            </Button>
+          ) : null}
+        </span>
       </div>
     </div>
   );

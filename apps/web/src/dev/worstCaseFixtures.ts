@@ -88,6 +88,7 @@ function threadsFrom(
             providerInstanceId: template.providerInstanceId,
             providerName: null,
             lastError: null,
+            updatedAt: iso(0),
           }
         : template.runtime,
     };
