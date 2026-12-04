@@ -7,10 +7,14 @@ import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
-import { PhoneDrawerSearch, PhoneRecentChats } from "./PhoneDrawerExtras";
+import { PhoneChatList } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
 import { useTwoStateCounts } from "./useTwoStateData";
+
+/** A swipe that starts this close to the left edge opens the drawer once it travels the open distance. */
+const EDGE_SWIPE_ZONE_PX = 32;
+const EDGE_SWIPE_OPEN_PX = 56;
 
 /**
  * The rail for a window under 728 px: a menu button pinned top-left opens it as a drawer. The
@@ -24,6 +28,48 @@ export function RailDrawer() {
   const needsYou = useTwoStateCounts().needsYou ?? 0;
   // Choosing an icon opens another page: the drawer has done its job.
   useEffect(() => setOpen(false), [pathname]);
+  // A swipe right from the left edge opens the drawer, like the menu button.
+  useEffect(() => {
+    if (open) return;
+    let start: { x: number; y: number } | null = null;
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      start =
+        event.touches.length === 1 && touch && touch.clientX <= EDGE_SWIPE_ZONE_PX
+          ? { x: touch.clientX, y: touch.clientY }
+          : null;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!start || !touch) return;
+      const dx = touch.clientX - start.x;
+      const dy = Math.abs(touch.clientY - start.y);
+      if (dy > Math.abs(dx) && dy > 12) {
+        start = null;
+        return;
+      }
+      if (dx >= EDGE_SWIPE_OPEN_PX) {
+        start = null;
+        setOpen(true);
+      } else if (dx > 8 && event.cancelable) {
+        // Keep the page from also moving (or iOS from going back) while the swipe is ours.
+        event.preventDefault();
+      }
+    };
+    const onEnd = () => {
+      start = null;
+    };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onEnd);
+    };
+  }, [open]);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       {/* Pinned where the titlebar leaves room, like the settings sidebar button. */}
@@ -62,11 +108,7 @@ export function RailDrawer() {
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Open a page or switch workspace.</SheetDescription>
-        <AppRail
-          drawer
-          drawerTop={<PhoneDrawerSearch onOpen={() => setOpen(false)} />}
-          drawerBottom={<PhoneRecentChats />}
-        />
+        <AppRail drawer drawerBottom={<PhoneChatList />} />
       </SheetPopup>
     </Sheet>
   );

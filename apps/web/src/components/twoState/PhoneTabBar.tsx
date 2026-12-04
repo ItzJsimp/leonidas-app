@@ -19,7 +19,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 };
 
 const TAB_CLASS =
-  "relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 /**
  * The phone's bottom tab bar: Chat, Home, Tasks and Alerts. The menu button at the top left opens the drawer.
