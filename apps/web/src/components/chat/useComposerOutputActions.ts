@@ -16,7 +16,7 @@ export function useComposerOutputActions(
       const composer = composerRef.current;
       if (!composer) return;
 
-      const currentDraft = composer.getSendContext().prompt;
+      const currentDraft = composer.readSnapshot().value;
       const prompt = codexArtifactTemplatePromptToAppend(currentDraft, template);
       if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
         toastManager.add({

@@ -15,7 +15,8 @@ import {
 import { ComposerVoiceButton } from "../voice/ComposerVoiceButton";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
-import { useComposerTypingGuard } from "./useComposerTypingGuard";
+import { type ComposerSession, resolveSessionQuestionAttachmentTarget } from "./composerSession";
+import { useComposerHeldRequestIds } from "./composerTypingGuard";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -53,12 +54,10 @@ import type {
   RuntimeMode,
   RuntimeRequestId,
   ScopedThreadRef,
-  ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
 import {
   AuthOrchestrationOperateScope,
-  ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -114,13 +113,7 @@ import {
 } from "../../composer-logic";
 import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { listContinuationForEnter, listIndentForTab } from "../../composer-list-continuation";
-import {
-  deriveComposerSendState,
-  getAntigravitySendBlockReason,
-  readFileAsDataUrl,
-  resolveComposerInteractionMode,
-  resolveComposerProviderSelection,
-} from "../ChatView.logic";
+import { deriveComposerSendState, readFileAsDataUrl } from "../ChatView.logic";
 import {
   dataTransferHasComposerMention,
   makeComposerMentionDragHandlers,
@@ -144,7 +137,6 @@ import {
   hydrateImagesFromPersisted,
   useComposerDraftStore,
   useComposerThreadDraft,
-  useEffectiveComposerModelState,
 } from "../../composerDraftStore";
 import {
   MAX_STASH_ENTRIES,
@@ -376,14 +368,6 @@ import { ComposerSnipButton, useDesktopSnips } from "./ComposerSnipButton";
 import { toastManager } from "../ui/toast";
 import { AtSignIcon, CircleAlertIcon, PlayIcon, ShieldIcon, XIcon } from "lucide-react";
 import { proposedPlanTitle } from "@t3tools/shared/proposedPlanText";
-import { hasProviderSetup } from "./ProviderStatusBanner";
-import {
-  applyProviderInstanceSettings,
-  deriveProviderInstanceEntries,
-  NO_PROVIDER_MODEL_SELECTION,
-  sortProviderInstanceEntries,
-  type ProviderInstanceEntry,
-} from "../../providerInstances";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import {
@@ -500,31 +484,8 @@ export interface ChatComposerHandle {
   }) => void;
   /** Insert a terminal context from the terminal drawer. */
   addTerminalContext: (selection: TerminalContextSelection) => void;
-  /** Get the current prompt/effort/model state for use in send. */
-  getSendContext: () => {
-    answeringPendingUserInput: boolean;
-    shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
-    prompt: string;
-    images: ComposerImageAttachment[];
-    files: ComposerFileAttachment[];
-    terminalContexts: TerminalContextDraft[];
-    previewAnnotations: PreviewAnnotationPayload[];
-    reviewComments: ReviewCommentContext[];
-    threadContexts: ThreadContextRecord[];
-    selectedPromptEffort: string | null;
-    selectedModelOptionsForDispatch: unknown;
-    selectedModelSelection: ModelSelection;
-    multipleModelSelections: ReadonlyArray<ModelSelection> | null;
-    providerAvailable: boolean;
-    selectedProvider: ProviderDriverKind;
-    selectedModel: string;
-    selectedProviderModels: ReadonlyArray<ServerProvider["models"][number]>;
-    interactionMode: ProviderInteractionMode;
-    interactionModeEnabled: boolean;
-  };
   /** Validate the fully composed text immediately before a provider turn starts. */
   validateProviderInput: (providerInput: string) => boolean;
-  setMultipleModelSelections: (selections: ReadonlyArray<ModelSelection>) => void;
 }
 
 // --------------------------------------------------------------------------
@@ -535,26 +496,20 @@ export interface ChatComposerProps {
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
+  session: ComposerSession;
   attachments: ComposerAttachmentSlice;
   routeKind: "server" | "draft";
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
-  multipleModelSelections: ReadonlyArray<ModelSelection> | null;
   supportsMultipleModels: boolean;
-  onMultipleModelSelectionsChange: React.Dispatch<
-    React.SetStateAction<ReadonlyArray<ModelSelection> | null>
-  >;
 
   // Thread context
   activeThreadId: ThreadId | null;
-  activeThreadEnvironmentId: EnvironmentId | undefined;
   activeThread: Thread | undefined;
   /** The routed server thread's shell, present before its detail loads. */
   activeThreadShell: ThreadShell | null;
   /** Timeline messages including optimistic sends, for ArrowUp prompt recall. */
   promptHistoryMessages: ReadonlyArray<ChatMessage>;
-  isServerThread: boolean;
-  isLocalDraftThread: boolean;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
 
@@ -610,19 +565,6 @@ export interface ChatComposerProps {
   activeTasksProgress: ComposerTasksProgress | null;
   threadSyncPhase: ThreadSyncPhase | null;
 
-  // Mode
-  runtimeMode: RuntimeMode;
-  interactionMode: ProviderInteractionMode;
-
-  // Provider / model
-  lockedProvider: ProviderDriverKind | null;
-  providerStatuses: ServerProvider[];
-  /** False until the environment's server config has arrived at least once. */
-  providerCatalogKnown: boolean;
-  activeProjectDefaultModelSelection: ModelSelection | null | undefined;
-  activeThreadModelSelection: ModelSelection | null | undefined;
-  reportedModelSelection?: ModelSelection | null;
-
   // Context window
   context: ComposerContextSlice;
 
@@ -637,11 +579,6 @@ export interface ChatComposerProps {
   savedItemsProjectId: ProjectId | null;
   pullRequestRepository: string | null;
 
-  // Refs the parent needs kept in sync
-  promptRef: React.RefObject<string>;
-  composerImagesRef: React.RefObject<ComposerImageAttachment[]>;
-  composerFilesRef: React.RefObject<ComposerFileAttachment[]>;
-  composerTerminalContextsRef: React.RefObject<TerminalContextDraft[]>;
   composerRef: React.RefObject<ChatComposerHandle | null>;
 
   // Queued runs strip rendered above the composer (v2 queue/steer).
@@ -699,19 +636,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerDraftTarget,
     environmentId,
     canOperateThread,
+    session,
     routeKind,
     routeThreadRef,
     draftId,
-    multipleModelSelections,
     supportsMultipleModels,
-    onMultipleModelSelectionsChange: setMultipleModelSelections,
     activeThreadId,
-    activeThreadEnvironmentId: _activeThreadEnvironmentId,
     activeThread,
     activeThreadShell,
     promptHistoryMessages,
-    isServerThread: _isServerThread,
-    isLocalDraftThread: _isLocalDraftThread,
     forceExpandedOnMobile,
     projectSelectionRequired,
     phase,
@@ -734,17 +667,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     respondingRequestIds,
     showPlanFollowUpPrompt,
     activeProposedPlan,
-    runtimeMode,
-    interactionMode: requestedInteractionMode,
     context,
     attachments,
     layout,
-    lockedProvider,
-    providerStatuses,
-    providerCatalogKnown,
-    activeProjectDefaultModelSelection,
-    activeThreadModelSelection,
-    reportedModelSelection,
     resolvedTheme,
     settings,
     keybindings,
@@ -753,11 +678,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pullRequestProjectId,
     savedItemsProjectId,
     pullRequestRepository,
-    promptRef,
     composerRef,
-    composerImagesRef,
-    composerFilesRef,
-    composerTerminalContextsRef,
     onSend,
     onResume,
     onInterrupt,
@@ -812,15 +733,41 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const {
-    heldRequestIds,
+    providerInstanceEntries,
+    selectedProviderEntry,
+    selectedInstanceId,
+    selectedProvider,
+    selectedModel,
+    selectedProviderModels,
+    modelOptions: composerModelOptions,
+    interactionMode,
+    interactionModeEnabled: planModeUiEnabled,
+    runtimeMode,
+    compatibleRuntimeMode,
+    compatibleRuntimeModes,
+    lockedProvider,
+    lockedContinuationGroupKey,
+    noProviderAvailable,
+    providerCatalogPending,
+    showProviderUnavailable,
+    providerSetupInstanceId,
+    providerSendBlockReason,
+    activeThreadModelSelection,
+    reportedModelSelection,
+    multipleModelSelections,
+    setMultipleModelSelections,
+    typingGuard,
+  } = session;
+  const heldRequestIds = useComposerHeldRequestIds(typingGuard, composerDraftTargetKey, [
+    ...pendingApprovals.map((request) => request.requestId),
+    ...incomingPendingUserInputs.map((request) => request.requestId),
+  ]);
+  const {
     onDraftChange: onTypingGuardDraftChange,
     onFocus: onTypingGuardFocus,
     onBlur: onTypingGuardBlur,
     onSend: onTypingGuardSend,
-  } = useComposerTypingGuard(composerDraftTargetKey, [
-    ...pendingApprovals.map((request) => request.requestId),
-    ...incomingPendingUserInputs.map((request) => request.requestId),
-  ]);
+  } = typingGuard;
   // Hold composer takeover while the user finishes their thread draft.
   const activePendingApproval =
     incomingPendingApproval && !heldRequestIds.has(incomingPendingApproval.requestId)
@@ -847,15 +794,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // happened while they awaited.
   const composerDraftTargetKeyRef = useRef("");
   composerDraftTargetKeyRef.current = composerDraftTargetKey;
-  const questionAttachmentTarget =
-    pendingUserInputs[0] && activePendingProgress?.activeQuestion
-      ? questionAttachmentDraftId(
-          environmentId,
-          activeThreadId!,
-          pendingUserInputs[0].requestId,
-          activePendingProgress.activeQuestion.id,
-        )
-      : null;
+  const questionAttachmentTarget = resolveSessionQuestionAttachmentTarget({
+    environmentId,
+    activeThreadId,
+    pendingUserInput: pendingUserInputs[0] ?? null,
+    activePendingProgress,
+  });
   const attachmentDraftTarget = questionAttachmentTarget ?? composerDraftTarget;
   const attachmentDraft = useComposerThreadDraft(attachmentDraftTarget);
   const attachmentTargetKey = composerTargetKey(attachmentDraftTarget);
@@ -890,6 +834,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerPreviewAnnotations = composerDraft.previewAnnotations;
   const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = composerDraft.threadContexts;
+  const promptRef = useRef(prompt);
+  const composerImagesRef = useRef<ComposerImageAttachment[]>(composerImages);
+  const composerFilesRef = useRef<ComposerFileAttachment[]>(composerFiles);
+  const composerTerminalContextsRef = useRef<TerminalContextDraft[]>(composerTerminalContexts);
   const pendingSnapShotAnimations = useSyncExternalStore(
     subscribeToPendingSnapShotAnimations,
     getPendingSnapShotAnimations,
@@ -1127,100 +1075,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Model state
   // ------------------------------------------------------------------
   // Instance-aware projection of the wire provider list. One entry per
-  // configured instance (default built-in + any custom `providerInstances.*`),
-  // sorted default-first per driver kind for a stable picker order.
-  const providerInstanceEntries = useMemo<ReadonlyArray<ProviderInstanceEntry>>(
-    () =>
-      sortProviderInstanceEntries(
-        applyProviderInstanceSettings(
-          deriveProviderInstanceEntries(providerStatuses),
-          settings,
-          null,
-        ),
-      ),
-    [providerStatuses, settings],
-  );
-  const selectedProviderByThreadId = composerDraft.activeProvider ?? null;
-  const {
-    selectedProviderEntry,
-    requestedDriverKind,
-    lockedContinuationGroupKey,
-    unavailableProviderInstanceId,
-  } = useMemo(
-    () =>
-      resolveComposerProviderSelection({
-        entries: providerInstanceEntries,
-        candidateInstanceIds: [
-          selectedProviderByThreadId,
-          activeThread?.runtime?.providerInstanceId,
-          activeThreadModelSelection?.instanceId,
-          activeProjectDefaultModelSelection?.instanceId,
-        ],
-        lockedProvider,
-        lockedInstanceId:
-          activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
-      }),
-    [
-      activeProjectDefaultModelSelection?.instanceId,
-      activeThread?.runtime?.providerInstanceId,
-      activeThreadModelSelection?.instanceId,
-      selectedProviderByThreadId,
-      lockedProvider,
-      providerInstanceEntries,
-    ],
-  );
-  const selectedInstanceId =
-    selectedProviderEntry?.instanceId ?? NO_PROVIDER_MODEL_SELECTION.instanceId;
-  const noProviderAvailable =
-    selectedProviderEntry === undefined && multipleModelSelections === null;
-  // Before the catalog arrives, every thread resolves to "no provider". Send
-  // stays blocked either way; only the chrome waits, keeping the picker with
-  // the thread's own selection instead of swapping in the setup button and
-  // back once the catalog lands.
-  const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
-  const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
-  const providerSetupInstanceId = noProviderAvailable
-    ? (unavailableProviderInstanceId ??
-      (lockedProvider === null
-        ? providerInstanceEntries.find((entry) => hasProviderSetup(entry.snapshot))?.instanceId
-        : undefined))
-    : undefined;
   const resolvedCompactDisabledReason =
     compactDisabledReason ??
     (noProviderAvailable
       ? "No AI account is ready to shorten the history. Add an AI account in Settings."
       : null);
-  // The driver kind follows the instance that will actually run the turn,
-  // which can differ from the persisted selection when that selection is
-  // disabled.
-  const selectedProvider: ProviderDriverKind =
-    selectedProviderEntry?.driverKind ?? requestedDriverKind;
-  const supportedRuntimeModes = selectedProviderEntry?.snapshot.supportedRuntimeModes;
-  const compatibleRuntimeModeOptions =
-    supportedRuntimeModes && supportedRuntimeModes.length > 0
-      ? runtimeModeOptions.filter((option) => supportedRuntimeModes.includes(option.mode))
-      : runtimeModeOptions;
-  // Older threads can contain a mode their current provider no longer offers.
-  // Display the provider's first supported mode, which is also its safe legacy
-  // fallback, without mutating persisted state until the user makes a choice.
-  const compatibleRuntimeMode = compatibleRuntimeModeOptions.some(
-    (option) => option.mode === runtimeMode,
-  )
-    ? runtimeMode
-    : (compatibleRuntimeModeOptions[0]?.mode ?? runtimeMode);
-
-  const { modelOptions: composerModelOptions, selectedModel } = useEffectiveComposerModelState({
-    threadRef: composerDraftTarget,
-    providers: providerStatuses,
-    selectedProvider,
-    selectedInstanceId,
-    threadModelSelection: activeThreadModelSelection,
-    projectModelSelection: activeProjectDefaultModelSelection,
-    settings,
-  });
-  const providerSendBlockReason = getAntigravitySendBlockReason(
-    selectedProviderEntry?.snapshot,
-    selectedModel,
+  const compatibleRuntimeModeOptions = useMemo(
+    () => runtimeModeOptions.filter((option) => compatibleRuntimeModes.includes(option.mode)),
+    [compatibleRuntimeModes],
   );
   const sendDisabledReason =
     externalSendDisabledReason ??
@@ -1365,10 +1227,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     startupSettled,
     workspaceRefreshRetry,
   ]);
-  const selectedProviderModels = useMemo<ReadonlyArray<ServerProvider["models"][number]>>(
-    () => selectedProviderEntry?.models ?? [],
-    [selectedProviderEntry],
-  );
 
   // Composer trait controls hide prompt-injected levels and only strip an existing prefix,
   // so pass the prompt only while ultrathink is active to keep modelTraits stable per keystroke.
@@ -1394,11 +1252,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const ultrathinkPickerIconClassName = modelTraits.ultrathink.active
     ? "ultrathink-chroma"
     : undefined;
-  const { enabled: planModeUiEnabled, interactionMode } = resolveComposerInteractionMode({
-    planModeEnabled: settings.planModeEnabled,
-    provider: selectedProviderStatus,
-    interactionMode: requestedInteractionMode,
-  });
   const selectedModelSelection = useMemo<ModelSelection>(
     () => createModelSelection(selectedInstanceId, selectedModel, selectedModelOptionsForDispatch),
     [selectedInstanceId, selectedModel, selectedModelOptionsForDispatch],
@@ -2854,6 +2707,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (activePendingProgress?.activeQuestion && pendingUserInputs.length > 0) {
         if (activePendingProgress.activeQuestion.allowCustomAnswer === false) return;
         setComposerCursor(nextCursor);
+        promptRef.current = nextPrompt;
         setComposerTrigger(
           cursorAdjacentToMention ? null : detectComposerTrigger(nextPrompt, expandedCursor),
         );
@@ -5723,7 +5577,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         prompt?: string;
         detectTrigger?: boolean;
       }) => {
-        const promptForState = options?.prompt ?? promptRef.current;
+        const promptForState =
+          options?.prompt ??
+          (isLiteralPendingAnswer
+            ? promptRef.current
+            : (useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ??
+              ""));
+        promptRef.current = promptForState;
         const cursor = clampCollapsedComposerCursor(
           promptForState,
           options?.cursor ?? 0,
@@ -5772,42 +5632,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           composerEditorRef.current?.focusAt(nextCollapsedCursor);
         });
       },
-      getSendContext: () => {
-        return {
-          answeringPendingUserInput: activePendingProgress !== null,
-          shownPendingApprovalIds: pendingApprovals
-            .map((approval) => approval.requestId)
-            .filter((requestId) => !heldRequestIds.has(requestId)),
-          prompt: promptRef.current,
-          images: composerImagesRef.current,
-          files: composerFilesRef.current,
-          terminalContexts: composerTerminalContextsRef.current,
-          previewAnnotations: composerPreviewAnnotations,
-          reviewComments: composerReviewComments,
-          threadContexts: composerThreadContexts,
-          selectedPromptEffort,
-          selectedModelOptionsForDispatch,
-          selectedModelSelection,
-          multipleModelSelections:
-            routeKind === "draft" && multipleModelSelections !== null
-              ? multipleModelSelections.map((selection) =>
-                  selection.instanceId === selectedModelSelection.instanceId &&
-                  selection.model === selectedModelSelection.model
-                    ? selectedModelSelection
-                    : selection,
-                )
-              : null,
-          providerAvailable:
-            multipleModelSelections !== null ||
-            (!noProviderAvailable && providerSendBlockReason === null),
-          selectedProvider,
-          selectedModel,
-          selectedProviderModels,
-          interactionMode,
-          interactionModeEnabled: planModeUiEnabled,
-        };
-      },
-      setMultipleModelSelections,
       validateProviderInput: (providerInput: string) => {
         const validationMessage = getComposerSubmissionValidationMessage({
           prompt: promptRef.current,
@@ -5825,24 +5649,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       foldPastedText,
       composerDraftTarget,
       composerCursor,
-      activePendingProgress,
       composerTerminalContexts,
       insertComposerDraftTerminalContext,
       insertComposerText,
       insertComposerTextAtEnd,
       insertComposerTextAtCursor,
-      promptRef,
-      composerImagesRef,
-      composerFilesRef,
-      composerTerminalContextsRef,
-      composerPreviewAnnotations,
-      composerReviewComments,
       focusComposer,
       environmentId,
       primaryEnvironmentId,
       isConnecting,
-      pendingApprovals,
-      heldRequestIds,
       isChoiceOnlyPendingQuestion,
       isLiteralPendingAnswer,
       pendingUserInputs.length,
@@ -5853,19 +5668,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readComposerSnapshot,
       resetComposerTrigger,
       setComposerTrigger,
-      selectedModel,
-      selectedModelOptionsForDispatch,
-      selectedModelSelection,
-      multipleModelSelections,
-      setMultipleModelSelections,
-      routeKind,
-      noProviderAvailable,
-      providerSendBlockReason,
-      selectedPromptEffort,
-      selectedProvider,
-      selectedProviderModels,
-      interactionMode,
-      planModeUiEnabled,
       compactThreadContext,
       restoreAfterTimelineReachedEnd,
       getTimelineScrollableNode,

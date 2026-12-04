@@ -27,7 +27,7 @@ import {
 } from "../ChatView.logic";
 import type { toastManager } from "../ui/toast";
 import { stackedThreadToast } from "../ui/toastHelpers";
-import type { ChatComposerHandle } from "./ChatComposer";
+import type { ComposerSendContext } from "./composerSession";
 import { prepareQueuedEditAttachments } from "./queuedMessageEdit";
 import {
   type DirectAnnotation,
@@ -43,7 +43,7 @@ import {
  * Design: logs/grill-sessions/2026-11-25-turn-submission-module.md.
  */
 
-export type ComposerSendContext = ReturnType<ChatComposerHandle["getSendContext"]>;
+export type { ComposerSendContext };
 type Toast = Parameters<typeof toastManager.add>[0];
 type FeedbackSubmission = Parameters<Parameters<typeof submitCodexFeedback>[0]["onUpdate"]>[0];
 type FeedbackUploadResult = Awaited<
