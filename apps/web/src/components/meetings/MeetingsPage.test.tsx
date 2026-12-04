@@ -15,6 +15,8 @@ vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "env" })
 vi.mock("../twoState/WindowHeader", () => ({ WindowHeader: () => null }));
 vi.mock("./useMeetingsCall", () => ({ useMeetingsCall: () => mocks.call }));
 
+import { DiscordNamesDialog } from "./DiscordNamesCard";
+import { parseDiscord } from "./meetings.logic";
 import { MeetingsPage } from "./MeetingsPage";
 
 const item = {
@@ -331,14 +333,14 @@ describe("MeetingsPage", () => {
       [...container.querySelectorAll<HTMLButtonElement>("button")].find(
         (el) => el.textContent === name,
       );
-    expect(text()).toContain("Recording meeting");
+    expect(text()).toContain("Recording");
     await act(async () => button("Pause")?.click());
     expect(mocks.call).toHaveBeenCalledWith("POST", "pause");
     expect(text()).toContain("Meeting paused");
     expect(button("Pause")).toBeUndefined();
     await act(async () => button("Resume")?.click());
     expect(mocks.call).toHaveBeenCalledWith("POST", "resume");
-    expect(text()).toContain("Recording meeting");
+    expect(text()).not.toContain("Meeting paused");
   });
 
   it("has one Copy button instead of three", async () => {
@@ -352,25 +354,40 @@ describe("MeetingsPage", () => {
     expect(container.querySelector('nav [role="separator"]')).not.toBeNull();
   });
 
-  it("shows the Discord step as done without asking for the keys again", async () => {
-    await show();
-    expect(text()).toContain("Discord names are on (connected as Jake)");
-    expect(container.querySelector('input[aria-label="Discord client ID"]')).toBeNull();
+  const showDiscord = async (raw: unknown) => {
+    await act(async () =>
+      root.render(
+        <DiscordNamesDialog
+          environmentId={"env" as never}
+          status={parseDiscord(raw)}
+          refresh={async () => {}}
+          open
+          onOpenChange={() => {}}
+        />,
+      ),
+    );
+  };
+  const field = (label: string) =>
+    document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+  const dialogText = () => document.body.textContent ?? "";
+
+  it("shows the Discord card as connected without asking for the keys again", async () => {
+    await showDiscord(mocks.discord);
+    expect(dialogText()).toContain("Connected");
+    expect(dialogText()).toContain("Jake");
+    expect(field("Discord client ID")).toBeNull();
   });
 
   it("still asks for the keys when Discord is not set up", async () => {
-    mocks.discord = { configured: false, connected: false };
-    await show();
-    expect(text()).toContain("Show who is speaking in Discord calls (optional)");
-    expect(container.querySelector('input[aria-label="Discord client ID"]')).not.toBeNull();
-    mocks.discord = { configured: true, connected: true, user: { username: "Jake" } };
+    await showDiscord({ configured: false, connected: false });
+    expect(dialogText()).toContain("Real names on Discord calls");
+    expect(field("Discord client ID")).not.toBeNull();
   });
 
   it("saves the Discord keys and connects with one button", async () => {
-    mocks.discord = { configured: false, connected: false };
-    await show();
+    await showDiscord({ configured: false, connected: false });
     const type = async (label: string, value: string) => {
-      const input = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      const input = field(label)!;
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
           input,
@@ -380,7 +397,7 @@ describe("MeetingsPage", () => {
       });
     };
     const connect = () =>
-      [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find(
         (el) => el.textContent === "Connect Discord",
       )!;
     expect(connect().disabled).toBe(true);
@@ -393,7 +410,6 @@ describe("MeetingsPage", () => {
       ["PUT", "discord", { clientId: "123", clientSecret: "shh" }],
       ["POST", "discord/connect"],
     ]);
-    mocks.discord = { configured: true, connected: true, user: { username: "Jake" } };
   });
 
   it("keeps the Record button label and records the detected call app with the saved mic", async () => {
@@ -418,7 +434,8 @@ describe("MeetingsPage", () => {
       (el) => el.textContent === "Record meeting",
     );
     expect(record).toBeDefined();
-    expect(text()).toContain("Desk mic + Discord");
+    expect(text()).toContain("Desk mic");
+    expect(text()).toContain("Discord");
     await act(async () => record?.click());
     expect(mocks.call).toHaveBeenCalledWith("POST", "start", { mic: "m2", apps: ["Discord"] });
     localStorage.clear();

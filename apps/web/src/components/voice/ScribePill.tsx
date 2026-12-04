@@ -2,6 +2,8 @@ import { CheckIcon, XIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useDraggablePill } from "../../hooks/useDraggablePill";
+
 const BAR_COUNT = 12;
 const MIN_BAR = 4;
 const MAX_BAR = 18;
@@ -12,7 +14,7 @@ export const formatPillTime = (seconds: number) =>
 /**
  * The Scribe pill, drawn in the app while the composer dictates: the same dark pill the Scribe
  * engine shows. Listening shows a level that scrolls by and the time. A click stops the take, and
- * the cross discards it. On a phone it sits at the top, clear of the keyboard and the composer.
+ * the cross discards it. Drag it out of the way; double click puts it back. On a phone it sits at the top, clear of the keyboard and the composer.
  */
 export function ScribePill(props: {
   phase: "listening" | "writing" | "done";
@@ -49,13 +51,13 @@ export function ScribePill(props: {
     };
   }, []);
 
+  const drag = useDraggablePill("leonidas.scribePill.offset");
   return createPortal(
     <div
       role="status"
-      // The tap must not move focus out of the composer.
-      onPointerDown={(event) => event.preventDefault()}
-      style={{ "--pill-offset": `${offsetTop}px` } as CSSProperties}
-      className="fixed bottom-5 max-sm:top-[calc(env(safe-area-inset-top)+0.75rem+var(--pill-offset))] max-sm:bottom-auto left-1/2 z-50 flex h-10.5 -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/10 bg-scribe-pill px-4 font-mono text-sm font-medium whitespace-nowrap text-scribe-pill-foreground shadow-lg"
+      {...drag.handlers}
+      style={{ "--pill-offset": `${offsetTop}px`, ...drag.style } as CSSProperties}
+      className="fixed bottom-5 max-sm:top-[calc(env(safe-area-inset-top)+0.75rem+var(--pill-offset))] max-sm:bottom-auto left-1/2 z-50 flex h-10.5 -translate-x-1/2 items-center gap-2.5 cursor-grab touch-none rounded-full border border-white/10 bg-scribe-pill px-4 font-mono text-sm font-medium whitespace-nowrap text-scribe-pill-foreground shadow-lg"
     >
       {phase === "listening" ? (
         <>

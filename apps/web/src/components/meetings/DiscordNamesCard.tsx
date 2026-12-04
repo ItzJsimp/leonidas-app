@@ -1,45 +1,63 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { CopyIcon, EllipsisIcon, ExternalLinkIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  MessageCircleIcon,
+} from "lucide-react";
+import { useRef, useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
-import { parseDiscord, type DiscordStatus } from "./meetings.logic";
-import { useMeetingsCall, type Call } from "./useMeetingsCall";
+import type { DiscordStatus } from "./meetings.logic";
+import { useMeetingsCall } from "./useMeetingsCall";
 
 const PORTAL_URL = "https://discord.com/developers/applications";
 const REDIRECT = "http://127.0.0.1";
 
 /**
- * Discord names the speakers on a Discord call. Optional: without it the voices are split by sound.
- * One button saves the keys and connects, so there is no separate Save step.
+ * Real names on Discord calls. Optional: without it the voices are split by sound. One button
+ * saves the keys and connects. Four states: not set up, waiting for Discord, connected, error.
  */
-export function DiscordNamesCard(props: {
+export function DiscordNamesDialog(props: {
   readonly environmentId: EnvironmentId;
-  readonly call: Call;
+  readonly status: DiscordStatus | null;
+  readonly refresh: () => Promise<void>;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
 }) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogPopup className="sm:max-w-xl">
+        <DiscordNamesCard
+          environmentId={props.environmentId}
+          status={props.status}
+          refresh={props.refresh}
+        />
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function DiscordNamesCard(props: {
+  readonly environmentId: EnvironmentId;
+  readonly status: DiscordStatus | null;
+  readonly refresh: () => Promise<void>;
+}) {
+  const { status, refresh } = props;
   const write = useMeetingsCall(props.environmentId, "discord");
-  const [status, setStatus] = useState<DiscordStatus | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // "Stop waiting" cannot end the engine's wait, so a result that comes after it is ignored.
+  // "Cancel" cannot end the engine's wait, so a result that comes after it is ignored.
   const attempt = useRef(0);
-
-  const { call } = props;
-  const refresh = useCallback(async () => {
-    const result = await call("GET", "discord");
-    if (result.ok) setStatus(parseDiscord(result.value));
-  }, [call]);
-
-  // Read the saved state on load so a finished setup shows as done before it is opened.
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
 
   const saved = status?.configured === true;
   const connected = status?.connected === true;
@@ -67,7 +85,7 @@ export function DiscordNamesCard(props: {
     await refresh();
   };
 
-  const stopWaiting = () => {
+  const cancel = () => {
     attempt.current += 1;
     setWaiting(false);
   };
@@ -76,6 +94,7 @@ export function DiscordNamesCard(props: {
     const result = await write("DELETE", "discord");
     if (!result.ok && result.message !== null) setError(result.message);
     setClientId("");
+    setError(null);
     await refresh();
   };
 
@@ -85,107 +104,160 @@ export function DiscordNamesCard(props: {
       () => setError(`Copy failed. Type ${REDIRECT} in the Discord redirect box.`),
     );
 
-  const menu = saved ? (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button size="icon-xs" variant="ghost" aria-label="Discord options">
-            <EllipsisIcon aria-hidden />
-          </Button>
-        }
-      />
-      <MenuPopup align="end">
-        <MenuItem variant="destructive" onClick={() => void remove()}>
-          Remove Discord keys
-        </MenuItem>
-      </MenuPopup>
-    </Menu>
-  ) : null;
-
-  const title = connected
-    ? `Discord names are on${status?.user ? ` (connected as ${status.user})` : ""}`
-    : saved
-      ? "Discord keys are saved. Connect to finish."
-      : "Show who is speaking in Discord calls (optional)";
+  const canConnect = saved || (clientId.trim() !== "" && clientSecret !== "");
+  const showKeys = !connected && !waiting && (!saved || error !== null);
 
   return (
-    <details>
-      <summary className="cursor-pointer text-xs text-muted-foreground">{title}</summary>
-      <div className="mt-2 flex max-w-xl flex-col gap-3 text-sm">
-        {connected ? (
-          <p className="text-muted-foreground">
-            Speakers in a Discord call show with their Discord names.
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex items-center gap-2.5">
+        <span
+          aria-hidden
+          className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"
+        >
+          <MessageCircleIcon className="size-3.5" />
+        </span>
+        <DialogTitle>Real names on Discord calls</DialogTitle>
+        <Badge variant="outline" size="sm">
+          Optional
+        </Badge>
+      </div>
+
+      {connected ? (
+        <>
+          <p className="flex items-center gap-2">
+            <Badge variant="info" size="lg">
+              <CheckIcon aria-hidden />
+              Connected
+            </Badge>
+            {status?.user ? (
+              <span>
+                as <strong className="font-semibold">{status.user}</strong>
+              </span>
+            ) : null}
           </p>
-        ) : saved ? (
           <p className="text-muted-foreground">
-            Press Connect Discord, then click Authorize in the Discord window.
+            Names show on your next meeting when Discord is ticked.
           </p>
-        ) : (
-          <>
-            <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
-              <li>
-                Open the Discord developer portal and make a new application.{" "}
+          <div>
+            <Button size="sm" variant="ghost" onClick={() => void remove()}>
+              Remove Discord app
+            </Button>
+          </div>
+        </>
+      ) : waiting ? (
+        <>
+          <p role="status" className="flex items-center gap-2 font-medium text-info-foreground">
+            <Spinner className="size-4" />
+            Waiting for Discord
+          </p>
+          <p className="text-muted-foreground">
+            Click Authorize in the Discord window. Leonidas continues by itself.
+          </p>
+          <div className="flex items-center gap-3">
+            <Button size="sm" variant="outline" onClick={cancel}>
+              Cancel
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              Nothing is saved until you authorize.
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
+          {error !== null ? (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-md bg-destructive/8 p-3 text-destructive-foreground"
+            >
+              <AlertCircleIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              Discord tells Leonidas who is talking. It needs your own free Discord app. About 2
+              minutes.
+            </p>
+          )}
+          {!saved && error === null ? (
+            <ol className="flex flex-col gap-2.5">
+              <Step n={1} text="Create an app in the Discord developer portal.">
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="outline"
                   onClick={() => void ensureLocalApi().shell.openExternal(PORTAL_URL)}
                 >
                   <ExternalLinkIcon aria-hidden />
                   Open portal
                 </Button>
-              </li>
-              <li>
-                Under OAuth2, add this redirect and copy the Client ID and Client secret.{" "}
-                <Button size="xs" variant="outline" onClick={copyRedirect}>
+              </Step>
+              <Step n={2} text="Under OAuth2, add this redirect.">
+                <code className="rounded-md border bg-muted px-2 py-1 font-mono text-xs">
+                  {REDIRECT}
+                </code>
+                <Button size="sm" variant="outline" onClick={copyRedirect}>
                   <CopyIcon aria-hidden />
-                  Copy redirect
+                  Copy
                 </Button>
-              </li>
-              <li>Paste them here and press Connect Discord.</li>
+              </Step>
+              <Step n={3} text="Paste the Client ID and secret." />
             </ol>
-            <Input
-              aria-label="Discord client ID"
-              placeholder="Client ID"
-              value={clientId}
-              onChange={(event) => setClientId(event.target.value)}
-            />
-            <Input
-              aria-label="Discord client secret"
-              type="password"
-              placeholder="Client secret"
-              autoComplete="off"
-              value={clientSecret}
-              onChange={(event) => setClientSecret(event.target.value)}
-            />
-          </>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {connected ? null : waiting ? (
-            <>
-              <span role="status" className="text-muted-foreground">
-                Waiting for you to click Authorize in Discord…
-              </span>
-              <Button size="sm" variant="ghost" onClick={stopWaiting}>
-                Stop waiting
-              </Button>
-            </>
-          ) : (
+          ) : null}
+          {showKeys ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input
+                aria-label="Discord client ID"
+                placeholder="Client ID"
+                value={clientId}
+                onChange={(event) => setClientId(event.target.value)}
+              />
+              <Input
+                aria-label="Discord client secret"
+                type="password"
+                placeholder="Client secret"
+                autoComplete="off"
+                value={clientSecret}
+                onChange={(event) => setClientSecret(event.target.value)}
+              />
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               size="sm"
-              disabled={!saved && (clientId.trim() === "" || clientSecret === "")}
+              variant="destructive"
+              disabled={!canConnect}
               onClick={() => void connect()}
             >
-              Connect Discord
+              {error !== null && saved ? "Connect again" : "Connect Discord"}
             </Button>
-          )}
-          {menu}
-        </div>
-        {error !== null ? (
-          <p role="alert" className="text-destructive-foreground">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </details>
+            {saved ? (
+              <Button size="sm" variant="ghost" onClick={() => void remove()}>
+                Remove Discord app
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Keys stay on this computer.</span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Step(props: {
+  readonly n: number;
+  readonly text: string;
+  readonly children?: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3">
+      <span
+        aria-hidden
+        className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-2xs text-muted-foreground"
+      >
+        {props.n}
+      </span>
+      <span className="flex-1">{props.text}</span>
+      {props.children}
+    </li>
   );
 }
