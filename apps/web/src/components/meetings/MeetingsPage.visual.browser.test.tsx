@@ -1,5 +1,5 @@
 import "~/index.css";
-import { afterEach, describe, it, vi } from "vite-plus/test";
+import { describe, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
@@ -91,16 +91,12 @@ mocks.call.mockImplementation(async (method: string, path: string) => {
   return { ok: true, value: {} };
 });
 
-afterEach(() => {
-  recording = false;
-  localStorage.clear();
-});
-
 const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 600));
 
 describe.skipIf(!OUT)("Meetings tab screenshots", () => {
   it("idle, audio list and Discord setup", async () => {
+    recording = false;
     document.documentElement.classList.add("dark");
     await page.viewport(1312, 832);
     await using _screen = await render(
@@ -119,6 +115,7 @@ describe.skipIf(!OUT)("Meetings tab screenshots", () => {
   });
 
   it("recording", async () => {
+    recording = false;
     document.documentElement.classList.add("dark");
     await page.viewport(1312, 832);
     await using _screen = await render(
@@ -133,6 +130,7 @@ describe.skipIf(!OUT)("Meetings tab screenshots", () => {
   });
 
   it("connected card and a narrow window", async () => {
+    recording = false;
     document.documentElement.classList.add("dark");
     discord = { configured: true, connected: true, user: { username: "vMobx" } };
     await page.viewport(390, 844);
