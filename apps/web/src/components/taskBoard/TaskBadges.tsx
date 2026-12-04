@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "~/components/ui/badge";
+import { cn } from "~/lib/utils";
 import {
   formatDue,
   priorityLabel,
@@ -90,7 +91,10 @@ export function SharedBadge({
   );
 }
 
-/** Done-when progress as a thin bar with a count. Renders nothing for cards without a checklist. */
+/**
+ * Done-when progress as a thin bar with a count. It follows the progress rule in DESIGN.md: the
+ * state colour, green only when every item is done. Renders nothing for cards without a checklist.
+ */
 export function ChecklistBar({ checklist }: { readonly checklist: TaskBoardTask["checklist"] }) {
   if (!checklist || checklist.total === 0) return null;
   const percent = Math.round((checklist.done / checklist.total) * 100);
@@ -102,9 +106,12 @@ export function ChecklistBar({ checklist }: { readonly checklist: TaskBoardTask[
         aria-valuemax={checklist.total}
         aria-valuenow={checklist.done}
         aria-label="Checklist progress"
-        className="h-1 w-16 overflow-hidden rounded-full bg-muted"
+        className="h-1 w-16 overflow-hidden rounded-full bg-muted-foreground/70"
       >
-        <div className="h-full bg-success" style={{ width: `${percent}%` }} />
+        <div
+          className={cn("h-full rounded-full", percent >= 100 ? "bg-success" : "bg-state")}
+          style={{ width: `${percent}%` }}
+        />
       </div>
       <span className="tabular-nums">
         {checklist.done}/{checklist.total}
