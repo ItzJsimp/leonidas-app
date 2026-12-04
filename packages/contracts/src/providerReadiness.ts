@@ -3,6 +3,7 @@ import type { ServerProvider } from "./server.ts";
 export type ProviderConnectionIssue =
   | "cli_missing"
   | "cli_too_old"
+  | "cli_broken"
   | "signed_out"
   | "token_expired"
   | "quota_reached"
@@ -27,6 +28,8 @@ export interface ProviderReadiness {
 export function classifyProviderConnectionIssue(
   message: string,
 ): ProviderConnectionIssue | undefined {
+  if (/Missing optional dependency|MODULE_NOT_FOUND|Cannot find module/i.test(message))
+    return "cli_broken";
   if (
     /\b(token|credential|session)\b.{0,40}\b(expired|revoked|invalid)\b|\bexpired\b.{0,20}\btoken\b/i.test(
       message,
@@ -96,6 +99,8 @@ export function getProviderReadiness(
     return { color: "red", code: issue, reason: "CLI missing", action: "install" };
   if (issue === "cli_too_old")
     return { color: "red", code: issue, reason: "CLI update needed", action: "install" };
+  if (issue === "cli_broken")
+    return { color: "red", code: issue, reason: "CLI cannot start", action: "install" };
   if (issue === "signed_out" || issue === "token_expired")
     return {
       color: "red",

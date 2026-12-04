@@ -850,6 +850,9 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         version,
         status: "error",
         auth: { status: "unknown" },
+        // No version means the CLI cannot start; a reinstall is the repair.
+        // shortcut: a timed-out version check also reads as broken; split it out if that proves noisy.
+        ...(installed && version === null ? { connectionIssue: "cli_broken" as const } : {}),
         message: installed
           ? `Codex app-server provider probe failed: ${error.message}.`
           : `Codex is not installed yet.\nDetails: Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → Providers → Codex → Binary path on the server.` +

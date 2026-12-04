@@ -45,6 +45,7 @@ import {
   useToggleEnvironmentModelFavorite,
 } from "../../hooks/useSettings";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { ProviderReadinessControl } from "../chat/ProviderReadinessControl";
 import { cn } from "../../lib/utils";
 import { resolveAppModelSelectionState } from "../../modelSelection";
 import {
@@ -1371,7 +1372,15 @@ export function EnvironmentProviderSettings({
           </SheetHeader>
           {accountPanel?.kind === "settings" && panelRow ? (
             <ScrollArea scrollFade className="min-h-0 flex-1">
-              <div className="space-y-6 px-4 pb-6 sm:px-6">{renderProviderInstance(panelRow)}</div>
+              <div className="space-y-6 px-4 pb-6 sm:px-6">
+                {panelProvider ? (
+                  <ProviderReadinessControl
+                    environmentId={environmentId}
+                    provider={panelProvider}
+                  />
+                ) : null}
+                {renderProviderInstance(panelRow)}
+              </div>
             </ScrollArea>
           ) : null}
         </SheetPopup>
