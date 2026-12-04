@@ -72,12 +72,11 @@ Stack-specific traps: [`references/stack-checks.md`](./references/stack-checks.m
 
 ## Verdict block
 
-```
-Performance Gate: PASS | FAIL | PASS-WITH-RISK
-Lane: Fast | Full   Footprint: net <n> lines, <n> new deps, <n> debug
-Measured: <metric> <before> -> <after> via <method>   (or: no regression, <check>)
-Fixed during gate: <what> | Risk accepted: <what, why>
-```
+On a plain PASS, do not show the verdict in chat. Record it in the task card note or commit message instead. Show it in chat only for FAIL or PASS-WITH-RISK. Write it as one plain Markdown line. Never put it in a code fence, a box or a heading. When shown, it joins the proof line: `✅ **Verified:** performance gate PASS (Fast) · +220 net lines, 0 new deps · 65/65 tests, tsc clean`. Use this form:
+
+`Performance gate: <PASS | FAIL | PASS-WITH-RISK> (<Fast | Full>) · <net lines>, <new deps> · <metric before -> after via method, or "no regression: check">`
+
+Add `Fixed during gate: <what>` or `Risk accepted: <what, why>` only when it applies. Commit messages and task cards may use the same line.
 
 ## Never
 
