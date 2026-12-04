@@ -1,8 +1,4 @@
-import {
-  AVAILABLE_CONNECTION_STATE,
-  connectionProjectionPhase,
-  type SupervisorConnectionState,
-} from "@t3tools/client-runtime/connection";
+import type { SupervisorConnectionState } from "@t3tools/client-runtime/connection";
 import {
   createEnvironmentShellAtoms,
   createEnvironmentSnapshotAtom,
@@ -71,14 +67,19 @@ export function createAllEnvironmentShellsBootstrappedAtom(input: {
       if (Option.isSome(get(input.shellStateValueAtom(environmentId)).snapshot)) {
         continue;
       }
-      const connection = Option.getOrElse(
-        AsyncResult.value(get(input.connectionStateAtom(environmentId))),
-        () => AVAILABLE_CONNECTION_STATE,
-      );
-      if (connectionProjectionPhase(connection) !== "disconnected") {
+      // Enabled environments start with the AVAILABLE_CONNECTION_STATE atom placeholder before the
+      // supervisor emits "connecting" and before IndexedDB finishes loadShell; wait for a snapshot
+      // or a settled offline/blocked state so startup does not flash an empty state.
+      const connectionState = AsyncResult.value(get(input.connectionStateAtom(environmentId)));
+      if (Option.isNone(connectionState)) {
         return false;
       }
-      if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
+      const connection = connectionState.value;
+      const settledOffline =
+        connection.phase === "offline" ||
+        connection.phase === "blocked" ||
+        (connection.phase === "backoff" && (!connection.desired || connection.attempt > 2));
+      if (!settledOffline) {
         return false;
       }
     }
