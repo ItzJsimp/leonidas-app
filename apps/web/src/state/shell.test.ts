@@ -1,15 +1,20 @@
 import {
+  AVAILABLE_CONNECTION_STATE,
   BearerConnectionTarget,
   PrimaryConnectionTarget,
+  type SupervisorConnectionState,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentShellState } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createAllEnvironmentProjectSnapshotsReadyAtom } from "./shell";
+import {
+  createAllEnvironmentProjectSnapshotsReadyAtom,
+  createAllEnvironmentShellsBootstrappedAtom,
+} from "./shell";
 
 const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
@@ -131,6 +136,66 @@ describe("project snapshot readiness", () => {
     expect(registry.get(ready)).toBe(false);
     registry.set(catalog, catalogState([LOCAL]));
     expect(registry.get(ready)).toBe(true);
+    registry.dispose();
+  });
+});
+
+describe("allEnvironmentShellsBootstrappedAtom", () => {
+  function makeBootstrapHarness(requiresPrimaryEnvironment = true) {
+    const catalog = Atom.make<AsyncResult.AsyncResult<EnvironmentCatalogState>>(
+      AsyncResult.initial(),
+    );
+    const shells = Atom.family((_environmentId: EnvironmentId) =>
+      Atom.make<EnvironmentShellState>(shellState("empty")),
+    );
+    const connections = Atom.family((_environmentId: EnvironmentId) =>
+      Atom.make<AsyncResult.AsyncResult<SupervisorConnectionState>>(
+        AsyncResult.success(AVAILABLE_CONNECTION_STATE),
+      ),
+    );
+    const bootstrapped = createAllEnvironmentShellsBootstrappedAtom({
+      catalogAtom: catalog,
+      shellStateValueAtom: shells,
+      connectionStateAtom: connections,
+      requiresPrimaryEnvironment: () => requiresPrimaryEnvironment,
+    });
+    const registry = AtomRegistry.make();
+    return { catalog, shells, connections, bootstrapped, registry };
+  }
+
+  it("does not report bootstrapped while a required primary environment is missing from the catalog", () => {
+    const { catalog, bootstrapped, registry } = makeBootstrapHarness(true);
+    expect(registry.get(bootstrapped)).toBe(false);
+    registry.set(catalog, AsyncResult.success(catalogState([])));
+    expect(registry.get(bootstrapped)).toBe(false);
+    registry.dispose();
+  });
+
+  it("reports bootstrapped immediately from a cached primary shell while still connecting", () => {
+    const { catalog, shells, connections, bootstrapped, registry } = makeBootstrapHarness(true);
+    registry.set(catalog, AsyncResult.success(catalogState([LOCAL])));
+    registry.set(
+      connections(LOCAL),
+      AsyncResult.success({
+        phase: "connecting",
+        desired: true,
+        attempt: 1,
+        route: null,
+        nextRetryAtEpochMs: null,
+        error: null,
+      } as unknown as SupervisorConnectionState),
+    );
+    expect(registry.get(bootstrapped)).toBe(false);
+
+    registry.set(shells(LOCAL), shellState("cached"));
+    expect(registry.get(bootstrapped)).toBe(true);
+    registry.dispose();
+  });
+
+  it("allows hosted or local-disabled mode to bootstrap an empty catalog", () => {
+    const { catalog, bootstrapped, registry } = makeBootstrapHarness(false);
+    registry.set(catalog, AsyncResult.success(catalogState([])));
+    expect(registry.get(bootstrapped)).toBe(true);
     registry.dispose();
   });
 });

@@ -1,19 +1,15 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ScopedProjectRef } from "@t3tools/contracts";
-import { useMemo } from "react";
+import type { Project } from "~/types";
 import { useProjectAiosWorkspace } from "./useProjectAiosWorkspace";
 import { chatProjectsForWorkspace } from "./aiosWorkspace.logic";
 
-/** Shared candidate set for the chat default and picker, empty until scope loads. */
+/** Projects visible in the active workspace for new-chat defaults and project pickers. */
 export function useWorkspaceProjects(
-  projects: ReadonlyArray<EnvironmentProject>,
+  projects: ReadonlyArray<Project>,
   projectRef: ScopedProjectRef | null = null,
 ) {
   const workspace = useProjectAiosWorkspace(projectRef);
-  const { environmentId, workspaces, active, scopeReady } = workspace;
-  return useMemo(
-    () =>
-      scopeReady ? chatProjectsForWorkspace({ environmentId, workspaces, active, projects }) : [],
-    [projects, environmentId, workspaces, active, scopeReady],
-  );
+  const { environmentId, workspaces, active } = workspace;
+  const ready = workspace.projectScopeReady ?? workspace.scopeReady;
+  return ready ? chatProjectsForWorkspace({ environmentId, workspaces, active, projects }) : [];
 }

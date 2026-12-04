@@ -1,6 +1,7 @@
 import {
   AVAILABLE_CONNECTION_STATE,
   connectionProjectionPhase,
+  type SupervisorConnectionState,
 } from "@t3tools/client-runtime/connection";
 import {
   createEnvironmentShellAtoms,
@@ -21,6 +22,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { isHostedStaticApp } from "../hostedPairing";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 export const shellEnvironment = createShellEnvironmentAtoms(connectionAtomRuntime);
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
@@ -49,28 +51,47 @@ export function useEnvironmentShellHasSnapshot(environmentId: EnvironmentId | nu
   );
 }
 
-export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
-  const catalog = AsyncResult.value(get(environmentCatalog.catalogAtom));
-  if (Option.isNone(catalog)) {
-    return false;
-  }
-  for (const environmentId of enabledEnvironmentIds(catalog.value)) {
-    if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
-      continue;
-    }
-    const connection = Option.getOrElse(
-      AsyncResult.value(get(environmentCatalog.stateAtom(environmentId))),
-      () => AVAILABLE_CONNECTION_STATE,
-    );
-    if (connectionProjectionPhase(connection) !== "disconnected") {
+export function createAllEnvironmentShellsBootstrappedAtom(input: {
+  readonly catalogAtom: Atom.Atom<AsyncResult.AsyncResult<EnvironmentCatalogState, unknown>>;
+  readonly shellStateValueAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellState>;
+  readonly connectionStateAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, unknown>>;
+  readonly requiresPrimaryEnvironment: () => boolean;
+}) {
+  return Atom.make((get) => {
+    const catalog = AsyncResult.value(get(input.catalogAtom));
+    if (Option.isNone(catalog)) {
       return false;
     }
-    if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
+    if (input.requiresPrimaryEnvironment() && !catalogIsComplete(catalog.value, true)) {
       return false;
     }
-  }
-  return true;
-}).pipe(Atom.withLabel("web-all-environment-shells-bootstrapped"));
+    for (const environmentId of enabledEnvironmentIds(catalog.value)) {
+      if (Option.isSome(get(input.shellStateValueAtom(environmentId)).snapshot)) {
+        continue;
+      }
+      const connection = Option.getOrElse(
+        AsyncResult.value(get(input.connectionStateAtom(environmentId))),
+        () => AVAILABLE_CONNECTION_STATE,
+      );
+      if (connectionProjectionPhase(connection) !== "disconnected") {
+        return false;
+      }
+      if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
+        return false;
+      }
+    }
+    return true;
+  }).pipe(Atom.withLabel("web-all-environment-shells-bootstrapped"));
+}
+
+export const allEnvironmentShellsBootstrappedAtom = createAllEnvironmentShellsBootstrappedAtom({
+  catalogAtom: environmentCatalog.catalogAtom,
+  shellStateValueAtom: environmentShell.stateValueAtom,
+  connectionStateAtom: environmentCatalog.stateAtom,
+  requiresPrimaryEnvironment: () => !isHostedStaticApp() && !isLocalEnvironmentDisabled(),
+});
 
 /**
  * The persisted catalog can emit before platform discovery registers the primary environment.
