@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off globalConsole:off - a plain command-line script.
 // Captures release-story screenshots from the dev web app, saved as WebP.
 // Usage: node scripts/release-screenshots.ts <manifest.json> [--pairing-url <url>] [--out-dir <dir>]
 import * as NodeFSP from "node:fs/promises";
