@@ -146,7 +146,8 @@ export function WizardSteps({
 
 const WIZARD_STABLE_CONTENT_CLASS =
   // Short laptop windows keep the buttons on screen: the floor never passes the window height.
-  "flex min-h-[min(35rem,calc(100dvh-12rem))] flex-col [&>:last-child]:mt-auto [&>:last-child]:pt-6";
+  // Each new step eases in from 8px right. Reduced motion keeps the fade only.
+  "flex min-h-[min(35rem,calc(100dvh-12rem))] flex-col [&>:last-child]:mt-auto [&>:last-child]:pt-6 *:transition-[opacity,translate] *:duration-240 *:ease-drawer *:starting:translate-x-2 *:starting:opacity-0 motion-reduce:*:starting:translate-x-0";
 
 export function WizardPanel({
   children,

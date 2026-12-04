@@ -11070,7 +11070,7 @@ export default function ChatView(props: ChatViewProps) {
               {showScrollToBottom && !isThreadFindActive && (
                 <div
                   ref={attachScrollToEndPill}
-                  className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
+                  className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5 transition-[opacity,translate] duration-150 ease-drawer starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
                 >
                   <Button
                     aria-label="Scroll to end"

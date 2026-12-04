@@ -97,7 +97,8 @@ export function Ring({
           strokeLinecap="round"
           strokeDasharray={RING_LENGTH}
           strokeDashoffset={RING_LENGTH * (1 - percent / 100)}
-          className="stroke-state"
+          // Eases when a priority is ticked. It cannot replay on mount: the first paint has no earlier value.
+          className="stroke-state transition-[stroke-dashoffset] duration-240 ease-drawer motion-reduce:transition-none"
         />
       </svg>
       <span className="absolute inset-0 grid place-items-center text-xs font-semibold tabular-nums">
