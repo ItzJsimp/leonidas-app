@@ -36,6 +36,9 @@ export const make = Effect.gen(function* () {
 
   const pingWhenDue = Effect.fn("KeepWarmService.pingWhenDue")(
     function* (threadId: ThreadId, runId: RunId) {
+      // Most runs belong to threads with the switch off: read only the thread row for them.
+      const head = yield* projections.getThreadRecords(threadId, []);
+      if (head.thread.keepWarmUntil == null) return;
       // Loops once after the wait: the thread may have moved on.
       while (true) {
         const current = yield* settings.getSettings;
