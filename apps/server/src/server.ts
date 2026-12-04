@@ -204,6 +204,7 @@ import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsag
 import * as UsageService from "./usage/UsageService.ts";
 import * as ModelBenchmarks from "./benchmarks/ModelBenchmarks.ts";
 import * as Calendar from "./calendar/Calendar.ts";
+import * as Mail from "./mail/Mail.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -802,6 +803,7 @@ const layerRuntimeDependencies = Layer.merge(
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(ModelBenchmarks.layer),
   Layer.provideMerge(Calendar.layer.pipe(Layer.provide(ServerSecretStore.layer))),
+  Layer.provideMerge(Mail.layer.pipe(Layer.provide(ServerSecretStore.layer))),
   Layer.provideMerge(layerBackground),
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),

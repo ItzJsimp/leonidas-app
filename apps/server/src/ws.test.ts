@@ -40,6 +40,7 @@ import { AttachmentArchive } from "./files/AttachmentArchive.ts";
 import { AutomationService } from "./automations/AutomationService.ts";
 import { PushService } from "./push/PushService.ts";
 import { Calendar } from "./calendar/Calendar.ts";
+import { Mail } from "./mail/Mail.ts";
 import { ClaudeInstallation } from "./provider/ClaudeInstallation.ts";
 import { DevPreviewService } from "./devPreview/DevPreviewService.ts";
 import { HardwareWatch } from "./hardwareWatch/HardwareWatch.ts";
@@ -503,6 +504,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AutomationService)({}),
   Layer.mock(PushService)({}),
   Layer.mock(Calendar)({}),
+  Layer.mock(Mail)({}),
   Layer.mock(ClaudeInstallation)({}),
   Layer.mock(DevPreviewService)({}),
   Layer.mock(HardwareWatch)({}),

@@ -78,6 +78,7 @@ export * from "./areaSync.ts";
 export * from "./laya.ts";
 export * from "./hardwareWatch.ts";
 export * from "./calendar.ts";
+export * from "./mail.ts";
 export * from "./events.ts";
 export * from "./push.ts";
 export * from "./automations.ts";

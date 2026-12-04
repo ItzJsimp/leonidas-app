@@ -332,6 +332,7 @@ import { HttpClient } from "effect/http";
 import { testApiKey } from "./apiKeys/testApiKey.ts";
 import * as ModelBenchmarks from "./benchmarks/ModelBenchmarks.ts";
 import * as Calendar from "./calendar/Calendar.ts";
+import * as Mail from "./mail/Mail.ts";
 import { readModelRunStats } from "./benchmarks/ModelRunStats.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -1421,6 +1422,7 @@ export const layerWsRpc = (
       const chatQuotaPath = yield* Path.Path;
       const modelBenchmarks = yield* ModelBenchmarks.ModelBenchmarks;
       const calendar = yield* Calendar.Calendar;
+      const mail = yield* Mail.Mail;
       const apiKeyHttpClient = yield* HttpClient.HttpClient;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const projectSetupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
@@ -3472,6 +3474,10 @@ export const layerWsRpc = (
         [WS_METHODS.calendarGoogleSetClient]: (input) => calendar.googleSetClient(input),
         [WS_METHODS.calendarGoogleConnect]: () => calendar.googleConnect,
         [WS_METHODS.calendarGoogleSelect]: (input) => calendar.googleSelect(input.calendars),
+        [WS_METHODS.mailMailboxes]: () => mail.mailboxes,
+        [WS_METHODS.mailList]: (input) => mail.list(input),
+        [WS_METHODS.mailThread]: (input) => mail.thread(input),
+        [WS_METHODS.mailGoogleConnect]: () => mail.googleConnect,
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;
