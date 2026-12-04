@@ -51,6 +51,9 @@ export function idleCompactionWindow(
   if (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs)
     return null;
   if (thread.lineage.relationshipToParent === "subagent") return null;
+  // Keep-warm means the user wants the full context kept, so never compact it.
+  if (thread.keepWarmUntil != null && DateTime.toEpochMillis(thread.keepWarmUntil) > nowMs)
+    return null;
   const latestRun = runs.reduce<(typeof runs)[number] | null>(
     (latest, run) => (latest === null || run.ordinal > latest.ordinal ? run : latest),
     null,

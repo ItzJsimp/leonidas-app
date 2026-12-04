@@ -42,6 +42,7 @@ import {
   type ReorderPinnedThreadInput,
   type ReorderActiveThreadInput,
   type SetThreadAutoSettleInput,
+  type SetThreadKeepWarmInput,
   type SettleThreadInput,
   type SnoozeThreadInput,
   type StartThreadTurnInput,
@@ -78,6 +79,7 @@ import {
   reorderPinnedThread,
   reorderActiveThread,
   setThreadAutoSettle,
+  setThreadKeepWarm,
   settleThread,
   snoozeThread,
   startThreadTurn,
@@ -124,6 +126,7 @@ export type {
   ReorderPinnedThreadInput,
   ReorderActiveThreadInput,
   SetThreadAutoSettleInput,
+  SetThreadKeepWarmInput,
   SettleThreadInput,
   SnoozeThreadInput,
   StartThreadTurnInput,
@@ -236,6 +239,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     setAutoSettle: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-auto-settle",
       execute: (input: SetThreadAutoSettleInput) => setThreadAutoSettle(input),
+      scheduler,
+      concurrency,
+    }),
+    setKeepWarm: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-keep-warm",
+      execute: (input: SetThreadKeepWarmInput) => setThreadKeepWarm(input),
       scheduler,
       concurrency,
     }),
@@ -455,6 +464,10 @@ export function createThreadEnvironmentAtoms<R, E>(
     setAutoSettle: optimistic.wrap(commands.setAutoSettle, (thread, input, now) => ({
       ...thread,
       autoSettleDisabledAt: input.enabled ? null : (thread.autoSettleDisabledAt ?? now),
+    })),
+    setKeepWarm: optimistic.wrap(commands.setKeepWarm, (thread, input) => ({
+      ...thread,
+      keepWarmUntil: input.until === null ? null : DateTime.makeUnsafe(input.until),
     })),
     pin: optimistic.wrap(commands.pin, (thread, input, now) => ({
       ...thread,

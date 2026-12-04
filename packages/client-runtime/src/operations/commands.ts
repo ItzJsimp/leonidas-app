@@ -472,6 +472,21 @@ export const pinThread = Effect.fn("EnvironmentCommands.pinThread")(function* (
 export interface SetThreadAutoSettleInput extends ThreadCommandInput {
   readonly enabled: boolean;
 }
+
+export interface SetThreadKeepWarmInput extends ThreadCommandInput {
+  /** ISO end time, or null to turn keep-warm off. */
+  readonly until: string | null;
+}
+export const setThreadKeepWarm = Effect.fn("EnvironmentCommands.setThreadKeepWarm")(function* (
+  input: SetThreadKeepWarmInput,
+) {
+  return yield* dispatch({
+    type: "thread.keep-warm.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    until: input.until,
+  });
+});
 export const setThreadAutoSettle = Effect.fn("EnvironmentCommands.setThreadAutoSettle")(function* (
   input: SetThreadAutoSettleInput,
 ) {

@@ -455,6 +455,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.snooze":
     case "thread.unsnooze":
     case "thread.auto-settle.set":
+    case "thread.keep-warm.set":
     case "thread.pin":
     case "thread.unpin":
     case "thread.pin.reorder":
@@ -2612,6 +2613,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.snooze"
           | "thread.unsnooze"
           | "thread.auto-settle.set"
+          | "thread.keep-warm.set"
           | "thread.pin"
           | "thread.unpin"
           | "thread.pin.reorder"
@@ -2773,6 +2775,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.type === "thread.snooze" ||
         command.type === "thread.unsnooze" ||
         command.type === "thread.auto-settle.set" ||
+        command.type === "thread.keep-warm.set" ||
         command.type === "thread.pin" ||
         command.type === "thread.unpin" ||
         command.type === "thread.pin.reorder" ||
@@ -3037,6 +3040,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       snoozedUntil = parsedSnoozedUntil.value;
     }
+    let keepWarmUntil: DateTime.Utc | null = null;
+    if (command.type === "thread.keep-warm.set" && command.until !== null) {
+      const parsedUntil = DateTime.make(command.until);
+      if (
+        Option.isNone(parsedUntil) ||
+        DateTime.toEpochMillis(parsedUntil.value) <= DateTime.toEpochMillis(now)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread ${command.threadId} keep-warm end time ${command.until} is not in the future.`,
+        });
+      }
+      keepWarmUntil = parsedUntil.value;
+    }
     let markUnreadVisitedAt: DateTime.Utc | null = null;
     if (command.type === "thread.mark-unread") {
       const projection = yield* loadProjectionForCommand(command, ["runs"]);
@@ -3247,6 +3265,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             autoSettleDisabledAt: command.enabled ? null : (thread.autoSettleDisabledAt ?? now),
             updatedAt: unchanged ? thread.updatedAt : now,
+          };
+        }
+        case "thread.keep-warm.set": {
+          return {
+            ...thread,
+            keepWarmUntil,
+            updatedAt: now,
           };
         }
         case "thread.pin": {
@@ -3670,6 +3695,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.unsnoozed" as const;
         case "thread.auto-settle.set":
           return "thread.auto-settle-set" as const;
+        case "thread.keep-warm.set":
+          return "thread.keep-warm-set" as const;
         case "thread.pin":
           return "thread.pinned" as const;
         case "thread.unpin":
@@ -11615,6 +11642,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.snooze":
       case "thread.unsnooze":
       case "thread.auto-settle.set":
+      case "thread.keep-warm.set":
       case "thread.pin":
       case "thread.unpin":
       case "thread.pin.reorder":
