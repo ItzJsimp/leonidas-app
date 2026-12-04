@@ -1312,6 +1312,26 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.calendarEvents,
       staleTimeMs: 60_000,
     }),
+    // Mail is private and live: keep reads short so a new message shows within a minute.
+    mailMailboxes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:mailboxes",
+      tag: WS_METHODS.mailMailboxes,
+      staleTimeMs: 30_000,
+    }),
+    mailList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:list",
+      tag: WS_METHODS.mailList,
+      staleTimeMs: 30_000,
+    }),
+    mailThread: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:thread",
+      tag: WS_METHODS.mailThread,
+      staleTimeMs: 30_000,
+    }),
+    mailGoogleConnect: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailGoogleConnect",
+      tag: WS_METHODS.mailGoogleConnect,
+    }),
     calendarTestLink: createEnvironmentRpcCommand(runtime, {
       label: "calendar:calendarTestLink",
       tag: WS_METHODS.calendarTestLink,
