@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { UsagePage } from "../components/usage/UsagePage";
+import { WorstCaseToggle } from "../dev/WorstCaseToggle";
 
 export const Route = createFileRoute("/_chat/usage")({
   beforeLoad: async ({ context }) => {
@@ -11,5 +12,10 @@ export const Route = createFileRoute("/_chat/usage")({
       throw redirect({ to: "/pair", replace: true });
     }
   },
-  component: UsagePage,
+  component: () => (
+    <>
+      <UsagePage />
+      <WorstCaseToggle />
+    </>
+  ),
 });

@@ -252,6 +252,7 @@ import {
 import { SidebarSearchResultRow } from "./sidebar/SidebarSearchResultRow";
 import { SidebarThreadRow } from "./sidebar/LeoSidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/LeoSidebarDraftBlock";
+import { WorstCaseToggle } from "../dev/WorstCaseToggle";
 
 // Settled-tail paging: recent history is the common lookup; the deep tail
 // stays behind an explicit Show more.
@@ -3336,6 +3337,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   return (
     <>
       <ThreadContextDragGhost />
+      <WorstCaseToggle />
       {embedded ? null : (
         <>
           <SidebarChromeHeader isElectron={isElectron} />
