@@ -719,6 +719,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs
         ? ["Panel animations"]
         : []),
+      ...(settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? ["Calm motion"] : []),
       ...(settings.environmentIdentificationMode !==
       DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
         ? ["Build label"]
@@ -898,6 +899,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.fontSizeTerminal,
       settings.glassOpacity,
       settings.panelAnimationDurationMs,
+      settings.calmMotion,
       settings.responseStreamingMode,
       settings.persistComposerContextStrip,
       settings.enableProviderUpdateChecks,
@@ -1022,6 +1024,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
       glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+      calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion,
       sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
@@ -1802,6 +1805,25 @@ export function AppearanceSettingsPanel() {
       <ShowTabsSection />
 
       <SettingsSection id="motion" title="Motion">
+        <SettingsRow
+          {...searchableSetting("calm-motion")}
+          description="Turn off all animation."
+          resetAction={
+            settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? (
+              <SettingResetButton
+                label="calm motion"
+                onClick={() => updateSettings({ calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion })}
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.calmMotion}
+              onCheckedChange={(checked) => updateSettings({ calmMotion: Boolean(checked) })}
+              aria-label="Calm motion"
+            />
+          }
+        />
         <SettingsRow
           {...searchableSetting("panel-animations")}
           description="Set how fast panels open and close."

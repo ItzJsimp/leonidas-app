@@ -76,7 +76,7 @@ export function SetupTour({
       {rect ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute rounded-lg ring-2 ring-primary transition-all duration-300 ease-out"
+          className="pointer-events-none absolute rounded-lg ring-2 ring-primary transition-[left,top,width,height] duration-200 ease-out motion-reduce:transition-none"
           style={{
             left: rect.left - 4,
             top: rect.top - 4,

@@ -86,7 +86,7 @@ function dispatchActionLabel(action: "queue" | "steer" | "restart"): string {
 
 /** The round send button. The Command Center Ask box uses the same class, so both stay alike. */
 export const COMPOSER_SEND_BUTTON_CLASS = cn(
-  "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+  "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-[background-color,box-shadow,scale] duration-150 ease-out enabled:cursor-pointer enabled:inset-shadow-control-highlight active:scale-[0.97] active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
   "bg-primary text-primary-foreground hover:bg-primary/90",
 );
 /** The up arrow inside the send button. */

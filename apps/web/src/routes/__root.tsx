@@ -389,6 +389,12 @@ function ContrastAppearanceSync() {
     document.documentElement.dataset.chatWidth = chatWidth;
   }, [chatWidth]);
 
+  const calmMotion = useClientSettings((settings) => settings.calmMotion);
+  useEffect(() => {
+    if (calmMotion) document.documentElement.dataset.calm = "true";
+    else delete document.documentElement.dataset.calm;
+  }, [calmMotion]);
+
   useEffect(() => {
     applyAppearanceContrast(document.documentElement, appearanceContrast);
   }, [appearanceContrast]);

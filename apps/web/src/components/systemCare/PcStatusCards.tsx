@@ -60,7 +60,7 @@ export function SpeedReachedCard(props: {
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
               <div
                 className={cn(
-                  "h-full rounded-full transition-[width] duration-700",
+                  "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
                   pctTone(row.pct),
                 )}
                 style={{ width: `${row.pct ?? 0}%` }}

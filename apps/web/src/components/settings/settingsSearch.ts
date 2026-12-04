@@ -349,6 +349,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["latex tex katex equations formulas markdown"],
   },
   {
+    id: "calm-motion",
+    title: "Calm motion",
+    to: "/settings/appearance",
+    searchTerms: ["calm reduce motion animation animations off still"],
+  },
+  {
     id: "panel-animations",
     title: "Panel animations",
     to: "/settings/appearance",

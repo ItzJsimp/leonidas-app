@@ -172,7 +172,7 @@ function AssistantForkButton({
           />
         }
       >
-        <GitForkIcon className={cn("size-3", busy && "animate-pulse")} />
+        <GitForkIcon className={cn("size-3", busy && "motion-safe:animate-status-pulse")} />
       </TooltipTrigger>
       <TooltipPopup side="top">Start a new chat from this reply</TooltipPopup>
     </Tooltip>

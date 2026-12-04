@@ -221,7 +221,7 @@ function ModelRowView({
               <div
                 className={cn(
                   "h-full rounded-full bg-info",
-                  percent === null && "w-1/4 animate-pulse",
+                  percent === null && "w-1/4 motion-safe:animate-skeleton",
                 )}
                 style={percent === null ? undefined : { width: `${percent}%` }}
               />

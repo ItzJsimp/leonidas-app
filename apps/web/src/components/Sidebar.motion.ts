@@ -18,9 +18,18 @@ function progress(animation: Animation) {
 export function createSidebarListMotion(parent: HTMLUListElement) {
   let positions: Map<HTMLElement, RowPosition> | null = null;
   let disposed = false;
-  const reducedMotion = parent.ownerDocument.defaultView?.matchMedia(
+  const reducedQuery = parent.ownerDocument.defaultView?.matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
+  // The Calm switch sets data-calm on the root element.
+  const reducedMotion = {
+    get matches() {
+      return (
+        Boolean(reducedQuery?.matches) ||
+        parent.ownerDocument.documentElement?.dataset?.calm === "true"
+      );
+    },
+  };
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
   const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
   const exiting = new Map<HTMLElement, Animation>();

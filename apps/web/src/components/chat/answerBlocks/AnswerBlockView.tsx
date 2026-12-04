@@ -29,7 +29,7 @@ export const AnswerBlockView = memo(function AnswerBlockView({
   if (result.status === "pending") {
     return (
       <div
-        className="my-2 h-16 animate-pulse rounded-lg border border-border/60 bg-muted/30"
+        className="my-2 h-16 motion-safe:animate-skeleton rounded-lg border border-border/60 bg-muted/30"
         aria-label="Loading block"
       />
     );
