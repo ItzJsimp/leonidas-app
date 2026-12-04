@@ -25,6 +25,7 @@ verified: 2026-10-11
 | What's new popup (shown when an update downloads) | `apps/web/src/components/desktop/LeonidasWhatsNewDialog.tsx`, wired in `DesktopUpdateCoordinator.tsx`; bullets via `getWhatsNewItems` in `desktopUpdate.logic.ts` | `desktopUpdate.logic.test.ts` |\
 | Release feed target | `scripts/build-desktop-artifact.ts` `resolveGitHubPublishConfig` | `scripts/build-desktop-artifact.test.ts` |\
 | Settings UI | `apps/web/src/components/settings/` | n/a |\
+| A chat that waits on you (sidebar pill, Needs you group, alerts) | Every waiting state enters `pendingSubagentRequestsAtom` in `packages/client-runtime/src/state/threadShell.ts`; spawn waits come in through `spawnWaitThreadIdsAtom` in `apps/web/src/state/threads.ts` | `threadShell.test.ts` |\
 | Local mock update server | `pnpm start:mock-update-server` (`scripts/mock-update-server.ts`) | n/a |\
 
 ## 3. Data sources: shape, cost, traps

@@ -161,6 +161,10 @@ function Invoke-Land($file) {
             $base = (git rev-parse origin/main).Trim()
             L checkout -q --detach --force $base | Out-Null
             L clean -fdq | Out-Null
+            # A branch with no commit of its own would "land" nothing and release the claim.
+            if ([int](git rev-list --count "$base..$($entry.branch)") -eq 0) {
+                return Write-Result $entryId $entry 'empty' '' @("$($entry.branch) has no commit ahead of origin/main: commit first. The claim stays.")
+            }
             git -C $LandWorktree merge -q --no-edit $entry.branch 2>&1 | Out-Null
             if ($LASTEXITCODE) {
                 $files = @(git -C $LandWorktree diff --name-only --diff-filter=U)
