@@ -234,6 +234,8 @@ import {
 import { groupSidebarThreads, sidebarStatusLane } from "./sidebar/sidebarView.logic";
 import { useSidebarViewStore } from "./sidebar/sidebarViewStore";
 import { useArchiveMerge } from "./sidebar/useArchiveMerge";
+import { SidebarSearchFilters } from "./sidebar/SidebarSearchFilters";
+import { searchRangeAfter, type SidebarSearchRange } from "./sidebar/SidebarSearchFilters.logic";
 
 import { TooltipProvider } from "./ui/tooltip";
 
@@ -1014,22 +1016,34 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     [activeThreads, pinnedThreads, settledThreads, snoozedThreads, workingThreads],
   );
   const searchEnvironmentIds = useConnectedEnvironmentIds();
+  const [searchRange, setSearchRange] = useState<SidebarSearchRange>("any");
+  const searchFilters = useMemo(() => {
+    // Filtering on the server keeps the 50 result slots for threads the sidebar shows.
+    const projectIds = scopedProjectGroups.flatMap((group) =>
+      group.memberProjectRefs.map((ref) => ref.projectId),
+    );
+    const after = searchRangeAfter(searchRange, new Date());
+    return {
+      ...(scopedProjectGroups.length === 0 ? {} : { projectIds }),
+      ...(after === undefined ? {} : { after }),
+    };
+  }, [scopedProjectGroups, searchRange]);
   // useThreadSearch owns the debounce and the two-character floor.
-  const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery);
+  const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery, searchFilters);
   const threadSearchMatchByKey = useMemo(
     () =>
       new Map(threadSearch.matches.map((match) => [threadSearchMatchKey(match), match] as const)),
     [threadSearch.matches],
   );
-  const threadSearchResults = useMemo(
-    () =>
-      searchSidebarThreads(
-        searchableThreads,
-        threadSearchQuery,
-        new Set(threadSearchMatchByKey.keys()),
-      ),
-    [searchableThreads, threadSearchQuery, threadSearchMatchByKey],
-  );
+  const threadSearchResults = useMemo(() => {
+    const after = searchFilters.after;
+    // Title matches have no message time, so the range applies to the thread's last activity.
+    const inRange =
+      after === undefined
+        ? searchableThreads
+        : searchableThreads.filter((thread) => (thread.updatedAt ?? thread.createdAt) >= after);
+    return searchSidebarThreads(inRange, threadSearchQuery, new Set(threadSearchMatchByKey.keys()));
+  }, [searchableThreads, searchFilters.after, threadSearchQuery, threadSearchMatchByKey]);
   const threadSearchResultOrderKey = threadSearchResults
     .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)))
     .join("\0");
@@ -3581,6 +3595,9 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             }
           >
             <SidebarGroup className="flex-1" role="presentation">
+              {isSearchingThreads ? (
+                <SidebarSearchFilters range={searchRange} onRangeChange={setSearchRange} />
+              ) : null}
               {isSearchingThreads ? (
                 threadSearchResults.length > 0 ? (
                   <TooltipProvider

@@ -167,22 +167,150 @@ it.layer(layerTest)("ThreadSearch", (it) => {
       yield* Effect.forEach(events, projections.apply, { discard: true });
 
       const result = yield* search.search({ query: "NEEDLE", limit: 20 });
+      const byThread = [...result.matches].toSorted((a, b) => a.threadId.localeCompare(b.threadId));
       assert.deepEqual(
-        result.matches.map((match) => [match.threadId, match.source, match.snippet]),
+        byThread.map((match) => [match.threadId, match.source, match.snippet]),
         [
-          [both, "user", "newer needle question"],
           [assistantOnly, "assistant", "needle in an answer"],
+          [both, "user", "newer needle question"],
         ],
       );
       assert.deepEqual(
-        result.matches.map((match) => [match.matchCount, match.secondMatch]),
+        byThread.map((match) => [match.matchCount, match.secondMatch]),
         [
-          [3, { source: "user", snippet: "older needle question" }],
           [1, undefined],
+          [3, { source: "user", snippet: "older needle question" }],
         ],
       );
       assert.lengthOf((yield* search.search({ query: "needle", limit: 1 })).matches, 1);
       assert.deepEqual((yield* search.search({ query: "ne%le" })).matches, []);
+    }),
+  );
+
+  it.effect("matches words in any order, quoted phrases and excluded terms", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:terms");
+      yield* createProject(project);
+      const a = ThreadId.make("thread:terms-a");
+      const b = ThreadId.make("thread:terms-b");
+      const c = ThreadId.make("thread:terms-c");
+      yield* Effect.forEach(
+        [
+          thread(a, project),
+          message(a, "terms-a", "user", "a zebra bug in the quokka login"),
+          thread(b, project),
+          message(b, "terms-b", "user", "the quokka login has no zebra problem"),
+          thread(c, project),
+          message(c, "terms-c", "user", "legacy zebra and quokka notes"),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const ids = (query: string) =>
+        search
+          .search({ query })
+          .pipe(Effect.map((r) => r.matches.map((m) => m.threadId).toSorted()));
+      assert.deepEqual(yield* ids("quokka zebra"), [a, b, c]);
+      assert.deepEqual(yield* ids("quokka zebra -legacy"), [a, b]);
+      assert.deepEqual(yield* ids('"quokka login"'), [a, b]);
+      assert.deepEqual(yield* ids('"login quokka"'), []);
+      assert.deepEqual(yield* ids("QUOK zeb"), [a, b, c]);
+      // Quotes and FTS operators in the text are plain text, never syntax.
+      assert.deepEqual(yield* ids('zebra OR "'), []);
+      assert.deepEqual(yield* ids("-legacy"), []);
+    }),
+  );
+
+  it.effect("checks terms too short for the index with a scan", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:short");
+      yield* createProject(project);
+      const hit = ThreadId.make("thread:short-hit");
+      const miss = ThreadId.make("thread:short-miss");
+      yield* Effect.forEach(
+        [
+          thread(hit, project),
+          message(hit, "short-hit", "user", "go fetch the okapi"),
+          thread(miss, project),
+          message(miss, "short-miss", "user", "fetch the okapi now"),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const ids = (query: string) =>
+        search.search({ query }).pipe(Effect.map((r) => r.matches.map((m) => m.threadId)));
+      assert.deepEqual(yield* ids("go"), [hit]);
+      assert.deepEqual(yield* ids("go okapi"), [hit]);
+      assert.deepEqual(yield* ids("okapi -go"), [miss]);
+    }),
+  );
+
+  it.effect("filters by project, date and archived threads", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const one = ProjectId.make("project:filter-one");
+      const two = ProjectId.make("project:filter-two");
+      yield* createProject(one);
+      yield* createProject(two);
+      const early = ThreadId.make("thread:filter-early");
+      const late = ThreadId.make("thread:filter-late");
+      const other = ThreadId.make("thread:filter-other");
+      const archived = ThreadId.make("thread:filter-archived");
+      yield* Effect.forEach(
+        [
+          thread(early, one),
+          message(early, "filter-early", "user", "pangolin early", { minute: 5 }),
+          thread(late, one),
+          message(late, "filter-late", "user", "pangolin late", { minute: 30 }),
+          thread(other, two),
+          message(other, "filter-other", "user", "pangolin other", { minute: 30 }),
+          thread(archived, one, { archivedAt: at(1) }),
+          message(archived, "filter-archived", "user", "pangolin archived", { minute: 30 }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const ids = (input: Omit<Parameters<typeof search.search>[0], "query">) =>
+        search
+          .search({ query: "pangolin", ...input })
+          .pipe(Effect.map((r) => r.matches.map((m) => m.threadId).toSorted()));
+      assert.deepEqual(yield* ids({}), [early, late, other]);
+      assert.deepEqual(yield* ids({ projectIds: [two] }), [other]);
+      assert.deepEqual(yield* ids({ projectIds: [] }), []);
+      assert.deepEqual(yield* ids({ after: DateTime.formatIso(at(10)) }), [late, other]);
+      assert.deepEqual(yield* ids({ before: DateTime.formatIso(at(10)) }), [early]);
+      assert.deepEqual(yield* ids({ includeArchived: true }), [archived, early, late, other]);
+    }),
+  );
+
+  it.effect("keeps the index current as messages stream, finish and are removed", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const sql = yield* SqlClient.SqlClient;
+      const project = ProjectId.make("project:sync");
+      const threadId = ThreadId.make("thread:sync");
+      yield* createProject(project);
+      yield* projections.apply(thread(threadId, project));
+      const count = () =>
+        search.search({ query: "narwhal" }).pipe(Effect.map((r) => r.matches.length));
+      yield* projections.apply(
+        message(threadId, "sync-1", "assistant", "narwhal draft", { streaming: true }),
+      );
+      assert.equal(yield* count(), 0);
+      yield* projections.apply(message(threadId, "sync-1", "assistant", "narwhal done"));
+      assert.equal(yield* count(), 1);
+      yield* projections.apply(message(threadId, "sync-1", "assistant", "unicorn done"));
+      assert.equal(yield* count(), 0);
+      yield* projections.apply(message(threadId, "sync-1", "assistant", "narwhal back"));
+      assert.equal(yield* count(), 1);
+      yield* sql`DELETE FROM orchestration_v2_projection_messages WHERE message_id = 'sync-1'`;
+      assert.equal(yield* count(), 0);
     }),
   );
 

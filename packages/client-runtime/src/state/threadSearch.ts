@@ -17,19 +17,51 @@ export interface ThreadSearchResultsState {
   readonly isLoading: boolean;
 }
 
+const ThreadSearchFilters = Schema.Struct({
+  projectIds: OrchestrationSearchThreadsInput.fields.projectIds,
+  after: OrchestrationSearchThreadsInput.fields.after,
+  before: OrchestrationSearchThreadsInput.fields.before,
+});
+export type ThreadSearchFilters = typeof ThreadSearchFilters.Type;
+
 const ThreadSearchKey = Schema.fromJsonString(
-  Schema.Tuple([Schema.Array(EnvironmentId), OrchestrationSearchThreadsInput.fields.query]),
+  Schema.Tuple([
+    Schema.Array(EnvironmentId),
+    OrchestrationSearchThreadsInput.fields.query,
+    Schema.optionalKey(ThreadSearchFilters),
+  ]),
 );
 const decodeThreadSearchKey = Schema.decodeUnknownOption(ThreadSearchKey);
 
 export function makeThreadSearchKey(
   environmentIds: ReadonlyArray<EnvironmentId>,
   query: string,
+  filters?: ThreadSearchFilters,
 ): string {
-  return JSON.stringify([
-    [...environmentIds].sort((left, right) => left.localeCompare(right)),
-    query,
-  ]);
+  const sortedEnvironmentIds = [...environmentIds].sort((left, right) => left.localeCompare(right));
+  const hasFilters =
+    filters !== undefined &&
+    (filters.projectIds !== undefined ||
+      filters.after !== undefined ||
+      filters.before !== undefined);
+  return JSON.stringify(
+    hasFilters
+      ? [
+          sortedEnvironmentIds,
+          query,
+          {
+            ...filters,
+            ...(filters.projectIds === undefined
+              ? {}
+              : {
+                  projectIds: [...filters.projectIds].sort((left, right) =>
+                    left.localeCompare(right),
+                  ),
+                }),
+          },
+        ]
+      : [sortedEnvironmentIds, query],
+  );
 }
 
 function parseThreadSearchKey(key: string) {
@@ -46,6 +78,7 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
   readonly getSearchAtom: (
     environmentId: EnvironmentId,
     query: string,
+    filters?: ThreadSearchFilters,
   ) => Atom.Atom<AsyncResult.AsyncResult<OrchestrationSearchThreadsResult, E>>;
   readonly labelPrefix: string;
 }) {
@@ -56,12 +89,12 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
         return { matches: [], isLoading: false };
       }
 
-      const [environmentIds, query] = parsedKey.value;
+      const [environmentIds, query, filters] = parsedKey.value;
       const matches: EnvironmentThreadSearchMatch[] = [];
       let isLoading = false;
 
       for (const environmentId of environmentIds) {
-        const result = get(options.getSearchAtom(environmentId, query));
+        const result = get(options.getSearchAtom(environmentId, query, filters));
         isLoading ||= result.waiting;
         const value = Option.getOrNull(AsyncResult.value(result));
         if (value !== null) {

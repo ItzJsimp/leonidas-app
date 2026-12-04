@@ -1148,6 +1148,18 @@ describe("searchSidebarThreads", () => {
     ]);
   });
 
+  it("matches every word of the search in any order and honors excluded words", () => {
+    const words = [
+      searchThread("w-1", "Auth bug in login", "Alpha"),
+      searchThread("w-2", "Login page", "Alpha"),
+      searchThread("w-3", "Legacy auth bug", "Alpha"),
+    ];
+    expect(searchSidebarThreads(words, "bug auth")).toEqual([words[0], words[2]]);
+    expect(searchSidebarThreads(words, "bug auth -legacy")).toEqual([words[0]]);
+    expect(searchSidebarThreads(words, '"auth bug"')).toEqual([words[0], words[2]]);
+    expect(searchSidebarThreads(words, '"bug auth"')).toEqual([]);
+  });
+
   it("lists a thread matching both title and content once", () => {
     expect(searchSidebarThreads(threads, "work", contentKeys("thread-1"))).toEqual([
       threads[0],
