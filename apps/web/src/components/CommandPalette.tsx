@@ -93,6 +93,7 @@ import {
   SunIcon,
   TextSearchIcon,
   Trash2Icon,
+  ActivityIcon,
 } from "lucide-react";
 import { requestThreadAction } from "./chat/threadActionBus";
 import { requestThreadFindOpen } from "./chat/threadFindActionBus";
@@ -271,6 +272,11 @@ import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import {
+  isScrollPerfRecording,
+  startScrollPerfRecording,
+  stopScrollPerfRecording,
+} from "~/lib/scrollPerfRecorder";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
@@ -2546,6 +2552,40 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:scroll-perf-recorder",
+    searchTerms: ["record", "scroll", "lag", "stutter", "performance", "frames", "slow"],
+    title: isScrollPerfRecording() ? "Stop scroll recording" : "Record scroll performance",
+    description: "Measure lag while you scroll, then copy the report",
+    icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      if (!isScrollPerfRecording()) {
+        startScrollPerfRecording();
+        toastManager.add({
+          id: "scroll-perf",
+          title: "Recording scroll performance",
+          description: "Scroll a long thread, then run this action again to stop.",
+          timeout: 4000,
+        });
+        return;
+      }
+      const report = stopScrollPerfRecording();
+      if (!report) return;
+      const text = JSON.stringify(report, null, 2);
+      const copied = await navigator.clipboard.writeText(text).then(
+        () => true,
+        () => false,
+      );
+      toastManager.add({
+        id: "scroll-perf",
+        title: `Slow frames: ${report.framesOver33Ms} of ${report.frames} (worst ${report.maxMs} ms)`,
+        description: copied ? "Report copied. Paste it in the chat." : text,
+        timeout: 15000,
+      });
+    },
+  });
 
   actionItems.push({
     kind: "action",
