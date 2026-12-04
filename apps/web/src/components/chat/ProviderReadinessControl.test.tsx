@@ -53,6 +53,16 @@ describe("picker repair", () => {
       "signIn",
     ],
     [{ ...provider, installed: true, message: "ECONNREFUSED" }, "Check connection", "check"],
+    [
+      {
+        ...provider,
+        installed: true,
+        status: "error" as const,
+        connectionIssue: "cli_broken" as const,
+      },
+      "Reinstall",
+      "update",
+    ],
   ] as const)("runs one repair against the selected instance", async (snapshot, label, command) => {
     for (const run of Object.values(commands)) run.mockClear();
     const host = document.createElement("div");
@@ -70,10 +80,13 @@ describe("picker repair", () => {
         );
       });
       expect(host.textContent).toContain(label);
-      const buttons = host.querySelectorAll("button");
-      expect(buttons).toHaveLength(1);
+      expect(host.textContent).toContain("Copy fix prompt");
+      const repairButton = [...host.querySelectorAll("button")].find(
+        (button) => button.textContent === label,
+      );
+      expect(repairButton).toBeDefined();
       await act(async () => {
-        buttons[0]!.click();
+        repairButton!.click();
       });
       expect(commands[command]).toHaveBeenCalledTimes(1);
       expect(commands[command]).toHaveBeenCalledWith(

@@ -577,6 +577,27 @@ it.layer(
       }),
     );
 
+    it.effect("marks a Codex CLI that cannot report its version as cli_broken", () =>
+      Effect.gen(function* () {
+        // A CLI that exits non-zero on --version cannot start, whatever the OS.
+        const spawner = ChildProcessSpawner.make(() =>
+          Effect.succeed(
+            ChildProcessSpawner.makeHandle({
+              ...mockHandle({ stdout: "", stderr: "Missing optional dependency", code: 1 }),
+            }),
+          ),
+        );
+        const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
+          Effect.fail(new CodexErrors.CodexAppServerProcessExitedError({ code: 1 })),
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+
+        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.installed, true);
+        assert.strictEqual(status.version, null);
+        assert.strictEqual(status.connectionIssue, "cli_broken");
+      }),
+    );
+
     it.effect("reads the version of a Codex CLI too old to run app-server (#20351)", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;

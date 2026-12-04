@@ -8,11 +8,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InlineButton } from "../ui/button";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { buildProviderRepairPrompt } from "./providerRepairPrompt";
 
 const actionLabels = {
   install: "Install",
@@ -48,6 +49,7 @@ export function ProviderReadinessControl(props: {
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const action = readiness.action;
   async function repair() {
     if (busy.current || !props.environmentId || !action) return;
@@ -63,11 +65,7 @@ export function ProviderReadinessControl(props: {
       input: { instanceId: props.provider.instanceId },
     };
     try {
-      if (
-        action === "install" &&
-        !props.provider.setup?.canInstall &&
-        !props.provider.versionAdvisory?.canUpdate
-      ) {
+      if (action === "install" && !props.provider.installed && !props.provider.setup?.canInstall) {
         setError(
           "Automatic install is unavailable for this account. Open its settings to install the CLI.",
         );
@@ -81,7 +79,7 @@ export function ProviderReadinessControl(props: {
       }
       const result =
         action === "install"
-          ? props.provider.installed && props.provider.versionAdvisory?.canUpdate
+          ? props.provider.installed
             ? await update({
                 ...target,
                 input: {
@@ -113,6 +111,19 @@ export function ProviderReadinessControl(props: {
       setPending(false);
     }
   }
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  async function copyRepairPrompt() {
+    try {
+      await navigator.clipboard.writeText(buildProviderRepairPrompt(props.provider, readiness));
+      setCopied(true);
+    } catch {
+      setError("Copy failed. Try again.");
+    }
+  }
   return (
     <div
       // A healthy account is a quiet one-line hint; only problems get the full row.
@@ -136,7 +147,16 @@ export function ProviderReadinessControl(props: {
         </span>
         {action && props.environmentId ? (
           <InlineButton onClick={() => void repair()} disabled={pending || action === "wait"}>
-            {pending ? "Checking..." : actionLabels[action]}
+            {pending
+              ? "Checking..."
+              : readiness.code === "cli_broken"
+                ? "Reinstall"
+                : actionLabels[action]}
+          </InlineButton>
+        ) : null}
+        {readiness.color !== "green" && readiness.code !== "disabled" ? (
+          <InlineButton onClick={() => void copyRepairPrompt()}>
+            {copied ? "Copied" : "Copy fix prompt"}
           </InlineButton>
         ) : null}
       </div>

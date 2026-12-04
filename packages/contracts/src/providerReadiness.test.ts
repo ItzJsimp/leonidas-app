@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import type { ServerProvider } from "./server.ts";
-import { getProviderReadiness } from "./providerReadiness.ts";
+import { classifyProviderConnectionIssue, getProviderReadiness } from "./providerReadiness.ts";
 
 const now = Date.parse("2026-10-16T12:00:00Z");
 const ready: ServerProvider = {
@@ -91,6 +91,25 @@ describe("provider readiness before send", () => {
       code,
       reason,
       action,
+    });
+  });
+
+  it("reads a CLI that cannot start as cli_broken, repaired by reinstall", () => {
+    expect(
+      classifyProviderConnectionIssue(
+        "Codex app-server provider probe failed: Missing optional dependency @openai/codex-win32-x64.",
+      ),
+    ).toBe("cli_broken");
+    expect(
+      getProviderReadiness(
+        { ...ready, status: "error", connectionIssue: "cli_broken" },
+        { nowMs: now },
+      ),
+    ).toMatchObject({
+      color: "red",
+      code: "cli_broken",
+      reason: "CLI cannot start",
+      action: "install",
     });
   });
 

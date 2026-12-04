@@ -288,6 +288,7 @@ export const ServerProvider = Schema.Struct({
     Schema.Literals([
       "cli_missing",
       "cli_too_old",
+      "cli_broken",
       "signed_out",
       "token_expired",
       "quota_reached",

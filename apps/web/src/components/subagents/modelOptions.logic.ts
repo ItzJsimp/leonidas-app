@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind, ServerProvider } from "@t3tools/contracts";
 
 import { formatProviderDriverKindLabel } from "~/providerModels";
 
@@ -9,14 +9,7 @@ export interface ModelListProvider {
   readonly enabled: boolean;
   readonly installed: boolean;
   readonly availability?: "available" | "unavailable" | undefined;
-  readonly connectionIssue?:
-    | "cli_missing"
-    | "cli_too_old"
-    | "signed_out"
-    | "token_expired"
-    | "quota_reached"
-    | "network_blocked"
-    | undefined;
+  readonly connectionIssue?: ServerProvider["connectionIssue"];
   readonly models: ReadonlyArray<{
     readonly slug: string;
     readonly name: string;
