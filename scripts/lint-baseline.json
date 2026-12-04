@@ -411,7 +411,6 @@
   "apps/web/src/components/sidebar/LeoSidebarThreadRow.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/sidebar/mainAppLocation.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/sidebar/SidebarChrome.tsx\tt3code(no-native-title-tooltip)": 1,
-  "apps/web/src/components/sidebar/SidebarProjectIconEditor.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/sidebar/SidebarSearchResultRow.tsx\treact(memo-dependencies)": 1,
   "apps/web/src/components/sidebar/useArchiveMerge.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/split/LayoutGlyph.tsx\tt3code(no-manual-memo)": 1,
