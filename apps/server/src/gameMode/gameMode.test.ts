@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - the test writes the shipped scripts to a temp folder.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -91,7 +92,38 @@ describe("Game Mode runner", () => {
     });
     await off.status();
     expect(seen).toEqual(["Status", "Start", "Status"]);
+    // A start that leaves no watcher is not retried on the next read.
+    const stuck = makeGameModeRunner(async (action) => {
+      seen.push(action);
+      return LINE.replace('"watcher":true', '"watcher":false');
+    }, 0);
+    await stuck.status();
+    await stuck.status();
+    expect(seen.slice(3)).toEqual(["Status", "Start", "Status"]);
   });
+
+  it.skipIf(!WINDOWS)(
+    "passes the watcher self-test: core split on fixed layouts, throttle and restore",
+    async () => {
+      const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "game-mode-"));
+      try {
+        await installGameModeScripts(dir);
+        const watcher = NodePath.join(dir, "Invoke-GameMode.ps1");
+        const out = await new Promise<string>((resolve) =>
+          NodeChildProcess.execFile(
+            "pwsh",
+            ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", watcher, "-SelfTest"],
+            { timeout: 60_000, windowsHide: true },
+            (_error, stdout) => resolve(stdout),
+          ),
+        );
+        expect(out).toContain("SELFTEST PASS");
+      } finally {
+        await NodeFSP.rm(dir, { recursive: true, force: true });
+      }
+    },
+    90_000,
+  );
 
   it("reads the detected game and the end of a forced on", () => {
     const auto =

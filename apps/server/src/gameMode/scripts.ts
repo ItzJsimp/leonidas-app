@@ -128,7 +128,8 @@ function Get-Gpu {
     if (-not $v.DriverDesc -or $v.DriverDesc -match 'Virtual|Basic|Remote|Parsec|Mirror|Indirect|IddCx|Meta') { continue }
     $mem = [int64]0
     if ($v.'HardwareInformation.qwMemorySize') { $mem = [int64]$v.'HardwareInformation.qwMemorySize' }
-    elseif ($v.'HardwareInformation.MemorySize' -is [int] -or $v.'HardwareInformation.MemorySize' -is [long]) { $mem = [int64]$v.'HardwareInformation.MemorySize' }
+    elseif ($v.'HardwareInformation.MemorySize' -is [byte[]]) { $mem = [int64][BitConverter]::ToUInt32($v.'HardwareInformation.MemorySize', 0) }
+    elseif ($v.'HardwareInformation.MemorySize') { $mem = [int64]$v.'HardwareInformation.MemorySize' }
     if ($mem -gt $bestMem) { $best = $v.DriverDesc; $bestMem = $mem }
   }
   $best
@@ -157,7 +158,7 @@ function Get-DetectedGame {
   if ($script:GamePids.Count -gt 0) { return [pscustomobject]($script:GamePids.Values | Sort-Object { $_.Why -ne 'name' } | Select-Object -First 1) }
   $s = 0
   if ([LGM.Native]::SHQueryUserNotificationState([ref]$s) -eq 0 -and $s -eq 3) {
-    $fg = 0; [void][LGM.Native]::GetWindowThreadProcessId([LGM.Native]::GetForegroundWindow(), [ref]$fg)
+    $fg = [uint32]0; [void][LGM.Native]::GetWindowThreadProcessId([LGM.Native]::GetForegroundWindow(), [ref]$fg)
     $n = if ($fg -and $live.ContainsKey([int]$fg)) { $live[[int]$fg].ProcessName } else { 'full screen app' }
     return [pscustomobject]@{ Id = [int]$fg; Name = $n; Why = 'fullscreen' }
   }
@@ -351,17 +352,20 @@ $applied = Get-Applied
 # Leftover state from a crash may be at the wrong level: restore it all, then the loop applies again.
 if ($applied.Count -gt 0 -or (Test-Path -LiteralPath $TasksFile) -or (Test-Path -LiteralPath $GameFile) -or (Test-Path -LiteralPath $PowerFile)) { Invoke-Restore $applied; $applied = @{} }
 $active = $null; $split = $null; $gameId = $null; $nextMeasure = [datetime]::MinValue
-$lastStatus = ''; $lastWrite = [datetime]::MinValue
+$lastStatus = ''; $lastWrite = [datetime]::MinValue; $lastMode = 'auto'; $lastLevel = 'soft'
 while ($true) {
   # The server wrote a new script: restore everything and exit. Set-GameMode starts the new one.
   if ((Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $stamp) { Invoke-Restore $applied; Remove-Item -LiteralPath $StatusFile -Force; exit 0 }
-  $mode = if (Test-Path -LiteralPath $ModeFile) { (Get-Content -LiteralPath $ModeFile -Raw).Trim() } else { 'auto' }
+  # A read during a control write is empty: keep the last value for one poll.
+  $mode = if (Test-Path -LiteralPath $ModeFile) { "$(Get-Content -LiteralPath $ModeFile -Raw)".Trim() } else { 'auto' }
+  if (-not $mode) { $mode = $lastMode }; $lastMode = $mode
   if ($mode -eq 'on' -and ((Get-Date) - (Get-Item -LiteralPath $ModeFile).LastWriteTime).TotalHours -ge $ForceOnHours) {
     Remove-Item -LiteralPath $ModeFile -Force; $mode = 'auto'
   }
   $game = Get-DetectedGame
   $inGame = switch ($mode) { 'on' { $true } 'off' { $false } default { [bool]$game } }
-  $level = if ((Test-Path -LiteralPath $LevelFile) -and (Get-Content -LiteralPath $LevelFile -Raw).Trim() -eq 'strict') { 'strict' } else { 'soft' }
+  $lv = if (Test-Path -LiteralPath $LevelFile) { "$(Get-Content -LiteralPath $LevelFile -Raw)".Trim() } else { 'soft' }
+  $level = if ($lv -eq 'strict') { 'strict' } elseif ($lv) { 'soft' } else { $lastLevel }; $lastLevel = $level
   if ($inGame) {
     if ($active -and $active -ne $level) { Invoke-Restore $applied; $applied = @{}; $active = $null; $gameId = $null }
     if ((Get-Date) -ge $nextMeasure -or -not $split) {

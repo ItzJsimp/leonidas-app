@@ -135,6 +135,7 @@ export function parseStatus(stdout: string): GameModeStatus {
  */
 export function makeGameModeRunner(run: Run = makeScriptRun(defaultGameModeDir()), ttlMs = 5_000) {
   let held: { at: number; value: GameModeStatus } | undefined;
+  let lastStart = 0;
 
   const call = async (action: GameModeAction | "status" | "start"): Promise<GameModeStatus> => {
     // oxlint-disable-next-line t3code/no-global-process-runtime -- a plain async runner outside any Effect runtime.
@@ -143,7 +144,14 @@ export function makeGameModeRunner(run: Run = makeScriptRun(defaultGameModeDir()
     }
     try {
       let value = parseStatus(await run(ACTION_ARG[action]));
-      if (action === "status" && !value.watcher && value.mode !== "off") {
+      // A failed start waits 60 s before the next try, so polls do not spawn a start each time.
+      if (
+        action === "status" &&
+        !value.watcher &&
+        value.mode !== "off" &&
+        Date.now() - lastStart > 60_000
+      ) {
+        lastStart = Date.now();
         value = parseStatus(await run(ACTION_ARG.start));
       }
       held = { at: Date.now(), value };
