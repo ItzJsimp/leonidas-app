@@ -55,7 +55,6 @@ impl Meetings {
                 Some(left_s) => PillMode::CallEnded { left_s },
                 None => PillMode::Armed {
                     window_min: window_min(&live),
-                    fill_pct: (live.fill * 100.0).round() as u8,
                     mic_only: live.mic_only,
                 },
             },

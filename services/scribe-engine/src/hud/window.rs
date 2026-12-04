@@ -803,7 +803,6 @@ mod tests {
                     "8-buffer-armed",
                     pill::PillMode::Armed {
                         window_min: 30,
-                        fill_pct: 62,
                         mic_only: false,
                     },
                 ),
@@ -812,7 +811,6 @@ mod tests {
                     "9-buffer-hover",
                     pill::PillMode::Armed {
                         window_min: 30,
-                        fill_pct: 62,
                         mic_only: false,
                     },
                 ),
@@ -820,7 +818,6 @@ mod tests {
                     "11-buffer-mic-only",
                     pill::PillMode::Armed {
                         window_min: 30,
-                        fill_pct: 62,
                         mic_only: true,
                     },
                 ),

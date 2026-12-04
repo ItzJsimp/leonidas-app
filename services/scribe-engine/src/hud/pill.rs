@@ -63,10 +63,9 @@ pub enum PillMode {
     Finishing {
         left: usize,
     },
-    /// The replay buffer records and nothing else. `fill_pct` is how full the window is.
+    /// The replay buffer records and nothing else. Once the window is full it keeps rolling.
     Armed {
         window_min: u32,
-        fill_pct: u8,
         /// Call audio is not recorded.
         mic_only: bool,
     },
@@ -226,15 +225,14 @@ fn render_body(
         ),
         PillMode::Armed {
             window_min,
-            fill_pct,
             mic_only,
         } => (
-            word(&format!("Buffer {window_min} min"), px),
+            word("Buffer live", px),
             word(
                 &if mic_only {
                     "Mic only".to_owned()
                 } else {
-                    format!("{fill_pct}% full")
+                    format!("Last {window_min} min")
                 },
                 small_px,
             ),
@@ -366,9 +364,7 @@ fn render_body(
                 PillAction::Stop,
             );
         }
-        PillMode::Armed {
-            fill_pct, mic_only, ..
-        } => {
+        PillMode::Armed { mic_only, .. } => {
             fill_circle(
                 &mut pixmap,
                 x + dot / 2.0,
@@ -389,24 +385,6 @@ fn render_body(
                 );
                 x += a.width.max(b.width) as f32;
             }
-            // The hairline: a dim track with the full part in blue.
-            let (lx, lw) = (pad, width - 2.0 * pad);
-            rect(
-                &mut pixmap,
-                lx,
-                h - 2.0 * s,
-                lw,
-                2.0 * s,
-                (255, 255, 255, 40),
-            );
-            rect(
-                &mut pixmap,
-                lx,
-                h - 2.0 * s,
-                lw * f32::from(fill_pct) / 100.0,
-                2.0 * s,
-                BLUE,
-            );
             if let Some(m) = &start_label {
                 x += gap;
                 let mut pb = PathBuilder::new();
@@ -723,7 +701,6 @@ mod tests {
     fn the_armed_pill_shows_its_buttons_only_on_hover() {
         let armed = PillMode::Armed {
             window_min: 30,
-            fill_pct: 62,
             mic_only: false,
         };
         let (plain, _) =
@@ -755,7 +732,6 @@ mod tests {
             (
                 PillMode::Armed {
                     window_min: 30,
-                    fill_pct: 62,
                     mic_only: false,
                 },
                 vec![],

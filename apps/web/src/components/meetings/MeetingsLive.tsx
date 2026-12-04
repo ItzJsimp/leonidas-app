@@ -197,9 +197,7 @@ export function MeetingsLive(props: {
         {live.phase === "armed" ? (
           <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
             <span aria-hidden className="size-2.5 rounded-full bg-state" />
-            <span className="font-medium">
-              Replay buffer {live.windowMin} min, {live.fillPct}% full
-            </span>
+            <span className="font-medium">Replay buffer live, last {live.windowMin} min</span>
             <Button
               size="sm"
               disabled={busy}
