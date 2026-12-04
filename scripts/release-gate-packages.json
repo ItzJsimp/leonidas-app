@@ -1,3 +1,9 @@
 {
-  "typecheck": ["packages/shared", "packages/client-runtime", "packages/provider-core", "apps/server", "apps/web"]
+  "typecheck": [
+    "packages/shared",
+    "packages/client-runtime",
+    "packages/provider-core",
+    "apps/server",
+    "apps/web"
+  ]
 }
