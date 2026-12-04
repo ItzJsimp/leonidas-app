@@ -7,7 +7,7 @@ const PHONE_SHEET_POSITIONER_CLASS =
 
 /** Slides up from the bottom edge. Reduced motion shows it with no slide. */
 const PHONE_SHEET_MOTION_CLASS =
-  "max-sm:h-auto max-sm:w-full max-sm:max-w-none max-sm:transition-[translate] max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-starting-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:opacity-100 max-sm:motion-reduce:transition-none";
+  "max-sm:h-auto max-sm:w-full max-sm:max-w-none max-sm:transition-[translate] max-sm:duration-300 max-sm:ease-drawer max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-starting-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:opacity-100 max-sm:motion-reduce:transition-none";
 
 /** Rounded top, flat bottom, clear of the home bar. */
 const PHONE_SHEET_SHAPE_CLASS =

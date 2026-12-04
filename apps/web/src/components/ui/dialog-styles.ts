@@ -13,7 +13,7 @@ const DIALOG_MEDIA_POPUP_CLASS = `${DIALOG_POPUP_BASE_CLASS} max-h-[92vh] w-auto
 // On a phone the dialog is a bottom sheet: rounded top, slides up from the edge, clears the home bar.
 // Reduced motion swaps the slide for a fade.
 const DIALOG_MOBILE_SHEET_CLASS =
-  "max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-t max-sm:border-b-0 max-sm:pb-safe max-sm:opacity-[calc(1-min(var(--nested-dialogs),1))] max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)] max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-starting-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:opacity-100 max-sm:motion-reduce:data-ending-style:translate-y-0 max-sm:motion-reduce:data-starting-style:translate-y-0 max-sm:motion-reduce:data-ending-style:opacity-0 max-sm:motion-reduce:data-starting-style:opacity-0";
+  "max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-t max-sm:border-b-0 max-sm:pb-safe max-sm:opacity-[calc(1-min(var(--nested-dialogs),1))] max-sm:duration-300 max-sm:ease-drawer max-sm:data-ending-style:translate-y-full max-sm:data-starting-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-starting-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:opacity-100 max-sm:motion-reduce:data-ending-style:translate-y-0 max-sm:motion-reduce:data-starting-style:translate-y-0 max-sm:motion-reduce:data-ending-style:opacity-0 max-sm:motion-reduce:data-starting-style:opacity-0";
 
 export {
   DIALOG_BACKDROP_CLASS,

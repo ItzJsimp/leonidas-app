@@ -112,7 +112,7 @@ export function Gauge(props: { value: number | null; level: Level; children: Rea
           strokeLinecap="round"
           strokeDasharray={`${fill * circumference} ${circumference}`}
           className={cn(
-            "transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none",
+            "transition-[stroke-dasharray] duration-300 ease-out motion-reduce:transition-none",
             props.level === "ok"
               ? "stroke-state"
               : props.level === "warning"

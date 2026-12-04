@@ -471,7 +471,7 @@ export function BrainVisualizer({
               key={v}
               type="button"
               onClick={() => setCurrentView(v)}
-              className={`rounded px-2.5 py-1 text-xs font-semibold transition-all ${
+              className={`rounded px-2.5 py-1 text-xs font-semibold transition-[color,background-color,box-shadow] ${
                 currentView === v
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -489,7 +489,7 @@ export function BrainVisualizer({
                 key={area}
                 type="button"
                 onClick={() => setSelectedArea(area)}
-                className={`rounded-full border px-2 py-0.5 text-2xs capitalize transition-all ${
+                className={`rounded-full border px-2 py-0.5 text-2xs capitalize transition-colors ${
                   selectedArea === area
                     ? "border-primary bg-primary/15 font-semibold text-primary"
                     : "border-border/60 text-muted-foreground hover:text-foreground"
@@ -508,7 +508,7 @@ export function BrainVisualizer({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Find a file"
               aria-label="Find a file"
-              className="w-28 rounded border border-border/60 bg-muted/60 py-1 pr-2 pl-7 text-xs text-foreground transition-all focus:border-primary focus:outline-none sm:w-36"
+              className="w-28 rounded border border-border/60 bg-muted/60 py-1 pr-2 pl-7 text-xs text-foreground transition-colors focus:border-primary focus:outline-none sm:w-36"
             />
           </div>
         </div>
@@ -567,7 +567,7 @@ export function BrainVisualizer({
               <button
                 type="button"
                 onClick={() => onOpenFile?.(selectedNode.path)}
-                className="flex flex-1 items-center justify-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs font-semibold transition-all hover:bg-primary hover:text-primary-foreground"
+                className="flex flex-1 items-center justify-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs font-semibold transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <ExternalLinkIcon className="h-3 w-3" />
                 <span>Open</span>
@@ -575,7 +575,7 @@ export function BrainVisualizer({
               <button
                 type="button"
                 onClick={handleCopyPath}
-                className="flex flex-1 items-center justify-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs font-semibold text-foreground transition-all hover:bg-muted/80"
+                className="flex flex-1 items-center justify-center gap-1 rounded border border-border bg-muted px-2 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted/80"
               >
                 <CopyIcon className="h-3 w-3" />
                 <span>{copyFeedback ? "Copied!" : "Copy"}</span>

@@ -44,7 +44,7 @@ export function ScoreRing(props: { health: HealthScore }) {
           strokeWidth="9"
           strokeLinecap="round"
           strokeDasharray={`${fill * circumference} ${circumference}`}
-          className="transition-[stroke-dasharray] duration-700 ease-out motion-reduce:transition-none"
+          className="transition-[stroke-dasharray] duration-300 ease-out motion-reduce:transition-none"
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">

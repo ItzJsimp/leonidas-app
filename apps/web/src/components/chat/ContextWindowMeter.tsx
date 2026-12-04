@@ -71,7 +71,7 @@ export function ContextRing({
           strokeLinecap="round"
           strokeDasharray={RING_CIRCUMFERENCE}
           strokeDashoffset={RING_CIRCUMFERENCE * (1 - percent / 100)}
-          className="transition-[stroke-dashoffset,stroke] duration-500 ease-out motion-reduce:transition-none"
+          className="transition-[stroke-dashoffset,stroke] duration-300 ease-out motion-reduce:transition-none"
         />
       </svg>
       {label === undefined ? null : (
@@ -196,7 +196,7 @@ export function ContextWindowMeter(props: {
                 aria-label="Chat memory use"
               >
                 <div
-                  className="h-full rounded-full transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none"
+                  className="h-full rounded-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none"
                   style={{ width: `${normalizedPercentage}%`, backgroundColor: usageColor }}
                 />
               </div>
