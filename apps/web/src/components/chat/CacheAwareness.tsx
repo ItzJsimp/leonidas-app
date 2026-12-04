@@ -211,7 +211,7 @@ export function useCacheActionWarning() {
         if (!open) setPending(null);
       }}
     >
-      <AlertDialogPopup>
+      <AlertDialogPopup elevated bottomStickOnMobile={false}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {pending?.impact.category === "model"

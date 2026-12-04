@@ -40,17 +40,23 @@ function AlertDialogViewport({ className, ...props }: AlertDialogPrimitive.Viewp
 function AlertDialogPopup({
   className,
   bottomStickOnMobile = true,
+  elevated = false,
   portalContainer,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   bottomStickOnMobile?: boolean;
+  /** Draw above popovers and the phone sheets (z 130), such as the model picker. */
+  elevated?: boolean;
   portalContainer?: AlertDialogPrimitive.Portal.Props["container"];
 }) {
   return (
     <AlertDialogPortal container={portalContainer}>
-      <AlertDialogBackdrop />
+      <AlertDialogBackdrop className={elevated ? "z-[140]" : undefined} />
       <AlertDialogViewport
-        className={cn(bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12")}
+        className={cn(
+          bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12",
+          elevated && "z-[140]",
+        )}
       >
         <AlertDialogPrimitive.Popup
           className={cn(

@@ -25,7 +25,7 @@ export const AccountLoadBadge = memo(function AccountLoadBadge(props: AccountLoa
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute -top-1 -right-1 z-40 inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-background px-1 text-3xs font-bold tabular-nums shadow-sm",
+        "pointer-events-none absolute -top-1 -right-1 max-sm:top-1.5 max-sm:right-1.5 z-40 inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-background px-1 text-3xs font-bold tabular-nums shadow-sm",
         props.running > 0
           ? "bg-success text-white"
           : "bg-muted text-muted-foreground ring-1 ring-inset ring-border",
