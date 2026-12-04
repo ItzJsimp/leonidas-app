@@ -2,6 +2,7 @@
 import { act, useRef, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
+import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useComposerOutputActions } from "./useComposerOutputActions";
 
@@ -13,22 +14,23 @@ function fakeComposer(value: string, expandedCursor: number) {
   };
 }
 
-async function fill(composer: ReturnType<typeof fakeComposer>, text: string) {
+async function runOutputAction(
+  composer: ReturnType<typeof fakeComposer>,
+  invoke: (actions: ReturnType<typeof useComposerOutputActions>) => void,
+  scheduleFocus: () => void = () => {},
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   const root = createRoot(container);
-  let fillDockReply: ((text: string) => void) | undefined;
+  let actions: ReturnType<typeof useComposerOutputActions> | undefined;
   function Probe() {
     const ref = useRef(composer as unknown as ChatComposerHandle);
-    fillDockReply = useComposerOutputActions(
-      ref as RefObject<ChatComposerHandle | null>,
-      () => {},
-    ).fillDockReply;
+    actions = useComposerOutputActions(ref as RefObject<ChatComposerHandle | null>, scheduleFocus);
     return null;
   }
   try {
     await act(() => root.render(<Probe />));
-    fillDockReply!(text);
+    invoke(actions!);
   } finally {
     await act(() => root.unmount());
     vi.unstubAllGlobals();
@@ -37,7 +39,7 @@ async function fill(composer: ReturnType<typeof fakeComposer>, text: string) {
 
 it("fills a Dock reply at the caret when the draft has one", async () => {
   const composer = fakeComposer("Ship it after the tests", 8);
-  await fill(composer, "Option A: Keep it");
+  await runOutputAction(composer, (actions) => actions.fillDockReply("Option A: Keep it"));
   expect(composer.insertTextAtCursor).toHaveBeenCalledWith("Option A: Keep it", {
     ensureLeadingBoundary: true,
   });
@@ -46,9 +48,25 @@ it("fills a Dock reply at the caret when the draft has one", async () => {
 
 it("fills at the end when a draft has no caret yet", async () => {
   const composer = fakeComposer("Ship it", 0);
-  await fill(composer, "Option B: Stop");
+  await runOutputAction(composer, (actions) => actions.fillDockReply("Option B: Stop"));
   expect(composer.insertTextAtEnd).toHaveBeenCalledWith("Option B: Stop", {
     ensureLeadingBoundary: true,
   });
   expect(composer.insertTextAtCursor).not.toHaveBeenCalled();
+});
+
+it("appends an artifact template using readSnapshot without getSendContext", async () => {
+  const composer = fakeComposer("Existing draft", 14);
+  const onFocus = vi.fn();
+  const template: CodexArtifactTemplate = {
+    artifactKind: "document",
+    displayName: "Spec",
+    skillDirectory: "/skills/doc",
+    skillName: "doc",
+  };
+  await runOutputAction(composer, (actions) => actions.useArtifactTemplate(template), onFocus);
+  expect(composer.insertTextAtEnd).toHaveBeenCalledWith(expect.stringContaining("$doc"), {
+    ensureLeadingBoundary: true,
+  });
+  expect(onFocus).toHaveBeenCalledTimes(1);
 });

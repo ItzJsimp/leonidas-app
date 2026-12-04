@@ -354,13 +354,7 @@ import {
 import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
 import { registerFaviconProjectForThread } from "~/browserFaviconStore";
 import { getProviderModelCapabilities } from "../providerModels";
-import {
-  applyProviderInstanceSettings,
-  deriveProviderInstanceEntries,
-  NO_PROVIDER_MODEL_SELECTION,
-  shouldShowInstanceBadge,
-  sortProviderInstanceEntries,
-} from "../providerInstances";
+import { NO_PROVIDER_MODEL_SELECTION, shouldShowInstanceBadge } from "../providerInstances";
 import {
   useClientSettings,
   useClientSettingsHydrated,
@@ -401,14 +395,9 @@ import {
   type ComposerImageAttachment,
   type DraftThreadEnvMode,
   useComposerDraftStore,
-  useEffectiveComposerModelState,
   DraftId,
 } from "../composerDraftStore";
-import {
-  formatTerminalContextLabel,
-  type TerminalContextDraft,
-  type TerminalContextSelection,
-} from "../lib/terminalContext";
+import { formatTerminalContextLabel, type TerminalContextSelection } from "../lib/terminalContext";
 import {
   ensureInlineContextReferences,
   removeInlineContextReference,
@@ -472,6 +461,7 @@ import { environmentShell } from "../state/shell";
 import { draftReplyStyleField } from "./chat/useThreadReplyStyle";
 import { BenchmarkHost } from "./chat/BenchmarkHost";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { useComposerSession } from "./chat/composerSession";
 import { connectedBenchmarkCandidates } from "../lib/modelBenchmarks";
 import { FocusWidgetHost } from "./focus/FocusWidgetHost";
 import { useComposerContextSlice } from "./chat/composerContextSlice";
@@ -589,7 +579,6 @@ import {
   waitForRevertedMessage,
   reconcileMountedTerminalThreadIds,
   resolveComposerInteractionMode,
-  resolveComposerProviderSelection,
   getAntigravitySendBlockReason,
   observeProactivePanelUserChoice,
   resolveProactiveTurnDiffAction,
@@ -754,9 +743,12 @@ type EnvironmentUnavailableState = {
   readonly connection: EnvironmentConnectionPresentation;
 };
 
+const draftFanoutSelectionsAtom = Atom.family((_routeKey: string) =>
+  Atom.make<ReadonlyArray<ModelSelection> | null>(null).pipe(Atom.keepAlive),
+);
+
 const draftFanoutStateAtom = Atom.family((_routeKey: string) =>
   Atom.make({
-    selections: null as ReadonlyArray<ModelSelection> | null,
     sendInFlight: { current: false },
     uncertainSubmissions: { current: new Map<string, ThreadId>() },
   }).pipe(Atom.keepAlive),
@@ -1094,10 +1086,6 @@ export default function ChatView(props: ChatViewProps) {
   const setLogicalProjectDraftThreadId = useComposerDraftStore(
     (store) => store.setLogicalProjectDraftThreadId,
   );
-  const promptRef = useRef("");
-  const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
-  const composerFilesRef = useRef<ComposerFileAttachment[]>([]);
-  const composerTerminalContextsRef = useRef<TerminalContextDraft[]>([]);
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
   const branchToolbarRef = useRef<BranchToolbarHandle>(null);
@@ -1254,6 +1242,8 @@ export default function ChatView(props: ChatViewProps) {
   const [timelineOverflows, setTimelineOverflows] = useState(false);
   const attachmentPreviewHandoffByMessageIdRef = useRef<Record<string, string[]>>({});
   const attachmentPreviewPromotionInFlightByMessageIdRef = useRef<Record<string, true>>({});
+  const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
+  const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
   const fanoutStateAtom = draftFanoutStateAtom(routeThreadKey);
   const fanoutState = useAtomValue(fanoutStateAtom);
   const sendInFlightRef = fanoutState.sendInFlight;
@@ -1262,18 +1252,18 @@ export default function ChatView(props: ChatViewProps) {
   );
   const isResuming = resumingThreadKeys.has(routeThreadKey);
   const composerSendGenerationRef = useRef(0);
-  const multipleModelSelections = fanoutState.selections;
   const setMultipleModelSelections = useCallback(
     (selections: SetStateAction<ReadonlyArray<ModelSelection> | null>) => {
-      appAtomRegistry.update(fanoutStateAtom, (current) => ({
-        ...current,
-        selections: typeof selections === "function" ? selections(current.selections) : selections,
-      }));
+      appAtomRegistry.update(fanoutSelectionsAtom, (current) =>
+        typeof selections === "function" ? selections(current) : selections,
+      );
     },
-    [fanoutStateAtom],
+    [fanoutSelectionsAtom],
   );
   const multipleModelSelectionsRef = useRef(multipleModelSelections);
-  multipleModelSelectionsRef.current = multipleModelSelections;
+  useLayoutEffect(() => {
+    multipleModelSelectionsRef.current = multipleModelSelections;
+  }, [multipleModelSelections]);
   const uncertainMultipleSubmissionsRef = fanoutState.uncertainSubmissions;
   const environmentUnavailableSendToastSlotRef = useRef(0);
   const feedbackUploadsInFlightRef = useRef(new Set<string>());
@@ -2308,21 +2298,27 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
-  const providerStatuses =
-    providersByEnvironment.get(
-      (activeThread ? activeEnvironment : primaryEnvironment)?.environmentId as EnvironmentId,
-    ) ?? EMPTY_PROVIDERS;
+  const activeProviderEnvironmentId = (activeThread ? activeEnvironment : primaryEnvironment)
+    ?.environmentId as EnvironmentId;
+  const providerStatuses = useMemo(
+    () => providersByEnvironment.get(activeProviderEnvironmentId) ?? EMPTY_PROVIDERS,
+    [activeProviderEnvironmentId, providersByEnvironment],
+  );
   const selectedProviderByThreadId = composerActiveProvider ?? null;
   const threadProvider =
     activeThread?.modelSelection.instanceId ??
     activeProjectDefaultModelSelection?.instanceId ??
     null;
-  const lockedProvider = deriveLockedProvider({
-    thread: activeThread,
-    selectedProvider: selectedProviderByThreadId,
-    threadProvider,
-    providers: providerStatuses,
-  });
+  const lockedProvider = useMemo(
+    () =>
+      deriveLockedProvider({
+        thread: activeThread,
+        selectedProvider: selectedProviderByThreadId,
+        threadProvider,
+        providers: providerStatuses,
+      }),
+    [activeThread, providerStatuses, selectedProviderByThreadId, threadProvider],
+  );
   const modelPickerLockedProvider = supportsProviderSwitchingViaHandoff ? null : lockedProvider;
   const pullRequestsCapabilityKnown = serverConfig !== null;
   const supportsPullRequests = serverConfig?.environment.capabilities.pullRequests === true;
@@ -2581,61 +2577,7 @@ export default function ChatView(props: ChatViewProps) {
     versionMismatchThreadContinuation,
     versionMismatchServerLabel,
   ]);
-  const providerInstanceEntries = useMemo(
-    () =>
-      sortProviderInstanceEntries(
-        applyProviderInstanceSettings(
-          deriveProviderInstanceEntries(providerStatuses),
-          settings,
-          null,
-        ),
-      ),
-    [providerStatuses, settings],
-  );
-  const { selectedProviderEntry, requestedDriverKind } = useMemo(
-    () =>
-      resolveComposerProviderSelection({
-        entries: providerInstanceEntries,
-        candidateInstanceIds: [
-          selectedProviderByThreadId,
-          activeRuntime?.providerInstanceId,
-          activeThread?.modelSelection.instanceId,
-          activeProjectDefaultModelSelection?.instanceId,
-        ],
-        lockedProvider,
-        lockedInstanceId:
-          activeRuntime?.providerInstanceId ?? activeThread?.modelSelection.instanceId,
-      }),
-    [
-      activeProjectDefaultModelSelection?.instanceId,
-      activeThread?.modelSelection.instanceId,
-      activeRuntime?.providerInstanceId,
-      lockedProvider,
-      providerInstanceEntries,
-      selectedProviderByThreadId,
-    ],
-  );
-  const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
-  const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
-  const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
-  const activeModelId = activeThread?.modelSelection.model ?? null;
-  useEffect(() => {
-    setFeedbackActiveModel({ provider: selectedProvider, model: activeModelId });
-  }, [selectedProvider, activeModelId]);
-  const { enabled: interactionModeEnabled, interactionMode } = resolveComposerInteractionMode({
-    planModeEnabled: settings.planModeEnabled,
-    provider: activeProviderStatus,
-    interactionMode:
-      composerInteractionMode ?? activeThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
-  });
-  const conversationProviderStatus =
-    providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
-    activeProviderStatus;
-  const supportsConversationRollback =
-    canOperateThread &&
-    conversationProviderStatus !== null &&
-    conversationProviderStatus.supportsConversationRollback !== false;
-  const phase = derivePhase(activeRuntime);
+
   const pendingRequests = useMemo(
     () =>
       serverProjection === null
@@ -2815,6 +2757,50 @@ export default function ChatView(props: ChatViewProps) {
     ? activePendingUserInput.responseCapability === "not_resumable" ||
       respondingUserInputRequestIds.includes(activePendingUserInput.requestId)
     : false;
+  const composerSession = useComposerSession({
+    composerDraftTarget,
+    environmentId,
+    routeKind,
+    activeThreadId,
+    activeRuntimeProviderInstanceId: activeRuntime?.providerInstanceId,
+    providerStatuses,
+    providerCatalogKnown: serverConfig !== null,
+    settings,
+    lockedProvider: modelPickerLockedProvider,
+    activeThreadModelSelection: activeThread?.modelSelection,
+    activeProjectDefaultModelSelection,
+    reportedModelSelection,
+    requestedInteractionMode:
+      composerInteractionMode ?? activeThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
+    runtimeMode,
+    multipleModelSelections,
+    onMultipleModelSelectionsChange: setMultipleModelSelections,
+    pendingApprovals,
+    pendingUserInputs,
+    activePendingProgress,
+  });
+  const {
+    providerInstanceEntries,
+    selectedProviderEntry,
+    selectedProvider,
+    interactionMode,
+    interactionModeEnabled,
+    readSendSnapshot: readComposerSendSnapshot,
+  } = composerSession;
+  const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
+  const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  const activeModelId = activeThread?.modelSelection.model ?? null;
+  useEffect(() => {
+    setFeedbackActiveModel({ provider: selectedProvider, model: activeModelId });
+  }, [selectedProvider, activeModelId]);
+  const conversationProviderStatus =
+    providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
+    activeProviderStatus;
+  const supportsConversationRollback =
+    canOperateThread &&
+    conversationProviderStatus !== null &&
+    conversationProviderStatus.supportsConversationRollback !== false;
+  const phase = derivePhase(activeRuntime);
   const activeProposedPlan = useMemo(() => {
     if (!latestRunSettled) {
       return null;
@@ -3660,32 +3646,23 @@ export default function ChatView(props: ChatViewProps) {
   const composerMounted = !showProviderSubagentBar;
   const providerSubagentModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
   // A draft has no model of its own: the details panel shows the one the composer will send with.
-  const draftModelState = useEffectiveComposerModelState({
-    threadRef: composerDraftTarget,
-    providers: providerStatuses,
-    selectedProvider,
-    selectedInstanceId: activeProviderInstanceId,
-    threadModelSelection: activeThread?.modelSelection,
-    projectModelSelection: activeProjectDefaultModelSelection,
-    settings,
-  });
   const detailsModelSelection = useMemo(
     () =>
       resolveThreadDetailsModelSelection({
         isServerThread,
         instanceId: activeProviderInstanceId,
         threadSelection: activeThread?.modelSelection,
-        draftModel: draftModelState.selectedModel,
+        draftModel: composerSession.selectedModel,
         draftOptions:
           activeProviderInstanceId === null
             ? undefined
-            : draftModelState.modelOptions?.[activeProviderInstanceId],
+            : composerSession.modelOptions?.[activeProviderInstanceId],
       }),
     [
       activeProviderInstanceId,
       activeThread?.modelSelection,
-      draftModelState.modelOptions,
-      draftModelState.selectedModel,
+      composerSession.modelOptions,
+      composerSession.selectedModel,
       isServerThread,
     ],
   );
@@ -7016,8 +6993,8 @@ export default function ChatView(props: ChatViewProps) {
   const sendStandaloneCommand = useCallback(
     async (text: string, failureMessage: string) => {
       if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return false;
-      const context = composerRef.current?.getSendContext();
-      if (!context?.providerAvailable) return false;
+      const context = readComposerSendSnapshot();
+      if (!context.providerAvailable) return false;
 
       const threadId = activeThread.id;
       const messageId = newMessageId();
@@ -7083,10 +7060,10 @@ export default function ChatView(props: ChatViewProps) {
       activeThread,
       beginLocalDispatch,
       clientSettingsHydrated,
-      composerRef,
       environmentId,
       localCheckoutBranchMismatch,
       persistThreadSettingsForNextTurn,
+      readComposerSendSnapshot,
       resetLocalDispatch,
       routeThreadKey,
       runtimeMode,
@@ -8412,7 +8389,6 @@ export default function ChatView(props: ChatViewProps) {
         store.addImages(composerDraftTarget, images, { allowDuplicates: true });
         store.addFiles(composerDraftTarget, restoredFiles, { allowDuplicates: true });
         if (currentRouteThreadKeyRef.current === routeThreadKey) {
-          promptRef.current = nextPrompt;
           composerRef.current?.resetCursorState({ prompt: nextPrompt, cursor: nextPrompt.length });
           requestAnimationFrame(() => {
             if (currentRouteThreadKeyRef.current === routeThreadKey)
@@ -8659,7 +8635,7 @@ export default function ChatView(props: ChatViewProps) {
           interactionMode,
         });
         if (settingsResult._tag === "Failure") return settingsResult;
-        const modelSelection = composerRef.current?.getSendContext().selectedModelSelection;
+        const modelSelection = readComposerSendSnapshot().selectedModelSelection;
         const turnResult = await startThreadTurn({
           environmentId,
           input: {
@@ -8716,31 +8692,26 @@ export default function ChatView(props: ChatViewProps) {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
-    const promptAtSend = promptRef.current;
+    const promptAtSend = readComposerSendSnapshot().prompt;
     reportMessageSent();
     const submission = await createTurnSubmitter({
       drafts: {
         clearPrompt: () => {
-          promptRef.current = "";
           setComposerDraftPrompt(composerDraftTarget, "");
           composerRef.current?.resetCursorState();
         },
         clearDraft: () => {
-          promptRef.current = "";
           clearComposerDraftContent(composerDraftTarget);
           composerRef.current?.resetCursorState();
         },
         finishQueuedEdit: (runId) => {
-          promptRef.current = "";
           clearComposerDraftContent(queuedEditDraftTargetFor(runId));
-          composerRef.current?.resetCursorState();
+          composerRef.current?.resetCursorState({ prompt: "" });
           setEditingQueuedRun(null);
           scheduleComposerFocus();
         },
         releaseAttachments: (attachments) => releaseDraftAttachments([...attachments]),
         restoreFollowUpDraft: (snapshot) => {
-          promptRef.current = snapshot.prompt;
-          composerTerminalContextsRef.current = [...snapshot.terminalContexts];
           restorePlanFollowUpComposer({
             snapshot,
             writePrompt: (prompt) => setComposerDraftPrompt(composerDraftTarget, prompt),
@@ -8823,7 +8794,7 @@ export default function ChatView(props: ChatViewProps) {
         startNewThreadInProject: handleNewThreadInActiveProject,
       },
       liveState: {
-        readSendContext: () => composerRef.current?.getSendContext(),
+        readSendContext: readComposerSendSnapshot,
         isSendingChatActive: () => currentRouteThreadKeyRef.current === routeThreadKey,
         isQueuedEditSaving: () => queuedEditSaveInFlightRef.current,
         beginQueuedEditSave: () => {
@@ -8840,7 +8811,7 @@ export default function ChatView(props: ChatViewProps) {
         },
       },
     }).submit({
-      prompt: promptRef.current,
+      prompt: promptAtSend,
       directAnnotation: directAnnotation ?? null,
       hasNonPromptContent: composerHasNonPromptContent,
       activeThreadId: activeThread?.id ?? null,
@@ -9086,11 +9057,11 @@ export default function ChatView(props: ChatViewProps) {
         respondingRequestIds: () => respondingRequestIdsRef.current,
         decline: (approvals) =>
           declinePendingApprovals(approvals, onRespondToApprovalStable).catch(() => false),
-        livePrompt: () => promptRef.current,
+        livePrompt: () => readComposerSendSnapshot().prompt,
         hasPendingAttachments: () => composerRef.current?.hasPendingAttachments() === true,
         liveAttachmentIds: () => {
-          const live = composerRef.current?.getSendContext();
-          return live ? [...live.images, ...live.files].map((attachment) => attachment.id) : null;
+          const live = readComposerSendSnapshot();
+          return [...live.images, ...live.files].map((attachment) => attachment.id);
         },
         readDraft: () => useComposerDraftStore.getState().getComposerDraft(composerDraftTarget),
         release: () => {
@@ -9169,7 +9140,6 @@ export default function ChatView(props: ChatViewProps) {
               .capabilities.inlineMessageContext === true,
           drafts: {
             clearDraft: () => {
-              promptRef.current = "";
               clearComposerDraftContent(composerDraftTarget);
               composerRef.current?.resetCursorState();
             },
@@ -9192,7 +9162,6 @@ export default function ChatView(props: ChatViewProps) {
               setComposerDraftReviewComments(composerDraftTarget, composerReviewCommentsSnapshot);
               setComposerDraftThreadContexts(composerDraftTarget, composerThreadContextsSnapshot);
               if (composerRef.current && currentRouteThreadKeyRef.current === routeThreadKey) {
-                promptRef.current = messageTextForSend;
                 composerRef.current.resetCursorState({
                   cursor: collapseExpandedComposerCursor(
                     messageTextForSend,
@@ -9322,7 +9291,6 @@ export default function ChatView(props: ChatViewProps) {
         }),
       );
     }
-    promptRef.current = "";
     clearComposerDraftContent(composerDraftTarget);
     composerRef.current?.resetCursorState();
 
@@ -9432,21 +9400,21 @@ export default function ChatView(props: ChatViewProps) {
     if (failure !== null) {
       handleTurnFailure(
         {
-          composerIsEmpty: (opened) =>
-            opened
-              ? !composerDraftHasUserContent(
-                  useComposerDraftStore.getState().getComposerDraft(composerDraftTarget),
-                )
-              : promptRef.current.length === 0 &&
-                composerImagesRef.current.length === 0 &&
-                composerFilesRef.current.length === 0 &&
-                composerTerminalContextsRef.current.length === 0 &&
-                (useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)
-                  ?.previewAnnotations.length ?? 0) === 0 &&
-                (useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)
-                  ?.reviewComments.length ?? 0) === 0 &&
-                (useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)
-                  ?.threadContexts.length ?? 0) === 0,
+          composerIsEmpty: (opened) => {
+            const liveDraft = useComposerDraftStore
+              .getState()
+              .getComposerDraft(composerDraftTarget);
+            return opened
+              ? !composerDraftHasUserContent(liveDraft)
+              : liveDraft === null ||
+                  (liveDraft.prompt.length === 0 &&
+                    liveDraft.images.length === 0 &&
+                    liveDraft.files.length === 0 &&
+                    liveDraft.terminalContexts.length === 0 &&
+                    liveDraft.previewAnnotations.length === 0 &&
+                    liveDraft.reviewComments.length === 0 &&
+                    liveDraft.threadContexts.length === 0);
+          },
           removeOptimisticMessage: () =>
             setOptimisticUserMessages((existing) => {
               const removed = existing.filter((message) => message.id === messageIdForSend);
@@ -9455,11 +9423,7 @@ export default function ChatView(props: ChatViewProps) {
               return next.length === existing.length ? existing : next;
             }),
           restoreDraft: () => {
-            promptRef.current = messageTextForSend;
             const retryComposerImages = composerImagesSnapshot.map(cloneComposerImageForRetry);
-            composerImagesRef.current = retryComposerImages;
-            composerFilesRef.current = composerFilesSnapshot;
-            composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
             setComposerDraftPrompt(composerDraftTarget, messageTextForSend);
             addComposerDraftImages(composerDraftTarget, retryComposerImages);
             addComposerDraftFiles(composerDraftTarget, composerFilesSnapshot);
@@ -9735,7 +9699,6 @@ export default function ChatView(props: ChatViewProps) {
       if (!question || question.allowCustomAnswer === false) {
         return;
       }
-      promptRef.current = value;
       setPendingUserInputAnswersByRequestId((existing) => ({
         ...existing,
         [activePendingRequestKey]: {
@@ -9815,8 +9778,8 @@ export default function ChatView(props: ChatViewProps) {
       return false;
     }
 
-    const sendCtx = composerRef.current?.getSendContext();
-    if (!sendCtx?.providerAvailable || !sendCtx.interactionModeEnabled) {
+    const sendCtx = readComposerSendSnapshot();
+    if (!sendCtx.providerAvailable || !sendCtx.interactionModeEnabled) {
       return false;
     }
     const {
@@ -9953,8 +9916,8 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
 
-    const sendCtx = composerRef.current?.getSendContext();
-    if (!sendCtx?.providerAvailable || !sendCtx.interactionModeEnabled) {
+    const sendCtx = readComposerSendSnapshot();
+    if (!sendCtx.providerAvailable || !sendCtx.interactionModeEnabled) {
       return;
     }
     const {
@@ -10090,7 +10053,7 @@ export default function ChatView(props: ChatViewProps) {
     defaultRuntimeMode,
     startThreadTurn,
     environmentId,
-    composerRef,
+    readComposerSendSnapshot,
   ]);
 
   const getModelDisabledReason = useCallback(
@@ -11200,17 +11163,15 @@ export default function ChatView(props: ChatViewProps) {
                           />
                           {!composerMounted ? null : (
                             <ChatComposer
+                              session={composerSession}
                               attachments={composerAttachments}
                               layout={composerLayout}
                               context={composerContext}
                               canOperateThread={canOperateThread}
-                              reportedModelSelection={reportedModelSelection}
-                              multipleModelSelections={multipleModelSelections}
                               supportsMultipleModels={
                                 serverConfig?.environment.capabilities.requiredWorktreeBootstrap ===
                                 true
                               }
-                              onMultipleModelSelectionsChange={setMultipleModelSelections}
                               composerRef={composerRef}
                               composerDraftTarget={composerDraftTarget}
                               environmentId={environmentId}
@@ -11218,12 +11179,9 @@ export default function ChatView(props: ChatViewProps) {
                               routeThreadRef={routeThreadRef}
                               draftId={draftId}
                               activeThreadId={activeThreadId}
-                              activeThreadEnvironmentId={activeThread?.environmentId}
                               activeThread={activeThread}
                               activeThreadShell={activeThreadShell}
                               promptHistoryMessages={promptHistoryMessages}
-                              isServerThread={isServerThread}
-                              isLocalDraftThread={isLocalDraftThread}
                               forceExpandedOnMobile={
                                 forceExpandedMobileComposer && isDraftHeroState
                               }
@@ -11288,15 +11246,6 @@ export default function ChatView(props: ChatViewProps) {
                               threadSyncPhase={
                                 activeEnvironmentUnavailable ? null : threadSyncPhase
                               }
-                              runtimeMode={runtimeMode}
-                              interactionMode={interactionMode}
-                              lockedProvider={modelPickerLockedProvider}
-                              providerStatuses={providerStatuses as ServerProvider[]}
-                              providerCatalogKnown={serverConfig !== null}
-                              activeProjectDefaultModelSelection={
-                                activeProjectDefaultModelSelection
-                              }
-                              activeThreadModelSelection={activeThread?.modelSelection}
                               activeTasksProgress={activeComposerTasksProgress}
                               resolvedTheme={resolvedTheme}
                               settings={settings}
@@ -11310,10 +11259,6 @@ export default function ChatView(props: ChatViewProps) {
                               pullRequestRepository={
                                 supportsPullRequests ? activeProjectRepository : null
                               }
-                              promptRef={promptRef}
-                              composerImagesRef={composerImagesRef}
-                              composerFilesRef={composerFilesRef}
-                              composerTerminalContextsRef={composerTerminalContextsRef}
                               onSend={stableOnSend}
                               onResume={stableOnResume}
                               onInterrupt={onInterrupt}
