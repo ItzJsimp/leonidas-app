@@ -1,3 +1,4 @@
+import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { RunId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -12,6 +13,7 @@ import { ThreadDigestRepository } from "../persistence/ThreadDigests.ts";
 import { forkParked } from "../serverActivation.ts";
 import {
   buildDigestPrompt,
+  buildDigestState,
   extractiveDigest,
   makeCallLimiter,
   renderTurns,
@@ -40,6 +42,9 @@ export const make = Effect.gen(function* () {
         "runs",
         "messages",
         "providerTurns",
+        "providerThreads",
+        "runtimeRequests",
+        "turnItems",
       ]);
       const latest = records.runs.reduce<(typeof records.runs)[number] | null>(
         (found, run) => (found === null || run.ordinal > found.ordinal ? run : found),
@@ -75,12 +80,36 @@ export const make = Effect.gen(function* () {
               ),
             )
           : null;
+      const orderOf = (item: { readonly runId: RunId | null; readonly ordinal: number }) =>
+        (item.runId ? (ordinalByRun.get(item.runId) ?? 0) : 0) * 1_000_000 + item.ordinal;
+      const latestTodos = records.turnItems
+        .filter((item) => item.type === "todo_list")
+        .toSorted((left, right) => orderOf(left) - orderOf(right))
+        .at(-1);
+      const state = buildDigestState({
+        interactionMode: records.thread.interactionMode,
+        runtimeMode: records.thread.runtimeMode,
+        todos: latestTodos?.type === "todo_list" ? latestTodos.steps : [],
+        pendingRequestKinds: records.runtimeRequests
+          .filter((request) => request.status === "pending")
+          .map((request) => request.kind),
+        backgroundTasks: derivePendingBackgroundWork({
+          latestRun: latest,
+          runs: records.runs,
+          providerThreads: records.providerThreads,
+          turnItems: records.turnItems,
+          activeProviderThreadId: records.thread.activeProviderThreadId,
+        }),
+        changedFiles: records.turnItems
+          .toSorted((left, right) => orderOf(left) - orderOf(right))
+          .flatMap((item) => (item.type === "file_change" ? [item.fileName] : [])),
+      });
       yield* digests.put({
         threadId,
         upToRunOrdinal: latest.ordinal,
         text:
           answer?.text.trim() ?? extractiveDigest({ previous: previous?.text ?? null, newTurns }),
-        stateJson: previous?.stateJson ?? "{}",
+        stateJson: JSON.stringify(state),
         engine: answer?.engine ?? "extract",
         model: answer?.model ?? "none",
         updatedAt: DateTime.formatIso(yield* DateTime.now),

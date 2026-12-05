@@ -86,3 +86,55 @@ export function makeCallLimiter(perMinute: number, perDay: number) {
     return true;
   };
 }
+
+export interface DigestState {
+  readonly interactionMode: string;
+  readonly runtimeMode: string;
+  readonly todos: ReadonlyArray<{ readonly text: string; readonly status: string }>;
+  readonly pendingRequests: ReadonlyArray<string>;
+  readonly backgroundTasks: ReadonlyArray<string>;
+  readonly changedFiles: ReadonlyArray<string>;
+}
+
+const MAX_STATE_ITEMS = 50;
+
+/** The thread state a restarted provider session loses: plan mode, todos, approvals, shells, files. */
+export function buildDigestState(input: {
+  readonly interactionMode: string;
+  readonly runtimeMode: string;
+  readonly todos: DigestState["todos"];
+  readonly pendingRequestKinds: ReadonlyArray<string>;
+  readonly backgroundTasks: ReadonlyArray<{ readonly kind: string; readonly description?: string }>;
+  readonly changedFiles: ReadonlyArray<string>;
+}): DigestState {
+  return {
+    interactionMode: input.interactionMode,
+    runtimeMode: input.runtimeMode,
+    todos: input.todos.slice(0, MAX_STATE_ITEMS),
+    pendingRequests: input.pendingRequestKinds.slice(0, MAX_STATE_ITEMS),
+    backgroundTasks: input.backgroundTasks
+      .map((task) => (task.description ? `${task.kind}: ${task.description}` : task.kind))
+      .slice(0, MAX_STATE_ITEMS),
+    changedFiles: [...new Set(input.changedFiles)].slice(-MAX_STATE_ITEMS),
+  };
+}
+
+/** About 20K tokens of text at 4 characters each. */
+export const TAIL_MAX_CHARS = 80_000;
+
+/** The newest turns word for word, whole messages only, up to the character budget. */
+export function tailTurns(
+  messages: ReadonlyArray<DigestMessage>,
+  maxChars: number = TAIL_MAX_CHARS,
+): string {
+  const kept: string[] = [];
+  let used = 0;
+  for (const message of messages.toReversed()) {
+    const text = renderTurns([message]);
+    if (text === "") continue;
+    if (used + text.length > maxChars && kept.length > 0) break;
+    kept.push(text);
+    used += text.length + 2;
+  }
+  return kept.toReversed().join("\n\n");
+}

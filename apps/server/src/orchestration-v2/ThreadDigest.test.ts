@@ -2,10 +2,12 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   buildDigestPrompt,
+  buildDigestState,
   extractiveDigest,
   makeCallLimiter,
   renderTurns,
   stripSecrets,
+  tailTurns,
 } from "./ThreadDigest.ts";
 
 // Built at run time so the public repo holds no secret-looking literal.
@@ -99,5 +101,34 @@ describe("makeCallLimiter", () => {
     expect(allow(60_001)).toBe(true);
     expect(allow(120_000)).toBe(false);
     expect(allow(86_400_001)).toBe(true);
+  });
+});
+
+describe("buildDigestState", () => {
+  it("lists background tasks, drops repeated files and caps each list at 50", () => {
+    const state = buildDigestState({
+      interactionMode: "plan",
+      runtimeMode: "full-access",
+      todos: [{ text: "Write test", status: "running" }],
+      pendingRequestKinds: ["command_approval"],
+      backgroundTasks: [{ kind: "command", description: "dev server" }, { kind: "subagent" }],
+      changedFiles: ["a.ts", "b.ts", "a.ts", ...Array.from({ length: 60 }, (_, i) => `f${i}.ts`)],
+    });
+    expect(state.interactionMode).toBe("plan");
+    expect(state.backgroundTasks).toEqual(["command: dev server", "subagent"]);
+    expect(state.changedFiles).toHaveLength(50);
+    expect(state.changedFiles.at(-1)).toBe("f59.ts");
+  });
+});
+
+describe("tailTurns", () => {
+  const messages = ["one", "two", "three"].map((text) => ({ role: "user", text }));
+  it("keeps whole newest messages in order within the budget", () => {
+    const join = (...parts: string[]) => parts.join(String.fromCharCode(10).repeat(2));
+    expect(tailTurns(messages, 1_000)).toBe(join("User: one", "User: two", "User: three"));
+    expect(tailTurns(messages, 25)).toBe(join("User: two", "User: three"));
+  });
+  it("always keeps the newest message, even over budget", () => {
+    expect(tailTurns(messages, 1)).toBe("User: three");
   });
 });
