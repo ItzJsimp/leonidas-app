@@ -254,9 +254,9 @@ const freeSettings = {
   providerInstances: { free: { driver: OPENROUTER_DRIVER_KIND, config: { apiKey: "test-key" } } },
 };
 
-const withFetch = <A>(
+const withFetch = <A, E>(
   respond: () => Response,
-  body: (urls: string[]) => Effect.Effect<A, unknown, never>,
+  body: (urls: string[]) => Effect.Effect<A, E, never>,
 ) =>
   Effect.gen(function* () {
     const urls: string[] = [];
