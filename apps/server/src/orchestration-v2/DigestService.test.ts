@@ -24,6 +24,7 @@ import { TestClock } from "effect/testing";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { ThreadDigestRepository, type ThreadDigestRow } from "../persistence/ThreadDigests.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { type IdleCompactionRecords as Records } from "./IdleCompaction.ts";
 import * as DigestService from "./DigestService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -39,7 +40,7 @@ const modelSelection = { instanceId, model: "claude-opus-5-5" };
 
 function records(
   usage: { readonly usedTokens?: number; readonly cacheExpiresInMs?: number } = {},
-) {
+): { -readonly [Key in keyof Records]: Records[Key] } {
   const messageId = MessageId.make("message-1");
   const nodeId = NodeId.make("root-node");
   return {
@@ -146,8 +147,6 @@ function records(
     contextTransfers: [],
   };
 }
-
-type Records = ReturnType<typeof records>;
 
 const seed = Effect.fn("seedDigestThread")(function* (value: Records) {
   const store = yield* ProjectionStore.ProjectionStoreV2;
