@@ -118,8 +118,8 @@ describe("groupSidebarThreads", () => {
     const groups = groupSidebarThreads(threads, { ...options, groupBy: "status" });
     expect(groups.map((group) => [group.id, group.items.map((item) => item.id)])).toEqual([
       ["needs-you", ["b", "d"]],
-      ["running", ["c"]],
       ["recent", ["a"]],
+      ["running", ["c"]],
     ]);
   });
 

@@ -105,7 +105,7 @@ describe("SidebarViewMenu redesign", () => {
     await page.getByRole("button", { name: "Status" }).click();
     expect(useSidebarViewStore.getState().view.groupBy).toBe("status");
     await expect
-      .element(page.getByText("Needs attention, Working, Finished, Earlier"))
+      .element(page.getByText("Needs attention, Finished, Earlier, Working"))
       .toBeVisible();
     await expect.element(resetButton).toBeEnabled();
 

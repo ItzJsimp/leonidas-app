@@ -27,7 +27,7 @@ const GROUP_OPTIONS: ReadonlyArray<{
   {
     value: "status",
     label: "Status",
-    hint: "Needs attention, Working, Finished, Earlier",
+    hint: "Needs attention, Finished, Earlier, Working",
     Icon: ClockIcon,
   },
   { value: "project", label: "Project", hint: "One group per project", Icon: FolderIcon },
