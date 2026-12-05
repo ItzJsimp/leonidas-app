@@ -25,6 +25,7 @@ const PAGES: Readonly<Record<string, ComponentType>> = {
   "/images": named(() => import("~/components/images/ImagesPage"), "ImagesPage"),
   "/marketing": named(() => import("~/components/marketing/MarketingView"), "MarketingView"),
   "/content": named(() => import("~/components/content/ContentView"), "ContentView"),
+  "/mail": named(() => import("~/components/mail/MailView"), "MailView"),
   "/files": named(() => import("~/components/windows/files/FilesWindow"), "FilesWindow"),
   "/subagents": named(
     () => import("~/components/windows/subagents/SubagentsWindow"),

@@ -17,6 +17,7 @@ const BASE = [
   "command-center",
   "today",
   "inbox",
+  "mail",
   "tasks",
   "projects",
   "memory",
@@ -53,7 +54,7 @@ describe("railItems", () => {
   it("shows everything, Team before Developer, for business with builder mode", () => {
     const { main } = railItems({ business: true, builder: true, scribe: true });
     expect(ids(main)).toEqual([...withBusiness(BASE), "team", "developer"]);
-    expect(main).toHaveLength(18);
+    expect(main).toHaveLength(19);
   });
 
   it("brings back only the tabs chosen with show-anyway in a personal workspace", () => {
@@ -94,11 +95,11 @@ describe("railItems", () => {
     expect(groups).toEqual(["home", "work", "brain", "create", "business", "builder"]);
   });
 
-  it("puts Chat and Command Center alone in the first section, then Today, Tasks and Projects", () => {
+  it("puts Chat and Command Center alone in the first section, then Today, Mail, Tasks and Projects", () => {
     const { main } = railItems({ business: false, builder: false, scribe: true });
     const section = (group: string) => ids(main.filter((item) => item.group === group));
     expect(section("home")).toEqual(["chat", "command-center"]);
-    expect(section("work")).toEqual(["today", "inbox", "tasks", "projects"]);
+    expect(section("work")).toEqual(["today", "inbox", "mail", "tasks", "projects"]);
   });
 
   it("always has Usage then Settings at the bottom", () => {

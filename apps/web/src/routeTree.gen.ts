@@ -30,6 +30,7 @@ import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatMemoryRouteImport } from './routes/_chat.memory'
 import { Route as ChatMeetingsRouteImport } from './routes/_chat.meetings'
 import { Route as ChatMarketingRouteImport } from './routes/_chat.marketing'
+import { Route as ChatMailRouteImport } from './routes/_chat.mail'
 import { Route as ChatLibraryRouteImport } from './routes/_chat.library'
 import { Route as ChatInboxRouteImport } from './routes/_chat.inbox'
 import { Route as ChatImagesRouteImport } from './routes/_chat.images'
@@ -180,6 +181,11 @@ const ChatMeetingsRoute = ChatMeetingsRouteImport.update({
 const ChatMarketingRoute = ChatMarketingRouteImport.update({
   id: '/marketing',
   path: '/marketing',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatMailRoute = ChatMailRouteImport.update({
+  id: '/mail',
+  path: '/mail',
   getParentRoute: () => ChatRoute,
 } as any)
 const ChatLibraryRoute = ChatLibraryRouteImport.update({
@@ -440,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/images': typeof ChatImagesRoute
   '/inbox': typeof ChatInboxRoute
   '/library': typeof ChatLibraryRoute
+  '/mail': typeof ChatMailRoute
   '/marketing': typeof ChatMarketingRoute
   '/meetings': typeof ChatMeetingsRoute
   '/memory': typeof ChatMemoryRoute
@@ -508,6 +515,7 @@ export interface FileRoutesByTo {
   '/images': typeof ChatImagesRoute
   '/inbox': typeof ChatInboxRoute
   '/library': typeof ChatLibraryRoute
+  '/mail': typeof ChatMailRoute
   '/marketing': typeof ChatMarketingRoute
   '/meetings': typeof ChatMeetingsRoute
   '/memory': typeof ChatMemoryRoute
@@ -579,6 +587,7 @@ export interface FileRoutesById {
   '/_chat/images': typeof ChatImagesRoute
   '/_chat/inbox': typeof ChatInboxRoute
   '/_chat/library': typeof ChatLibraryRoute
+  '/_chat/mail': typeof ChatMailRoute
   '/_chat/marketing': typeof ChatMarketingRoute
   '/_chat/meetings': typeof ChatMeetingsRoute
   '/_chat/memory': typeof ChatMemoryRoute
@@ -651,6 +660,7 @@ export interface FileRouteTypes {
     | '/images'
     | '/inbox'
     | '/library'
+    | '/mail'
     | '/marketing'
     | '/meetings'
     | '/memory'
@@ -719,6 +729,7 @@ export interface FileRouteTypes {
     | '/images'
     | '/inbox'
     | '/library'
+    | '/mail'
     | '/marketing'
     | '/meetings'
     | '/memory'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/_chat/images'
     | '/_chat/inbox'
     | '/_chat/library'
+    | '/_chat/mail'
     | '/_chat/marketing'
     | '/_chat/meetings'
     | '/_chat/memory'
@@ -999,6 +1011,13 @@ declare module '@tanstack/react-router' {
       path: '/marketing'
       fullPath: '/marketing'
       preLoaderRoute: typeof ChatMarketingRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/mail': {
+      id: '/_chat/mail'
+      path: '/mail'
+      fullPath: '/mail'
+      preLoaderRoute: typeof ChatMailRouteImport
       parentRoute: typeof ChatRoute
     }
     '/_chat/library': {
@@ -1409,6 +1428,7 @@ interface ChatRouteChildren {
   ChatImagesRoute: typeof ChatImagesRoute
   ChatInboxRoute: typeof ChatInboxRoute
   ChatLibraryRoute: typeof ChatLibraryRoute
+  ChatMailRoute: typeof ChatMailRoute
   ChatMarketingRoute: typeof ChatMarketingRoute
   ChatMeetingsRoute: typeof ChatMeetingsRoute
   ChatMemoryRoute: typeof ChatMemoryRoute
@@ -1448,6 +1468,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatImagesRoute: ChatImagesRoute,
   ChatInboxRoute: ChatInboxRoute,
   ChatLibraryRoute: ChatLibraryRoute,
+  ChatMailRoute: ChatMailRoute,
   ChatMarketingRoute: ChatMarketingRoute,
   ChatMeetingsRoute: ChatMeetingsRoute,
   ChatMemoryRoute: ChatMemoryRoute,
