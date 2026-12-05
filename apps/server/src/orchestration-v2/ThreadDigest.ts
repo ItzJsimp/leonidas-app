@@ -104,7 +104,10 @@ export function buildDigestState(input: {
   readonly runtimeMode: string;
   readonly todos: DigestState["todos"];
   readonly pendingRequestKinds: ReadonlyArray<string>;
-  readonly backgroundTasks: ReadonlyArray<{ readonly kind: string; readonly description?: string }>;
+  readonly backgroundTasks: ReadonlyArray<{
+    readonly kind: string;
+    readonly description?: string | undefined;
+  }>;
   readonly changedFiles: ReadonlyArray<string>;
 }): DigestState {
   return {
