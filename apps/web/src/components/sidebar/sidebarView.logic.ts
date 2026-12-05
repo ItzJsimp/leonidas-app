@@ -106,7 +106,8 @@ export function sidebarDateBucket(iso: string | null | undefined, now: Date): Si
 
 export type SidebarStatusLane = "needs-you" | "running" | "ready" | "recent";
 
-const STATUS_LANES: readonly SidebarStatusLane[] = ["needs-you", "running", "ready", "recent"];
+// Working sits last, above Archive, so finished and attention chats lead the Status view.
+const STATUS_LANES: readonly SidebarStatusLane[] = ["needs-you", "ready", "recent", "running"];
 export const SIDEBAR_STATUS_LANE_LABELS: Record<SidebarStatusLane, string> = {
   "needs-you": "Needs attention",
   running: "Working",
