@@ -1,0 +1,65 @@
+/**
+ * Pure helpers for the rolling thread digest: remove secrets, turn messages into plain text, and
+ * write the prompt a free model uses to fold new turns into the previous digest.
+ */
+
+const SECRET_REMOVED = "[secret removed]";
+
+const SECRET_PATTERNS: ReadonlyArray<RegExp> = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  /\bsk-[A-Za-z0-9_-]{16,}/g,
+  /\b(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{20,}/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g,
+  // key=value and key: value pairs whose name says secret, with any prefix such as OPENROUTER_.
+  /\b[\w-]*(?:api[_-]?key|token|secret|password|passwd)[\w-]*\s*[:=]\s*["']?[^\s"']{8,}/gi,
+];
+
+export function stripSecrets(text: string): string {
+  return SECRET_PATTERNS.reduce((out, pattern) => out.replace(pattern, SECRET_REMOVED), text);
+}
+
+export interface DigestMessage {
+  readonly role: string;
+  readonly text: string;
+}
+
+const MAX_MESSAGE_CHARS = 4_000;
+
+function clip(text: string): string {
+  if (text.length <= MAX_MESSAGE_CHARS) return text;
+  const half = MAX_MESSAGE_CHARS / 2;
+  return `${text.slice(0, half)}\n[...cut...]\n${text.slice(-half)}`;
+}
+
+/** Plain text of the messages, secrets removed, each message clipped to its head and tail. */
+export function renderTurns(messages: ReadonlyArray<DigestMessage>): string {
+  return messages
+    .filter((message) => message.text.trim() !== "")
+    .map(
+      (message) =>
+        `${message.role === "user" ? "User" : "Assistant"}: ${clip(stripSecrets(message.text.trim()))}`,
+    )
+    .join("\n\n");
+}
+
+export const DIGEST_MAX_WORDS = 1_500;
+
+export function buildDigestPrompt(input: {
+  readonly previous: string | null;
+  readonly newTurns: string;
+}): string {
+  return [
+    "You keep a running digest of a coding chat between a user and an AI assistant.",
+    `Merge the new turns into the previous digest. Write at most ${DIGEST_MAX_WORDS} words.`,
+    "Keep: the goal, decisions with their reasons, files and paths changed, commands run and their results, open questions, the next step, and the user's stated preferences.",
+    "Drop: greetings, repeats and dead ends that no longer matter. Never invent a fact.",
+    "Reply with the digest only.",
+    "",
+    "PREVIOUS DIGEST:",
+    input.previous?.trim() || "(none yet)",
+    "",
+    "NEW TURNS:",
+    input.newTurns,
+  ].join("\n");
+}
