@@ -1,6 +1,8 @@
 import { it, expect } from "@effect/vitest";
+import { vi } from "vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
+  OPENROUTER_DRIVER_KIND,
   EventId,
   MessageId,
   NodeId,
@@ -183,8 +185,7 @@ const seed = Effect.fn("seedDigestThread")(function* (value: Records) {
   });
 });
 
-
-const run = (usedTokens: number) =>
+const run = (usedTokens: number, overrides: Record<string, unknown> = {}) =>
   Effect.gen(function* () {
     yield* TestClock.setTime(NOW_MS);
     const value = records({ usedTokens });
@@ -193,7 +194,7 @@ const run = (usedTokens: number) =>
     const puts = yield* Queue.unbounded<ThreadDigestRow>();
     const dependencies = Layer.mergeAll(
       Layer.mock(ServerSettings.ServerSettingsService)({
-        getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+        getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, ...overrides }),
       }),
       Layer.mock(Orchestrator.OrchestratorV2)({ streamDomainEvents: Stream.fromQueue(events) }),
       Layer.succeed(
@@ -245,4 +246,71 @@ it.effect("skips threads under 50K tokens", () =>
   Effect.gen(function* () {
     expect((yield* run(10_000)).rows).toHaveLength(0);
   }),
+);
+
+// A saved OpenRouter key turns on the free engine. The orchestrator mock has no dispatch, so any
+// provider turn (Claude, Codex, Gemini) would crash the test: only the free host may be called.
+const freeSettings = {
+  threadDigestMode: "free",
+  providerInstances: { free: { driver: OPENROUTER_DRIVER_KIND, config: { apiKey: "test-key" } } },
+};
+
+const withFetch = <A>(
+  respond: () => Response,
+  body: (urls: string[]) => Effect.Effect<A, unknown, never>,
+) =>
+  Effect.gen(function* () {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      return respond();
+    });
+    return yield* body(urls).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
+  });
+
+it.effect("falls back to an extract on a 429 and calls only the free host", () =>
+  withFetch(
+    () => new Response("", { status: 429 }),
+    (urls) =>
+      Effect.gen(function* () {
+        const { rows } = yield* run(80_000, freeSettings);
+        expect(rows[0]).toMatchObject({ engine: "extract" });
+        expect(urls).toEqual(["https://openrouter.ai/api/v1/chat/completions"]);
+      }),
+  ),
+);
+
+it.effect("stores the free engine answer when it succeeds", () =>
+  withFetch(
+    () => Response.json({ choices: [{ message: { content: "FREE DIGEST" } }] }),
+    () =>
+      Effect.gen(function* () {
+        const { rows } = yield* run(80_000, freeSettings);
+        expect(rows[0]).toMatchObject({ engine: "openrouter", text: "FREE DIGEST" });
+      }),
+  ),
+);
+
+it.effect("makes no call and stores no row when the digest is off", () =>
+  withFetch(
+    () => new Response("", { status: 500 }),
+    (urls) =>
+      Effect.gen(function* () {
+        const { rows } = yield* run(80_000, { ...freeSettings, threadDigestMode: "off" });
+        expect(rows).toHaveLength(0);
+        expect(urls).toHaveLength(0);
+      }),
+  ),
+);
+
+it.effect("never calls the free engine in extract mode", () =>
+  withFetch(
+    () => new Response("", { status: 500 }),
+    (urls) =>
+      Effect.gen(function* () {
+        const { rows } = yield* run(80_000, { ...freeSettings, threadDigestMode: "extract" });
+        expect(rows[0]).toMatchObject({ engine: "extract" });
+        expect(urls).toHaveLength(0);
+      }),
+  ),
 );

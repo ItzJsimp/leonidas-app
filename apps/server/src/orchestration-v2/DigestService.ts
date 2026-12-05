@@ -10,6 +10,7 @@ import * as Stream from "effect/Stream";
 
 import { makeFreeChat } from "../automations/freeChat.ts";
 import { makeFreeStepsReader } from "../automations/freeSteps.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { ThreadDigestRepository } from "../persistence/ThreadDigests.ts";
 import { forkParked } from "../serverActivation.ts";
 import {
@@ -35,11 +36,14 @@ export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const digests = yield* ThreadDigestRepository;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const readSteps = yield* makeFreeStepsReader;
   const allowCall = makeCallLimiter(3, 40);
 
   const digestThread = Effect.fn("DigestService.digestThread")(
     function* (threadId: ThreadId, runId: RunId) {
+      const mode = (yield* settings.getSettings).threadDigestMode;
+      if (mode === "off") return;
       const records = yield* projections.getThreadRecords(threadId, [
         "runs",
         "messages",
@@ -72,7 +76,7 @@ export const make = Effect.gen(function* () {
       const newTurns = renderTurns(fresh.map((m) => ({ role: m.role, text: m.text })));
       if (newTurns === "") return;
 
-      const steps = yield* readSteps;
+      const steps = mode === "free" ? yield* readSteps : [];
       const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
       const answer =
         steps.length > 0 && allowCall(nowMs)

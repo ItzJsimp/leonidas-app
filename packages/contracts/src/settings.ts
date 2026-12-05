@@ -1520,6 +1520,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
   compactIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
+  threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("extract" as const)),
+  ),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
@@ -1900,6 +1904,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpServers: Schema.optionalKey(UserMcpServerConfigs),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(Schema.Boolean),
+  threadDigestMode: Schema.optionalKey(Schema.Literals(["off", "extract", "free"])),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
