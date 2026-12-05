@@ -7,23 +7,6 @@ export function barShows(status: TaskBoardTaskStatus, justDone: boolean): boolea
   return BAR_STATUSES.has(status) || (justDone && status === "done");
 }
 
-/**
- * Each new review opens the bar once. A card leaves the list when it leaves review, so its
- * next review opens the bar again.
- */
-export function syncOpenedReviews(
-  opened: ReadonlyArray<string>,
-  task: Pick<TaskBoardTask, "id" | "status">,
-): { readonly open: boolean; readonly opened: ReadonlyArray<string> } {
-  const seen = opened.includes(task.id);
-  if (task.status === "review") {
-    return seen ? { open: false, opened } : { open: true, opened: [...opened, task.id] };
-  }
-  return seen
-    ? { open: false, opened: opened.filter((id) => id !== task.id) }
-    : { open: false, opened };
-}
-
 /** What a screen reader says when the card moves. Only review and done are worth a word. */
 export function announcement(
   previous: TaskBoardTaskStatus,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { announcement, barShows, syncOpenedReviews } from "./taskBar.logic";
+import { announcement, barShows } from "./taskBar.logic";
 
 describe("barShows", () => {
   it("shows every open status and hides closed ones", () => {
@@ -13,23 +13,6 @@ describe("barShows", () => {
 
   it("shows a card that was just approved", () => {
     expect(barShows("done", true)).toBe(true);
-  });
-});
-
-describe("syncOpenedReviews", () => {
-  it("opens a card once when it reaches review", () => {
-    const first = syncOpenedReviews([], { id: "a", status: "review" });
-    expect(first).toEqual({ open: true, opened: ["a"] });
-    expect(syncOpenedReviews(first.opened, { id: "a", status: "review" })).toEqual({
-      open: false,
-      opened: ["a"],
-    });
-  });
-
-  it("opens again for a new review after the card left review", () => {
-    const left = syncOpenedReviews(["a"], { id: "a", status: "in_progress" });
-    expect(left).toEqual({ open: false, opened: [] });
-    expect(syncOpenedReviews(left.opened, { id: "a", status: "review" }).open).toBe(true);
   });
 });
 

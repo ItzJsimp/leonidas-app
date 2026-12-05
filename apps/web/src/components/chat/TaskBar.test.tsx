@@ -38,7 +38,7 @@ const boards: Record<string, ReturnType<typeof card>[]> = {
 const bar = { expanded: false };
 vi.mock("./taskBarStore", () => ({
   useTaskBarStore: (select: (state: object) => unknown) =>
-    select({ expanded: bar.expanded, setExpanded: () => {}, syncReview: () => {} }),
+    select({ expanded: bar.expanded, setExpanded: () => {} }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("~/state/entities", () => ({
@@ -114,6 +114,14 @@ describe("TaskBar expanded", () => {
 
   it("shows nothing for a card an older version made from the request", () => {
     expect(renderAt(true, "remote-env", "auto-thread")).toBe("");
+  });
+});
+
+describe("TaskBar phone buttons", () => {
+  it("are 36 px tall on a phone, not 44 px", () => {
+    const html = renderAt(true, "remote-env", "remote-thread");
+    expect(html).toContain("max-sm:h-9");
+    expect(html).not.toContain("max-sm:h-11");
   });
 });
 
