@@ -150,6 +150,54 @@ describe("Mail service", () => {
     ),
   );
 
+  it.effect("refuses a change in a mailbox that was never connected", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) => mail.change({ mailbox: "other@example.test", messageId: "m1", action: "archive" }),
+    ).pipe(
+      Effect.map((got) => {
+        expect(got.ok).toBe(false);
+        expect(got.message).toBe("That mailbox is not connected.");
+      }),
+    ),
+  );
+
+  it.effect("asks for a label name when the action is label", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) => mail.change({ mailbox: "jake@example.test", messageId: "m1", action: "label" }),
+    ).pipe(
+      Effect.map((got) => {
+        expect(got.ok).toBe(false);
+        expect(got.message).toBe("Give a custom label name.");
+      }),
+    ),
+  );
+
+  it.effect("refuses system label names, so label cannot fake trash or sent", () =>
+    Effect.forEach(["TRASH", "sent", "Spam", "INBOX", "DRAFT", "CATEGORY_PROMOTIONS"], (label) =>
+      withMail(
+        new Map([
+          ["mail-mailboxes", boxes],
+          ["calendar-google-client", client],
+        ]),
+        (mail) =>
+          mail.change({ mailbox: "jake@example.test", messageId: "m1", action: "label", label }),
+      ).pipe(
+        Effect.map((got) => {
+          expect(got.ok).toBe(false);
+          expect(got.message).toBe("Give a custom label name.");
+        }),
+      ),
+    ),
+  );
+
   it.effect("has no call that sends mail (Draft only)", () =>
     withMail(new Map(), (mail) => Effect.succeed(Object.keys(mail))).pipe(
       Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual([])),

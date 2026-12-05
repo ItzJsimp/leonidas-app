@@ -13,6 +13,7 @@ import { GitWorkflowService } from "../git/GitWorkflowService.ts";
 import { HardwareWatch } from "../hardwareWatch/HardwareWatch.ts";
 import { LocalModelsService } from "../localModels/LocalModelsService.ts";
 import { LocalVmService } from "../localVm/LocalVmService.ts";
+import { Mail } from "../mail/Mail.ts";
 import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
 import { ModelBenchmarks } from "../benchmarks/ModelBenchmarks.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
@@ -59,6 +60,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(HardwareWatch)({}),
   Layer.mock(LocalModelsService)({}),
   Layer.mock(LocalVmService)({}),
+  Layer.mock(Mail)({}),
   Layer.mock(ScribeEngine)({}),
   Layer.mock(ManagedProjectFolders)({ namedProjectsRoot: "" }),
   Layer.mock(ModelBenchmarks)({}),

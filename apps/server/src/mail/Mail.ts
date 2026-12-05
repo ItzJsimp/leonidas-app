@@ -5,6 +5,8 @@
  * that sends mail. Google tokens stay in the ServerSecretStore and never reach a client.
  */
 import type {
+  MailChangeInput,
+  MailChangeResult,
   MailCreateDraftInput,
   MailCreateDraftResult,
   MailDiscardDraftInput,
@@ -64,6 +66,8 @@ const MESSAGES = {
   badRecipient: "Use one plain address to reply to.",
   badSubject: "The subject must be one line.",
   draftFailed: "Could not save the draft. Try again in a moment.",
+  badLabel: "Give a custom label name.",
+  changeFailed: "Could not change this message. Try again in a moment.",
   failed: "Could not read this mailbox. Try again in a moment.",
   signInFailed: "Google sign-in did not finish. Try again.",
 } as const;
@@ -78,6 +82,8 @@ export class Mail extends Context.Service<
     /** Saves a reply in Drafts. It never sends. */
     readonly createDraft: (input: MailCreateDraftInput) => Effect.Effect<MailCreateDraftResult>;
     readonly discardDraft: (input: MailDiscardDraftInput) => Effect.Effect<MailDiscardDraftResult>;
+    /** Marks, archives, trashes or labels one message. It never deletes for good and never sends. */
+    readonly change: (input: MailChangeInput) => Effect.Effect<MailChangeResult>;
   }
 >()("t3/mail/Mail") {}
 
@@ -90,6 +96,31 @@ const plainReason = (err: unknown, fallback: string = MESSAGES.failed): string =
   err instanceof ProviderError && err.code === "needsReconnect" ? MESSAGES.reconnect : fallback;
 
 /** Null when the draft is safe to hand to a provider, otherwise the plain-words reason. */
+/** Gmail's own labels. The `label` action must not touch them: `TRASH` or `SENT` would fake a move. */
+const SYSTEM_LABEL = /^(inbox|sent|draft|trash|spam|unread|starred|important|chat|category_.*)$/i;
+
+/** The label changes for one action, or the plain-words reason it is refused. */
+const labelChangeFor = (
+  input: MailChangeInput,
+): { readonly add: readonly string[]; readonly remove: readonly string[] } | string => {
+  switch (input.action) {
+    case "read":
+      return { add: [], remove: ["UNREAD"] };
+    case "unread":
+      return { add: ["UNREAD"], remove: [] };
+    case "archive":
+      return { add: [], remove: ["INBOX"] };
+    case "trash":
+      return { add: ["TRASH"], remove: ["INBOX"] };
+    case "label":
+    case "unlabel": {
+      const label = input.label?.trim() ?? "";
+      if (label === "" || SYSTEM_LABEL.test(label)) return MESSAGES.badLabel;
+      return input.action === "label" ? { add: [label], remove: [] } : { add: [], remove: [label] };
+    }
+  }
+};
+
 const draftRefusal = (input: MailCreateDraftInput): string | null => {
   try {
     assertDraftInput(input);
@@ -249,6 +280,20 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const change: Mail["Service"]["change"] = (input) => {
+    const labels = labelChangeFor(input);
+    if (typeof labels === "string") return Effect.succeed({ ok: false, message: labels });
+    return withMailbox(
+      input.mailbox,
+      ({ provider }) => provider.modifyLabels(input.messageId, labels),
+      MESSAGES.changeFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Done." } : { ok: false, message: got.message },
+      ),
+    );
+  };
+
   const googleConnect: Mail["Service"]["googleConnect"] = Effect.gen(function* () {
     const client = yield* googleClient;
     if (!client) return { ok: false, message: MESSAGES.googleNotReady } as const;
@@ -281,7 +326,7 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.signInFailed })),
   );
 
-  return Mail.of({ mailboxes, list, thread, googleConnect, createDraft, discardDraft });
+  return Mail.of({ mailboxes, list, thread, googleConnect, createDraft, discardDraft, change });
 });
 
 export const layer = Layer.effect(Mail, make);

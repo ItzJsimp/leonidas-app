@@ -83,6 +83,8 @@ import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import * as MarketingHandlers from "./toolkits/marketing/handlers.ts";
 import { MarketingToolkit } from "./toolkits/marketing/tools.ts";
+import * as MailHandlers from "./toolkits/mail/handlers.ts";
+import { MailToolkit } from "./toolkits/mail/tools.ts";
 import * as ContentHandlers from "./toolkits/content/handlers.ts";
 import * as ActionHandlers from "./toolkits/actions/handlers.ts";
 import { ActionToolkit } from "./toolkits/actions/tools.ts";
@@ -1151,6 +1153,7 @@ export const layerTools = Layer.mergeAll(
   imageToolRegistration(registerLocalVmScreenshot(), LocalVmHandlers.layerScreenshot),
   layerHtmlToolkit,
   toolkitRegistration(MarketingToolkit, MarketingHandlers.layer),
+  toolkitRegistration(MailToolkit, MailHandlers.layer),
   toolkitRegistration(ContentToolkit, ContentHandlers.layer),
   toolkitRegistration(InsightToolkit, InsightHandlers.layer),
   toolkitRegistration(ActionToolkit, ActionHandlers.layer),

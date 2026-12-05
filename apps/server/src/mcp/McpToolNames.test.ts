@@ -13,6 +13,7 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import { HtmlToolkit } from "./toolkits/html/tools.ts";
 import { InsightToolkit } from "./toolkits/insight/tools.ts";
 import { LocalVmScreenshotToolkit, LocalVmStandardToolkit } from "./toolkits/localVm/tools.ts";
+import { MailToolkit } from "./toolkits/mail/tools.ts";
 import { MarketingToolkit } from "./toolkits/marketing/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "./toolkits/preview/tools.ts";
@@ -32,6 +33,7 @@ const toolkits = [
   InsightToolkit,
   LocalVmStandardToolkit,
   LocalVmScreenshotToolkit,
+  MailToolkit,
   MarketingToolkit,
   OrchestratorToolkit,
   PreviewToolkit,
