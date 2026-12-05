@@ -22,7 +22,7 @@ import {
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
-const encodeStateJson = Schema.encodeSync(Schema.UnknownFromJsonString);
+const encodeStateJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const IDLE_BEFORE_DIGEST = Duration.minutes(2);
 const MIN_CONTEXT_TOKENS = 50_000;
 
