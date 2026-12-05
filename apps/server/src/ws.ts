@@ -3478,6 +3478,8 @@ export const layerWsRpc = (
         [WS_METHODS.mailList]: (input) => mail.list(input),
         [WS_METHODS.mailThread]: (input) => mail.thread(input),
         [WS_METHODS.mailGoogleConnect]: () => mail.googleConnect,
+        [WS_METHODS.mailCreateDraft]: (input) => mail.createDraft(input),
+        [WS_METHODS.mailDiscardDraft]: (input) => mail.discardDraft(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

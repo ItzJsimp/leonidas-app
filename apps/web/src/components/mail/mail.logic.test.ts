@@ -1,6 +1,32 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { formatMailWhen, senderLabel } from "./mail.logic";
+import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
+
+describe("replyDraftFor", () => {
+  const msg = (fromAddress: string, subject: string) => ({ fromAddress, subject });
+  it("answers the last message that is not from this mailbox", () => {
+    const got = replyDraftFor("jake@x.test", "Spring shoot", [
+      msg("sam@y.test", "Spring shoot"),
+      msg("Jake@X.test", "Re: Spring shoot"),
+    ]);
+    expect(got).toEqual({ to: "sam@y.test", subject: "Re: Spring shoot" });
+  });
+  it("does not stack Re: prefixes", () => {
+    const got = replyDraftFor("jake@x.test", "re: Hello", [msg("sam@y.test", "re: Hello")]);
+    expect(got.subject).toBe("re: Hello");
+  });
+  it("keeps the subject on one line", () => {
+    const got = replyDraftFor("jake@x.test", "Hi\r\nBcc: x@y.test", [msg("sam@y.test", "Hi")]);
+    expect(got.subject).toBe("Re: Hi Bcc: x@y.test");
+  });
+  it("uses the first message when every message is from this mailbox", () => {
+    const got = replyDraftFor("jake@x.test", "Note", [msg("jake@x.test", "Note")]);
+    expect(got.to).toBe("jake@x.test");
+  });
+  it("gives a subject for an empty one", () => {
+    expect(replyDraftFor("a@b.test", "", [msg("s@t.test", "")]).subject).toBe("Re: (no subject)");
+  });
+});
 
 const now = new Date(2026, 11, 4, 15, 0).getTime();
 

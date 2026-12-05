@@ -75,3 +75,32 @@ export const MailGoogleConnectResult = Schema.Struct({
   mailbox: Schema.optionalKey(Schema.String),
 });
 export type MailGoogleConnectResult = typeof MailGoogleConnectResult.Type;
+
+/** One reply draft. It is saved in the mailbox's Drafts folder and never sent. */
+export const MailCreateDraftInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  threadId: TrimmedNonEmptyString,
+  to: TrimmedNonEmptyString,
+  subject: Schema.String,
+  body: Schema.String,
+});
+export type MailCreateDraftInput = typeof MailCreateDraftInput.Type;
+
+export const MailCreateDraftResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  draftId: Schema.optionalKey(Schema.String),
+});
+export type MailCreateDraftResult = typeof MailCreateDraftResult.Type;
+
+export const MailDiscardDraftInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  draftId: TrimmedNonEmptyString,
+});
+export type MailDiscardDraftInput = typeof MailDiscardDraftInput.Type;
+
+export const MailDiscardDraftResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+});
+export type MailDiscardDraftResult = typeof MailDiscardDraftResult.Type;
