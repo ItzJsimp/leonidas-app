@@ -213,6 +213,8 @@ import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementSer
 import * as BackgroundCommandLimitService from "./orchestration-v2/BackgroundCommandLimitService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as KeepWarmService from "./orchestration-v2/KeepWarmService.ts";
+import * as DigestService from "./orchestration-v2/DigestService.ts";
+import * as ThreadDigests from "./persistence/ThreadDigests.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
 import * as EventStoreV2 from "./orchestration-v2/EventStore.ts";
@@ -607,6 +609,10 @@ const layerKeepWarmWorker = Layer.effectDiscard(
   KeepWarmService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
 
+const layerDigestWorker = Layer.effectDiscard(
+  DigestService.make.pipe(Effect.flatMap((service) => service.start())),
+).pipe(Layer.provide(ProjectionStoreV2.layer), Layer.provide(ThreadDigests.layer));
+
 const layerBackgroundCommandLimitWorker = Layer.effectDiscard(
   BackgroundCommandLimitService.make().pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
@@ -660,6 +666,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
   layerKeepWarmWorker,
+  layerDigestWorker,
   layerBackgroundCommandLimitWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(

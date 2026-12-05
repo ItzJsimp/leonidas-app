@@ -1,6 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { buildDigestPrompt, renderTurns, stripSecrets } from "./ThreadDigest.ts";
+import {
+  buildDigestPrompt,
+  extractiveDigest,
+  makeCallLimiter,
+  renderTurns,
+  stripSecrets,
+} from "./ThreadDigest.ts";
 
 // Built at run time so the public repo holds no secret-looking literal.
 const OPENAI_LIKE = ["sk", "-abcdefghijklmnopqrstuvwx"].join("");
@@ -72,5 +78,26 @@ describe("buildDigestPrompt", () => {
 
   it("marks a first digest", () => {
     expect(buildDigestPrompt({ previous: null, newTurns: "User: hi" })).toContain("(none yet)");
+  });
+});
+
+describe("extractiveDigest", () => {
+  it("joins previous and new turns and keeps only the newest 8000 characters", () => {
+    expect(extractiveDigest({ previous: "old", newTurns: "new" })).toBe(
+      "old" + String.fromCharCode(10).repeat(2) + "new",
+    );
+    const long = extractiveDigest({ previous: "a".repeat(9_000), newTurns: "END" });
+    expect(long.length).toBe(8_000);
+    expect(long.endsWith("END")).toBe(true);
+  });
+});
+
+describe("makeCallLimiter", () => {
+  it("caps calls per minute and per day, then frees them as time passes", () => {
+    const allow = makeCallLimiter(2, 3);
+    expect([allow(0), allow(1), allow(2)]).toEqual([true, true, false]);
+    expect(allow(60_001)).toBe(true);
+    expect(allow(120_000)).toBe(false);
+    expect(allow(86_400_001)).toBe(true);
   });
 });

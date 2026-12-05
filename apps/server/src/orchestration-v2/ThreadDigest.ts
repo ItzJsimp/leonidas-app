@@ -63,3 +63,26 @@ export function buildDigestPrompt(input: {
     input.newTurns,
   ].join("\n");
 }
+
+const EXTRACTIVE_MAX_CHARS = 8_000;
+
+/** Digest without a model: the previous digest plus the new turns, cut to the newest part. */
+export function extractiveDigest(input: {
+  readonly previous: string | null;
+  readonly newTurns: string;
+}): string {
+  const joined = [input.previous?.trim(), input.newTurns].filter(Boolean).join("\n\n");
+  return joined.length <= EXTRACTIVE_MAX_CHARS ? joined : joined.slice(-EXTRACTIVE_MAX_CHARS);
+}
+
+/** Sliding window caps for free engines, whose limits are small. */
+export function makeCallLimiter(perMinute: number, perDay: number) {
+  const stamps: number[] = [];
+  return (nowMs: number): boolean => {
+    while (stamps.length > 0 && nowMs - stamps[0]! >= 86_400_000) stamps.shift();
+    const lastMinute = stamps.filter((stamp) => nowMs - stamp < 60_000).length;
+    if (lastMinute >= perMinute || stamps.length >= perDay) return false;
+    stamps.push(nowMs);
+    return true;
+  };
+}
