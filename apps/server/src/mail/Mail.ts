@@ -128,6 +128,8 @@ const make = Effect.gen(function* () {
     const reader = makeGmailReader({
       fetch: (url, init) => fetch(url, init),
       getAccessToken: (opts) => tokens.getAccessToken(opts),
+      // 10 parallel reads: a 50-row page took 1.9 s at 3 and about 1.0 s at 10, inside Gmail quota.
+      maxInFlight: 10,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
     readers.set(address, { reader, tokens });
