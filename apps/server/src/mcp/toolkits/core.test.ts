@@ -48,6 +48,7 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
+import * as Mail from "../../mail/Mail.ts";
 import * as TaskBoardService from "../../taskBoard/TaskBoardService.ts";
 import * as ModelBenchmarks from "../../benchmarks/ModelBenchmarks.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -633,6 +634,7 @@ it.effect(
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
+          Layer.provide(Layer.mock(Mail.Mail)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
         ),
       ),
@@ -809,6 +811,7 @@ it.effect("refuses act-as-caller tools to a client caller", () =>
         Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
+        Layer.provide(Layer.mock(Mail.Mail)({})),
         Layer.provide(Layer.mock(ModelBenchmarks.ModelBenchmarks)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       ),
@@ -871,6 +874,7 @@ it.effect("a caller cannot rewrite a scheduled task that runs above its own mode
         ),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
+        Layer.provide(Layer.mock(Mail.Mail)({})),
         Layer.provide(Layer.mock(ModelBenchmarks.ModelBenchmarks)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       ),
@@ -956,6 +960,7 @@ it.effect.each(["leo_thread_interrupt", "leo_workflow_stop"])(
           Layer.provide(ServerSettings.layerTest()),
           Layer.provide(spawnGateServices),
           Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
+          Layer.provide(Layer.mock(Mail.Mail)({})),
           Layer.provide(Layer.mock(ModelBenchmarks.ModelBenchmarks)({})),
           Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
           Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
@@ -1057,6 +1062,7 @@ it.effect("discovers workflow stop targets and requires orchestration capability
         Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
         Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
         Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
+        Layer.provide(Layer.mock(Mail.Mail)({})),
         Layer.provide(Layer.mock(ModelBenchmarks.ModelBenchmarks)({})),
         Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       ),

@@ -104,3 +104,29 @@ export const MailDiscardDraftResult = Schema.Struct({
   message: Schema.String,
 });
 export type MailDiscardDraftResult = typeof MailDiscardDraftResult.Type;
+
+/** What an agent may do to one message. Nothing here deletes for good or sends. */
+export const MailChangeAction = Schema.Literals([
+  "read",
+  "unread",
+  "archive",
+  "trash",
+  "label",
+  "unlabel",
+]);
+export type MailChangeAction = typeof MailChangeAction.Type;
+
+export const MailChangeInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  messageId: TrimmedNonEmptyString,
+  action: MailChangeAction,
+  /** Needed for `label` and `unlabel`. A custom label name, never a system label. */
+  label: Schema.optionalKey(Schema.String),
+});
+export type MailChangeInput = typeof MailChangeInput.Type;
+
+export const MailChangeResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+});
+export type MailChangeResult = typeof MailChangeResult.Type;

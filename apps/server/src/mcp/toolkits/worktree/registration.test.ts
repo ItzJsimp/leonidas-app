@@ -25,6 +25,7 @@ import * as ProjectSetupScriptRunner from "#server/project/ProjectSetupScriptRun
 import * as ProviderRegistry from "#server/provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "#server/scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "#server/secrets/SecretRequests.ts";
+import * as Mail from "#server/mail/Mail.ts";
 import * as TaskBoardService from "#server/taskBoard/TaskBoardService.ts";
 import * as ModelBenchmarks from "#server/benchmarks/ModelBenchmarks.ts";
 import * as ServerSettings from "#server/serverSettings.ts";
@@ -69,6 +70,7 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(ProjectService.ProjectService)({}),
   Layer.mock(TaskBoardService.TaskBoardService)({}),
+  Layer.mock(Mail.Mail)({}),
   Layer.mock(ModelBenchmarks.ModelBenchmarks)({}),
   Layer.mock(HardwareWatch.HardwareWatch)({}),
   Layer.mock(Calendar.Calendar)({}),
