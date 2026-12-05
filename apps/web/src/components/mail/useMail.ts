@@ -1,0 +1,53 @@
+import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import type { MailGoogleConnectResult } from "@t3tools/contracts";
+
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
+import { useAtomCommand } from "~/state/use-atom-command";
+
+const OFFLINE = "Could not reach the app. Try again.";
+
+/** The connected mailboxes. Re-read with `refresh` after a sign-in. */
+export function useMailboxes() {
+  const environmentId = usePrimaryEnvironmentId();
+  return useEnvironmentQuery(
+    environmentId === null ? null : serverEnvironment.mailMailboxes({ environmentId, input: {} }),
+  );
+}
+
+/** One page of a mailbox. `query` is Gmail search text. An empty query shows the inbox. */
+export function useMailList(mailbox: string | null, query: string) {
+  const environmentId = usePrimaryEnvironmentId();
+  const text = query.trim();
+  return useEnvironmentQuery(
+    environmentId === null || mailbox === null
+      ? null
+      : serverEnvironment.mailList({
+          environmentId,
+          input: { mailbox, limit: 50, ...(text === "" ? {} : { query: text }) },
+        }),
+  );
+}
+
+export function useMailThread(mailbox: string | null, threadId: string | null) {
+  const environmentId = usePrimaryEnvironmentId();
+  return useEnvironmentQuery(
+    environmentId === null || mailbox === null || threadId === null
+      ? null
+      : serverEnvironment.mailThread({ environmentId, input: { mailbox, threadId } }),
+  );
+}
+
+function settle<A, E>(result: AtomCommandResult<A, E>, fallback: A): A {
+  return result._tag === "Success" ? result.value : fallback;
+}
+
+/** Opens Google sign-in. A failed call becomes a plain `ok: false` answer, so the screen shows words. */
+export function useMailConnect() {
+  const environmentId = usePrimaryEnvironmentId();
+  const connect = useAtomCommand(serverEnvironment.mailGoogleConnect, { reportFailure: false });
+  const failed: MailGoogleConnectResult = { ok: false, message: OFFLINE };
+  return async (): Promise<MailGoogleConnectResult> =>
+    environmentId === null ? failed : settle(await connect({ environmentId, input: {} }), failed);
+}

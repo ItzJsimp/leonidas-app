@@ -105,6 +105,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.calendarGoogleSetClient]: AuthSettingsWriteScope,
   [WS_METHODS.calendarGoogleConnect]: AuthSettingsWriteScope,
   [WS_METHODS.calendarGoogleSelect]: AuthSettingsWriteScope,
+  [WS_METHODS.mailGoogleConnect]: AuthSettingsWriteScope,
   [WS_METHODS.hardwareSetLimit]: AuthSettingsWriteScope,
   [WS_METHODS.hardwareSetDeepSensors]: AuthSettingsWriteScope,
   [WS_METHODS.hardwareAcknowledgeAlert]: AuthOrchestrationOperateScope,

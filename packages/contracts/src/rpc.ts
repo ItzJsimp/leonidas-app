@@ -610,6 +610,14 @@ import {
   CalendarRemoveInput,
 } from "./calendar.ts";
 import {
+  MailGoogleConnectResult,
+  MailListInput,
+  MailListResult,
+  MailMailboxesResult,
+  MailThreadInput,
+  MailThreadResult,
+} from "./mail.ts";
+import {
   ModelBenchmarkCatalog,
   ModelBenchmarkReport,
   ModelBenchmarkReportInput,
@@ -846,6 +854,10 @@ export const WS_METHODS = {
   calendarGoogleSetClient: "calendar.googleSetClient",
   calendarGoogleConnect: "calendar.googleConnect",
   calendarGoogleSelect: "calendar.googleSelect",
+  mailMailboxes: "mail.mailboxes",
+  mailList: "mail.list",
+  mailThread: "mail.thread",
+  mailGoogleConnect: "mail.googleConnect",
   ponytailCodexHooks: "ponytail.codexHooks",
   focusSubscribe: "focus.subscribe",
   eventsSubscribe: "events.subscribe",
@@ -2871,6 +2883,38 @@ const WsCalendarGoogleConnectRpc = defineWsRpc(WS_METHODS.calendarGoogleConnect,
   error: EnvironmentAuthorizationError,
 });
 
+const WsMailMailboxesRpc = defineWsRpc(WS_METHODS.mailMailboxes, {
+  scope: AuthOrchestrationReadScope,
+  category: "server",
+  payload: Schema.Struct({}),
+  success: MailMailboxesResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailListRpc = defineWsRpc(WS_METHODS.mailList, {
+  scope: AuthOrchestrationReadScope,
+  category: "server",
+  payload: MailListInput,
+  success: MailListResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailThreadRpc = defineWsRpc(WS_METHODS.mailThread, {
+  scope: AuthOrchestrationReadScope,
+  category: "server",
+  payload: MailThreadInput,
+  success: MailThreadResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailGoogleConnectRpc = defineWsRpc(WS_METHODS.mailGoogleConnect, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: Schema.Struct({}),
+  success: MailGoogleConnectResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsCalendarGoogleSelectRpc = defineWsRpc(WS_METHODS.calendarGoogleSelect, {
   scope: AuthSettingsWriteScope,
   category: "server",
@@ -4805,6 +4849,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsCalendarGoogleSetClientRpc,
   WsCalendarGoogleConnectRpc,
   WsCalendarGoogleSelectRpc,
+  WsMailMailboxesRpc,
+  WsMailListRpc,
+  WsMailThreadRpc,
+  WsMailGoogleConnectRpc,
   WsPonytailCodexHooksRpc,
   WsHardwareGetInventoryRpc,
   WsHardwareGetHistoryRpc,

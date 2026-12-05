@@ -12,6 +12,7 @@ export type RailTo =
   | "/scribe"
   | "/meetings"
   | "/inbox"
+  | "/mail"
   | "/today"
   | "/tasks"
   | "/projects"
@@ -104,6 +105,7 @@ const MAIN: readonly RailItem[] = [
   },
   item("work", "today", "Today", "/today", "your priorities, schedule and briefing"),
   item("work", "inbox", "Notifications", "/inbox", "what needs you and what finished"),
+  item("work", "mail", "Mail", "/mail", "read and sort your email"),
   item("work", "tasks", "Tasks", "/tasks", "what to do and what is in progress"),
   item("work", "projects", "Projects", "/projects", "the projects you work on"),
   item("brain", "memory", "Memory", "/memory", "what Leonidas knows and remembers", ["/brain"]),
