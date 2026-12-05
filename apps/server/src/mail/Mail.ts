@@ -205,7 +205,11 @@ const make = Effect.gen(function* () {
     }
     readers.get(signedIn.inbox)?.tokens.reset();
     return { ok: true, message: "Signed in.", mailbox: signedIn.inbox } as const;
-  }).pipe(Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.signInFailed })));
+  }).pipe(
+    // A page reload must not drop the mailbox after Google already saved its token.
+    Effect.uninterruptible,
+    Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.signInFailed })),
+  );
 
   return Mail.of({ mailboxes, list, thread, googleConnect });
 });
