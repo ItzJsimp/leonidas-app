@@ -5,6 +5,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { makeFreeChat } from "../automations/freeChat.ts";
@@ -21,6 +22,7 @@ import {
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
+const encodeStateJson = Schema.encodeSync(Schema.UnknownFromJsonString);
 const IDLE_BEFORE_DIGEST = Duration.minutes(2);
 const MIN_CONTEXT_TOKENS = 50_000;
 
@@ -109,7 +111,7 @@ export const make = Effect.gen(function* () {
         upToRunOrdinal: latest.ordinal,
         text:
           answer?.text.trim() ?? extractiveDigest({ previous: previous?.text ?? null, newTurns }),
-        stateJson: JSON.stringify(state),
+        stateJson: encodeStateJson(state),
         engine: answer?.engine ?? "extract",
         model: answer?.model ?? "none",
         updatedAt: DateTime.formatIso(yield* DateTime.now),
