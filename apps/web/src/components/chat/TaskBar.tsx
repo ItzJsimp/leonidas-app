@@ -66,7 +66,6 @@ export function TaskBar(props: {
   const navigate = useNavigate();
   const expanded = useTaskBarStore((state) => state.expanded);
   const setExpanded = useTaskBarStore((state) => state.setExpanded);
-  const syncReview = useTaskBarStore((state) => state.syncReview);
   const panelId = useId();
   const [justDone, setJustDone] = useState(false);
   const previous = useRef<{ id: string; status: TaskBoardTaskStatus } | null>(null);
@@ -75,11 +74,10 @@ export function TaskBar(props: {
   const status = task?.status;
   useEffect(() => {
     if (!taskId || !status) return;
-    syncReview({ id: taskId, status });
     const before = previous.current?.id === taskId ? previous.current.status : null;
     previous.current = { id: taskId, status };
     if (before !== null && before !== status && status === "done") setJustDone(true);
-  }, [taskId, status, syncReview]);
+  }, [taskId, status]);
 
   useEffect(() => {
     if (!justDone) return;
@@ -160,7 +158,7 @@ export function TaskBar(props: {
               <Button
                 variant="outline"
                 size="xs"
-                className="max-sm:h-11"
+                className="max-sm:h-9"
                 onClick={() => void navigate({ to: "/tasks", search: { task: task.id } })}
               >
                 <ExternalLinkIcon aria-hidden />
@@ -168,13 +166,13 @@ export function TaskBar(props: {
               </Button>
               {inReview ? (
                 <>
-                  <Button variant="outline" size="xs" className="max-sm:h-11" onClick={sendBack}>
+                  <Button variant="outline" size="xs" className="max-sm:h-9" onClick={sendBack}>
                     <Undo2Icon aria-hidden />
                     Send back
                   </Button>
                   <Button
                     size="xs"
-                    className="max-sm:col-span-2 max-sm:h-11"
+                    className="max-sm:col-span-2 max-sm:h-9"
                     onClick={() => approve("Approved in chat")}
                   >
                     <CheckIcon aria-hidden />
@@ -185,7 +183,7 @@ export function TaskBar(props: {
                 <Button
                   variant="outline"
                   size="xs"
-                  className="max-sm:h-11"
+                  className="max-sm:h-9"
                   onClick={() => approve("Marked done in chat")}
                 >
                   <CheckIcon aria-hidden />

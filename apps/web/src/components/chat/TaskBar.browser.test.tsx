@@ -12,7 +12,7 @@ import { TaskBar, TaskNotice } from "./TaskBar";
 const board = vi.hoisted(() => ({ status: "in_progress" }));
 
 vi.mock("./taskBarStore", () => {
-  const state = { expanded: false, setExpanded: () => {}, syncReview: () => {} };
+  const state = { expanded: false, setExpanded: () => {} };
   return { useTaskBarStore: (select: (value: typeof state) => unknown) => select(state) };
 });
 vi.mock("~/state/entities", () => ({
