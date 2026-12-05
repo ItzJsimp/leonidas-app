@@ -1,8 +1,7 @@
 ---
 name: session-handoff
-description: "Compact the session into a handoff document for a fresh agent, recap what changed, or close a chat or day. Use when switching task or engine, ending a session, or asked for a handoff or recap."
+description: "Compact the session into a handoff document for a fresh agent, recap what changed, or close a chat or day. Use only when the user asks for a handoff, a recap or a session close, in any words. Never start it unprompted."
 argument-hint: "What will the next session be used for?"
-disable-model-invocation: true
 metadata:
   scope: structural
   category: flow
