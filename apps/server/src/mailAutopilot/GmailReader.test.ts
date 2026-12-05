@@ -61,6 +61,22 @@ describe("GmailReader", () => {
     assert.equal(m.date, "2025-12-03T00:00:00.000Z");
   });
 
+  it("drops invisible padding from a newsletter preview", async () => {
+    const padded = { ...message, snippet: "Big news ͏ ‌ ͏   today" };
+    const reader = makeGmailReader({
+      getAccessToken: async () => "tok",
+      sleep: async () => {},
+      fetch: async (url) => ({
+        status: 200,
+        text: async () =>
+          JSON.stringify(
+            new URL(url).pathname.endsWith("/messages") ? { messages: [{ id: "m1" }] } : padded,
+          ),
+      }),
+    });
+    assert.equal((await reader.listMessages({})).messages[0]!.snippet, "Big news today");
+  });
+
   it("searches without forcing the inbox label and caps the page size", async () => {
     const calls: string[] = [];
     await make(calls).listMessages({ query: "from:sam newer_than:7d", limit: 500 });

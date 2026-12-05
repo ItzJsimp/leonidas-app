@@ -40,7 +40,11 @@ const unescapeSnippet = (s: string): string =>
     .replaceAll("&quot;", '"')
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
+    .replaceAll("&amp;", "&")
+    // Newsletters pad the preview with invisible characters. Drop them and collapse the gaps.
+    .replaceAll(/[­͏​-‏⁠﻿]/g, "")
+    .replaceAll(/\s{2,}/g, " ")
+    .trim();
 
 const decode = (data: unknown): string =>
   typeof data === "string" ? Buffer.from(data, "base64url").toString("utf8") : "";
