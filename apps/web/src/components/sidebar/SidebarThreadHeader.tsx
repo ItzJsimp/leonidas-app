@@ -336,7 +336,10 @@ export function SidebarThreadHeader({
       </div>
 
       {/* New chat and pinned rail tabs below the top utility divider. */}
-      <div className="flex flex-col gap-0.5 border-b border-sidebar-border/70 pb-2.5">
+      <div
+        data-sidebar-nav-block=""
+        className="flex flex-col gap-0.5 border-b border-sidebar-border/70 pb-2.5"
+      >
         <Tooltip>
           <TooltipTrigger
             render={

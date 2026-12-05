@@ -299,11 +299,12 @@ export function SettingsSidebarNav({
             : "max-md:hidden",
       )}
     >
-      <SidebarContent className="overflow-x-hidden">
-        <SidebarGroup>
-          <div className="flex flex-col gap-2">
-            {/* Back and Search stay put while the sections scroll under them and fade out. */}
-            <div className="sticky top-0 z-10 flex flex-col gap-2 bg-sidebar pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:from-sidebar after:to-transparent">
+      <SidebarContent
+        className="overflow-x-hidden"
+        // Back and Search stay put; the sections scroll under them and fade out.
+        fixedHeader={
+          <SidebarGroup>
+            <div className="flex flex-col gap-2">
               {/* The narrow section page has its own back button in the page header. */}
               {header ? (
                 <div className={cn("flex flex-col", !expanded && "max-md:hidden")}>{header}</div>
@@ -361,6 +362,11 @@ export function SettingsSidebarNav({
                 )}
               </div>
             </div>
+          </SidebarGroup>
+        }
+      >
+        <SidebarGroup>
+          <div className="flex flex-col gap-2">
             {isSearching && results.length === 0 ? (
               <p
                 role="status"

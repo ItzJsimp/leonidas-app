@@ -7,14 +7,29 @@ import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
-import { PhoneChatList } from "./PhoneDrawerExtras";
+import { PhoneChatList, PhoneDrawerSearch } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
 import { useTwoStateCounts } from "./useTwoStateData";
 
-/** A swipe that starts this close to the left edge opens the drawer once it travels the open distance. */
+/** The drawer opens once a rightward swipe travels this far and stays mostly horizontal. */
+const SWIPE_OPEN_PX = 56;
+const SWIPE_MAX_SLOPE = 0.6;
+/** A swipe that starts this close to the left edge also blocks the iOS back gesture. */
 const EDGE_SWIPE_ZONE_PX = 32;
-const EDGE_SWIPE_OPEN_PX = 56;
+
+/** True where a sideways swipe means something else: text fields, sliders, sheets and sideways scrollers. */
+function ownsHorizontalSwipe(target: EventTarget | null): boolean {
+  for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+    if (node.matches('input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"]'))
+      return true;
+    if (node.scrollWidth > node.clientWidth + 1) {
+      const overflowX = getComputedStyle(node).overflowX;
+      if (overflowX === "auto" || overflowX === "scroll") return true;
+    }
+  }
+  return false;
+}
 
 /**
  * The rail for a window under 728 px: a menu button pinned top-left opens it as a drawer. The
@@ -28,14 +43,15 @@ export function RailDrawer() {
   const needsYou = useTwoStateCounts().needsYou ?? 0;
   // Choosing an icon opens another page: the drawer has done its job.
   useEffect(() => setOpen(false), [pathname]);
-  // A swipe right from the left edge opens the drawer, like the menu button.
+  // A swipe right from anywhere opens the drawer, like the menu button. Fields, sliders and areas
+  // that scroll sideways keep their own swipes.
   useEffect(() => {
     if (open) return;
     let start: { x: number; y: number } | null = null;
     const onStart = (event: TouchEvent) => {
       const touch = event.touches[0];
       start =
-        event.touches.length === 1 && touch && touch.clientX <= EDGE_SWIPE_ZONE_PX
+        event.touches.length === 1 && touch && !ownsHorizontalSwipe(event.target)
           ? { x: touch.clientX, y: touch.clientY }
           : null;
     };
@@ -44,15 +60,16 @@ export function RailDrawer() {
       if (!start || !touch) return;
       const dx = touch.clientX - start.x;
       const dy = Math.abs(touch.clientY - start.y);
-      if (dy > Math.abs(dx) && dy > 12) {
+      // Mostly vertical: this is a scroll.
+      if (dy > Math.abs(dx) * SWIPE_MAX_SLOPE && dy > 12) {
         start = null;
         return;
       }
-      if (dx >= EDGE_SWIPE_OPEN_PX) {
+      if (dx >= SWIPE_OPEN_PX) {
         start = null;
         setOpen(true);
-      } else if (dx > 8 && event.cancelable) {
-        // Keep the page from also moving (or iOS from going back) while the swipe is ours.
+      } else if (dx > 8 && start.x <= EDGE_SWIPE_ZONE_PX && event.cancelable) {
+        // From the very edge, keep iOS from also going back while the swipe is ours.
         event.preventDefault();
       }
     };

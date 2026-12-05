@@ -1224,6 +1224,29 @@ export default function ChatView(props: ChatViewProps) {
     [],
   );
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
+  // Phone: dragging the messages down to read older ones closes an open message box, which then
+  // shows as the slim row. A tap on a field does not count; the finger must travel on the messages.
+  useEffect(() => {
+    if (!isMobileViewport || !composerOverlayElement) return;
+    let startY: number | null = null;
+    const onStart = (event: TouchEvent) => {
+      const outside = !composerOverlayElement.contains(event.target as Node);
+      startY = outside ? (event.touches[0]?.clientY ?? null) : null;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (startY === null || !touch || touch.clientY - startY < 24) return;
+      startY = null;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && composerOverlayElement.contains(active)) active.blur();
+    };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+    };
+  }, [isMobileViewport, composerOverlayElement]);
   // Space the timeline keeps clear above its end. Tracks the overlay while the
   // composer is expanded and holds that height while it rests, so the resting
   // composer never exposes rows that its expansion will cover.
