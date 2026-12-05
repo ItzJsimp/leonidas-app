@@ -19,7 +19,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 };
 
 const TAB_CLASS =
-  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "group/tab relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 /**
  * The phone's bottom tab bar: Chat, Home, Tasks and Alerts. The menu button at the top left opens the drawer.
@@ -47,13 +47,13 @@ export function PhoneTabBar() {
         const badge = tab.id === "inbox" ? needsYou : 0;
         const content = (
           <>
-            <span className="relative">
+            <span className="relative transition-[scale] duration-120 ease-drawer group-active/tab:scale-95 motion-reduce:transition-none motion-reduce:group-active/tab:scale-100">
               <Icon aria-hidden className="size-5.5" />
               {badge > 0 ? (
                 <span
                   aria-hidden
                   data-testid="tab-needs-you"
-                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-primary px-1 text-center text-3xs leading-4 font-semibold text-primary-foreground tabular-nums"
+                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full transition-[opacity,scale] duration-150 ease-drawer starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100 bg-primary px-1 text-center text-3xs leading-4 font-semibold text-primary-foreground tabular-nums"
                 >
                   {badgeText(badge)}
                 </span>
