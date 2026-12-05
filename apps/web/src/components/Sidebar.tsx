@@ -165,7 +165,6 @@ import {
   resolveSidebarThreadSection,
   resolveSidebarThreadStatus,
   floatThreadsNeedingUser,
-  sidebarThreadNeedsUser,
   resolveThreadLastVisitedAt,
   searchSidebarThreads,
   shouldCreateNewThreadInCurrentProject,
@@ -541,8 +540,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // Manual is the only drag order. Every other sort orders rows by time, with
   // group headers or as one flat list.
   const groupedSidebar = !sidebarView.manualOrder;
-  // The Status view shows working chats in its Working lane, so the shelf hides.
-  const workingShelfActive = workingShelfEnabled && sidebarView.groupBy !== "status";
+  // Working stays at the bottom in every view, with a gap above it.
+  const workingShelfActive = workingShelfEnabled;
   // Manual order wins over the shelf's time order.
   const activeTimeOrdered = workingShelfActive && !sidebarView.manualOrder;
   const [needsAttentionOnly, setNeedsAttentionOnly] = useLocalStorage(
