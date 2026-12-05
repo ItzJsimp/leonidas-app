@@ -1332,6 +1332,14 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "mail:mailGoogleConnect",
       tag: WS_METHODS.mailGoogleConnect,
     }),
+    mailCreateDraft: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailCreateDraft",
+      tag: WS_METHODS.mailCreateDraft,
+    }),
+    mailDiscardDraft: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailDiscardDraft",
+      tag: WS_METHODS.mailDiscardDraft,
+    }),
     calendarTestLink: createEnvironmentRpcCommand(runtime, {
       label: "calendar:calendarTestLink",
       tag: WS_METHODS.calendarTestLink,

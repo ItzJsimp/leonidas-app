@@ -1,9 +1,14 @@
 // @effect-diagnostics globalFetch:off globalTimers:off - the Gmail adapters are promise based and take fetch and sleep as injected values.
 /**
- * The Mail tab's server side: which mailboxes are connected, the inbox list, thread view and
- * Google sign-in. Read only. Google tokens stay in the ServerSecretStore and never reach a client.
+ * The Mail tab's server side: which mailboxes are connected, the inbox list, thread view, Google
+ * sign-in and reply drafts. Drafts stay in the mailbox's Drafts folder. This service has no call
+ * that sends mail. Google tokens stay in the ServerSecretStore and never reach a client.
  */
 import type {
+  MailCreateDraftInput,
+  MailCreateDraftResult,
+  MailDiscardDraftInput,
+  MailDiscardDraftResult,
   MailGoogleConnectResult,
   MailListInput,
   MailListResult,
@@ -11,7 +16,12 @@ import type {
   MailThreadInput,
   MailThreadResult,
 } from "@t3tools/contracts";
-import { ProviderError, type MailReader } from "@t3tools/mail-autopilot";
+import {
+  assertDraftInput,
+  ProviderError,
+  type MailProvider,
+  type MailReader,
+} from "@t3tools/mail-autopilot";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -21,6 +31,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
+import { makeGmailProvider } from "../mailAutopilot/GmailProvider.ts";
 import { makeGmailReader } from "../mailAutopilot/GmailReader.ts";
 import {
   connectGoogle,
@@ -50,6 +61,9 @@ const MESSAGES = {
   googleNotReady: "Google sign-in is not set up yet. Save a Google client ID in Calendar first.",
   unknownMailbox: "That mailbox is not connected.",
   reconnect: "Google sign-in ended for this mailbox. Connect it again.",
+  badRecipient: "Use one plain address to reply to.",
+  badSubject: "The subject must be one line.",
+  draftFailed: "Could not save the draft. Try again in a moment.",
   failed: "Could not read this mailbox. Try again in a moment.",
   signInFailed: "Google sign-in did not finish. Try again.",
 } as const;
@@ -61,15 +75,30 @@ export class Mail extends Context.Service<
     readonly list: (input: MailListInput) => Effect.Effect<MailListResult>;
     readonly thread: (input: MailThreadInput) => Effect.Effect<MailThreadResult>;
     readonly googleConnect: Effect.Effect<MailGoogleConnectResult>;
+    /** Saves a reply in Drafts. It never sends. */
+    readonly createDraft: (input: MailCreateDraftInput) => Effect.Effect<MailCreateDraftResult>;
+    readonly discardDraft: (input: MailDiscardDraftInput) => Effect.Effect<MailDiscardDraftResult>;
   }
 >()("t3/mail/Mail") {}
 
-class MailFailure extends Data.TaggedError("MailFailure")<{ readonly cause: unknown }> {}
+class MailFailure extends Data.TaggedError("MailFailure")<{
+  readonly cause: unknown;
+  readonly fallback?: string;
+}> {}
 
-const plainReason = (err: unknown): string =>
-  err instanceof ProviderError && err.code === "needsReconnect"
-    ? MESSAGES.reconnect
-    : MESSAGES.failed;
+const plainReason = (err: unknown, fallback: string = MESSAGES.failed): string =>
+  err instanceof ProviderError && err.code === "needsReconnect" ? MESSAGES.reconnect : fallback;
+
+/** Null when the draft is safe to hand to a provider, otherwise the plain-words reason. */
+const draftRefusal = (input: MailCreateDraftInput): string | null => {
+  try {
+    assertDraftInput(input);
+    return null;
+  } catch (err) {
+    if (!(err instanceof ProviderError)) throw err;
+    return err.message.startsWith("subject") ? MESSAGES.badSubject : MESSAGES.badRecipient;
+  }
+};
 
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore;
@@ -112,11 +141,14 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  // One reader per mailbox, so token refreshes are shared between calls.
-  const readers = new Map<string, { reader: MailReader; tokens: TokenSource }>();
-  const readerFor = (client: GoogleClient, address: string) => {
+  // One reader and one provider per mailbox, so token refreshes are shared between calls.
+  const readers = new Map<
+    string,
+    { reader: MailReader; provider: MailProvider; tokens: TokenSource }
+  >();
+  const toolsFor = (client: GoogleClient, address: string) => {
     const known = readers.get(address);
-    if (known) return known.reader;
+    if (known) return known;
     const tokens = makeTokenSource({
       client,
       inbox: address,
@@ -125,32 +157,38 @@ const make = Effect.gen(function* () {
       // @effect-diagnostics-next-line globalDate:off
       now: () => Date.now(),
     });
-    const reader = makeGmailReader({
-      fetch: (url, init) => fetch(url, init),
-      getAccessToken: (opts) => tokens.getAccessToken(opts),
-      // 10 parallel reads: a 50-row page took 1.9 s at 3 and about 1.0 s at 10, inside Gmail quota.
-      maxInFlight: 10,
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    });
-    readers.set(address, { reader, tokens });
-    return reader;
+    const deps = {
+      fetch: (url: string, init: Parameters<typeof fetch>[1]) => fetch(url, init),
+      getAccessToken: (opts?: { force?: boolean }) => tokens.getAccessToken(opts),
+      sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    };
+    // 10 parallel reads: a 50-row page took 1.9 s at 3 and about 1.0 s at 10, inside Gmail quota.
+    const reader = makeGmailReader({ ...deps, maxInFlight: 10 });
+    const provider = makeGmailProvider(deps);
+    const made = { reader, provider, tokens };
+    readers.set(address, made);
+    return made;
   };
 
-  /** Resolves the reader for a connected mailbox, or the plain-words reason it is not ready. */
-  const withReader = Effect.fn("Mail.withReader")(
-    function* <A>(address: string, run: (reader: MailReader) => Promise<A>) {
+  /** Resolves the tools for a connected mailbox, or the plain-words reason it is not ready. */
+  const withMailbox = Effect.fn("Mail.withMailbox")(
+    function* <A>(
+      address: string,
+      run: (tools: { reader: MailReader; provider: MailProvider }) => Promise<A>,
+      fallback: string = MESSAGES.failed,
+    ) {
       const client = yield* googleClient;
       if (!client) return { ok: false, message: MESSAGES.googleNotReady } as const;
       const known = yield* loadMailboxes;
       if (!known.includes(address)) return { ok: false, message: MESSAGES.unknownMailbox } as const;
       const value = yield* Effect.tryPromise({
-        try: () => run(readerFor(client, address)),
-        catch: (cause) => new MailFailure({ cause }),
+        try: () => run(toolsFor(client, address)),
+        catch: (cause) => new MailFailure({ cause, fallback }),
       });
       return { ok: true, value } as const;
     },
     Effect.catch((cause: MailFailure) =>
-      Effect.succeed({ ok: false, message: plainReason(cause.cause) } as const),
+      Effect.succeed({ ok: false, message: plainReason(cause.cause, cause.fallback) } as const),
     ),
   );
 
@@ -159,7 +197,7 @@ const make = Effect.gen(function* () {
   );
 
   const list: Mail["Service"]["list"] = (input) =>
-    withReader(input.mailbox, (reader) =>
+    withMailbox(input.mailbox, ({ reader }) =>
       reader.listMessages({
         ...(input.query === undefined ? {} : { query: input.query }),
         ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
@@ -175,9 +213,39 @@ const make = Effect.gen(function* () {
     );
 
   const thread: Mail["Service"]["thread"] = (input) =>
-    withReader(input.mailbox, (reader) => reader.getThread(input.threadId)).pipe(
+    withMailbox(input.mailbox, ({ reader }) => reader.getThread(input.threadId)).pipe(
       Effect.map((got) =>
         got.ok ? { ok: true, message: "", thread: got.value } : { ok: false, message: got.message },
+      ),
+    );
+
+  const createDraft: Mail["Service"]["createDraft"] = (input) => {
+    // Header safety first: a bad recipient or subject never reaches the network.
+    const refusal = draftRefusal(input);
+    if (refusal !== null) return Effect.succeed({ ok: false, message: refusal });
+    return withMailbox(
+      input.mailbox,
+      ({ provider }) =>
+        provider.createDraft({
+          threadId: input.threadId,
+          to: input.to,
+          subject: input.subject,
+          body: input.body,
+        }),
+      MESSAGES.draftFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "Draft saved.", draftId: got.value.id }
+          : { ok: false, message: got.message },
+      ),
+    );
+  };
+
+  const discardDraft: Mail["Service"]["discardDraft"] = (input) =>
+    withMailbox(input.mailbox, ({ provider }) => provider.deleteDraft(input.draftId)).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Draft discarded." } : { ok: false, message: got.message },
       ),
     );
 
@@ -213,7 +281,7 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.signInFailed })),
   );
 
-  return Mail.of({ mailboxes, list, thread, googleConnect });
+  return Mail.of({ mailboxes, list, thread, googleConnect, createDraft, discardDraft });
 });
 
 export const layer = Layer.effect(Mail, make);

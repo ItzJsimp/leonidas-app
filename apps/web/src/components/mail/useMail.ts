@@ -1,5 +1,9 @@
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { MailGoogleConnectResult } from "@t3tools/contracts";
+import type {
+  MailCreateDraftResult,
+  MailDiscardDraftResult,
+  MailGoogleConnectResult,
+} from "@t3tools/contracts";
 
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -50,4 +54,33 @@ export function useMailConnect() {
   const failed: MailGoogleConnectResult = { ok: false, message: OFFLINE };
   return async (): Promise<MailGoogleConnectResult> =>
     environmentId === null ? failed : settle(await connect({ environmentId, input: {} }), failed);
+}
+
+export interface MailDraftFields {
+  readonly mailbox: string;
+  readonly threadId: string;
+  readonly to: string;
+  readonly subject: string;
+  readonly body: string;
+}
+
+/** Saves a reply in the mailbox's Drafts folder. Nothing is sent. */
+export function useMailCreateDraft() {
+  const environmentId = usePrimaryEnvironmentId();
+  const create = useAtomCommand(serverEnvironment.mailCreateDraft, { reportFailure: false });
+  const failed: MailCreateDraftResult = { ok: false, message: OFFLINE };
+  return async (fields: MailDraftFields): Promise<MailCreateDraftResult> =>
+    environmentId === null
+      ? failed
+      : settle(await create({ environmentId, input: fields }), failed);
+}
+
+export function useMailDiscardDraft() {
+  const environmentId = usePrimaryEnvironmentId();
+  const discard = useAtomCommand(serverEnvironment.mailDiscardDraft, { reportFailure: false });
+  const failed: MailDiscardDraftResult = { ok: false, message: OFFLINE };
+  return async (mailbox: string, draftId: string): Promise<MailDiscardDraftResult> =>
+    environmentId === null
+      ? failed
+      : settle(await discard({ environmentId, input: { mailbox, draftId } }), failed);
 }

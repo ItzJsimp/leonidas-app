@@ -73,4 +73,86 @@ describe("Mail service", () => {
       }),
     ),
   );
+  it.effect("refuses a draft for a mailbox that was never connected", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) =>
+        mail.createDraft({
+          mailbox: "other@example.test",
+          threadId: "t1",
+          to: "sam@example.test",
+          subject: "Re: Hi",
+          body: "Thanks.",
+        }),
+    ).pipe(
+      Effect.map((got) => {
+        expect(got.ok).toBe(false);
+        expect(got.message).toBe("That mailbox is not connected.");
+        expect(got.draftId).toBeUndefined();
+      }),
+    ),
+  );
+
+  it.effect("refuses a draft with more than one recipient before any network call", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) =>
+        mail.createDraft({
+          mailbox: "jake@example.test",
+          threadId: "t1",
+          to: "sam@example.test, kim@example.test",
+          subject: "Re: Hi",
+          body: "Thanks.",
+        }),
+    ).pipe(
+      Effect.map((got) => {
+        expect(got.ok).toBe(false);
+        expect(got.message).toBe("Use one plain address to reply to.");
+      }),
+    ),
+  );
+
+  it.effect("refuses a subject with a line break", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) =>
+        mail.createDraft({
+          mailbox: "jake@example.test",
+          threadId: "t1",
+          to: "sam@example.test",
+          subject: "Re: Hi\r\nBcc: x@example.test",
+          body: "Thanks.",
+        }),
+    ).pipe(Effect.map((got) => expect(got.ok).toBe(false))),
+  );
+
+  it.effect("refuses to discard a draft in a mailbox that was never connected", () =>
+    withMail(
+      new Map([
+        ["mail-mailboxes", boxes],
+        ["calendar-google-client", client],
+      ]),
+      (mail) => mail.discardDraft({ mailbox: "other@example.test", draftId: "d1" }),
+    ).pipe(
+      Effect.map((got) => {
+        expect(got.ok).toBe(false);
+        expect(got.message).toBe("That mailbox is not connected.");
+      }),
+    ),
+  );
+
+  it.effect("has no call that sends mail (Draft only)", () =>
+    withMail(new Map(), (mail) => Effect.succeed(Object.keys(mail))).pipe(
+      Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual([])),
+    ),
+  );
 });

@@ -8,7 +8,8 @@ import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { cn } from "~/lib/utils";
 
-import { formatMailWhen, senderLabel } from "./mail.logic";
+import { DraftPanel } from "./DraftPanel";
+import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
 import { useMailboxes, useMailConnect, useMailList, useMailThread } from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
@@ -116,6 +117,12 @@ function ThreadPane(props: {
               ) : null}
             </article>
           ))}
+          <DraftPanel
+            key={thread.id}
+            mailbox={props.mailbox}
+            threadId={thread.id}
+            {...replyDraftFor(props.mailbox, thread.subject, thread.messages)}
+          />
         </>
       )}
     </div>
