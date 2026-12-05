@@ -1,5 +1,4 @@
-import { it, expect } from "@effect/vitest";
-import { vi } from "vitest";
+import { expect, it, vi } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   OPENROUTER_DRIVER_KIND,
