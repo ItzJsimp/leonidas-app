@@ -10,12 +10,10 @@ import {
   type AutomationsRunNowResult,
   type AutomationsSetEnabledInput,
   type AutomationsSetScheduleInput,
-  OPENROUTER_DRIVER_KIND,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -23,9 +21,7 @@ import * as NodePath from "node:path";
 import * as ServerConfig from "../config.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as VoiceKeyStore from "../scribe/VoiceKeyStore.ts";
 import { forkParked } from "../serverActivation.ts";
-import { ServerSettingsService } from "../serverSettings.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
 import {
   BUILT_INS,
@@ -38,12 +34,11 @@ import {
   writeState,
 } from "./catalog.ts";
 import { execFile } from "./check.ts";
-import { type FreeStep, makeFreeChat } from "./freeChat.ts";
+import { makeFreeChat } from "./freeChat.ts";
+import { makeFreeStepsReader } from "./freeSteps.ts";
 import { readRegister } from "./register.ts";
 import { controlWindowsTask, TASK_PREFIX, type TaskAction } from "./windowsTasks.ts";
 
-/** Groq model Auto-pick skills uses by default (`composerAutoPickGroqModel`). */
-const GROQ_FREE_MODEL = "qwen/qwen3.8-27b";
 /** The file the AIOS register script reads, so the tab and the register list the same app automations. */
 const PUBLISHED_FILE = "automations/app-automations.json";
 /**
@@ -96,8 +91,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const projectService = yield* ProjectService.ProjectService;
   const taskBoard = yield* TaskBoardService;
-  const settingsService = yield* ServerSettingsService;
-  const voiceKeys = yield* Effect.serviceOption(VoiceKeyStore.VoiceKeyStore);
+  const freeSteps = yield* makeFreeStepsReader;
   const stateFile = NodePath.join(config.stateDir, "automations.json");
   const running = new Set<string>();
 
@@ -107,30 +101,6 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => []),
       Effect.flatMap((projects) => taskBoard.aiosRoot(projects, workspaceId)),
     );
-
-  const freeSteps = Effect.gen(function* () {
-    const steps: FreeStep[] = [];
-    const settings = yield* settingsService.getSettings.pipe(Effect.option);
-    if (Option.isSome(settings)) {
-      for (const instance of Object.values(settings.value.providerInstances)) {
-        // The free router bills $0, so a key saved for chat serves even when chat use is off.
-        if (instance.driver !== OPENROUTER_DRIVER_KIND) continue;
-        const key = (instance.config as { apiKey?: unknown } | undefined)?.apiKey;
-        if (typeof key === "string" && key.trim()) {
-          steps.push({ engine: "openrouter", model: "openrouter/free", key: key.trim() });
-          break;
-        }
-      }
-    }
-    if (Option.isSome(voiceKeys)) {
-      const groq = yield* voiceKeys.value.get.pipe(
-        Effect.orElseSucceed(() => Option.none<string>()),
-      );
-      if (Option.isSome(groq))
-        steps.push({ engine: "groq", model: GROQ_FREE_MODEL, key: groq.value });
-    }
-    return steps;
-  });
 
   const publish = (root: string, state: StateFile) => {
     const repo = builderRepo(root);

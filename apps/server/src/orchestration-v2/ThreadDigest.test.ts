@@ -1,0 +1,76 @@
+import { describe, expect, it } from "@effect/vitest";
+
+import { buildDigestPrompt, renderTurns, stripSecrets } from "./ThreadDigest.ts";
+
+// Built at run time so the public repo holds no secret-looking literal.
+const OPENAI_LIKE = ["sk", "-abcdefghijklmnopqrstuvwx"].join("");
+const GITHUB_LIKE = ["ghp", "_abcdefghijklmnopqrstuvwxyz0123"].join("");
+const BEARER_LIKE = ["Bearer", " abcdefghijklmnopqrstuvwxyz"].join("");
+const AWS_LIKE = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
+const PEM_START = ["-----BEGIN PRIV", "ATE KEY-----"].join("");
+const PEM_END = ["-----END PRIV", "ATE KEY-----"].join("");
+
+describe("stripSecrets", () => {
+  it("removes keys, tokens and key=value secrets", () => {
+    const text = [
+      `key ${OPENAI_LIKE} used`,
+      `token ${GITHUB_LIKE} here`,
+      `Authorization: ${BEARER_LIKE}`,
+      `OPENROUTER_API_${"KEY"}=or-verysecretvalue123`,
+      'password: "hunter2hunter2"',
+      AWS_LIKE,
+      `${PEM_START}\nabc\n${PEM_END}`,
+    ].join("\n");
+    const out = stripSecrets(text);
+    for (const leaked of [
+      "sk-abc",
+      "ghp_abc",
+      "abcdefghijklmnopqrstuvwxyz",
+      "verysecret",
+      "hunter2",
+      "AKIAABC",
+      "BEGIN PRIVATE",
+    ])
+      expect(out).not.toContain(leaked);
+    expect(out).toContain("[secret removed]");
+  });
+
+  it("keeps ordinary text, paths and short words", () => {
+    const text = "Edit apps/server/src/server.ts and set the token count to 5.";
+    expect(stripSecrets(text)).toBe(text);
+  });
+});
+
+describe("renderTurns", () => {
+  it("labels roles, skips empty messages and strips secrets", () => {
+    const out = renderTurns([
+      { role: "user", text: `use ${OPENAI_LIKE}` },
+      { role: "assistant", text: "   " },
+      { role: "assistant", text: "Done." },
+    ]);
+    expect(out).toBe("User: use [secret removed]\n\nAssistant: Done.");
+  });
+
+  it("clips a long message to its head and tail", () => {
+    const out = renderTurns([{ role: "user", text: `A${"x".repeat(10_000)}Z` }]);
+    expect(out.length).toBeLessThan(4_200);
+    expect(out).toContain("[...cut...]");
+    expect(out.startsWith("User: A")).toBe(true);
+    expect(out.endsWith("Z")).toBe(true);
+  });
+});
+
+describe("buildDigestPrompt", () => {
+  it("includes the previous digest and the new turns", () => {
+    const prompt = buildDigestPrompt({
+      previous: "Goal: ship keep-warm.",
+      newTurns: "User: next?",
+    });
+    expect(prompt).toContain("PREVIOUS DIGEST:\nGoal: ship keep-warm.");
+    expect(prompt).toContain("NEW TURNS:\nUser: next?");
+  });
+
+  it("marks a first digest", () => {
+    expect(buildDigestPrompt({ previous: null, newTurns: "User: hi" })).toContain("(none yet)");
+  });
+});
