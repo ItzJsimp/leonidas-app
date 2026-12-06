@@ -3,6 +3,7 @@ import { memo } from "react";
 
 import { cn } from "~/lib/utils";
 import { ComposerBanner } from "./ComposerBanner";
+import { TrayChip } from "./ComposerBannerStack";
 
 export const ComposerStashBadge = memo(function ComposerStashBadge(props: {
   count: number;
@@ -26,33 +27,20 @@ export const ComposerStashBadge = memo(function ComposerStashBadge(props: {
   );
 
   return (
-    <ComposerBanner.Root
-      density="comfortable"
-      width="content"
-      data-composer-shoulder-tab
-      className="ml-auto"
+    <TrayChip
+      data-prompt-stash-badge="true"
+      aria-label={`Saved drafts: ${props.count}. Open saved drafts.`}
+      aria-expanded={props.menuOpen}
+      className={cn(
+        props.menuOpen && "pointer-events-none",
+        (props.menuOpen || props.pulsing) && "text-foreground",
+      )}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={props.onToggleMenu}
     >
-      <ComposerBanner.Row
-        render={<button type="button" />}
-        data-prompt-stash-badge="true"
-        aria-label={`Saved drafts: ${props.count}. Open saved drafts.`}
-        aria-expanded={props.menuOpen}
-        className={cn(
-          "transition-colors duration-200",
-          props.menuOpen && "pointer-events-none",
-          props.menuOpen || props.pulsing
-            ? "text-foreground"
-            : "text-muted-foreground hover:text-foreground",
-        )}
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onToggleMenu}
-      >
-        <ComposerBanner.Icon>
-          <BookmarkIcon />
-        </ComposerBanner.Icon>
-        <ComposerBanner.Content>Saved drafts</ComposerBanner.Content>
-        <ComposerBanner.Actions>{count}</ComposerBanner.Actions>
-      </ComposerBanner.Row>
-    </ComposerBanner.Root>
+      <BookmarkIcon />
+      Saved drafts
+      {count}
+    </TrayChip>
   );
 });

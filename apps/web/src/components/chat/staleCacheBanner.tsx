@@ -64,6 +64,7 @@ export function useStaleCacheBanner({
   return {
     id: "stale-cache",
     variant: "info",
+    priority: "note",
     icon: <ClockIcon />,
     title: "Cache expired",
     description: `Next message re-reads ${formatTokenCount(tokens)} tokens.`,

@@ -73,6 +73,7 @@ export function useTurnHandoffBanner({
     return {
       id: "turn-handoff",
       variant: "info",
+      priority: "note",
       icon: <ArrowRightIcon />,
       title: `${turnCount} turns in this thread`,
       description: "Save a handoff at a good stopping point to continue in a fresh thread.",
