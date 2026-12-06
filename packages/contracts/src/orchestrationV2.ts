@@ -225,6 +225,8 @@ export const OrchestrationV2ContextTransfer = Schema.Struct({
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
   consumedAt: Schema.NullOr(Schema.DateTimeUtc),
+  /** A fork that restarts the provider session from a digest and recent turns, never a native fork. */
+  light: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2ContextTransfer = typeof OrchestrationV2ContextTransfer.Type;
 
@@ -3099,6 +3101,7 @@ export const OrchestrationV2Command = Schema.Union([
     targetThreadId: ThreadId,
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
     title: Schema.optional(TrimmedNonEmptyString),
+    light: Schema.optional(Schema.Boolean),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

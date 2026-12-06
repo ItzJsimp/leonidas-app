@@ -7,6 +7,7 @@ import {
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 
@@ -21,6 +22,7 @@ import {
 import * as ThreadSearch from "#server/orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "#server/scheduledTasks/ScheduledTaskService.ts";
 import { queuedRunsInDeliveryOrder } from "#server/orchestration-v2/QueuedRunOrder.ts";
+import { searchLog } from "./logSearch.ts";
 import { ThreadToolkit } from "./tools.ts";
 
 function queueEntry(
@@ -119,6 +121,22 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           projectId === undefined
             ? result.matches
             : result.matches.filter((match) => match.projectId === projectId),
+      };
+    }),
+  ),
+  leo_thread_log_search: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const { projection } = yield* readThread(input.threadId, ["messages"]);
+      return {
+        matches: searchLog(
+          projection.messages.map((message) => ({
+            role: message.role,
+            text: message.text,
+            createdAt: DateTime.formatIso(message.createdAt),
+          })),
+          input.query,
+          input.limit,
+        ),
       };
     }),
   ),

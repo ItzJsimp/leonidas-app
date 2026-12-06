@@ -3,6 +3,8 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   buildDigestPrompt,
   buildDigestState,
+  buildLightSeedPreface,
+  decodeDigestState,
   extractiveDigest,
   makeCallLimiter,
   renderTurns,
@@ -130,5 +132,39 @@ describe("tailTurns", () => {
   });
   it("always keeps the newest message, even over budget", () => {
     expect(tailTurns(messages, 1)).toBe("User: three");
+  });
+});
+
+describe("light fork seed", () => {
+  const state = buildDigestState({
+    interactionMode: "plan",
+    runtimeMode: "full-access",
+    todos: [{ text: "Write test", status: "running" }],
+    pendingRequestKinds: [],
+    backgroundTasks: [{ kind: "command", description: "dev server" }],
+    changedFiles: ["a.ts"],
+  });
+
+  it("names the source thread and the search tool, and lists the state", () => {
+    const text = buildLightSeedPreface({ sourceThreadId: "t-1", digest: "Old facts", state });
+    expect(text).toContain('threadId "t-1"');
+    expect(text).toContain("leo_thread_log_search");
+    expect(text).toContain("Old facts");
+    expect(text).toContain("[running] Write test");
+    expect(text).toContain("command: dev server");
+    expect(text).toContain("Read a file again before you edit it");
+  });
+
+  it("works with no digest and no state", () => {
+    const text = buildLightSeedPreface({ sourceThreadId: "t-1", digest: null, state: null });
+    expect(text).not.toContain("Digest of older turns");
+    expect(text).not.toContain("State when the thread stopped");
+  });
+
+  it("decodes a stored state block and ignores a bad one", () => {
+    const stored = JSON.stringify(state);
+    expect(decodeDigestState(stored)).toEqual(state);
+    expect(decodeDigestState("{}")).toBeNull();
+    expect(decodeDigestState(null)).toBeNull();
   });
 });

@@ -394,6 +394,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "thread-merge",
   ),
   leo_thread_search: tool(["Search", "Searching", "Searched", "chat content"], "thread-search"),
+  leo_thread_log_search: tool(["Search", "Searching", "Searched", "one chat"], "thread-search"),
   leo_thread_transfers: tool(["Read", "Reading", "Read", "chat transfers"], "thread-transfers"),
   leo_thread_organize: tool(["Organize", "Organizing", "Organized", "a chat"], "thread-organize"),
   leo_thread_update: tool(["Update", "Updating", "Updated", "chat details"], "thread-update"),

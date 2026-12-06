@@ -3,6 +3,9 @@
  * write the prompt a free model uses to fold new turns into the previous digest.
  */
 
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
 const SECRET_REMOVED = "[secret removed]";
 
 const SECRET_PATTERNS: ReadonlyArray<RegExp> = [
@@ -140,4 +143,60 @@ export function tailTurns(
     used += text.length + 2;
   }
   return kept.toReversed().join("\n\n");
+}
+
+/** Seed budget for a light fork, up from the default handoff cap. */
+export const LIGHT_FORK_TOKEN_CAP = 40_000;
+
+const DigestStateSchema = Schema.Struct({
+  interactionMode: Schema.String,
+  runtimeMode: Schema.String,
+  todos: Schema.Array(Schema.Struct({ text: Schema.String, status: Schema.String })),
+  pendingRequests: Schema.Array(Schema.String),
+  backgroundTasks: Schema.Array(Schema.String),
+  changedFiles: Schema.Array(Schema.String),
+});
+
+/** Reads the stored state block. Returns null when the text is missing or from an older shape. */
+export function decodeDigestState(stateJson: string | null | undefined): DigestState | null {
+  if (!stateJson) return null;
+  return Option.getOrNull(
+    Schema.decodeUnknownOption(Schema.fromJsonString(DigestStateSchema))(stateJson),
+  );
+}
+
+/** Text placed before the recent turns when a light fork restarts the provider session. */
+export function buildLightSeedPreface(input: {
+  readonly sourceThreadId: string;
+  readonly digest: string | null;
+  readonly state: DigestState | null;
+}): string {
+  const lines = [
+    `This chat continues thread ${input.sourceThreadId} after its prompt cache expired. Only the newest turns are replayed below.`,
+    `For an exact fact from an older turn, call the leo_thread_log_search tool with threadId "${input.sourceThreadId}", then leo_thread_read.`,
+  ];
+  if (input.digest?.trim()) lines.push("", "Digest of older turns:", input.digest.trim());
+  const state = input.state;
+  if (state) {
+    lines.push(
+      "",
+      "State when the thread stopped:",
+      `- Mode: ${state.interactionMode}, ${state.runtimeMode}`,
+    );
+    if (state.todos.length > 0)
+      lines.push(
+        `- Todos: ${state.todos.map((todo) => `[${todo.status}] ${todo.text}`).join("; ")}`,
+      );
+    if (state.pendingRequests.length > 0)
+      lines.push(`- Waiting for an answer: ${state.pendingRequests.join(", ")}`);
+    if (state.backgroundTasks.length > 0)
+      lines.push(
+        `- Background work did not survive the restart: ${state.backgroundTasks.join("; ")}`,
+      );
+    if (state.changedFiles.length > 0)
+      lines.push(
+        `- Files changed: ${state.changedFiles.join(", ")}. Read a file again before you edit it.`,
+      );
+  }
+  return lines.join("\n");
 }
