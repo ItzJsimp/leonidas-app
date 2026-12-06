@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 
 // @ts-expect-error The guard is a plain .mjs script with no type declarations.
-import { checkBash, checkEdit, editPaths } from "./agent-guard.mjs";
+import { checkBash, checkEdit, editPaths, shellWritePaths } from "./agent-guard.mjs";
 
 describe("checkBash", () => {
   it.each([
@@ -69,5 +69,59 @@ describe("editPaths and checkEdit", () => {
     expect(
       checkEdit([NodePath.join(root, "a.ts")], root, { LEONIDAS_ALLOW_MAIN_EDIT: "1" }),
     ).toBeNull();
+  });
+});
+
+describe("shellWritePaths", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-shell-"));
+  const outside = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-out-"));
+  NodeFS.mkdirSync(NodePath.join(root, ".git"));
+  const inRoot = (name: string) => NodePath.resolve(root, name);
+
+  it("finds the heredoc append that once reached the main checkout", () => {
+    const command = "cat >> CONTEXT.md <<'EOF'\nhello > world\nEOF";
+    expect(shellWritePaths(command, root)).toEqual([inRoot("CONTEXT.md")]);
+    expect(checkEdit(shellWritePaths(command, root), root, {})).toContain("main checkout");
+  });
+
+  it.each([
+    "echo x > a.txt",
+    "echo x 2>> a.txt",
+    "Set-Content -Path a.txt -Value x",
+    '"x" | Out-File a.txt',
+    "New-Item -ItemType File -Force a.txt",
+    "Copy-Item src.txt -Destination a.txt",
+    "mv /tmp/x a.txt",
+    "sed -i 's/a/b/' a.txt",
+    "rm -f a.txt",
+    "rtk proxy tee -a a.txt",
+    "@'\nfoo > bar\n'@ | Set-Content a.txt",
+  ])("finds the write target: %s", (command) => {
+    expect(shellWritePaths(command, root)).toEqual([inRoot("a.txt")]);
+  });
+
+  it.each([
+    'echo "a > b"',
+    "vp test run x 2>&1",
+    "ls > /dev/null",
+    "Get-Item x 2>$null",
+    'node -e "const f = (x) => x > 1"',
+    "sed -n 1,20p a.txt",
+    "cat a.txt",
+  ])("finds no write: %s", (command) => {
+    expect(shellWritePaths(command, root)).toEqual([]);
+  });
+
+  it("allows writes outside the main checkout", () => {
+    const paths = shellWritePaths(`New-Item -ItemType Directory -Force "${outside}/x"`, root);
+    expect(paths).toEqual([NodePath.resolve(outside, "x")]);
+    expect(checkEdit(paths, root, {})).toBeNull();
+  });
+
+  // eslint-disable-next-line t3code/no-global-process-runtime -- The drive path rule exists only on a Windows host.
+  it.runIf(process.platform === "win32")("reads Git Bash drive paths", () => {
+    expect(shellWritePaths("echo x > /d/dir/a.txt", root)).toEqual([
+      NodePath.resolve("D:/dir/a.txt"),
+    ]);
   });
 });

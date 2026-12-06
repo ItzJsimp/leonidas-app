@@ -112,6 +112,6 @@ if (-not $NoWorktree) {
 "claimed: $Task by $Owner in $worktree on $branch"
 if (-not $NoWorktree) {
     # pnpm fails in Git Bash (missing corepack file): use the main checkout's vp (agent-gotchas.md).
-    "install: cd $worktree; $((Split-Path $common -Parent) -replace '\', '/')/node_modules/.bin/vp i --frozen-lockfile"
+    "install: cd $worktree; $((Split-Path $common -Parent) -replace '\\', '/')/node_modules/.bin/vp i --frozen-lockfile"
 }
 exit 0
