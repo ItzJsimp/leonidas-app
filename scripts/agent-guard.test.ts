@@ -44,6 +44,99 @@ describe("checkBash", () => {
   });
 });
 
+describe("checkBash, rules that were text", () => {
+  it.each(["git stash", "git stash push -m x", "git switch fix/x", "git checkout -b fix/x"])(
+    "blocks a stash or branch switch in the main checkout: %s",
+    (command) => {
+      expect(checkBash(command, { mainCheckout: true })).toContain("main checkout");
+      expect(checkBash(command, { mainCheckout: false })).toBeNull();
+    },
+  );
+
+  it("allows a stash list and a file checkout in the main checkout", () => {
+    expect(checkBash("git stash list", { mainCheckout: true })).toBeNull();
+    expect(checkBash("git checkout -- a.ts", { mainCheckout: true })).toBeNull();
+  });
+
+  it.each([
+    "node apps/server/src/bin.ts --home-dir ~/.t3",
+    'vp run dev -- --home-dir "C:/Users/alex/.t3"',
+    "T3CODE_HOME=$HOME/.t3 vp run dev",
+    "sqlite3 ~/.t3/userdata/statev2.sqlite 'delete from x'",
+  ])("blocks the live install: %s", (command) => {
+    expect(checkBash(command)).toContain("live install");
+  });
+
+  it("allows a read-only open and a worktree home", () => {
+    expect(checkBash("sqlite3 -readonly ~/.t3/userdata/statev2.sqlite '.tables'")).toBeNull();
+    expect(checkBash("vp run dev -- --home-dir ./.t3")).toBeNull();
+  });
+
+  it("reads a heredoc body as data unless a shell runs it", () => {
+    const kill = ["pk", "ill -f x"].join("");
+    expect(checkBash(`python - <<'EOF'\nprint("${kill}")\nEOF`)).toBeNull();
+    expect(checkBash(`bash <<'EOF'\n${kill}\nEOF`)).toContain("never kill by pattern");
+  });
+
+  it("blocks a baked dev origin", () => {
+    expect(checkBash("VITE_HTTP_URL=http://localhost:3000 vp run dev")).toContain("VITE_HTTP_URL");
+    expect(checkBash("vp run dev")).toBeNull();
+  });
+
+  it("blocks plain pnpm install and allows vp install", () => {
+    expect(checkBash("pnpm install --frozen-lockfile")).toContain("vp install");
+    expect(checkBash("cd x && pnpm i")).toContain("vp install");
+    expect(checkBash("vp install --frozen-lockfile")).toBeNull();
+    expect(checkBash('git add a && git commit -m "never run pnpm install"')).toBeNull();
+    expect(checkBash("pnpm --config.verify-deps-before-run=false exec vp test run")).toBeNull();
+  });
+});
+
+describe("checkBash gh repo guard", () => {
+  it.each([
+    "gh pr list",
+    "gh release view",
+    "gh issue create --title x",
+    "gh run list",
+    "gh workflow run ci.yml",
+    "rtk gh pr list",
+    "git log | gh pr list",
+    "cd x && gh pr view 3",
+  ])("blocks %s", (command) => {
+    expect(checkBash(command)).toContain("-R");
+  });
+
+  it.each([
+    "gh pr list -R owner/repo",
+    "gh pr list --repo owner/repo",
+    "gh --repo=o/r release view",
+    "GH_REPO=o/r gh pr list",
+    "gh auth status",
+    "gh api repos/o/r",
+    "gh repo view",
+    'echo "gh pr list"',
+    "rg 'gh pr list' docs",
+  ])("allows %s", (command) => {
+    expect(checkBash(command)).toBeNull();
+  });
+});
+
+describe("checkBash, dev-live and release workflow", () => {
+  it("keeps dev-live detached", () => {
+    expect(checkBash("git checkout fix/x", { devLive: true })).toContain("dev-live");
+    expect(checkBash("git switch main", { devLive: true })).toContain("dev-live");
+    expect(checkBash("git checkout -- a.ts", { devLive: true })).toBeNull();
+    expect(checkBash("git checkout fix/x", { devLive: false })).toBeNull();
+  });
+
+  it("asks the owner before a release workflow edit", () => {
+    const wt = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-rel-"));
+    const file = [NodePath.join(wt, ".github", "workflows", "team-release.yml")];
+    expect(checkEdit(file, wt, {})).toContain("team-release.yml");
+    expect(checkEdit(file, wt, { LEONIDAS_ALLOW_RELEASE_EDIT: "1" })).toBeNull();
+  });
+});
+
 describe("editPaths and checkEdit", () => {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-main-"));
   const worktree = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-wt-"));
@@ -110,6 +203,18 @@ describe("shellWritePaths", () => {
     "cat a.txt",
   ])("finds no write: %s", (command) => {
     expect(shellWritePaths(command, root)).toEqual([]);
+  });
+
+  it("resolves a relative write after cd from the new folder", () => {
+    expect(shellWritePaths(`cd "${outside}" && rm -rf old`, root)).toEqual([
+      NodePath.resolve(outside, "old"),
+    ]);
+    expect(
+      checkEdit(shellWritePaths(`cd "${outside}" && echo x > a.txt`, root), root, {}),
+    ).toBeNull();
+    expect(shellWritePaths("cd sub; rm a.txt", root)).toEqual([
+      NodePath.resolve(root, "sub", "a.txt"),
+    ]);
   });
 
   it("allows writes outside the main checkout", () => {

@@ -1,8 +1,5 @@
-// PreToolUse guard for agents (Claude and Codex). Enforces four text rules in AGENTS.md:
-//   1. Never kill by pattern (pkill, killall, taskkill /IM, Stop-Process -Name, pgrep piped to kill).
-//   2. Never run a repo-wide check (`vp check` with no path, `-r` or `--recursive`).
-//   3. Never edit the main checkout: use a claimed worktree. This covers edit tools and
-//      shell writes (redirects, tee, cp, mv, rm, sed -i, Set-Content, Out-File, New-Item).
+// PreToolUse guard for agents (Claude and Codex). Each rule is a pattern plus a block message
+// below; the message is the rule text, so no instruction file restates it.
 // Reads the hook payload as JSON on stdin. A block exits 2 with a short reason on stderr.
 // Fails open: any crash exits 0 with no output, so a broken guard never blocks a session.
 // Self-check: vp test run scripts/agent-guard.test.ts
@@ -30,15 +27,78 @@ const REPO_WIDE_TOKEN = "REPO_WIDE_APPROVED";
 const READ_ONLY_LEAD = /^\s*(?:rtk\s+)?(?:git|rg|grep|cat|echo|head|tail|ls)\b/;
 const CHAINING = /&&|\|\||;|\$\(|`|xargs/;
 
+const DEV_LIVE_GIT = /\bgit\s+(?:switch|checkout)\s+(?!--)(?!-[^bB-])\S/;
+const MAIN_CHECKOUT_GIT = /\bgit\s+(?:stash(?!\s+(?:list|show)\b)|switch\b|checkout\s+-[bB]\b)/;
+// `~/.t3` itself, not a worktree's own `.t3`: the home prefix is required.
+const LIVE_HOME = String.raw`(?:~|\$HOME|\$env:USERPROFILE|%USERPROFILE%|[A-Za-z]:[\\/]Users[\\/][^\\/\s"']+)[\\/]\.t3(?=[\\/\s"']|$)`;
+const LIVE_INSTALL = [
+  new RegExp(String.raw`(?:--home-dir|T3CODE_HOME)[=\s]+["']?` + LIVE_HOME),
+  new RegExp(String.raw`\bsqlite3\b(?![^\n]*-readonly)[^\n]*` + LIVE_HOME),
+];
+const SHELL_HEREDOC = /\b(?:bash|sh|zsh|pwsh|powershell)\b[^\n]*<</;
+const BAKED_ORIGIN = /\bVITE_(?:HTTP|WS)_URL\s*=\s*\S/;
+const PLAIN_PNPM_INSTALL = /(?:^|[;&|]\s*|\s)pnpm\s+(?:install|i)(?=\s|$)/;
+
+const GH_REPO_SUBCOMMANDS = /^(?:pr|issue|release|run|workflow)$/i;
+const GH_REPO_FLAG = /^(?:-R\S*|--repo(?:=.*)?)$/;
+
+/** True when a `gh pr|issue|release|run|workflow` command names no repo, so it hits upstream. */
+function ghWithoutRepo(command) {
+  const segments = [[]];
+  for (const token of shellTokens(command)) {
+    if (typeof token === "string") segments[segments.length - 1].push(token);
+    else segments.push([]);
+  }
+  for (const words of segments) {
+    let rest = words;
+    let repoEnv = false;
+    while (
+      rest.length > 0 &&
+      (/^(?:rtk|proxy|sudo|command|env|exec)$/i.test(rest[0]) || /^\w+=/.test(rest[0]))
+    ) {
+      if (/^GH_REPO=\S/.test(rest[0])) repoEnv = true;
+      rest = rest.slice(1);
+    }
+    if (!/^gh(?:\.exe)?$/i.test(rest[0] ?? "")) continue;
+    const args = rest.slice(1);
+    const sub = args.find((arg) => !arg.startsWith("-"));
+    if (!sub || !GH_REPO_SUBCOMMANDS.test(sub)) continue;
+    if (!repoEnv && !args.some((arg) => GH_REPO_FLAG.test(arg))) return true;
+  }
+  return false;
+}
+
 /** Return a block reason for a shell command, or null when it may run. */
-export function checkBash(command) {
+export function checkBash(command, { mainCheckout = false, devLive = false } = {}) {
   if (typeof command !== "string" || !command) return null;
+  if (mainCheckout && MAIN_CHECKOUT_GIT.test(command)) {
+    return "Blocked: no stash or branch switch in the main checkout. Live agents commit here, and an old stash exists. Claim a worktree: pwsh scripts/Start-AgentTask.ps1 -Task <slug> -Card <card>.";
+  }
+  if (ghWithoutRepo(command)) {
+    return "Blocked: in this fork `gh` defaults to upstream pingdotgg/t3code. Add -R <owner>/<repo> (or --repo) to gh pr, issue, release, run and workflow commands.";
+  }
+  if (devLive && DEV_LIVE_GIT.test(command)) {
+    return "Blocked: dev-live must stay detached. Sync-DevLive.ps1 runs reset --hard here and drags any branch tip along. Check the branch out in its own worktree.";
+  }
   if (READ_ONLY_LEAD.test(command) && !CHAINING.test(command)) return null;
-  if (KILL_BY_PATTERN.some((p) => p.test(command))) {
+  // A heredoc body is data unless a shell reads it: `python - <<EOF` that mentions a kill command is a script.
+  const scan = SHELL_HEREDOC.test(command) ? command : stripHeredocs(command);
+  if (KILL_BY_PATTERN.some((p) => p.test(scan))) {
     return "Blocked: never kill by pattern or name. Kill only a PID you captured at spawn, or your port's owner after you confirm its cwd.";
   }
-  if (!command.includes(REPO_WIDE_TOKEN) && REPO_WIDE.some((p) => p.test(command))) {
+  if (!command.includes(REPO_WIDE_TOKEN) && REPO_WIDE.some((p) => p.test(scan))) {
     return `Blocked: repo-wide check. Use scoped checks: vp test run <files>, vp lint <files>. If the user asked for it, add ${REPO_WIDE_TOKEN} to the command.`;
+  }
+  if (LIVE_INSTALL.some((p) => p.test(scan))) {
+    return "Blocked: ~/.t3 is the live install database. Copy it, or use the worktree's own .t3 (vp run migrate-dev-db). Open copies read-only with sqlite3 -readonly.";
+  }
+  // Quoted text and heredoc bodies are data, such as a commit message, not commands.
+  const unquoted = stripHeredocs(command).replace(/"[^"]*"|'[^']*'/g, '""');
+  if (BAKED_ORIGIN.test(unquoted)) {
+    return "Blocked: do not set VITE_HTTP_URL or VITE_WS_URL for dev. A baked origin breaks remote browsers. Let the client derive its origin.";
+  }
+  if (PLAIN_PNPM_INSTALL.test(unquoted)) {
+    return "Blocked: plain pnpm install fails in this shell (Node loader error). Run vp install --frozen-lockfile in a C:/lcw worktree.";
   }
   return null;
 }
@@ -160,24 +220,37 @@ function resolveShellPath(path, cwd) {
 export function shellWritePaths(command, cwd) {
   if (typeof command !== "string" || !command) return [];
   const tokens = shellTokens(command);
-  const raw = [];
+  const out = [];
+  let here = cwd ?? process.cwd();
   let segment = [];
+  const add = (paths) => {
+    for (const p of paths) {
+      if (p && !p.includes("$") && !NOT_A_FILE.test(p)) out.push(resolveShellPath(p, here));
+    }
+  };
+  const endSegment = () => {
+    // `cd dir && rm x` writes dir/x: later relative paths resolve from the new folder.
+    const [cmd, dir] = segment;
+    if (cmd && /^(?:cd|pushd|set-location|sl)$/i.test(cmd) && dir && !dir.includes("$")) {
+      here = resolveShellPath(dir, here);
+    } else {
+      add(segmentTargets(segment));
+    }
+    segment = [];
+  };
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (typeof token === "string") {
       segment.push(token);
     } else if (token.op === ">" || token.op === ">>") {
-      if (typeof tokens[i + 1] === "string") raw.push(tokens[++i]);
+      if (typeof tokens[i + 1] === "string") add([tokens[++i]]);
     } else {
-      raw.push(...segmentTargets(segment));
-      segment = [];
+      endSegment();
     }
   }
-  raw.push(...segmentTargets(segment));
-  // shortcut: a path that holds a variable, or a write after `cd`, is not resolved. Add cases when one slips past.
-  return raw
-    .filter((p) => p && !p.includes("$") && !NOT_A_FILE.test(p))
-    .map((p) => resolveShellPath(p, cwd));
+  endSegment();
+  // shortcut: a path that holds a variable is not resolved. Add cases when one slips past.
+  return out;
 }
 
 /** True when `repoRoot` is a main checkout: its `.git` is a folder, not the file a worktree has. */
@@ -188,6 +261,12 @@ export function isMainCheckout(repoRoot) {
 
 /** Return a block reason when any path is inside the main checkout, or null. */
 export function checkEdit(paths, repoRoot, env = process.env) {
+  for (const p of paths) {
+    const rel = NodePath.relative(repoRoot, p).replaceAll("\\", "/");
+    if (rel === ".github/workflows/team-release.yml" && env.LEONIDAS_ALLOW_RELEASE_EDIT !== "1") {
+      return "Blocked: team-release.yml ships every push to every user. Ask the owner first. With approval, set LEONIDAS_ALLOW_RELEASE_EDIT=1.";
+    }
+  }
   if (env.LEONIDAS_ALLOW_MAIN_EDIT === "1" || !isMainCheckout(repoRoot)) return null;
   for (const p of paths) {
     const rel = NodePath.relative(repoRoot, p);
@@ -211,7 +290,10 @@ function main() {
   const reason =
     typeof input?.command === "string" && !/^\*\*\* /m.test(input.command)
       ? (checkEdit(shellWritePaths(input.command, payload?.cwd), repoRoot) ??
-        checkBash(input.command))
+        checkBash(input.command, {
+          mainCheckout: isMainCheckout(repoRoot),
+          devLive: NodePath.basename(repoRoot) === "dev-live",
+        }))
       : checkEdit(editPaths(input, payload?.cwd), repoRoot);
   if (reason) {
     console.error(reason);
