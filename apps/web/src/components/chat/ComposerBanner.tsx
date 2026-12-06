@@ -1,7 +1,7 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { createContext, use, type ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -100,7 +100,59 @@ function Peek({
   );
 }
 
+const TrayContext = createContext(false);
+
+/** True inside a Tray: rows are flat, with dividers, and the tray draws the corners. */
+function useInTray() {
+  return use(TrayContext);
+}
+
+const trayRowTint: Record<ComposerBannerVariant, string> = {
+  default: "",
+  info: "",
+  success: "",
+  error: "bg-error/8",
+  warning: "bg-warning/7",
+};
+
+/**
+ * One rounded card that holds every row above the composer. It owns the border, the corners
+ * and the glass. Each row inside it is flat, and a divider sits between rows. The card tucks
+ * behind the composer as a whole, so no row guesses its own corners from its neighbor.
+ */
+function Tray({ className, children, ...props }: ComponentProps<"div">) {
+  return (
+    <TrayContext value={true}>
+      <Surface
+        data-slot="composer-banner-tray"
+        className={cn(
+          "mx-auto -mb-[calc(1rem+1px)] w-[calc(100%-2*var(--chat-composer-drawer-inset))] flex-none",
+          "flex min-w-0 flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) empty:hidden",
+          "before:rounded-t-2xl rounded-t-2xl",
+          "divide-y divide-(--chat-composer-attached-outline)",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </Surface>
+    </TrayContext>
+  );
+}
+
 function Attachment({ className, ...props }: ComponentProps<"div">) {
+  if (useInTray()) {
+    return (
+      <div
+        data-slot="composer-banner-attachment"
+        className={cn(
+          "w-full min-w-0 divide-y divide-(--chat-composer-attached-outline) empty:hidden",
+          className,
+        )}
+        {...props}
+      />
+    );
+  }
   return (
     <div
       data-slot="composer-banner-attachment"
@@ -155,6 +207,27 @@ function Root({
   variant?: ComposerBannerVariant;
   width?: "fill" | "content";
 }) {
+  const inTray = useInTray();
+  if (inTray) {
+    // The tray owns the one surface. A row inside it draws only its own tint and padding.
+    return (
+      <div
+        className={cn(
+          "min-w-0 px-1 py-(--composer-banner-padding-block) text-xs/4 [--composer-banner-icon-column:--spacing(7)] [--composer-banner-padding-block:--spacing(1)] sm:[--composer-banner-icon-column:--spacing(6)]",
+          density === "comfortable" && "[--composer-banner-padding-block:--spacing(1.25)]",
+          density === "spacious" && "px-3 [--composer-banner-padding-block:--spacing(3)]",
+          width === "content" ? "w-fit max-w-full flex-none" : "@container",
+          trayRowTint[variant],
+          className,
+        )}
+        data-slot="composer-banner"
+        data-composer-banner-surface="tray"
+        data-composer-banner-width={width}
+        data-variant={variant}
+        {...props}
+      />
+    );
+  }
   return (
     <Surface
       className={cn(
@@ -337,6 +410,8 @@ function Dismiss({ className, children, ...props }: ComponentProps<typeof Button
 
 export const ComposerBanner = {
   Surface,
+  Tray,
+  useInTray,
   Peek,
   Attachment,
   Dock,

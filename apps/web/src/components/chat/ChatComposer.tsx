@@ -5843,7 +5843,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : null}
       {/* Cards live in their own full-width column; the button bar never shares a row with them. */}
       <>
-        <ComposerBanner.Column className="mx-auto -mb-[calc(1rem+1px)] w-[calc(100%-2*var(--chat-composer-drawer-inset))] flex-none">
+        <ComposerBanner.Tray data-chat-composer-tray="true">
           {/* Shoulder tabs (saved drafts, tasks) sit above the status line, never between it and the composer. */}
           {pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
             <ComposerBanner.Attachment data-shoulder="end">
@@ -6012,7 +6012,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ) : null}
           {/* Keep last: every other tab and card stacks above the task card. */}
           {props.taskBar}
-        </ComposerBanner.Column>
+        </ComposerBanner.Tray>
       </>
       <div className="relative">
         <ComposerSurface.Main

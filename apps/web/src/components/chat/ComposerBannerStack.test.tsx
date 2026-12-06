@@ -2,7 +2,7 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { ComposerBannerStack } from "./ComposerBannerStack";
+import { ComposerBannerStack, visibleNoticeCount } from "./ComposerBannerStack";
 
 vi.mock("../ui/popover", () => ({
   Popover: "popover",
@@ -102,7 +102,7 @@ it("only offers notice details when the description cannot fit", async () => {
   expect(details()).toHaveLength(0);
 });
 
-it("shows every notice above the activity row and collapses them on request", async () => {
+it("shows up to three rows, then folds the rest into one More row", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "MutationObserver",
@@ -123,26 +123,47 @@ it("shows every notice above the activity row and collapses them on request", as
     renderer.root
       .findAll((node) => node.type === "span" && typeof node.props.children === "string")
       .map((node) => node.props.children as string);
+  const notice = (id: string, title: string) => ({
+    id,
+    variant: "info" as const,
+    icon: null,
+    title,
+  });
   await act(() => {
     renderer = create(
       <ComposerBannerStack
         items={[
-          { id: "turns", variant: "info", icon: null, title: "46 turns" },
+          notice("turns", "46 turns"),
           { id: "work", variant: "default", priority: "activity", content: "Getting started" },
-          { id: "cache", variant: "info", icon: null, title: "Cache expired" },
+          notice("cache", "Cache expired"),
+          notice("branch", "Branch changed"),
+          notice("server", "Server update"),
         ]}
       />,
       { createNodeMock: () => ({ offsetWidth: 0, clientWidth: 100, scrollWidth: 50 }) },
     );
   });
   const text = () => titles().join("|");
-  expect(text()).toContain("2 notices");
-  expect(text().indexOf("46 turns")).toBeLessThan(text().indexOf("Cache expired"));
+  // One activity row leaves room for two notices. The other two fold.
+  expect(text()).toContain("46 turns");
   expect(text()).toContain("Cache expired");
-  const toggle = () => renderer.root.findByProps({ "aria-label": "Hide notices" });
-  await act(() => toggle().props.onClick());
-  expect(text()).not.toContain("Cache expired");
-  expect(text()).toContain("2 notices");
-  await act(() => renderer.root.findByProps({ "aria-label": "Show notices" }).props.onClick());
-  expect(text()).toContain("Cache expired");
+  expect(text()).not.toContain("Branch changed");
+  expect(text()).toContain("2 more");
+  await act(() => renderer.root.findByProps({ "aria-label": "Show more notices" }).props.onClick());
+  expect(text()).toContain("Branch changed");
+  expect(text()).toContain("Server update");
+  expect(text()).toContain("Show fewer");
+  await act(() =>
+    renderer.root.findByProps({ "aria-label": "Show fewer notices" }).props.onClick(),
+  );
+  expect(text()).not.toContain("Server update");
+});
+
+it("counts visible notices from the room that activity rows leave", () => {
+  expect(visibleNoticeCount(2, 1, false)).toBe(2);
+  expect(visibleNoticeCount(4, 1, false)).toBe(2);
+  expect(visibleNoticeCount(4, 0, false)).toBe(3);
+  expect(visibleNoticeCount(4, 3, false)).toBe(1);
+  expect(visibleNoticeCount(4, 1, true)).toBe(4);
+  expect(visibleNoticeCount(0, 0, false)).toBe(0);
 });

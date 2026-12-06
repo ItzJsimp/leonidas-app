@@ -48,16 +48,23 @@ interface ComposerBannerStackProps {
   readonly attachedAbove?: ReactNode;
 }
 
-// The collapse choice lasts until the app closes and applies to every thread.
-let noticesCollapsedForSession = false;
+/** The tray shows this many rows. Notices past the limit fold into one "N more" row. */
+export const TRAY_VISIBLE_ROWS = 3;
 
-const TUCK = "-mb-[calc(1rem+1px)]";
+/** How many notices show, given the live activity rows that always show. At least one. */
+export function visibleNoticeCount(noticeCount: number, activityCount: number, expanded: boolean) {
+  if (expanded) return noticeCount;
+  return Math.min(noticeCount, Math.max(1, TRAY_VISIBLE_ROWS - activityCount));
+}
+
+// The "show all" choice lasts until the app closes and applies to every thread.
+let allRowsShownForSession = false;
 
 export function ComposerBannerStack({ className, items, attachedAbove }: ComposerBannerStackProps) {
-  const [collapsed, setCollapsedState] = useState(noticesCollapsedForSession);
-  const setCollapsed = (next: boolean) => {
-    noticesCollapsedForSession = next;
-    setCollapsedState(next);
+  const [expanded, setExpandedState] = useState(allRowsShownForSession);
+  const setExpanded = (next: boolean) => {
+    allRowsShownForSession = next;
+    setExpandedState(next);
   };
   const [requestedExitingItemId, setExitingItemId] = useState<string | null>(null);
   const dismissTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,9 +85,10 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
   const orderedItems = items.toSorted((a, b) => bannerPriority(a) - bannerPriority(b));
   const activityItems = orderedItems.filter((item) => item.priority === "activity");
   const noticeItems = orderedItems.filter((item) => item.priority !== "activity");
-  const worstNotice = noticeItems[0];
-  const canCollapse = noticeItems.length >= 2;
-  const noticesHidden = canCollapse && collapsed;
+  const shownNoticeCount = visibleNoticeCount(noticeItems.length, activityItems.length, expanded);
+  const shownNotices = noticeItems.slice(0, shownNoticeCount);
+  const hiddenNoticeCount = noticeItems.length - shownNotices.length;
+  const canFold = hiddenNoticeCount > 0 || (expanded && noticeItems.length > 1);
 
   const requestDismiss = (item: ComposerBannerStackEntry) => {
     if (!("onDismiss" in item) || !item.onDismiss || exitingItemId) {
@@ -126,46 +134,32 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
       {noticeItems.length > 0 ? (
         <ComposerBanner.Attachment
           data-composer-notice-card="true"
-          className={cn(
-            "max-h-[35dvh] overflow-y-auto overscroll-contain",
-            // Keep the seam under the next row inside the clipped box.
-            !attachedAbove && activityItems.length === 0 && "mb-0",
-          )}
+          className="max-h-[35dvh] overflow-y-auto overscroll-contain"
         >
-          {canCollapse ? (
-            <ComposerBanner.Attachment className={TUCK}>
-              <ComposerBanner.Root
-                density="comfortable"
-                variant={worstNotice?.variant ?? "default"}
+          {shownNotices.map((item, index) => renderRow(item, index === shownNotices.length - 1))}
+          {canFold ? (
+            <ComposerBanner.Root density="comfortable" variant="default">
+              <ComposerBanner.Row
+                render={
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={expanded ? "Show fewer notices" : "Show more notices"}
+                    onClick={() => setExpanded(!expanded)}
+                  />
+                }
               >
-                <ComposerBanner.Row
-                  render={
-                    <button
-                      type="button"
-                      aria-expanded={!collapsed}
-                      aria-label={collapsed ? "Show notices" : "Hide notices"}
-                      onClick={() => setCollapsed(!collapsed)}
-                    />
-                  }
-                >
-                  <ComposerBanner.Icon>
-                    <InfoIcon />
-                  </ComposerBanner.Icon>
-                  <ComposerBanner.Content>
-                    <span className="min-w-0 truncate font-medium">
-                      {`${noticeItems.length} notices`}
-                    </span>
-                  </ComposerBanner.Content>
-                  <ComposerBanner.Actions>
-                    <ComposerBanner.ToggleIcon expanded={!collapsed} />
-                  </ComposerBanner.Actions>
-                </ComposerBanner.Row>
-              </ComposerBanner.Root>
-            </ComposerBanner.Attachment>
+                <ComposerBanner.Icon>
+                  <ComposerBanner.ToggleIcon expanded={expanded} />
+                </ComposerBanner.Icon>
+                <ComposerBanner.Content className="text-muted-foreground">
+                  <span className="min-w-0 truncate">
+                    {expanded ? "Show fewer" : `${hiddenNoticeCount} more`}
+                  </span>
+                </ComposerBanner.Content>
+              </ComposerBanner.Row>
+            </ComposerBanner.Root>
           ) : null}
-          {noticesHidden
-            ? null
-            : noticeItems.map((item, index) => renderRow(item, index === noticeItems.length - 1))}
         </ComposerBanner.Attachment>
       ) : null}
       {attachedAbove}
