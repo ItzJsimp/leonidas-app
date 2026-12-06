@@ -1,4 +1,4 @@
-import { InfoIcon } from "lucide-react";
+import { ChevronDownIcon, InfoIcon, StickyNoteIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -13,7 +13,8 @@ const DISMISS_TRANSITION_MS = 220;
 export interface ComposerBannerStackItem {
   readonly id: string;
   readonly variant: ComposerBannerVariant;
-  readonly priority?: "urgent" | "activity" | "notice";
+  /** A note is information only. Notes fold into the Notes chip instead of taking a row. */
+  readonly priority?: "urgent" | "activity" | "notice" | "note";
   readonly icon: ReactNode;
   readonly title: ReactNode;
   readonly description?: ReactNode;
@@ -37,7 +38,7 @@ function bannerPriority(item: ComposerBannerStackEntry) {
   if (item.priority === "urgent" || item.variant === "error" || item.variant === "warning") {
     return 1;
   }
-  return 2;
+  return item.priority === "note" ? 3 : 2;
 }
 
 interface ComposerBannerStackProps {
@@ -46,6 +47,8 @@ interface ComposerBannerStackProps {
   /** Attachments that sit between the stacked notices and the front item, such as the queue.
       The stacked notices peek above the whole column, never from between two attachments. */
   readonly attachedAbove?: ReactNode;
+  /** Chips that sit on the tray header line, left of the Notes chip. */
+  readonly headerChips?: ReactNode;
 }
 
 /** The tray shows this many rows. Notices past the limit fold into one "N more" row. */
@@ -60,7 +63,12 @@ export function visibleNoticeCount(noticeCount: number, activityCount: number, e
 // The "show all" choice lasts until the app closes and applies to every thread.
 let allRowsShownForSession = false;
 
-export function ComposerBannerStack({ className, items, attachedAbove }: ComposerBannerStackProps) {
+export function ComposerBannerStack({
+  className,
+  items,
+  attachedAbove,
+  headerChips,
+}: ComposerBannerStackProps) {
   const [expanded, setExpandedState] = useState(allRowsShownForSession);
   const setExpanded = (next: boolean) => {
     allRowsShownForSession = next;
@@ -84,7 +92,10 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
   // One joined card: notices on top (most severe first), activity rows below.
   const orderedItems = items.toSorted((a, b) => bannerPriority(a) - bannerPriority(b));
   const activityItems = orderedItems.filter((item) => item.priority === "activity");
-  const noticeItems = orderedItems.filter((item) => item.priority !== "activity");
+  const noteItems = orderedItems.filter((item) => item.priority === "note");
+  const noticeItems = orderedItems.filter(
+    (item) => item.priority !== "activity" && item.priority !== "note",
+  );
   const shownNoticeCount = visibleNoticeCount(noticeItems.length, activityItems.length, expanded);
   const shownNotices = noticeItems.slice(0, shownNoticeCount);
   const hiddenNoticeCount = noticeItems.length - shownNotices.length;
@@ -131,6 +142,18 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
 
   return (
     <>
+      {headerChips || noteItems.length > 0 ? (
+        <ComposerBanner.Attachment data-composer-tray-header="true">
+          <div className="flex min-h-8 min-w-0 items-center gap-1.5 px-2 py-1">
+            {headerChips}
+            {noteItems.length > 0 ? (
+              <NotesChip count={noteItems.length}>
+                {noteItems.map((item) => renderRow(item, false))}
+              </NotesChip>
+            ) : null}
+          </div>
+        </ComposerBanner.Attachment>
+      ) : null}
       {noticeItems.length > 0 ? (
         <ComposerBanner.Attachment
           data-composer-notice-card="true"
@@ -165,6 +188,46 @@ export function ComposerBannerStack({ className, items, attachedAbove }: Compose
       {attachedAbove}
       {activityItems.map((item, index) => renderRow(item, index === activityItems.length - 1))}
     </>
+  );
+}
+
+/** A small pill for the tray header line. */
+export function TrayChip({ className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-card px-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3 [&_svg]:shrink-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Information-only notes: one chip opens a menu with every note and its actions. */
+function NotesChip({ count, children }: { readonly count: number; readonly children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <TrayChip aria-label={`Notes: ${count}. Open notes.`}>
+            <StickyNoteIcon />
+            Notes
+            <span className="font-medium tabular-nums text-foreground">{count}</span>
+            <ChevronDownIcon />
+          </TrayChip>
+        }
+      />
+      <PopoverPopup
+        aria-label="Notes"
+        side="top"
+        align="start"
+        className="w-[min(26rem,calc(100vw-2rem))] [&_[data-slot=composer-banner-attachment]]:w-full"
+      >
+        {children}
+      </PopoverPopup>
+    </Popover>
   );
 }
 
@@ -344,6 +407,13 @@ function NoticeDescription({ children }: { children: ReactNode }) {
   );
 }
 
+/** Row actions read as outline buttons, so a row action never looks like plain text. */
+const ROW_ACTION_BUTTONS = cn(
+  "contents",
+  "[&_[data-slot=button]]:border-input [&_[data-slot=button]]:bg-popover dark:[&_[data-slot=button]]:bg-input/32",
+  "[&_[data-slot=button]:hover]:bg-accent/50",
+);
+
 function ComposerBannerStackAlert({
   item,
   attached,
@@ -383,7 +453,7 @@ function ComposerBannerStackAlert({
         </ComposerBanner.Content>
         {item.actions || item.onDismiss ? (
           <ComposerBanner.Actions>
-            {item.actions}
+            <span className={ROW_ACTION_BUTTONS}>{item.actions}</span>
             {item.onDismiss ? (
               <ComposerBanner.Dismiss
                 aria-label={item.dismissLabel ?? "Dismiss warning"}

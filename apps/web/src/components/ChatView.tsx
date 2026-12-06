@@ -7734,6 +7734,7 @@ export default function ChatView(props: ChatViewProps) {
       {
         id: `branch-mismatch:${activeBranchMismatchKey}`,
         variant: "info",
+        priority: "note",
         compact: true,
         icon: <GitBranchIcon />,
         title: (

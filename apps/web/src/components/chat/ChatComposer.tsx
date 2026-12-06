@@ -156,6 +156,7 @@ import {
   SKILL_CONTEXT_WARNING_THRESHOLD,
 } from "./composerSkillPrefix";
 import { ComposerStashBadge } from "./ComposerStashBadge";
+import { ComposerTrayTakeover } from "./ComposerTrayTakeover";
 import { ComposerPromptLibrary } from "./ComposerPromptLibrary";
 import { ComposerSavedItems } from "./ComposerSavedItems";
 import { insertPromptText } from "./promptLibrary";
@@ -4754,6 +4755,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const bannerStackItems = activityStackItem
     ? [activityStackItem, ...composerBannerItems]
     : composerBannerItems;
+  // An approval or a question fills the tray. The other rows wait behind a count.
+  const [trayRowsOpen, setTrayRowsOpen] = useState(false);
+  const trayTakeover = activePendingApproval !== null || pendingUserInputs.length > 0;
+  const showTrayRows = !trayTakeover || trayRowsOpen;
+  const hiddenTrayRowCount =
+    bannerStackItems.length +
+    (props.queuedRunsControl ? 1 : 0) +
+    (props.taskBar ? 1 : 0) +
+    (showTasksTab ? 1 : 0) +
+    (stashQueue.length > 0 ? 1 : 0);
 
   // Close the stash menu whenever the trigger-driven command menu opens so
   // the two popovers never stack in the same layer, and when the user
@@ -5844,35 +5855,49 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       {/* Cards live in their own full-width column; the button bar never shares a row with them. */}
       <>
         <ComposerBanner.Tray data-chat-composer-tray="true">
-          {/* Shoulder tabs (saved drafts, tasks) sit above the status line, never between it and the composer. */}
-          {pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
-            <ComposerBanner.Attachment data-shoulder="end">
-              <ComposerStashBadge
-                count={stashQueue.length}
-                menuOpen={isStashMenuOpen}
-                pulseKey={stashPulse.key}
-                pulsing={stashPulse.active}
-                onToggleMenu={toggleStashMenu}
+          {trayTakeover ? (
+            <ComposerTrayTakeover
+              hiddenCount={hiddenTrayRowCount}
+              open={trayRowsOpen}
+              onToggle={() => setTrayRowsOpen((open) => !open)}
+            />
+          ) : null}
+          {showTrayRows ? (
+            <>
+              <ComposerBannerStack
+                key={activeThreadId}
+                className="relative z-0"
+                items={bannerStackItems}
+                attachedAbove={props.queuedRunsControl}
+                headerChips={
+                  pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
+                    <ComposerStashBadge
+                      count={stashQueue.length}
+                      menuOpen={isStashMenuOpen}
+                      pulseKey={stashPulse.key}
+                      pulsing={stashPulse.active}
+                      onToggleMenu={toggleStashMenu}
+                    />
+                  ) : null
+                }
               />
-            </ComposerBanner.Attachment>
-          ) : null}
-          {showTasksTab ? (
-            <ComposerBanner.Attachment>
-              <ComposerTasksBadge progress={activeTasksProgress} />
-            </ComposerBanner.Attachment>
-          ) : null}
-          <ComposerBannerStack
-            key={activeThreadId}
-            className="relative z-0"
-            items={bannerStackItems}
-            attachedAbove={props.queuedRunsControl}
-          />
-          {!activityStackItem && (shownSyncPhase || inlineTasksBadge) ? (
-            <ComposerBanner.Attachment>
-              <ComposerBanner.Root data-chat-composer-activity-strip="true">
-                {shownSyncPhase ? <ComposerActivityRow phase={shownSyncPhase} /> : inlineTasksBadge}
-              </ComposerBanner.Root>
-            </ComposerBanner.Attachment>
+              {showTasksTab ? (
+                <ComposerBanner.Attachment>
+                  <ComposerTasksBadge progress={activeTasksProgress} />
+                </ComposerBanner.Attachment>
+              ) : null}
+              {!activityStackItem && (shownSyncPhase || inlineTasksBadge) ? (
+                <ComposerBanner.Attachment>
+                  <ComposerBanner.Root data-chat-composer-activity-strip="true">
+                    {shownSyncPhase ? (
+                      <ComposerActivityRow phase={shownSyncPhase} />
+                    ) : (
+                      inlineTasksBadge
+                    )}
+                  </ComposerBanner.Root>
+                </ComposerBanner.Attachment>
+              ) : null}
+            </>
           ) : null}
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
@@ -6011,7 +6036,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Attachment>
           ) : null}
           {/* Keep last: every other tab and card stacks above the task card. */}
-          {props.taskBar}
+          {showTrayRows ? props.taskBar : null}
         </ComposerBanner.Tray>
       </>
       <div className="relative">
