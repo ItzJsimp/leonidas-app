@@ -96,7 +96,7 @@ import {
   resolveMessageDispatchIntent,
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2 } from "./CommandReceiptStore.ts";
-import { ThreadDigestRepository } from "../persistence/ThreadDigests.ts";
+import { ThreadDigestRepository, type ThreadDigestRow } from "../persistence/ThreadDigests.ts";
 import { ContextHandoffServiceV2 } from "./ContextHandoffService.ts";
 import { buildLightSeedPreface, decodeDigestState, LIGHT_FORK_TOKEN_CAP } from "./ThreadDigest.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
@@ -903,23 +903,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // Optional so an Orchestrator built without the digest table still works; a light fork then
   // seeds from recent turns only.
   const digestRepository = yield* Effect.serviceOption(ThreadDigestRepository);
-  const lightForkPreface = (sourceThreadId: ThreadId, sourceRunOrdinal: number) =>
-    Option.match(digestRepository, {
-      onNone: () => Effect.succeed(null),
-      onSome: (repository) =>
-        repository.get(sourceThreadId).pipe(Effect.orElseSucceed(Option.none)),
-    }).pipe(
-      Effect.map((row) => {
-        const found = row === null ? null : Option.getOrNull(row);
-        // A digest that covers turns after the fork point would leak later turns into the seed.
-        const usable = found !== null && found.upToRunOrdinal <= sourceRunOrdinal ? found : null;
-        return buildLightSeedPreface({
-          sourceThreadId,
-          digest: usable?.text ?? null,
-          state: decodeDigestState(usable?.stateJson),
-        });
+  const lightForkPreface = Effect.fn("orchestrationV2.lightForkPreface")(function* (
+    sourceThreadId: ThreadId,
+    sourceRunOrdinal: number,
+  ) {
+    const row = Option.isSome(digestRepository)
+      ? yield* digestRepository.value
+          .get(sourceThreadId)
+          .pipe(Effect.orElseSucceed(() => Option.none<ThreadDigestRow>()))
+      : Option.none<ThreadDigestRow>();
+    // A digest that covers turns after the fork point would leak later turns into the seed.
+    const usable = Option.filter(row, (found) => found.upToRunOrdinal <= sourceRunOrdinal);
+    return buildLightSeedPreface({
+      sourceThreadId,
+      digest: Option.match(usable, { onNone: () => null, onSome: (found) => found.text }),
+      state: Option.match(usable, {
+        onNone: () => null,
+        onSome: (found) => decodeDigestState(found.stateJson),
       }),
-    );
+    });
+  });
   const eventSink = yield* EventSinkV2;
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
