@@ -52,6 +52,8 @@ Built-in presets:
 | Slack    | Turn a rambling thought into a short Slack message.        |
 | Email    | Turn a rough note into a clear, polite email.              |
 
+To run Clarity on dictations without the hotkey, open **Settings** and set **Clarity rewrite** to **Long dictations (150+ words)** or **Every dictation**. The default is **Off**. If Clarity fails or drops a number, Scribe pastes the normal clean-up text.
+
 Open **Rewrite** to edit, add, remove or reset presets. The picker shows up to nine. If you saved your own list, it keeps your list. Use **Reset to defaults** to get the new presets. Rewrite needs the cloud, so it does not run in private mode. The result is saved in your history.
 
 ## Private mode

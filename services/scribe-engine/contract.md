@@ -1,4 +1,6 @@
-# Scribe engine contract (v1.7)
+# Scribe engine contract (v1.8)
+
+v1.8 (2026-12-05): the `transcription` settings section adds `clarity`: `off`, `long` (takes of 150 words or more) or `always`. When it applies, the engine runs the Clarity rewrite on the polished text in the same take and the history item carries `preset: "Clarity"`. A failed pass, or one that drops a number, keeps the polished text. Private mode never runs it. Live at once. Additive: an older engine leaves the key out, and a client must hide the control then.
 
 v1.7 (2026-11-08): each suggestion adds `example`, one sample from the newest dictation with the fix. See `GET /v1/dictionary/suggestions`. Additive: an older engine leaves it out.
 
@@ -185,6 +187,7 @@ Reply 200 `{"deleted":true}`, or 404 `not_found` for an unknown id, or 500 `stor
       "privateMode": false,
       "polishEnabled": true,
       "polishInstructions": null,
+      "clarity": "off",
       "whisperModel": "whisper-large-v3-turbo",
       "whisperModelBackup": "whisper-large-v3",
       "polishModel": "qwen/qwen3.8-27b",
@@ -215,7 +218,7 @@ Body `{"section":"audio","values":{"device":"USB Mic"}}`. The values merge into 
 }
 ```
 
-- Live at once: `hotkeys`, `audio`, `privateMode`, `polishEnabled`, `polishInstructions`, `presets`, `features`, `goals`.
+- Live at once: `hotkeys`, `audio`, `privateMode`, `polishEnabled`, `polishInstructions`, `clarity`, `presets`, `features`, `goals`.
 - `restartRequired: true` after a change to a model or to `hud`: the saved value applies after the supervisor restarts the engine.
 - 400 `bad_request`: an unknown section, an unknown key or a wrong type in a typed section, `groqKey` in the values, or `values` that is not an object. Nothing is saved. 500 `store_error` when the write fails.
 

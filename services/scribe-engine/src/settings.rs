@@ -3,7 +3,7 @@
 //! A PATCH merges its values into one section, saves the whole file atomically, and tells
 //! listeners which section changed. Keys never appear: only `{set: true|false}`.
 
-use crate::config::{write_atomic, AudioConfig, Bindings, Config, HudConfig};
+use crate::config::{write_atomic, AudioConfig, Bindings, ClarityMode, Config, HudConfig};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -26,6 +26,7 @@ struct Transcription {
     private_mode: bool,
     polish_enabled: bool,
     polish_instructions: Option<String>,
+    clarity: ClarityMode,
     whisper_model: String,
     whisper_model_backup: String,
     polish_model: String,
@@ -38,6 +39,7 @@ impl Transcription {
             private_mode: cfg.private_mode,
             polish_enabled: cfg.polish.enabled,
             polish_instructions: cfg.polish.instructions.clone(),
+            clarity: cfg.polish.clarity,
             whisper_model: cfg.groq.whisper_model.clone(),
             whisper_model_backup: cfg.groq.whisper_model_backup.clone(),
             polish_model: cfg.groq.polish_model.clone(),
@@ -56,6 +58,7 @@ impl Transcription {
         cfg.private_mode = self.private_mode;
         cfg.polish.enabled = self.polish_enabled;
         cfg.polish.instructions = self.polish_instructions;
+        cfg.polish.clarity = self.clarity;
         cfg.groq.whisper_model = self.whisper_model;
         cfg.groq.whisper_model_backup = self.whisper_model_backup;
         cfg.groq.polish_model = self.polish_model;

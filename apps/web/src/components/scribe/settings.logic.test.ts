@@ -48,6 +48,21 @@ describe("diffDraft", () => {
     expect(diffDraft(saved, structuredClone(saved))).toEqual([]);
   });
 
+  it("sends the Clarity mode alone, and never to an engine without the key", () => {
+    expect(Object.hasOwn(saved.transcription, "clarity")).toBe(false);
+    const newer = toDraft({
+      sections: {
+        ...settings.sections,
+        transcription: { ...settings.sections.transcription, clarity: "off" },
+      },
+    });
+    const draft = structuredClone(newer);
+    draft.transcription.clarity = "long";
+    expect(diffDraft(newer, draft)).toEqual([
+      { section: "transcription", values: { clarity: "long" } },
+    ]);
+  });
+
   it("returns one patch per changed section with only the changed keys", () => {
     const draft = structuredClone(saved);
     draft.audio.device = "USB Mic";

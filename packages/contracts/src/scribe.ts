@@ -276,6 +276,8 @@ export const ScribeSettings = Schema.Struct({
       privateMode: Schema.Boolean,
       polishEnabled: Schema.Boolean,
       polishInstructions: Schema.NullOr(Schema.String),
+      /** v1.8: Clarity rewrite after the polish. Missing means an engine from before this key. */
+      clarity: Schema.optionalKey(Schema.Literals(["off", "long", "always"])),
       whisperModel: Schema.String,
       whisperModelBackup: Schema.String,
       polishModel: Schema.String,

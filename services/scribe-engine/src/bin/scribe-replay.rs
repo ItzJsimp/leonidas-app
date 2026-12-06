@@ -104,11 +104,11 @@ fn run() -> Result<(), String> {
             let row: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
             let raw = row["raw"].as_str().unwrap_or_default();
             let start = Instant::now();
-            let (cleaned, by) = polisher.polish_traced(raw);
+            let done = polisher.polish_traced(raw);
             let ms = start.elapsed().as_millis() as u64;
             times.push(ms);
             if let Some(out) = out.as_mut() {
-                let line = serde_json::json!({"file": row["file"], "raw": raw, "cleaned": cleaned, "polish": by, "polishMs": ms});
+                let line = serde_json::json!({"file": row["file"], "raw": raw, "cleaned": done.text, "polish": done.by, "clarity": done.clarity, "polishMs": ms});
                 writeln!(out, "{line}").map_err(|e| e.to_string())?;
             }
             std::thread::sleep(std::time::Duration::from_millis(gap_ms));
@@ -155,7 +155,7 @@ fn run() -> Result<(), String> {
             failed += 1;
             continue;
         };
-        let (polished, polished_by) = polisher.polish_traced(&heard.text);
+        let done = polisher.polish_traced(&heard.text);
         let t_total = start.elapsed().as_millis() as u64;
         stt.push(t_stt);
         pol.push(t_total - t_stt);
@@ -168,9 +168,9 @@ fn run() -> Result<(), String> {
                 "polishMs": t_total - t_stt,
                 "totalMs": t_total,
                 "raw": heard.text,
-                "cleaned": polished,
+                "cleaned": done.text,
                 "stt": heard.source,
-                "polish": polished_by,
+                "polish": done.by, "clarity": done.clarity,
             });
             writeln!(out, "{line}").map_err(|e| e.to_string())?;
         }

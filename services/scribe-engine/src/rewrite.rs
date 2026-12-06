@@ -56,6 +56,20 @@ pub fn presets(cfg: &Config) -> Vec<Preset> {
         .unwrap_or_else(|| serde_json::from_str(DEFAULTS).expect("built-in presets"))
 }
 
+/// The built-in Clarity instruction, for the automatic Clarity pass on dictation.
+// shortcut: an edited Clarity preset in the Rewrite tab does not reach the automatic pass; pass the preset in when a user asks.
+pub fn clarity_instruction() -> &'static str {
+    static CLARITY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    CLARITY.get_or_init(|| {
+        serde_json::from_str::<Vec<Preset>>(DEFAULTS)
+            .expect("built-in presets")
+            .into_iter()
+            .find(|p| p.name == "Clarity")
+            .expect("built-in Clarity preset")
+            .instruction
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -390,9 +390,11 @@ fn suggestions_route(request: Request, engine: &Engine, services: &Services, pat
                 .iter()
                 .map(|(wrong, _)| wrong.to_lowercase())
                 .collect();
+            // A preset (a rewrite, or an automatic Clarity pass) rewords on purpose: no mis-hears to learn.
             crate::suggestions::mine(
                 page.items
                     .iter()
+                    .filter(|item| item.preset.is_none())
                     .map(|item| (item.raw_text.as_str(), item.cleaned_text.as_str())),
                 |wrong| keys.contains(wrong) || services.rejects.contains(wrong),
             )
@@ -1267,17 +1269,20 @@ mod tests {
     fn suggestions_come_from_history_and_a_reject_hides_one() {
         let dir = temp_dir("sugg");
         let history = Arc::new(crate::history::History::open(&dir.join("history.jsonl")));
-        for (ms, raw, cleaned) in [
-            (1, "call jersey", "Call Gersi."),
-            (2, "jersey said hi", "Gersi said hi."),
-            (3, "leo nightness works", "Leonidas works."),
-            (4, "leo nightness again", "Leonidas again."),
-            (5, "btw yes", "By the way, yes."),
-            (6, "btw no", "By the way, no."),
+        for (ms, raw, cleaned, preset) in [
+            (1, "call jersey", "Call Gersi.", None),
+            (2, "jersey said hi", "Gersi said hi.", None),
+            (3, "leo nightness works", "Leonidas works.", None),
+            (4, "leo nightness again", "Leonidas again.", None),
+            (5, "btw yes", "By the way, yes.", None),
+            (6, "btw no", "By the way, no.", None),
+            // Clarity named what "it" meant: a rewording, never a suggestion.
+            (7, "so it works", "So ScribeKit works.", Some("Clarity")),
+            (8, "so it stopped", "So ScribeKit stopped.", Some("Clarity")),
         ] {
             history
                 .add(crate::history::NewItem {
-                    preset: None,
+                    preset: preset.map(String::from),
                     stt: String::new(),
                     polish: String::new(),
                     at: crate::contract::iso_from_unix_ms(ms),

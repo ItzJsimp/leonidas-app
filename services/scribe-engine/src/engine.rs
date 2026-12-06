@@ -52,12 +52,24 @@ pub trait Transcriber: Send + Sync {
     fn transcribe(&self, audio: &EncodedAudio) -> Result<Transcription, String>;
 }
 
+/// One polished dictation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Polished {
+    pub text: String,
+    /// Who served the polish: `provider/model`, `fast-path` or `none`.
+    pub by: String,
+    /// The Clarity rewrite ran on the polished text and its result is `text`.
+    pub clarity: bool,
+}
+
 pub trait Polisher: Send + Sync {
     /// Never fails: on any error it returns the best text it has (at least `raw`).
     fn polish(&self, raw: &str) -> String;
-    /// The polished text and who served it (`provider/model`, `fast-path` or `none`).
-    fn polish_traced(&self, raw: &str) -> (String, String) {
-        (self.polish(raw), String::new())
+    fn polish_traced(&self, raw: &str) -> Polished {
+        Polished {
+            text: self.polish(raw),
+            ..Polished::default()
+        }
     }
     fn rewrite(&self, _text: &str, _instruction: &str) -> Result<String, String> {
         Err("Rewrite unavailable.".into())
@@ -78,7 +90,7 @@ impl<T: Polisher + ?Sized> Polisher for Arc<T> {
     fn polish(&self, raw: &str) -> String {
         (**self).polish(raw)
     }
-    fn polish_traced(&self, raw: &str) -> (String, String) {
+    fn polish_traced(&self, raw: &str) -> Polished {
         (**self).polish_traced(raw)
     }
     fn rewrite(&self, text: &str, instruction: &str) -> Result<String, String> {
@@ -502,7 +514,8 @@ impl Engine {
             Ok(t) if t.text.trim().is_empty() => done(None),
             Ok(t) => {
                 let transcribed = Instant::now();
-                let (text, polished_by) = shared.polisher.polish_traced(&t.text);
+                let polished_take = shared.polisher.polish_traced(&t.text);
+                let text = polished_take.text;
                 let polished = Instant::now();
                 let pasted = paste && !text.is_empty() && shared.paster.paste(&text);
                 let at_ms = crate::contract::unix_ms_now();
@@ -511,9 +524,9 @@ impl Engine {
                     history.add(NewItem {
                         at: at.clone(),
                         mode: mode_name(mode).into(),
-                        preset: None,
+                        preset: polished_take.clarity.then(|| "Clarity".into()),
                         stt: t.source.clone(),
-                        polish: polished_by,
+                        polish: polished_take.by,
                         app,
                         raw_text: t.text.clone(),
                         cleaned_text: text.clone(),

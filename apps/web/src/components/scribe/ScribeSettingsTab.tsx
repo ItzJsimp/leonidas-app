@@ -334,6 +334,28 @@ export function ScribeSettingsTab({ environmentId, live }: ScribeTabProps) {
           checked={transcription.polishEnabled}
           onChange={(value) => update((next) => void (next.transcription.polishEnabled = value))}
         />
+        {transcription.clarity !== undefined && transcription.polishEnabled ? (
+          <Field label="Clarity rewrite">
+            <Select
+              value={transcription.clarity}
+              onValueChange={(value) =>
+                value !== null &&
+                update((next) => void (next.transcription.clarity = value as ClarityMode))
+              }
+            >
+              <SelectTrigger aria-label="Clarity rewrite" className="w-full sm:w-72">
+                <SelectValue>{CLARITY_LABELS[transcription.clarity]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {CLARITY_MODES.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {CLARITY_LABELS[mode]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </Field>
+        ) : null}
         <Toggler
           label="Private mode"
           hint="Keep dictations out of the history list."
@@ -429,6 +451,14 @@ function Section(props: { title: string; note?: string; children: React.ReactNod
     </section>
   );
 }
+
+type ClarityMode = "off" | "long" | "always";
+const CLARITY_MODES: readonly ClarityMode[] = ["off", "long", "always"];
+const CLARITY_LABELS: Record<ClarityMode, string> = {
+  off: "Off",
+  long: "Long dictations (150+ words)",
+  always: "Every dictation",
+};
 
 function Field(props: { label: string; children: React.ReactNode }) {
   return (

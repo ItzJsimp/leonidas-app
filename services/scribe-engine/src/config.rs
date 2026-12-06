@@ -184,6 +184,32 @@ pub struct PolishConfig {
     pub instructions: Option<String>,
     /// Python Scribe `dictionary.json` format; `None` uses `<config dir>/dictionary.json`.
     pub dictionary_path: Option<PathBuf>,
+    /// v1.8: run the Clarity rewrite on the polished text, in the same take.
+    pub clarity: ClarityMode,
+}
+
+/// When a dictation also gets the Clarity rewrite.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClarityMode {
+    #[default]
+    Off,
+    /// Takes of `LONG_TAKE_WORDS` or more.
+    Long,
+    Always,
+}
+
+impl ClarityMode {
+    /// The audit found Clarity on 68% of 150+ word takes and 5% of takes under 50 words.
+    pub const LONG_TAKE_WORDS: usize = 150;
+
+    pub fn applies(self, words: usize) -> bool {
+        match self {
+            Self::Off => false,
+            Self::Long => words >= Self::LONG_TAKE_WORDS,
+            Self::Always => true,
+        }
+    }
 }
 
 impl Default for PolishConfig {
@@ -192,6 +218,7 @@ impl Default for PolishConfig {
             enabled: true,
             instructions: None,
             dictionary_path: None,
+            clarity: ClarityMode::Off,
         }
     }
 }
