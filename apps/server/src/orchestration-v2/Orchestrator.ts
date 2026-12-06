@@ -96,7 +96,9 @@ import {
   resolveMessageDispatchIntent,
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2 } from "./CommandReceiptStore.ts";
+import { ThreadDigestRepository } from "../persistence/ThreadDigests.ts";
 import { ContextHandoffServiceV2 } from "./ContextHandoffService.ts";
+import { buildLightSeedPreface, decodeDigestState, LIGHT_FORK_TOKEN_CAP } from "./ThreadDigest.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
 import {
   cancelledBeforeStart,
@@ -898,6 +900,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const checkpointService = yield* CheckpointServiceV2;
   const commandPolicy = yield* CommandPolicyV2;
   const contextHandoffService = yield* ContextHandoffServiceV2;
+  // Optional so an Orchestrator built without the digest table still works; a light fork then
+  // seeds from recent turns only.
+  const digestRepository = yield* Effect.serviceOption(ThreadDigestRepository);
+  const lightForkPreface = (sourceThreadId: ThreadId, sourceRunOrdinal: number) =>
+    Option.match(digestRepository, {
+      onNone: () => Effect.succeed(null),
+      onSome: (repository) =>
+        repository.get(sourceThreadId).pipe(Effect.orElseSucceed(Option.none)),
+    }).pipe(
+      Effect.map((row) => {
+        const found = row === null ? null : Option.getOrNull(row);
+        // A digest that covers turns after the fork point would leak later turns into the seed.
+        const usable = found !== null && found.upToRunOrdinal <= sourceRunOrdinal ? found : null;
+        return buildLightSeedPreface({
+          sourceThreadId,
+          digest: usable?.text ?? null,
+          state: decodeDigestState(usable?.stateJson),
+        });
+      }),
+    );
   const eventSink = yield* EventSinkV2;
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -4115,7 +4137,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         type: "fork",
       }),
     );
-    const { targetThread, transfer } = yield* threadForkService
+    const { targetThread, transfer: plannedTransfer } = yield* threadForkService
       .plan({
         sourceProjection,
         sourceRun,
@@ -4130,6 +4152,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         createdAt: now,
       })
       .pipe(mapDispatchError(command));
+    const transfer = command.light === true ? { ...plannedTransfer, light: true } : plannedTransfer;
 
     yield* emitEvent({
       type: "thread.created",
@@ -6319,7 +6342,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               capabilities,
               sameProvider:
                 pendingForkTransfer.sourceProviderInstanceId === modelSelection.instanceId,
-              hasStrongNativeSource: sourceProviderThread?.nativeThreadRef?.strength === "strong",
+              // A light fork never reuses the native session: that would reread the whole context.
+              hasStrongNativeSource:
+                pendingForkTransfer.light !== true &&
+                sourceProviderThread?.nativeThreadRef?.strength === "strong",
               sourceRunStatus: sourceRun.status,
               fromSpecificTurn: sourceRun !== null,
             }),
@@ -6384,6 +6410,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               .map((run) => run.id),
             ...(sourceProjection.thread.historyOrigin === "v1_import" ? [null] : []),
           ]);
+    const lightForkSeed =
+      pendingForkTransfer?.light === true && sourceRun !== null
+        ? {
+            tokenCap: LIGHT_FORK_TOKEN_CAP,
+            preface: yield* lightForkPreface(sourceRun.threadId, sourceRun.ordinal),
+          }
+        : {};
     const portableForkHandoff =
       !requiresPortableFork ||
       pendingForkTransfer === undefined ||
@@ -6405,6 +6438,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               items: portableForkItems,
               runs: sourceProjection.runs,
               createdAt: now,
+              ...lightForkSeed,
             })
             .pipe(
               Effect.mapError(

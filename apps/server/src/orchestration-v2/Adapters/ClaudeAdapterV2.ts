@@ -1600,6 +1600,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__leonidas__leo_project_list",
   "mcp__leonidas__leo_project_read",
   "mcp__leonidas__leo_thread_search",
+  "mcp__leonidas__leo_thread_log_search",
   "mcp__leonidas__leo_preview_list",
   "mcp__leonidas__leo_environment_read",
   "mcp__leonidas__leo_html_preview",

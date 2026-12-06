@@ -1,3 +1,4 @@
+import * as ThreadDigests from "../persistence/ThreadDigests.ts";
 import * as GoalEvaluationService from "./GoalEvaluationService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
@@ -232,6 +233,7 @@ const layerOrchestratorProvided = Orchestrator.layer.pipe(
       layerProviderSwitchServiceProvided,
       layerRunExecutionServiceProvided,
       ThreadForkService.layer,
+      ThreadDigests.layer,
     ),
   ),
 );

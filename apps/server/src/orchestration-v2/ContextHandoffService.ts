@@ -87,6 +87,10 @@ export interface ContextHandoffServiceV2Shape {
     readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
     readonly branch?: string | null;
     readonly createdAt: DateTime.Utc;
+    /** Replaces the default token cap for this handoff. */
+    readonly tokenCap?: number;
+    /** Text placed before the history, such as a digest of older turns. */
+    readonly preface?: string;
   }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
 }
 
@@ -428,6 +432,8 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
       readonly branch?: string | null;
       readonly createdAt: DateTime.Utc;
+      readonly tokenCap?: number;
+      readonly preface?: string;
     }) {
       const handoffId = yield* idAllocator.allocate
         .contextHandoff({
@@ -469,9 +475,9 @@ ${handoffNote(candidates, input.branch)}`
       const selected = selectHistory({
         messages: candidates,
         coverage,
-        budget: tokenCap,
+        budget: input.tokenCap ?? tokenCap,
       });
-      const summaryText =
+      const historyText =
         input.strategy === "full_thread_summary"
           ? distillRosettaHandoff({
               coverage,
@@ -479,6 +485,12 @@ ${handoffNote(candidates, input.branch)}`
               omittedItemIds: selected.omittedItemIds,
             }).summaryText
           : renderHistory(selected.messages, selected.context);
+      const summaryText =
+        input.preface === undefined
+          ? historyText
+          : `${input.preface}
+
+${historyText}`;
       return {
         id: handoffId,
         transferId: input.transferId,

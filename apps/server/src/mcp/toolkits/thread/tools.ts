@@ -18,6 +18,7 @@ import {
   RunId,
   NonNegativeInt,
   ProjectId,
+  TrimmedString,
 } from "@t3tools/contracts";
 import * as Crypto from "effect/Crypto";
 import * as Schema from "effect/Schema";
@@ -196,6 +197,24 @@ const ThreadSearchTool = Tool.make("leo_thread_search", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const ThreadLogSearchTool = Tool.make("leo_thread_log_search", {
+  ...commandTool,
+  description:
+    "Find messages in one chat by text. Returns up to 10 short excerpts, newest first. Searches user and assistant text only, not command or tool output.",
+  parameters: Schema.Struct({
+    threadId: ThreadId,
+    query: TrimmedString.check(Schema.isMinLength(2), Schema.isMaxLength(200)),
+    limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10 }))),
+  }),
+  success: Schema.Struct({
+    matches: Schema.Array(
+      Schema.Struct({ role: Schema.String, createdAt: Schema.String, excerpt: Schema.String }),
+    ),
+  }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
 const ScheduledTaskRunTool = Tool.make("leo_run_scheduled_task_now", {
   ...commandTool,
   description:
@@ -216,6 +235,7 @@ const ScheduledTaskRunTool = Tool.make("leo_run_scheduled_task_now", {
 export const ThreadToolkit = Toolkit.make(
   ScheduledTaskRunTool,
   ThreadSearchTool,
+  ThreadLogSearchTool,
   ThreadConfigureTool,
   ThreadTransferTool,
   ThreadOrganizeTool,

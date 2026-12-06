@@ -107,6 +107,41 @@ it.layer(layerTest)("ContextHandoffService", (it) => {
     }),
   );
 
+  it.effect("puts a preface first and honors a smaller token cap", () =>
+    Effect.gen(function* () {
+      const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+      const input = {
+        threadId: ThreadId.make("thread:light"),
+        targetRunId: RunId.make("run:light"),
+        transferId: null,
+        fromProviderThreadIds: [ProviderThreadId.make("provider-thread:source")],
+        toProviderThreadId: ProviderThreadId.make("provider-thread:target"),
+        fromProviderInstanceId: ProviderInstanceId.make("claude"),
+        toProviderInstanceId: ProviderInstanceId.make("claude"),
+        coveredRunOrdinals: { from: 1, to: 3 },
+        strategy: "full_thread_summary",
+        items: [1, 2, 3].map((ordinal) =>
+          importedItem({
+            role: "user",
+            id: `big-${ordinal}`,
+            text: `message ${ordinal} ${"word ".repeat(2_000)}`,
+            ordinal,
+          }),
+        ),
+        createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
+        tokenCap: 3_000,
+        preface: "PREFACE FIRST",
+      } as const;
+      const handoff = yield* service.prepareProviderHandoff(input);
+      assert.isTrue(handoff.summaryText.startsWith("PREFACE FIRST"));
+      const size = (value: typeof handoff) =>
+        (value.history?.messages ?? []).reduce((sum, item) => sum + item.text.length, 0);
+      const { tokenCap: _cap, preface: _preface, ...uncappedInput } = input;
+      const uncapped = yield* service.prepareProviderHandoff(uncappedInput);
+      assert.isBelow(size(handoff), size(uncapped));
+    }),
+  );
+
   it.effect("prepares imported history for the first native v2 turn", () =>
     Effect.gen(function* () {
       const service = yield* ContextHandoffService.ContextHandoffServiceV2;
