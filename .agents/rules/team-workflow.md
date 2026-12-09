@@ -30,5 +30,5 @@ The plan lives in [project-roadmap.json](../../project-roadmap.json): one milest
 
 - Dev: `vp run dev` (all), `vp run dev:desktop` (Electron). If `vp` is not on PATH: `node_modules/.bin/vp`.
 - Checks: `vp run typecheck`, `vp lint`, `vp fmt`, `vp test run <files>`.
-- **Always-on dev copy:** `scripts/Install-DevShortcut.ps1` (once per machine) keeps an isolated dev server running (server 23773, web 15733, state in `.t3`). Agents verify UI at `http://localhost:15733` with `preview_open` and the `test-t3-app` skill; never restart the installed app. In a separate worktree, run your own `vp run dev`. Log: `.t3/dev-server.log`.
+- **Always-on dev copy:** `scripts/Install-DevShortcut.ps1` (once per machine) keeps an isolated dev server running (server 23773, web 15733, state in `.t3`). Agents verify UI at `http://localhost:15733` with `preview_open` and the `test-leonidas-app` skill; never restart the installed app. In a separate worktree, run your own `vp run dev`. Log: `.t3/dev-server.log`.
 - Keep the `claude` CLI installed: the Claude provider runs the Claude Agent SDK, which loads `CLAUDE.md`, hooks and skills.

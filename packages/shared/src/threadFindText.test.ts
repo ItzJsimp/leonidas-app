@@ -130,12 +130,12 @@ it("indexes skill labels in prose but leaves links and code literal", () => {
       {
         role: "assistant",
         streaming: false,
-        text: "Use $test-t3-app now.\n\n`$test-t3-app`\n\n[$test-t3-app](https://example.com)",
+        text: "Use $test-leonidas-app now.\n\n`$test-leonidas-app`\n\n[$test-leonidas-app](https://example.com)",
       },
       undefined,
-      [{ name: "test-t3-app", displayName: "T3 App Testing" }],
+      [{ name: "test-leonidas-app", displayName: "Leonidas App Testing" }],
     ),
-  ).toEqual(["Use T3 App Testing now.", "$test-t3-app", "$test-t3-app"]);
+  ).toEqual(["Use Leonidas App Testing now.", "$test-leonidas-app", "$test-leonidas-app"]);
 });
 
 it("indexes the citation chip label instead of its link text", () => {

@@ -52,7 +52,7 @@ The most common defect is a change that works on the tested path and is missing 
 - Smallest proof: `vp test run <files>`, scoped lint and typecheck. Never run repo-wide `vp check`, `vp run -r test` or `vp run -r typecheck` unless asked; CI owns the full suite.
 - Test logic or observable behavior; no static-markup prop assertions or tests that mirror the implementation.
 - Backend behavior changes ship with focused tests. The server is event-sourced: drain `OrchestrationEffectWorkerV2.drain` or await the persisted event or `Deferred`. A test that needs a timeout is wrong.
-- UI changes get one integrated pass when asked: `test-t3-app` (web) or `test-t3-mobile` (mobile), by the primary agent only. Ask before computer use or browsers.
+- UI changes get one integrated pass when asked: `test-leonidas-app` (web) or `test-t3-mobile` (mobile), by the primary agent only. Ask before computer use or browsers.
 - Missing mobile native client is a build step: `node scripts/mobile-native-client.ts ensure <ios|android> <device-id>`.
 
 ## Pull requests

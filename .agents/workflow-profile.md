@@ -16,7 +16,7 @@ The Idea to Ship commands read this file first. Rules come from [AGENTS.md](../A
 - Build: CI owns the full build and suite. Never run `vp check`, `vp run -r test` or `vp run -r typecheck` unless asked.
 - Server boot: `node scripts/smoke.mjs` when server startup code changed.
 - Skills seen by Codex (free): `codex debug prompt-input` in the folder.
-- UI check: `test-t3-app` (web) or `test-t3-mobile` (mobile), primary agent only (ask).
+- UI check: `test-leonidas-app` (web) or `test-t3-mobile` (mobile), primary agent only (ask).
 
 ## Ship
 

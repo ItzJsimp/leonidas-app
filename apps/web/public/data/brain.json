@@ -1419,13 +1419,13 @@
       "kind": "skill"
     },
     {
-      "path": ".agents/skills/test-t3-app",
+      "path": ".agents/skills/test-leonidas-app",
       "layer": "skills",
       "changed": "2026-10-15",
       "note": "Test T3 Code's web and desktop UI through its built-in Browser panel against ...",
       "area": "dev",
-      "label": "test-t3-app",
-      "id": "skill-test-t3-app",
+      "label": "test-leonidas-app",
+      "id": "skill-test-leonidas-app",
       "kind": "skill"
     },
     {
@@ -2672,7 +2672,7 @@
     },
     {
       "s": "area-dev",
-      "t": "skill-test-t3-app"
+      "t": "skill-test-leonidas-app"
     },
     {
       "s": "area-dev",

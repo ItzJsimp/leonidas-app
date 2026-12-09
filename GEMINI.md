@@ -44,7 +44,7 @@ This project lives inside its builder's AI operating system at `../../`. If `../
 | All other traps (install, Git, release, tests, Scribe, dev copy, laptop, phone, upstream ports, server HTTP API), why | [project/agent-gotchas.md](./project/agent-gotchas.md)                 |
 | Past session notes (newest 10 in agent-gotchas.md, older here)                                                        | [project/session-notes-archive.md](./project/session-notes-archive.md) |
 | Preparing a release                                                                                                   | [leonidas-release](./.agents/skills/leonidas-release/SKILL.md)         |
-| UI verification                                                                                                       | `test-t3-app` (web), `test-t3-mobile` (mobile) skills                  |
+| UI verification                                                                                                       | `test-leonidas-app` (web), `test-t3-mobile` (mobile) skills            |
 | Server code                                                                                                           | `docs/internals/effect-services.md`, `.repos/effect-smol/LLMS.md`      |
 
 ## 4. Where things live
