@@ -153,6 +153,7 @@ interface RunGitActionWithToastInput {
   statusOverride?: VcsStatusResult | null;
   featureBranch?: boolean;
   filePaths?: string[];
+  draft?: boolean;
 }
 
 interface InlineGitActionSuccess {
@@ -1215,6 +1216,7 @@ export default function GitActionsControl({
     statusOverride,
     featureBranch = false,
     filePaths,
+    draft = false,
   }: RunGitActionWithToastInput) {
     if (
       activeEnvironmentId === null ||
@@ -1268,6 +1270,7 @@ export default function GitActionsControl({
       ...(commitMessage ? { commitMessage } : {}),
       ...(featureBranch ? { featureBranch } : {}),
       ...(filePaths ? { filePaths } : {}),
+      ...(draft ? { draft } : {}),
       ...(activeServerThread ? { threadId: activeServerThread.id } : {}),
       ...(activeDraftThread ? { projectId: activeDraftThread.projectId } : {}),
     });
@@ -1471,7 +1474,7 @@ export default function GitActionsControl({
       return;
     }
     if (item.dialogAction === "create_pr") {
-      void runGitActionWithToast({ action: "create_pr" });
+      void runGitActionWithToast({ action: "create_pr", ...(item.draft ? { draft: true } : {}) });
       return;
     }
     setExcludedFiles(new Set());
