@@ -75,10 +75,10 @@ export const useTwoStateStore = create<TwoStateState>()(
     }),
     {
       name: SHELL_LAYOUT_STORAGE_KEY,
-      version: 2,
-      // Version 1 opened split by default. The app now opens on one full page, so reset it once.
+      version: 3,
+      // Version 3 removed the split view button, so close a split left open by an older version.
       migrate: (persisted, version) =>
-        version < 2 ? { ...(persisted as object), split: false } : persisted,
+        version < 3 ? { ...(persisted as object), split: false } : persisted,
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),

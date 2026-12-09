@@ -178,7 +178,6 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "ctrl+tab", command: "layout.swap" },
   { key: "ctrl+shift+.", command: "layout.swap" },
   // Terminals use Ctrl+Backslash to quit a program.
-  { key: "mod+\\", command: "layout.split", when: "!terminalFocus" },
   { key: "mod+alt+a", command: "theme.select", when: "!terminalFocus" },
   { key: "mod+alt+shift+a", command: "appearance.cycle", when: "!terminalFocus" },
   { key: "mod+alt+shift+t", command: "themeEditor.toggle" },

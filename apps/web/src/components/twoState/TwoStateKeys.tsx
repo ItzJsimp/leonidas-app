@@ -22,14 +22,10 @@ export function TwoStateKeys({ inChat }: { readonly inChat: boolean }) {
       const command = resolveShortcutCommand(event, keybindings, {
         context: { terminalFocus: isTerminalFocused() },
       });
-      if (command !== "layout.swap" && command !== "layout.split") return;
+      if (command !== "layout.swap") return;
       event.preventDefault();
       event.stopPropagation();
-      const { lastThread, split, setSplit } = useTwoStateStore.getState();
-      if (command === "layout.split") {
-        setSplit(!split);
-        return;
-      }
+      const { lastThread, split } = useTwoStateStore.getState();
       const action = swapAction({
         ...paneLayout({
           width: window.innerWidth,

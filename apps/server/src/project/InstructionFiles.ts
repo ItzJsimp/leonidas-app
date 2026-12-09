@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - small pure path rules plus plain file reads
-import * as NodeFS from "node:fs/promises";
+import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -62,7 +62,7 @@ export async function readInstructionFile(
   target: InstructionFileTarget,
 ): Promise<{ contents: string; exists: boolean }> {
   try {
-    return { contents: await NodeFS.readFile(target.path, "utf8"), exists: true };
+    return { contents: await NodeFSP.readFile(target.path, "utf8"), exists: true };
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code === "ENOENT") return { contents: "", exists: false };
     throw cause;
@@ -74,8 +74,8 @@ export async function writeInstructionFile(
   contents: string,
 ): Promise<void> {
   const { contents: existing } = await readInstructionFile(target);
-  await NodeFS.mkdir(NodePath.dirname(target.path), { recursive: true });
-  await NodeFS.writeFile(target.path, matchLineEndings(existing, contents), "utf8");
+  await NodeFSP.mkdir(NodePath.dirname(target.path), { recursive: true });
+  await NodeFSP.writeFile(target.path, matchLineEndings(existing, contents), "utf8");
 }
 
 /** Names of the other instruction files of this provider that exist. */

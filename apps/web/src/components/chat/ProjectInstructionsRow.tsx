@@ -7,10 +7,12 @@ import type {
 import { ChevronRightIcon, FileTextIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { cn } from "~/lib/utils";
 import { projectEnvironment } from "~/state/projects";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   Dialog,
   DialogFooter,
@@ -26,7 +28,6 @@ import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
-  THREAD_DETAILS_PANEL_ROW_CLASS,
 } from "./threadDetailsPanelStyles";
 
 const HINT: Record<InstructionFileKind, string> = {
@@ -56,15 +57,11 @@ export function ProjectInstructionsRow(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        variant="ghost"
-        className={THREAD_DETAILS_PANEL_ROW_CLASS}
-        onClick={() => setOpen(true)}
-      >
+      <ThreadDetailsControl onClick={() => setOpen(true)}>
         <FileTextIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-        <span className={`${THREAD_DETAILS_PANEL_LABEL_CLASS} truncate`}>Instructions</span>
-        <ChevronRightIcon className={`${THREAD_DETAILS_PANEL_CHEVRON_CLASS} ms-auto`} />
-      </Button>
+        <span className={cn(THREAD_DETAILS_PANEL_LABEL_CLASS, "truncate")}>Instructions</span>
+        <ChevronRightIcon className={cn(THREAD_DETAILS_PANEL_CHEVRON_CLASS, "ms-auto")} />
+      </ThreadDetailsControl>
       {open ? <InstructionsDialog {...props} onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -159,7 +156,7 @@ function InstructionsDialog(props: {
             <p className="text-muted-foreground text-xs">{HINT[kind]}</p>
             <Textarea
               aria-label="Instructions text"
-              className="min-h-64 font-mono text-xs"
+              className="min-h-64"
               disabled={!loaded}
               spellCheck={false}
               value={text}

@@ -48,13 +48,8 @@ describe("shell corner", () => {
     counts.needsYou = 3;
   });
 
-  it("offers the split view toggle only where the window can split", () => {
-    expect(render().querySelector("[aria-label='Split view']")?.hasAttribute("aria-pressed")).toBe(
-      true,
-    );
-    counts.width = 1024;
+  it("has no split view toggle", () => {
     expect(render().querySelector("[aria-label='Split view']")).toBeNull();
-    counts.width = 1440;
   });
 
   it("swaps the bell for New chat on a phone", () => {

@@ -4,7 +4,7 @@ import {
   ArrowRightToLineIcon,
   ArrowUpToLineIcon,
   CheckIcon,
-  Columns2Icon,
+  LayoutDashboardIcon,
   PlusIcon,
   XIcon,
 } from "lucide-react";
@@ -86,14 +86,14 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
                   variant="ghost"
                   size="icon-sm"
                   type="button"
-                  aria-label="Layout, terminal and side panel"
+                  aria-label="Chat panes"
                   className="shrink-0 [-webkit-app-region:no-drag]"
                 />
               }
             />
           }
         >
-          <Columns2Icon className="size-4" />
+          <LayoutDashboardIcon className="size-4" />
         </TooltipTrigger>
         <TooltipPopup side="bottom">
           Chat panes: split, layout, terminal and side panel

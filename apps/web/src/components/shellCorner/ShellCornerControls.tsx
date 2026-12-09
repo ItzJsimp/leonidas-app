@@ -1,26 +1,19 @@
-import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
-import { BellIcon, LayoutPanelLeftIcon } from "lucide-react";
+import { BellIcon } from "lucide-react";
 import { useLayoutEffect } from "react";
-
-import { shortcutLabelForCommand } from "~/keybindings";
-import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { badgeText } from "../twoState/AppRail";
 import { railLinkLabel } from "../twoState/railItems";
 import { PhoneNewChatButton } from "../twoState/PhoneDrawerExtras";
-import { DRAWER_BELOW_WIDTH, SPLIT_MIN_WIDTH } from "../twoState/shellLayout";
+import { DRAWER_BELOW_WIDTH } from "../twoState/shellLayout";
 import { Tip } from "../twoState/Tip";
-import { useTwoStateStore } from "../twoState/twoStateStore";
 import { useTwoStateCounts } from "../twoState/useTwoStateData";
 import { useViewportWidth } from "../twoState/useViewportWidth";
 import { Button } from "../ui/button";
-import { Toggle } from "../ui/toggle";
 import { useClaimShellCorner, useShellCornerClaimed } from "./shellCornerHost";
 
 /**
- * The right end of the layout cluster on every page: the split view toggle and the
- * notifications bell. A page cluster that renders it with `claim` owns the corner.
+ * The right end of the layout cluster on every page: the notifications bell. A page cluster that renders it with `claim` owns the corner.
  */
 export function ShellCornerControls({ claim = false }: { readonly claim?: boolean }) {
   useClaimShellCorner(claim);
@@ -28,7 +21,6 @@ export function ShellCornerControls({ claim = false }: { readonly claim?: boolea
   const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-      <SplitViewToggle />
       {phone ? <PhoneNewChatButton /> : <NotificationsBell />}
     </div>
   );
@@ -82,29 +74,6 @@ function NotificationsBell() {
           </span>
         ) : null}
       </Button>
-    </Tip>
-  );
-}
-
-/** Shows the left page beside the chat. Hidden where the window is too narrow to split. */
-function SplitViewToggle() {
-  const split = useTwoStateStore((state) => state.split);
-  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const wide = useViewportWidth() >= SPLIT_MIN_WIDTH;
-  if (!wide) return null;
-  const shortcut = shortcutLabelForCommand(keybindings, "layout.split");
-  return (
-    <Tip text={`Split view: show this page beside the chat${shortcut ? ` (${shortcut})` : ""}`}>
-      <Toggle
-        className="shrink-0 [-webkit-app-region:no-drag]"
-        pressed={split}
-        onPressedChange={(pressed) => useTwoStateStore.getState().setSplit(pressed)}
-        aria-label="Split view"
-        variant="ghost"
-        size="sm"
-      >
-        <LayoutPanelLeftIcon className="size-4" />
-      </Toggle>
     </Tip>
   );
 }
