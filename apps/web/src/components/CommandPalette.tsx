@@ -2768,6 +2768,7 @@ function OpenCommandPaletteDialog(props: {
         "grouping",
         "checkout",
         "remove",
+        "leonidas.json",
         "t3.json",
       ],
       title: "Project settings",

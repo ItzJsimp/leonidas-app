@@ -1,8 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - the test uses a real temp folder
-import * as NodeFS from "node:fs/promises";
+import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Schema } from "effect";
 import { InstructionFileReadInput } from "@t3tools/contracts";
 
@@ -62,19 +62,19 @@ describe("resolveInstructionFile", () => {
 
 describe("files", () => {
   it("keeps CRLF, creates a missing file, reads a missing file as empty", async () => {
-    const dir = await NodeFS.mkdtemp(NodePath.join(NodeOS.tmpdir(), "instr-"));
+    const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "instr-"));
     try {
       const target = { path: NodePath.join(dir, "sub", "CLAUDE.md"), fileName: "CLAUDE.md" };
       expect(await readInstructionFile(target)).toEqual({ contents: "", exists: false });
       await writeInstructionFile(target, "a\nb");
       expect((await readInstructionFile(target)).contents).toBe("a\nb");
-      await NodeFS.writeFile(target.path, "x\r\ny", "utf8");
+      await NodeFSP.writeFile(target.path, "x\r\ny", "utf8");
       await writeInstructionFile(target, "a\nb\nc");
       expect((await readInstructionFile(target)).contents).toBe("a\r\nb\r\nc");
       const s = { ...scope("claudeAgent"), workspaceRoot: NodePath.join(dir, "sub") };
       expect(await listAlsoLoads(s, "local")).toContain("CLAUDE.md");
     } finally {
-      await NodeFS.rm(dir, { recursive: true, force: true });
+      await NodeFSP.rm(dir, { recursive: true, force: true });
     }
   });
 

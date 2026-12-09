@@ -1,6 +1,6 @@
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
-import { EnvironmentId, type T3ProjectFileScript } from "@t3tools/contracts";
+import { EnvironmentId, T3_PROJECT_FILE_NAME, type T3ProjectFileScript } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -11,6 +11,8 @@ import { useState } from "react";
 import { useBuilderMode } from "../twoState/useBuilderMode";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import { useEnvironments } from "../../state/environments";
+import { projectEnvironment } from "~/state/projects";
+import { useAtomCommand } from "~/state/use-atom-command";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -51,6 +53,8 @@ export function ProjectActionsSettings() {
   );
   const canWriteSettings = useScopedSettingsWriteAllowed();
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: true });
   const memberById = new Map(
     isProjectScope ? scope.members.map((member) => [member.id, member]) : [],
   );
@@ -147,7 +151,7 @@ export function ProjectActionsSettings() {
                 <MenuPopup align="end">
                   <MenuGroup>
                     <MenuGroupLabel>
-                      {builder ? "Import from t3.json" : "Import from this folder"}
+                      {builder ? "Import from leonidas.json" : "Import from this folder"}
                     </MenuGroupLabel>
                     <p className="px-2 pb-2 text-pretty text-sm text-muted-foreground">
                       Add the actions that this folder lists. You do not need to edit them first.
@@ -196,10 +200,40 @@ export function ProjectActionsSettings() {
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings))}
         />
       )}
+      {t3File.legacyName && representativeMember && canWriteSettings ? (
+        <SettingsRow
+          title="Rename t3.json to leonidas.json"
+          description="This project still uses the old file name. Renaming changes a tracked file, so commit it after."
+          control={
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={renaming}
+              onClick={() => {
+                setRenaming(true);
+                void writeFile({
+                  environmentId: representativeMember.environmentId,
+                  input: {
+                    cwd: representativeMember.workspaceRoot,
+                    relativePath: T3_PROJECT_FILE_NAME,
+                    contents: t3File.contents ?? "",
+                    renameLegacyProjectFile: true,
+                  },
+                }).then(() => {
+                  setRenaming(false);
+                  t3File.refresh?.();
+                });
+              }}
+            >
+              Rename
+            </Button>
+          }
+        />
+      ) : null}
       {builder && t3File.status === "invalid" ? (
         <SettingsRow
-          title="t3.json is invalid"
-          description="Leonidas cannot read the t3.json file in this folder, so it skips every action and icon. Fix the file text or the icon names."
+          title="leonidas.json is invalid"
+          description="Leonidas cannot read the leonidas.json file in this folder, so it skips every action and icon. Fix the file text or the icon names."
           className="text-warning"
         />
       ) : null}
