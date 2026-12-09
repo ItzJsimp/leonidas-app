@@ -1,7 +1,9 @@
 import type {
   EditorId,
   EnvironmentId,
+  ProjectId,
   ProjectScript,
+  ProviderInstanceId,
   ResolvedKeybindingsConfig,
   ThreadId,
 } from "@t3tools/contracts";
@@ -12,6 +14,7 @@ import type { EnvMode, EnvironmentOption } from "../BranchToolbar.logic";
 import type { NewProjectScriptInput, ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import type { ThreadDetailsUsageProps } from "./ThreadDetailsUsage";
+import type { ThreadBackgroundTasks } from "./ThreadBackgroundTasksPanel";
 
 const ThreadDetailsPanelBody = lazy(() => import("./ThreadDetailsPanelBody"));
 
@@ -55,6 +58,14 @@ export interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   /** Context window and account limits, shown below the run details. */
   usage: ThreadDetailsUsageProps;
+  backgroundTasks?: ThreadBackgroundTasks;
+  /** Project and provider account whose instruction files the editor opens. */
+  instructions?: {
+    projectId: ProjectId;
+    projectName: string;
+    providerInstanceId: ProviderInstanceId;
+    driver: string;
+  };
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {

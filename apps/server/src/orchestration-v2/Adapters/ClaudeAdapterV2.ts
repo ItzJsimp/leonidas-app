@@ -51,6 +51,7 @@ import {
   type SpawnedProcess as ClaudeSpawnedProcess,
   type SDKAssistantMessage,
   type SDKAPIRetryMessage,
+  type McpServerStatus as ClaudeMcpServerStatus,
   type SDKControlGetContextUsageResponse,
   type SDKMessage,
   type SDKRateLimitInfo,
@@ -566,6 +567,14 @@ export interface ClaudeAgentSdkQuerySession {
   readonly getContextUsage?: (input: {
     readonly detail: "summary" | "full";
   }) => Effect.Effect<SDKControlGetContextUsageResponse, ClaudeAgentSdkQueryRunnerError>;
+  /** Optional like getContextUsage: replay fakes may skip connectors. */
+  readonly mcpServerStatus?: Effect.Effect<
+    ReadonlyArray<ClaudeMcpServerStatus>,
+    ClaudeAgentSdkQueryRunnerError
+  >;
+  readonly reconnectMcpServer?: (
+    serverName: string,
+  ) => Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
   readonly close: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
 }
 
@@ -1231,6 +1240,15 @@ export const layerQueryRunner: Layer.Layer<
             Effect.tryPromise({
               try: () => queryRuntime.getContextUsage({ detail }),
               catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+            }),
+          mcpServerStatus: Effect.tryPromise({
+            try: () => queryRuntime.mcpServerStatus(),
+            catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
+          }),
+          reconnectMcpServer: (serverName) =>
+            Effect.tryPromise({
+              try: () => queryRuntime.reconnectMcpServer(serverName),
+              catch: (cause) => queryRunnerError(cause, "reconnectMcpServer"),
             }),
           close: Queue.shutdown(promptQueue).pipe(
             Effect.andThen(closeClaudeQuery(queryRuntime)),
@@ -10767,8 +10785,51 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     }),
                 ),
               );
-              return claudeContextReportFromUsage(usage);
+              // Connector state is extra. A failed status read must not hide the context report.
+              const servers =
+                live.query.mcpServerStatus === undefined
+                  ? undefined
+                  : yield* live.query.mcpServerStatus.pipe(
+                      Effect.map((list) =>
+                        list.map((server) => ({
+                          name: server.name,
+                          status: server.status,
+                          ...(server.error ? { error: server.error } : {}),
+                          ...(server.scope ? { scope: server.scope } : {}),
+                        })),
+                      ),
+                      Effect.orElseSucceed(() => undefined),
+                    );
+              const report = claudeContextReportFromUsage(usage);
+              return servers === undefined ? report : { ...report, mcpServers: servers };
             }),
+          reconnectMcpServer: Effect.fn("ClaudeAdapterV2.reconnectMcpServer")(function* ({
+            providerThread,
+            serverName,
+          }) {
+            const nativeThreadId = providerThread.nativeThreadRef?.nativeId;
+            const live = yield* Ref.get(queryContext);
+            if (
+              live === null ||
+              live.query.reconnectMcpServer === undefined ||
+              nativeThreadId === undefined ||
+              nativeThreadId === null ||
+              live.nativeThreadId !== nativeThreadId
+            ) {
+              return false;
+            }
+            yield* live.query.reconnectMcpServer(serverName).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "reconnectMcpServer failed",
+                    cause,
+                  }),
+              ),
+            );
+            return true;
+          }),
           ensureThread: Effect.fn("ClaudeAdapterV2.ensureThread")(
             function* (threadInput: ProviderAdapter.ProviderAdapterV2EnsureThreadInput) {
               const createdAt = yield* DateTime.now;

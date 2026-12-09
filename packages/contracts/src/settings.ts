@@ -589,6 +589,14 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
   ).pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   usageOverlayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // Details panel section ids, top to bottom. Missing ids keep their default place.
+  detailsPanelSectionOrder: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  // Details panel sections the user folded to their heading.
+  detailsPanelFoldedSections: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed(["subagents", "automations"])),
+  ),
   // Legacy context window meter. The composer hides it by default; users who
   // still want the old usage indicator can restore it from Settings.
   contextWindowMeterEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2101,6 +2109,8 @@ export const ClientSettingsPatch = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
   ),
   usageOverlayEnabled: Schema.optionalKey(Schema.Boolean),
+  detailsPanelSectionOrder: Schema.optionalKey(Schema.Array(Schema.String)),
+  detailsPanelFoldedSections: Schema.optionalKey(Schema.Array(Schema.String)),
   contextWindowMeterEnabled: Schema.optionalKey(Schema.Boolean),
   composerCollapseOnScroll: Schema.optionalKey(Schema.Boolean),
   composerPromptPredictionEnabled: Schema.optionalKey(Schema.Boolean),

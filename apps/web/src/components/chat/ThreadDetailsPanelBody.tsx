@@ -2,18 +2,22 @@ import { useT3ProjectFileScripts } from "../../hooks/useT3ProjectFileScripts";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl from "../ProjectScriptsControl";
+import { DetailsPanelSections } from "./DetailsPanelSections";
 import { OpenInPicker } from "./OpenInPicker";
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { ProjectInstructionsRow } from "./ProjectInstructionsRow";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
+import { ThreadBackgroundTasksPanel } from "./ThreadBackgroundTasksPanel";
+import { ThreadConnectorsPanel } from "./ThreadConnectorsPanel";
+import { ThreadDetailsContext } from "./ThreadDetailsContext";
+import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
+import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { ThreadDetailsLimits } from "./ThreadDetailsUsage";
+import { ThreadMemoryRow } from "./ThreadMemoryRow";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadServersPanel } from "./ThreadServersPanel";
-import { ThreadDetailsContext } from "./ThreadDetailsContext";
-import { ThreadDetailsLimits } from "./ThreadDetailsUsage";
-import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
 
 export default function ThreadDetailsPanelBody({
   props,
-  density,
 }: {
   props: ThreadDetailsPanelProps;
   density: "full" | "compact" | "essential";
@@ -44,85 +48,93 @@ export default function ThreadDetailsPanelBody({
       ? { onCheckoutPullRequestRequest: props.onCheckoutPullRequestRequest }
       : {}),
   };
+  const serverThread = !props.draftId;
 
-  // A short panel folds Context to one line, then trims Run. Limits folds only on request.
-  const hasActions = (props.activeProjectScripts?.length ?? 0) > 0 || fileScripts.length > 0;
-  return (
-    <>
-      <ThreadDetailsSection headingId="thread-details-run-heading" title="Run" separated={false}>
-        <div className="flex flex-col">
-          {density !== "essential" ? (
-            <BranchToolbar
-              layout="panel"
-              panelSection="workspace"
-              availableEnvironments={props.availableEnvironments}
-              onEnvironmentChange={props.onEnvironmentChange}
-              autoEnvironmentLabel={props.autoEnvironmentLabel}
-              onAutoEnvironment={props.onAutoEnvironment}
-              {...branchToolbarProps}
-            />
-          ) : null}
+  const project = (
+    <ThreadDetailsSection
+      headingId="thread-details-project-heading"
+      title={props.activeProjectName ?? "Project"}
+      separated={false}
+    >
+      <div className="flex flex-col">
+        <BranchToolbar
+          layout="panel"
+          panelSection="workspace"
+          availableEnvironments={props.availableEnvironments}
+          onEnvironmentChange={props.onEnvironmentChange}
+          autoEnvironmentLabel={props.autoEnvironmentLabel}
+          onAutoEnvironment={props.onAutoEnvironment}
+          {...branchToolbarProps}
+        />
+        {props.showOpenInPicker ? (
+          <OpenInPicker
+            keybindings={props.keybindings}
+            environmentId={props.environmentId}
+            availableEditors={props.availableEditors}
+            openInCwd={props.gitCwd}
+            displayMode="panel"
+          />
+        ) : null}
+        {props.gitCwd && props.isGitRepo ? (
+          <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
+        ) : null}
+        {props.activeProjectScripts ? (
+          <ProjectScriptsControl
+            environmentId={props.environmentId}
+            displayMode="panel"
+            scripts={props.activeProjectScripts}
+            fileScripts={fileScripts}
+            preferredScriptId={props.preferredScriptId}
+            onRunScript={props.onRunProjectScript}
+            onAddScript={props.onAddProjectScript}
+            onUpdateScript={props.onUpdateProjectScript}
+            onDeleteScript={props.onDeleteProjectScript}
+          />
+        ) : null}
+        {props.instructions ? (
+          <ProjectInstructionsRow environmentId={props.environmentId} {...props.instructions} />
+        ) : null}
+        {serverThread ? (
+          <ThreadMemoryRow environmentId={props.environmentId} threadId={props.threadId} />
+        ) : null}
+      </div>
+    </ThreadDetailsSection>
+  );
 
-          {density !== "essential" && props.showOpenInPicker ? (
-            <OpenInPicker
-              keybindings={props.keybindings}
-              environmentId={props.environmentId}
-              availableEditors={props.availableEditors}
-              openInCwd={props.gitCwd}
-              displayMode="panel"
-            />
-          ) : null}
-
-          {/* Project actions are saved terminal commands. Without any, only a tall panel
-              keeps the row that adds the first one. */}
-          {props.activeProjectScripts &&
-          (density === "full" || (density === "compact" && hasActions)) ? (
-            <ProjectScriptsControl
-              environmentId={props.environmentId}
-              displayMode="panel"
-              scripts={props.activeProjectScripts}
-              fileScripts={fileScripts}
-              preferredScriptId={props.preferredScriptId}
-              onRunScript={props.onRunProjectScript}
-              onAddScript={props.onAddProjectScript}
-              onUpdateScript={props.onUpdateProjectScript}
-              onDeleteScript={props.onDeleteProjectScript}
-            />
-          ) : null}
-
-          {props.gitCwd && props.isGitRepo ? (
-            <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
-          ) : null}
-          {props.gitCwd && props.activeProjectName ? (
-            <GitActionsControl
-              displayMode="panel"
-              compact={density === "essential"}
-              gitCwd={props.gitCwd}
-              activeThreadRef={{
-                environmentId: props.environmentId,
-                threadId: props.threadId,
-              }}
-              {...(props.draftId ? { draftId: props.draftId } : {})}
-              {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
-            />
-          ) : null}
-        </div>
+  const changes =
+    props.gitCwd && props.activeProjectName ? (
+      <ThreadDetailsSection headingId="thread-details-changes-heading" title="Changes">
+        <GitActionsControl
+          displayMode="panel"
+          compact={false}
+          gitCwd={props.gitCwd}
+          activeThreadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
+          {...(props.draftId ? { draftId: props.draftId } : {})}
+          {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
+        />
       </ThreadDetailsSection>
+    ) : null;
 
-      <ThreadDetailsContext usage={props.usage} folded={density === "essential"} />
-      <ThreadDetailsLimits usage={props.usage} />
-
-      {density === "full" && !props.draftId ? (
-        <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
-      ) : null}
-
-      {density === "full" && !props.draftId ? (
-        <ThreadAutomationsPanel environmentId={props.environmentId} threadId={props.threadId} />
-      ) : null}
-
-      {density === "full" && !props.draftId ? (
-        <ThreadRelationshipsPanel environmentId={props.environmentId} threadId={props.threadId} />
-      ) : null}
-    </>
+  const scoped = { environmentId: props.environmentId, threadId: props.threadId };
+  return (
+    <DetailsPanelSections
+      sections={[
+        { id: "project", node: project },
+        { id: "context", node: <ThreadDetailsContext usage={props.usage} /> },
+        { id: "limits", node: <ThreadDetailsLimits usage={props.usage} /> },
+        { id: "connectors", node: serverThread ? <ThreadConnectorsPanel {...scoped} /> : null },
+        { id: "changes", node: changes },
+        {
+          id: "background",
+          node:
+            serverThread && props.backgroundTasks ? (
+              <ThreadBackgroundTasksPanel {...scoped} tasks={props.backgroundTasks} />
+            ) : null,
+        },
+        { id: "servers", node: serverThread ? <ThreadServersPanel {...scoped} /> : null },
+        { id: "subagents", node: serverThread ? <ThreadRelationshipsPanel {...scoped} /> : null },
+        { id: "automations", node: serverThread ? <ThreadAutomationsPanel {...scoped} /> : null },
+      ]}
+    />
   );
 }

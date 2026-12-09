@@ -353,3 +353,52 @@ function pullRequestWatchTasks(
         ],
   );
 }
+
+export interface FinishedBackgroundWork {
+  readonly taskId: string;
+  readonly kind: PendingBackgroundWorkTask["kind"];
+  readonly description?: string;
+  readonly failed: boolean;
+  readonly completedAtMs: number;
+}
+
+type TimedValue = { readonly epochMilliseconds: number } | null | undefined;
+const epochMs = (value: TimedValue): number | null =>
+  value === null || value === undefined ? null : value.epochMilliseconds;
+
+/**
+ * Background work this thread finished: commands, tools and helpers that ended after
+ * their own run ended. Newest first, at most `limit`.
+ */
+export function deriveFinishedBackgroundWork(input: {
+  readonly turnItems: ReadonlyArray<
+    PendingBackgroundWorkTurnItem & { readonly completedAt?: TimedValue }
+  >;
+  readonly runs: ReadonlyArray<{
+    readonly id: OrchestrationV2Run["id"] | string;
+    readonly completedAt?: TimedValue;
+  }>;
+  readonly limit?: number;
+}): ReadonlyArray<FinishedBackgroundWork> {
+  const runEnd = new Map(input.runs.map((run) => [String(run.id), epochMs(run.completedAt)]));
+  const finished: FinishedBackgroundWork[] = [];
+  for (const item of input.turnItems) {
+    if (!BACKGROUND_TURN_ITEM_TYPES.has(item.type) || isOrchestrationV2WorkActive(item.status)) {
+      continue;
+    }
+    const doneAt = epochMs(item.completedAt);
+    const runDoneAt = item.runId == null ? null : (runEnd.get(String(item.runId)) ?? null);
+    if (doneAt === null || runDoneAt === null || doneAt <= runDoneAt) continue;
+    const task = pendingTaskFromTurnItem(nativeTaskIdFromTurnItem(item), item);
+    finished.push({
+      taskId: task.taskId,
+      kind: task.kind,
+      ...(task.description === undefined ? {} : { description: task.description }),
+      failed: item.status === "failed",
+      completedAtMs: doneAt,
+    });
+  }
+  return finished
+    .sort((left, right) => right.completedAtMs - left.completedAtMs)
+    .slice(0, input.limit ?? 50);
+}

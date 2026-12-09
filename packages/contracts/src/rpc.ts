@@ -4321,6 +4321,17 @@ const WsOrchestrationV2GetThreadContextBreakdownRpc = defineWsRpc(
   },
 );
 
+const WsOrchestrationV2ReconnectThreadMcpServerRpc = defineWsRpc(
+  ORCHESTRATION_V2_WS_METHODS.reconnectThreadMcpServer,
+  {
+    scope: AuthOrchestrationOperateScope,
+    category: "orchestrationV2",
+    payload: OrchestrationV2RpcSchemas.reconnectThreadMcpServer.input,
+    success: OrchestrationV2RpcSchemas.reconnectThreadMcpServer.output,
+    error: Schema.Union([ThreadContextBreakdownError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2LaunchThreadRpc = defineWsRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, {
   scope: AuthOrchestrationOperateScope,
   category: "orchestration",
@@ -5020,6 +5031,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetArchivedShellSnapshotRpc,
   WsOrchestrationV2GetThreadProjectionRpc,
   WsOrchestrationV2GetThreadContextBreakdownRpc,
+  WsOrchestrationV2ReconnectThreadMcpServerRpc,
   WsOrchestrationV2LaunchThreadRpc,
   WsOrchestrationV2SubscribeArchivedShellRpc,
   WsOrchestrationV2SubscribeShellRpc,

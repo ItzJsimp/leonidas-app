@@ -159,7 +159,10 @@ import {
   resolveProjectScripts,
 } from "@t3tools/shared/projectScripts";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
-import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  deriveFinishedBackgroundWork,
+  derivePendingBackgroundWork,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   latestUnheldRun,
   usageLimitRunPresentedAsLatest,
@@ -3050,6 +3053,16 @@ export default function ChatView(props: ChatViewProps) {
       }),
     ];
   }, [serverProjection]);
+  const finishedBackgroundTasks = useMemo(
+    () =>
+      serverProjection
+        ? deriveFinishedBackgroundWork({
+            turnItems: serverProjection.turnItems,
+            runs: serverProjection.runs,
+          })
+        : [],
+    [serverProjection],
+  );
   const activeWorkStartedAt =
     deriveActiveWorkStartedAt(activeActivityRun, activeRuntime, localDispatchStartedAt) ??
     runlessWorkStartedAt;
@@ -10672,6 +10685,17 @@ export default function ChatView(props: ChatViewProps) {
       effortLabel: providerSubagentEffortLabel,
       contextWindow: headerContextWindow,
     },
+    backgroundTasks: { running: pendingBackgroundTasks, finished: finishedBackgroundTasks },
+    ...(activeProject && activeProviderInstanceId && selectedProviderEntry
+      ? {
+          instructions: {
+            projectId: activeProject.id,
+            projectName: activeProject.title,
+            providerInstanceId: activeProviderInstanceId,
+            driver: selectedProviderEntry.driverKind,
+          },
+        }
+      : {}),
   };
   const panelToggleControlProps = {
     terminalAvailable: activeProject !== null,

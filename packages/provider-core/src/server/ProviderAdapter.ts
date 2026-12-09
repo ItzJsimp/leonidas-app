@@ -586,6 +586,13 @@ export interface ProviderAdapterV2ContextReport {
     readonly source: string;
     readonly tokens: number;
   }>;
+  /** Connectors (MCP servers) and their state, when the provider reports them. */
+  readonly mcpServers?: ReadonlyArray<{
+    readonly name: string;
+    readonly status: "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+    readonly error?: string;
+    readonly scope?: string;
+  }>;
 }
 
 export interface ProviderAdapterV2SessionRuntime {
@@ -630,6 +637,11 @@ export interface ProviderAdapterV2SessionRuntime {
   readonly getContextReport?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
   }) => Effect.Effect<ProviderAdapterV2ContextReport | null, ProviderAdapterV2Error>;
+  /** Reconnects one connector (MCP server) in the live session. False when no live session exists. */
+  readonly reconnectMcpServer?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly serverName: string;
+  }) => Effect.Effect<boolean, ProviderAdapterV2Error>;
   readonly ensureThread: (
     input: ProviderAdapterV2EnsureThreadInput,
   ) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterV2Error>;

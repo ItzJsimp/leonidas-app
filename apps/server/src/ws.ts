@@ -205,7 +205,10 @@ import * as ThreadManagementService from "./orchestration-v2/ThreadManagementSer
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
-import { queryThreadContextBreakdown } from "./orchestration-v2/contextBreakdown.ts";
+import {
+  queryThreadContextBreakdown,
+  reconnectThreadMcpServer,
+} from "./orchestration-v2/contextBreakdown.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -2330,6 +2333,13 @@ export const layerWsRpc = (
               }),
             ),
           ),
+        [ORCHESTRATION_V2_WS_METHODS.reconnectThreadMcpServer]: (input) =>
+          reconnectThreadMcpServer({
+            threadId: input.threadId,
+            serverName: input.serverName,
+            threadManagement,
+            providerSessions: providerSessionsV2,
+          }),
         [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(

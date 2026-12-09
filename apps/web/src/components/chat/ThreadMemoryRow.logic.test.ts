@@ -1,5 +1,5 @@
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { isMemoryPath, threadMemoryFiles } from "./ThreadMemoryRow.logic";
 
