@@ -55,6 +55,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.savedItemsSchedule]: AuthOrchestrationOperateScope,
   [WS_METHODS.savedItemsSaveTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsCancelPromptPrediction]: AuthFilesystemReadScope,
+  [WS_METHODS.instructionFilesWrite]: AuthFilesystemWriteScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,

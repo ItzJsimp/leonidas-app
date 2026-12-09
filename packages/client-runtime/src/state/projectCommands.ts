@@ -131,6 +131,20 @@ export function createProjectEnvironmentAtoms<R, E>(
       staleTimeMs: 5_000,
       execute: (input) => request(WS_METHODS.replyStylesList, input),
     }),
+    /** An instruction file the server picks from a kind: CLAUDE.md, AGENTS.md and the like. */
+    instructionFile: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:instruction-file",
+      tag: WS_METHODS.instructionFilesRead,
+      staleTimeMs: 0,
+      idleTtlMs: 60_000,
+      execute: (input) => request(WS_METHODS.instructionFilesRead, input),
+    }),
+    writeInstructionFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:write-instruction-file",
+      tag: WS_METHODS.instructionFilesWrite,
+      scheduler: fileScheduler,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
     listEntries: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:list-entries",
       tag: WS_METHODS.projectsListEntries,

@@ -152,6 +152,8 @@ import {
   type ProjectFileOperation,
   type ProjectMutation,
   ProjectListEntriesError,
+  InstructionFileError,
+  type InstructionFileReadInput,
   ProjectReadFileError,
   ProjectSearchContentsError,
   ProjectSearchEntriesError,
@@ -260,6 +262,13 @@ import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/s
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import { LEONIDAS_REPLY_STYLE } from "@t3tools/provider-core/server/outputStandard";
+import {
+  listAlsoLoads,
+  readInstructionFile,
+  resolveInstructionFile,
+  writeInstructionFile,
+} from "./project/InstructionFiles.ts";
+import type { InstructionFileScope, InstructionFileTarget } from "./project/InstructionFiles.ts";
 import { listReplyStyles } from "@t3tools/provider-core/server/replyStyles";
 import { latestProviderVersionCacheKeys } from "@t3tools/provider-core/server/maintenanceResolver";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
@@ -1490,6 +1499,49 @@ export const layerWsRpc = (
             Effect.orElseSucceed(() => DEFAULT_SUBAGENT_FREE_TIER_MODELS),
           );
           return { aiosRoot, projects, appFreeModels };
+        });
+
+      // Resolves a project and provider instance to one instruction file. A client sends a kind only.
+      const withInstructionFile = <A>(
+        input: InstructionFileReadInput,
+        use: (scope: InstructionFileScope, target: InstructionFileTarget) => Promise<A>,
+      ) =>
+        Effect.gen(function* () {
+          const project = yield* projectService
+            .getById(input.projectId)
+            .pipe(
+              Effect.mapError(
+                (cause) => new InstructionFileError({ message: "Project not found.", cause }),
+              ),
+            );
+          if (Option.isNone(project)) {
+            return yield* new InstructionFileError({ message: "Project not found." });
+          }
+          const instance = (yield* providerInstances.listInstances.pipe(
+            Effect.orElseSucceed(() => []),
+          )).find((candidate) => String(candidate.instanceId) === input.providerInstanceId);
+          if (!instance) {
+            return yield* new InstructionFileError({ message: "Provider not found." });
+          }
+          const key = instance.continuationIdentity.continuationKey;
+          const scope: InstructionFileScope = {
+            driver: String(instance.driverKind),
+            workspaceRoot: project.value.workspaceRoot,
+            providerHome: /^(claude|codex):home:/.test(key)
+              ? key.slice(key.indexOf(":home:") + 6)
+              : "",
+          };
+          const target = resolveInstructionFile(scope, input.kind);
+          if (!target) {
+            return yield* new InstructionFileError({
+              message: "This provider has no file of that kind.",
+            });
+          }
+          return yield* Effect.tryPromise({
+            try: () => use(scope, target),
+            catch: (cause) =>
+              new InstructionFileError({ message: "Could not use the instruction file.", cause }),
+          });
         });
 
       const withTaskBoardProject = <A, E, R>(
@@ -3072,6 +3124,17 @@ export const layerWsRpc = (
           listReplyStyles(input.cwd).pipe(
             Effect.map((presets) => ({ presets, leonidasBody: LEONIDAS_REPLY_STYLE })),
           ),
+        [WS_METHODS.instructionFilesRead]: (input) =>
+          withInstructionFile(input, async (scope, target) => ({
+            fileName: target.fileName,
+            ...(await readInstructionFile(target)),
+            alsoLoads: await listAlsoLoads(scope, input.kind),
+          })),
+        [WS_METHODS.instructionFilesWrite]: (input) =>
+          withInstructionFile(input, async (_scope, target) => {
+            await writeInstructionFile(target, input.contents);
+            return { fileName: target.fileName };
+          }),
         [WS_METHODS.projectsSearchContents]: (input) =>
           workspaceEntries.searchContents(input).pipe(
             Effect.mapError(

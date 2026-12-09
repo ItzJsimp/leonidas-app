@@ -191,6 +191,13 @@ import {
 import * as Schema from "effect/Schema";
 import { ReplyStylesListInput, ReplyStylesListResult } from "./replyStyle.ts";
 import {
+  InstructionFileError,
+  InstructionFileReadInput,
+  InstructionFileReadResult,
+  InstructionFileWriteInput,
+  InstructionFileWriteResult,
+} from "./instructionFile.ts";
+import {
   SavedItem,
   SavedItemError,
   SavedItemCreateInput,
@@ -922,6 +929,8 @@ export const WS_METHODS = {
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
   replyStylesList: "replyStyles.list",
+  instructionFilesRead: "instructionFiles.read",
+  instructionFilesWrite: "instructionFiles.write",
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
@@ -2041,6 +2050,22 @@ const WsReplyStylesListRpc = defineWsRpc(WS_METHODS.replyStylesList, {
   payload: ReplyStylesListInput,
   success: ReplyStylesListResult,
   error: EnvironmentAuthorizationError,
+});
+
+const WsInstructionFilesReadRpc = defineWsRpc(WS_METHODS.instructionFilesRead, {
+  scope: AuthFilesystemReadScope,
+  category: "workspace",
+  payload: InstructionFileReadInput,
+  success: InstructionFileReadResult,
+  error: Schema.Union([InstructionFileError, EnvironmentAuthorizationError]),
+});
+
+const WsInstructionFilesWriteRpc = defineWsRpc(WS_METHODS.instructionFilesWrite, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: InstructionFileWriteInput,
+  success: InstructionFileWriteResult,
+  error: Schema.Union([InstructionFileError, EnvironmentAuthorizationError]),
 });
 
 const WsProjectsSearchContentsRpc = defineWsRpc(WS_METHODS.projectsSearchContents, {
@@ -4896,6 +4921,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsReplyStylesListRpc,
+  WsInstructionFilesReadRpc,
+  WsInstructionFilesWriteRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
   WsProjectsWriteFileRpc,
