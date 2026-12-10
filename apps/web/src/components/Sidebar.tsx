@@ -3355,6 +3355,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   isProjectScoped={projectScopeKeys.length > 0}
                   needsAttentionOnly={needsAttentionOnly}
                   onNeedsAttentionOnlyChange={setNeedsAttentionOnly}
+                  hasThreads={allThreads.length > 0}
                   unreadCount={unreadCount}
                   onMarkAllRead={handleMarkAllRead}
                   anySectionExpanded={anySectionExpanded}

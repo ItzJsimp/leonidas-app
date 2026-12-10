@@ -171,6 +171,22 @@ export function AutomationsPage(props: {
                     Try again
                   </Button>
                 </Empty>
+              ) : !data.loading && data.rows.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <ZapIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>No automations yet</EmptyTitle>
+                    <EmptyDescription>
+                      An automation is a task that Leonidas runs for you on a schedule, such as a
+                      morning summary.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <Button render={<Link to="/settings/scheduled-tasks" />}>
+                    Create an automation
+                  </Button>
+                </Empty>
               ) : (
                 <>
                   <SummaryCards summary={summary} now={now} onSelect={props.onSelect} />

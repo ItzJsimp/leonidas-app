@@ -543,16 +543,7 @@ function Overview({ query }: { readonly query: string }) {
     return <WindowError message="Memory did not load." onRetry={home.refresh} />;
   }
   if (home.data === null) return <WindowLoading label="Reading your AIOS folder" />;
-  if (home.data.root === null || cards.length === 0) {
-    return (
-      <WindowEmpty
-        icon={BrainIcon}
-        title="No AIOS folder connected yet"
-        line="Connect your AIOS folder and the areas Leonidas keeps notes on show here."
-        action={{ label: "Connect your AIOS folder", to: "/tasks" }}
-      />
-    );
-  }
+  if (home.data.root === null || cards.length === 0) return <NoAiosFolder />;
   return (
     <div className="grid gap-4">
       <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-4">
@@ -580,6 +571,17 @@ function Overview({ query }: { readonly query: string }) {
   );
 }
 
+function NoAiosFolder() {
+  return (
+    <WindowEmpty
+      icon={BrainIcon}
+      title="No AIOS folder connected yet"
+      line="Connect your AIOS folder and the areas Leonidas keeps notes on show here."
+      action={{ label: "Connect your AIOS folder", to: "/tasks" }}
+    />
+  );
+}
+
 function BrainMap() {
   const { open } = useOpenAiosFile();
   return (
@@ -595,6 +597,14 @@ function BrainMap() {
 /** Memory: what Leonidas knows. Overview, the brain map, and every decision, log and wiki page. */
 export function MemoryWindow() {
   const [query, setQuery] = useState("");
+  const noFolder = useAiosHome().data?.root === null;
+  if (noFolder) {
+    return (
+      <RailWindow title="Memory">
+        <NoAiosFolder />
+      </RailWindow>
+    );
+  }
   return (
     <RailWindow
       title="Memory"

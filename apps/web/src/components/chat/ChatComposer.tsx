@@ -6659,11 +6659,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? "Type changes to the plan, or leave this empty to build it"
                             : projectSelectionRequired
                               ? "Choose a project above to start a chat"
-                              : showProviderUnavailable
-                                ? "Add an AI account in Settings to send a message"
-                                : phase === "disconnected"
-                                  ? DISCONNECTED_COMPOSER_PLACEHOLDER
-                                  : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
+                              : phase === "disconnected"
+                                ? DISCONNECTED_COMPOSER_PLACEHOLDER
+                                : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
                     }
                     disabled={
                       isConnecting ||

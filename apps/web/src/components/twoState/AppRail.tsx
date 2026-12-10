@@ -42,7 +42,6 @@ import {
 import { APP_VERSION_LABEL } from "~/branding";
 import { openReleaseHistoryDialog } from "~/components/desktop/ReleaseHistoryDialog";
 import { SidebarUpdatePill } from "~/components/sidebar/SidebarUpdatePill";
-import { FinishSetupRow } from "./FinishSetupRow";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { SidebarMenu } from "~/components/ui/sidebar";
@@ -205,7 +204,6 @@ export function AppRail({
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>
-      <FinishSetupRow compact={!wide} />
 
       {/* The fade shows only on the edge that has more rows. Rows are links, so the list needs no tab stop. */}
       <ScrollArea
