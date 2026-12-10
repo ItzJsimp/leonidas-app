@@ -122,6 +122,19 @@ function Remove-BranchWorktree([string]$branch) {
     # busy one destroyed its ignored files).
     $gone = "$p.landed-$PID"
     try { Rename-Item -LiteralPath $p -NewName (Split-Path $gone -Leaf) } catch { return "worktree $p kept (in use; close shells in it, then remove links before deleting)" }
+    # A worktree with a pnpm install is parked for Start-AgentTask to reuse: deleting it and making a new one
+    # writes 200k+ files, and that file storm stutters a game on the same disk. Its folder keeps its name,
+    # because pnpm links hold absolute paths. LEONIDAS_WORKTREE_POOL sets the pool size (0 turns it off).
+    $pool = Join-Path $common 'leonidas-pool'
+    $poolMax = if ($env:LEONIDAS_WORKTREE_POOL) { [int]$env:LEONIDAS_WORKTREE_POOL } else { 4 }
+    if ((Test-Path -LiteralPath (Join-Path $gone 'node_modules/.modules.yaml')) -and @(Get-ChildItem -LiteralPath $pool -Filter *.json -ErrorAction SilentlyContinue).Count -lt $poolMax) {
+        try { Rename-Item -LiteralPath $gone -NewName (Split-Path $p -Leaf) } catch { return "worktree $p left at $gone ($($_.Exception.Message))" }
+        git -C $p checkout -q --detach 2>$null
+        git branch -q -d $branch 2>$null
+        New-Item -ItemType Directory -Force -Path $pool | Out-Null
+        Set-Content -LiteralPath (Join-Path $pool "$(Split-Path $p -Leaf).json") $p
+        return "worktree $p parked for reuse"
+    }
     # git worktree remove deletes through junctions (2026-11-07: 49 AIOS skill files): cut all links first.
     try { Remove-TreeLinks $gone } catch {
         Rename-Item -LiteralPath $gone -NewName (Split-Path $p -Leaf)

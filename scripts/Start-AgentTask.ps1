@@ -5,7 +5,9 @@
   The claim is a file in the shared git folder: <git-common-dir>/leonidas-claims/<task>.json.
   It is created with CreateNew, so exactly one process wins, even when 30 agents start at once.
   The claim records owner, worktree, branch and time. Then the winner gets worktree <Root>/<task>
-  on a new branch task/<task>, cut from origin/main.
+  on a new branch task/<task>, cut from origin/main. When the merge queue parked a landed worktree
+  (<git-common-dir>/leonidas-pool), the winner reuses it instead: its install then only adds the changes,
+  in seconds, where a new worktree writes 30k files plus a full install. The path is then the parked folder.
   Exit 0 = claimed (last line: "claimed: ..."). Exit 2 = taken (last line: "taken: ..."). Exit 1 = error.
   In a builder's AIOS, -Card <name> must name an existing tasks/<name>.md card; the claim is refused without one.
   Land the work with scripts/Invoke-MergeQueue.ps1 -Branch task/<task>. That also releases the claim.
@@ -75,8 +77,24 @@ try {
 if (-not $NoWorktree) {
     # Parallel fetches can collide on ref locks; an old origin/main is still a valid base.
     git fetch -q origin main 2>$null
+    # Reuse a parked worktree. Moving its entry file is atomic, so one agent wins each entry.
+    $reused = $false
+    foreach ($m in @(Get-ChildItem -LiteralPath (Join-Path $common 'leonidas-pool') -Filter *.json -ErrorAction SilentlyContinue)) {
+        $mine = "$($m.FullName).$PID"
+        try { [System.IO.File]::Move($m.FullName, $mine) } catch { continue }
+        $p = (Get-Content -LiteralPath $mine -Raw).Trim()
+        Remove-Item -LiteralPath $mine
+        if (-not (Test-Path -LiteralPath (Join-Path $p '.git')) -or (git -C $p status --porcelain)) { continue }
+        git -C $p checkout -q -b $branch origin/main 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $worktree = $p -replace '\\', '/'; $reused = $true
+            $c = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json; $c.worktree = $worktree
+            $c | ConvertTo-Json | Set-Content -LiteralPath $file
+            break
+        }
+    }
     # Parallel worktree adds collide on git lock files: retry with a random wait.
-    foreach ($try in 1..8) {
+    if (-not $reused) { foreach ($try in 1..8) {
         $err = git worktree add -q $worktree -b $branch origin/main 2>&1 | Out-String
         if ($LASTEXITCODE -eq 0) { break }
         if ($err -notmatch '\.lock|lock') { break }
@@ -84,8 +102,8 @@ if (-not $NoWorktree) {
         # Delete a half-made branch only when it holds no work (it still points at origin/main).
         if ((git rev-parse -q --verify "refs/heads/$branch" 2>$null) -eq (git rev-parse origin/main)) { git branch -q -D $branch 2>$null }
         Start-Sleep -Milliseconds (Get-Random -Minimum 100 -Maximum 600)
-    }
-    if ($LASTEXITCODE) {
+    } }
+    if (-not $reused -and $LASTEXITCODE) {
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         Write-Error "Claim released: git worktree add $worktree -b $branch failed: $($err.Trim())"
         exit 1
@@ -109,7 +127,7 @@ if (-not $NoWorktree) {
         }
     } catch { Write-Warning "Git hooks were not copied into ${worktree}: $($_.Exception.Message)" }
 }
-"claimed: $Task by $Owner in $worktree on $branch"
+"claimed: $Task by $Owner in $worktree on $branch$(if ($reused) { ' (reused)' })"
 if (-not $NoWorktree) {
     # pnpm fails in Git Bash (missing corepack file): use the main checkout's vp.
     "install: cd $worktree; $((Split-Path $common -Parent) -replace '\\', '/')/node_modules/.bin/vp i --frozen-lockfile"

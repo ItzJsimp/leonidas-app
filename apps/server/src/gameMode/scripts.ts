@@ -14,7 +14,7 @@ export const WATCHER_SCRIPT = String.raw`<#
   Levels (state\level.txt):
     soft    agents (node, git, shells, claude, codex) run at BelowNormal and low I/O on every
             logical CPU outside the game reserve. Background noise runs at Idle with EcoQoS.
-            Package installs are suspended until the game ends: their mass file writes stutter
+            Package installs that run over 15 s are suspended until the game ends: their mass file writes stutter
             the game at any CPU or I/O priority (PresentMon A/B: 1% low 39 FPS vs 147 paused).
     strict  noise as above, agents and git suspended, AIOS-* and Leonidas-* tasks disabled.
   Game reserve: the fastest physical cores, preferred cores first. The size comes from the
@@ -40,6 +40,7 @@ $Noise = @('syncthing','AdobeGCClient','wallpaper64','ollama','ollama app','t3-r
 $Work = @('node','python','pythonw','pwsh','powershell','cmd','bash','git','rtk','pnpm','codex','codex-code-mode-host','esbuild','tsx','tsc','tsgo','vp','vite','rg','find','claude')
 # A package install: pnpm, npm, yarn, bun or vp with install, i, ci or add.
 $InstallRx = '(?i)(?<![\w-])(pnpm|npm|yarn|bun|vp)(\.cjs|\.js|-cli\.js|\.cmd|\.exe)?"?\s+(install|i|ci|add)(\s|"|$)'
+$InstallGraceSeconds = 15
 $TaskPatterns = @('AIOS-*','Leonidas-*')
 $TaskKeep = @('AIOS-GameMode','Leonidas-GameGuard-LocalModels')
 $ForceOnHours = 4
@@ -215,7 +216,10 @@ function Invoke-Apply($applied, [string]$level, $split) {
     $key = "$($p.Id)|$($p.StartTime.Ticks)"
     $cmd = "$([LGM.Native]::CommandLine($p.Id))"
     if ($p.Id -eq $PID -or $cmd -match 'GameMode') { $script:Skip[$key] = 1; continue }
-    $profile = if ($Noise -contains $p.ProcessName) { 'noise' } elseif ($level -eq 'strict' -or $cmd -match $InstallRx) { 'strict' } else { 'soft' }
+    # A small install (a reused worktree) ends in seconds: leave it alone. Not recorded, so the next poll checks it again.
+    $isInstall = $cmd -match $InstallRx
+    if ($isInstall -and ((Get-Date) - $p.StartTime).TotalSeconds -lt $InstallGraceSeconds) { continue }
+    $profile = if ($Noise -contains $p.ProcessName) { 'noise' } elseif ($level -eq 'strict' -or $isInstall) { 'strict' } else { 'soft' }
     $aff = [int64]$p.ProcessorAffinity; $pri = "$($p.PriorityClass)"
     if ($script:Ours.ContainsKey($aff)) { $aff = $split.All; $pri = 'Normal' }
     $orig = [pscustomobject]@{ Id = $p.Id; Start = $p.StartTime.Ticks; Name = $p.ProcessName; Priority = $pri; Affinity = $aff; Suspended = ($profile -eq 'strict') }
