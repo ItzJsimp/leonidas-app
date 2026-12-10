@@ -98,7 +98,7 @@ export function checkBash(command, { mainCheckout = false, devLive = false } = {
     return "Blocked: do not set VITE_HTTP_URL or VITE_WS_URL for dev. A baked origin breaks remote browsers. Let the client derive its origin.";
   }
   if (PLAIN_PNPM_INSTALL.test(unquoted)) {
-    return "Blocked: plain pnpm install fails in this shell (Node loader error). Run vp install --frozen-lockfile in a C:/lcw worktree.";
+    return "Blocked: plain pnpm install fails in this shell (Node loader error). Run vp install --frozen-lockfile in your claimed worktree.";
   }
   return null;
 }
