@@ -604,7 +604,11 @@ impl Polisher for GroqPolisher {
         let polished = dictionary.apply(&polished);
         if clarity.applies(polished.split_whitespace().count()) {
             // A failed or number-dropping Clarity pass keeps the polished text.
-            if let Ok(clear) = self.rewrite(&polished, crate::rewrite::clarity_instruction()) {
+            let clear = {
+                let _label = crate::hud::ClarityStep::start();
+                self.rewrite(&polished, crate::rewrite::clarity_instruction())
+            };
+            if let Ok(clear) = clear {
                 if keeps_numbers(&polished, &clear) {
                     return Polished {
                         text: dictionary.apply(&clear),

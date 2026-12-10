@@ -20,7 +20,8 @@ Scribe works with only a Groq key. A second speech service (Deepgram or Gemini) 
 
 - A recording under a quarter of a second is dropped.
 - A recording stops at the longest time in **Settings** (10 minutes by default).
-- A pill on screen shows when Scribe listens and when it works. You can turn the pill off in **Settings**.
+- A pill on screen shows when Scribe listens and when it works. It shows how long you have talked, then how many words it pasted. You can turn the pill off in **Settings**.
+- The pill and the rewrite picker use the colors of your app theme.
 - Scribe cleans the text: punctuation, capital letters, filler sounds. It does not change what you meant.
 - Very short phrases (four words or fewer) skip clean-up and appear faster.
 

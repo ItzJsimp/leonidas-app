@@ -1,17 +1,24 @@
 //! The pill views that are not the meeting itself: "Starting meeting", errors, "Call ended", and
 //! the "Recording from N min ago" toast. Drawn from the Doop "A Capsule" design.
 
-use super::pill::{spinner, Hit, PillAction, PillError, PillMode, PillState, Toast, BLUE, MUTED};
-use super::render::{blit_mask, fill, fill_circle, Mask, TextMask, BODY, EDGE, WHITE};
+use super::pill::{spinner, Hit, PillAction, PillError, PillMode, PillState, Toast};
+use super::render::{
+    blit_mask, blue, body as pill_body, edge as pill_edge, fg, fill, fill_circle, muted, on_red,
+    Mask, TextMask,
+};
+use super::theme::palette;
 use tiny_skia::{PathBuilder, Pixmap, PixmapPaint, Rect, Transform};
 
-const ROSE_BODY: (u8, u8, u8, u8) = (48, 18, 20, 255);
-const ROSE_EDGE: (u8, u8, u8, u8) = (251, 65, 74, 255);
-const ROSE_TEXT: (u8, u8, u8, u8) = (255, 100, 103, 255);
-const BAR_TRACK: (u8, u8, u8, u8) = (255, 255, 255, 40);
-
 /// A rounded rectangle with corner radius `r` (a capsule when `r` is half the height).
-fn rounded(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, color: (u8, u8, u8, u8)) {
+pub(super) fn rounded(
+    pixmap: &mut Pixmap,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    color: (u8, u8, u8, u8),
+) {
     let r = r.min(h / 2.0).min(w / 2.0);
     let mut pb = PathBuilder::new();
     for (rx, ry, rw, rh) in [(x + r, y, w - 2.0 * r, h), (x, y + r, w, h - 2.0 * r)] {
@@ -59,7 +66,7 @@ fn text_button(
         label,
         (x + 12.0 * s).round() as i32,
         (cy - label.height as f32 / 2.0).round() as i32,
-        WHITE,
+        fg(),
     );
     hits.push(Hit {
         x0: x.floor() as i32,
@@ -82,7 +89,7 @@ fn two_lines(
     b_color: (u8, u8, u8, u8),
 ) -> f32 {
     let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
-    blit_mask(pixmap, a, x.round() as i32, top, WHITE);
+    blit_mask(pixmap, a, x.round() as i32, top, fg());
     blit_mask(
         pixmap,
         b,
@@ -119,7 +126,7 @@ pub fn render_notice(
     let (body, edge, lead): (Rgba, Rgba, f32);
     let (line1, line2, button) = match state.mode {
         PillMode::Saving { window_min } => {
-            (body, edge, lead) = (BODY, EDGE, 14.0 * s);
+            (body, edge, lead) = (pill_body(), pill_edge(), 14.0 * s);
             (
                 word("Starting meeting", px),
                 word(&format!("Saving {window_min} min"), small),
@@ -127,7 +134,7 @@ pub fn render_notice(
             )
         }
         PillMode::CallEnded { left_s } => {
-            (body, edge, lead) = (BODY, EDGE, 9.0 * s);
+            (body, edge, lead) = (pill_body(), pill_edge(), 9.0 * s);
             (
                 word("Call ended", px),
                 word(
@@ -138,7 +145,7 @@ pub fn render_notice(
             )
         }
         PillMode::Error { error, retry } => {
-            (body, edge, lead) = (ROSE_BODY, ROSE_EDGE, 14.0 * s);
+            (body, edge, lead) = (palette().error_surface, palette().error, 14.0 * s);
             let (label, action) = if retry {
                 ("Try again", PillAction::Retry)
             } else {
@@ -182,24 +189,24 @@ pub fn render_notice(
     let (cy, mut x, mut hits) = (h / 2.0, pad, Vec::new());
     match state.mode {
         PillMode::Saving { .. } => spinner(&mut pixmap, x + 7.0 * s, cy, s, phase),
-        PillMode::CallEnded { .. } => fill_circle(&mut pixmap, x + 4.5 * s, cy, 4.5 * s, BLUE),
+        PillMode::CallEnded { .. } => fill_circle(&mut pixmap, x + 4.5 * s, cy, 4.5 * s, blue()),
         _ => {
-            fill_circle(&mut pixmap, x + 7.0 * s, cy, 7.0 * s, ROSE_EDGE);
+            fill_circle(&mut pixmap, x + 7.0 * s, cy, 7.0 * s, palette().error);
             // The "!": a bar and a dot.
             if let Some(r) = Rect::from_xywh(x + 6.2 * s, cy - 3.6 * s, 1.6 * s, 4.2 * s) {
                 let mut pb = PathBuilder::new();
                 pb.push_rect(r);
-                fill(&mut pixmap, pb, WHITE);
+                fill(&mut pixmap, pb, on_red());
             }
-            fill_circle(&mut pixmap, x + 7.0 * s, cy + 3.4 * s, 0.9 * s, WHITE);
+            fill_circle(&mut pixmap, x + 7.0 * s, cy + 3.4 * s, 0.9 * s, on_red());
         }
     }
     x += lead + gap;
     match (&line1, &line2) {
-        (Some(a), Some(b)) => x = two_lines(&mut pixmap, x, h, s, a, b, MUTED),
+        (Some(a), Some(b)) => x = two_lines(&mut pixmap, x, h, s, a, b, muted()),
         (Some(a), None) => {
             let top = ((h - a.height as f32) / 2.0).round() as i32;
-            blit_mask(&mut pixmap, a, x.round() as i32, top, ROSE_TEXT);
+            blit_mask(&mut pixmap, a, x.round() as i32, top, palette().error_text);
             x += a.width as f32;
         }
         _ => {}
@@ -207,9 +214,9 @@ pub fn render_notice(
     if let Some((Some(label), action)) = &button {
         x += gap;
         let (e, i) = if matches!(state.mode, PillMode::Error { .. }) {
-            (ROSE_EDGE, ROSE_BODY)
+            (palette().error, palette().error_surface)
         } else {
-            (EDGE, BODY)
+            (pill_edge(), pill_body())
         };
         text_button(&mut pixmap, &mut hits, x, cy, s, label, *action, e, i);
     }
@@ -226,7 +233,7 @@ fn render_toast(toast: Toast, scale: f32, text: &dyn TextMask) -> Option<Pixmap>
     let (h, pad) = ((40.0 * s).round(), 14.0 * s);
     let width = (pad + 14.0 * s + 12.0 * s + a.width.max(b.width) as f32 + 16.0 * s).round();
     let mut pixmap = Pixmap::new(width as u32, h as u32)?;
-    rounded(&mut pixmap, 0.0, 0.0, width, h, 8.0 * s, EDGE);
+    rounded(&mut pixmap, 0.0, 0.0, width, h, 8.0 * s, pill_edge());
     rounded(
         &mut pixmap,
         0.5 * s,
@@ -234,17 +241,25 @@ fn render_toast(toast: Toast, scale: f32, text: &dyn TextMask) -> Option<Pixmap>
         width - s,
         h - s,
         7.5 * s,
-        BODY,
+        pill_body(),
     );
-    fill_circle(&mut pixmap, pad + 7.0 * s, h / 2.0, 6.0 * s, BLUE);
+    fill_circle(&mut pixmap, pad + 7.0 * s, h / 2.0, 6.0 * s, blue());
     let mut tick = PathBuilder::new();
     tick.move_to(pad + 4.2 * s, h / 2.0 + 0.2 * s);
     tick.line_to(pad + 6.2 * s, h / 2.0 + 2.2 * s);
     tick.line_to(pad + 9.8 * s, h / 2.0 - 1.8 * s);
-    super::render::stroke(&mut pixmap, tick, WHITE, 1.6 * s);
-    two_lines(&mut pixmap, pad + 14.0 * s + 12.0 * s, h, s, &a, &b, MUTED);
+    super::render::stroke(&mut pixmap, tick, palette().on_state, 1.6 * s);
+    two_lines(
+        &mut pixmap,
+        pad + 14.0 * s + 12.0 * s,
+        h,
+        s,
+        &a,
+        &b,
+        muted(),
+    );
     let (bw, by) = (width - 2.0 * s, h - 2.0 * s);
-    rounded(&mut pixmap, s, by, bw, 2.0 * s, s, BAR_TRACK);
+    rounded(&mut pixmap, s, by, bw, 2.0 * s, s, palette().step(22));
     rounded(
         &mut pixmap,
         s,
@@ -252,7 +267,7 @@ fn render_toast(toast: Toast, scale: f32, text: &dyn TextMask) -> Option<Pixmap>
         bw * f32::from(left_pct.min(100)) / 100.0,
         2.0 * s,
         s,
-        BLUE,
+        blue(),
     );
     Some(pixmap)
 }
