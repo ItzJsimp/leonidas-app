@@ -45,14 +45,16 @@ Rules:
 
 ### Type
 
-| Token                    | Value                        | Use                             |
-| ------------------------ | ---------------------------- | ------------------------------- |
-| `font-sans`              | Geist, then the system stack | All UI text                     |
-| `font-mono`              | Geist Mono                   | Code, IDs, numbers that line up |
-| `font-display`           | IBM Plex Sans Condensed      | Large page titles only          |
-| `text-5xs` to `text-2xs` | 7 to 11 px                   | Badges, counters, metadata      |
-| `text-xs`, `text-sm`     | 12, 14 px                    | Dense rows and body             |
-| Tab labels               | 13 px (`WindowHeader.tsx`)   | Window tabs                     |
+| Token                    | Value                      | Use                             |
+| ------------------------ | -------------------------- | ------------------------------- |
+| `font-sans`              | Inter Variable (bundled)   | All UI text                     |
+| `font-mono`              | System monospace           | Code, IDs, numbers that line up |
+| `font-display`           | IBM Plex Sans Condensed    | Large page titles only          |
+| `text-5xs` to `text-2xs` | 7 to 11 px                 | Badges, counters, metadata      |
+| `text-xs`, `text-sm`     | 12, 14 px                  | Dense rows and body             |
+| Tab labels               | 13 px (`WindowHeader.tsx`) | Window tabs                     |
+
+The CSS stack names Geist and Geist Mono first, but the app does not ship them. A computer with them installed shows them. All other computers show Inter and the system monospace font (Consolas on Windows). Design for what ships.
 
 Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that update or compare use `tabular-nums`.
 
