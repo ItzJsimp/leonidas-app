@@ -1,7 +1,7 @@
 /**
  * Explains the harness layering to every agent in every AIOS, so it edits config in the right place.
  * Facts here come from the server code: `ClaudeAdapterV2.ts` (Claude Agent SDK) and
- * `CodexAdapterV2.ts` (`codex app-server`). Source rule: .agents/rules/harness-layers.md.
+ * `CodexAdapterV2.ts` (`codex app-server`). This text is the only copy of the rule.
  */
 export const HARNESS_AWARENESS = `<harness_layers>
 Leonidas is a front end and manager. It is not a second harness on top of a harness. For each model vendor it starts that vendor's own engine as a child process and shows the result.

@@ -29,7 +29,7 @@ Add `--browser` to open a browser automatically.
 Every checkout defaults to its own gitignored `.t3/userdata`, even when `T3CODE_HOME` is set.
 An explicit `--home-dir` wins. Existing development data is left in place; it is not copied.
 Never run a development server against the live `~/.t3/userdata`.
-See [test data](../../.agents/rules/engineering.md#test-data) for copying a consistent database snapshot.
+Seed test data with `vp run migrate-dev-db` (dev server stopped). It rebuilds `<worktree>/.t3/userdata/statev2.sqlite` from a read-only snapshot and drops scheduled tasks, pending work and auth sessions. Copy files in, never symlink.
 
 On Windows, stop the dev server and run `pwsh -NoProfile -File scripts/dev-isolated.ps1 -Mode web -RefreshSnapshot`
 to refresh the checkout's dev copy from the installed app and launch it. Refresh is explicit;

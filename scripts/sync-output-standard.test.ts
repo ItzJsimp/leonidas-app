@@ -22,12 +22,12 @@ describe("output standard sync", () => {
       await NodeFSP.mkdir(otherAiosRoot, { recursive: true });
       await NodeFSP.writeFile(NodePath.join(otherAiosRoot, "CLAUDE.md"), "Personal voice\n");
       const input = { projectRoot, aiosRoots: [aiosRoot, otherAiosRoot] };
-      expect(await syncOutputStandard({ ...input, check: true })).toHaveLength(7);
+      expect(await syncOutputStandard({ ...input, check: true })).toHaveLength(6);
       const backupPrefix = "leonidas-output-standard-";
       const backupsBefore = new Set(
         (await NodeFSP.readdir(NodeOS.tmpdir())).filter((name) => name.startsWith(backupPrefix)),
       );
-      expect(await syncOutputStandard(input)).toHaveLength(7);
+      expect(await syncOutputStandard(input)).toHaveLength(6);
       const backupsAfter = (await NodeFSP.readdir(NodeOS.tmpdir())).filter(
         (name) => name.startsWith(backupPrefix) && !backupsBefore.has(name),
       );

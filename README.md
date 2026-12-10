@@ -38,7 +38,7 @@ Full docs live in [docs/](./docs).
 - Multiple accounts: [Codex](./docs/user/providers-codex.md) · [Claude](./docs/user/providers-claude.md)
 - [Run Leonidas as a background service](./docs/user/background-service.md)
 
-Building from source? Start at [docs/internals/overview.md](./docs/internals/overview.md). Team workflow for this fork is in [LEONIDAS.md](./LEONIDAS.md).
+Building from source? Start at [docs/internals/overview.md](./docs/internals/overview.md). Agent workflow for this fork is in [AGENTS.md](./AGENTS.md).
 
 ## Contributing
 

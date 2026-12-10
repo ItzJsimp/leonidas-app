@@ -105,9 +105,6 @@ export default defineConfig({
       // Macroscope's glob-per-line ignore grammar, not Markdown: formatting
       // it rewrites `*` as `_` and joins lines.
       ".macroscope/ignore.md",
-      // Generated from packages/provider-core outputStandard.ts; formatting it on commit
-      // makes it drift from the harness source that `sync-output-standard --check` compares.
-      ".agents/rules/output-standard.md",
       // Agents write skill files in the house style of the AIOS that links them, not oxfmt style.
       ".agents/skills/**",
       ".alchemy",

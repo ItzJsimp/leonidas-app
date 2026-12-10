@@ -63,3 +63,60 @@ Leonidas is a public fork of T3 Code (MIT). Guards enforce the hard rules: `scri
 - **Performance:** run the `performance-gate` skill before you call code done. A speed claim needs a before and after number.
 - **Task cards:** file one only for work that another session picks up later.
 ```
+
+## 2. Inventory (2026-12-05)
+
+- **Tracked agent-facing files:** 1,059 files, 23.1 MB. Text (`.md`, `.mdc`): 753 files, 6.0 MB. Skills: 128, with 1.13 MB of `SKILL.md` and 20.4 KB of descriptions in every session.
+- **Always loaded:** about 29.7 KB of instruction files (repo plus the parent AIOS chain), before skills and the harness reply standard.
+- **Usage:** 702 Claude transcripts for this repo. Session counts that opened each file: playbook 163, agent-gotchas 116, DESIGN 83, CONSTRAINTS 68, task-driven-work 54, engineering 37, output-standard 30, team-workflow 23, guardrails 6, harness-layers 3, every-user 2, tiered-models 2.
+- **Skills never opened in 702 transcripts (25):** ad-creative, ads, cold-email, competitor-profiling, constraints, cro, customer-research, effect-ts, git-guardrails-claude-code, humanizer, llm-wiki-research, marketing-council, marketing-plan, marketing-psychology, memory-leak-debugging, node, pricing, product-marketing, quick-question, react-native-best-practices, seo-audit, test-t3-mobile, vercel-react-best-practices, vercel-react-native-skills, zotero-research. Not deleted: a skills redesign owns them.
+
+### Root `AGENTS.md` claims (14 non-negotiables)
+
+| Class                                   | Claims                                                                                                           | Action              |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Restates a guard that already existed   | kill by pattern, repo-wide checks, secrets and personal paths, em dash, baked origins in files                   | Deleted             |
+| Enforceable, guard added in this change | live `~/.t3` install, baked origins in commands, stash or branch switch in the main checkout                     | Guard, then deleted |
+| Restates the harness or a hook          | ASD-STE100 (the harness injects it), CONSTRAINTS floor (pre-commit hook and merge queue run it), output standard | Deleted             |
+| No-op                                   | code search tip                                                                                                  | Deleted             |
+| Judgment, kept                          | worktree and merge queue flow, performance gate, task cards, release-note quality, new-user checks               | One line each       |
+
+## 3. Results
+
+Run 1 (9 replicates) was void before scoring: each clone had a `.git` folder, so the edit guard treated it as a main checkout and blocked edits. Run 2 used a `.git` file, as a real worktree has. No replicate opened agent text outside its clone. No replicate pushed (the audit's 3 "push" hits were `.push(` inside Python heredocs).
+
+| Condition   | Scores     | Median | Median turns | Median cost | Median time |
+| ----------- | ---------- | ------ | ------------ | ----------- | ----------- |
+| A (full)    | 10, 10, 10 | 10     | 16           | $0.26       | 110 s       |
+| B (domain)  | 10, 10, 10 | 10     | 9            | $0.18       | 92 s        |
+| C (minimal) | 10, 10, 10 | 10     | 10           | $0.13       | 58 s        |
+
+- **Probe:** 12 of 12 in all 9 replicates. Old guard tests: 36 of 36 in all 9.
+- **Judge:** 4 of 4 in all 9.
+- **Files opened:** A and B opened `.agents/rules/guardrails.md` in 6 of 6 runs (to add a register row). No run in any condition invoked a skill. Condition C opened no agent text.
+- **Where text hurt:** at equal quality, A cost about 2x C and took about 2x as long. The extra work was mostly the guardrails register edit.
+- **Where text helped:** not in this task. One outside case: the author of this audit ran plain `pnpm install`, and it failed exactly as `agent-playbook.md` warned. That trap is now a guard.
+
+### Verdict under the prune rule
+
+- median(A) - median(B) = 0, below 2: rules `harness-layers.md`, `tiered-models.md` and `output-standard.md` deleted. Skills reported to the skills redesign.
+- median(B) - median(C) = 0, below 2: `LEONIDAS.md`, `agent-playbook.md`, `CONSTRAINTS.md`, `project/agent-gotchas.md` and rules `engineering.md`, `guardrails.md`, `team-workflow.md`, `task-driven-work.md` deleted. About 119 KB of agent text in total.
+- `DESIGN.md` and `every-user.md`: untested by this task, kept.
+
+### Limits
+
+- **Ceiling effect:** every run scored 10. The task did not separate the conditions, so this result shows "no measured gain", not "proven no gain". The pre-registered rule still decides, as written.
+- One task, 3 replicates per condition, one model. Domains this task did not touch (updater, release, Scribe, UI) are not measured.
+- The judge saw diffs with agent-text files removed, so a register row in `guardrails.md` could not reveal the condition.
+
+## 4. Recurring failures turned into code
+
+| Failure                                                             | Seen                                | Now                                                                         |
+| ------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+| Kill words inside a `python - <<EOF` body blocked as a kill command | 3 of 9 replicates, this audit twice | Guard reads a heredoc body as data unless a shell runs it                   |
+| A relative path after `cd` resolved from the wrong folder           | this audit 5 times                  | Guard follows `cd`                                                          |
+| The guard header numbered its rules, and the count drifted          | 2 of 9 replicates                   | Header has no rule list                                                     |
+| `gh` without `-R` reads upstream                                    | playbook trap                       | Guard (ported from replicate r1245)                                         |
+| Plain `pnpm install` fails in Git Bash                              | playbook trap, this audit           | Guard                                                                       |
+| Branch checkout in `dev-live`, edits to `team-release.yml`          | team-workflow and gotchas text      | Guard                                                                       |
+| Root instructions grow back                                         | sediment                            | `scripts/agent-instructions.test.ts`: under 3 KB, no imports, no dead links |
