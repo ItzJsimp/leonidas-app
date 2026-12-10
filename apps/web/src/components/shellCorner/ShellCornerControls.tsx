@@ -1,35 +1,29 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
-import { BellIcon, LayoutPanelLeftIcon } from "lucide-react";
+import { LayoutPanelLeftIcon } from "lucide-react";
 import { useLayoutEffect } from "react";
 
 import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
-import { badgeText } from "../twoState/AppRail";
-import { railLinkLabel } from "../twoState/railItems";
 import { PhoneNewChatButton } from "../twoState/PhoneDrawerExtras";
 import { DRAWER_BELOW_WIDTH, SPLIT_MIN_WIDTH } from "../twoState/shellLayout";
 import { Tip } from "../twoState/Tip";
 import { useTwoStateStore } from "../twoState/twoStateStore";
-import { useTwoStateCounts } from "../twoState/useTwoStateData";
 import { useViewportWidth } from "../twoState/useViewportWidth";
-import { Button } from "../ui/button";
 import { Toggle } from "../ui/toggle";
 import { useClaimShellCorner, useShellCornerClaimed } from "./shellCornerHost";
 
 /**
- * The right end of the layout cluster on every page: the split view toggle and the
- * notifications bell. A page cluster that renders it with `claim` owns the corner.
+ * The right end of the layout cluster on every page: the split view toggle, and New chat on a
+ * phone. A page cluster that renders it with `claim` owns the corner.
  */
 export function ShellCornerControls({ claim = false }: { readonly claim?: boolean }) {
   useClaimShellCorner(claim);
-  // The phone's menu button carries the needs-you badge, so the bell makes room for New chat.
   const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
       <SplitViewToggle />
-      {phone ? <PhoneNewChatButton /> : <NotificationsBell />}
+      {phone ? <PhoneNewChatButton /> : null}
     </div>
   );
 }
@@ -56,33 +50,6 @@ export function ShellCornerFallback() {
     >
       <ShellCornerControls />
     </div>
-  );
-}
-
-function NotificationsBell() {
-  const count = useTwoStateCounts().needsYou ?? 0;
-  const label = railLinkLabel("Notifications", count);
-  return (
-    <Tip text={label}>
-      {/* One size with or without a count: the count arrives after first paint, and a wider
-          button would push the controls beside it. The badge sits on the corner instead. */}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={label}
-        render={<Link to="/inbox" className="relative [-webkit-app-region:no-drag]" />}
-      >
-        <BellIcon className="size-4 shrink-0" />
-        {count > 0 ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 min-w-4 rounded-full bg-warning px-1 text-center text-3xs leading-4 font-semibold text-background tabular-nums"
-          >
-            {badgeText(count)}
-          </span>
-        ) : null}
-      </Button>
-    </Tip>
   );
 }
 

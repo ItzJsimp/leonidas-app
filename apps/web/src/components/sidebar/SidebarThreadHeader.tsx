@@ -75,6 +75,7 @@ export interface SidebarThreadHeaderProps {
   onSortOrderChange: (order: SidebarThreadSortOrder) => void;
   needsAttentionOnly?: boolean;
   onNeedsAttentionOnlyChange?: (value: boolean) => void;
+  hasThreads?: boolean;
   unreadCount?: number;
   onMarkAllRead?: () => void;
   anySectionExpanded?: boolean;
@@ -111,6 +112,7 @@ export function SidebarThreadHeader({
   onSortOrderChange,
   needsAttentionOnly = false,
   onNeedsAttentionOnlyChange,
+  hasThreads = true,
   unreadCount = 0,
   onMarkAllRead,
   anySectionExpanded = true,
@@ -298,21 +300,25 @@ export function SidebarThreadHeader({
 
             <MenuGroup>
               <MenuGroupLabel>Actions</MenuGroupLabel>
-              <MenuItem disabled={unreadCount === 0} onClick={() => onMarkAllRead?.()}>
-                <CheckCheckIcon />
-                <span className="flex-1">Mark all read</span>
-                {unreadCount > 0 ? (
-                  <span className="rounded-sm border border-border bg-background px-1.5 py-0.5 text-2xs tabular-nums text-muted-foreground">
-                    {unreadCount}
-                  </span>
-                ) : null}
-              </MenuItem>
-              <MenuItem onClick={() => onToggleCollapseAllSections?.()}>
-                {anySectionExpanded ? <ChevronsDownUpIcon /> : <ChevronsUpDownIcon />}
-                <span className="flex-1">
-                  {anySectionExpanded ? "Collapse all sections" : "Expand all sections"}
-                </span>
-              </MenuItem>
+              {hasThreads ? (
+                <>
+                  <MenuItem disabled={unreadCount === 0} onClick={() => onMarkAllRead?.()}>
+                    <CheckCheckIcon />
+                    <span className="flex-1">Mark all read</span>
+                    {unreadCount > 0 ? (
+                      <span className="rounded-sm border border-border bg-background px-1.5 py-0.5 text-2xs tabular-nums text-muted-foreground">
+                        {unreadCount}
+                      </span>
+                    ) : null}
+                  </MenuItem>
+                  <MenuItem onClick={() => onToggleCollapseAllSections?.()}>
+                    {anySectionExpanded ? <ChevronsDownUpIcon /> : <ChevronsUpDownIcon />}
+                    <span className="flex-1">
+                      {anySectionExpanded ? "Collapse all sections" : "Expand all sections"}
+                    </span>
+                  </MenuItem>
+                </>
+              ) : null}
               {canSweep ? (
                 <MenuItem data-usage-id="thread_sweep" onClick={() => setSweepOpen(true)}>
                   <HistoryIcon />

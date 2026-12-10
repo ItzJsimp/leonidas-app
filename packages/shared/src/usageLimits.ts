@@ -337,6 +337,8 @@ export function collectLimitNotices(presentations: LimitPresentations): readonly
   for (const presentation of presentations.values()) {
     const environmentLabel = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
+      // A service nobody installed or signed in to has no limits to report.
+      if (provider.installed === false || provider.auth?.status === "unauthenticated") continue;
       // Suppress unsupported accounts unless the provider has a useful next step.
       const unavailable = provider.usageLimits?.unavailable;
       if (unavailable?.reason === "unsupported" && !unavailable.message) continue;

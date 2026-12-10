@@ -10,7 +10,6 @@ import { formatDayAwareTimestamp } from "~/timestampFormat";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { Skeleton } from "../ui/skeleton";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 const JOB_LABELS: Record<string, string> = {
@@ -237,7 +236,7 @@ function Details(props: { readonly data: LayaUsage }) {
  */
 export function LayaChecksSection(props: { readonly refreshedAt?: number }) {
   const environmentId = usePrimaryEnvironmentId();
-  const { data, error, dataUpdatedAt, refresh } = useEnvironmentQuery(
+  const { data, dataUpdatedAt, refresh } = useEnvironmentQuery(
     environmentId ? layaUsageQuery({ environmentId, input: {} }) : null,
   );
   const lastRefreshedAt = useRef(props.refreshedAt);
@@ -247,6 +246,8 @@ export function LayaChecksSection(props: { readonly refreshedAt?: number }) {
     refresh();
   }, [props.refreshedAt, refresh]);
   const checkedAt = dataUpdatedAt > 0 ? new Date(dataUpdatedAt).toISOString() : null;
+  // Laya is an optional pack. Without it there is nothing to show, not even a loading box.
+  if (data === null || !data.packPresent) return null;
   return (
     <section aria-label="Laya safety checks" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -254,28 +255,16 @@ export function LayaChecksSection(props: { readonly refreshedAt?: number }) {
           <ShieldCheckIcon aria-hidden className="size-4 text-muted-foreground" />
           Laya
         </h2>
-        {data !== null && checkedAt !== null ? (
+        {checkedAt !== null ? (
           <span className="text-xs text-muted-foreground">
             Checked{" "}
             <time dateTime={checkedAt}>{formatDayAwareTimestamp(checkedAt, "12-hour")}</time>
             {data.days.length > 0 ? ` · last ${data.days.length} days` : ""}
           </span>
         ) : null}
-        {data === null ? null : <StatusChip engineStatus={data.engineStatus} />}
+        <StatusChip engineStatus={data.engineStatus} />
       </div>
-      {data === null ? (
-        error ? (
-          <p role="status" className={cn(PANEL, "px-4 py-3 text-sm text-muted-foreground")}>
-            Laya numbers are not available now. Try again later.
-          </p>
-        ) : (
-          <div role="status" aria-label="Loading Laya checks">
-            <Skeleton className="h-[90px]" />
-          </div>
-        )
-      ) : (
-        <Details data={data} />
-      )}
+      <Details data={data} />
     </section>
   );
 }

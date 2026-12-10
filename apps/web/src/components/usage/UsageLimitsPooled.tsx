@@ -14,6 +14,7 @@ import {
   type LimitPoolMember,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 
@@ -635,9 +636,20 @@ export function UsageLimitsPooled({
   return (
     <div className="flex flex-col gap-8">
       {pools.length === 0 && notices.length === 0 && !cursorPrompt && externalLinks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No AI service on the selected computers reports limits. Select a different computer.
-        </p>
+        presentations.size > 1 ? (
+          <p className="text-sm text-muted-foreground">
+            No AI service on the selected computers reports limits. Select a different computer.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground">
+              Connect an AI account to see its limits.
+            </p>
+            <Button size="sm" variant="outline" render={<Link to="/settings/providers" />}>
+              Add account
+            </Button>
+          </div>
+        )
       ) : null}
       {pools.map((pool, index) => (
         <Fragment key={pool.driver}>

@@ -264,7 +264,7 @@ describe("chat panel pins", () => {
   });
 
   it("pins Notifications, Tasks, Projects and Agents by default, all of them on the rail", () => {
-    expect(DEFAULT_PINS).toEqual(["inbox", "tasks", "projects", "subagents"]);
+    expect(DEFAULT_PINS).toEqual(["tasks", "projects", "subagents"]);
     const { main, pinned } = railItems({ ...personal, pinned: DEFAULT_PINS });
     expect(ids(pinned)).toEqual(DEFAULT_PINS);
     for (const id of DEFAULT_PINS) expect(ids(main)).toContain(id);

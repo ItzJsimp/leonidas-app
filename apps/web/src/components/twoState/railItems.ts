@@ -197,7 +197,7 @@ export function railItems(input: {
 }
 
 /** Pinned under New chat until the person changes them: what you check while a chat runs (Jake, 2026-11-18). */
-export const DEFAULT_PINS: readonly string[] = ["inbox", "tasks", "projects", "subagents"];
+export const DEFAULT_PINS: readonly string[] = ["tasks", "projects", "subagents"];
 
 /** Tabs a person may pin into the chat panel: every visible rail tab except Chat itself. */
 export function pinnableItems(input: Parameters<typeof railItems>[0]): readonly RailItem[] {

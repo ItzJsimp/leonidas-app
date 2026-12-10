@@ -4,6 +4,7 @@ import { CapEditor } from "~/components/taskBoard/CapEditor";
 import { mergeTasks } from "~/components/taskBoard/taskBoard.logic";
 import { buildRailEntries } from "~/components/taskBoard/tasksPage.logic";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
+import { useAiosHome } from "~/components/twoState/useTwoStateData";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { aiosLimitsQuery, taskBoardWorkspaceQuery, voiceLimitQuery } from "~/state/taskBoard";
@@ -24,6 +25,7 @@ export function LimitsSettings() {
   const limits = useEnvironmentQuery(
     environmentId && scopeReady ? aiosLimitsQuery({ environmentId, input: scope }) : null,
   );
+  const noFolder = useAiosHome().data?.root === null;
   const voiceLimit = useEnvironmentQuery(
     environmentId ? voiceLimitQuery({ environmentId, input: {} }) : null,
   );
@@ -79,28 +81,32 @@ export function LimitsSettings() {
           ) : null}
         </SettingsSection>
       </div>
-      <SettingsSection title="AIOS rules">
-        {limits.isPending && limits.data === null ? (
-          <SettingsRow title="Loading AIOS rules" />
-        ) : null}
-        {limits.error ? (
-          <SettingsRow title="Could not load AIOS rules" description={limits.error} />
-        ) : null}
-        {limits.data?.length === 0 ? <SettingsRow title="No AIOS rules" /> : null}
-        {limits.data?.map((limit) => (
-          <SettingsRow
-            key={limit.id}
-            title={limit.label}
-            description={limit.unit}
-            control={
-              <AiosLimitEditor
-                environmentId={environmentId}
-                limit={limit}
-                onSaved={limits.refresh}
+      <SettingsSection title={noFolder ? "Voice" : "AIOS rules"}>
+        {noFolder ? null : (
+          <>
+            {limits.isPending && limits.data === null ? (
+              <SettingsRow title="Loading AIOS rules" />
+            ) : null}
+            {limits.error ? (
+              <SettingsRow title="Could not load AIOS rules" description={limits.error} />
+            ) : null}
+            {limits.data?.length === 0 ? <SettingsRow title="No AIOS rules" /> : null}
+            {limits.data?.map((limit) => (
+              <SettingsRow
+                key={limit.id}
+                title={limit.label}
+                description={limit.unit}
+                control={
+                  <AiosLimitEditor
+                    environmentId={environmentId}
+                    limit={limit}
+                    onSaved={limits.refresh}
+                  />
+                }
               />
-            }
-          />
-        ))}
+            ))}
+          </>
+        )}
         {voiceLimit.data !== null ? (
           <SettingsRow
             title="Voice throttle per source"
