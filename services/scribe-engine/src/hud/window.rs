@@ -287,20 +287,24 @@ impl Drop for Surface {
     }
 }
 
-/// Keeps the last mask, so a label that stays on screen is drawn by GDI once, not every frame.
+/// Keeps the last few masks, so a label that stays on screen is drawn by GDI once, not every frame.
 #[derive(Default)]
-struct CachedText(std::cell::RefCell<Option<(String, u32, Mask)>>);
+struct CachedText(std::cell::RefCell<Vec<(String, u32, Mask)>>);
+
+/// The pill shows at most two labels at once. Four also covers a change between views.
+const CACHED_LABELS: usize = 4;
 
 impl TextMask for CachedText {
     fn mask(&self, text: &str, px: u32) -> Option<Mask> {
-        let mut last = self.0.borrow_mut();
-        if let Some((t, p, mask)) = last.as_ref() {
-            if t == text && *p == px {
-                return Some(mask.clone());
-            }
+        let mut cache = self.0.borrow_mut();
+        if let Some((_, _, mask)) = cache.iter().find(|(t, p, _)| t == text && *p == px) {
+            return Some(mask.clone());
         }
         let mask = GdiText.mask(text, px)?;
-        *last = Some((text.to_owned(), px, mask.clone()));
+        if cache.len() == CACHED_LABELS {
+            cache.remove(0);
+        }
+        cache.push((text.to_owned(), px, mask.clone()));
         Some(mask)
     }
 }
@@ -312,13 +316,13 @@ impl TextMask for GdiText {
     fn mask(&self, text: &str, px: u32) -> Option<Mask> {
         let units: Vec<u16> = text.encode_utf16().collect();
         unsafe {
-            let face = wide("Segoe UI");
+            let face = wide(super::theme::face(true));
             let font = CreateFontW(
                 -(px as i32),
                 0,
                 0,
                 0,
-                FW_SEMIBOLD as i32,
+                FW_MEDIUM as i32,
                 0,
                 0,
                 0,
@@ -762,7 +766,7 @@ mod tests {
         let views = [
             ("1-recording", View::Recording),
             ("2-transcribing", View::Transcribing),
-            ("3-done", View::Done),
+            ("3-done", View::Done(182)),
             (
                 "4-error",
                 View::Error("Private mode is on, and the offline model is no…".into()),
@@ -858,11 +862,11 @@ mod tests {
     fn cached_text_reuses_the_last_mask_and_redraws_on_change() {
         let text = CachedText::default();
         let a = text.mask("Done", 13).unwrap();
-        assert_eq!(text.0.borrow().as_ref().unwrap().0, "Done");
+        assert_eq!(text.0.borrow().last().unwrap().0, "Done");
         assert_eq!(text.mask("Done", 13).unwrap().alpha, a.alpha);
         let b = text.mask("Transcribing", 13).unwrap();
         assert!(b.width > a.width);
-        assert_eq!(text.0.borrow().as_ref().unwrap().0, "Transcribing");
+        assert_eq!(text.0.borrow().last().unwrap().0, "Transcribing");
     }
 
     #[test]

@@ -1,6 +1,9 @@
 //! Focus-taking preset picker, with its own message loop on the caller's worker thread,
 //! plus a no-focus status popup that shows while a rewrite runs.
-//! Look: Leonidas dark theme, design direction A (`projects/leonidas-scribe/design/rewrite-picker-directions.html`).
+//! Look: the app theme (see `theme.rs`). Shapes come from tiny-skia, so corners stay smooth.
+use super::pill_views::rounded;
+use super::render::{fill_circle, stroke};
+use super::theme::{face, palette, Rgba};
 use std::{
     cell::{Cell, RefCell},
     ptr::{null, null_mut},
@@ -9,6 +12,7 @@ use std::{
         Arc,
     },
 };
+use tiny_skia::{PathBuilder, Pixmap};
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -16,30 +20,22 @@ use windows_sys::Win32::UI::HiDpi::{
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM},
     Graphics::Gdi::*,
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::*,
 };
 
-const WIDTH: i32 = 320;
-const HEAD: i32 = 32;
-const ROW: i32 = 48;
+const WIDTH: i32 = 340;
+const HEAD: i32 = 34;
+/// A closed row shows the name. The selected row is open and also shows the description.
+const ROW: i32 = 32;
+const ROW_OPEN: i32 = 48;
+const GAP: i32 = 2;
 const PAD: i32 = 6;
-const FOOTER: i32 = 32;
-const RADIUS: i32 = 10;
+const RADIUS: i32 = 12;
 /// The picker closes by itself, so it can never stay on screen.
 const TIMEOUT_MS: u32 = 30_000;
-
-// Leonidas dark tokens, as Win32 BGR values.
-const POPOVER: u32 = 0x00251d1d; // #1d1d25
-const FG: u32 = 0x00f5f4f4; // #f4f4f5
-const MUTED: u32 = 0x00aaa1a1; // #a1a1aa
-const BORDER: u32 = 0x00352a2a; // #2a2a35
-const SELECTED: u32 = 0x00251e37; // primary at 14% over the popover
-const PRIMARY: u32 = 0x002626d9; // #d92626
-const KEYCAP: u32 = 0x00372c2c; // #2c2c37
-const WHITE: u32 = 0x00ffffff;
 
 thread_local! { static SCALE: Cell<f32> = const { Cell::new(1.0) }; }
 /// `v` design pixels in device pixels at this thread's DPI scale.
@@ -58,11 +54,25 @@ unsafe fn init_dpi() {
     SCALE.set(dx.max(96) as f32 / 96.0);
 }
 
-fn row_at(y: i32, count: usize) -> Option<usize> {
-    let top = px(HEAD + PAD);
-    (y >= top)
-        .then_some(((y - top) / px(ROW)) as usize)
-        .filter(|&i| i < count)
+/// Top of row `i` in design pixels. Rows after the open one move down.
+fn row_top(i: usize, selected: usize) -> i32 {
+    let extra = if i > selected { ROW_OPEN - ROW } else { 0 };
+    HEAD + 1 + PAD + i as i32 * (ROW + GAP) + extra
+}
+fn row_height(i: usize, selected: usize) -> i32 {
+    if i == selected {
+        ROW_OPEN
+    } else {
+        ROW
+    }
+}
+/// The row at device pixel `y`. The gap under a row belongs to that row.
+fn row_at(y: i32, count: usize, selected: usize) -> Option<usize> {
+    (0..count).find(|&i| {
+        let top = row_top(i, selected);
+        let gap = if i + 1 < count { GAP } else { 0 };
+        y >= px(top) && y < px(top + row_height(i, selected) + gap)
+    })
 }
 fn digit_index(key: u32, count: usize) -> Option<usize> {
     (0x31..=0x39)
@@ -71,7 +81,8 @@ fn digit_index(key: u32, count: usize) -> Option<usize> {
         .filter(|&i| i < count)
 }
 fn picker_height(count: usize) -> i32 {
-    px(HEAD + PAD * 2 + ROW * count as i32 + FOOTER)
+    let rows = ROW * count as i32 + (ROW_OPEN - ROW) + GAP * (count as i32 - 1);
+    px(HEAD + 1 + PAD * 2 + rows)
 }
 
 struct Picker {
@@ -85,9 +96,10 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-/// Segoe UI at `size` design px and `weight`, ClearType.
-unsafe fn font(size: i32, weight: i32) -> HFONT {
-    let face = wide("Segoe UI");
+/// The overlay font at `size` design px, ClearType.
+unsafe fn font(size: i32, medium: bool) -> HFONT {
+    let name = wide(face(medium));
+    let weight = if medium { 500 } else { 400 };
     CreateFontW(
         -px(size),
         0,
@@ -102,18 +114,12 @@ unsafe fn font(size: i32, weight: i32) -> HFONT {
         0,
         5,
         0,
-        face.as_ptr(),
+        name.as_ptr(),
     )
 }
-unsafe fn fill_round(dc: HDC, r: &RECT, color: u32, radius: i32) {
-    let brush = CreateSolidBrush(color);
-    let old_brush = SelectObject(dc, brush as _);
-    let old_pen = SelectObject(dc, GetStockObject(NULL_PEN));
-    let radius = px(radius);
-    RoundRect(dc, r.left, r.top, r.right + 1, r.bottom + 1, radius, radius);
-    SelectObject(dc, old_pen);
-    SelectObject(dc, old_brush);
-    DeleteObject(brush as _);
+/// A theme color as the Win32 BGR value.
+fn bgr((r, g, b, _): Rgba) -> u32 {
+    r as u32 | (g as u32) << 8 | (b as u32) << 16
 }
 unsafe fn text(dc: HDC, s: &str, r: &mut RECT, color: u32, flags: u32) {
     SetTextColor(dc, color);
@@ -127,136 +133,159 @@ unsafe fn text(dc: HDC, s: &str, r: &mut RECT, color: u32, flags: u32) {
     );
 }
 /// Panel background plus a 1 px border on the rounded window edge.
-unsafe fn panel(dc: HDC, hwnd: HWND) -> RECT {
-    let mut rect: RECT = std::mem::zeroed();
-    GetClientRect(hwnd, &mut rect);
-    let bg = CreateSolidBrush(POPOVER);
-    FillRect(dc, &rect, bg);
-    DeleteObject(bg as _);
-    let edge = CreateRoundRectRgn(
-        0,
-        0,
-        rect.right + 1,
-        rect.bottom + 1,
-        px(RADIUS * 2),
-        px(RADIUS * 2),
+fn panel(width: i32, height: i32) -> Option<Pixmap> {
+    let p = palette();
+    let mut canvas = Pixmap::new(width as u32, height as u32)?;
+    let (w, h) = (width as f32, height as f32);
+    let edge = p.step(12);
+    // Fill the corners too: the window region cuts them, and no black fringe shows.
+    rounded(&mut canvas, 0.0, 0.0, w, h, 0.0, edge);
+    let line = SCALE.get().max(1.0);
+    rounded(
+        &mut canvas,
+        line,
+        line,
+        w - 2.0 * line,
+        h - 2.0 * line,
+        px(RADIUS) as f32 - line,
+        p.surface,
     );
-    let border = CreateSolidBrush(BORDER);
-    FrameRgn(dc, edge, border, 1, 1);
-    DeleteObject(border as _);
-    DeleteObject(edge as _);
-    SetBkMode(dc, TRANSPARENT as i32);
-    rect
-}
-/// A number key cap, red when the row is selected.
-unsafe fn keycap(dc: HDC, x: i32, y: i32, label: &str, selected: bool) {
-    let r = RECT {
-        left: x,
-        top: y,
-        right: x + px(20),
-        bottom: y + px(20),
-    };
-    fill_round(dc, &r, if selected { PRIMARY } else { KEYCAP }, 10);
-    let mut t = r;
-    text(
-        dc,
-        label,
-        &mut t,
-        if selected { WHITE } else { MUTED },
-        DT_CENTER | DT_VCENTER,
-    );
+    Some(canvas)
 }
 
-unsafe fn paint_picker(dc: HDC, hwnd: HWND, p: &Picker) {
-    let rect = panel(dc, hwnd);
-    let small = font(12, 400);
-    let name_font = font(14, 600);
+/// Copies a finished canvas to the window.
+unsafe fn blit(dc: HDC, canvas: &Pixmap) {
+    let (w, h) = (canvas.width(), canvas.height());
+    let bgra: Vec<u8> = canvas
+        .data()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[r, g, b, a]| [b, g, r, a])
+        .collect();
+    let mut info: BITMAPINFO = std::mem::zeroed();
+    info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+    info.bmiHeader.biWidth = w as i32;
+    info.bmiHeader.biHeight = -(h as i32); // top-down rows
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    SetDIBitsToDevice(
+        dc,
+        0,
+        0,
+        w,
+        h,
+        0,
+        0,
+        0,
+        h,
+        bgra.as_ptr().cast(),
+        &info,
+        DIB_RGB_COLORS,
+    );
+    SetBkMode(dc, TRANSPARENT as i32);
+}
+
+unsafe fn paint_picker(dc: HDC, width: i32, height: i32, p: &Picker) {
+    let c = palette();
+    let Some(mut canvas) = panel(width, height) else {
+        return;
+    };
+    let line = SCALE.get().max(1.0);
+    rounded(
+        &mut canvas,
+        line,
+        px(HEAD) as f32,
+        width as f32 - 2.0 * line,
+        line,
+        0.0,
+        c.step(8),
+    );
+    for i in 0..p.items.len() {
+        let top = row_top(i, p.selected);
+        let selected = i == p.selected;
+        if selected {
+            rounded(
+                &mut canvas,
+                px(PAD) as f32,
+                px(top) as f32,
+                px(WIDTH - PAD * 2) as f32,
+                px(ROW_OPEN) as f32,
+                px(7) as f32,
+                c.step(8),
+            );
+        }
+        rounded(
+            &mut canvas,
+            px(PAD + 8) as f32,
+            px(top + 6) as f32,
+            px(20) as f32,
+            px(20) as f32,
+            px(5) as f32,
+            c.step(if selected { 18 } else { 7 }),
+        );
+    }
+    blit(dc, &canvas);
+
+    let small = font(12, false);
+    let key = font(11, true);
+    let name_font = font(13, true);
     let old = SelectObject(dc, small as _);
     let mut head = RECT {
         left: px(14),
         top: 0,
-        right: rect.right - px(14),
+        right: width - px(14),
         bottom: px(HEAD),
     };
-    text(dc, "Rewrite selection", &mut head, MUTED, DT_VCENTER);
+    text(dc, "Rewrite selection", &mut head, bgr(c.muted), DT_VCENTER);
     text(
         dc,
         &format!("{} characters", p.chars),
         &mut head,
-        MUTED,
+        bgr(c.muted),
         DT_VCENTER | DT_RIGHT,
     );
     for (i, (name, summary)) in p.items.iter().enumerate() {
-        let top = px(HEAD + PAD) + i as i32 * px(ROW);
-        let row = RECT {
-            left: px(PAD),
-            top,
-            right: px(WIDTH - PAD),
-            bottom: top + px(ROW) - px(2),
-        };
+        let top = row_top(i, p.selected);
         let selected = i == p.selected;
-        if selected {
-            fill_round(dc, &row, SELECTED, 14);
-            let bar = RECT {
-                left: px(PAD),
-                top: top + px(8),
-                right: px(PAD + 2),
-                bottom: top + px(ROW) - px(10),
-            };
-            let red = CreateSolidBrush(PRIMARY);
-            FillRect(dc, &bar, red);
-            DeleteObject(red as _);
-        }
-        SelectObject(dc, small as _);
-        keycap(
+        SelectObject(dc, key as _);
+        let mut k = RECT {
+            left: px(PAD + 8),
+            top: px(top + 6),
+            right: px(PAD + 28),
+            bottom: px(top + 26),
+        };
+        text(
             dc,
-            px(PAD + 10),
-            top + px(7),
             &(i + 1).to_string(),
-            selected,
+            &mut k,
+            bgr(if selected { c.text } else { c.muted }),
+            DT_CENTER | DT_VCENTER,
         );
         SelectObject(dc, name_font as _);
         let mut n = RECT {
-            left: px(PAD + 40),
-            top: top + px(5),
-            right: row.right - px(10),
-            bottom: top + px(25),
+            left: px(PAD + 38),
+            top: px(top + 6),
+            right: width - px(PAD + 8),
+            bottom: px(top + 26),
         };
-        text(dc, name, &mut n, FG, DT_VCENTER);
-        SelectObject(dc, small as _);
-        let mut d = RECT {
-            left: px(PAD + 40),
-            top: top + px(24),
-            right: row.right - px(10),
-            bottom: top + px(42),
-        };
-        text(dc, summary, &mut d, MUTED, DT_VCENTER);
+        text(dc, name, &mut n, bgr(c.text), DT_VCENTER);
+        if selected {
+            SelectObject(dc, small as _);
+            let mut d = RECT {
+                left: n.left,
+                top: px(top + 26),
+                right: n.right,
+                bottom: px(top + 43),
+            };
+            // Brighter than muted text: the selected row is a lighter gray.
+            text(dc, summary, &mut d, bgr(c.step(66)), DT_VCENTER);
+        }
     }
-    let foot_top = rect.bottom - px(FOOTER);
-    let line = RECT {
-        left: 1,
-        top: foot_top,
-        right: rect.right - 1,
-        bottom: foot_top + 1,
-    };
-    let border = CreateSolidBrush(BORDER);
-    FillRect(dc, &line, border);
-    DeleteObject(border as _);
-    let mut foot = RECT {
-        left: px(14),
-        top: foot_top,
-        right: rect.right - px(14),
-        bottom: rect.bottom,
-    };
-    text(
-        dc,
-        "1-9 pick  \u{00b7}  Enter rewrite  \u{00b7}  Esc close",
-        &mut foot,
-        MUTED,
-        DT_VCENTER,
-    );
     SelectObject(dc, old);
     DeleteObject(small as _);
+    DeleteObject(key as _);
     DeleteObject(name_font as _);
 }
 
@@ -299,7 +328,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
             let changed = PICKER.with(|p| {
                 let mut p = p.borrow_mut();
                 let Some(p) = p.as_mut() else { return false };
-                match row_at(((l >> 16) as i16) as i32, p.items.len()) {
+                match row_at(((l >> 16) as i16) as i32, p.items.len(), p.selected) {
                     Some(i) if i != p.selected => {
                         p.selected = i;
                         true
@@ -316,10 +345,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
             let hit = PICKER.with(|p| {
                 let mut p = p.borrow_mut();
                 let p = p.as_mut()?;
-                p.result = row_at(((l >> 16) as i16) as i32, p.items.len());
+                p.result = row_at(((l >> 16) as i16) as i32, p.items.len(), p.selected);
                 p.result
             });
-            // A click on the header or footer keeps the picker open.
+            // A click on the header or the padding keeps the picker open.
             if hit.is_some() {
                 DestroyWindow(hwnd);
             }
@@ -329,9 +358,11 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
         WM_PAINT => {
             let mut ps: PAINTSTRUCT = std::mem::zeroed();
             let dc = BeginPaint(hwnd, &mut ps);
+            let mut rect: RECT = std::mem::zeroed();
+            GetClientRect(hwnd, &mut rect);
             PICKER.with(|p| {
                 if let Some(p) = p.borrow().as_ref() {
-                    paint_picker(dc, hwnd, p);
+                    paint_picker(dc, rect.right, rect.bottom, p);
                 }
             });
             EndPaint(hwnd, &ps);
@@ -448,6 +479,60 @@ const SPIN_MS: u32 = 80;
 const STATUS_TIMEOUT_MS: u32 = 30_000;
 thread_local! { static STATUS: RefCell<(String, u32)> = const { RefCell::new((String::new(), 0)) }; }
 
+/// Spinner, preset name, "Rewriting" and the way out. `step` moves the spinner.
+unsafe fn paint_status(dc: HDC, width: i32, height: i32, name: &str, step: u32) {
+    let c = palette();
+    let Some(mut canvas) = panel(width, height) else {
+        return;
+    };
+    let scale = SCALE.get();
+    let (cx, cy, r) = (22.0 * scale, height as f32 / 2.0, 6.0 * scale);
+    fill_circle(&mut canvas, cx, cy, r + scale, c.step(18));
+    fill_circle(&mut canvas, cx, cy, r - scale, c.surface);
+    let mut arc = PathBuilder::new();
+    for k in 0..=12 {
+        let a = (step as f32 * 30.0 + k as f32 * 8.0).to_radians();
+        let (x, y) = (cx + r * a.cos(), cy + r * a.sin());
+        if k == 0 {
+            arc.move_to(x, y);
+        } else {
+            arc.line_to(x, y);
+        }
+    }
+    stroke(&mut canvas, arc, c.state, 2.0 * scale);
+    blit(dc, &canvas);
+
+    let name_font = font(13, true);
+    let small = font(12, false);
+    let old = SelectObject(dc, name_font as _);
+    let mut n = RECT {
+        left: px(38),
+        top: 0,
+        right: width - px(14),
+        bottom: height,
+    };
+    let units: Vec<u16> = name.encode_utf16().collect();
+    let mut size: SIZE = std::mem::zeroed();
+    GetTextExtentPoint32W(dc, units.as_ptr(), units.len() as i32, &mut size);
+    text(dc, name, &mut n, bgr(c.text), DT_VCENTER);
+    SelectObject(dc, small as _);
+    let mut busy = RECT {
+        left: n.left + size.cx + px(10),
+        ..n
+    };
+    text(dc, "Rewriting\u{2026}", &mut busy, bgr(c.muted), DT_VCENTER);
+    text(
+        dc,
+        "Esc cancels",
+        &mut n,
+        bgr(c.muted),
+        DT_VCENTER | DT_RIGHT,
+    );
+    SelectObject(dc, old);
+    DeleteObject(name_font as _);
+    DeleteObject(small as _);
+}
+
 unsafe extern "system" fn status_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match msg {
         WM_TIMER if w == 2 => {
@@ -464,48 +549,10 @@ unsafe extern "system" fn status_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM
         WM_PAINT => {
             let mut ps: PAINTSTRUCT = std::mem::zeroed();
             let dc = BeginPaint(hwnd, &mut ps);
-            let rect = panel(dc, hwnd);
+            let mut rect: RECT = std::mem::zeroed();
+            GetClientRect(hwnd, &mut rect);
             let (name, step) = STATUS.with(|s| s.borrow().clone());
-            // 8 dots on a ring; the lit dot moves one place each tick.
-            let scale = SCALE.get();
-            let (cx, cy) = (24.0 * scale, rect.bottom as f32 / 2.0);
-            for i in 0..8u32 {
-                let a = i as f32 * std::f32::consts::TAU / 8.0;
-                let (x, y) = (
-                    (cx + 7.0 * scale * a.cos()) as i32,
-                    (cy + 7.0 * scale * a.sin()) as i32,
-                );
-                let color = if i == step % 8 { PRIMARY } else { KEYCAP };
-                let r = px(2);
-                let dot = RECT {
-                    left: x - r,
-                    top: y - r,
-                    right: x + r,
-                    bottom: y + r,
-                };
-                fill_round(dc, &dot, color, 4);
-            }
-            let name_font = font(14, 600);
-            let small = font(12, 400);
-            let old = SelectObject(dc, name_font as _);
-            let mut n = RECT {
-                left: px(42),
-                top: 0,
-                right: rect.right - px(14),
-                bottom: rect.bottom,
-            };
-            text(dc, &name, &mut n, FG, DT_VCENTER);
-            SelectObject(dc, small as _);
-            text(
-                dc,
-                "Rewriting\u{2026}  Esc cancels",
-                &mut n,
-                MUTED,
-                DT_VCENTER | DT_RIGHT,
-            );
-            SelectObject(dc, old);
-            DeleteObject(name_font as _);
-            DeleteObject(small as _);
+            paint_status(dc, rect.right, rect.bottom, &name, step);
             EndPaint(hwnd, &ps);
             0
         }
@@ -597,14 +644,102 @@ mod tests {
     use super::*;
     #[test]
     fn mapping() {
-        let first = HEAD + PAD;
-        assert_eq!(row_at(first, 2), Some(0));
-        assert_eq!(row_at(first + ROW, 2), Some(1));
-        assert_eq!(row_at(first - 1, 2), None);
-        assert_eq!(row_at(first + ROW * 2, 2), None);
+        // Row 0 is open, so it is taller than row 1.
+        let first = HEAD + 1 + PAD;
+        assert_eq!(row_at(first, 2, 0), Some(0));
+        assert_eq!(row_at(first + ROW_OPEN + GAP - 1, 2, 0), Some(0));
+        assert_eq!(row_at(first + ROW_OPEN + GAP, 2, 0), Some(1));
+        assert_eq!(row_at(first - 1, 2, 0), None);
+        assert_eq!(row_at(first + ROW_OPEN + GAP + ROW, 2, 0), None);
+        // With row 1 open, row 0 is short again.
+        assert_eq!(row_at(first + ROW + GAP, 2, 1), Some(1));
         assert_eq!(digit_index(0x32, 2), Some(1));
         assert_eq!(digit_index(0x33, 2), None);
-        assert_eq!(picker_height(6), HEAD + PAD * 2 + ROW * 6 + FOOTER);
+        assert_eq!(
+            picker_height(6),
+            HEAD + 1 + PAD * 2 + ROW * 5 + ROW_OPEN + GAP * 5
+        );
+    }
+
+    /// Writes the picker and the status popup to PNG files, in dark and light, without a window.
+    /// Run by hand: `SCRIBE_PREVIEW_DIR=<dir> cargo test overlay_previews -- --ignored`.
+    #[test]
+    #[ignore]
+    fn writes_overlay_previews() {
+        let dir = std::path::PathBuf::from(std::env::var("SCRIBE_PREVIEW_DIR").unwrap());
+        let light = crate::config::HudTheme {
+            surface: "#f8f4ec".into(),
+            text: "#1f1a14".into(),
+            muted: "#4a4236".into(),
+            state: "#0a6474".into(),
+            action: "#a8221b".into(),
+            ..Default::default()
+        };
+        SCALE.set(2.0);
+        let items = [
+            ("Clarity", "Fix grammar and order. Same facts, same length."),
+            ("Shorter", "Cut filler. Keep your voice and every fact."),
+            ("Friendly", "Warm and direct. Same person, same facts."),
+            (
+                "Prompt",
+                "Turn a spoken idea into a clear prompt for an AI.",
+            ),
+            ("Slack", "A short Slack message. Point first."),
+            ("Email", "A clear, polite email. Point first."),
+        ]
+        .map(|(n, d)| (n.to_owned(), d.to_owned()))
+        .to_vec();
+        for (name, theme) in [("dark", None), ("light", Some(&light))] {
+            super::super::theme::set(theme);
+            let picker = Picker {
+                items: items.clone(),
+                chars: 248,
+                selected: 0,
+                result: None,
+            };
+            let height = picker_height(items.len());
+            snapshot(
+                &dir.join(format!("picker-{name}.png")),
+                height,
+                |dc| unsafe { paint_picker(dc, px(WIDTH), height, &picker) },
+            );
+            let height = px(STATUS_HEIGHT);
+            snapshot(
+                &dir.join(format!("status-{name}.png")),
+                height,
+                |dc| unsafe { paint_status(dc, px(WIDTH), height, "Clarity", 2) },
+            );
+        }
+        super::super::theme::set(None);
+    }
+
+    /// Runs `paint` on an off-screen bitmap and saves it.
+    fn snapshot(path: &std::path::Path, height: i32, paint: impl FnOnce(HDC)) {
+        let width = px(WIDTH);
+        unsafe {
+            let dc = CreateCompatibleDC(null_mut());
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            info.bmiHeader.biWidth = width;
+            info.bmiHeader.biHeight = -height;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            let mut bits = null_mut();
+            let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+            let old = SelectObject(dc, bitmap as _);
+            paint(dc);
+            GdiFlush();
+            let len = (width * height * 4) as usize;
+            let bgra = std::slice::from_raw_parts(bits as *const u8, len);
+            let mut out = Pixmap::new(width as u32, height as u32).unwrap();
+            for (to, from) in out.data_mut().chunks_mut(4).zip(bgra.chunks(4)) {
+                to.copy_from_slice(&[from[2], from[1], from[0], 255]);
+            }
+            out.save_png(path).unwrap();
+            SelectObject(dc, old);
+            DeleteObject(bitmap as _);
+            DeleteDC(dc);
+        }
     }
 
     /// Shows the real picker at the cursor for 30 s: run by hand with `--ignored` and take a screenshot.

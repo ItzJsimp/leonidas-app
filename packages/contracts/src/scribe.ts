@@ -284,7 +284,11 @@ export const ScribeSettings = Schema.Struct({
       backupPolishModel: Schema.String,
       groqKey: Schema.Struct({ set: Schema.Boolean }),
     }),
-    hud: Schema.Struct({ enabled: Schema.Boolean }),
+    hud: Schema.Struct({
+      enabled: Schema.Boolean,
+      /** Contract v1.9 overlay colors. An older engine leaves the key out. */
+      theme: Schema.optionalKey(Schema.Unknown),
+    }),
     presets: ScribeOpenSection,
     features: ScribeOpenSection,
     goals: ScribeOpenSection,

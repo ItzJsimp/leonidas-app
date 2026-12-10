@@ -1,4 +1,6 @@
-# Scribe engine contract (v1.8)
+# Scribe engine contract (v1.9)
+
+v1.9 (2026-12-10): the `hud` settings section adds `theme`: `null`, or overlay colors as `#rrggbb` strings (`surface`, `text`, `muted`, `state`, `onState`, `action`, `onAction`, `error`, `errorSurface`, `errorText`). The engine draws the pill, the rewrite picker and the rewrite status with them. A missing or bad color keeps the built-in dark one. A `theme` change is live at once. Additive: an older engine leaves the key out, and a client must not send it then.
 
 v1.8 (2026-12-05): the `transcription` settings section adds `clarity`: `off`, `long` (takes of 150 words or more) or `always`. When it applies, the engine runs the Clarity rewrite on the polished text in the same take and the history item carries `preset: "Clarity"`. A failed pass, or one that drops a number, keeps the polished text. Private mode never runs it. Live at once. Additive: an older engine leaves the key out, and a client must hide the control then.
 
@@ -195,7 +197,7 @@ Reply 200 `{"deleted":true}`, or 404 `not_found` for an unknown id, or 500 `stor
       "groqKey": { "set": true }
     },
     "presets": {},
-    "hud": { "enabled": true },
+    "hud": { "enabled": true, "theme": null },
     "features": {},
     "goals": {}
   }
@@ -218,8 +220,8 @@ Body `{"section":"audio","values":{"device":"USB Mic"}}`. The values merge into 
 }
 ```
 
-- Live at once: `hotkeys`, `audio`, `privateMode`, `polishEnabled`, `polishInstructions`, `clarity`, `presets`, `features`, `goals`.
-- `restartRequired: true` after a change to a model or to `hud`: the saved value applies after the supervisor restarts the engine.
+- Live at once: `hotkeys`, `audio`, `privateMode`, `polishEnabled`, `polishInstructions`, `clarity`, `hud.theme`, `presets`, `features`, `goals`.
+- `restartRequired: true` after a change to a model or to `hud.enabled`: the saved value applies after the supervisor restarts the engine.
 - 400 `bad_request`: an unknown section, an unknown key or a wrong type in a typed section, `groqKey` in the values, or `values` that is not an object. Nothing is saved. 500 `store_error` when the write fails.
 
 ### `GET /v1/devices` (v1.2)

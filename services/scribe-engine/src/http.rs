@@ -1112,7 +1112,7 @@ mod tests {
             sections["transcription"]["groqKey"],
             json!({"set": env_key})
         );
-        assert_eq!(sections["hud"], json!({"enabled": true}));
+        assert_eq!(sections["hud"], json!({"enabled": true, "theme": null}));
         assert_eq!(sections["goals"], json!({}));
         assert_eq!(
             server
@@ -1148,6 +1148,11 @@ mod tests {
         assert_eq!(get.body["sections"]["audio"]["device"], "USB Mic");
         for (body, restart) in [
             (r#"{"section":"hud","values":{"enabled":false}}"#, true),
+            // The overlay theme applies at once.
+            (
+                r##"{"section":"hud","values":{"theme":{"surface":"#f8f4ec"}}}"##,
+                false,
+            ),
             (
                 r#"{"section":"transcription","values":{"privateMode":true}}"#,
                 false,
