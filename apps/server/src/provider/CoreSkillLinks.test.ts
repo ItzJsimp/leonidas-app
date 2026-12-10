@@ -1,15 +1,21 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 import {
   CORE_SKILLS_MANIFEST_FILE,
+  CORE_SKILLS_RESYNC_DELAY,
   CORE_SKILLS_STAGING_DIR,
   syncCoreSkillLinks,
+  syncProviderCoreSkills,
 } from "./CoreSkillLinks.ts";
 
 const setup = Effect.fn("CoreSkillLinks.test.setup")(function* () {
@@ -146,6 +152,32 @@ it.layer(NodeServices.layer)("CoreSkillLinks", (it) => {
           expect(yield* t.read("home/skills/gamma/SKILL.md")).toBe("my gamma");
           const manifest = JSON.parse(yield* t.read(`home/skills/${CORE_SKILLS_MANIFEST_FILE}`));
           expect(Object.keys(manifest.skills)).toEqual(["alpha"]);
+        }),
+      ),
+    );
+  });
+
+  describe("syncProviderCoreSkills", () => {
+    it.effect("installs at once, and delays a repeat sync so app start stays fast", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const t = yield* setup();
+          const sync = syncProviderCoreSkills({ provider: "Codex", targetDir: t.targetDir }).pipe(
+            Effect.provideService(HostProcess.Environment, {
+              LEONIDAS_CORE_SKILLS_PLUGIN_DIR: t.root,
+            }),
+          );
+          yield* t.write("skills/alpha/SKILL.md", "alpha v1");
+          yield* sync;
+          expect(yield* t.read("home/skills/alpha/SKILL.md")).toBe("alpha v1");
+
+          yield* t.write("skills/alpha/SKILL.md", "alpha v2");
+          const repeat = yield* Effect.forkChild(sync);
+          yield* TestClock.adjust("89 seconds");
+          expect(yield* t.read("home/skills/alpha/SKILL.md")).toBe("alpha v1");
+          yield* TestClock.adjust(CORE_SKILLS_RESYNC_DELAY);
+          yield* Fiber.join(repeat);
+          expect(yield* t.read("home/skills/alpha/SKILL.md")).toBe("alpha v2");
         }),
       ),
     );

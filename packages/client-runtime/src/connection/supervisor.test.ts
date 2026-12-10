@@ -409,6 +409,35 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
+  it.effect("keeps retrying a server on this computer every few seconds while it starts", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        prepare: () =>
+          Effect.fail(
+            new ConnectionTransientError({ reason: "transport", detail: "not listening yet" }),
+          ),
+      });
+      const loopback = new PrimaryConnectionTarget({
+        environmentId: TARGET.environmentId,
+        label: TARGET.label,
+        httpBaseUrl: "http://127.0.0.1:3773",
+        wsBaseUrl: "ws://127.0.0.1:3773",
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...TARGET_ENTRY, target: loopback },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "backoff");
+
+      for (let second = 0; second < 120; second += 1) {
+        yield* TestClock.adjust("1 second");
+      }
+
+      // A 4 second ceiling gives at least one try per 4 seconds. The remote ladder gives about 8.
+      expect(yield* Ref.get(harness.prepareCount)).toBeGreaterThanOrEqual(30);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("connects to a loopback primary server while the network reports offline", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ networkStatus: "offline" });

@@ -208,6 +208,10 @@ export const syncCoreSkillLinks = Effect.fn("syncCoreSkillLinks")(function* (inp
   return { outcomes };
 });
 
+// A repeat sync reads every skill file. At app start that took over a minute and slowed the first
+// account checks, so it waits for them. A first install runs at once.
+export const CORE_SKILLS_RESYNC_DELAY = "90 seconds";
+
 // Provider instances can share one home, so only one sync runs at a time.
 const syncLock = Semaphore.makeUnsafe(1);
 
@@ -223,6 +227,11 @@ export const syncProviderCoreSkills = Effect.fn("syncProviderCoreSkills")(functi
   const path = yield* Path.Path;
   const pluginDir = (yield* HostProcess.Environment).LEONIDAS_CORE_SKILLS_PLUGIN_DIR?.trim();
   if (!pluginDir) return;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const installed = yield* fileSystem
+    .exists(path.join(input.targetDir, CORE_SKILLS_MANIFEST_FILE))
+    .pipe(Effect.orElseSucceed(() => false));
+  if (installed) yield* Effect.sleep(CORE_SKILLS_RESYNC_DELAY);
   const report = yield* syncCoreSkillLinks({
     sourceDir: path.join(pluginDir, "skills"),
     targetDir: input.targetDir,

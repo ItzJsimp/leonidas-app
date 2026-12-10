@@ -793,6 +793,8 @@ function chatActionErrorMessage(error: unknown): string {
 }
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
+// Tells a normal app start apart from a lost connection.
+const environmentsConnectedSincePageLoad = new Set<EnvironmentId>();
 const EMPTY_HELD_TURN_DIFF_SUMMARIES: readonly never[] = [];
 const noopHeldTurnDiff = (_turnId: RunId, _filePath?: string) => {};
 const noopHeldRevert = (_targetTurnCount: number) => {};
@@ -1982,8 +1984,19 @@ export default function ChatView(props: ChatViewProps) {
     activeEnvironmentConnectionPhase === "reconnecting"
       ? (activeEnvironment?.environmentId ?? null)
       : null;
-  const activeReconnectingPhase =
-    activeEnvironmentConnectionPhase === "connecting" ? "connecting" : "reconnecting";
+  const activeEnvironmentStarting =
+    activeReconnectingEnvironmentId !== null &&
+    activeReconnectingEnvironmentId === primaryEnvironmentId &&
+    !environmentsConnectedSincePageLoad.has(activeReconnectingEnvironmentId);
+  const activeReconnectingPhase = activeEnvironmentStarting
+    ? "starting"
+    : activeEnvironmentConnectionPhase === "connecting"
+      ? "connecting"
+      : "reconnecting";
+  useEffect(() => {
+    if (activeEnvironment?.connection.phase !== "connected") return;
+    environmentsConnectedSincePageLoad.add(activeEnvironment.environmentId);
+  }, [activeEnvironment]);
   const [reconnectWarningGraceElapsedEnvironmentId, setReconnectWarningGraceElapsedEnvironmentId] =
     useState<EnvironmentId | null>(null);
   const reconnectWarningGraceElapsed = hasEnvironmentReconnectWarningGraceElapsed(
