@@ -6,6 +6,7 @@ import {
   BotIcon,
   MailIcon,
   BrainIcon,
+  ChevronRightIcon,
   ChevronsUpDownIcon,
   ClapperboardIcon,
   FolderKanbanIcon,
@@ -61,8 +62,11 @@ import {
   activeRailId,
   badgeAnnouncement,
   drawerShortList,
+  isRailGroupOpen,
   RAIL_GROUP_LABELS,
   railLinkLabel,
+  railSections,
+  type RailGroup,
   type RailItem,
 } from "./railItems";
 import { Tip } from "./Tip";
@@ -101,7 +105,7 @@ export const ICONS: Readonly<Record<string, LucideIcon>> = {
 };
 
 const TARGET_CLASS =
-  "relative inline-flex size-9 shrink-0 touch-hit items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none [-webkit-app-region:no-drag]";
+  "relative inline-flex h-9 w-full shrink-0 touch-hit items-center justify-start gap-3 rounded-lg border border-transparent px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none [-webkit-app-region:no-drag]";
 // The current page takes the action color on a faint tint (DESIGN.md "Rail").
 const ACTIVE_CLASS = "border-transparent bg-primary/14 text-primary hover:text-primary";
 const CONTROL_CLASS =
@@ -110,15 +114,11 @@ const CONTROL_CLASS =
 /** "99+" past 99, so the badge stays small. */
 export const badgeText = (count: number) => (count > 99 ? "99+" : String(count));
 
-/** How a rail tab draws: a row with its name beside the icon, the name under the icon, or the icon alone. */
-type RailVariant = "wide" | "stacked" | "icon";
-
 /**
- * The only app navigation, in flat groups with thin dividers between them. It has one state: each
- * icon with its name under it (Jake's sidebar pick, 2026-11-17; no collapse, 2026-11-18). The
- * workspace picker sits on top. Usage and Settings at the bottom show their icons alone.
- * `drawer` is the narrow-window sheet: names beside icons with group names.
- * Chat opens the last chat, else the chat start page.
+ * The only app navigation: a wide list with names beside the icons (Jake's pick, 2026-12-10).
+ * The workspace picker sits on top. Chat and Command Center always show. Every other group has a
+ * heading that opens and closes it. `drawer` is the narrow-window sheet. Chat opens the last chat,
+ * else the chat start page.
  */
 export function AppRail({
   drawer = false,
@@ -131,8 +131,6 @@ export function AppRail({
   /** Phone drawer only: shown under the tabs. */
   readonly drawerBottom?: ReactNode;
 }) {
-  const variant: RailVariant = drawer ? "wide" : "stacked";
-  const wide = drawer;
   const lastThread = useTwoStateStore((state) => state.lastThread);
   // Same number as the Needs you tile and card: the badge counts what needs you.
   const unread = useTwoStateCounts().needsYou;
@@ -153,23 +151,22 @@ export function AppRail({
   // The drawer starts with a short list so recent chats stay in view. "All tabs" shows the rest.
   const [showAllTabs, setShowAllTabs] = useState(false);
   const shortList = drawerShortList(main, pinned, current);
-  const listed = wide && !showAllTabs ? shortList : main;
+  const listed = showAllTabs ? main : shortList;
   const hiddenTabs = main.length - shortList.length;
   // Right-click pins a tab to the chat panel. The drawer has no chat panel, so it has no pin menu.
   const pinFor = (item: RailItem): RailPin | null =>
-    wide || !pinnable.some((entry) => entry.id === item.id)
+    drawer || !pinnable.some((entry) => entry.id === item.id)
       ? null
       : {
           on: pinned.some((entry) => entry.id === item.id),
           toggle: (on) => togglePin(item.id, on),
         };
-  const renderItem = (item: RailItem, as: RailVariant = variant) => (
+  const renderItem = (item: RailItem) => (
     <RailLink
       key={item.id}
       item={item}
       current={item.id === current}
       lastThread={lastThread}
-      variant={as}
       badge={item.id === "inbox" ? (unread ?? 0) : 0}
       pin={pinFor(item)}
     />
@@ -195,12 +192,15 @@ export function AppRail({
         "flex h-full shrink-0 flex-col gap-1 border-r border-border bg-card pb-2",
         // Empty rail space moves the window, as a title bar does. Its links and buttons stay clickable.
         isElectron && "drag-region",
-        wide ? "w-full px-2" : "w-24 min-w-24 items-center px-1",
+        drawer ? "w-full px-2" : "w-60 min-w-60 px-2",
         isElectron && isMacPlatform(navigator.platform) ? "pt-10" : "pt-2",
       )}
     >
-      <RailHeader wide={wide} needsYou={unread} />
-      {wide ? versionButton : null}
+      {/* The drawer's close button sits at the top right: leave it room. */}
+      <div className={cn("flex items-center gap-1", drawer && "pr-8")}>
+        <WorkspacePicker needsYou={unread} />
+      </div>
+      {drawer ? versionButton : null}
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>
@@ -214,59 +214,99 @@ export function AppRail({
         // A row is 38 px high: the fade must reach into the next row, or the cue is invisible.
         className="mt-1 w-full flex-1 [&_[data-slot=scroll-area-viewport]]:overflow-x-hidden [&_[data-slot=scroll-area-viewport]]:[--fade-size:3rem]"
       >
-        <div
-          className={cn(
-            "flex flex-col",
-            variant === "stacked" ? "gap-0" : "gap-0.5",
-            !wide && "items-center",
+        <div className="flex flex-col gap-0.5">
+          {drawer ? (
+            <>
+              {drawerTop}
+              {listed.map((item, index) => (
+                <Fragment key={item.id}>
+                  {showAllTabs && listed[index - 1]?.group !== item.group ? (
+                    <p
+                      aria-hidden
+                      className={cn(
+                        "px-2.5 pb-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase",
+                        index === 0 ? "pt-1" : "pt-3",
+                      )}
+                    >
+                      {RAIL_GROUP_LABELS[item.group]}
+                    </p>
+                  ) : null}
+                  {renderItem(item)}
+                </Fragment>
+              ))}
+              {hiddenTabs > 0 ? (
+                <button
+                  type="button"
+                  aria-expanded={showAllTabs}
+                  onClick={() => setShowAllTabs(!showAllTabs)}
+                  className="flex h-11 w-full items-center gap-3 rounded-lg border border-transparent px-2.5 text-left text-sm text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <LayoutGridIcon aria-hidden className="size-5 shrink-0" />
+                  {showAllTabs ? "Fewer tabs" : "All tabs"}
+                </button>
+              ) : null}
+              {drawerBottom}
+            </>
+          ) : (
+            railSections(main).map((section) =>
+              section.group === "home" ? (
+                <Fragment key={section.group}>{section.items.map(renderItem)}</Fragment>
+              ) : (
+                <RailSection
+                  key={section.group}
+                  group={section.group}
+                  // A closed group still shows the page you are on and a tab that needs you.
+                  keep={(item) => item.id === current || (item.id === "inbox" && !!unread)}
+                  items={section.items}
+                  renderItem={renderItem}
+                />
+              ),
+            )
           )}
-        >
-          {wide ? drawerTop : null}
-          {listed.map((item, index) => {
-            const first = index === 0 || listed[index - 1]!.group !== item.group;
-            return (
-              <Fragment key={item.id}>
-                {first && wide && showAllTabs ? (
-                  <p
-                    aria-hidden
-                    className={cn(
-                      "px-2.5 pb-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase",
-                      index === 0 ? "pt-1" : "pt-3",
-                    )}
-                  >
-                    {RAIL_GROUP_LABELS[item.group]}
-                  </p>
-                ) : null}
-                {first && !wide && index > 0 ? (
-                  <span aria-hidden className="my-1 h-px w-6 shrink-0 bg-border" />
-                ) : null}
-                {renderItem(item)}
-              </Fragment>
-            );
-          })}
-          {wide && hiddenTabs > 0 ? (
-            <button
-              type="button"
-              aria-expanded={showAllTabs}
-              onClick={() => setShowAllTabs(!showAllTabs)}
-              className="flex h-11 w-full items-center gap-3 rounded-lg border border-transparent px-2.5 text-left text-sm text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <LayoutGridIcon aria-hidden className="size-5 shrink-0" />
-              {showAllTabs ? "Fewer tabs" : "All tabs"}
-            </button>
-          ) : null}
-          {wide ? drawerBottom : null}
         </div>
       </ScrollArea>
-      <div className={cn("flex flex-col gap-0.5", !wide && "items-center")}>
-        {/* Usage and Settings show the icon alone (names stay in the tooltip and the aria-label). */}
-        {bottom.map((item) => renderItem(item, wide ? "wide" : "icon"))}
+      <div className="flex flex-col gap-0.5">
+        {bottom.map(renderItem)}
         {/* Shows only while an update is on its way, directly under Settings. */}
-        <SidebarMenu className={cn("empty:hidden", wide ? "items-start" : "items-center")}>
-          <SidebarUpdatePill className="ml-0" expanded={wide} />
+        <SidebarMenu className="items-start empty:hidden">
+          <SidebarUpdatePill className="ml-0" expanded />
         </SidebarMenu>
       </div>
     </nav>
+  );
+}
+
+/** A heading that opens and closes its tabs. The app remembers the choice. */
+function RailSection({
+  group,
+  items,
+  keep,
+  renderItem,
+}: {
+  readonly group: RailGroup;
+  readonly items: readonly RailItem[];
+  readonly keep: (item: RailItem) => boolean;
+  readonly renderItem: (item: RailItem) => ReactNode;
+}) {
+  const saved = useTwoStateStore((state) => state.railGroups[group]);
+  const setRailGroup = useTwoStateStore((state) => state.setRailGroup);
+  const open = isRailGroupOpen(group, saved);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setRailGroup(group, !open)}
+        className={cn(
+          CONTROL_CLASS,
+          "mt-2 h-7 w-full justify-between px-2.5 text-xs font-semibold",
+        )}
+      >
+        {RAIL_GROUP_LABELS[group]}
+        <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
+      </button>
+      {(open ? items : items.filter(keep)).map(renderItem)}
+    </>
   );
 }
 
@@ -292,14 +332,12 @@ function RailLink({
   item,
   current,
   lastThread,
-  variant,
   badge,
   pin,
 }: {
   readonly item: RailItem;
   readonly current: boolean;
   readonly lastThread: ReturnType<typeof useTwoStateStore.getState>["lastThread"];
-  readonly variant: RailVariant;
   readonly badge: number;
   readonly pin: RailPin | null;
 }) {
@@ -309,41 +347,16 @@ function RailLink({
     "aria-label": label,
     "aria-current": current ? ("page" as const) : undefined,
     onContextMenu: pin ? (event: ReactMouseEvent) => showPinMenu(event, pin) : undefined,
-    className: cn(
-      TARGET_CLASS,
-      variant === "wide" && "h-9 w-full justify-start gap-3 px-2.5 hover:bg-accent",
-      variant === "stacked" && "h-11 w-full flex-col gap-1 px-1 hover:bg-accent",
-      current && ACTIVE_CLASS,
-    ),
+    className: cn(TARGET_CLASS, current && ACTIVE_CLASS),
   };
   const content: ReactNode = (
     <>
-      <Icon
-        aria-hidden
-        className={cn("shrink-0", variant === "stacked" ? "size-[18px]" : "size-5")}
-      />
-      {variant === "wide" ? <span className="truncate text-sm">{item.label}</span> : null}
-      {variant === "stacked" ? (
-        <span
-          className={cn(
-            "whitespace-nowrap text-3xs leading-none",
-            current ? "font-medium text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {item.short ?? item.label}
-        </span>
-      ) : null}
+      <Icon aria-hidden className="size-5 shrink-0" />
+      <span className="truncate text-sm">{item.label}</span>
       {badge > 0 ? (
         <span
           aria-hidden
-          className={cn(
-            "min-w-4 rounded-full bg-warning px-1 text-center text-3xs leading-4 font-semibold text-background tabular-nums",
-            variant === "wide"
-              ? "ml-auto"
-              : variant === "stacked"
-                ? "absolute top-0.5 right-1"
-                : "absolute -top-1 -right-1",
-          )}
+          className="ml-auto min-w-4 rounded-full bg-warning px-1 text-center text-3xs leading-4 font-semibold text-background tabular-nums"
         >
           {badgeText(badge)}
         </span>
@@ -369,41 +382,8 @@ function RailLink({
   );
 }
 
-/**
- * The workspace picker is the top of the rail (Jake, 2026-11-18). Wide (drawer): the picture, name
- * and type. Stacked: the picture alone, then a divider.
- */
-function RailHeader({
-  wide,
-  needsYou,
-}: {
-  readonly wide: boolean;
-  readonly needsYou: number | null;
-}) {
-  if (wide) {
-    return (
-      // The drawer's close button sits at the top right: leave it room.
-      <div className="flex items-center gap-1 pr-8">
-        <WorkspacePicker expanded needsYou={needsYou} />
-      </div>
-    );
-  }
-  return (
-    <>
-      <WorkspacePicker expanded={false} needsYou={needsYou} />
-      <span aria-hidden className="my-1 h-px w-6 shrink-0 bg-border" />
-    </>
-  );
-}
-
-/** The workspace tile (and, expanded, its name and type). It opens the workspace menu. */
-function WorkspacePicker({
-  expanded,
-  needsYou,
-}: {
-  readonly expanded: boolean;
-  readonly needsYou: number | null;
-}) {
+/** The workspace picture, name and type. It opens the workspace menu. */
+function WorkspacePicker({ needsYou }: { readonly needsYou: number | null }) {
   const { active } = useActiveAiosWorkspace();
   const { pictures } = useWorkspacePictures();
   const [open, setOpen] = useState(false);
@@ -419,7 +399,7 @@ function WorkspacePicker({
               className={cn(
                 CONTROL_CLASS,
                 "text-foreground",
-                expanded ? "min-w-0 flex-1 justify-start gap-2.5 px-1.5 py-1" : "size-9",
+                "min-w-0 flex-1 justify-start gap-2.5 px-1.5 py-1",
               )}
             />
           }
@@ -430,18 +410,14 @@ function WorkspacePicker({
             pictures={pictures}
             className="size-8 rounded-lg border border-border text-xs"
           />
-          {expanded ? (
-            <>
-              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                <span className="w-full truncate text-left text-sm font-semibold">{name}</span>
-                <WorkspaceTypeChip type={active?.type ?? "personal"} />
-              </span>
-              <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </>
-          ) : null}
+          <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            <span className="w-full truncate text-left text-sm font-semibold">{name}</span>
+            <WorkspaceTypeChip type={active?.type ?? "personal"} />
+          </span>
+          <ChevronsUpDownIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
       </Tip>
-      <PopoverPopup side={expanded ? "bottom" : "right"} align="start" className="w-80">
+      <PopoverPopup side="bottom" align="start" className="w-80">
         <WorkspaceMenu needsYou={needsYou} onDone={() => setOpen(false)} />
       </PopoverPopup>
     </Popover>

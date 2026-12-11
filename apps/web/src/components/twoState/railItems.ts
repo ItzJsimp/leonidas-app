@@ -165,6 +165,24 @@ const TRADING: readonly RailItem[] = [
   ...TRADING_ONLY.slice(5),
 ];
 
+/** Headings that start closed: a new person needs them least. */
+const CLOSED_GROUPS: ReadonlySet<RailGroup> = new Set(["brain", "business", "builder"]);
+export const isRailGroupOpen = (group: RailGroup, saved: boolean | undefined) =>
+  saved ?? !CLOSED_GROUPS.has(group);
+
+/** The tabs split into their groups, in rail order. */
+export function railSections(
+  items: readonly RailItem[],
+): readonly { readonly group: RailGroup; readonly items: readonly RailItem[] }[] {
+  const sections: { group: RailGroup; items: RailItem[] }[] = [];
+  for (const entry of items) {
+    const last = sections.at(-1);
+    if (last?.group === entry.group) last.items.push(entry);
+    else sections.push({ group: entry.group, items: [entry] });
+  }
+  return sections;
+}
+
 /** The rail icons, grouped in order. Marketing, Content and Team show for a business workspace and Developer for a builder. */
 export function railItems(input: {
   readonly business: boolean;

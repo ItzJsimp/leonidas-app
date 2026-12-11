@@ -24,7 +24,14 @@ describe("shell layout store", () => {
     useTwoStateStore.getState().rememberLeftPage(page);
     expect(SHELL_LAYOUT_STORAGE_KEY).toBe("leonidas:shell-layout:v1");
     expect(useTwoStateStore.persist.getOptions().partialize?.(useTwoStateStore.getState())).toEqual(
-      { split: false, ratio: 0.4, chatListOpen: true, lastThread: place, leftPage: page },
+      {
+        split: false,
+        ratio: 0.4,
+        chatListOpen: true,
+        lastThread: place,
+        leftPage: page,
+        railGroups: {},
+      },
     );
   });
 

@@ -49,7 +49,7 @@ import { openCapture } from "./capture/captureStore";
 import { BottomStatusRail } from "./statusRail/BottomStatusRail";
 
 // The icon rail is the only app navigation.
-const RAIL_WIDTH_PX = 52;
+const RAIL_WIDTH_PX = 240;
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 

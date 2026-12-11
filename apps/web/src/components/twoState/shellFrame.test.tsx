@@ -79,7 +79,7 @@ describe("shell frame", () => {
     expect(navs[0]?.querySelector("[aria-label='Leonidas Chat']")).not.toBeNull();
   });
 
-  it("has one state: workspace picker on top, Chat first, no collapse control, icon-only Usage and Settings", () => {
+  it("puts the workspace picker on top, Chat first, and names beside Usage and Settings", () => {
     const host = document.createElement("div");
     host.innerHTML = html();
     const nav = host.querySelector("nav")!;
@@ -90,8 +90,20 @@ describe("shell frame", () => {
     expect(at("Leonidas Chat")).toBeLessThan(at("Command Center"));
     expect(at("Command Center")).toBeLessThan(at("Today"));
     for (const name of ["Usage", "Settings"]) {
-      expect(nav.querySelector(`[aria-label='${name}']`)?.textContent).toBe("");
+      expect(nav.querySelector(`[aria-label='${name}']`)?.textContent).toBe(name);
     }
+  });
+
+  it("opens Work and Create, and starts Brain closed under its heading", () => {
+    const host = document.createElement("div");
+    host.innerHTML = html();
+    const nav = host.querySelector("nav")!;
+    const heading = (name: string) =>
+      [...nav.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent === name);
+    expect(heading("Work")?.getAttribute("aria-expanded")).toBe("true");
+    expect(heading("Create")?.getAttribute("aria-expanded")).toBe("true");
+    expect(heading("Brain")?.getAttribute("aria-expanded")).toBe("false");
+    expect(nav.querySelector("[aria-label='Memory']")).toBeNull();
   });
 
   it("does not ship the old stat band", () => {
