@@ -16,11 +16,11 @@ export default function CommandCenterHomePane(): ReactNode {
   const { scope } = useActiveAiosWorkspace();
   return (
     <TeamLensProvider scopeKey={JSON.stringify(scope)}>
-      <section aria-label="Command Center" className="flex min-h-0 flex-1 flex-col bg-background">
+      <section aria-label="Home" className="flex min-h-0 flex-1 flex-col bg-background">
         {/* The same top bar as the full page, so the window drags from here too. */}
         <WorkspacePageHeader electron={isElectron} reserveNativeControls={false}>
           <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <p className="truncate text-sm font-medium">Command Center</p>
+          <p className="truncate text-sm font-medium">Home</p>
         </WorkspacePageHeader>
         <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-6">
           <CommandCenterForward />

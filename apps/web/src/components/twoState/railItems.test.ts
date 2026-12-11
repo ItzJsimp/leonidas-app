@@ -288,7 +288,7 @@ describe("chat panel pins", () => {
     const { main } = railItems(personal);
     const short = (id: string) => main.find((item) => item.id === id)?.short;
     expect([short("command-center"), short("chat"), short("inbox")]).toEqual([
-      "Command",
+      undefined,
       "Chat",
       undefined,
     ]);

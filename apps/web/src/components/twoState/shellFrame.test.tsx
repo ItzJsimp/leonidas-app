@@ -87,8 +87,8 @@ describe("shell frame", () => {
     expect(nav.querySelector("button, a")?.getAttribute("aria-label")).toMatch(/^Workspace: /);
     const labels = [...nav.querySelectorAll("a")].map((link) => link.getAttribute("aria-label"));
     const at = (name: string) => labels.findIndex((label) => label?.startsWith(name));
-    expect(at("Leonidas Chat")).toBeLessThan(at("Command Center"));
-    expect(at("Command Center")).toBeLessThan(at("Today"));
+    expect(at("Leonidas Chat")).toBeLessThan(at("Home"));
+    expect(at("Home")).toBeLessThan(at("Today"));
     for (const name of ["Usage", "Settings"]) {
       expect(nav.querySelector(`[aria-label='${name}']`)?.textContent).toBe(name);
     }

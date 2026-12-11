@@ -382,11 +382,11 @@ export function commandLabel(command: KeybindingCommand): string {
   if (usageMetric) return `Usage: ${usageMetric.label}`;
   const usagePeriod = WINDOW_OPTIONS.find((option) => option.command === command);
   if (usagePeriod) return `Usage: Period: ${usagePeriod.label}`;
-  if (command === "view.reopenClosed") return "Reopen Closed Tab";
+  if (command === "view.reopenClosed") return "Reopen closed tab";
   if (command === "preview.focusUrl") return "Preview: Focus URL";
   const raw = String(command);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
-    return `Run Script: ${titleCaseCommandSegment(raw.slice("script.".length, -".run".length))}`;
+    return `Run script: ${titleCaseCommandSegment(raw.slice("script.".length, -".run".length))}`;
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");
 }
@@ -416,7 +416,12 @@ function titleCaseCommandSegment(segment: string): string {
       );
     }
   }
-  return words.join(" ");
+  // Sentence case: only the first word keeps its capital. "URL" and "AI" stay as written.
+  return words
+    .map((word, index) =>
+      index === 0 || /^[A-Z]{2}/.test(word) ? word : word.charAt(0).toLowerCase() + word.slice(1),
+    )
+    .join(" ");
 }
 
 function recordedLayoutShortcutKey(

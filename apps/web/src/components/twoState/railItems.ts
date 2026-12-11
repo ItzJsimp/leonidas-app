@@ -7,7 +7,6 @@ export type RailTo =
   | "/trading/crew"
   | "/trading/library"
   | "/command-center"
-  | "/home"
   | "/"
   | "/scribe"
   | "/meetings"
@@ -42,7 +41,7 @@ export type RailGroup =
   | "crew";
 
 export const RAIL_GROUP_LABELS: Readonly<Record<RailGroup, string>> = {
-  home: "Home",
+  home: "Main",
   work: "Work",
   brain: "Brain",
   create: "Create",
@@ -87,21 +86,14 @@ const under = (pathname: string, base: string) =>
 
 /** Business tabs (Marketing, Content, Team) show for a business workspace or one switch each. */
 const MAIN: readonly RailItem[] = [
-  // Home holds the two main tabs: Chat first, then Command Center (Jake, 2026-11-18).
+  // The first group holds the two main tabs: Chat first, then Home (Jake, 2026-11-18).
   {
     ...item("home", "chat", "Leonidas Chat", "/", "talk with Leonidas"),
     tooltip: "Leonidas Chat: talk with Leonidas and run agents",
     short: "Chat",
   },
   {
-    ...item(
-      "home",
-      "command-center",
-      "Command Center",
-      "/command-center",
-      "your work and what needs you",
-    ),
-    short: "Command",
+    ...item("home", "command-center", "Home", "/command-center", "your work and what needs you"),
   },
   item("work", "today", "Today", "/today", "your priorities, schedule and briefing"),
   item("work", "inbox", "Notifications", "/inbox", "what needs you and what finished"),
@@ -109,7 +101,7 @@ const MAIN: readonly RailItem[] = [
   item("work", "tasks", "Tasks", "/tasks", "what to do and what is in progress"),
   item("work", "projects", "Projects", "/projects", "the projects you work on"),
   item("brain", "memory", "Memory", "/memory", "what Leonidas knows and remembers", ["/brain"]),
-  item("brain", "library", "Library", "/library", "skills, reply styles and rules"),
+  item("brain", "library", "Skills", "/library", "skills, reply styles and instructions"),
   item("brain", "subagents", "Agents", "/subagents", "your agent team, what it ran and starters"),
   item("brain", "automations", "Automations", "/automations", "everything that runs by itself", [
     "/system-care",
@@ -117,7 +109,7 @@ const MAIN: readonly RailItem[] = [
   item("create", "scribe", "Scribe", "/scribe", "talk and have it typed for you"),
   item("create", "meetings", "Meetings", "/meetings", "record, read and share your calls"),
   item("create", "images", "Images", "/images", "make and keep pictures"),
-  item("create", "files", "Files", "/files", "every attachment, screenshot and upload"),
+  item("create", "files", "Attachments", "/files", "every attachment, screenshot and upload"),
   item("business", "content", "Marketing", "/marketing", "posts and campaigns"),
   item("business", "deals", "Content", "/content", "deals, scripts and what to film"),
   item("business", "team", "Team", "/team", "members, roles and areas"),

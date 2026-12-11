@@ -112,24 +112,24 @@ One shared component for every "long list plus detail" tab: Decisions, Logs, Wik
 
 ## Rail groups
 
-The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/src/components/twoState/railItems.ts) gives each item its group, in this order. The renames marked "was" are still targets.
+The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/src/components/twoState/railItems.ts) gives each item its group, in this order.
 
 | Group         | Tab                             | Its one job                                            |
 | ------------- | ------------------------------- | ------------------------------------------------------ |
-| Home          | Chat                            | Talk with Leonidas and run agents                      |
-| Home          | Command Center                  | See everything at a glance, jump anywhere              |
+| Main          | Chat                            | Talk with Leonidas and run agents                      |
+| Main          | Home (was Command Center)       | See everything at a glance, jump anywhere              |
 | Work          | Today                           | Plan and run the day                                   |
 | Work          | Notifications                   | What changed or needs action, plus toasts              |
 | Work          | Tasks                           | What to do                                             |
 | Work          | Projects                        | Projects and their files. The AIOS is the Home project |
 | Brain         | Memory                          | What Leonidas knows (Browse plus brain map)            |
-| Brain         | Skills (was Library)            | Open, edit, create and switch skills                   |
+| Brain         | Skills                          | Open, edit, create and switch skills                   |
 | Brain         | Agents (Subagents plus Helpers) | Build your agent team, see every run                   |
 | Brain         | Automations                     | See and control everything that runs alone             |
 | Create        | Scribe                          | Dictation and rewrite                                  |
 | Create        | Meetings                        | Record, read and share calls                           |
 | Create        | Images                          | Make pictures locally                                  |
-| Create        | Attachments (was Files)         | Every upload and agent output                          |
+| Create        | Attachments                     | Every upload and agent output                          |
 | Business only | Team, Marketing, Content        | Business workspace tabs                                |
 | Builder only  | Developer                       | Git, pull requests, terminals                          |
 | Bottom        | Usage, Settings                 |                                                        |
@@ -137,7 +137,7 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 Labels are one plain word. Business tabs follow the workspace template flag; Developer follows the builder flag.
 
 - **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it, 240 px wide. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
-- **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Notifications, Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
+- **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
 - **Bottom:** Usage and Settings stay fixed, with their names.
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.
 - A long rail scrolls. The list fades at each edge that has more rows out of view (3 rem deep). The workspace picker and Usage and Settings stay fixed.

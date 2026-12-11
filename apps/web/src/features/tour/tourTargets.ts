@@ -59,10 +59,10 @@ export const TOUR_TARGETS = {
     ],
   },
   "command-center": {
-    name: "Command Center",
+    name: "Home",
     steps: [
       {
-        title: "Command Center",
+        title: "Home",
         body: "This sidebar button opens one page with every permission request, question, usage limit and running job across your computers.",
         anchor: "sidebar-command-center",
       },
