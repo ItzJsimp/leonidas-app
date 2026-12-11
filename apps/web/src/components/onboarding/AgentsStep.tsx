@@ -462,7 +462,12 @@ function AgentCard({
 }) {
   const meta = providerClients.get(ProviderDriverKind.make(driver));
   const displayName =
-    provider?.displayName || (driver === "claudeAgent" ? "Claude Code" : (meta?.label ?? driver));
+    provider?.displayName ||
+    (driver === "codex"
+      ? "ChatGPT"
+      : driver === "claudeAgent"
+        ? "Claude Code"
+        : (meta?.label ?? driver));
   const summary = getProviderSummary(provider);
   const providerState = getOnboardingProviderState(provider);
 
