@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { DEFAULT_RUNTIME_MODE, type ThreadId } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
@@ -10,26 +8,12 @@ import { primaryServerProvidersAtom } from "~/state/server";
 import { useProjects } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
-import { buildThreadRouteParams } from "~/threadRoutes";
 
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
-import { SidebarInset } from "../ui/sidebar";
-import { Spinner } from "../ui/spinner";
 import { agentThreadId, findAiosProject, homeModelSelection, homeThreadId } from "./homeChat.logic";
 
 /**
- * The Home chat: one permanent chat per AIOS, one click from the rail. It runs in the AIOS folder
- * and knows the team. The thread has a fixed id, so the first visit makes it and every later visit
- * only opens it. The user picks its model with the normal model picker. This hook makes or opens the
- * thread and returns its id, or a plain message when it cannot.
- */
-function useHomeThread() {
-  return useProfileThread(null);
-}
-
-/**
- * The chat for one agent on the profile, or the Home chat when `agent` is null. An agent chat has
- * its own fixed id and the agent attached, so a second click opens the same chat.
+ * The chat for one agent on the profile, or the lead chat when `agent` is null. Each chat has a
+ * fixed id, so a second click opens the same chat.
  */
 export function useProfileThread(agent: string | null) {
   const { environmentId, active, scopeReady } = useActiveAiosWorkspace();
@@ -40,7 +24,7 @@ export function useProfileThread(agent: string | null) {
     reportFailure: false,
   });
   const key = agent ?? "home";
-  const label = agent ?? "Home";
+  const label = agent ?? "Main chat";
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const [ready, setReady] = useState<{ key: string; id: ThreadId } | null>(null);
   const started = useRef<string | null>(null);
@@ -107,43 +91,12 @@ export function useProfileThread(agent: string | null) {
   const message =
     (error?.key === key ? error.message : null) ??
     (scopeReady && (!active || project === null)
-      ? "Add your AIOS folder as a project, then open Home again."
+      ? "Add your AIOS folder as a project, then open Agents again."
       : noModel
-        ? "Connect an AI account in Settings, then open Home again."
+        ? "Connect an AI account in Settings, then open Agents again."
         : null);
 
   return { environmentId, threadId, message };
-}
-
-/** The `/home` route: opens the Home chat on its own page. */
-export function HomeChat() {
-  const navigate = useNavigate();
-  const { environmentId, threadId, message } = useHomeThread();
-  useEffect(() => {
-    if (environmentId === null || threadId === null) return;
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
-      replace: true,
-    });
-  }, [environmentId, threadId, navigate]);
-
-  return (
-    <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
-      <Empty className="flex-1">
-        <EmptyHeader className="max-w-md">
-          {message === null ? (
-            <Spinner />
-          ) : (
-            <>
-              <EmptyTitle>Home is not ready</EmptyTitle>
-              <EmptyDescription>{message}</EmptyDescription>
-            </>
-          )}
-        </EmptyHeader>
-      </Empty>
-    </SidebarInset>
-  );
 }
 
 const hasConnectedModel = (providers: ReadonlyArray<{ enabled: boolean; installed: boolean }>) =>

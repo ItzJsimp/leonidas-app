@@ -277,7 +277,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           ? "New chats"
           : category === "integrations"
             ? "Browser"
-            : "Git projects"
+            : "Git defaults"
       }
     >
       {category === "project" ? (
