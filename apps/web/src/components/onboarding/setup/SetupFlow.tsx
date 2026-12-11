@@ -319,11 +319,11 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
               void skipQuestions();
             }}
           >
-            Set up later
+            Finish later
           </Button>
           {step < 2 ? (
             <Button variant="ghost-muted" onClick={skipStep}>
-              Skip
+              Skip this step
             </Button>
           ) : null}
         </div>

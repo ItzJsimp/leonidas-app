@@ -475,7 +475,7 @@ export function SettingsSidebarNav({
                         onClick={openReleaseHistoryDialog}
                       >
                         <ScrollTextIcon />
-                        <span className={labelClassName}>What changed</span>
+                        <span className={labelClassName}>Update history</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                     {STUCK_ENABLED ? (

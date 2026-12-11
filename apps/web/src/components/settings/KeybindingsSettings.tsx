@@ -777,6 +777,7 @@ type KeybindingRowProps = KeybindingRowActions & {
   row: KeybindingRow;
   isSaving: boolean;
   anchorId?: string | undefined;
+  repeated?: boolean | undefined;
 };
 
 function KeybindingKeyControl({
@@ -934,11 +935,17 @@ function KeybindingSourceBadge({ source }: { source: KeybindingRow["source"] }) 
   );
 }
 
-function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
+function KeybindingRowTitle({ row, repeated }: { row: KeybindingRow; repeated: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="flex items-center gap-2" />}>
-        {commandLabel(row.command)}
+        {repeated ? (
+          <span className="text-muted-foreground">
+            Another key<span className="sr-only"> for {commandLabel(row.command)}</span>
+          </span>
+        ) : (
+          commandLabel(row.command)
+        )}
         <KeybindingSourceBadge source={row.source} />
       </TooltipTrigger>
       <TooltipPopup side="top">{row.command}</TooltipPopup>
@@ -991,7 +998,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
     <SettingsRow
       id={anchorId}
       className="group/row rounded-none"
-      title={<KeybindingRowTitle row={row} />}
+      title={<KeybindingRowTitle row={row} repeated={props.repeated === true} />}
       description={<KeybindingRowWhen row={row} editor={editor} variables={variables} />}
       control={
         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -1233,10 +1240,11 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
   const { groups, anchorIds, savingCommand, ...rowActions } = props;
   return groups.map((group) => (
     <SettingsSection key={group.id} id={`keybindings-${group.id}`} title={group.title}>
-      {group.rows.map((row) => (
+      {group.rows.map((row, index) => (
         <KeybindingSettingsRow
           key={row.id}
           row={row}
+          repeated={group.rows[index - 1]?.command === row.command}
           anchorId={anchorIds.get(row.id)}
           isSaving={savingCommand === row.command}
           {...rowActions}

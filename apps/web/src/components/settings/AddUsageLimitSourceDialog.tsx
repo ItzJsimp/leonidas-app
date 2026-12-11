@@ -88,9 +88,9 @@ export function AddUsageLimitSourceDialog({
     >
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Add a CLIProxyAPI hub</DialogTitle>
+          <DialogTitle>Add a CLIProxyAPI usage source</DialogTitle>
           <DialogDescription>
-            Show the usage of every account the hub pools, next to the AI services on{" "}
+            Show the usage of every account the source pools, next to the AI services on{" "}
             {environmentLabel}. The key stays on that computer.
           </DialogDescription>
         </DialogHeader>
@@ -103,7 +103,7 @@ export function AddUsageLimitSourceDialog({
             }}
           >
             <div className="grid gap-1.5">
-              <Label htmlFor="usage-source-url">Hub URL</Label>
+              <Label htmlFor="usage-source-url">Source URL</Label>
               <Input
                 id="usage-source-url"
                 placeholder="https://hub.example.ts.net:8318"
@@ -124,7 +124,7 @@ export function AddUsageLimitSourceDialog({
               <Label htmlFor="usage-source-label">Label (optional)</Label>
               <Input
                 id="usage-source-label"
-                placeholder="Leave empty to use the hub name"
+                placeholder="Leave empty to use the source name"
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
               />
@@ -142,7 +142,7 @@ export function AddUsageLimitSourceDialog({
             Cancel
           </Button>
           <Button onClick={save} disabled={!canSave}>
-            Add hub
+            Add usage source
           </Button>
         </DialogFooter>
       </DialogPopup>

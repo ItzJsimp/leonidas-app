@@ -70,8 +70,8 @@ import { rovingGroup } from "~/lib/rovingGroup";
 export type AutomationsView = "automations" | "machine";
 
 const VIEWS = [
-  { id: "automations", label: "Automations" },
-  { id: "machine", label: "Machine" },
+  { id: "automations", label: "Scheduled" },
+  { id: "machine", label: "This computer" },
 ] as const;
 
 const TONE = {

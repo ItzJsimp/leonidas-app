@@ -2599,7 +2599,7 @@ function OpenCommandPaletteDialog(props: {
       "attention",
       "limits",
     ],
-    title: "Open Command Center",
+    title: "Open Home",
     icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/command-center" });

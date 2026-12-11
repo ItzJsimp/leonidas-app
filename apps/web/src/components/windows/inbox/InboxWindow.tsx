@@ -40,8 +40,8 @@ import { useInboxFeed } from "./useInboxFeed";
 const NARROW_PANE = 640;
 
 const TABS = [
-  { id: "inbox", label: "Inbox" },
-  { id: "rules", label: "Rules" },
+  { id: "inbox", label: "All" },
+  { id: "rules", label: "Alert rules" },
 ] as const;
 
 function isEditableElement(target: EventTarget | null): boolean {

@@ -141,7 +141,7 @@ export function FilesWindow() {
   );
 
   return (
-    <RailWindow title="Files" tabs={filesTabs(list.counts ?? lastCounts)} actions={actions}>
+    <RailWindow title="Attachments" tabs={filesTabs(list.counts ?? lastCounts)} actions={actions}>
       {list.status === "loading" ? (
         // The loaded list's frame: flush to the window edges with its own padding. The same box
         // keeps its place when the list replaces it.
