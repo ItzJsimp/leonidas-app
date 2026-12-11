@@ -12,7 +12,13 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { keepWarmPingMissed, keepWarmWindow, type KeepWarmRecords } from "./KeepWarm.ts";
+import {
+  keepWarmPays,
+  keepWarmPingMissed,
+  keepWarmReturnOdds,
+  keepWarmWindow,
+  type KeepWarmRecords,
+} from "./KeepWarm.ts";
 
 const NOW_MS = Date.parse("2026-10-19T12:00:00.000Z");
 const MINUTE_MS = 60_000;
@@ -160,6 +166,56 @@ describe("keepWarmWindow", () => {
   it("skips a 5 minute cache and an unknown cache length", () => {
     expect(keepWarmWindow(records({ ttlMs: 5 * MINUTE_MS }), NOW_MS)).toBeNull();
     expect(keepWarmWindow(records({ ttlMs: null }), NOW_MS)).toBeNull();
+  });
+});
+
+describe("keepWarmReturnOdds", () => {
+  const gaps = [10, 20, 30, 120].map((minutes) => minutes * MINUTE_MS);
+
+  it("trusts the user's choice with fewer than 3 gaps", () => {
+    expect(keepWarmReturnOdds([MINUTE_MS], 0, MINUTE_MS)).toBe(1);
+  });
+
+  it("counts the share of longer gaps that end inside the window", () => {
+    // Away 15 minutes: 20, 30 and 120 are longer; 20 and 30 end within 20 more minutes.
+    expect(keepWarmReturnOdds(gaps, 15 * MINUTE_MS, 20 * MINUTE_MS)).toBeCloseTo(2 / 3);
+  });
+
+  it("is low when the user is away longer than any gap seen", () => {
+    expect(keepWarmReturnOdds(gaps, 200 * MINUTE_MS, 60 * MINUTE_MS)).toBe(0.1);
+  });
+});
+
+describe("keepWarmPays", () => {
+  const ttlMs = 60 * MINUTE_MS;
+
+  it("pays when a return is likely", () => {
+    expect(keepWarmPays({ odds: 1, ttlMs, windowMs: 4 * 60 * MINUTE_MS })).toBe(true);
+  });
+
+  it("does not pay when a return is unlikely and many pings remain", () => {
+    expect(keepWarmPays({ odds: 0.1, ttlMs, windowMs: 4 * 60 * MINUTE_MS })).toBe(false);
+  });
+
+  it("pays for a single ping at modest odds", () => {
+    expect(keepWarmPays({ odds: 0.1, ttlMs, windowMs: 30 * MINUTE_MS })).toBe(true);
+  });
+});
+
+describe("keepWarmWindow history gate", () => {
+  it("stops for a user who is away longer than they ever were before", () => {
+    const base = records({ ageMs: 10 * MINUTE_MS });
+    const first = base.runs[0]!;
+    // Four earlier runs, each followed by a 5 minute gap, then 60 idle minutes now.
+    base.runs = [1, 2, 3, 4, 5].map((ordinal) => ({
+      ...first,
+      id: RunId.make(`run-${ordinal}`),
+      ordinal,
+      userMessageId: MessageId.make(`message-${ordinal}`),
+      requestedAt: at((ordinal - 12) * 6 * MINUTE_MS),
+      completedAt: at((ordinal - 12) * 6 * MINUTE_MS + MINUTE_MS),
+    }));
+    expect(keepWarmWindow(base, NOW_MS)).toBeNull();
   });
 });
 
