@@ -10843,15 +10843,27 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           stopTask: Effect.fn("ClaudeAdapterV2.stopTask")(function* ({ providerThread, taskId }) {
             const liveQuery = yield* Ref.get(queryContext);
             const task = (yield* Ref.get(sessionSubagentsByTaskId)).get(taskId);
+            const ownsLiveQuery =
+              liveQuery !== null &&
+              !liveQuery.stopping &&
+              liveQuery.nativeThreadId === providerThread.nativeThreadRef?.nativeId;
+            // A background command lives in the roster, not in the subagent map.
+            const isRosterCommand =
+              liveQuery !== null &&
+              ownsLiveQuery &&
+              rosterForNativeThread(
+                yield* Ref.get(pendingBackgroundTasksByNativeThread),
+                liveQuery.nativeThreadId,
+              ).get(taskId)?.kind === "command";
             if (
               liveQuery === null ||
-              liveQuery.stopping ||
-              liveQuery.nativeThreadId !== providerThread.nativeThreadRef?.nativeId ||
-              task === undefined ||
-              task.task.threadId !== providerThread.appThreadId ||
-              task.task.workflow === undefined ||
-              task.task.status !== "running" ||
-              liveQuery.subagentsFromEarlierProcesses.has(task)
+              !ownsLiveQuery ||
+              (!isRosterCommand &&
+                (task === undefined ||
+                  task.task.threadId !== providerThread.appThreadId ||
+                  task.task.workflow === undefined ||
+                  task.task.status !== "running" ||
+                  liveQuery.subagentsFromEarlierProcesses.has(task)))
             ) {
               return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                 driver: CLAUDE_PROVIDER,
