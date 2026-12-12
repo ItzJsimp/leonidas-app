@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-10-19
 source: "https://github.com/anthropics/knowledge-work-plugins (design/skills/ux-copy, , commit a266ab8)"
 license: Apache-2.0
+metadata:
+  job: write
 ---
 
 # /ux-copy
