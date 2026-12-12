@@ -33,6 +33,19 @@ export function useEnvironmentScope(
   return sessionHasScope(result, scope);
 }
 
+/** The scopes from `candidates` that this environment's session grants. */
+export function useGrantedScopes<Scope extends AuthEnvironmentScope>(
+  environmentId: EnvironmentId | null,
+  candidates: ReadonlyArray<Scope>,
+): ReadonlyArray<Scope> {
+  const result = useAtomValue(
+    environmentId === null
+      ? EMPTY_SESSION_STATE_ATOM
+      : environmentSession.sessionStateAtom(environmentId),
+  );
+  return candidates.filter((scope) => sessionHasScope(result, scope));
+}
+
 function sessionHasScope(
   result: AsyncResult.AsyncResult<AuthSessionState, unknown>,
   scope: AuthEnvironmentScope,
