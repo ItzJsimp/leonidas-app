@@ -3294,6 +3294,10 @@ export const layerWsRpc = (
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.cardUpdate(input, projects)),
           ),
+        [WS_METHODS.taskBoardRequestAnswer]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => taskBoard.requestAnswer(input, projects)),
+          ),
         [WS_METHODS.taskBoardApplyChangeSet]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.applyChangeSet(input, projects)),

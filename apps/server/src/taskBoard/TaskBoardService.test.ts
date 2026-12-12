@@ -2,6 +2,7 @@
 import { expect, it } from "@effect/vitest";
 import type { Project, TaskBoardTask } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -241,6 +242,110 @@ const cardFile = (id: string, name: string, extra = "") =>
   `---\ntype: task\nid: ${id}\nname: "${name}"\nstatus: "Not started"\npriority: "High"\nproject: "leonidas-code"\n${extra}---\n# ${name}\n`;
 
 const noGithub = boardRunner(() => {});
+
+type Answer = Parameters<
+  TaskBoardService.TaskBoardService["Service"]["requestAnswer"]
+>[0]["answer"];
+
+const requestCard = (request: string | null, body = "") =>
+  cardFile("task-ask", "Ask", request === null ? "" : `request: ${request}\n`).trimEnd() +
+  `\n${body}`;
+
+// Answers one request card and returns the result, the error reason and the card file text.
+const answerRequest = (request: string | null, answer: Answer, body = "") =>
+  withAios({ "ask.md": requestCard(request, body) }, (root, project) =>
+    Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const exit = yield* Effect.exit(
+        board.requestAnswer({ taskId: "task-ask", actor: "Jake", answer }, [project]),
+      );
+      const text = NodeFS.readFileSync(NodePath.join(root, "tasks", "ask.md"), "utf8");
+      return { exit, text };
+    }).pipe(
+      Effect.provide(
+        boardLayer(noGithub).pipe(
+          Layer.provide(
+            Layer.succeed(ServerConfig, {
+              stateDir: NodePath.join(root, "native-state"),
+            } as ServerConfig["Service"]),
+          ),
+        ),
+      ),
+    ),
+  );
+
+const reasonOf = (exit: Exit.Exit<unknown, unknown>) =>
+  Exit.isFailure(exit) ? JSON.stringify(exit) : "";
+
+const validAnswers: ReadonlyArray<readonly [string, Answer, string, string]> = [
+  ["approval", { action: "approve", note: "ok" }, "in_progress", "approved - ok"],
+  ["approval", { action: "deny", note: "no" }, "blocked", "denied - no"],
+  ["question", { action: "answer", text: "blue" }, "in_progress", "answered - blue"],
+  ["manual", { action: "markDone" }, "in_progress", "marked done"],
+  ["review", { action: "accept" }, "done", "accepted"],
+  ["review", { action: "sendBack", note: "redo" }, "in_progress", "sent back - redo"],
+];
+
+it.effect.each(validAnswers)("answers a request: %j", ([kind, answer, status, words]) =>
+  answerRequest(kind, answer).pipe(
+    Effect.map(({ exit, text }) => {
+      expect(exit._tag).toBe("Success");
+      if (exit._tag === "Success") {
+        expect(exit.value.status).toBe(status);
+        expect(exit.value.request).toBeUndefined();
+      }
+      expect(text).not.toMatch(/^request:/m);
+      expect(text).toContain(words);
+      expect(text).toMatch(/- \d{4}-\d{2}-\d{2} \d{2}:\d{2} Jake: /);
+      expect(/^bounces: 1$/m.test(text)).toBe(answer.action === "sendBack");
+    }),
+  ),
+);
+
+it.effect("refuses an action that does not fit the request kind", () =>
+  answerRequest("question", { action: "approve" }).pipe(
+    Effect.map(({ exit, text }) => {
+      expect(reasonOf(exit)).toContain("invalid_request");
+      expect(text).toMatch(/^request: question$/m);
+    }),
+  ),
+);
+
+it.effect("refuses a card with no request", () =>
+  answerRequest(null, { action: "approve" }).pipe(
+    Effect.map(({ exit }) => expect(reasonOf(exit)).toContain("invalid_request")),
+  ),
+);
+
+it.effect("refuses a denial without a note", () =>
+  answerRequest("approval", { action: "deny", note: " " }).pipe(
+    Effect.map(({ exit, text }) => {
+      expect(reasonOf(exit)).toContain("invalid_request");
+      expect(text).toMatch(/^request: approval$/m);
+    }),
+  ),
+);
+
+const unchecked = "\n## Done when\n\n- [ ] It works\n";
+
+it.effect("refuses to accept a failed claim without a reason", () =>
+  answerRequest("review", { action: "accept" }, unchecked).pipe(
+    Effect.map(({ exit, text }) => {
+      expect(reasonOf(exit)).toContain("invalid_request");
+      expect(text).toMatch(/^request: review$/m);
+    }),
+  ),
+);
+
+it.effect("accepts a failed claim when a reason is given", () =>
+  answerRequest("review", { action: "accept", reason: "good enough" }, unchecked).pipe(
+    Effect.map(({ exit, text }) => {
+      expect(exit._tag).toBe("Success");
+      expect(text).toContain("accepted with a failed claim - good enough");
+      expect(text).not.toMatch(/^request:/m);
+    }),
+  ),
+);
 
 it.effect("shares fork tasks with the origin repository instead of upstream", () =>
   withAios({ "one.md": cardFile("task-one", "First card") }, (_root, project) => {

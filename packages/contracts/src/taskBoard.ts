@@ -350,6 +350,30 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
 });
 export type TaskBoardCardUpdateInput = typeof TaskBoardCardUpdateInput.Type;
 
+// What a human answers to a Request card. The action must fit the card's `request` kind.
+const requestNote = Schema.String.check(Schema.isMaxLength(4_000));
+const requiredRequestNote = TrimmedNonEmptyString.check(Schema.isMaxLength(4_000));
+export const TaskBoardRequestAnswer = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("approve"), note: Schema.optional(requestNote) }),
+  Schema.Struct({ action: Schema.Literal("deny"), note: requiredRequestNote }),
+  Schema.Struct({ action: Schema.Literal("answer"), text: requiredRequestNote }),
+  Schema.Struct({ action: Schema.Literal("markDone"), note: Schema.optional(requestNote) }),
+  // The reason is needed only when the card has an unchecked `## Done when` claim.
+  Schema.Struct({ action: Schema.Literal("accept"), reason: Schema.optional(requestNote) }),
+  Schema.Struct({ action: Schema.Literal("sendBack"), note: requiredRequestNote }),
+]);
+export type TaskBoardRequestAnswer = typeof TaskBoardRequestAnswer.Type;
+
+export const TaskBoardRequestAnswerInput = Schema.Struct({
+  ...workspaceScope,
+  taskId: TrimmedNonEmptyString,
+  actor: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+  // The `updatedAt` the caller last saw; a newer card fails with `stale_revision`.
+  expectedUpdatedAt: Schema.optional(Schema.Number),
+  answer: TaskBoardRequestAnswer,
+});
+export type TaskBoardRequestAnswerInput = typeof TaskBoardRequestAnswerInput.Type;
+
 // A bulk change: set status, priority or project on many cards at once. `dryRun` previews the
 // per-card diff, `apply` writes it and a ledger, `undo` restores the cards of one ledger.
 export const TaskBoardChange = Schema.Struct({
@@ -1067,6 +1091,7 @@ export class TaskBoardOperationError extends Schema.TaggedError<TaskBoardOperati
       "invalid_card",
       "stale_revision",
       "project_full",
+      "invalid_request",
     ]),
     message: Schema.String,
     // Set with `project_full`: up to 3 open cards to park or retire to make room.

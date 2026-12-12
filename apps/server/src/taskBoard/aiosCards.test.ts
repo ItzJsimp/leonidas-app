@@ -31,6 +31,24 @@ describe("nested game repo cards", () => {
     expect(statusFromCard("cut")).toBe("retired");
     expect(statusFromCard("todo")).toBe("todo");
   });
+  it("removes the request key and bumps bounces when a request is answered", () => {
+    const raw = `---\ntype: task\nid: task-r\nname: "R"\nstatus: "Not started"\nrequest: review\n---\n# R\n`;
+    const once = applyCardPatch(
+      raw,
+      { actor: "Jake", request: null, bumpBounces: true, answered: "sent back", note: "redo" },
+      NOW,
+    );
+    expect(once).not.toMatch(/^request:/m);
+    expect(once).toMatch(/^bounces: 1$/m);
+    expect(once).toMatch(/Jake: sent back - redo/);
+    const twice = applyCardPatch(
+      once.replace("status:", "request: review\nstatus:"),
+      { actor: "Jake", request: null, bumpBounces: true, answered: "sent back" },
+      NOW,
+    );
+    expect(twice).toMatch(/^bounces: 2$/m);
+    expect(twice).not.toMatch(/^request:/m);
+  });
   it("writes status and priority back in game words and finds the nested file", () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "task-board-game-wb-"));
     const dir = NodePath.join(root, "projects", "rent-due-games", "clean-the-goo");

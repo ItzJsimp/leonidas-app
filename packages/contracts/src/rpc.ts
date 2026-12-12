@@ -84,6 +84,7 @@ import {
   TaskBoardWorkspaceInput,
   TaskBoardWorkspaceSnapshot,
   TaskBoardCardUpdateInput,
+  TaskBoardRequestAnswerInput,
   TaskBoardCapSetInput,
   AiosLimit,
   AiosLimitSetInput,
@@ -792,6 +793,7 @@ export const WS_METHODS = {
   taskBoardUpdate: "taskBoard.update",
   taskBoardWorkspace: "taskBoard.workspace",
   taskBoardCardUpdate: "taskBoard.cardUpdate",
+  taskBoardRequestAnswer: "taskBoard.requestAnswer",
   taskBoardCardCreate: "taskBoard.cardCreate",
   taskBoardApplyChangeSet: "taskBoard.applyChangeSet",
   taskBoardCapSet: "taskBoard.capSet",
@@ -2399,6 +2401,14 @@ const WsTaskBoardCardUpdateRpc = defineWsRpc(WS_METHODS.taskBoardCardUpdate, {
   scope: AuthOrchestrationOperateScope,
   category: "workspace",
   payload: TaskBoardCardUpdateInput,
+  success: TaskBoardTask,
+  error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsTaskBoardRequestAnswerRpc = defineWsRpc(WS_METHODS.taskBoardRequestAnswer, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: TaskBoardRequestAnswerInput,
   success: TaskBoardTask,
   error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
 });
@@ -4787,6 +4797,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsTaskBoardUpdateRpc,
   WsTaskBoardWorkspaceRpc,
   WsTaskBoardCardUpdateRpc,
+  WsTaskBoardRequestAnswerRpc,
   WsTaskBoardCardCreateRpc,
   WsTaskBoardApplyChangeSetRpc,
   WsTaskBoardCapSetRpc,

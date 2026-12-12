@@ -42,6 +42,12 @@ export interface AiosCardPatch {
   readonly threadId?: string | null | undefined;
   /** Ticks (`done: true`) or clears `## Done when` items, numbered from 1 in file order. */
   readonly check?: ReadonlyArray<{ readonly item: number; readonly done: boolean }> | undefined;
+  /** `null` removes the `request` key: a human answered it. */
+  readonly request?: null | undefined;
+  /** Adds 1 to `bounces` (set to 1 when missing): a review was sent back. */
+  readonly bumpBounces?: boolean | undefined;
+  /** Words for the activity line that say what was done, such as "approved". */
+  readonly answered?: string | undefined;
 }
 
 const ID_PATTERN = /^[A-Za-z0-9._-]{1,120}$/;
@@ -1154,6 +1160,16 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
   }
 
   // Withdrawing a card from the shared board also drops its sync state.
+  if (patch.request === null && field(fields, "request") !== "") {
+    setKey("request", null);
+    if (patch.answered) other.push(patch.answered);
+    changed = true;
+  }
+  if (patch.bumpBounces) {
+    setKey("bounces", String((Number.parseInt(field(fields, "bounces"), 10) || 0) + 1));
+    changed = true;
+  }
+
   const sharedSync = patch.shared === false || patch.shared === null ? null : patch.sharedSync;
   const syncChanged =
     sharedSync !== undefined && (sharedSync ?? "") !== field(fields, "shared_sync");
