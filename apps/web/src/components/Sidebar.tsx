@@ -970,29 +970,14 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   );
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const searchableThreads = useMemo(
-    () => [
-      ...pinnedThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...snoozedThreads,
-      ...settledThreads,
-    ],
-    [activeThreads, pinnedThreads, settledThreads, snoozedThreads, workingThreads],
-  );
+  // Search ignores the project scope and other sidebar filters: it covers every chat.
+  const searchableThreads = useMemo(() => filterSidebarV2VisibleThreads(threads, null), [threads]);
   const searchEnvironmentIds = useConnectedEnvironmentIds();
   const [searchRange, setSearchRange] = useState<SidebarSearchRange>("any");
   const searchFilters = useMemo(() => {
-    // Filtering on the server keeps the 50 result slots for threads the sidebar shows.
-    const projectIds = scopedProjectGroups.flatMap((group) =>
-      group.memberProjectRefs.map((ref) => ref.projectId),
-    );
     const after = searchRangeAfter(searchRange, new Date());
-    return {
-      ...(scopedProjectGroups.length === 0 ? {} : { projectIds }),
-      ...(after === undefined ? {} : { after }),
-    };
-  }, [scopedProjectGroups, searchRange]);
+    return after === undefined ? {} : { after };
+  }, [searchRange]);
   // useThreadSearch owns the debounce and the two-character floor.
   const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery, searchFilters);
   const threadSearchMatchByKey = useMemo(
