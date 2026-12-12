@@ -20,6 +20,7 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
   SquarePenIcon,
+  StarIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -75,6 +76,8 @@ export interface SidebarThreadHeaderProps {
   onSortOrderChange: (order: SidebarThreadSortOrder) => void;
   needsAttentionOnly?: boolean;
   onNeedsAttentionOnlyChange?: (value: boolean) => void;
+  starredOnly?: boolean;
+  onStarredOnlyChange?: (value: boolean) => void;
   hasThreads?: boolean;
   unreadCount?: number;
   onMarkAllRead?: () => void;
@@ -112,6 +115,8 @@ export function SidebarThreadHeader({
   onSortOrderChange,
   needsAttentionOnly = false,
   onNeedsAttentionOnlyChange,
+  starredOnly = false,
+  onStarredOnlyChange,
   hasThreads = true,
   unreadCount = 0,
   onMarkAllRead,
@@ -270,6 +275,16 @@ export function SidebarThreadHeader({
                 <span className="flex items-center gap-2">
                   <CircleDotIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   <span>Needs attention</span>
+                </span>
+              </MenuCheckboxItem>
+              <MenuCheckboxItem
+                variant="switch"
+                checked={starredOnly}
+                onCheckedChange={(checked) => onStarredOnlyChange?.(checked)}
+              >
+                <span className="flex items-center gap-2">
+                  <StarIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  <span>Starred</span>
                 </span>
               </MenuCheckboxItem>
               {pinnable.length > 0 ? (

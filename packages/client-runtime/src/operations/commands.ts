@@ -139,6 +139,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly role?: "home" | null;
   /** Choose (slug) or clear (null) this chat's reply style. */
   readonly replyStyle?: string | null;
+  /** Star (true) or unstar (false) this chat. */
+  readonly starred?: boolean;
   /** Apply only while no message or run has landed on the thread. */
   readonly expectedEmpty?: boolean;
 }
@@ -597,6 +599,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.attachedSubagent !== undefined ||
       input.role !== undefined ||
       input.replyStyle !== undefined ||
+      input.starred !== undefined ||
       input.limitRecovery !== undefined
     ) {
       result = yield* dispatch({
@@ -619,6 +622,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
           : { attachedSubagent: input.attachedSubagent }),
         ...(input.role === undefined ? {} : { role: input.role }),
         ...(input.replyStyle === undefined ? {} : { replyStyle: input.replyStyle }),
+        ...(input.starred === undefined ? {} : { starred: input.starred }),
       });
     }
     if (input.modelSelection !== undefined) {

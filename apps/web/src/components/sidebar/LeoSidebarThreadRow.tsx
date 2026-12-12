@@ -71,6 +71,7 @@ import {
   SquarePenIcon,
   PinIcon,
   PinOffIcon,
+  StarIcon,
   AlarmClockIcon,
   AlarmClockOffIcon,
   CircleDashedIcon,
@@ -471,6 +472,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   // the descriptor is not loaded. Pinning itself lives in the context menu.
   pinningSupported: boolean;
   isPinned: boolean;
+  /** Passive marker; starring lives in the context menu and never moves the row. */
+  isStarred?: boolean;
   // Present on rows whose server supports every drop outcome: dnd-kit
   // sortable bag applied to the row root so the whole row drags (the
   // pointer sensor's distance constraint keeps plain clicks working).
@@ -1240,6 +1243,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     )
   ) : null;
 
+  const starIndicator = props.isStarred ? (
+    <StarIcon
+      aria-label="Starred"
+      role="img"
+      className="size-3 shrink-0 fill-current text-warning-foreground/80"
+    />
+  ) : null;
+
   if (variant === "slim") {
     return (
       <li
@@ -1298,6 +1309,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             {draftIndicator}
             {title}
             {pinIndicator}
+            {starIndicator}
             {terminalStatusIcon}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -1487,6 +1499,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
               {draftIndicator}
               {title}
               {pinIndicator}
+              {starIndicator}
               {/* The visible state owns this slot's width: status at rest,
                   actions on hover/keyboard focus or while the popover is open. Keeping
                   the hidden state out of flow lets the project label reclaim

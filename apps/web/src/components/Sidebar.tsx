@@ -265,6 +265,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const NEEDS_ATTENTION_ONLY_KEY = "t3code:sidebar:needs-attention-only";
+const STARRED_ONLY_KEY = "t3code:sidebar:starred-only";
 const RECENT_SEARCHES_KEY = "t3code:sidebar:recent-searches";
 const DRAFTS_SHELF_EXPANDED_KEY = "t3code:sidebar:drafts-expanded";
 const COLLAPSED_GROUP_IDS_KEY = "t3code:sidebar:collapsed-groups";
@@ -549,6 +550,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     false,
     Schema.Boolean,
   );
+  const [starredOnly, setStarredOnly] = useLocalStorage(STARRED_ONLY_KEY, false, Schema.Boolean);
   const [draftsShelfExpanded, setDraftsShelfExpanded] = useLocalStorage(
     DRAFTS_SHELF_EXPANDED_KEY,
     true,
@@ -773,7 +775,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     // Subagent child threads live in the parent's Agents surface, not the
     // sidebar roster (v2 models them as real threads with lineage).
     const baseVisible = filterSidebarV2VisibleThreads(threads, scopedProjectKeys);
-    const visible = needsAttentionOnly
+    const attentionVisible = needsAttentionOnly
       ? baseVisible.filter((thread) => {
           const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
           const lastVisitedAt = resolveThreadLastVisitedAt(
@@ -783,6 +785,9 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           return sidebarThreadNeedsAttention(thread, { now: preciseNow, lastVisitedAt });
         })
       : baseVisible;
+    const visible = starredOnly
+      ? attentionVisible.filter((thread) => thread.starredAt != null)
+      : attentionVisible;
     inboxReturns.observe(workingShelfEnabled ? threads : null);
     const pinned: EnvironmentThreadShell[] = [];
     const active: EnvironmentThreadShell[] = [];
@@ -896,6 +901,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     groupedSidebar,
     lastVisitedAtById,
     needsAttentionOnly,
+    starredOnly,
     nowMinute,
     optimisticDrop,
     scopedProjectKeys,
@@ -2896,6 +2902,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           serverConfigs.get(thread.environmentId)?.environment.capabilities.threadSnooze === true;
         const supportsPinning =
           serverConfigs.get(thread.environmentId)?.environment.capabilities.threadPinning === true;
+        const supportsStarring =
+          serverConfigs.get(thread.environmentId)?.environment.capabilities.threadStarring === true;
         const supportsAutoSettleOptOut =
           serverConfigs.get(thread.environmentId)?.environment.capabilities
             .threadAutoSettleOptOut === true;
@@ -2935,6 +2943,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   }
                 : null,
               isPinned,
+              isStarred: thread.starredAt != null,
               isSettled,
               autoSettleEnabled: thread.autoSettleDisabledAt == null,
               isSnoozed,
@@ -2946,6 +2955,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                 autoSettleOptOut: supportsAutoSettleOptOut,
                 snooze: supportsSnooze,
                 pinning: supportsPinning,
+                starring: supportsStarring,
                 titleRegeneration: supportsTitleRegeneration,
               },
               snoozePresets,
@@ -3021,6 +3031,23 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           case "unpin":
             attemptUnpin(threadRef);
             return;
+          case "star":
+          case "unstar": {
+            const result = await updateThreadMetadata({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId, starred: clicked.value === "star" },
+            });
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: "Could not change the star",
+                  ...userErrorToastFields(squashAtomCommandFailure(result)),
+                }),
+              );
+            }
+            return;
+          }
           case "auto-settle:enabled":
           case "auto-settle:disabled": {
             const result = await setThreadAutoSettle(
@@ -3355,6 +3382,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   isProjectScoped={projectScopeKeys.length > 0}
                   needsAttentionOnly={needsAttentionOnly}
                   onNeedsAttentionOnlyChange={setNeedsAttentionOnly}
+                  starredOnly={starredOnly}
+                  onStarredOnlyChange={setStarredOnly}
                   hasThreads={allThreads.length > 0}
                   unreadCount={unreadCount}
                   onMarkAllRead={handleMarkAllRead}
@@ -3702,6 +3731,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                                     .threadPinning === true
                                 }
                                 isPinned={thread.pinnedAt != null}
+                                isStarred={thread.starredAt != null}
                                 sortable={sortable}
                                 dropVerb={
                                   dragState?.activeKey === threadKey
@@ -4023,14 +4053,21 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                 snoozedThreads.length +
                 settledThreads.length ===
                 0 &&
-              (needsAttentionOnly || visibleDraftSessionCount === 0) ? (
+              (needsAttentionOnly || starredOnly || visibleDraftSessionCount === 0) ? (
                 <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
-                  {needsAttentionOnly ? (
+                  {needsAttentionOnly || starredOnly ? (
                     <>
-                      <span>No chats need attention right now</span>
+                      <span>
+                        {starredOnly
+                          ? "No starred chats here"
+                          : "No chats need attention right now"}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setNeedsAttentionOnly(false)}
+                        onClick={() => {
+                          setNeedsAttentionOnly(false);
+                          setStarredOnly(false);
+                        }}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
                         Show all chats

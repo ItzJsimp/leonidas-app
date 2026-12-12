@@ -3393,6 +3393,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : { attachedSubagent: command.attachedSubagent }),
             ...(command.role === undefined ? {} : { role: command.role }),
             ...(command.replyStyle === undefined ? {} : { replyStyle: command.replyStyle }),
+            ...(command.starred === undefined
+              ? {}
+              : { starredAt: command.starred ? (thread.starredAt ?? now) : null }),
             ...(command.linkedPullRequest === undefined
               ? {}
               : {
@@ -3425,7 +3428,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : command.regenerateTitle === false || command.title !== undefined
                 ? { titleRegeneration: null }
                 : {}),
-            updatedAt: now,
+            // A star alone must not bump recency and reorder the sidebar.
+            updatedAt: Object.keys(command).every((key) =>
+              ["type", "commandId", "threadId", "starred"].includes(key),
+            )
+              ? thread.updatedAt
+              : now,
           };
         }
         case "thread.pull-request.link":
