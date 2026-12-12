@@ -1743,7 +1743,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
                   </span>
                 </span>
               ) : null}
-              {warmth && isWaitingOnUser && (warmth.low || warmth.label === "Cold") ? (
+              {warmth && isWaitingOnUser && (warmth.low || warmth.label === "Expired") ? (
                 <span
                   data-row-part="cache-label"
                   className={cn(
@@ -1751,7 +1751,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
                     warmth.low ? "font-medium text-warning-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {warmth.label === "Cold" ? "Cache cold" : warmth.label}
+                  {warmth.label === "Expired" ? "Cache expired" : warmth.label}
                 </span>
               ) : null}
               <span
