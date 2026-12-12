@@ -522,6 +522,58 @@ it.effect("owns native tasks without an AIOS and persists dates, completion and 
   ),
 );
 
+it.effect("writes the lane from the AIOS gate script and falls back to grill", () =>
+  withAios({}, (root, project) => {
+    NodeFS.mkdirSync(NodePath.join(root, "scripts"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(root, "scripts", "Test-TaskGate.ps1"), "# gate\n");
+    const calls: Array<ReadonlyArray<string>> = [];
+    let stdout = 'log line\n{"file":"x.md","lane":"leonidas"}\n';
+    const runner = ProcessRunner.ProcessRunner.of({
+      run: (input) =>
+        Effect.sync(() => {
+          calls.push(input.args);
+          return output(stdout);
+        }),
+    });
+    const laneOf = (made: { readonly sourceFile?: string | null | undefined }) =>
+      NodeFS.readFileSync(NodePath.join(root, "tasks", made.sourceFile ?? ""), "utf8");
+    return Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const first = yield* board.cardCreate({ title: "Wire the picker", actor: "Jake" }, [project]);
+      expect(yield* board.cardLane(first)).toBe("leonidas");
+      expect(laneOf(first)).toContain('lane: "leonidas"');
+      expect(calls[0]).toContain("-TaskFile");
+
+      // Output the script cannot place gives grill.
+      stdout = "no json here";
+      const second = yield* board.cardCreate({ title: "Fix the sorter", actor: "Jake" }, [project]);
+      expect(yield* board.cardLane(second)).toBe("grill");
+      expect(laneOf(second)).toContain('lane: "grill"');
+
+      // A card that failed the create check gets grill and the script does not run.
+      const before = calls.length;
+      const flagged = yield* board.cardCreate(
+        { title: "Speed up search", actor: "Jake", checkFailed: "Add a Done when section." },
+        [project],
+      );
+      expect(yield* board.cardLane(flagged)).toBe("grill");
+      expect(calls.length).toBe(before);
+    }).pipe(Effect.provide(boardLayer(runner)));
+  }),
+);
+
+it.effect("writes no lane when the AIOS has no gate script", () =>
+  withAios({}, (root, project) =>
+    Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const made = yield* board.cardCreate({ title: "Wire the picker", actor: "Jake" }, [project]);
+      expect(yield* board.cardLane(made)).toBeNull();
+      const raw = NodeFS.readFileSync(NodePath.join(root, "tasks", made.sourceFile ?? ""), "utf8");
+      expect(raw).not.toMatch(/^lane:/m);
+    }),
+  ).pipe(Effect.provide(boardLayer(noGithub))),
+);
+
 it.effect("persists native card milestones through create, read, update and clear", () =>
   withAios({}, (root, project) =>
     Effect.gen(function* () {

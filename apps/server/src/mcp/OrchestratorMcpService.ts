@@ -2353,7 +2353,16 @@ const make = Effect.gen(function* () {
             projectList,
           )
           .pipe(Effect.mapError(boardTaskFailure));
-        return boardTaskRow(created);
+        // The lane comes from the AIOS's own gate script. A failed write must not lose the card.
+        const lane = yield* taskBoard.cardLane(created).pipe(Effect.orElseSucceed(() => null));
+        const row = boardTaskRow(created);
+        return lane === "grill"
+          ? {
+              ...row,
+              warning:
+                "The Delegation Gate set lane grill. An agent cannot run this card until its Done when claims are testable and no decision stays open.",
+            }
+          : row;
       }),
     // The tool schema already checked the fields; this stamps and appends.
     eventEmit: (_scope, input) =>
