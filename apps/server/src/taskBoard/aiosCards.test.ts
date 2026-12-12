@@ -775,6 +775,54 @@ describe("AIOS folder reading", () => {
     expect(projects.find((project) => project.slug === "leonidas-code")?.name).toBe("Leonidas");
   });
 
+  it("writes and reads the parent, request, domain and check_failed fields", () => {
+    const created = createCardFile(
+      root,
+      {
+        title: "Fix the date picker",
+        parent: "ship-the-docs",
+        request: "review",
+        domain: "Docs and copy",
+        checkFailed: "Add a `## Done when` section.",
+        actor: "Jake",
+      },
+      NOW,
+    );
+    expect(created.raw).toContain("parent: ship-the-docs");
+    expect(created.raw).toContain("request: review");
+    const task = cardToTask({
+      fileName: created.fileName,
+      raw: created.raw,
+      mtimeMs: NOW,
+      now: NOW,
+    });
+    expect(task).toMatchObject({
+      parent: "ship-the-docs",
+      request: "review",
+      domain: "Docs and copy",
+      checkFailed: "Add a `## Done when` section.",
+    });
+    // A card with none of the fields has none of the keys.
+    const plain = createCardFile(root, { title: "Plain card", actor: "Jake" }, NOW);
+    const plainTask = cardToTask({
+      fileName: plain.fileName,
+      raw: plain.raw,
+      mtimeMs: NOW,
+      now: NOW,
+    });
+    expect(plainTask).not.toHaveProperty("parent");
+    expect(plainTask).not.toHaveProperty("request");
+    // A bad request value and a bad parent are dropped, and a status patch keeps the fields.
+    const hand = created.raw.replace("request: review", "request: nonsense");
+    expect(
+      cardToTask({ fileName: created.fileName, raw: hand, mtimeMs: NOW, now: NOW }),
+    ).not.toHaveProperty("request");
+    const patched = applyCardPatch(created.raw, { status: "in_progress", actor: "Jake" }, NOW);
+    expect(patched).toContain("parent: ship-the-docs");
+    expect(patched).toContain("request: review");
+    expect(patched).toContain('domain: "Docs and copy"');
+  });
+
   it("creates uniquely named cards and never overwrites", () => {
     const first = createCardFile(
       root,

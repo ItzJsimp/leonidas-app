@@ -3530,13 +3530,20 @@ describe("OrchestratorMcpService board tasks", () => {
           }),
         ),
       );
+      const description =
+        "## Done when\n\n- [ ] `vp test run a.test.ts` exits 0\n- [ ] Page shows 3 rows";
       const row = yield* mcp.boardTaskCreate(threadScope, {
         title: "Follow up",
+        description,
         milestone: "0.22.0",
       });
       assert.equal(row.title, "Follow up");
-      yield* mcp.boardTaskCreate(threadScope, { title: "Elsewhere", projectSlug: "other" });
-      yield* mcp.boardTaskCreate(clientScope, { title: "Loose" });
+      yield* mcp.boardTaskCreate(threadScope, {
+        title: "Elsewhere",
+        description,
+        projectSlug: "other",
+      });
+      yield* mcp.boardTaskCreate(clientScope, { title: "Loose", description });
       const inputs = yield* Ref.get(received);
       assert.deepEqual(
         inputs.map((input) => input.projectSlug),
@@ -3544,6 +3551,62 @@ describe("OrchestratorMcpService board tasks", () => {
       );
       assert.equal(inputs[0]?.actor, "Jake");
       assert.equal(inputs[0]?.milestone, "0.22.0");
+    }),
+  );
+
+  it.effect("rejects a bad agent card twice and saves it flagged on the third try", () =>
+    Effect.gen(function* () {
+      const received = yield* Ref.make<ReadonlyArray<TaskBoardCardCreateInput>>([]);
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          service([], {
+            cardCreate: (input) =>
+              Ref.update(received, (all) => [...all, input]).pipe(
+                Effect.as(boardTask({ id: "new", title: input.title })),
+              ),
+          }),
+        ),
+      );
+      const bad = { title: "Speed up search", description: "Make search feel faster." };
+      const first = yield* mcp.boardTaskCreate(threadScope, bad).pipe(Effect.flip);
+      assert.equal(first.code, "invalid_request");
+      assert.include(first.message, "try 1 of 3");
+      const second = yield* mcp.boardTaskCreate(threadScope, bad).pipe(Effect.flip);
+      assert.include(second.message, "try 2 of 3");
+      assert.deepEqual(yield* Ref.get(received), []);
+      yield* mcp.boardTaskCreate(threadScope, bad);
+      const saved = yield* Ref.get(received);
+      assert.equal(saved.length, 1);
+      assert.include(saved[0]?.checkFailed ?? "", "## Done when");
+    }),
+  );
+
+  it.effect("passes the parent, request and domain fields to the new card", () =>
+    Effect.gen(function* () {
+      const received = yield* Ref.make<ReadonlyArray<TaskBoardCardCreateInput>>([]);
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          service([], {
+            cardCreate: (input) =>
+              Ref.update(received, (all) => [...all, input]).pipe(
+                Effect.as(boardTask({ id: "new", title: input.title })),
+              ),
+          }),
+        ),
+      );
+      yield* mcp.boardTaskCreate(threadScope, {
+        title: "Fix the date picker",
+        description:
+          "## Done when\n\n- [ ] `vp test run picker.test.ts` exits 0\n- [ ] Docs list 4 keys",
+        parent: "ship-the-docs",
+        request: "review",
+        domain: "Docs and copy",
+      });
+      const [input] = yield* Ref.get(received);
+      assert.equal(input?.parent, "ship-the-docs");
+      assert.equal(input?.request, "review");
+      assert.equal(input?.domain, "Docs and copy");
+      assert.equal(input?.checkFailed, undefined);
     }),
   );
 });

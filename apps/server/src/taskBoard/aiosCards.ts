@@ -618,6 +618,7 @@ export function cardToTask(input: {
     ...(sharedSync === "pending" || sharedSync === "failed" ? { sharedSync } : {}),
     assignee: assignee || null,
     ...(kind === "agent_run" ? { kind } : {}),
+    ...ticketFields(fields),
     ...(field(fields, "private").toLowerCase() === "true"
       ? {
           // A private task names its Area, so a computer that has the Area can show the real title.
@@ -644,6 +645,30 @@ export function cardToTask(input: {
 function assigneeFromLane(lane: string): string {
   const person = /^(mob|jake)\b/i.exec(lane.trim())?.[1];
   return person ? person[0]!.toUpperCase() + person.slice(1).toLowerCase() : "";
+}
+
+const REQUEST_KINDS = ["approval", "question", "review", "manual"] as const;
+
+/**
+ * The ticketing fields of a card: `parent` (a child task), `request` (what a human must answer),
+ * `domain` (the action domain trust is earned for) and `check_failed` (the create-check errors).
+ * A value that is empty or not valid is dropped, so a hand-edited card never breaks the board.
+ */
+function ticketFields(
+  fields: FrontmatterFields,
+): Pick<TaskBoardTask, "parent" | "request" | "domain" | "checkFailed"> {
+  const parent = field(fields, "parent");
+  const request = field(fields, "request").toLowerCase();
+  const domain = field(fields, "domain");
+  const checkFailed = field(fields, "check_failed");
+  return {
+    ...(ID_PATTERN.test(parent) ? { parent } : {}),
+    ...((REQUEST_KINDS as ReadonlyArray<string>).includes(request)
+      ? { request: request as (typeof REQUEST_KINDS)[number] }
+      : {}),
+    ...(domain ? { domain } : {}),
+    ...(checkFailed ? { checkFailed } : {}),
+  };
 }
 
 /** Marker the chat auto-log writes when it files a request; older agent-run cards carry only this. */
@@ -1179,6 +1204,13 @@ export function createCardFile(
     projectId?: string | null | undefined;
     assignee?: string | null | undefined;
     kind?: "task" | "agent_run" | undefined;
+    /** The slug of the parent card. It makes the new card a child task. */
+    parent?: string | undefined;
+    /** What the card waits for from a human. It makes the new card a Request. */
+    request?: (typeof REQUEST_KINDS)[number] | undefined;
+    domain?: string | undefined;
+    /** The create-check errors. Set when an agent card is saved after its third failed try. */
+    checkFailed?: string | undefined;
     actor: string;
   },
   now: number,
@@ -1211,6 +1243,12 @@ export function createCardFile(
         ...(input.milestone ? [`milestone: ${quote(input.milestone)}`] : []),
         ...(input.assignee?.trim() ? [`assignee: ${quote(oneLine(input.assignee))}`] : []),
         ...(input.kind === "agent_run" ? ["kind: agent_run"] : []),
+        ...(input.parent && ID_PATTERN.test(input.parent) ? [`parent: ${input.parent}`] : []),
+        ...(input.request ? [`request: ${input.request}`] : []),
+        ...(input.domain?.trim() ? [`domain: ${quote(oneLine(input.domain))}`] : []),
+        ...(input.checkFailed?.trim()
+          ? [`check_failed: ${quote(oneLine(input.checkFailed))}`]
+          : []),
         "---",
         `# ${title}`,
         "",
