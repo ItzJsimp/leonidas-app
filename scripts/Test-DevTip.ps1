@@ -38,7 +38,7 @@ $vp = Join-Path $Worktree 'node_modules/.bin/vp.cmd'
 
 # A test file that hangs (a browser launch from a shell) must not freeze the whole queue: stop the run's own
 # process tree by the PID we started, then report no result. 2026-12-01: one hung run blocked every entry.
-$TestRunMinutes = 15
+$TestRunMinutes = 40
 function Invoke-VitestLimited([string]$report, [string[]]$files) {
     $log = [System.IO.Path]::GetTempFileName()
     try {
