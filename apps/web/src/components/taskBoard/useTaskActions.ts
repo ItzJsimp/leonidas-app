@@ -9,6 +9,7 @@ import {
   type ProjectId,
   type ThreadId,
   type TaskBoardCardUpdateInput,
+  type TaskBoardRequestAnswer,
   type TaskBoardWorkspaceProject,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -18,7 +19,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { readProjects, readThreadShell, useProjects } from "~/state/entities";
-import { taskBoardCardUpdate, taskBoardShare } from "~/state/taskBoard";
+import { taskBoardCardUpdate, taskBoardRequestAnswer, taskBoardShare } from "~/state/taskBoard";
 import { workspaceScopeInput } from "~/components/workspace/aiosWorkspace.logic";
 import { activeWorkspaceId } from "~/components/workspace/aiosWorkspaceStore";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -66,6 +67,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
   const environmentProjects = useProjects();
   const runCardUpdate = useAtomCommand(taskBoardCardUpdate, { reportFailure: false });
   const canEdit = useAtomValue(taskBoardCardUpdate.permissionAtom(environmentId));
+  const runRequestAnswer = useAtomCommand(taskBoardRequestAnswer, { reportFailure: false });
   const runShare = useAtomCommand(taskBoardShare, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
@@ -77,8 +79,22 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
   );
 
   // Handlers read the latest props through this ref so their identity never changes.
-  const latest = useRef({ input, runCardUpdate, runShare, handleNewThread, navigate });
-  latest.current = { input, runCardUpdate, runShare, handleNewThread, navigate };
+  const latest = useRef({
+    input,
+    runCardUpdate,
+    runRequestAnswer,
+    runShare,
+    handleNewThread,
+    navigate,
+  });
+  latest.current = {
+    input,
+    runCardUpdate,
+    runRequestAnswer,
+    runShare,
+    handleNewThread,
+    navigate,
+  };
 
   const report = useCallback((title: string, description: string) => {
     toastManager.add({ type: "error", title, description });
@@ -297,9 +313,34 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     [reportResult],
   );
 
+  // Sends one answer to a Request card. Resolves true when the card changed. The server refuses
+  // an answer that does not fit the request, and a card changed since the person saw it.
+  const answerRequest = useCallback(
+    (task: TaskView, answer: TaskBoardRequestAnswer) =>
+      new Promise<boolean>((resolve) => {
+        void track(task.id, async () => {
+          const { input: current, runRequestAnswer: run } = latest.current;
+          if (!current.environmentId) return resolve(false);
+          const result = await run({
+            environmentId: current.environmentId,
+            input: {
+              ...workspaceScopeInput(activeWorkspaceId(current.environmentId)),
+              taskId: task.id,
+              actor: current.member,
+              expectedUpdatedAt: task.updatedAt,
+              answer,
+            },
+          });
+          resolve(reportResult(result, "Could not send the answer"));
+        });
+      }),
+    [reportResult, track],
+  );
+
   const actions = useMemo<TaskActions>(
     () => ({
       canEdit,
+      answerRequest,
       setStatus: (task, status, note) =>
         void patchAction(
           task,
@@ -342,6 +383,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       canSendToAgent: () => hasLaunchProject,
     }),
     [
+      answerRequest,
       busy,
       canEdit,
       hasLaunchProject,

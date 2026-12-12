@@ -25,6 +25,12 @@ export const taskBoardCardUpdate = createEnvironmentRpcCommand(connectionAtomRun
   tag: WS_METHODS.taskBoardCardUpdate,
 });
 
+/** Answers a Request card: approve, deny, answer, mark done, accept or send back. */
+export const taskBoardRequestAnswer = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:task-board:request-answer",
+  tag: WS_METHODS.taskBoardRequestAnswer,
+});
+
 export const taskBoardApplyChangeSet = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:task-board:apply-change-set",
   tag: WS_METHODS.taskBoardApplyChangeSet,

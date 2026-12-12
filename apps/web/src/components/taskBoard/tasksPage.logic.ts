@@ -19,7 +19,7 @@ import {
   type TaskView,
 } from "./taskBoard.logic";
 
-export type TasksView = "dashboard" | "board" | "list" | "roadmap";
+export type TasksView = "needs-you" | "dashboard" | "board" | "list" | "roadmap";
 export type TaskFocus = "all" | "inbox" | "today" | "upcoming";
 export type TaskListGroupBy = "state" | "owner" | "project" | "status" | "none";
 
@@ -71,7 +71,7 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   flag: null,
 };
 
-const VIEWS: ReadonlyArray<TasksView> = ["dashboard", "board", "list", "roadmap"];
+const VIEWS: ReadonlyArray<TasksView> = ["needs-you", "dashboard", "board", "list", "roadmap"];
 const GROUP_BYS: ReadonlyArray<TaskListGroupBy> = ["state", "owner", "project", "status", "none"];
 const SORTS: ReadonlyArray<TaskSort> = ["priority", "updated", "due", "title"];
 const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [

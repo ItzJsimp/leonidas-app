@@ -3,6 +3,7 @@ import {
   CircleCheckIcon,
   CloudUploadIcon,
   ColumnsIcon,
+  InboxIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
   ListIcon,
@@ -39,6 +40,9 @@ import { TaskPresenceProvider } from "./TaskPresence";
 import { RoadmapEmpty } from "./TaskEmptyStates";
 import { TaskBulkBar } from "./TaskBulkBar";
 import { TaskListView } from "./TaskList";
+import { NeedsYouView } from "./NeedsYouView";
+import { RequestPanel } from "./RequestPanel";
+import { requestsOf } from "./needsYou.logic";
 import { toggleChecked } from "./bulkSelect.logic";
 import { TaskProjectRail, TaskProjectSelect } from "./TaskProjectRail";
 import { useRailWidth } from "./TaskRailResizer";
@@ -78,6 +82,7 @@ const VIEW_OPTIONS: ReadonlyArray<{
   readonly label: string;
   readonly icon: typeof ListIcon;
 }> = [
+  { view: "needs-you", label: "Needs you", icon: InboxIcon },
   { view: "list", label: "Table", icon: ListIcon },
   { view: "board", label: "Board", icon: ColumnsIcon },
   { view: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
@@ -306,19 +311,22 @@ export function TasksPage() {
     }),
     [board.backlogTasks, board.now],
   );
+  const requests = requestsOf(board.scopedTasks);
   const searching = query.trim().length > 0 && (prefs.view === "list" || prefs.view === "board");
   const heading =
     prefs.view === "roadmap"
       ? `${roadmap?.name ?? railEntry?.name ?? "Project"} roadmap`
-      : searching
-        ? "Search"
-        : prefs.focus === "inbox"
-          ? "Inbox"
-          : prefs.focus === "today"
-            ? "Today"
-            : prefs.focus === "upcoming"
-              ? "Upcoming"
-              : (railEntry?.name ?? "All tasks");
+      : prefs.view === "needs-you"
+        ? "Needs you"
+        : searching
+          ? "Search"
+          : prefs.focus === "inbox"
+            ? "Inbox"
+            : prefs.focus === "today"
+              ? "Today"
+              : prefs.focus === "upcoming"
+                ? "Upcoming"
+                : (railEntry?.name ?? "All tasks");
   const openInLens = board.scopedTasks.filter(isOpen).length;
   const changeView = (view: TasksView) => {
     patchPrefs(
@@ -374,6 +382,18 @@ export function TasksPage() {
           Try again
         </Button>
       </Empty>
+    );
+  } else if (prefs.view === "needs-you") {
+    body = (
+      <NeedsYouView
+        requests={requests}
+        now={board.now}
+        actions={actions}
+        selectedId={selectedId}
+        onSelect={selectTask}
+        onCreate={() => setCreateOpen(true)}
+        canCreate={Boolean(board.environmentId) && canCreate && !inPractice}
+      />
     );
   } else if (prefs.view === "roadmap") {
     body = roadmap ? (
@@ -514,7 +534,11 @@ export function TasksPage() {
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-2">
               <div className="flex min-w-0 items-baseline gap-2">
                 <h2 className="truncate text-lg font-semibold">{heading}</h2>
-                {prefs.view !== "roadmap" ? (
+                {prefs.view === "needs-you" ? (
+                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                    {requests.length} waiting
+                  </span>
+                ) : prefs.view !== "roadmap" ? (
                   <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
                     {searching ? `${board.visibleTasks.length} found` : `${openInLens} open`}
                   </span>
@@ -544,6 +568,14 @@ export function TasksPage() {
                   >
                     <Icon aria-hidden className="size-4" />
                     <span className="hidden sm:inline">{label}</span>
+                    {view === "needs-you" && requests.length > 0 ? (
+                      <span
+                        aria-label={`${requests.length} waiting`}
+                        className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground tabular-nums"
+                      >
+                        {requests.length}
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -639,12 +671,22 @@ export function TasksPage() {
               aria-label="Task details"
               className="flex min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-border @4xl/tasks:w-[26rem]"
             >
-              <TaskDetailPanel
-                task={selectedTask}
-                context={context}
-                actions={actions}
-                onClose={closeDetail}
-              />
+              {prefs.view === "needs-you" && selectedTask.request ? (
+                <RequestPanel
+                  key={selectedTask.id}
+                  task={selectedTask}
+                  now={board.now}
+                  actions={actions}
+                  onClose={closeDetail}
+                />
+              ) : (
+                <TaskDetailPanel
+                  task={selectedTask}
+                  context={context}
+                  actions={actions}
+                  onClose={closeDetail}
+                />
+              )}
             </aside>
           ) : null}
         </div>

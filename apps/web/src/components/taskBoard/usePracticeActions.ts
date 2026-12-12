@@ -77,6 +77,8 @@ export function usePracticeActions(): PracticeState {
   const actions = useMemo<TaskActions>(
     () => ({
       canEdit: true,
+      // The practice project has no requests to answer.
+      answerRequest: () => Promise.resolve(false),
       setStatus: (task, status) => patch([task.id], { status }),
       setPriority: (task, priority) => patch([task.id], { priority }),
       setDue: (task, due) =>
