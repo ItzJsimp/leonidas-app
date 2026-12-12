@@ -169,7 +169,7 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import { readEnvironmentScope, useEnvironmentScope, useGrantedScopes } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import {
   desktopNetworkAccessStateAtom,
@@ -2072,9 +2072,8 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
   });
   const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
   const primarySessionState = usePrimarySessionState();
-  const currentSessionScopes = primarySessionState.data?.authenticated
-    ? (primarySessionState.data.permissions ?? primarySessionState.data.scopes ?? null)
-    : null;
+  // Same source as canWriteAccess: the HTTP session read above can lag or fail and left this list empty.
+  const currentSessionScopes = useGrantedScopes(primaryEnvironmentId, AuthStandardClientScopes);
   const currentAuthPolicy = desktopBridge ? null : (primarySessionState.data?.auth.policy ?? null);
   // Catalog order is the order the machines were added; rows never jump when
   // one is switched off.
@@ -3828,7 +3827,7 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
                   control={
                     canWriteAccess ? (
                       <AuthorizedClientsHeaderAction
-                        delegatableScopes={currentSessionScopes ?? []}
+                        delegatableScopes={currentSessionScopes}
                         onPairingLinkCreated={handlePairingLinkCreated}
                         clientSessions={
                           canReadAccess &&
