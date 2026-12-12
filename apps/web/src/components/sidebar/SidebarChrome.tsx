@@ -102,8 +102,7 @@ export function SidebarBrandWidthProbe({
 }
 
 function resolveCurrentAppName(pathname: string): string {
-  if (pathname === "/command-center" || pathname.startsWith("/command-center/"))
-    return "Command Center";
+  if (pathname === "/command-center" || pathname.startsWith("/command-center/")) return "Home";
   if (pathname === "/scribe" || pathname.startsWith("/scribe/")) return "Scribe";
   if (pathname === "/images" || pathname.startsWith("/images/")) return "Images";
   if (pathname === "/brain" || pathname.startsWith("/brain/")) return "Brain";

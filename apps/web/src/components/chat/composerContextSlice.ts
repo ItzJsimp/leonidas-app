@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
+import { useStableCallback } from "../../hooks/useStableCallback";
+
 import type { ContextWindowSnapshot } from "../../lib/contextWindow";
 import type { VelocitySummary } from "./AgentVelocityMeter.logic";
 
@@ -11,6 +13,9 @@ export interface ComposerContextSlice {
   readonly compactUnavailable: boolean;
   readonly compactDisabledReason: string | null;
   readonly onCompact: () => void;
+  /** Fork the chat into a light copy. Unavailable until a reply has finished. */
+  readonly lightCopyUnavailable: boolean;
+  readonly onLightCopy: () => void;
 }
 
 export interface ComposerContextSliceInput {
@@ -19,6 +24,8 @@ export interface ComposerContextSliceInput {
   readonly compactUnavailable: boolean;
   readonly compactDisabledReason: string | null;
   readonly onCompact: () => void;
+  readonly lightCopyUnavailable: boolean;
+  readonly onLightCopy: () => void;
 }
 
 /**
@@ -31,9 +38,32 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
     onCompactRef.current = input.onCompact;
   });
   const onCompact = useCallback(() => onCompactRef.current(), []);
-  const { contextWindow, velocity, compactUnavailable, compactDisabledReason } = input;
+  const onLightCopy = useStableCallback(input.onLightCopy);
+  const {
+    contextWindow,
+    velocity,
+    compactUnavailable,
+    compactDisabledReason,
+    lightCopyUnavailable,
+  } = input;
   return useMemo(
-    () => ({ contextWindow, velocity, compactUnavailable, compactDisabledReason, onCompact }),
-    [contextWindow, velocity, compactUnavailable, compactDisabledReason, onCompact],
+    () => ({
+      contextWindow,
+      velocity,
+      compactUnavailable,
+      compactDisabledReason,
+      onCompact,
+      lightCopyUnavailable,
+      onLightCopy,
+    }),
+    [
+      contextWindow,
+      velocity,
+      compactUnavailable,
+      compactDisabledReason,
+      onCompact,
+      lightCopyUnavailable,
+      onLightCopy,
+    ],
   );
 }

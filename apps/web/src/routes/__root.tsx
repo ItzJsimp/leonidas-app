@@ -56,6 +56,7 @@ import {
   ToastProvider,
   toastManager,
 } from "../components/ui/toast";
+import { ScribeOverlayThemeSync } from "../components/scribe/ScribeOverlayThemeSync";
 import { isElectron } from "../env";
 import { cn } from "../lib/utils";
 import { applyAppearanceFontVariables } from "~/appearanceFonts";
@@ -272,6 +273,7 @@ function RootRouteView() {
           {primaryEnvironmentAuthenticated && window.desktopBridge ? <RendererReloadGuard /> : null}
           {isElectron ? <RunningThreadKeepAlive /> : null}
           {isElectron ? <DesktopUpdateCoordinator /> : null}
+          {isElectron && primaryEnvironmentAuthenticated ? <ScribeOverlayThemeSync /> : null}
           <ReopenClosedViewShortcut />
           <ConfirmDialogHost />
           {primaryEnvironmentAuthenticated ? <LeonidasThemeAdoptionNotice /> : null}

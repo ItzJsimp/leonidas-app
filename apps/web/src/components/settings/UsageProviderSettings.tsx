@@ -67,7 +67,7 @@ export function UsageProviderSettings({
           !readOnly ? (
             <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
               <PlusIcon className="size-3" aria-hidden />
-              Add hub
+              Add usage source
             </Button>
           ) : null
         }
@@ -89,8 +89,8 @@ export function UsageProviderSettings({
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
-            title="No hubs yet."
-            description="Click Add hub to show the usage of more AI accounts."
+            title="No usage sources yet."
+            description="Click Add usage source to show the usage of more AI accounts."
           />
         ) : (
           entries.map(([id, source]) => {
@@ -148,9 +148,9 @@ function RemoveUsageProviderButton({
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Leonidas deletes the management key of the hub from this computer. Its accounts leave
-              the Limits view. The hub itself stays as it is. To bring them back, add the hub again
-              with its URL and key.
+              Leonidas deletes the management key of this usage source from this computer. Its
+              accounts leave the Limits view. The source itself stays as it is. To bring them back,
+              add it again with its URL and key.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -162,7 +162,7 @@ function RemoveUsageProviderButton({
                 onConfirm();
               }}
             >
-              Remove hub
+              Remove usage source
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

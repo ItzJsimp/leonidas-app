@@ -60,7 +60,7 @@ function pointsLeft(item: SetupItem, questionsAnswered: number): number {
 
 /**
  * The Finish-setup checklist and brain-strength meter on the Command tab. Every skipped setup step
- * shows here until it is done. It also runs the guided tour once, right after setup.
+ * shows here until it is done. The guided tour runs only when the person asks for it.
  */
 export function FinishSetupCard() {
   const [state, setState] = useLocalStorage(
@@ -71,7 +71,7 @@ export function FinishSetupCard() {
   const environmentId = usePrimaryEnvironment()?.environmentId;
   const [openItem, setOpenItem] = useState<SetupItemId | null>(null);
   const [touring, setTouring] = useState(false);
-  // Only users who ran the new setup see this card. Old-wizard users get no surprise tour.
+  // Only users who ran the new setup see this card.
   if (state.startedAt === null) return null;
 
   const voice = voiceFor(state.coder);
@@ -86,7 +86,7 @@ export function FinishSetupCard() {
 
   return (
     <section aria-labelledby="finish-setup-title" className="space-y-4 rounded-xl border p-4">
-      {touring || !state.tourSeen ? (
+      {touring ? (
         <SetupTour
           stops={tourStops(voice)}
           intro={copy.tourIntro}
@@ -106,7 +106,7 @@ export function FinishSetupCard() {
           <p className="mt-1 text-sm text-muted-foreground">{copy.checklistLead}</p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setTouring(true)}>
-          Take the tour again
+          {state.tourSeen ? "Take the tour again" : "Take the tour"}
         </Button>
       </div>
       <div className="space-y-1.5">

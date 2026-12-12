@@ -33,4 +33,4 @@ tasks:
 
 Why it exists and how it fits the one Leonidas app: [`origin-story.md`](../leonidas-product/origin-story.md).
 
-Plan, findings and open decisions: [`project/plan.md`](./project/plan.md); agent playbook: [`agent-playbook.md`](./agent-playbook.md); shared brief: [`LEONIDAS.md`](./LEONIDAS.md).
+Plan, findings and open decisions: [`project/plan.md`](./project/plan.md); agent rules: [`AGENTS.md`](./AGENTS.md).

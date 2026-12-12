@@ -5,11 +5,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { LEONIDAS_OUTPUT_STANDARD } from "../packages/provider-core/src/server/outputStandard.ts";
 
 const start = "<!-- leonidas-output-standard:start -->";
 const end = "<!-- leonidas-output-standard:end -->";
-const block = `${start}\n${LEONIDAS_OUTPUT_STANDARD}\n${end}`;
 // AIOS overlays get a pointer, not the full text: the harness already injects the standard.
 const pointer = `${start}\nReply shape: Leonidas injects its render contract and the selected reply style into every session. The default style is Leonidas. Presets live in \`.agents/reply-styles/<slug>.md\`. Source: \`packages/provider-core/src/server/outputStandard.ts\`. Do not restate them here.\n${end}`;
 const normalize = (value: string) => value.replaceAll("\r\n", "\n");
@@ -31,10 +29,6 @@ export async function syncOutputStandard(input: {
           () => Effect.succeed(""),
         );
       const files = new Map<string, string>();
-      files.set(
-        path.join(input.projectRoot, ".agents/rules/output-standard.md"),
-        `# Output standard (generated from the harness)\n\n${block}\n`,
-      );
       const skillRoot = path.join(input.projectRoot, ".agents/skills/leonidas-canvas");
       // The harness injects the standard, so canvas files carry only its pointer.
       const skillFiles = (yield* fs.readDirectory(skillRoot, { recursive: true })).filter((file) =>

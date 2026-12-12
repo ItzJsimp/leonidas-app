@@ -20,18 +20,18 @@ Ranker output (first rows):
 11 4.8  leonidas-release   mandated-by AGENTS.md:22
 ```
 
-The list is noisy: "composer" and "chat" match unrelated skills. The writer scans `--list` and reads `mandated-by`. `design` and `test-t3-app` were not in the top rows.
+The list is noisy: "composer" and "chat" match unrelated skills. The writer scans `--list` and reads `mandated-by`. `design` and `test-leonidas-app` were not in the top rows.
 
 | skill            | path verified              | Fit        | reason                                       | placement        |
 | ---------------- | -------------------------- | ---------- | -------------------------------------------- | ---------------- |
 | implement        | yes (manual, read by path) | 3          | test-first build with evidence               | Required Skill   |
 | design           | yes                        | 3          | the UI must look right                       | Required Skill   |
-| test-t3-app      | yes                        | 2 + Gate 3 | AGENTS.md:45 names it for UI checks          | Required Skill   |
+| test-leonidas-app      | yes                        | 2 + Gate 3 | AGENTS.md:45 names it for UI checks          | Required Skill   |
 | leonidas-release | yes                        | Gate 3     | AGENTS.md:22 covers user-visible changes     | Required Skill   |
 | code-skimmer     | yes                        | 2          | ChatComposer.tsx has 7,106 lines             | named in context |
 | performance-gate | dropped                    | none       | loaded by AGENTS.md:18 for every code change | none             |
 | idea-to-ship     | rejected                   | 0 (Run)    | two approval stops need a user               | none             |
-| design-audit     | rejected                   | 1          | test-t3-app already checks the UI            | none             |
+| design-audit     | rejected                   | 1          | test-leonidas-app already checks the UI            | none             |
 
 ## Example 2: the same prompt, scored to 100
 
@@ -48,11 +48,11 @@ Join the composer notices and the activity row into one always-visible card abov
 - Why: the composer stacks separate bars for notices and activity, and one card keeps them in one place.
 - Claim your work area first: `pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task join-composer-card -Card join-composer-notices-and-activity-rows-into-one-always-visible-card`. Edit only in the worktree it creates. Run `vp install --frozen-lockfile` there before any check.
 - Start with `apps/web/src/components/chat/ComposerActivityStatus.tsx` (the activity row, 23 lines) and `apps/web/src/components/chat/ComposerBannerStack.tsx` (the notices). `ChatComposer.tsx` has 7,106 lines: outline it with `code-skimmer` before you read a range.
-- The dev copy at http://localhost:15733 is always on. Check the UI there with `test-t3-app`.
+- The dev copy at http://localhost:15733 is always on. Check the UI there with `test-leonidas-app`.
 - Skills: the project root file loads `performance-gate` for every code change, so this prompt does not repeat it.
 - **Required Skill:** Load and follow .agents/skills/implement/SKILL.md before executing.
 - **Required Skill:** Load and follow .agents/skills/design/SKILL.md before executing.
-- **Required Skill:** Load and follow .agents/skills/test-t3-app/SKILL.md before executing.
+- **Required Skill:** Load and follow .agents/skills/test-leonidas-app/SKILL.md before executing.
 - **Required Skill:** Load and follow .agents/skills/leonidas-release/SKILL.md before executing.
 </context>
 
@@ -87,7 +87,7 @@ Score table (`lint-prompt.py --score --root ... --mode autonomous` decided the r
 | S1  | 4   | PASS     | diagnosis: "build (UI), app root, autonomous"                                 |
 | S2  | 5   | PASS (L) | 4 paths resolve under the root                                                |
 | S3  | 3   | PASS     | 5 skills, reasons in the table, `performance-gate` dropped                    |
-| S4  | 3   | PASS     | `leonidas-release` AGENTS.md:22 and `test-t3-app` AGENTS.md:45 named          |
+| S4  | 3   | PASS     | `leonidas-release` AGENTS.md:22 and `test-leonidas-app` AGENTS.md:45 named          |
 | X1  | 5   | PASS (L) | "Start with `ComposerActivityStatus.tsx` (the activity row, 23 lines)"        |
 | X2  | 4   | PASS (L) | "outline it with `code-skimmer` before you read a range"                      |
 | X3  | 3   | PASS     | "ComposerActivityStatus.tsx (the activity row, 23 lines)"                     |

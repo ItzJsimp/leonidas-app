@@ -86,9 +86,9 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/general": "General",
   "/settings/appearance": "Appearance",
   "/settings/chat": "Message box",
-  "/settings/diffs": "Changes and pull requests",
+  "/settings/diffs": "Changes",
   "/settings/keybindings": "Keyboard shortcuts",
-  "/settings/snap-shot": "SnapShots",
+  "/settings/snap-shot": "Screenshots",
   "/settings/providers": "AI services",
   "/settings/models": "Models",
   "/settings/threads": "Chats",
@@ -96,11 +96,11 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/devices": "Devices",
   "/settings/tools": "Tools",
   "/settings/scheduled-tasks": "Scheduled tasks",
-  "/settings/source-control": "Source control",
+  "/settings/source-control": "Git",
   "/settings/worktrees": "Separate copies",
   "/settings/environments": "Computers",
   "/settings/access": "Sharing and access",
-  "/settings/limits": "Limits",
+  "/settings/limits": "Task limits",
   "/settings/maintenance": "Maintenance",
   "/settings/labs": "Labs",
   "/settings/about": "About",
@@ -128,7 +128,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     ],
   },
   {
-    heading: "Agents",
+    heading: "AI",
     paths: [
       "/settings/providers",
       "/settings/models",
@@ -791,7 +791,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "thread-title-instructions",
-    title: "Thread title instructions",
+    title: "Chat title instructions",
     to: "/settings/general",
     scope: "project-defaults",
     searchTerms: ["generated thread titles prompt custom style naming rename regenerate"],
@@ -848,8 +848,8 @@ export const SETTINGS_SEARCH_ITEMS = [
   ...KEYBINDING_SEARCH_ITEMS,
   {
     id: "snap-shot-enabled",
-    title: "SnapShots",
-    searchTerms: ["window capture screenshot"],
+    title: "Screenshots",
+    searchTerms: ["window capture screenshot snapshots"],
     to: "/settings/snap-shot",
   },
   {
@@ -1054,11 +1054,11 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "source-control",
-    title: "Source control",
+    title: "Git",
     to: "/settings/source-control",
     scope: "environment-defaults",
     searchTerms: [
-      "version control git github gitlab forgejo gitea tea codeberg bitbucket azure devops hosting integrations credentials scan server environment",
+      "source control version control code hosts git github gitlab forgejo gitea tea codeberg bitbucket azure devops hosting integrations credentials scan server environment",
     ],
   },
   {

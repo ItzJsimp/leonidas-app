@@ -1,8 +1,7 @@
 <#
 .SYNOPSIS
   PostToolUse hook (Claude and Codex): when a Bash call successfully pushes to main,
-  tell the agent to end the reply with the Pushed-to-main banner from
-  .agents/rules/output-standard.md. Silent for every other command.
+  tell the agent how to end the reply. The banner rule is the text below. Silent for every other command.
 #>
 $ErrorActionPreference = 'Stop'
 try {
@@ -37,7 +36,7 @@ try {
   if ($output -match 'Everything up-to-date|\[rejected\]|remote rejected|failed to push|fatal:') { exit 0 }
 
   $context = @'
-PUSH TO MAIN SUCCEEDED. Apply the "Pushed-to-main banner" in .agents/rules/output-standard.md to your final reply:
+PUSH TO MAIN SUCCEEDED. End your final reply with this banner rule:
 - First decide honestly: are ALL tasks the user asked for in this chat done and verified? If yes, end the reply with the SESSION COMPLETE banner (the heavy-rule block that says the chat is finished and can be closed), with the pushed commit hash and the release run state.
 - If any ask is still open or unverified, do NOT show the complete banner. End with "PUSHED, SESSION CONTINUES" and list what is left.
 - The banner replaces "Immediate Next Actions" and is the last thing in the reply. Never claim a check or release you did not observe.

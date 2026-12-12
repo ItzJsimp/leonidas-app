@@ -139,6 +139,8 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly role?: "home" | null;
   /** Choose (slug) or clear (null) this chat's reply style. */
   readonly replyStyle?: string | null;
+  /** Star (true) or unstar (false) this chat. */
+  readonly starred?: boolean;
   /** Apply only while no message or run has landed on the thread. */
   readonly expectedEmpty?: boolean;
 }
@@ -227,6 +229,8 @@ export interface ForkThreadFromRunInput extends CommandMetadata {
   readonly targetThreadId: ThreadId;
   readonly runId: RunId;
   readonly title?: string;
+  /** Restart from a digest and recent messages instead of the whole old context. */
+  readonly light?: boolean;
 }
 
 export interface MergeThreadBackInput extends CommandMetadata {
@@ -595,6 +599,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.attachedSubagent !== undefined ||
       input.role !== undefined ||
       input.replyStyle !== undefined ||
+      input.starred !== undefined ||
       input.limitRecovery !== undefined
     ) {
       result = yield* dispatch({
@@ -617,6 +622,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
           : { attachedSubagent: input.attachedSubagent }),
         ...(input.role === undefined ? {} : { role: input.role }),
         ...(input.replyStyle === undefined ? {} : { replyStyle: input.replyStyle }),
+        ...(input.starred === undefined ? {} : { starred: input.starred }),
       });
     }
     if (input.modelSelection !== undefined) {
@@ -1001,6 +1007,7 @@ export const forkThreadFromRun = Effect.fn("EnvironmentCommands.forkThreadFromRu
     targetThreadId: input.targetThreadId,
     sourcePoint: { type: "run", runId: input.runId },
     ...(input.title === undefined ? {} : { title: input.title }),
+    ...(input.light === true ? { light: true } : {}),
   });
 });
 

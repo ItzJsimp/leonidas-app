@@ -187,6 +187,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   onInterrupt: () => void;
   onImplementPlanInNewThread: () => void;
   onCompactContext?: (() => void) | undefined;
+  onLightCopy?: (() => void) | undefined;
+  lightCopyDisabled?: boolean | undefined;
   compactDisabled: boolean;
   compactDisabledReason: string | null;
   compactBeforeSendTokens: number | null;
@@ -201,6 +203,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         threadTarget={props.activeThreadTarget}
         modelDisplayName={props.activeThreadModelDisplayName}
         onCompact={props.onCompactContext}
+        onLightCopy={props.onLightCopy}
+        lightCopyDisabled={props.lightCopyDisabled}
         compactDisabled={props.compactDisabled}
         compactDisabledReason={props.compactDisabledReason}
       />

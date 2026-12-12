@@ -40,6 +40,13 @@ export type TaskBoardTaskPriority = typeof TaskBoardTaskPriority.Type;
 export const TaskBoardTaskKind = Schema.Literals(["task", "agent_run"]);
 export type TaskBoardTaskKind = typeof TaskBoardTaskKind.Type;
 
+/** What a card waits for from a human. A card with a request kind is a Request. */
+export const TaskBoardRequestKind = Schema.Literals(["approval", "question", "review", "manual"]);
+export type TaskBoardRequestKind = typeof TaskBoardRequestKind.Type;
+
+/** The card slug of a parent task. It makes the card a child task. */
+export const TaskBoardParentSlug = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._-]{1,120}$/));
+
 export const TaskBoardAgent = Schema.Struct({
   providerInstanceId: Schema.optional(TrimmedNonEmptyString),
   model: Schema.optional(TrimmedNonEmptyString),
@@ -112,6 +119,14 @@ export const TaskBoardTask = Schema.Struct({
   // "agent_run" marks a card the app filed from a chat request. It records agent work and stays
   // out of backlog counts and the shared board.
   kind: Schema.optional(TaskBoardTaskKind),
+  // The card slug of the parent task. Present only on a child task.
+  parent: Schema.optional(TaskBoardParentSlug),
+  // Present only on a Request: what the card waits for from a human.
+  request: Schema.optional(TaskBoardRequestKind),
+  // The action domain (an INTENT.md row name) that trust is earned for.
+  domain: Schema.optional(TrimmedNonEmptyString),
+  // The create-check errors, when an agent card was saved after its third failed try.
+  checkFailed: Schema.optional(TrimmedNonEmptyString),
   sourceId: Schema.NullOr(TrimmedNonEmptyString),
   sourceFile: Schema.NullOr(TrimmedNonEmptyString),
   sourceRoot: Schema.optional(TrimmedNonEmptyString),
@@ -335,6 +350,30 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
 });
 export type TaskBoardCardUpdateInput = typeof TaskBoardCardUpdateInput.Type;
 
+// What a human answers to a Request card. The action must fit the card's `request` kind.
+const requestNote = Schema.String.check(Schema.isMaxLength(4_000));
+const requiredRequestNote = TrimmedNonEmptyString.check(Schema.isMaxLength(4_000));
+export const TaskBoardRequestAnswer = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("approve"), note: Schema.optional(requestNote) }),
+  Schema.Struct({ action: Schema.Literal("deny"), note: requiredRequestNote }),
+  Schema.Struct({ action: Schema.Literal("answer"), text: requiredRequestNote }),
+  Schema.Struct({ action: Schema.Literal("markDone"), note: Schema.optional(requestNote) }),
+  // The reason is needed only when the card has an unchecked `## Done when` claim.
+  Schema.Struct({ action: Schema.Literal("accept"), reason: Schema.optional(requestNote) }),
+  Schema.Struct({ action: Schema.Literal("sendBack"), note: requiredRequestNote }),
+]);
+export type TaskBoardRequestAnswer = typeof TaskBoardRequestAnswer.Type;
+
+export const TaskBoardRequestAnswerInput = Schema.Struct({
+  ...workspaceScope,
+  taskId: TrimmedNonEmptyString,
+  actor: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+  // The `updatedAt` the caller last saw; a newer card fails with `stale_revision`.
+  expectedUpdatedAt: Schema.optional(Schema.Number),
+  answer: TaskBoardRequestAnswer,
+});
+export type TaskBoardRequestAnswerInput = typeof TaskBoardRequestAnswerInput.Type;
+
 // A bulk change: set status, priority or project on many cards at once. `dryRun` previews the
 // per-card diff, `apply` writes it and a ledger, `undo` restores the cards of one ledger.
 export const TaskBoardChange = Schema.Struct({
@@ -391,6 +430,10 @@ export const TaskBoardCardCreateInput = Schema.Struct({
   projectSlug: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   assignee: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(100)))),
   kind: Schema.optional(TaskBoardTaskKind),
+  parent: Schema.optional(TaskBoardParentSlug),
+  request: Schema.optional(TaskBoardRequestKind),
+  domain: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(100))),
+  checkFailed: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(1_000))),
   actor: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
 });
 export type TaskBoardCardCreateInput = typeof TaskBoardCardCreateInput.Type;
@@ -1048,6 +1091,7 @@ export class TaskBoardOperationError extends Schema.TaggedError<TaskBoardOperati
       "invalid_card",
       "stale_revision",
       "project_full",
+      "invalid_request",
     ]),
     message: Schema.String,
     // Set with `project_full`: up to 3 open cards to park or retire to make room.

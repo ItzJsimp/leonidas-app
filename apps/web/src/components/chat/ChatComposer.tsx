@@ -729,6 +729,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     compactUnavailable: compactDisabled,
     compactDisabledReason,
     onCompact: onCompactContext,
+    lightCopyUnavailable,
+    onLightCopy,
   } = context;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
@@ -6659,11 +6661,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? "Type changes to the plan, or leave this empty to build it"
                             : projectSelectionRequired
                               ? "Choose a project above to start a chat"
-                              : showProviderUnavailable
-                                ? "Add an AI account in Settings to send a message"
-                                : phase === "disconnected"
-                                  ? DISCONNECTED_COMPOSER_PLACEHOLDER
-                                  : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
+                              : phase === "disconnected"
+                                ? DISCONNECTED_COMPOSER_PLACEHOLDER
+                                : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
                     }
                     disabled={
                       isConnecting ||
@@ -6899,6 +6899,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     }
                     compactDisabledReason={resolvedCompactDisabledReason}
                     {...(compactCommandAvailable ? { onCompactContext: compactThreadContext } : {})}
+                    onLightCopy={onLightCopy}
+                    lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
                   />
                 </div>
               </div>

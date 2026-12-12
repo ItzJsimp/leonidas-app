@@ -186,6 +186,8 @@ fn run() -> Result<(), String> {
         None
     };
 
+    scribe_engine::hud::theme::set(settings.current().hud.theme.as_ref());
+
     // v1.2: apply each saved settings section that can change without a restart.
     {
         let changes = settings.subscribe();
@@ -200,6 +202,7 @@ fn run() -> Result<(), String> {
                     let cfg = settings.current();
                     match section {
                         "audio" => engine.set_audio(&cfg.audio),
+                        "hud" => scribe_engine::hud::theme::set(cfg.hud.theme.as_ref()),
                         "transcription" => {
                             router.set_private_mode(cfg.private_mode);
                             polisher.update(&cfg.effective_polish());

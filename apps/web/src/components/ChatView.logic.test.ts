@@ -37,6 +37,7 @@ import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures
 import {
   agentControlledBrowserCloseConfirmation,
   ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS,
+  ENVIRONMENT_STARTUP_WARNING_GRACE_MS,
   ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   getAntigravitySendBlockReason,
   resolveBackgroundDraftWorkspaceOptions,
@@ -1328,6 +1329,18 @@ describe("computer reconnect warning grace", () => {
 
     scheduleEnvironmentReconnectWarning(showWarning, "connecting");
     vi.advanceTimersByTime(ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS - 1);
+    expect(showWarning).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(showWarning).toHaveBeenCalledOnce();
+  });
+
+  it("stays quiet while the server on this computer starts", () => {
+    vi.useFakeTimers();
+    const showWarning = vi.fn();
+
+    scheduleEnvironmentReconnectWarning(showWarning, "starting");
+    vi.advanceTimersByTime(ENVIRONMENT_STARTUP_WARNING_GRACE_MS - 1);
     expect(showWarning).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);

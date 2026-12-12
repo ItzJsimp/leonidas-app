@@ -282,13 +282,13 @@ export function deriveAgentsRailStatus(input: {
     return {
       tone: "info",
       label: `${running} running`,
-      tooltip: `${running} active agent ${running === 1 ? "run" : "runs"}. Select to open Command Center.`,
+      tooltip: `${running} active agent ${running === 1 ? "run" : "runs"}. Select to open Home.`,
     };
   }
   return {
     tone: "muted",
     label: "Agents idle",
-    tooltip: "No agent runs in progress. Select to open Command Center.",
+    tooltip: "No agent runs in progress. Select to open Home.",
   };
 }
 

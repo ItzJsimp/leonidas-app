@@ -47,7 +47,7 @@ describe("settings pages", () => {
     );
     expect(SETTINGS_NAV_GROUPS.map((group) => group.heading)).toEqual([
       null,
-      "Agents",
+      "AI",
       "Code",
       "Connections",
       null,
@@ -59,8 +59,8 @@ describe("settings pages", () => {
     expect(routeSource(slug)).toBeDefined();
   });
 
-  it("puts Models beside Providers under Agents", () => {
-    const agents = SETTINGS_NAV_GROUPS.find((group) => group.heading === "Agents");
+  it("puts Models beside Providers under AI", () => {
+    const agents = SETTINGS_NAV_GROUPS.find((group) => group.heading === "AI");
     expect(agents?.paths.slice(0, 2)).toEqual(["/settings/providers", "/settings/models"]);
   });
 

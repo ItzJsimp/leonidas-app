@@ -133,6 +133,23 @@ try {
     Assert (-not (Test-Path $wtE)) 'the detached worktree is removed'
     Assert ($out -match 'epsilon removed') 'the queue says it removed the detached worktree'
     Assert ((Test-Path (Join-Path $outside 'SKILL.md')) -and (Test-Path (Join-Path $outside 'sub/a.txt'))) 'links in the worktree never cost the target a file'
+    # 7. A landed worktree with a pnpm install is parked, and the next claim reuses it.
+    Push-Location $repo
+    try {
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task eta -Owner agent-8 | Out-Null
+        $wtH = Join-Path $env:LEONIDAS_WORKTREE_ROOT 'eta'
+        Set-Content (Join-Path $wtH 'eta.txt') 'h'; G $wtH add eta.txt; G $wtH commit -q -m 'eta work'
+        New-Item -ItemType Directory -Force (Join-Path $wtH 'node_modules') | Out-Null
+        Set-Content (Join-Path $wtH 'node_modules/.modules.yaml') 'x'
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/eta -Task eta -Wait -WaitMinutes 1 | Out-String
+        $claimOut = pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task theta -Owner agent-9 | Out-String
+    } finally { Pop-Location }
+    Assert ($out -match 'result: landed' -and $out -match 'parked for reuse') 'a landed worktree with an install is parked'
+    Assert (-not (git -C $repo branch --list 'task/eta')) 'parking deletes the merged branch'
+    Assert ($claimOut -match '\(reused\)' -and (git -C $wtH rev-parse --abbrev-ref HEAD).Trim() -eq 'task/theta') 'the next claim reuses the parked worktree'
+    Assert (Test-Path (Join-Path $wtH 'node_modules/.modules.yaml')) 'the reused worktree keeps its install'
+    Assert ((git -C $wtH rev-parse HEAD).Trim() -eq (git -C $repo rev-parse origin/main).Trim()) 'the reused worktree starts at origin/main'
+    Assert ((Get-Content (Join-Path $claims 'theta.json') -Raw | ConvertFrom-Json).worktree -eq ($wtH -replace '\\', '/')) 'the claim records the reused path'
     # 6. Force directory deletion to throw after a successful push in the copied queue script.
     $queueScript = Join-Path $repo 'scripts/Invoke-MergeQueue.ps1'
     $source = Get-Content -LiteralPath $queueScript -Raw

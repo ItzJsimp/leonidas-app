@@ -133,7 +133,7 @@ const TOUR_STOPS: Record<SetupVoice, readonly TourStop[]> = {
     {
       id: "home",
       target: "command-home",
-      title: "Command Center",
+      title: "Home",
       line: "Live view of agents, approvals, tasks and usage across the AIOS.",
     },
     {

@@ -29,7 +29,7 @@ function CommandCenterPage() {
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron} className="border-b border-border">
         <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <p className="truncate text-sm font-medium">Command Center</p>
+        <p className="truncate text-sm font-medium">Home</p>
       </WorkspacePageHeader>
       <WorstCaseToggle />
       <main className="min-h-0 flex-1 overflow-y-auto">

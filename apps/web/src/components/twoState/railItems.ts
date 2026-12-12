@@ -7,7 +7,6 @@ export type RailTo =
   | "/trading/crew"
   | "/trading/library"
   | "/command-center"
-  | "/home"
   | "/"
   | "/scribe"
   | "/meetings"
@@ -42,7 +41,7 @@ export type RailGroup =
   | "crew";
 
 export const RAIL_GROUP_LABELS: Readonly<Record<RailGroup, string>> = {
-  home: "Home",
+  home: "Main",
   work: "Work",
   brain: "Brain",
   create: "Create",
@@ -87,21 +86,14 @@ const under = (pathname: string, base: string) =>
 
 /** Business tabs (Marketing, Content, Team) show for a business workspace or one switch each. */
 const MAIN: readonly RailItem[] = [
-  // Home holds the two main tabs: Chat first, then Command Center (Jake, 2026-11-18).
+  // The first group holds the two main tabs: Chat first, then Home (Jake, 2026-11-18).
   {
     ...item("home", "chat", "Leonidas Chat", "/", "talk with Leonidas"),
     tooltip: "Leonidas Chat: talk with Leonidas and run agents",
     short: "Chat",
   },
   {
-    ...item(
-      "home",
-      "command-center",
-      "Command Center",
-      "/command-center",
-      "your work and what needs you",
-    ),
-    short: "Command",
+    ...item("home", "command-center", "Home", "/command-center", "your work and what needs you"),
   },
   item("work", "today", "Today", "/today", "your priorities, schedule and briefing"),
   item("work", "inbox", "Notifications", "/inbox", "what needs you and what finished"),
@@ -109,7 +101,7 @@ const MAIN: readonly RailItem[] = [
   item("work", "tasks", "Tasks", "/tasks", "what to do and what is in progress"),
   item("work", "projects", "Projects", "/projects", "the projects you work on"),
   item("brain", "memory", "Memory", "/memory", "what Leonidas knows and remembers", ["/brain"]),
-  item("brain", "library", "Library", "/library", "skills, reply styles and rules"),
+  item("brain", "library", "Skills", "/library", "skills, reply styles and instructions"),
   item("brain", "subagents", "Agents", "/subagents", "your agent team, what it ran and starters"),
   item("brain", "automations", "Automations", "/automations", "everything that runs by itself", [
     "/system-care",
@@ -117,7 +109,7 @@ const MAIN: readonly RailItem[] = [
   item("create", "scribe", "Scribe", "/scribe", "talk and have it typed for you"),
   item("create", "meetings", "Meetings", "/meetings", "record, read and share your calls"),
   item("create", "images", "Images", "/images", "make and keep pictures"),
-  item("create", "files", "Files", "/files", "every attachment, screenshot and upload"),
+  item("create", "files", "Attachments", "/files", "every attachment, screenshot and upload"),
   item("business", "content", "Marketing", "/marketing", "posts and campaigns"),
   item("business", "deals", "Content", "/content", "deals, scripts and what to film"),
   item("business", "team", "Team", "/team", "members, roles and areas"),
@@ -165,6 +157,24 @@ const TRADING: readonly RailItem[] = [
   ...TRADING_ONLY.slice(5),
 ];
 
+/** Headings that start closed: a new person needs them least. */
+const CLOSED_GROUPS: ReadonlySet<RailGroup> = new Set(["brain", "business", "builder"]);
+export const isRailGroupOpen = (group: RailGroup, saved: boolean | undefined) =>
+  saved ?? !CLOSED_GROUPS.has(group);
+
+/** The tabs split into their groups, in rail order. */
+export function railSections(
+  items: readonly RailItem[],
+): readonly { readonly group: RailGroup; readonly items: readonly RailItem[] }[] {
+  const sections: { group: RailGroup; items: RailItem[] }[] = [];
+  for (const entry of items) {
+    const last = sections.at(-1);
+    if (last?.group === entry.group) last.items.push(entry);
+    else sections.push({ group: entry.group, items: [entry] });
+  }
+  return sections;
+}
+
 /** The rail icons, grouped in order. Marketing, Content and Team show for a business workspace and Developer for a builder. */
 export function railItems(input: {
   readonly business: boolean;
@@ -197,7 +207,7 @@ export function railItems(input: {
 }
 
 /** Pinned under New chat until the person changes them: what you check while a chat runs (Jake, 2026-11-18). */
-export const DEFAULT_PINS: readonly string[] = ["inbox", "tasks", "projects", "subagents"];
+export const DEFAULT_PINS: readonly string[] = ["tasks", "projects", "subagents"];
 
 /** Tabs a person may pin into the chat panel: every visible rail tab except Chat itself. */
 export function pinnableItems(input: Parameters<typeof railItems>[0]): readonly RailItem[] {

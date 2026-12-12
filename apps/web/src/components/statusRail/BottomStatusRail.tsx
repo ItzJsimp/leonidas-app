@@ -162,18 +162,22 @@ export function BottomStatusRail() {
             <RailDivider />
           </>
         ) : null}
-        <Tip text={agentsStatus.tooltip}>
-          <Link
-            to="/command-center"
-            aria-label={`Agents: ${agentsStatus.label}`}
-            className={ITEM_CLASS}
-          >
-            <ActivityIcon aria-hidden className="size-3 shrink-0" />
-            <StatusDot tone={agentsStatus.tone} />
-            <span className="tabular-nums">{agentsStatus.label}</span>
-          </Link>
-        </Tip>
-        <RailDivider />
+        {(counts.running ?? 0) > 0 ? (
+          <>
+            <Tip text={agentsStatus.tooltip}>
+              <Link
+                to="/command-center"
+                aria-label={`Agents: ${agentsStatus.label}`}
+                className={ITEM_CLASS}
+              >
+                <ActivityIcon aria-hidden className="size-3 shrink-0" />
+                <StatusDot tone={agentsStatus.tone} />
+                <span className="tabular-nums">{agentsStatus.label}</span>
+              </Link>
+            </Tip>
+            <RailDivider />
+          </>
+        ) : null}
         <Tip text={updateStatus.tooltip}>
           <button
             type="button"

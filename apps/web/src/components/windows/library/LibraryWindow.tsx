@@ -17,9 +17,9 @@ import { useEnvironmentProviders } from "~/state/environments";
 import { packRows, skillRows } from "./skillRows";
 
 const TABS: readonly WindowTab[] = [
-  { id: "skills", label: "Skills" },
+  { id: "skills", label: "All skills" },
   { id: "reply-styles", label: "Reply styles" },
-  { id: "rules", label: "Rules" },
+  { id: "rules", label: "Instructions" },
   { id: "packs", label: "Packs" },
 ];
 
@@ -28,7 +28,7 @@ const ignoreScopeChange = () => {};
 /** Library: what Leonidas can use. Each tab reuses the view the app already has for it. */
 export function LibraryWindow() {
   return (
-    <RailWindow title="Library" tabs={TABS}>
+    <RailWindow title="Skills" tabs={TABS}>
       {(tab) => {
         switch (tab) {
           case "reply-styles":
@@ -37,8 +37,8 @@ export function LibraryWindow() {
             return (
               <WindowEmpty
                 icon={ScrollTextIcon}
-                title="Rules are not listed here yet"
-                line="The rules Leonidas follows will show here. Today they live in your AIOS folder."
+                title="Instructions are not listed here yet"
+                line="The instructions Leonidas follows will show here. Today they live in your AIOS folder."
               />
             );
           case "packs":

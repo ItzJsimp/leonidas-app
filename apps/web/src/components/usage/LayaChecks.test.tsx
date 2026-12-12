@@ -134,22 +134,19 @@ it("says paused checks are paused and offers no Settings link", async () => {
   expect(section.querySelector("a")).toBeNull();
 });
 
-it("shows health before the first check and keeps loading and failure messages readable", async () => {
+it("shows health before the first check", async () => {
   query.data = { ...ready, total: 0, jobs: [], days: [], probeMs: null, modelHash: null };
   const empty = await renderSection();
   expect(empty.textContent).toContain("No checks have run yet.");
   expect(empty.textContent).toContain("Not measured");
   expect(empty.textContent).toContain("Not found");
   expect(empty.querySelector('[role="img"]')).toBeNull();
-  query.data = null;
-  const loading = await renderSection();
-  expect(loading.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
-    "Loading Laya checks",
-  );
-  query.error = "raw private error";
-  const failed = await renderSection();
-  expect(failed.textContent).toContain("Try again later.");
-  expect(failed.textContent).not.toContain("raw private error");
+});
+
+it("shows nothing until it knows the Laya pack is installed", async () => {
+  expect((await renderSection()).textContent).toBe("");
+  query.data = { ...ready, packPresent: false, engineStatus: "missing-pack" };
+  expect((await renderSection()).textContent).toBe("");
 });
 
 it("keeps only the name in the heading, with the time and status beside it", async () => {

@@ -1620,6 +1620,78 @@ it.layer(
             ),
           ),
       );
+
+      it.effect("keeps the saved check result while the first check after a restart runs", () =>
+        Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          const filePath = yield* resolveProviderStatusCachePath({
+            cacheDir: config.providerStatusCacheDir,
+            instanceId: cachedProvider.instanceId,
+          });
+          yield* writeProviderStatusCache({ filePath, provider: cachedProvider });
+          const unchecked = {
+            ...pendingProvider,
+            installed: false,
+            checkedAt: "2026-10-03T00:05:00.000Z",
+            message: "Pi provider status has not been checked in this session yet.",
+          } satisfies ServerProvider;
+          const instance = {
+            instanceId: cachedProvider.instanceId,
+            driverKind: cachedProvider.driver,
+            continuationIdentity: {
+              driverKind: cachedProvider.driver,
+              continuationKey: "pi:instance:pi-personal",
+            },
+            displayName: undefined,
+            enabled: true,
+            snapshot: {
+              resolveMaintenance: () =>
+                Effect.succeed(
+                  makeManualOnlyProviderMaintenanceCapabilities({
+                    provider: cachedProvider.driver,
+                    packageName: null,
+                  }),
+                ),
+              getSnapshot: Effect.succeed(unchecked),
+              refresh: Effect.succeed(refreshedProvider),
+              streamChanges: Stream.empty,
+              applyUsageLimits: () => Effect.void,
+            },
+            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+            textGeneration: {} as ProviderInstance["textGeneration"],
+          } satisfies ProviderInstance;
+          const layerInstanceRegistry = Layer.succeed(
+            ProviderInstanceRegistry.ProviderInstanceRegistry,
+            {
+              getInstance: (id) =>
+                Effect.succeed(id === instance.instanceId ? instance : undefined),
+              listInstances: Effect.succeed([instance]),
+              listUnavailable: Effect.succeed([]),
+              streamChanges: Stream.empty,
+              subscribeChanges: Effect.flatMap(PubSub.unbounded<void>(), PubSub.subscribe),
+            },
+          );
+
+          yield* Effect.gen(function* () {
+            const registry = yield* ProviderRegistry.ProviderRegistry;
+            const booted = (yield* registry.getProviders)[0];
+            assert.strictEqual(booted?.status, "ready");
+            assert.strictEqual(booted?.installed, true);
+            assert.strictEqual(booted?.auth.status, "authenticated");
+            assert.strictEqual(booted?.message, undefined);
+            assert.strictEqual((yield* readProviderStatusCache(filePath))?.status, "ready");
+          }).pipe(
+            Effect.provide(ProviderRegistry.layer.pipe(Layer.provide(layerInstanceRegistry))),
+            Effect.scoped,
+          );
+        }).pipe(
+          Effect.provide(
+            ServerConfig.layerTest(process.cwd(), {
+              prefix: "t3-boot-status-cache-",
+            }).pipe(Layer.provideMerge(NodeServices.layer)),
+          ),
+        ),
+      );
     });
 
     describe("Codex model inventories", () => {

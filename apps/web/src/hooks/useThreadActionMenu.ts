@@ -30,6 +30,7 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentSupportsAutoSettleOptOut,
   readEnvironmentSupportsPinning,
+  readEnvironmentSupportsStarring,
   readEnvironmentSupportsSettlement,
   readEnvironmentSupportsSnooze,
   readEnvironmentSupportsTitleRegeneration,
@@ -154,6 +155,7 @@ export function useThreadActionMenu(input: {
           autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
           snooze: readEnvironmentSupportsSnooze(threadRef.environmentId),
           pinning: readEnvironmentSupportsPinning(threadRef.environmentId),
+          starring: readEnvironmentSupportsStarring(threadRef.environmentId),
           titleRegeneration: readEnvironmentSupportsTitleRegeneration(threadRef.environmentId),
         };
         const isRegeneratingTitle = thread.titleRegeneration != null;
@@ -163,6 +165,7 @@ export function useThreadActionMenu(input: {
           branch: thread.branch ?? null,
           projectFilter: null,
           isPinned: thread.pinnedAt != null,
+          isStarred: thread.starredAt != null,
           isSettled: supports.settlement && thread.settledOverride === "settled",
           autoSettleEnabled: thread.autoSettleDisabledAt == null,
           isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
@@ -262,6 +265,17 @@ export function useThreadActionMenu(input: {
             return;
           case "pin":
             await reportFailure("Could not pin the chat", () => pinThread(threadRef));
+            return;
+          case "star":
+          case "unstar":
+            await reportFailure(
+              action === "star" ? "Could not star the chat" : "Could not unstar the chat",
+              () =>
+                updateThreadMetadata({
+                  environmentId: threadRef.environmentId,
+                  input: { threadId: threadRef.threadId, starred: action === "star" },
+                }),
+            );
             return;
           case "unpin": {
             await reportFailure("Could not unpin the chat", () => confirmAndUnpinThread(threadRef));

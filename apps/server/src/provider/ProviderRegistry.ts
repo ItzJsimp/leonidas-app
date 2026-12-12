@@ -297,6 +297,30 @@ export const mergeProviderSnapshot = (
   };
 };
 
+/**
+ * Puts the result of the last check on a snapshot that has not run a check yet. Without this, each
+ * restart shows every account as not ready until its first check ends, which can take minutes on a
+ * busy computer. The first check replaces these fields.
+ */
+const withLastCheckResult = (
+  lastChecked: ServerProvider,
+  unchecked: ServerProvider,
+): ServerProvider => {
+  if (!lastChecked.enabled || !unchecked.enabled) return unchecked;
+  const { message: _uncheckedMessage, ...rest } = unchecked;
+  return {
+    ...rest,
+    installed: lastChecked.installed,
+    version: lastChecked.version,
+    status: lastChecked.status,
+    auth: lastChecked.auth,
+    checkedAt: lastChecked.checkedAt,
+    slashCommands: lastChecked.slashCommands,
+    skills: lastChecked.skills,
+    ...(lastChecked.message === undefined ? {} : { message: lastChecked.message }),
+  };
+};
+
 export const mergeProviderSnapshots = (
   previousProviders: ReadonlyArray<ServerProvider>,
   nextProviders: ReadonlyArray<ServerProvider>,
@@ -391,6 +415,14 @@ export const layer = Layer.effect(
       }
       fallbackByInstance.set(source.instanceId, provider);
     }
+    // Usage limits can arrive before the first check, so they do not count as a check.
+    const isBootSnapshot = (provider: ServerProvider): boolean => {
+      const boot = fallbackByInstance.get(provider.instanceId);
+      if (boot === undefined) return false;
+      const { usageLimits: _usageLimits, ...current } = provider;
+      const { usageLimits: _bootUsageLimits, ...initial } = boot;
+      return Equal.equals(current, initial);
+    };
 
     const cachedProviders = yield* Effect.forEach(
       bootSources,
@@ -506,6 +538,7 @@ export const layer = Layer.effect(
       },
     ) {
       const manifest = yield* manifestService.current;
+      const uncheckedKeys = new Set(nextProviders.filter(isBootSnapshot).map(snapshotInstanceKey));
       const track = options?.trackSubscriptions === false ? Effect.succeed : trackSubscription;
       const nextProvidersWithUpdateState = yield* Effect.forEach(
         nextProviders,
@@ -525,11 +558,15 @@ export const layer = Layer.effect(
           for (const provider of nextProvidersWithUpdateState) {
             const key = snapshotInstanceKey(provider);
             updatedKeys.add(key);
+            const previous = mergedProviders.get(key);
+            if (options?.replace === true) {
+              mergedProviders.set(key, provider);
+              continue;
+            }
+            const merged = mergeProviderSnapshot(previous, provider);
             mergedProviders.set(
               key,
-              options?.replace === true
-                ? provider
-                : mergeProviderSnapshot(mergedProviders.get(key), provider),
+              previous && uncheckedKeys.has(key) ? withLastCheckResult(previous, merged) : merged,
             );
           }
 

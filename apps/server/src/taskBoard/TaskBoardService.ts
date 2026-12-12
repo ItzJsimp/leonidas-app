@@ -31,6 +31,7 @@ import {
   type TaskBoardChangeSetInput,
   type TaskBoardChangeSetResult,
   type TaskBoardCardUpdateInput,
+  type TaskBoardRequestAnswerInput,
   type TaskBoardHome,
   type AiosFolderList,
   type AiosFolderListInput,
@@ -119,6 +120,7 @@ import {
   applyCardPatch,
   createCardFile,
   discoverProjects,
+  doneWhenItems,
   cardToTask,
   findCardFile,
   isRealPathInside,
@@ -480,6 +482,82 @@ function cardPatchFor(input: TaskBoardCardUpdateInput, card: TaskBoardTask): Aio
   };
 }
 
+const invalidRequest = (message: string) =>
+  new TaskBoardOperationError({ reason: "invalid_request", message });
+
+/**
+ * Decides what answering a request does to its card: the new status, the activity words and note,
+ * and whether it counts as a bounce. Throws `invalid_request` when the answer does not fit.
+ */
+function planRequestAnswer(
+  card: TaskBoardTask,
+  answer: TaskBoardRequestAnswerInput["answer"],
+  claims: ReadonlyArray<{ readonly done: boolean }>,
+): {
+  readonly status: TaskBoardTask["status"];
+  readonly answered: string;
+  readonly note: string | undefined;
+  readonly bounce: boolean;
+} {
+  if (!card.request) throw invalidRequest("This task has no request to answer.");
+  const fits: Record<typeof answer.action, TaskBoardTask["request"]> = {
+    approve: "approval",
+    deny: "approval",
+    answer: "question",
+    markDone: "manual",
+    accept: "review",
+    sendBack: "review",
+  };
+  if (fits[answer.action] !== card.request) {
+    throw invalidRequest(`A ${card.request} request cannot be answered with "${answer.action}".`);
+  }
+  const text = (value: string | undefined) => value?.trim() || undefined;
+  switch (answer.action) {
+    case "approve":
+      return {
+        status: "in_progress",
+        answered: "approved",
+        note: text(answer.note),
+        bounce: false,
+      };
+    case "deny": {
+      const note = text(answer.note);
+      if (!note) throw invalidRequest("A denial needs a note.");
+      return { status: "blocked", answered: "denied", note, bounce: false };
+    }
+    case "answer": {
+      const note = text(answer.text);
+      if (!note) throw invalidRequest("An answer needs text.");
+      return { status: "in_progress", answered: "answered", note, bounce: false };
+    }
+    case "markDone":
+      return {
+        status: "in_progress",
+        answered: "marked done",
+        note: text(answer.note),
+        bounce: false,
+      };
+    case "accept": {
+      const reason = text(answer.reason);
+      const failedClaim = claims.some((claim) => !claim.done);
+      if (failedClaim && !reason) {
+        throw invalidRequest("This review has an unchecked Done when claim. Give a reason.");
+      }
+      return {
+        status: "done",
+        answered: failedClaim ? "accepted with a failed claim" : "accepted",
+        note: reason,
+        bounce: false,
+      };
+    }
+    case "sendBack": {
+      const note = text(answer.note);
+      if (!note) throw invalidRequest("Sending a review back needs a note.");
+      return { status: "in_progress", answered: "sent back", note, bounce: true };
+    }
+  }
+}
+
 function capRuleFor(root: string, slug: string | null) {
   let projectMd: string | null = null;
   try {
@@ -624,6 +702,11 @@ export class TaskBoardService extends Context.Service<
     /** Patches one AIOS card in place; falls back to the project's shared board when the card is not local. */
     readonly cardUpdate: (
       input: TaskBoardCardUpdateInput,
+      projects: ReadonlyArray<Project>,
+    ) => Effect.Effect<TaskBoardTask, TaskBoardReadError | TaskBoardOperationError>;
+    /** Answers a Request card: removes its `request` key, sets the status and logs the answer. */
+    readonly requestAnswer: (
+      input: TaskBoardRequestAnswerInput,
       projects: ReadonlyArray<Project>,
     ) => Effect.Effect<TaskBoardTask, TaskBoardReadError | TaskBoardOperationError>;
     readonly cardCreate: (
@@ -1885,6 +1968,81 @@ const make = Effect.gen(function* () {
       );
     });
 
+  const requestAnswer = Effect.fn("TaskBoard.requestAnswer")(function* (
+    input: TaskBoardRequestAnswerInput,
+    projects: ReadonlyArray<Project>,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const card = (yield* readLocalCards(projects, now, input)).find(
+      (candidate) => candidate.id === input.taskId,
+    );
+    const root = card?.sourceRoot;
+    if (!root || !card) {
+      return yield* new TaskBoardOperationError({
+        reason: "task_not_found",
+        message: "Task not found.",
+      });
+    }
+    const written = yield* Effect.try({
+      try: () => {
+        const file = card.sourceFile ? findCardFile(root, card.sourceFile) : null;
+        if (!file) {
+          throw new TaskBoardOperationError({
+            reason: "task_not_found",
+            message: "The task card file is missing.",
+          });
+        }
+        const raw = NodeFS.readFileSync(file, "utf8");
+        const current =
+          cardToTask({
+            fileName: NodePath.basename(file),
+            raw,
+            mtimeMs: NodeFS.statSync(file).mtimeMs,
+            now,
+          }) ?? card;
+        if (
+          input.expectedUpdatedAt !== undefined &&
+          current.updatedAt !== input.expectedUpdatedAt
+        ) {
+          throw staleRevision();
+        }
+        const plan = planRequestAnswer(current, input.answer, doneWhenItems(raw));
+        writeCardAtomically(
+          file,
+          applyCardPatch(
+            raw,
+            {
+              actor: input.actor,
+              status: plan.status,
+              request: null,
+              answered: plan.answered,
+              note: plan.note,
+              ...(plan.bounce ? { bumpBounces: true } : {}),
+            },
+            now,
+          ),
+        );
+        cardReader.invalidate(root);
+        const read = readAiosCardFile(root, file, { now, cache: cardCache });
+        return read?.id === card.id
+          ? { wasDone: current.status === "done", updated: { ...read, sourceRoot: root } }
+          : undefined;
+      },
+      catch: cardWriteFailure,
+    });
+    if (!written) {
+      return yield* new TaskBoardOperationError({
+        reason: "task_not_found",
+        message: "Task not found after the update.",
+      });
+    }
+    // An accepted review is a completion, so it is announced like a status change to done.
+    if (!written.wasDone && written.updated.status === "done") {
+      yield* announce(written.updated, input.actor, false, now);
+    }
+    return written.updated;
+  });
+
   const cardCreate = (input: TaskBoardCardCreateInput, projects: ReadonlyArray<Project>) =>
     Effect.gen(function* () {
       const root = yield* rootOrFail(projects, input, input);
@@ -2716,6 +2874,7 @@ const make = Effect.gen(function* () {
     update,
     workspace,
     cardUpdate,
+    requestAnswer,
     cardCreate,
     applyChangeSet,
     capSet,

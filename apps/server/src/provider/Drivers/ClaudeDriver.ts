@@ -43,7 +43,7 @@ import {
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { makeClaudeAuth, makeClaudeAuthCommands } from "../ClaudeAuth.ts";
-import { makeClaudeAuthEventLog } from "../ClaudeAuthEvents.ts";
+import { makeClaudeAuthEventLog, readClaudeCredentialMeta } from "../ClaudeAuthEvents.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
 import { claudeUsageResponseToLimits, makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
 import { makeChatQuotaRecorder } from "../../usage/ChatQuotaLog.ts";
@@ -356,6 +356,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
                 : Effect.void,
             ),
             Effect.map(stampIdentity),
+            Effect.flatMap((draft) =>
+              readClaudeCredentialMeta(configDir).pipe(
+                Effect.map((meta) =>
+                  meta.refreshExpiresAt
+                    ? { ...draft, signInExpiresAt: meta.refreshExpiresAt }
+                    : draft,
+                ),
+              ),
+            ),
             // A live read the provider refused: tell clients when the next one is allowed.
             Effect.map((draft) => {
               const retryAt = draft.usageLimits?.cached

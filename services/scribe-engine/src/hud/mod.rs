@@ -8,10 +8,12 @@ pub mod pill;
 mod pill_views;
 pub mod position;
 pub mod render;
+pub mod theme;
 #[cfg(windows)]
 pub mod window;
 
 use crate::{Event, State};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// How long "done" stays on screen before the pill hides.
@@ -21,12 +23,35 @@ pub const ERROR_FOR: Duration = Duration::from_millis(2500);
 /// Longest error line, in characters.
 const ERROR_CHARS: usize = 48;
 
+static CLARITY_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// While this lives, the pill says "Clarity rewrite" in place of "Transcribing".
+pub struct ClarityStep;
+
+impl ClarityStep {
+    pub fn start() -> Self {
+        CLARITY_RUNNING.store(true, Ordering::Relaxed);
+        Self
+    }
+}
+
+impl Drop for ClarityStep {
+    fn drop(&mut self) {
+        CLARITY_RUNNING.store(false, Ordering::Relaxed);
+    }
+}
+
+pub fn clarity_running() -> bool {
+    CLARITY_RUNNING.load(Ordering::Relaxed)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum View {
     Hidden,
     Recording,
     Transcribing,
-    Done,
+    /// The number of pasted words. 0 when nothing was pasted.
+    Done(u32),
     Error(String),
     /// A meeting records: a red dot and "Recording meeting", until it stops.
     Meeting,
@@ -74,7 +99,7 @@ impl HudModel {
                 State::Processing => self.set(View::Transcribing, None),
                 State::Ready => match self.view {
                     // Ready without a transcript event first: the work ended well.
-                    View::Transcribing => self.set(View::Done, Some(now + DONE_FOR)),
+                    View::Transcribing => self.set(View::Done(0), Some(now + DONE_FOR)),
                     // Cancelled, or shorter than the minimum length: nothing to report.
                     View::Recording => self.set(View::Hidden, None),
                     View::Meeting => {}
@@ -86,7 +111,14 @@ impl HudModel {
                     }
                 }
             },
-            Event::Transcript { .. } => self.set(View::Done, Some(now + DONE_FOR)),
+            Event::Transcript { text, pasted, .. } => {
+                let words = if *pasted {
+                    text.split_whitespace().count() as u32
+                } else {
+                    0
+                };
+                self.set(View::Done(words), Some(now + DONE_FOR));
+            }
             Event::Error { message, .. } => self.error(message, now),
             Event::Partial { .. } | Event::History { .. } => {}
         }
@@ -171,7 +203,7 @@ mod model {
         assert_eq!(m.view(), &View::Transcribing);
         m.on_event(&transcript(), t);
         m.on_event(&state(State::Ready), t);
-        assert_eq!(m.view(), &View::Done);
+        assert_eq!(m.view(), &View::Done(1));
         assert!(!m.tick(t + DONE_FOR - Duration::from_millis(1)));
         assert!(m.tick(t + DONE_FOR));
         assert_eq!(m.view(), &View::Hidden);
@@ -183,7 +215,7 @@ mod model {
         let mut m = HudModel::default();
         m.on_event(&state(State::Processing), t);
         m.on_event(&state(State::Ready), t);
-        assert_eq!(m.view(), &View::Done);
+        assert_eq!(m.view(), &View::Done(0));
     }
 
     #[test]

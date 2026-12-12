@@ -328,7 +328,7 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
           {showRaw ? "Show cleaned text" : "Show what you said"}
         </Button>
         <Button
-          variant="ghost"
+          variant={showDiff ? "secondary" : "ghost"}
           size="sm"
           aria-pressed={showDiff}
           onClick={() => setShowDiff((current) => !current)}
@@ -498,20 +498,25 @@ function TranscriptCard(props: {
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm whitespace-pre-wrap", long && !expanded && "line-clamp-4")}>
           {diff
-            ? diff.flatMap((part, index) => [
-                <span
-                  // oxlint-disable-next-line react/no-array-index-key -- one text's diff never reorders
-                  key={index}
-                  className={cn(
-                    part.kind === "removed" && "bg-destructive/10 text-destructive line-through",
-                    part.kind === "added" && "bg-success/10 text-success",
-                    part.kind !== "same" && "rounded-sm",
-                  )}
-                >
-                  {part.text}
-                </span>,
-                " ",
-              ])
+            ? diff.flatMap((part, index) => {
+                // del and ins let a screen reader tell removed words from added ones.
+                const Tag =
+                  part.kind === "removed" ? "del" : part.kind === "added" ? "ins" : "span";
+                return [
+                  <Tag
+                    // oxlint-disable-next-line react/no-array-index-key -- one text's diff never reorders
+                    key={index}
+                    className={cn(
+                      part.kind === "removed" && "bg-destructive/10 text-destructive line-through",
+                      part.kind === "added" && "bg-success/10 text-success no-underline",
+                      part.kind !== "same" && "rounded-sm",
+                    )}
+                  >
+                    {part.text}
+                  </Tag>,
+                  " ",
+                ];
+              })
             : text}
         </p>
         {long ? (

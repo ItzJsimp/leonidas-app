@@ -42,6 +42,12 @@ export interface AiosCardPatch {
   readonly threadId?: string | null | undefined;
   /** Ticks (`done: true`) or clears `## Done when` items, numbered from 1 in file order. */
   readonly check?: ReadonlyArray<{ readonly item: number; readonly done: boolean }> | undefined;
+  /** `null` removes the `request` key: a human answered it. */
+  readonly request?: null | undefined;
+  /** Adds 1 to `bounces` (set to 1 when missing): a review was sent back. */
+  readonly bumpBounces?: boolean | undefined;
+  /** Words for the activity line that say what was done, such as "approved". */
+  readonly answered?: string | undefined;
 }
 
 const ID_PATTERN = /^[A-Za-z0-9._-]{1,120}$/;
@@ -618,6 +624,7 @@ export function cardToTask(input: {
     ...(sharedSync === "pending" || sharedSync === "failed" ? { sharedSync } : {}),
     assignee: assignee || null,
     ...(kind === "agent_run" ? { kind } : {}),
+    ...ticketFields(fields),
     ...(field(fields, "private").toLowerCase() === "true"
       ? {
           // A private task names its Area, so a computer that has the Area can show the real title.
@@ -644,6 +651,30 @@ export function cardToTask(input: {
 function assigneeFromLane(lane: string): string {
   const person = /^(mob|jake)\b/i.exec(lane.trim())?.[1];
   return person ? person[0]!.toUpperCase() + person.slice(1).toLowerCase() : "";
+}
+
+const REQUEST_KINDS = ["approval", "question", "review", "manual"] as const;
+
+/**
+ * The ticketing fields of a card: `parent` (a child task), `request` (what a human must answer),
+ * `domain` (the action domain trust is earned for) and `check_failed` (the create-check errors).
+ * A value that is empty or not valid is dropped, so a hand-edited card never breaks the board.
+ */
+function ticketFields(
+  fields: FrontmatterFields,
+): Pick<TaskBoardTask, "parent" | "request" | "domain" | "checkFailed"> {
+  const parent = field(fields, "parent");
+  const request = field(fields, "request").toLowerCase();
+  const domain = field(fields, "domain");
+  const checkFailed = field(fields, "check_failed");
+  return {
+    ...(ID_PATTERN.test(parent) ? { parent } : {}),
+    ...((REQUEST_KINDS as ReadonlyArray<string>).includes(request)
+      ? { request: request as (typeof REQUEST_KINDS)[number] }
+      : {}),
+    ...(domain ? { domain } : {}),
+    ...(checkFailed ? { checkFailed } : {}),
+  };
 }
 
 /** Marker the chat auto-log writes when it files a request; older agent-run cards carry only this. */
@@ -1129,6 +1160,16 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
   }
 
   // Withdrawing a card from the shared board also drops its sync state.
+  if (patch.request === null && field(fields, "request") !== "") {
+    setKey("request", null);
+    if (patch.answered) other.push(patch.answered);
+    changed = true;
+  }
+  if (patch.bumpBounces) {
+    setKey("bounces", String((Number.parseInt(field(fields, "bounces"), 10) || 0) + 1));
+    changed = true;
+  }
+
   const sharedSync = patch.shared === false || patch.shared === null ? null : patch.sharedSync;
   const syncChanged =
     sharedSync !== undefined && (sharedSync ?? "") !== field(fields, "shared_sync");
@@ -1179,6 +1220,13 @@ export function createCardFile(
     projectId?: string | null | undefined;
     assignee?: string | null | undefined;
     kind?: "task" | "agent_run" | undefined;
+    /** The slug of the parent card. It makes the new card a child task. */
+    parent?: string | undefined;
+    /** What the card waits for from a human. It makes the new card a Request. */
+    request?: (typeof REQUEST_KINDS)[number] | undefined;
+    domain?: string | undefined;
+    /** The create-check errors. Set when an agent card is saved after its third failed try. */
+    checkFailed?: string | undefined;
     actor: string;
   },
   now: number,
@@ -1211,6 +1259,12 @@ export function createCardFile(
         ...(input.milestone ? [`milestone: ${quote(input.milestone)}`] : []),
         ...(input.assignee?.trim() ? [`assignee: ${quote(oneLine(input.assignee))}`] : []),
         ...(input.kind === "agent_run" ? ["kind: agent_run"] : []),
+        ...(input.parent && ID_PATTERN.test(input.parent) ? [`parent: ${input.parent}`] : []),
+        ...(input.request ? [`request: ${input.request}`] : []),
+        ...(input.domain?.trim() ? [`domain: ${quote(oneLine(input.domain))}`] : []),
+        ...(input.checkFailed?.trim()
+          ? [`check_failed: ${quote(oneLine(input.checkFailed))}`]
+          : []),
         "---",
         `# ${title}`,
         "",

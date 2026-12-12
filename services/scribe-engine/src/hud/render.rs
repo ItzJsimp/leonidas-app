@@ -1,6 +1,7 @@
 //! Draws one pill frame into a premultiplied RGBA pixmap. Shapes use tiny-skia; text comes from a
 //! `TextMask` (GDI on Windows), because tiny-skia has no text.
 
+use super::theme::{palette, Rgba};
 use super::View;
 use tiny_skia::{
     Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, Transform,
@@ -11,12 +12,38 @@ pub const BARS: usize = 12;
 /// Text size in pixels at 100% scale.
 const TEXT_PX: f32 = 13.0;
 
-pub(super) const BODY: (u8, u8, u8, u8) = (22, 22, 24, 235);
-pub(super) const WHITE: (u8, u8, u8, u8) = (255, 255, 255, 235);
-pub(super) const RED: (u8, u8, u8, u8) = (255, 69, 58, 255);
-const GREEN: (u8, u8, u8, u8) = (48, 209, 88, 255);
-/// Thin edge (about 12% white) so the pill reads on dark backgrounds.
-pub(super) const EDGE: (u8, u8, u8, u8) = (255, 255, 255, 31);
+/// The pill body: the theme surface, a little see-through.
+pub(super) fn body() -> Rgba {
+    let c = palette().surface;
+    (c.0, c.1, c.2, 245)
+}
+
+pub(super) fn fg() -> Rgba {
+    palette().text
+}
+
+pub(super) fn muted() -> Rgba {
+    palette().muted
+}
+
+/// The action color: the record dot and the Stop button.
+pub(super) fn red() -> Rgba {
+    palette().action
+}
+
+pub(super) fn on_red() -> Rgba {
+    palette().on_action
+}
+
+/// The state color: spinners, progress and "done".
+pub(super) fn blue() -> Rgba {
+    palette().state
+}
+
+/// A thin edge, so the pill reads on any background.
+pub(super) fn edge() -> Rgba {
+    palette().step(14)
+}
 
 /// A text coverage mask: one alpha byte per pixel, rows top to bottom.
 #[derive(Clone)]
@@ -53,21 +80,40 @@ pub fn render(
     let pad = 12.0 * s;
     let icon = 18.0 * s;
     let gap = 8.0 * s;
+    let p = palette();
     let label = match view {
         View::Hidden => return None,
-        View::Recording => None,
-        View::Transcribing => Some("Transcribing"),
-        View::Done => Some("Done"),
-        View::Error(message) => Some(message.as_str()),
-        View::Meeting => Some("Recording meeting"),
+        View::Recording => format!("{}:{:02}", phase as u32 / 60, phase as u32 % 60),
+        View::Transcribing if super::clarity_running() => "Clarity rewrite".into(),
+        View::Transcribing => "Transcribing".into(),
+        View::Done(0) => "Done".into(),
+        View::Done(_) => "Pasted".into(),
+        View::Error(message) => message.clone(),
+        View::Meeting => "Recording meeting".into(),
     };
-    let mask = label.and_then(|l| text.mask(l, (TEXT_PX * s).round() as u32));
-    let content = match view {
-        View::Recording => icon + gap + BARS as f32 * 5.0 * s,
-        _ => icon + mask.as_ref().map_or(0.0, |m| gap + m.width as f32),
+    let detail = match view {
+        View::Done(1) => Some("1 word".to_string()),
+        View::Done(words) if *words > 1 => Some(format!("{words} words")),
+        _ => None,
     };
+    let size = (TEXT_PX * s).round() as u32;
+    let mask = text.mask(&label, size);
+    let detail = detail.and_then(|d| text.mask(&d, size));
+    let bars = match view {
+        View::Recording => gap + BARS as f32 * 5.0 * s,
+        _ => 0.0,
+    };
+    let words_w = |m: &Option<Mask>| m.as_ref().map_or(0.0, |m| gap + m.width as f32);
+    let content = icon + bars + words_w(&mask) + words_w(&detail);
     let w = (pad * 2.0 + content).max(h).round();
     let mut pixmap = Pixmap::new(w as u32, h as u32)?;
+
+    let (body, edge, label_color) = match view {
+        View::Error(_) => (p.error_surface, p.error, p.error_text),
+        // The timer is secondary: the bars carry the view.
+        View::Recording => (body(), edge(), p.muted),
+        _ => (body(), edge(), p.text),
+    };
 
     // Body: a rectangle with two end circles, filled once (winding rule covers overlaps once).
     let r = h / 2.0;
@@ -75,14 +121,14 @@ pub fn render(
     pb.push_rect(tiny_skia::Rect::from_xywh(r, 0.0, (w - h).max(0.0), h)?);
     pb.push_circle(r, r, r);
     pb.push_circle(w - r, r, r);
-    fill(&mut pixmap, pb, BODY);
-    stroke(&mut pixmap, pill_outline(w, h, 0.5 * s), EDGE, s);
+    fill(&mut pixmap, pb, body);
+    stroke(&mut pixmap, pill_outline(w, h, 0.5 * s), edge, s);
 
     let cy = h / 2.0;
     let ix = pad + icon / 2.0;
     match view {
         View::Recording => {
-            fill_circle(&mut pixmap, ix, cy, 4.5 * s, RED);
+            fill_circle(&mut pixmap, ix, cy, 4.5 * s, p.action);
             let x0 = pad + icon + gap;
             for i in 0..BARS {
                 let level = levels
@@ -97,15 +143,18 @@ pub fn render(
                 if let Some(rect) = tiny_skia::Rect::from_xywh(x, cy - bh / 2.0, 3.0 * s, bh) {
                     let mut pb = PathBuilder::new();
                     pb.push_rect(rect);
-                    fill(&mut pixmap, pb, WHITE);
+                    fill(&mut pixmap, pb, p.text);
                 }
             }
         }
         View::Transcribing => {
+            let mut track = PathBuilder::new();
+            track.push_circle(ix, cy, 6.5 * s);
+            stroke(&mut pixmap, track, p.step(18), 2.0 * s);
             let start = phase * std::f32::consts::TAU * 1.2;
             let mut pb = PathBuilder::new();
             for k in 0..=20 {
-                let a = start + k as f32 / 20.0 * std::f32::consts::TAU * 0.7;
+                let a = start + k as f32 / 20.0 * std::f32::consts::TAU * 0.3;
                 let (x, y) = (ix + 6.5 * s * a.cos(), cy + 6.5 * s * a.sin());
                 if k == 0 {
                     pb.move_to(x, y);
@@ -113,32 +162,36 @@ pub fn render(
                     pb.line_to(x, y);
                 }
             }
-            stroke(&mut pixmap, pb, WHITE, 2.2 * s);
+            stroke(&mut pixmap, pb, p.state, 2.0 * s);
         }
-        View::Done => {
-            fill_circle(&mut pixmap, ix, cy, 8.5 * s, GREEN);
+        View::Done(_) => {
+            fill_circle(&mut pixmap, ix, cy, 8.0 * s, p.state);
             let mut pb = PathBuilder::new();
             pb.move_to(ix - 4.0 * s, cy + 0.2 * s);
             pb.line_to(ix - 1.2 * s, cy + 3.0 * s);
             pb.line_to(ix + 4.2 * s, cy - 3.0 * s);
-            stroke(&mut pixmap, pb, (0, 0, 0, 255), 2.0 * s);
+            stroke(&mut pixmap, pb, p.on_state, 2.0 * s);
         }
         View::Error(_) => {
-            fill_circle(&mut pixmap, ix, cy, 8.5 * s, RED);
+            fill_circle(&mut pixmap, ix, cy, 8.0 * s, p.error);
             let mut pb = PathBuilder::new();
             pb.move_to(ix, cy - 4.5 * s);
             pb.line_to(ix, cy + 1.0 * s);
             pb.move_to(ix, cy + 4.0 * s);
             pb.line_to(ix, cy + 4.1 * s);
-            stroke(&mut pixmap, pb, (255, 255, 255, 255), 2.0 * s);
+            stroke(&mut pixmap, pb, p.on_action, 2.0 * s);
         }
-        View::Meeting => fill_circle(&mut pixmap, ix, cy, 5.5 * s, RED),
+        View::Meeting => fill_circle(&mut pixmap, ix, cy, 5.5 * s, p.action),
         View::Hidden => {}
     }
-    if let Some(mask) = mask {
-        let x = (pad + icon + gap).round() as i32;
-        let y = ((h - mask.height as f32) / 2.0).round() as i32;
-        blit_mask(&mut pixmap, &mask, x, y, WHITE);
+    let mut x = pad + icon + bars;
+    for (mask, color) in [(mask, label_color), (detail, p.muted)] {
+        if let Some(mask) = mask {
+            x += gap;
+            let y = ((h - mask.height as f32) / 2.0).round() as i32;
+            blit_mask(&mut pixmap, &mask, x.round() as i32, y, color);
+            x += mask.width as f32;
+        }
     }
     Some(pixmap)
 }
@@ -260,7 +313,7 @@ mod tests {
         let views = [
             View::Recording,
             View::Transcribing,
-            View::Done,
+            View::Done(12),
             View::Error("No network".into()),
             View::Meeting,
         ];
@@ -290,7 +343,7 @@ mod tests {
 
     #[test]
     fn the_edge_is_lighter_than_the_body() {
-        let p = render(&View::Done, &[], 0.0, 2.0, &NoText).unwrap();
+        let p = render(&View::Done(0), &[], 0.0, 2.0, &NoText).unwrap();
         let (edge, body) = (
             p.pixel(p.width() / 2, 0).unwrap(),
             p.pixel(p.width() / 2, 10).unwrap(),
@@ -318,7 +371,7 @@ mod tests {
 
     #[test]
     fn text_is_blended_white_inside_the_body() {
-        let p = render(&View::Done, &[], 0.0, 1.0, &BoxText).unwrap();
+        let p = render(&View::Done(0), &[], 0.0, 1.0, &BoxText).unwrap();
         let px = p.pixel(12 + 18 + 8 + 2, 18).unwrap();
         assert!(px.red() > 200 && px.alpha() > 230);
     }

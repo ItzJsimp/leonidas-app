@@ -47,6 +47,7 @@ import { DraftInput } from "../ui/draft-input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { getSignInCountdown } from "./signInCountdown";
 import type {
   ProviderClientDefinition,
   ProviderEnvironmentField,
@@ -637,6 +638,14 @@ export function ProviderInstanceCard({
       ? onInstallRecommended
       : onRunUpdate;
   const urlAuthAction = liveProvider?.auth.action;
+  const signInCountdown =
+    isAuthenticated ||
+    liveProvider?.connectionIssue === "token_expired" ||
+    liveProvider?.connectionIssue === "signed_out"
+      ? liveProvider?.signInExpiresAt
+        ? getSignInCountdown(liveProvider.signInExpiresAt, renderedAt)
+        : null
+      : null;
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
@@ -924,6 +933,22 @@ export function ProviderInstanceCard({
         <Badge variant="warning" size="sm" className="shrink-0">
           {driverOption.badgeLabel}
         </Badge>
+      ) : null}
+      {signInCountdown ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Badge
+                variant={signInCountdown.tone === "neutral" ? "outline" : signInCountdown.tone}
+                size="sm"
+                className="shrink-0"
+              >
+                {signInCountdown.label}
+              </Badge>
+            }
+          />
+          <TooltipPopup side="top">{signInCountdown.detail}</TooltipPopup>
+        </Tooltip>
       ) : null}
       {versionCodeNode}
       {versionAdvisoryNode}

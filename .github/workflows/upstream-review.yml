@@ -2,7 +2,7 @@ name: Upstream review
 
 # Weekly: merge upstream T3 Code (pingdotgg/t3code) main into a review branch, run scoped tests,
 # and open a PR for Jake. This workflow never pushes to main: it only creates upstream-review/* branches.
-# Upstream merges are Jake's job (LEONIDAS.md), so the PR is the gate. A merge that conflicts
+# Upstream merges need the owner's review, so the PR is the gate. A merge that conflicts
 # opens an issue listing the files instead of a PR.
 
 on:

@@ -47,11 +47,32 @@ impl Default for Config {
 pub struct HudConfig {
     /// Show the floating pill while dictating.
     pub enabled: bool,
+    /// v1.9: the app theme colors for the overlays. `None` keeps the built-in dark look.
+    pub theme: Option<HudTheme>,
+}
+
+/// v1.9: overlay colors as `#rrggbb`. A missing or bad value keeps the built-in color.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct HudTheme {
+    pub surface: String,
+    pub text: String,
+    pub muted: String,
+    pub state: String,
+    pub on_state: String,
+    pub action: String,
+    pub on_action: String,
+    pub error: String,
+    pub error_surface: String,
+    pub error_text: String,
 }
 
 impl Default for HudConfig {
     fn default() -> Self {
-        Self { enabled: true }
+        Self {
+            enabled: true,
+            theme: None,
+        }
     }
 }
 

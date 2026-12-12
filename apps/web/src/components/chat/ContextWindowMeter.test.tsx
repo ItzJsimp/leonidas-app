@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ContextWindowSnapshot } from "~/lib/contextWindow";
 import { ContextWindowMeter } from "./ContextWindowMeter";
@@ -44,11 +44,13 @@ describe("ContextWindowMeter ring", () => {
     expect(ringStroke()).toBe("var(--color-info)");
   });
 
-  it("turns yellow from 40% and red from 70%", async () => {
+  it("turns yellow from 40% and red from 90%", async () => {
     await render(snapshot(55, 200_000));
     expect(ringStroke()).toBe("var(--color-warning)");
     await render(snapshot(85, 200_000));
     expect(ringText()).toBe("85%");
+    expect(ringStroke()).toBe("var(--color-warning)");
+    await render(snapshot(92, 200_000));
     expect(ringStroke()).toBe("var(--color-destructive)");
   });
 
@@ -57,5 +59,35 @@ describe("ContextWindowMeter ring", () => {
     expect(ringText()).toBe("--");
     await render(snapshot(null, null));
     expect(ringText()).toBe("45k");
+  });
+});
+
+describe("ContextWindowMeter card", () => {
+  it("offers a light copy next to Shorten history and calls it on click", async () => {
+    const onLightCopy = vi.fn();
+    await act(async () =>
+      root.render(
+        <ContextWindowMeter
+          usage={snapshot(25, 200_000)}
+          onCompact={() => {}}
+          onLightCopy={onLightCopy}
+        />,
+      ),
+    );
+    const trigger = host.querySelector("button");
+    await act(async () => {
+      trigger?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      trigger?.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+      trigger?.focus();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    const labels = [...document.body.querySelectorAll("button")].map((node) => node.textContent);
+    expect(labels.some((text) => text?.includes("Shorten history"))).toBe(true);
+    const lightCopy = [...document.body.querySelectorAll("button")].find((node) =>
+      node.textContent?.includes("Continue in a light copy"),
+    );
+    expect(lightCopy).toBeDefined();
+    await act(async () => lightCopy?.click());
+    expect(onLightCopy).toHaveBeenCalledTimes(1);
   });
 });

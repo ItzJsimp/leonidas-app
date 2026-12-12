@@ -114,8 +114,10 @@ it("marks an item done from its step, and the meter grows", async () => {
   expect(container.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("20");
 });
 
-it("runs the tour once after setup, and again on request", async () => {
+it("runs the tour only on request", async () => {
   await render({ ...skippedEverything, tourSeen: false });
+  expect(document.body.querySelector("#setup-tour-title")).toBeNull();
+  await act(async () => button("Take the tour").click());
   expect(document.body.querySelector("#setup-tour-title")?.textContent).toBe("Home");
   await act(async () => button("Skip tour").click());
   expect(document.body.querySelector("#setup-tour-title")).toBeNull();

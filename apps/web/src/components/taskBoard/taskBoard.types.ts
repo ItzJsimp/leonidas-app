@@ -1,4 +1,5 @@
 import type {
+  TaskBoardRequestAnswer,
   TaskBoardTaskPriority,
   TaskBoardTaskStatus,
   TaskBoardTeamMember,
@@ -24,6 +25,8 @@ export type TaskContext = {
 /** Mutations the views can trigger. Every call is fire-and-forget; the page reports failures and refreshes. */
 export type TaskActions = {
   readonly canEdit: boolean;
+  /** Answers a Request card. Resolves true when the card changed. */
+  readonly answerRequest: (task: TaskView, answer: TaskBoardRequestAnswer) => Promise<boolean>;
   /** A note, when given, is saved with the change in the same write. */
   readonly setStatus: (task: TaskView, status: TaskBoardTaskStatus, note?: string) => void;
   readonly setPriority: (task: TaskView, priority: TaskBoardTaskPriority) => void;

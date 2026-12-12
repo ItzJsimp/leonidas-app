@@ -1489,7 +1489,7 @@ export function sidebarCacheWarmth(usage: SidebarThreadSummary["contextUsage"], 
     },
     now,
   );
-  if (status.state === "possibly-expired") return { fraction: 0, label: "Cold", low: false };
+  if (status.state === "possibly-expired") return { fraction: 0, label: "Expired", low: false };
   if (status.state !== "estimated" || status.remainingMs === null || !usage.promptCacheTtlMs)
     return null;
   const low = status.remainingMs <= CACHE_LOW_MS;
@@ -1499,6 +1499,14 @@ export function sidebarCacheWarmth(usage: SidebarThreadSummary["contextUsage"], 
     label: low ? `Cache ${minutes}m left` : `Cache ${minutes}m`,
     low,
   };
+}
+
+/** Expired = the cache is gone. Unknown (no lifetime reported) counts as cached, so no chat is hidden by guesswork. */
+export function isSidebarThreadCacheExpired(
+  usage: SidebarThreadSummary["contextUsage"],
+  now: number,
+): boolean {
+  return sidebarCacheWarmth(usage, now)?.label === "Expired";
 }
 
 /** Changes only when the label or the bar step changes, so a clock tick re-renders no other row. */

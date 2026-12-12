@@ -4,16 +4,14 @@
 
 use super::pill_views;
 use super::render::{
-    blit_mask, fill, fill_circle, pill_outline, stroke, Mask, TextMask, BODY, EDGE, RED, WHITE,
+    blit_mask, blue, body, edge, fg, fill, fill_circle, muted, on_red, pill_outline, red, stroke,
+    Mask, TextMask,
 };
 use tiny_skia::{PathBuilder, Pixmap, Rect};
 
-pub(super) const MUTED: (u8, u8, u8, u8) = (150, 150, 155, 235);
 const AMBER: (u8, u8, u8, u8) = (255, 159, 10, 255);
-pub(super) const BLUE: (u8, u8, u8, u8) = (59, 130, 246, 255);
 const MIC: (u8, u8, u8, u8) = (45, 212, 191, 255);
 const CALL: (u8, u8, u8, u8) = (167, 139, 250, 255);
-const BUTTON_EDGE: (u8, u8, u8, u8) = (255, 255, 255, 56);
 /// Bars per level meter.
 const BARS: usize = 4;
 /// How tall each bar gets, as a share of the loudest one: a fixed shape, not a spectrum.
@@ -303,8 +301,8 @@ fn render_body(
     pb.push_rect(Rect::from_xywh(r, 0.0, (width - h).max(0.0), h)?);
     pb.push_circle(r, r, r);
     pb.push_circle(width - r, r, r);
-    fill(&mut pixmap, pb, BODY);
-    stroke(&mut pixmap, pill_outline(width, h, 0.5 * s), EDGE, s);
+    fill(&mut pixmap, pb, body());
+    stroke(&mut pixmap, pill_outline(width, h, 0.5 * s), edge(), s);
 
     let cy = h / 2.0;
     let mut hits = Vec::new();
@@ -318,9 +316,9 @@ fn render_body(
             let dot_color = if paused {
                 AMBER
             } else if blink {
-                (RED.0, RED.1, RED.2, 90)
+                (red().0, red().1, red().2, 90)
             } else {
-                RED
+                red()
             };
             fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, dot_color);
             x += dot + gap;
@@ -330,7 +328,7 @@ fn render_body(
                     m,
                     x.round() as i32,
                     text_y(m),
-                    if paused { MUTED } else { WHITE },
+                    if paused { muted() } else { fg() },
                 );
             }
             x += time_w + gap;
@@ -370,18 +368,18 @@ fn render_body(
                 x + dot / 2.0,
                 cy,
                 dot / 2.0,
-                if mic_only { AMBER } else { BLUE },
+                if mic_only { AMBER } else { blue() },
             );
             x += dot + gap;
             if let (Some(a), Some(b)) = (&line1, &line2) {
                 let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
-                blit_mask(&mut pixmap, a, x.round() as i32, top, WHITE);
+                blit_mask(&mut pixmap, a, x.round() as i32, top, fg());
                 blit_mask(
                     &mut pixmap,
                     b,
                     x.round() as i32,
                     top + a.height as i32 + s as i32,
-                    if mic_only { AMBER } else { MUTED },
+                    if mic_only { AMBER } else { muted() },
                 );
                 x += a.width.max(b.width) as f32;
             }
@@ -394,13 +392,13 @@ fn render_body(
                 );
                 pb.push_circle(x + btn / 2.0, cy, btn / 2.0);
                 pb.push_circle(x + wide - btn / 2.0, cy, btn / 2.0);
-                fill(&mut pixmap, pb, RED);
+                fill(&mut pixmap, pb, red());
                 blit_mask(
                     &mut pixmap,
                     m,
                     (x + 12.0 * s).round() as i32,
                     text_y(m),
-                    WHITE,
+                    on_red(),
                 );
                 hits.push(Hit {
                     x0: x.floor() as i32,
@@ -424,17 +422,17 @@ fn render_body(
         }
         PillMode::Saving { .. } | PillMode::Error { .. } | PillMode::CallEnded { .. } => {}
         PillMode::Ask { .. } => {
-            fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, BLUE);
+            fill_circle(&mut pixmap, x + dot / 2.0, cy, dot / 2.0, blue());
             x += dot + gap;
             if let (Some(a), Some(b)) = (&line1, &line2) {
                 let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
-                blit_mask(&mut pixmap, a, x.round() as i32, top, WHITE);
+                blit_mask(&mut pixmap, a, x.round() as i32, top, fg());
                 blit_mask(
                     &mut pixmap,
                     b,
                     x.round() as i32,
                     top + a.height as i32 + s as i32,
-                    MUTED,
+                    muted(),
                 );
                 x += a.width.max(b.width) as f32;
             }
@@ -454,14 +452,14 @@ fn render_body(
                 pb.push_circle(x + w - btn / 2.0, cy, btn / 2.0);
                 // "Not now" is plain text: one filled button per prompt.
                 if red {
-                    fill(&mut pixmap, pb, RED);
+                    fill(&mut pixmap, pb, super::render::red());
                 }
                 blit_mask(
                     &mut pixmap,
                     m,
                     (x + 12.0 * s).round() as i32,
                     text_y(m),
-                    WHITE,
+                    if red { on_red() } else { fg() },
                 );
                 hits.push(Hit {
                     x0: x.floor() as i32,
@@ -478,13 +476,13 @@ fn render_body(
             x += 14.0 * s + gap;
             if let (Some(a), Some(b)) = (&line1, &line2) {
                 let top = ((h - (a.height + b.height) as f32 - s) / 2.0).round() as i32;
-                blit_mask(&mut pixmap, a, x.round() as i32, top, WHITE);
+                blit_mask(&mut pixmap, a, x.round() as i32, top, fg());
                 blit_mask(
                     &mut pixmap,
                     b,
                     x.round() as i32,
                     top + a.height as i32 + s as i32,
-                    MUTED,
+                    muted(),
                 );
             }
         }
@@ -522,25 +520,32 @@ fn button(
     let (cx, r) = (x + size / 2.0, size / 2.0);
     let red = matches!(icon, Icon::Stop);
     if red {
-        fill_circle(pixmap, cx, cy, r, RED);
+        fill_circle(pixmap, cx, cy, r, super::render::red());
     } else {
         let mut pb = PathBuilder::new();
         pb.push_circle(cx, cy, r - 0.5 * s);
-        stroke(pixmap, pb, BUTTON_EDGE, s);
+        stroke(pixmap, pb, super::theme::palette().step(22), s);
     }
     match icon {
         Icon::Pause => {
-            rect(pixmap, cx - 4.0 * s, cy - 4.5 * s, 2.8 * s, 9.0 * s, WHITE);
-            rect(pixmap, cx + 1.2 * s, cy - 4.5 * s, 2.8 * s, 9.0 * s, WHITE);
+            rect(pixmap, cx - 4.0 * s, cy - 4.5 * s, 2.8 * s, 9.0 * s, fg());
+            rect(pixmap, cx + 1.2 * s, cy - 4.5 * s, 2.8 * s, 9.0 * s, fg());
         }
-        Icon::Stop => rect(pixmap, cx - 3.5 * s, cy - 3.5 * s, 7.0 * s, 7.0 * s, WHITE),
+        Icon::Stop => rect(
+            pixmap,
+            cx - 3.5 * s,
+            cy - 3.5 * s,
+            7.0 * s,
+            7.0 * s,
+            on_red(),
+        ),
         Icon::Close => {
             let mut pb = PathBuilder::new();
             pb.move_to(cx - 3.0 * s, cy - 3.0 * s);
             pb.line_to(cx + 3.0 * s, cy + 3.0 * s);
             pb.move_to(cx + 3.0 * s, cy - 3.0 * s);
             pb.line_to(cx - 3.0 * s, cy + 3.0 * s);
-            stroke(pixmap, pb, WHITE, 1.6 * s);
+            stroke(pixmap, pb, fg(), 1.6 * s);
         }
         Icon::Play => {
             let mut pb = PathBuilder::new();
@@ -548,7 +553,7 @@ fn button(
             pb.line_to(cx - 2.5 * s, cy + 4.5 * s);
             pb.line_to(cx + 4.5 * s, cy);
             pb.close();
-            fill(pixmap, pb, WHITE);
+            fill(pixmap, pb, fg());
         }
     }
     hits.push(Hit {
@@ -592,7 +597,7 @@ fn meter(
             }
         }
         pb.close();
-        fill(pixmap, pb, MUTED);
+        fill(pixmap, pb, muted());
         for r in [2.4, 4.4] {
             let mut pb = PathBuilder::new();
             for k in 0..=6 {
@@ -604,7 +609,7 @@ fn meter(
                     pb.line_to(px, py);
                 }
             }
-            stroke(pixmap, pb, MUTED, 1.0 * s);
+            stroke(pixmap, pb, muted(), 1.0 * s);
         }
     } else {
         let mut pb = PathBuilder::new();
@@ -612,7 +617,7 @@ fn meter(
             Rect::from_xywh(ix + 4.0 * s, iy + 1.0 * s, 4.0 * s, 6.0 * s)
                 .unwrap_or(Rect::from_xywh(0.0, 0.0, 1.0, 1.0).unwrap()),
         );
-        fill(pixmap, pb, MUTED);
+        fill(pixmap, pb, muted());
         let mut pb = PathBuilder::new();
         for k in 0..=8 {
             let a = std::f32::consts::PI * k as f32 / 8.0;
@@ -628,7 +633,7 @@ fn meter(
         }
         pb.move_to(ix + 6.0 * s, iy + 9.5 * s);
         pb.line_to(ix + 6.0 * s, iy + 11.0 * s);
-        stroke(pixmap, pb, MUTED, 1.0 * s);
+        stroke(pixmap, pb, muted(), 1.0 * s);
     }
     let bx = x + 14.0 * s;
     let base = cy + 8.0 * s;
@@ -661,7 +666,7 @@ pub(super) fn spinner(pixmap: &mut Pixmap, cx: f32, cy: f32, s: f32, phase: f32)
             arc.line_to(x, y);
         }
     }
-    stroke(pixmap, arc, BLUE, 2.0 * s);
+    stroke(pixmap, arc, blue(), 2.0 * s);
 }
 
 #[cfg(test)]

@@ -122,6 +122,12 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import { DelegatedTaskAcceptance } from "./DelegatedTaskAcceptance.ts";
 import { DelegatedTaskLedger } from "./DelegatedTaskLedger.ts";
 import { doneWhenItems } from "../taskBoard/aiosCards.ts";
+import {
+  CREATE_CHECK_MAX_TRIES,
+  checkNewCard,
+  createTryKey,
+  makeCreateTryCounter,
+} from "../taskBoard/cardCreateCheck.ts";
 import { taskMoveDraft } from "../taskBoard/TaskLedger.ts";
 import { delegatedTaskUsage } from "./delegatedTaskUsage.ts";
 import { spawnQuotaBlock } from "./spawnQuotaGuard.ts";
@@ -1292,6 +1298,8 @@ const make = Effect.gen(function* () {
    * thread caller is capped by its own modes; an OAuth client by the ceiling
    * chosen when it was approved.
    */
+  const createTries = makeCreateTryCounter();
+
   const loadCaller = (scope: McpInvocationScope) =>
     Effect.gen(function* () {
       yield* requireCapability(scope);
@@ -2309,11 +2317,33 @@ const make = Effect.gen(function* () {
         const projectList = yield* boardProjects;
         const workspace = yield* boardWorkspaceOf(projectList);
         const slug = input.projectSlug ?? callerBoardSlug(workspace, parent?.thread.projectId);
+        // The create check: a bad card gets its errors back and the agent tries again. After the
+        // third failed try the card is saved and flagged, so no work item is lost.
+        const check = checkNewCard({ title: input.title, description: input.description });
+        const tryKey = createTryKey(scope.thread?.threadId ?? "no-thread", input.title);
+        let checkFailed: string | undefined;
+        if (check.ok) {
+          createTries.clear(tryKey);
+        } else {
+          const failedTries = createTries.fail(tryKey);
+          if (failedTries < CREATE_CHECK_MAX_TRIES) {
+            return yield* failure(
+              "invalid_request",
+              `Create check failed (try ${failedTries} of ${CREATE_CHECK_MAX_TRIES}). ${check.errors.join(" ")}`,
+            );
+          }
+          createTries.clear(tryKey);
+          checkFailed = check.errors.join(" ");
+        }
         const created = yield* taskBoard
           .cardCreate(
             {
               title: input.title,
               actor: workspace.member,
+              ...(checkFailed === undefined ? {} : { checkFailed }),
+              ...(input.parent === undefined ? {} : { parent: input.parent }),
+              ...(input.request === undefined ? {} : { request: input.request }),
+              ...(input.domain === undefined ? {} : { domain: input.domain }),
               ...(input.description === undefined ? {} : { description: input.description }),
               ...(input.due === undefined ? {} : { due: input.due }),
               ...(input.milestone === undefined ? {} : { milestone: input.milestone }),

@@ -11,6 +11,8 @@ export type ThreadActionMenuId =
   | "project-settings"
   | "pin"
   | "unpin"
+  | "star"
+  | "unstar"
   | "settle"
   | "unsettle"
   | "auto-settle"
@@ -76,6 +78,7 @@ export interface ThreadActionMenuState {
     readonly isActive: boolean;
   } | null;
   readonly isPinned: boolean;
+  readonly isStarred: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
@@ -88,6 +91,7 @@ export interface ThreadActionMenuState {
     readonly autoSettleOptOut: boolean;
     readonly snooze: boolean;
     readonly pinning: boolean;
+    readonly starring: boolean;
     readonly titleRegeneration: boolean;
   };
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
@@ -153,6 +157,13 @@ export function buildThreadActionMenuItems(
           state.isPinned
             ? { id: "unpin" as const, label: "Unpin chat", icon: "pin-off" }
             : { id: "pin" as const, label: "Pin chat", icon: "pin" },
+        ]
+      : []),
+    ...(state.supports.starring
+      ? [
+          state.isStarred
+            ? { id: "unstar" as const, label: "Unstar chat", icon: "star" }
+            : { id: "star" as const, label: "Star chat", icon: "star" },
         ]
       : []),
     ...(state.supports.settlement

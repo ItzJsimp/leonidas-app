@@ -11,6 +11,7 @@ const baseState: ThreadActionMenuState = {
   branch: null,
   projectFilter: null,
   isPinned: false,
+  isStarred: false,
   isSettled: false,
   autoSettleEnabled: true,
   isSnoozed: false,
@@ -22,6 +23,7 @@ const baseState: ThreadActionMenuState = {
     autoSettleOptOut: true,
     snooze: true,
     pinning: true,
+    starring: true,
     titleRegeneration: true,
   },
   snoozePresets: [
@@ -52,12 +54,14 @@ describe("buildThreadActionMenuItems", () => {
         ...baseState,
         canOperate: false,
         isPinned: reversed,
+        isStarred: reversed,
         isSettled: reversed,
         isSnoozed: reversed,
       });
       const expected = reversed
         ? [
             "unpin",
+            "unstar",
             "unsettle",
             "unsnooze",
             "rename",
@@ -68,6 +72,7 @@ describe("buildThreadActionMenuItems", () => {
           ]
         : [
             "pin",
+            "star",
             "settle",
             "snooze",
             "rename",
@@ -105,10 +110,20 @@ describe("buildThreadActionMenuItems", () => {
           autoSettleOptOut: false,
           snooze: false,
           pinning: false,
+          starring: false,
           titleRegeneration: false,
         },
       }),
     ).toEqual(["rename", "mark-unread", "copy", "project-settings", "archive", "delete"]);
+  });
+
+  it("offers star or unstar by state, and hides both when the server cannot star", () => {
+    expect(ids(baseState)).toContain("star");
+    expect(ids({ ...baseState, isStarred: true })).toContain("unstar");
+    expect(ids({ ...baseState, isStarred: true })).not.toContain("star");
+    expect(
+      ids({ ...baseState, supports: { ...baseState.supports, starring: false } }),
+    ).not.toContain("star");
   });
 
   it("groups project settings with utility actions before delete", () => {
@@ -231,6 +246,7 @@ describe("buildThreadActionMenuItems", () => {
           autoSettleOptOut: false,
           snooze: false,
           pinning: false,
+          starring: false,
           titleRegeneration: false,
         },
       }),

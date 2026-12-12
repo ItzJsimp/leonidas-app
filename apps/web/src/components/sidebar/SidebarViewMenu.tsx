@@ -147,6 +147,25 @@ export function SidebarViewMenu(props: {
               </ToggleGroup>
             </div>
             <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Cache</span>
+              <ToggleGroup
+                aria-label="Cache filter"
+                variant="segmented"
+                size="segmented"
+                value={[view.cacheFilter]}
+                onValueChange={(next) => {
+                  const value = next[0];
+                  if (value === "all" || value === "cached" || value === "expired") {
+                    setView({ cacheFilter: value });
+                  }
+                }}
+              >
+                <Toggle value="all">All</Toggle>
+                <Toggle value="cached">Cached</Toggle>
+                <Toggle value="expired">Expired</Toggle>
+              </ToggleGroup>
+            </div>
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">Row density</span>
               <ToggleGroup
                 aria-label="Row density"

@@ -28,6 +28,8 @@ import { PullRequestState } from "./pullRequest.ts";
 import {
   TaskBoardDueDate,
   TaskBoardMilestoneVersion,
+  TaskBoardParentSlug,
+  TaskBoardRequestKind,
   TaskBoardTaskPriority,
   TaskBoardChecklistTick,
   TaskBoardTaskStatus,
@@ -936,6 +938,21 @@ export const OrchestratorMcpBoardTaskCreateInput = Schema.Struct({
   projectSlug: Schema.optional(
     BoardProjectSlug.annotate({
       description: "AIOS project to file the task under. Omit for the calling thread's project.",
+    }),
+  ),
+  parent: Schema.optional(
+    TaskBoardParentSlug.annotate({
+      description: "Card slug of the parent task. Set it to file a child task of that task.",
+    }),
+  ),
+  request: Schema.optional(
+    TaskBoardRequestKind.annotate({
+      description: "Set it when the task waits for a human: approval, question, review or manual.",
+    }),
+  ),
+  domain: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(100)).annotate({
+      description: "Action domain of the work, as named in INTENT.md. Trust is earned per domain.",
     }),
   ),
 });

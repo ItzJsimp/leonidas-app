@@ -202,7 +202,8 @@ fn apply(cfg: &mut Config, name: &str, values: &Map<String, Value>) -> Result<bo
         "audio" => cfg.audio = serde_json::from_value::<AudioConfig>(merged).map_err(bad)?,
         "hud" => {
             let hud = serde_json::from_value::<HudConfig>(merged).map_err(bad)?;
-            let restart = hud != cfg.hud;
+            // The theme applies at once. Only the pill switch needs a restart.
+            let restart = hud.enabled != cfg.hud.enabled;
             cfg.hud = hud;
             return Ok(restart);
         }

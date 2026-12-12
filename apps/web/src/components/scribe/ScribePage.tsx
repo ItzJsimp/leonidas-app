@@ -26,7 +26,7 @@ export interface ScribeTabProps {
 
 /** Only built tabs appear. Each later tab adds one row here. */
 const TABS = [
-  { id: "home", label: "Home", render: ScribeHomeTab },
+  { id: "home", label: "Dictate", render: ScribeHomeTab },
   { id: "transcripts", label: "Transcripts", render: ScribeTranscriptsTab },
   { id: "dictionary", label: "Dictionary", render: ScribeDictionaryTab },
   { id: "rewrite", label: "Rewrite", render: ScribeRewriteTab },

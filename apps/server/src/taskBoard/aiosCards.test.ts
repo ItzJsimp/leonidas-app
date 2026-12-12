@@ -31,6 +31,24 @@ describe("nested game repo cards", () => {
     expect(statusFromCard("cut")).toBe("retired");
     expect(statusFromCard("todo")).toBe("todo");
   });
+  it("removes the request key and bumps bounces when a request is answered", () => {
+    const raw = `---\ntype: task\nid: task-r\nname: "R"\nstatus: "Not started"\nrequest: review\n---\n# R\n`;
+    const once = applyCardPatch(
+      raw,
+      { actor: "Jake", request: null, bumpBounces: true, answered: "sent back", note: "redo" },
+      NOW,
+    );
+    expect(once).not.toMatch(/^request:/m);
+    expect(once).toMatch(/^bounces: 1$/m);
+    expect(once).toMatch(/Jake: sent back - redo/);
+    const twice = applyCardPatch(
+      once.replace("status:", "request: review\nstatus:"),
+      { actor: "Jake", request: null, bumpBounces: true, answered: "sent back" },
+      NOW,
+    );
+    expect(twice).toMatch(/^bounces: 2$/m);
+    expect(twice).not.toMatch(/^request:/m);
+  });
   it("writes status and priority back in game words and finds the nested file", () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "task-board-game-wb-"));
     const dir = NodePath.join(root, "projects", "rent-due-games", "clean-the-goo");
@@ -773,6 +791,54 @@ describe("AIOS folder reading", () => {
     expect(projects.map((project) => project.slug).sort()).toEqual(["beta", "leonidas-code"]);
     expect(projects.find((project) => project.slug === "beta")?.name).toBe("Frontmatter Name");
     expect(projects.find((project) => project.slug === "leonidas-code")?.name).toBe("Leonidas");
+  });
+
+  it("writes and reads the parent, request, domain and check_failed fields", () => {
+    const created = createCardFile(
+      root,
+      {
+        title: "Fix the date picker",
+        parent: "ship-the-docs",
+        request: "review",
+        domain: "Docs and copy",
+        checkFailed: "Add a `## Done when` section.",
+        actor: "Jake",
+      },
+      NOW,
+    );
+    expect(created.raw).toContain("parent: ship-the-docs");
+    expect(created.raw).toContain("request: review");
+    const task = cardToTask({
+      fileName: created.fileName,
+      raw: created.raw,
+      mtimeMs: NOW,
+      now: NOW,
+    });
+    expect(task).toMatchObject({
+      parent: "ship-the-docs",
+      request: "review",
+      domain: "Docs and copy",
+      checkFailed: "Add a `## Done when` section.",
+    });
+    // A card with none of the fields has none of the keys.
+    const plain = createCardFile(root, { title: "Plain card", actor: "Jake" }, NOW);
+    const plainTask = cardToTask({
+      fileName: plain.fileName,
+      raw: plain.raw,
+      mtimeMs: NOW,
+      now: NOW,
+    });
+    expect(plainTask).not.toHaveProperty("parent");
+    expect(plainTask).not.toHaveProperty("request");
+    // A bad request value and a bad parent are dropped, and a status patch keeps the fields.
+    const hand = created.raw.replace("request: review", "request: nonsense");
+    expect(
+      cardToTask({ fileName: created.fileName, raw: hand, mtimeMs: NOW, now: NOW }),
+    ).not.toHaveProperty("request");
+    const patched = applyCardPatch(created.raw, { status: "in_progress", actor: "Jake" }, NOW);
+    expect(patched).toContain("parent: ship-the-docs");
+    expect(patched).toContain("request: review");
+    expect(patched).toContain('domain: "Docs and copy"');
   });
 
   it("creates uniquely named cards and never overwrites", () => {

@@ -24,9 +24,12 @@ describe("shouldShowNoAiBanner", () => {
     const providers = [provider({ installed: false, status: "error" }), provider({})];
     expect(shouldShowNoAiBanner(providers, 0)).toBe(false);
   });
-  it("shows when every enabled account is signed out or missing", () => {
+  it("stays hidden when no account is signed in", () => {
+    const providers = [provider({ auth: { status: "unauthenticated" } as ServerProvider["auth"] })];
+    expect(shouldShowNoAiBanner(providers, 0)).toBe(false);
+  });
+  it("shows when a signed-in account cannot run a chat", () => {
     const providers = [
-      provider({ auth: { status: "unauthenticated" } as ServerProvider["auth"] }),
       provider({ installed: false, status: "error" }),
       provider({ enabled: false }),
     ];

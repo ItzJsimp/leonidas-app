@@ -45,14 +45,16 @@ Rules:
 
 ### Type
 
-| Token                    | Value                        | Use                             |
-| ------------------------ | ---------------------------- | ------------------------------- |
-| `font-sans`              | Geist, then the system stack | All UI text                     |
-| `font-mono`              | Geist Mono                   | Code, IDs, numbers that line up |
-| `font-display`           | IBM Plex Sans Condensed      | Large page titles only          |
-| `text-5xs` to `text-2xs` | 7 to 11 px                   | Badges, counters, metadata      |
-| `text-xs`, `text-sm`     | 12, 14 px                    | Dense rows and body             |
-| Tab labels               | 13 px (`WindowHeader.tsx`)   | Window tabs                     |
+| Token                    | Value                      | Use                             |
+| ------------------------ | -------------------------- | ------------------------------- |
+| `font-sans`              | Inter Variable (bundled)   | All UI text                     |
+| `font-mono`              | System monospace           | Code, IDs, numbers that line up |
+| `font-display`           | IBM Plex Sans Condensed    | Large page titles only          |
+| `text-5xs` to `text-2xs` | 7 to 11 px                 | Badges, counters, metadata      |
+| `text-xs`, `text-sm`     | 12, 14 px                  | Dense rows and body             |
+| Tab labels               | 13 px (`WindowHeader.tsx`) | Window tabs                     |
+
+The CSS stack names Geist and Geist Mono first, but the app does not ship them. A computer with them installed shows them. All other computers show Inter and the system monospace font (Consolas on Windows). Design for what ships.
 
 Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that update or compare use `tabular-nums`.
 
@@ -110,35 +112,35 @@ One shared component for every "long list plus detail" tab: Decisions, Logs, Wik
 
 ## Rail groups
 
-The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/src/components/twoState/railItems.ts) gives each item its group, in this order. The renames marked "was" are still targets.
+The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/src/components/twoState/railItems.ts) gives each item its group, in this order.
 
 | Group         | Tab                             | Its one job                                            |
 | ------------- | ------------------------------- | ------------------------------------------------------ |
-| Home          | Chat                            | Talk with Leonidas and run agents                      |
-| Home          | Command Center                  | See everything at a glance, jump anywhere              |
+| Main          | Chat                            | Talk with Leonidas and run agents                      |
+| Main          | Home (was Command Center)       | See everything at a glance, jump anywhere              |
 | Work          | Today                           | Plan and run the day                                   |
 | Work          | Notifications                   | What changed or needs action, plus toasts              |
 | Work          | Tasks                           | What to do                                             |
 | Work          | Projects                        | Projects and their files. The AIOS is the Home project |
 | Brain         | Memory                          | What Leonidas knows (Browse plus brain map)            |
-| Brain         | Skills (was Library)            | Open, edit, create and switch skills                   |
+| Brain         | Skills                          | Open, edit, create and switch skills                   |
 | Brain         | Agents (Subagents plus Helpers) | Build your agent team, see every run                   |
 | Brain         | Automations                     | See and control everything that runs alone             |
 | Create        | Scribe                          | Dictation and rewrite                                  |
 | Create        | Meetings                        | Record, read and share calls                           |
 | Create        | Images                          | Make pictures locally                                  |
-| Create        | Attachments (was Files)         | Every upload and agent output                          |
+| Create        | Attachments                     | Every upload and agent output                          |
 | Business only | Team, Marketing, Content        | Business workspace tabs                                |
 | Builder only  | Developer                       | Git, pull requests, terminals                          |
 | Bottom        | Usage, Settings                 |                                                        |
 
 Labels are one plain word. Business tabs follow the workspace template flag; Developer follows the builder flag.
 
-- **One state, no collapse:** each tab is an icon with its name under it. The top of the rail is the workspace picker (picture tile; it opens the workspace menu). A thin divider separates the groups. The rail always shows every tab, Notifications included, with its count.
-- **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Notifications, Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
-- **Bottom:** Usage and Settings show the icon alone (Usage is a gauge). Their names stay in the tooltip and the `aria-label`.
+- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
+- **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
+- **Bottom:** Usage and Settings stay fixed, with their names.
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.
-- Every tab stays visible: a long business rail scrolls, it does not fold. The list fades at each edge that has more rows out of view (3 rem deep, so it reaches into the next row; a row is 38 px). The workspace picker and Usage and Settings stay fixed.
+- A long rail scrolls. The list fades at each edge that has more rows out of view (3 rem deep). The workspace picker and Usage and Settings stay fixed.
 
 ## Chat details panel
 

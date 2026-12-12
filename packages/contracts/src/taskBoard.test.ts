@@ -5,6 +5,7 @@ import {
   TaskBoardCardUpdateInput,
   TaskBoardDueDate,
   TaskBoardMilestoneVersion,
+  TaskBoardRequestAnswerInput,
   TaskBoardRoadmap,
 } from "./taskBoard.ts";
 import {
@@ -77,5 +78,17 @@ describe("task milestone versions", () => {
     ).toBeNull();
     expect(decodeAgentCreate({ title: "Plan", milestone: "0.22.0" }).milestone).toBe("0.22.0");
     expect(decodeAgentUpdate({ taskId: "task-plan", milestone: null }).milestone).toBeNull();
+  });
+});
+
+describe("TaskBoardRequestAnswerInput", () => {
+  const decodeAnswer = Schema.decodeUnknownSync(TaskBoardRequestAnswerInput);
+  it("decodes each action and requires a note where one is needed", () => {
+    const base = { taskId: "task-a", actor: "Jake" };
+    expect(decodeAnswer({ ...base, answer: { action: "approve" } }).answer.action).toBe("approve");
+    expect(decodeAnswer({ ...base, answer: { action: "accept" } }).answer.action).toBe("accept");
+    expect(() => decodeAnswer({ ...base, answer: { action: "deny" } })).toThrow();
+    expect(() => decodeAnswer({ ...base, answer: { action: "answer" } })).toThrow();
+    expect(() => decodeAnswer({ ...base, answer: { action: "sendBack", note: " " } })).toThrow();
   });
 });

@@ -50,7 +50,7 @@ describe("subagents.logic", () => {
 
   it("has the Agents tabs, with Profile first", () => {
     expect(AGENT_TABS.map((tab) => tab.id)).toEqual(["profile", "team", "runs", "starters"]);
-    expect(AGENT_TABS.map((tab) => tab.label)).toEqual(["Profile", "Team", "Runs", "Starters"]);
+    expect(AGENT_TABS.map((tab) => tab.label)).toEqual(["Profile", "Roster", "Runs", "Starters"]);
   });
 
   it("labels a cost, and says when it is tiny or unknown", () => {

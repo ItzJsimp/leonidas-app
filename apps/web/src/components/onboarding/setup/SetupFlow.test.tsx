@@ -193,12 +193,12 @@ it("skips one step at a time and colors the progress bar", async () => {
     document.body.querySelector(`[aria-label^="${step}, "]`)?.getAttribute("aria-label");
   expect(label("You")).toBe("You, current step");
 
-  await act(async () => button("Skip").click());
+  await act(async () => button("Skip this step").click());
   expect(document.body.textContent).toContain("Continue without an AI");
   expect(label("You")).toBe("You, to do");
   expect(label("AI account")).toBe("AI account, current step");
 
-  await act(async () => button("Skip").click());
+  await act(async () => button("Skip this step").click());
   expect(document.body.textContent).toContain("Skip for now");
   expect(document.body.textContent).not.toContain("Continue without an AI");
   expect(completeOnboarding).not.toHaveBeenCalled();
@@ -212,15 +212,15 @@ it("marks a finished step done on the progress bar", async () => {
   );
 });
 
-it("leaves setup from any step with Set up later", async () => {
+it("leaves setup from any step with Finish later", async () => {
   await act(async () => root.render(<SetupFlow localAvailable onDone={() => {}} />));
-  await act(async () => button("Set up later").click());
+  await act(async () => button("Finish later").click());
   expect(completeOnboarding).toHaveBeenCalledOnce();
   expect(navigate).toHaveBeenCalledWith({ to: "/command-center", replace: true });
 });
 
 it("counts a skipped setup as started so the rail can resume it", async () => {
   await act(async () => root.render(<SetupFlow localAvailable onDone={() => {}} />));
-  await act(async () => button("Skip").click());
+  await act(async () => button("Skip this step").click());
   expect(storedState().startedAt).not.toBeNull();
 });

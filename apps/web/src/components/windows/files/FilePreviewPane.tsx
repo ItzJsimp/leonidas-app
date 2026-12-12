@@ -142,7 +142,7 @@ export function FilePreviewPane({
           mimeType={file.mimeType ?? "application/octet-stream"}
           sizeBytes={file.sizeBytes}
           asset={{ environmentId, attachmentId: file.id }}
-          origin="Files"
+          origin="Attachments"
         />
       ) : null}
     </section>

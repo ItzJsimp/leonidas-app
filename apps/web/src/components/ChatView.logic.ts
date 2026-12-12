@@ -74,6 +74,9 @@ export const ENVIRONMENT_RECONNECT_WARNING_GRACE_MS = 2_000;
 // The first connection after a page load can take seconds on a slow link. A warning that shows and
 // clears a moment later only makes the composer jump.
 export const ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS = 8_000;
+// The app opens its window before its own server answers. A busy computer can take this long to
+// start that server, and a warning during a normal start reads as a fault.
+export const ENVIRONMENT_STARTUP_WARNING_GRACE_MS = 30_000;
 
 export function agentControlledBrowserCloseConfirmation(
   surfaces: readonly RightPanelSurface[],
@@ -464,13 +467,15 @@ export function resolveDraftPromotionNavigationTarget(input: {
 
 export function scheduleEnvironmentReconnectWarning(
   showWarning: () => void,
-  phase: "connecting" | "reconnecting" = "reconnecting",
+  phase: "starting" | "connecting" | "reconnecting" = "reconnecting",
 ): () => void {
   const timeoutId = globalThis.setTimeout(
     showWarning,
-    phase === "connecting"
-      ? ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS
-      : ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
+    phase === "starting"
+      ? ENVIRONMENT_STARTUP_WARNING_GRACE_MS
+      : phase === "connecting"
+        ? ENVIRONMENT_FIRST_CONNECT_WARNING_GRACE_MS
+        : ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   );
   return () => globalThis.clearTimeout(timeoutId);
 }

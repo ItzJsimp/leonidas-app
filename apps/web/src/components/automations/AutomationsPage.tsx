@@ -70,8 +70,8 @@ import { rovingGroup } from "~/lib/rovingGroup";
 export type AutomationsView = "automations" | "machine";
 
 const VIEWS = [
-  { id: "automations", label: "Automations" },
-  { id: "machine", label: "Machine" },
+  { id: "automations", label: "Scheduled" },
+  { id: "machine", label: "This computer" },
 ] as const;
 
 const TONE = {
@@ -169,6 +169,22 @@ export function AutomationsPage(props: {
                   </EmptyHeader>
                   <Button variant="outline" onClick={data.refresh}>
                     Try again
+                  </Button>
+                </Empty>
+              ) : !data.loading && data.rows.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <ZapIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>No automations yet</EmptyTitle>
+                    <EmptyDescription>
+                      An automation is a task that Leonidas runs for you on a schedule, such as a
+                      morning summary.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <Button render={<Link to="/settings/scheduled-tasks" />}>
+                    Create an automation
                   </Button>
                 </Empty>
               ) : (

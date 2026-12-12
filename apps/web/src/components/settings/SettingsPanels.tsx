@@ -846,7 +846,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? ["Quit shortcut"] : []),
       ...(isTextGenerationModelDirty ? ["Model for writing text"] : []),
       ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
-        ? ["Thread title instructions"]
+        ? ["Chat title instructions"]
         : []),
       ...(isPromptPredictionDirty ? ["Prediction source and limit"] : []),
       ...getChangedBrowserSettingLabels(settings),
@@ -2686,7 +2686,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
 
             <SettingsRow
               {...searchableSetting("working-shelf")}
-              description="Put chats that are working or being watched in a Working section. They go back to the top of the inbox when they need you."
+              description="Put chats that are working or being watched in a Working section. They go back to the top of the chat list when they need you."
               resetAction={
                 settings.sidebarWorkingShelfEnabled !==
                 DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
@@ -4041,7 +4041,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
         <SettingsSection id="about" title="About">
           <SettingsRow title="Your AI, your files" description={OWN_YOUR_BRAIN_LINE} />
           <SettingsRow
-            title="Updates and update notes"
+            title="Update history"
             description="See what changed in every version."
             control={<ReleaseHistoryButton />}
           />

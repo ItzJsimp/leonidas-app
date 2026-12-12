@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { clampRatio, keyRatio, paneLayout, stepRatio } from "./shellLayout";
+import {
+  clampRailWidth,
+  clampRatio,
+  keyRailWidth,
+  keyRatio,
+  paneLayout,
+  RAIL_DEFAULT_WIDTH,
+  RAIL_MAX_WIDTH,
+  RAIL_MIN_WIDTH,
+  stepRatio,
+} from "./shellLayout";
 
 describe("paneLayout", () => {
   it("splits at 1280 px and wider when the split is on", () => {
@@ -61,5 +71,23 @@ describe("keyRatio", () => {
   });
   it("ignores other keys", () => {
     expect(keyRatio("a", 0.5, 1200)).toBeNull();
+  });
+});
+
+describe("sidebar width", () => {
+  it("holds a dragged width between the limits and rounds it", () => {
+    expect(clampRailWidth(100)).toBe(RAIL_MIN_WIDTH);
+    expect(clampRailWidth(900)).toBe(RAIL_MAX_WIDTH);
+    expect(clampRailWidth(212.4)).toBe(212);
+    expect(clampRailWidth(Number.NaN)).toBe(RAIL_DEFAULT_WIDTH);
+  });
+
+  it("steps 8 px with the arrow keys and jumps to a limit with Home and End", () => {
+    expect(keyRailWidth("ArrowRight", 200)).toBe(208);
+    expect(keyRailWidth("ArrowLeft", 200)).toBe(192);
+    expect(keyRailWidth("ArrowLeft", RAIL_MIN_WIDTH)).toBe(RAIL_MIN_WIDTH);
+    expect(keyRailWidth("Home", 250)).toBe(RAIL_MIN_WIDTH);
+    expect(keyRailWidth("End", 250)).toBe(RAIL_MAX_WIDTH);
+    expect(keyRailWidth("a", 250)).toBeNull();
   });
 });
