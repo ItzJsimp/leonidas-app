@@ -229,7 +229,7 @@ export function ContextWindowMeter(props: {
     usage === null
       ? "They show after the first reply."
       : usage.maxTokens !== null
-        ? `${formatContextWindowTokens(usage.usedTokens)} of ${formatContextWindowTokens(usage.maxTokens)} tokens in memory${
+        ? `${formatContextWindowTokens(usage.usedTokens)} of ${formatContextWindowTokens(usage.maxTokens ?? null)} tokens in memory${
             usage.compactsAutomatically && normalizedPercentage >= 70
               ? `. ${formatContextWindowCompactionMessage(modelDisplayName, usage.autoCompactThreshold)}`
               : ""

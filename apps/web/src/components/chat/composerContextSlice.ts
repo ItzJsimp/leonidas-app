@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
+import { useStableCallback } from "../../hooks/useStableCallback";
+
 import type { ContextWindowSnapshot } from "../../lib/contextWindow";
 import type { VelocitySummary } from "./AgentVelocityMeter.logic";
 
@@ -36,11 +38,7 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
     onCompactRef.current = input.onCompact;
   });
   const onCompact = useCallback(() => onCompactRef.current(), []);
-  const onLightCopyRef = useRef(input.onLightCopy);
-  useLayoutEffect(() => {
-    onLightCopyRef.current = input.onLightCopy;
-  });
-  const onLightCopy = useCallback(() => onLightCopyRef.current(), []);
+  const onLightCopy = useStableCallback(input.onLightCopy);
   const {
     contextWindow,
     velocity,
