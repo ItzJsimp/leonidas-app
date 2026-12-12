@@ -12632,6 +12632,44 @@
           "note": "Imported from the project's issue tracker"
         }
       ]
+    },
+    {
+      "id": "task-make-the-wayfinder-tracker-line-use-the-board-tools",
+      "project": "leonidas-app",
+      "title": "Make the wayfinder tracker line use the board tools",
+      "description": "",
+      "status": "todo",
+      "priority": "high",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1796972400000,
+      "updatedAt": 1797054565143.3967,
+      "labels": [
+        "leonidas"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": "Medium",
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 1
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-make-the-wayfinder-tracker-line-use-the-board-tools",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
     }
   ]
 }
