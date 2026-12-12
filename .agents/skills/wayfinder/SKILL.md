@@ -13,6 +13,8 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/engineering/wayfinder, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: plan
 ---
 
 A loose idea has arrived, too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** on the repo's issue tracker, then works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.

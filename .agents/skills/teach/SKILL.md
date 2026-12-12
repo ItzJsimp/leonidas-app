@@ -15,6 +15,8 @@ verified: 2026-08-21
 related: ["[[skills-index]]", "[[system-prompt-authoring]]"]
 generated: false
 license: MIT
+metadata:
+  job: ask
 ---
 
 The user has asked you to teach them something. This is a stateful request - they intend to learn the topic over multiple sessions.

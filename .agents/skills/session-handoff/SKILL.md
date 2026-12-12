@@ -8,6 +8,7 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/handoff@abeeaf9"]
+  job: build
 license: MIT
 ---
 
