@@ -1271,6 +1271,7 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
   const openWithGate = (
     verdict: NativeSpawnVerdict,
     runtimeMode: "auto" | "full-access" = "auto",
+    agents?: ReadonlyArray<{ readonly name: string; readonly model?: string }>,
   ) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1310,6 +1311,7 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
                 backgroundTasks: () => Effect.succeed(false),
                 stopTask: () => Effect.void,
                 interrupt: Effect.void,
+                ...(agents === undefined ? {} : { supportedAgents: Effect.succeed(agents) }),
                 close: Effect.void,
               };
             }),
@@ -1377,7 +1379,25 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
             { signal: new AbortController().signal },
           ),
         );
-      return { asked, callAgent, callHook, matcher };
+      const appSpawnMatcher = openedOptions?.hooks?.PreToolUse?.[1];
+      const callAppSpawnHook = (toolName: string, agentId?: string) =>
+        Effect.promise(() =>
+          appSpawnMatcher!.hooks[0]!(
+            {
+              hook_event_name: "PreToolUse",
+              session_id: "native-thread-claude-native-spawn",
+              transcript_path: "",
+              cwd: "/workspace",
+              tool_name: toolName,
+              tool_input: { task: "Build it" },
+              tool_use_id: "tool-mcp-1",
+              ...(agentId === undefined ? {} : { agent_id: agentId }),
+            },
+            "tool-mcp-1",
+            { signal: new AbortController().signal },
+          ),
+        );
+      return { asked, callAgent, callHook, matcher, appSpawnMatcher, callAppSpawnHook };
     }).pipe(
       Effect.provide(
         Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),
@@ -1443,6 +1463,37 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
           assert.equal(asked[0]?.callerIsSubagent, true);
         }),
       ),
+  );
+
+  it.effect("audit 4: with no model in the call, the gate checks the agent type's own model", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { asked, callAgent } = yield* openWithGate({ allow: true }, "auto", [
+          { name: "Explore", model: "haiku" },
+          { name: "general-purpose", model: "inherit" },
+        ]);
+        yield* callAgent({ description: "Find", prompt: "Find it", subagent_type: "Explore" });
+        assert.match(asked[0]?.model ?? "", /haiku/);
+        assert.equal(asked[0]?.label, "Explore");
+      }),
+    ),
+  );
+
+  it.effect("audit 1: a native subagent cannot call the app tools that start agents", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { appSpawnMatcher, callAppSpawnHook } = yield* openWithGate({ allow: true });
+        assert.include(appSpawnMatcher?.matcher ?? "", "mcp__leonidas__leo_delegate_task");
+        const fromSubagent = yield* callAppSpawnHook("mcp__leonidas__leo_delegate_task", "agent-7");
+        assert.equal(
+          (fromSubagent as { hookSpecificOutput?: { permissionDecision?: string } })
+            .hookSpecificOutput?.permissionDecision,
+          "deny",
+        );
+        // The chat itself may still start agents.
+        assert.deepEqual(yield* callAppSpawnHook("mcp__leonidas__leo_delegate_task"), {});
+      }),
+    ),
   );
 
   it.effect("Full access: a PreToolUse hook on Agent runs the gate and denies a refusal", () =>

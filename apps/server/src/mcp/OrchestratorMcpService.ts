@@ -2840,21 +2840,24 @@ const make = Effect.gen(function* () {
           }),
           "day",
         );
+        const spawnFactsInput = {
+          threadId: scope.thread.threadId,
+          account: target.modelSelection.instanceId,
+          sinceIso: DateTime.formatIso(DateTime.toUtc(dayStart)),
+        };
         const spawnFacts = yield* subagentRuns
-          .spawnContext(
-            {
-              threadId: scope.thread.threadId,
-              account: target.modelSelection.instanceId,
-              sinceIso: DateTime.formatIso(DateTime.toUtc(dayStart)),
-            },
-            usageService.rateFor,
-          )
+          .spawnContext(spawnFactsInput, usageService.rateFor)
           .pipe(
             Effect.mapError(() =>
               failure("orchestration_error", "Unable to read the subagent runs."),
             ),
           );
         const gate = {
+          // A failed recount keeps the first count, so the gate never fails open on it.
+          recountRunning: subagentRuns.spawnContext(spawnFactsInput, usageService.rateFor).pipe(
+            Effect.map((facts) => facts.runningChildren),
+            Effect.orElseSucceed(() => spawnFacts.runningChildren),
+          ),
           callerDepth: spawnFacts.depth,
           callerCanSpawn: spawnFacts.callerCanSpawn,
           runningChildren: spawnFacts.runningChildren,
@@ -2865,35 +2868,38 @@ const make = Effect.gen(function* () {
               ? null
               : yield* usageService.rateFor(target.modelSelection.model),
         };
-        if (persona === undefined) {
-          yield* confirmDelegatedSpawn({
-            parent,
-            cwd: yield* parentCwd,
-            task: input.task,
-            model: target.modelSelection.model,
-            account: targetProvider?.displayName ?? target.modelSelection.instanceId,
-            reason: input.title ?? input.task,
-            appFreeModels: delegationSettings.subagentFreeTierModels,
-            approvalId,
-            gate,
-            details: cardDetails,
-          });
-        } else {
-          yield* confirmPersonaSpawn({
-            persona,
-            parent,
-            ...(personaEngine?.kind === "larger" ? { engineNote: personaEngine.note } : {}),
-            model: target.modelSelection.model,
-            account:
-              providers.find((provider) => provider.instanceId === target.modelSelection.instanceId)
-                ?.displayName ?? target.modelSelection.instanceId,
-            reason: input.title ?? input.task,
-            appFreeModels: delegationSettings.subagentFreeTierModels,
-            approvalId,
-            gate,
-            details: cardDetails,
-          });
-        }
+        // The child slot stays taken until the dispatch stores the child, then it is released.
+        const releaseChildSlot =
+          persona === undefined
+            ? yield* confirmDelegatedSpawn({
+                parent,
+                cwd: yield* parentCwd,
+                task: input.task,
+                model: target.modelSelection.model,
+                account: targetProvider?.displayName ?? target.modelSelection.instanceId,
+                instanceId: target.modelSelection.instanceId,
+                reason: input.title ?? input.task,
+                appFreeModels: delegationSettings.subagentFreeTierModels,
+                approvalId,
+                gate,
+                details: cardDetails,
+              })
+            : yield* confirmPersonaSpawn({
+                persona,
+                parent,
+                instanceId: target.modelSelection.instanceId,
+                ...(personaEngine?.kind === "larger" ? { engineNote: personaEngine.note } : {}),
+                model: target.modelSelection.model,
+                account:
+                  providers.find(
+                    (provider) => provider.instanceId === target.modelSelection.instanceId,
+                  )?.displayName ?? target.modelSelection.instanceId,
+                reason: input.title ?? input.task,
+                appFreeModels: delegationSettings.subagentFreeTierModels,
+                approvalId,
+                gate,
+                details: cardDetails,
+              });
         const key = yield* requestKey(input.clientRequestId);
         const commandId = stableCommandId({
           scope,
@@ -2952,6 +2958,7 @@ const make = Effect.gen(function* () {
               : {}),
           })
           .pipe(
+            Effect.ensuring(Effect.sync(releaseChildSlot)),
             Effect.mapError((error) =>
               failure(
                 "orchestration_error",

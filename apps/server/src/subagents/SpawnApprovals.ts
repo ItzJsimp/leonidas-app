@@ -50,7 +50,19 @@ export interface SpawnApprovalsShape {
     readonly threadId: ThreadId;
     readonly subagent: string;
     readonly model: string;
+    readonly instanceId?: string | undefined;
   }) => Effect.Effect<boolean>;
+  /**
+   * Takes one running-child slot for a parent chat, or returns null when `max` slots are taken.
+   * `running` is the stored count. A slot counts until `release` runs or `ttlMs` passes, so
+   * parallel spawns that are not stored yet still count. Check and take are one step.
+   */
+  readonly tryReserveChild: (input: {
+    readonly threadId: ThreadId;
+    readonly running: number;
+    readonly max: number;
+    readonly ttlMs: number;
+  }) => Effect.Effect<(() => void) | null>;
   /**
    * Shows the card and waits for the answer. Interrupting the caller removes the card.
    * With `waitFor`, a call that gets no answer in time returns `still_waiting` and the card
@@ -109,8 +121,12 @@ const localDay = Effect.map(Clock.currentTimeMillis, (millis) =>
   DateTime.formatIsoDate(DateTime.makeZonedUnsafe(millis, { timeZone: DateTime.zoneMakeLocal() })),
 );
 
-const allowanceKey = (threadId: string, subagent: string, model: string) =>
-  `${threadId}\u0000${subagent}\u0000${model}`;
+const allowanceKey = (
+  threadId: string,
+  subagent: string,
+  model: string,
+  instanceId: string | undefined,
+) => `${threadId}\u0000${subagent}\u0000${model}\u0000${instanceId ?? ""}`;
 
 export const makeSpawnApprovals = Effect.gen(function* () {
   const open = yield* SubscriptionRef.make<SubagentSpawnApprovals>([]);
@@ -124,6 +140,9 @@ export const makeSpawnApprovals = Effect.gen(function* () {
   // Answers that arrived while no call was waiting, kept until the retry takes them.
   const settled = new Map<string, SubagentSpawnDecision>();
   const allowances = new Set<string>();
+  // Child slots per parent chat. `total` is the running count the slot was taken against, plus
+  // one. Once the child is stored, the stored count catches up, so the slot does not count twice.
+  const childSlots = new Map<string, Array<{ readonly total: number; readonly until: number }>>();
   let today: DayCounts = { day: "", spawns: 0, waited: 0, startTokens: 0 };
   let statsFile: string | null = null;
   const forToday = Effect.map(localDay, (day) => {
@@ -149,8 +168,31 @@ export const makeSpawnApprovals = Effect.gen(function* () {
 
   return {
     pending: SubscriptionRef.changes(open),
-    isAllowedForThread: ({ threadId, subagent, model }) =>
-      Effect.sync(() => allowances.has(allowanceKey(threadId, subagent, model))),
+    isAllowedForThread: ({ threadId, subagent, model, instanceId }) =>
+      Effect.sync(() => allowances.has(allowanceKey(threadId, subagent, model, instanceId))),
+    tryReserveChild: ({ threadId, running, max, ttlMs }) =>
+      Effect.map(Clock.currentTimeMillis, (now) => {
+        // Chats that never spawn again would keep their expired slots, so sweep them now and then.
+        if (childSlots.size > MAX_THREAD_ALLOWANCES) {
+          for (const [key, slots] of childSlots) {
+            if (slots.every((slot) => slot.until <= now)) childSlots.delete(key);
+          }
+        }
+        const live = (childSlots.get(threadId) ?? []).filter((slot) => slot.until > now);
+        const taken = live.reduce((most, slot) => Math.max(most, slot.total), running);
+        if (taken >= max) {
+          if (live.length === 0) childSlots.delete(threadId);
+          else childSlots.set(threadId, live);
+          return null;
+        }
+        const slot = { total: taken + 1, until: now + ttlMs };
+        childSlots.set(threadId, [...live, slot]);
+        return () => {
+          const rest = (childSlots.get(threadId) ?? []).filter((entry) => entry !== slot);
+          if (rest.length === 0) childSlots.delete(threadId);
+          else childSlots.set(threadId, rest);
+        };
+      }),
     request: (approval, options?: { readonly waitFor?: Duration.Duration }) =>
       Effect.gen(function* () {
         const early = settled.get(approval.id);
@@ -202,7 +244,9 @@ export const makeSpawnApprovals = Effect.gen(function* () {
         }
         settled.delete(approval.id);
         if (outcome.kind === "allow_thread") {
-          allowances.add(allowanceKey(approval.threadId, approval.subagent, approval.model));
+          allowances.add(
+            allowanceKey(approval.threadId, approval.subagent, approval.model, approval.instanceId),
+          );
           // Oldest grant goes first; a Set keeps insertion order.
           if (allowances.size > MAX_THREAD_ALLOWANCES) {
             allowances.delete(allowances.values().next().value!);

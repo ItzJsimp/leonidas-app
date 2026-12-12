@@ -33,6 +33,8 @@ export const SubagentSpawnApproval = Schema.Struct({
   subagent: TrimmedNonEmptyString,
   model: TrimmedNonEmptyString,
   account: Schema.String,
+  /** The provider instance that pays. "Allow for this chat" covers this account only. */
+  instanceId: Schema.optional(Schema.String),
   reason: Schema.String,
   filesInScope: Schema.Array(Schema.String),
   toolCount: NonNegativeInt,

@@ -75,6 +75,7 @@ const spawnApprovalsAnswering = (
 ): SpawnApprovalsShape => ({
   pending: Stream.empty,
   isAllowedForThread: () => Effect.succeed(false),
+  tryReserveChild: () => Effect.succeed(() => {}),
   request: (approval) =>
     Effect.sync(() => {
       requested?.push({ subagent: approval.subagent, model: approval.model });
