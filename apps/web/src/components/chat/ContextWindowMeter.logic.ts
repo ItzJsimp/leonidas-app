@@ -121,9 +121,27 @@ export function formatContextWindowCost(cost: {
 
 export type ContextSeverity = "normal" | "warning" | "critical";
 
-/** Ring color by how full the chat memory is: blue under 40%, yellow 40 to 69%, red from 70%. */
+/** Ring color by how full the chat memory is: blue under 40%, yellow 40 to 89%, red from 90%. */
 export function contextSeverity(usedPercent: number): ContextSeverity {
-  if (usedPercent >= 70) return "critical";
+  if (usedPercent >= 90) return "critical";
   if (usedPercent >= 40) return "warning";
   return "normal";
+}
+
+/** The plain sentence at the top of the memory card. */
+export function contextHeadline(usedPercent: number | null): string {
+  if (usedPercent === null || !Number.isFinite(usedPercent)) return "No numbers yet";
+  if (usedPercent >= 90) return "Memory is almost full";
+  if (usedPercent >= 70) return "Memory is filling up";
+  return "Plenty of room";
+}
+
+/** A light copy only helps a big chat whose prompt cache has ended. */
+export const LIGHT_COPY_SUGGESTION_MIN_TOKENS = 100_000;
+
+export function shouldSuggestLightCopy(input: {
+  readonly usedTokens: number | null | undefined;
+  readonly reuseEnded: boolean;
+}): boolean {
+  return input.reuseEnded && (input.usedTokens ?? 0) >= LIGHT_COPY_SUGGESTION_MIN_TOKENS;
 }

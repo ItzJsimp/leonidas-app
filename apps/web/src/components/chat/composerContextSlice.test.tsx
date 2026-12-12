@@ -14,6 +14,8 @@ const base = {
   velocity: null,
   compactUnavailable: false,
   compactDisabledReason: null,
+  lightCopyUnavailable: false,
+  onLightCopy: () => {},
 };
 
 async function mount() {

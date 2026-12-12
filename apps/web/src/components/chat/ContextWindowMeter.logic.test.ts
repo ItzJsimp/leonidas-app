@@ -2,7 +2,9 @@ import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3
 import { describe, expect, it } from "vite-plus/test";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import {
+  contextHeadline,
   contextSeverity,
+  shouldSuggestLightCopy,
   formatContextWindowCompactionMessage,
   hasAvailableCompactionProvider,
   hasDismissedResumeCompaction,
@@ -265,7 +267,27 @@ describe("contextSeverity", () => {
     expect(contextSeverity(39.9)).toBe("normal");
     expect(contextSeverity(40)).toBe("warning");
     expect(contextSeverity(69.9)).toBe("warning");
-    expect(contextSeverity(70)).toBe("critical");
+    expect(contextSeverity(78)).toBe("warning");
+    expect(contextSeverity(89.9)).toBe("warning");
+    expect(contextSeverity(90)).toBe("critical");
     expect(contextSeverity(100)).toBe("critical");
+  });
+});
+
+describe("contextHeadline", () => {
+  it("says how the chat is doing in plain words", () => {
+    expect(contextHeadline(null)).toBe("No numbers yet");
+    expect(contextHeadline(20)).toBe("Plenty of room");
+    expect(contextHeadline(78)).toBe("Memory is filling up");
+    expect(contextHeadline(95)).toBe("Memory is almost full");
+  });
+});
+
+describe("shouldSuggestLightCopy", () => {
+  it("needs a big chat and ended reuse", () => {
+    expect(shouldSuggestLightCopy({ usedTokens: 156_000, reuseEnded: true })).toBe(true);
+    expect(shouldSuggestLightCopy({ usedTokens: 156_000, reuseEnded: false })).toBe(false);
+    expect(shouldSuggestLightCopy({ usedTokens: 60_000, reuseEnded: true })).toBe(false);
+    expect(shouldSuggestLightCopy({ usedTokens: null, reuseEnded: true })).toBe(false);
   });
 });

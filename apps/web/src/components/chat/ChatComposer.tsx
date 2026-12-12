@@ -729,6 +729,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     compactUnavailable: compactDisabled,
     compactDisabledReason,
     onCompact: onCompactContext,
+    lightCopyUnavailable,
+    onLightCopy,
   } = context;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
@@ -6897,6 +6899,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     }
                     compactDisabledReason={resolvedCompactDisabledReason}
                     {...(compactCommandAvailable ? { onCompactContext: compactThreadContext } : {})}
+                    onLightCopy={onLightCopy}
+                    lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
                   />
                 </div>
               </div>

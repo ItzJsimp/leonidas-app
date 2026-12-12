@@ -8554,7 +8554,11 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const onForkFromRun = useCallback(
-    async (input: { readonly sourceThreadId: ThreadId; readonly runId: RunId }) => {
+    async (input: {
+      readonly sourceThreadId: ThreadId;
+      readonly runId: RunId;
+      readonly light?: boolean;
+    }) => {
       if (!activeThread || activeEnvironmentUnavailable) return;
       const targetThreadId = newThreadId();
       const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
@@ -8564,7 +8568,8 @@ export default function ChatView(props: ChatViewProps) {
           sourceThreadId: input.sourceThreadId,
           targetThreadId,
           runId: input.runId,
-          title: `${activeThread.title} (copy)`,
+          title: `${activeThread.title} (${input.light === true ? "light copy" : "copy"})`,
+          ...(input.light === true ? { light: true } : {}),
         },
       });
       if (result._tag === "Failure") {
@@ -8599,6 +8604,15 @@ export default function ChatView(props: ChatViewProps) {
       setThreadError,
     ],
   );
+  // A light copy forks from the newest finished reply, so it waits for one.
+  const lightCopyRunId =
+    activeThreadShell?.latestRun?.status === "completed" ? activeThreadShell.latestRun.runId : null;
+  const lightCopyUnavailable =
+    lightCopyRunId === null || !activeThread || activeEnvironmentUnavailable;
+  const onLightCopy = () => {
+    if (lightCopyUnavailable || !activeThread) return;
+    void onForkFromRun({ sourceThreadId: activeThread.id, runId: lightCopyRunId, light: true });
+  };
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -8646,6 +8660,8 @@ export default function ChatView(props: ChatViewProps) {
     compactUnavailable: compactThreadUnavailable,
     compactDisabledReason,
     onCompact: onCompactContext,
+    lightCopyUnavailable,
+    onLightCopy,
   });
 
   const onResume = async () => {

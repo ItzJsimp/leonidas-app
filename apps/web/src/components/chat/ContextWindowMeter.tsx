@@ -1,14 +1,18 @@
+import type { ReactNode } from "react";
 import { cacheStatusLabel, useCacheAwareness, useCacheActionWarning } from "./CacheAwareness";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { type ContextWindowSnapshot, formatContextWindowTokens } from "~/lib/contextWindow";
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { usedPercentLabel } from "../../lib/usageLimitsPopover";
 import {
   formatContextWindowCompactionMessage,
   formatContextWindowCost,
+  contextHeadline,
   contextSeverity,
+  shouldSuggestLightCopy,
 } from "./ContextWindowMeter.logic";
-import { Minimize2Icon } from "lucide-react";
+import { ChevronRightIcon, FeatherIcon, Minimize2Icon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { formatTpsLabel } from "./AgentVelocityMeter.logic";
 import { composerFloatingLayerProps } from "./composerEventScope";
@@ -86,6 +90,88 @@ export function ContextRing({
   );
 }
 
+function StatTile({ label, value, cold }: { label: string; value: string; cold?: boolean }) {
+  return (
+    <div className={cn("min-w-0 rounded-lg bg-card px-2.5 py-2", cold && "bg-warning-surface")}>
+      <div className="text-muted-foreground text-2xs">{label}</div>
+      <div
+        className={cn(
+          "mt-0.5 text-xs font-medium tabular-nums [overflow-wrap:anywhere] text-balance",
+          cold && "text-warning-foreground",
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function FoldRow({
+  title,
+  summary,
+  warn,
+  children,
+}: {
+  title: string;
+  summary: string;
+  warn?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70">
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-90 motion-reduce:transition-none"
+        />
+        <span className="font-medium">{title}</span>
+        <span
+          className={cn(
+            "ms-auto tabular-nums text-muted-foreground",
+            warn && "text-warning-foreground",
+          )}
+        >
+          {summary}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="ps-8 pe-2.5 pb-2.5">{children}</div>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+function ActionRow({
+  icon,
+  label,
+  description,
+  disabled,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  description: string;
+  disabled?: boolean | undefined;
+  onClick?: (() => void) | undefined;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      className="h-auto w-full items-start justify-start gap-2.5 px-2.5 py-2 text-left whitespace-normal"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {icon}
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs font-medium">{label}</span>
+        <span className="text-pretty font-normal text-muted-foreground text-xs leading-4">
+          {description}
+        </span>
+      </span>
+    </Button>
+  );
+}
+
 /**
  * The composer's one usage control, beside Send: a context ring with the tokens in context.
  * Hover or focus shows context, prompt cache and speed in one card.
@@ -98,8 +184,11 @@ export function ContextWindowMeter(props: {
   compactDisabled?: boolean | undefined;
   compactDisabledReason?: string | null | undefined;
   threadTarget?: ThreadTarget | null | undefined;
+  onLightCopy?: (() => void) | undefined;
+  lightCopyDisabled?: boolean | undefined;
 }) {
   const { modelDisplayName, onCompact, compactDisabled, compactDisabledReason } = props;
+  const { onLightCopy, lightCopyDisabled } = props;
   const { usage, velocity } = props;
   const cache = useCacheAwareness({
     usage,
@@ -131,6 +220,21 @@ export function ContextWindowMeter(props: {
   const usageColor = SEVERITY_COLOR[contextSeverity(normalizedPercentage)];
   const totalProcessedTokens = usage?.totalProcessedTokens ?? null;
   const showTotalProcessed = totalProcessedTokens !== null && totalProcessedTokens > 0;
+  const reuseEnded = cache.state === "possibly-expired";
+  const suggestLightCopy =
+    onLightCopy !== undefined &&
+    shouldSuggestLightCopy({ usedTokens: usage?.usedTokens, reuseEnded });
+  const verdict = { headline: contextHeadline(usage?.usedPercentage ?? null) };
+  const verdictDetail =
+    usage === null
+      ? "They show after the first reply."
+      : usage.maxTokens !== null
+        ? `${formatContextWindowTokens(usage.usedTokens)} of ${formatContextWindowTokens(usage.maxTokens)} tokens in memory${
+            usage.compactsAutomatically && normalizedPercentage >= 70
+              ? `. ${formatContextWindowCompactionMessage(modelDisplayName, usage.autoCompactThreshold)}`
+              : ""
+          }`
+        : `${formatContextWindowTokens(usage.usedTokens)} tokens in memory`;
 
   return (
     <>
@@ -164,97 +268,126 @@ export function ContextWindowMeter(props: {
           {...composerFloatingLayerProps}
           side="top"
           align="end"
-          className="w-72 text-left whitespace-normal overflow-visible"
+          className="w-80 text-left whitespace-normal overflow-visible"
         >
-          <div className="flex flex-col gap-2 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="font-medium text-muted-foreground text-xs">Chat memory</div>
-              {usage === null ? (
-                <div className="text-secondary-label text-2xs">Not reported yet</div>
-              ) : usage.maxTokens !== null && usedPercentage ? (
-                <div className="text-secondary-label text-2xs tabular-nums">
-                  <span>{usedPercentage}</span>
-                  <span className="mx-1">·</span>
-                  <span>
-                    {formatContextWindowTokens(usage.usedTokens)}/
-                    {formatContextWindowTokens(usage.maxTokens ?? null)}
-                  </span>
+          <div className="flex flex-col gap-1 p-1.5">
+            <div className="flex items-center gap-3 px-2.5 pt-2.5 pb-1.5">
+              <ContextRing
+                usedPercentage={usage?.usedPercentage ?? null}
+                className="size-11"
+                label={ringLabel}
+              />
+              <div className="min-w-0">
+                <div className="text-sm leading-5 font-semibold">{verdict.headline}</div>
+                <div className="text-pretty text-muted-foreground text-xs leading-4 tabular-nums">
+                  {verdictDetail}
                 </div>
-              ) : (
-                <div className="text-secondary-label text-2xs tabular-nums">
-                  {formatContextWindowTokens(usage.usedTokens)}
-                </div>
-              )}
+              </div>
             </div>
-            {usage !== null && usage.maxTokens !== null ? (
-              <div
-                className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(normalizedPercentage)}
-                aria-label="Chat memory use"
-              >
-                <div
-                  className="h-full rounded-full transition-[width,background-color] duration-300 ease-out motion-reduce:transition-none"
-                  style={{ width: `${normalizedPercentage}%`, backgroundColor: usageColor }}
-                />
-              </div>
-            ) : null}
-            {showTotalProcessed ? (
-              <div className="flex items-center justify-between gap-3 text-2xs leading-4">
-                <span className="text-secondary-label">Total processed</span>
-                <span className="font-medium tabular-nums text-secondary-label">
-                  {formatContextWindowTokens(totalProcessedTokens)}
-                </span>
-              </div>
-            ) : null}
-            {usage?.cost != null ? (
-              <div className="flex items-center justify-between gap-3 text-2xs leading-4">
-                <span className="text-secondary-label">Cost</span>
-                <span className="font-medium tabular-nums text-secondary-label">
-                  {formatContextWindowCost(usage.cost)}
-                </span>
-              </div>
-            ) : null}
-            {usage?.compactsAutomatically ? (
-              <div className="mt-1 text-pretty text-secondary-label text-2xs font-medium">
-                {formatContextWindowCompactionMessage(modelDisplayName, usage.autoCompactThreshold)}
-              </div>
-            ) : null}
-            {props.threadTarget ? (
-              <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-2xs leading-4 tabular-nums">
-                <OverheadRows
-                  threadTarget={props.threadTarget}
-                  contextTokens={usage?.usedTokens ?? null}
-                />
-              </dl>
-            ) : null}
-            <CacheSection
-              label={cacheStatusLabel(cache)}
-              ledger={velocity?.ledger ?? null}
-              cachedTokens={usage?.cachedInputTokens ?? null}
-              cacheBreak={velocity?.cacheBreak ?? null}
-            />
-            {velocity ? <SpeedSection summary={velocity} /> : null}
-            {onCompact ? (
-              <>
+            <div className="grid grid-cols-3 gap-1 p-1">
+              <StatTile label="Reuse" value={cacheStatusLabel(cache)} cold={reuseEnded} />
+              <StatTile
+                label="Cost"
+                value={usage?.cost != null ? formatContextWindowCost(usage.cost) : "--"}
+              />
+              <StatTile
+                label="Speed"
+                value={
+                  velocity?.modelStreamTps != null || velocity?.averageTurnTps != null
+                    ? formatTpsLabel(velocity.modelStreamTps ?? velocity.averageTurnTps)
+                    : "--"
+                }
+              />
+            </div>
+            {suggestLightCopy ? (
+              <div className="m-1 flex flex-col gap-2.5 rounded-lg border bg-card p-3">
+                <div>
+                  <div className="text-xs font-semibold">Make your next message lighter</div>
+                  <p className="mt-0.5 text-pretty text-muted-foreground text-xs leading-4">
+                    Reuse ended, so your next message rereads all{" "}
+                    {formatContextWindowTokens(usage?.usedTokens ?? null)} and uses more of your
+                    plan. A light copy rereads up to about 40K.
+                  </p>
+                </div>
                 <Button
-                  size="xs"
-                  variant="outline"
-                  className="mt-1 w-full justify-center"
-                  disabled={compactDisabled}
-                  onClick={compact}
+                  size="sm"
+                  className="w-full justify-center"
+                  disabled={lightCopyDisabled}
+                  onClick={onLightCopy}
                 >
-                  <Minimize2Icon aria-hidden="true" />
-                  Shorten history
+                  <FeatherIcon aria-hidden="true" />
+                  Continue in a light copy
                 </Button>
-                {compactDisabled && compactDisabledReason ? (
-                  <div className="text-pretty text-secondary-label text-2xs">
-                    {compactDisabledReason}
-                  </div>
+              </div>
+            ) : null}
+            <div className="mt-0.5 border-t pt-0.5">
+              {props.threadTarget ? (
+                <FoldRow
+                  title="What fills memory"
+                  summary={formatContextWindowTokens(usage?.usedTokens ?? null)}
+                >
+                  <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-xs leading-4 tabular-nums">
+                    <OverheadRows
+                      threadTarget={props.threadTarget}
+                      contextTokens={usage?.usedTokens ?? null}
+                    />
+                    {showTotalProcessed ? (
+                      <>
+                        <dt className="text-muted-foreground">Total processed</dt>
+                        <dd className="text-right">
+                          {formatContextWindowTokens(totalProcessedTokens)}
+                        </dd>
+                      </>
+                    ) : null}
+                  </dl>
+                </FoldRow>
+              ) : null}
+              <FoldRow title="Reuse" summary={cacheStatusLabel(cache)} warn={reuseEnded}>
+                <CacheSection
+                  label={cacheStatusLabel(cache)}
+                  ledger={velocity?.ledger ?? null}
+                  cachedTokens={usage?.cachedInputTokens ?? null}
+                  cacheBreak={velocity?.cacheBreak ?? null}
+                />
+              </FoldRow>
+              {velocity ? (
+                <FoldRow
+                  title="Speed"
+                  summary={formatTpsLabel(velocity.modelStreamTps ?? velocity.averageTurnTps)}
+                >
+                  <SpeedSection summary={velocity} />
+                </FoldRow>
+              ) : null}
+            </div>
+            {onCompact || (onLightCopy && !suggestLightCopy) ? (
+              <div className="mt-0.5 flex flex-col border-t pt-1">
+                {onCompact ? (
+                  <ActionRow
+                    icon={<Minimize2Icon aria-hidden="true" />}
+                    label="Shorten history"
+                    description={
+                      compactDisabled && compactDisabledReason
+                        ? compactDisabledReason
+                        : "Summarize older turns in this chat."
+                    }
+                    disabled={compactDisabled}
+                    onClick={compact}
+                  />
                 ) : null}
-              </>
+                {onLightCopy && !suggestLightCopy ? (
+                  <ActionRow
+                    icon={<FeatherIcon aria-hidden="true" />}
+                    label="Continue in a light copy"
+                    description={
+                      lightCopyDisabled
+                        ? "Available after a reply finishes."
+                        : "Open a linked chat with a summary and your newest messages."
+                    }
+                    disabled={lightCopyDisabled}
+                    onClick={onLightCopy}
+                  />
+                ) : null}
+              </div>
             ) : null}
           </div>
         </PreviewCardPopup>

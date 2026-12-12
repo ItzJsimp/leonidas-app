@@ -227,6 +227,8 @@ export interface ForkThreadFromRunInput extends CommandMetadata {
   readonly targetThreadId: ThreadId;
   readonly runId: RunId;
   readonly title?: string;
+  /** Restart from a digest and recent messages instead of the whole old context. */
+  readonly light?: boolean;
 }
 
 export interface MergeThreadBackInput extends CommandMetadata {
@@ -1001,6 +1003,7 @@ export const forkThreadFromRun = Effect.fn("EnvironmentCommands.forkThreadFromRu
     targetThreadId: input.targetThreadId,
     sourcePoint: { type: "run", runId: input.runId },
     ...(input.title === undefined ? {} : { title: input.title }),
+    ...(input.light === true ? { light: true } : {}),
   });
 });
 

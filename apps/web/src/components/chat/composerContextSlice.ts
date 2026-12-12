@@ -11,6 +11,9 @@ export interface ComposerContextSlice {
   readonly compactUnavailable: boolean;
   readonly compactDisabledReason: string | null;
   readonly onCompact: () => void;
+  /** Fork the chat into a light copy. Unavailable until a reply has finished. */
+  readonly lightCopyUnavailable: boolean;
+  readonly onLightCopy: () => void;
 }
 
 export interface ComposerContextSliceInput {
@@ -19,6 +22,8 @@ export interface ComposerContextSliceInput {
   readonly compactUnavailable: boolean;
   readonly compactDisabledReason: string | null;
   readonly onCompact: () => void;
+  readonly lightCopyUnavailable: boolean;
+  readonly onLightCopy: () => void;
 }
 
 /**
@@ -31,9 +36,36 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
     onCompactRef.current = input.onCompact;
   });
   const onCompact = useCallback(() => onCompactRef.current(), []);
-  const { contextWindow, velocity, compactUnavailable, compactDisabledReason } = input;
+  const onLightCopyRef = useRef(input.onLightCopy);
+  useLayoutEffect(() => {
+    onLightCopyRef.current = input.onLightCopy;
+  });
+  const onLightCopy = useCallback(() => onLightCopyRef.current(), []);
+  const {
+    contextWindow,
+    velocity,
+    compactUnavailable,
+    compactDisabledReason,
+    lightCopyUnavailable,
+  } = input;
   return useMemo(
-    () => ({ contextWindow, velocity, compactUnavailable, compactDisabledReason, onCompact }),
-    [contextWindow, velocity, compactUnavailable, compactDisabledReason, onCompact],
+    () => ({
+      contextWindow,
+      velocity,
+      compactUnavailable,
+      compactDisabledReason,
+      onCompact,
+      lightCopyUnavailable,
+      onLightCopy,
+    }),
+    [
+      contextWindow,
+      velocity,
+      compactUnavailable,
+      compactDisabledReason,
+      onCompact,
+      lightCopyUnavailable,
+      onLightCopy,
+    ],
   );
 }
