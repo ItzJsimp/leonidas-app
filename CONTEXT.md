@@ -1,53 +1,248 @@
 # Leonidas app
 
-Vocabulary for how Leonidas threads, provider sessions and prompt caches relate.
+Canonical engineering domain vocabulary for Leonidas. User-facing interface labels live separately in [docs/user/glossary.md](./docs/user/glossary.md).
 
 ## Language
 
-**Expired thread**:
-A thread whose provider prompt cache has expired. The next message pays full price to reread the context. A thread with no reported cache lifetime is never expired.
-_Avoid_: stale thread, cold thread, dead chat
+### Workspace and conversation
 
-**Cache filter**:
-A sidebar choice of All, Cached or Expired that hides threads by whether their prompt cache has expired. It removes rows; a sort only reorders them.
-_Avoid_: stale filter, cache sort
+**Environment**:
+One running server and the machine, credentials, workspace access, and state it owns.
 
-**Digest**:
-A saved summary of a thread, updated in the background at no provider quota cost. Used to restart the provider session small.
-_Avoid_: handoff, compact summary
+**Client**:
+A web, desktop, or mobile UI connected to an environment. The desktop app can also host a server.
 
-**Keep-warm**:
-A per-thread switch that sends cheap pings for a fixed time so the prompt cache does not expire.
-_Avoid_: keep-alive, cache refresh
+**Project**:
+An environment-local workspace record rooted at a directory.
 
-**Resume from digest**:
-Restart the provider session of the same thread with the digest as context, instead of the full history.
-_Avoid_: new thread, compact
+**Workspace root**:
+The project's base filesystem directory on the environment.
+
+**Worktree**:
+A separate Git checkout a thread can use instead of the project's main checkout.
+
+**Thread**:
+The durable conversation and work history for a project. It survives provider process exits.
+_Avoid_: chat (in contracts and server code)
+
+**Turn**:
+One user-to-agent cycle. Provider work can end before checkpoint and diff work settles.
+
+**Activity**:
+A non-message timeline item, such as a tool action, approval, or failure.
+
+**T3 home**:
+The base data directory. Runtime state normally lives under its `userdata` directory.
+
+### Orchestration
+
+**Command**:
+A request to change domain state. Accepting it does not mean its side effects have finished.
+
+**Event**:
+A persisted fact produced by a command.
+
+**Orchestrator**:
+The service that serializes commands and decides their events from current state, without I/O.
+
+**Projection / read model**:
+A persisted view of current state, committed in the same transaction as the events that change it.
+
+**Command receipt**:
+A durable record of a command's result, used to make retries idempotent.
+
+**Outbox effect**:
+Side-effect intent committed with the events, such as starting a provider turn or capturing a checkpoint.
+
+**Effect worker**:
+The worker that runs outbox effects after commit and feeds their results back as commands.
+
+**RPC policy**:
+The scope and metrics category declared on each WebSocket RPC definition.
+
+### Providers and checkpoints
+
+**Provider**:
+The agent runtime Leonidas controls, such as Codex or Claude Code.
+
+**Driver**:
+The integration for a provider kind.
+
+**Provider instance**:
+One configured provider, with its own settings and lifecycle. Multiple instances can use the same driver.
+
+**Adapter**:
+The boundary translating a provider's native protocol into Leonidas operations and events.
+
+**Session**:
+The provider runtime attached to a thread. A session can be stopped and resumed without deleting the thread.
+
+**Runtime mode**:
+The thread's permission policy.
+
+**Interaction mode**:
+How the agent approaches the task, such as planning. Separate from permission policy.
+
+**Checkpoint**:
+A saved workspace state used for diffs and restore, stored as a hidden Git ref.
+
+**Checkpoint baseline**:
+The workspace state captured before the work being compared.
+
+**Turn diff**:
+The workspace changes attributed to one turn.
+
+### Pull requests
+
+**Pull request link**:
+A persisted thread association identified by host, repository, and number. Links can cross projects within an environment and carry a server-maintained snapshot.
+
+**Pull request sync**:
+The worker that refreshes each distinct linked review once per cadence and discovers native stack layers. Explicit refreshes and failed stack reads trigger another read.
+
+**Current pull request**:
+The link used by single-review controls and older clients. Open work takes precedence; a completed single chain points at its top layer. Unrelated terminal links use the latest update.
+
+### Composer and context
+
+**Model traits**:
+The resolved option set for one model on one provider, including effort, speed, prompt-driven ultrathink, and explicit dispatch options.
+
+**Composer session**:
+The live input state for one active chat or draft, including its draft text, selected model, attachments, and send state.
+
+**Context record**:
+The typed payload behind a composer chip, keyed by `contextId`. It never holds raw attachment bytes.
+
+**Context reference**:
+One occurrence of a record in message text using a `t3-context://v1/` link. Several references can share one record.
+
+**Attachment binding**:
+The link from an image or file record to its server-owned attachment. Its attachment ID can change without changing `contextId`.
+
+**Attachment inventory**:
+The ordered image records shown as thumbnails above the prose, including images with no inline references.
+
+**Composer tray**:
+The one rounded card joined to the top of the composer. It holds a header line of chips, up to three rows (notices and activity), and an overflow row, while an approval or question fills the tray alone.
+_Avoid_: notice card, banner stack, drawer, shoulder tabs
 
 **Notice**:
 A row in the composer tray that may need action, such as a usage warning or a failed clone. A notice can be dismissed.
 _Avoid_: pill, banner, toast
 
-**Note**:
-An information-only notice that needs no action now, such as the turn count, an expired cache or a branch change. Notes fold into one "N notes" chip.
-_Avoid_: quiet notice, info banner
+**Info row**:
+An information-only notice in the composer tray that needs no action now, such as an expired cache or a branch change. Info rows fold into one summary chip.
+_Avoid_: note (collides with Scribe notes and saved item notes), quiet notice, info banner
 
-**Composer tray**:
-The one rounded card joined to the top of the composer. It holds a header line of chips, then up to three rows (notices and activity), then an "N more" row. An approval or a question fills the tray alone.
-_Avoid_: notice card, banner stack, drawer, shoulder tabs
+### Prompt cache and context recovery
 
-**Last activity**:
-The one time a sidebar row shows and sorts by: the later of the last agent activity and the last user message. The list order and the row label always use this same time.
-_Avoid_: updated at, modified time
+**Expired thread**:
+A thread whose provider prompt cache has expired, so the next message pays full price to reread context. A thread with no reported cache lifetime is never expired.
+_Avoid_: stale thread, cold thread, dead chat
+
+**Cache filter**:
+A sidebar choice of `All`, `Cached`, or `Expired` that hides threads by whether their prompt cache has expired. It removes rows, whereas a sort only reorders them.
+_Avoid_: stale filter, cache sort
+
+**Keep-warm**:
+A per-thread switch that sends cheap pings for a fixed time so the prompt cache does not expire.
+_Avoid_: keep-alive, cache refresh
+
+**Digest**:
+A saved rolling summary of a thread, updated in the background at no provider quota cost. Used to seed a smaller provider session.
+_Avoid_: compact summary
+
+**Light copy**:
+A forked child thread seeded with the parent's digest and newest messages instead of the full provider session history.
+_Avoid_: full fork
+
+**Resume from digest** _(Planned)_:
+Restart the provider session of the same thread with the digest as context, instead of replaying the full history.
+_Avoid_: new thread, compact
+
+**Handoff**:
+A structured context-transfer prompt or snapshot carried when moving work to a new thread or switching providers.
+_Avoid_: digest
+
+**Compaction**:
+In-place compression of the active provider session's conversation history on the same thread (manually or while idle before cache expiry).
+_Avoid_: light copy, handoff
+
+### Sidebar and thread views
+
+**Last message from you**:
+The canonical sidebar sort and activity timestamp: the latest user message time, falling back to `updatedAt` then `createdAt` when a thread has no user messages.
+_Avoid_: updated at, modified time, last activity
 
 **Status lane**:
-One group in the sidebar Status view. Four lanes: Needs attention (approval, input, failed, limit, or woke from snooze), Working, Finished (done and not yet seen), Earlier (seen).
-_Avoid_: bucket, Running, Needs you, Ready to review, Recent
+One group in the sidebar Status view: `Needs attention` (approval, input, failed, limit, or woke from snooze), `Working`, `Finished` (done and not yet seen), or `Earlier` (seen).
+_Avoid_: bucket, Running, Needs you (reserved for Tasks), Ready to review, Recent
 
 **Working shelf**:
-The sidebar section that holds working chats above the groups. On by default. The Status view shows them in the Working lane instead, so the shelf hides there.
-_Avoid_: running section, in-progress list
+The collapsible sidebar section that holds working chats at the bottom of the active list across views when enabled. (Settings UI currently labels this "Working section".)
+_Avoid_: in-progress list
 
 **Group by / Sort by**:
-Group by splits the list into headed groups (None, Date, Status, Project, Account). Sort by orders chats inside a group or the whole list (Last activity, Created, Manual). Manual is a sort order, not a group.
+Group by splits the list into headed groups (`None`, `Date`, `Status`, `Project`, `Account`). Sort by orders chats inside a group or flat list (`Last message from you`, `Created`, `Manual`), where `Manual` is a sort order without groups.
 _Avoid_: view mode, classic
+
+### Tasks and requests
+
+**Task**:
+One work item on the task board, regardless of whether it comes from an AIOS markdown card, the native board store, or a GitHub issue.
+
+**Card**:
+An AIOS markdown task file (`tasks/<slug>.md`) with YAML frontmatter and a `## Done when` checklist.
+_Avoid_: ticket
+
+**Request**:
+A task waiting on a human answer (`approval`, `question`, `review`, or `manual`). Clearing the answer resolves the request without closing the task unless specified.
+
+**Needs you**:
+The Tasks page tab and feed priority for open `Request` tasks waiting on a human decision or step. Distinct from the sidebar `Needs attention` status lane.
+
+**Gate**:
+A single checkable item in a task's `## Done when` checklist that gates completion.
+_Avoid_: sub-task (unless backed by a child card)
+
+**Verify**:
+A runnable command or check attached to a task card to prove its outcome.
+
+**Lane**:
+The delegation executor lane assigned to a card (`hermes`, `leonidas`, `grill`, `draft`, or `human`). Distinct from sidebar `Status lane`.
+
+**Retired task**:
+A task closed as no longer wanted (`retired`) rather than deleted from disk, preserving history and links.
+_Avoid_: deleted task
+
+### Subagents and workflows
+
+**Subagent**:
+An orchestration-tracked child execution record attached to a parent thread (`OrchestrationV2Subagent`). Presented in user-facing UI as a "helper".
+_Avoid_: worker (ambiguous with effect worker)
+
+**Child thread**:
+A separate persisted thread linked to a parent thread by lineage (`subagent` or `fork`).
+
+**Workflow**:
+A server-owned delegated multi-step execution tracked on a subagent run (`orchestration.v2.workflow.stop`).
+_Avoid_: composer flow
+
+**Composer flow**:
+A client-side multi-step UI action sequence in the composer (such as queuing, forking, or handoff preparation), distinct from server `Workflow`.
+
+**Pending background work**:
+In-flight background commands or subagents that will report back into a thread's next turn.
+
+### Automations and saved items
+
+**Scheduled task**:
+A per-project recurring or webhook-triggered schedule that launches a thread on an interval, cron expression, or HTTP hook.
+
+**Automation**:
+An entry in the app or AIOS automation register (such as a watcher, digest generator, daemon, git hook, or OS scheduled task).
+
+**Saved item**:
+A reusable `prompt` or `note` stored in the saved items library that can be launched into a thread, scheduled, or promoted to a board task.
+_Avoid_: snippet, Scribe notes
