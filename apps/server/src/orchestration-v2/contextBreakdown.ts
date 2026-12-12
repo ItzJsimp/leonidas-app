@@ -448,6 +448,7 @@ export function buildContextBreakdown(input: {
       mcpTools: report.mcpTools,
       skills: report.skills,
       agents: report.agents,
+      ...(report.mcpServers === undefined ? {} : { mcpServers: report.mcpServers }),
       notes,
     };
   }
@@ -636,5 +637,69 @@ export const queryThreadContextBreakdown = Effect.fn("orchestrationV2.queryThrea
       ...body,
       usedSkills: deriveSkillUses(projection.turnItems),
     } satisfies ThreadContextBreakdown;
+  },
+);
+
+/** Reconnects one connector (MCP server) in the thread's live provider session. */
+export const reconnectThreadMcpServer = Effect.fn("orchestrationV2.reconnectThreadMcpServer")(
+  function* (input: {
+    readonly threadId: ThreadId;
+    readonly serverName: string;
+    readonly threadManagement: Pick<ThreadManagementServiceShape, "getThreadRecords">;
+    readonly providerSessions: Pick<ProviderSessionManagerV2Shape, "get">;
+  }) {
+    const fail = (
+      reason: "thread-not-found" | "provider-failed" | "unavailable",
+      message: string,
+      cause?: unknown,
+    ) =>
+      new ThreadContextBreakdownError({
+        threadId: input.threadId,
+        reason,
+        retryable: reason !== "thread-not-found",
+        message,
+        ...(cause === undefined ? {} : { cause }),
+      });
+    const projection = yield* input.threadManagement
+      .getThreadRecords(input.threadId, ["providerThreads"])
+      .pipe(
+        Effect.mapError((cause) =>
+          fail("thread-not-found", `Thread ${input.threadId} not found`, cause),
+        ),
+      );
+    if (!projection || !projection.thread || projection.thread.deletedAt !== null) {
+      return yield* fail("thread-not-found", `Thread ${input.threadId} not found`);
+    }
+    const providerThread =
+      projection.providerThreads.find(
+        (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+      ) ??
+      projection.providerThreads.at(-1) ??
+      null;
+    if (providerThread === null || providerThread.providerSessionId === null) {
+      return yield* fail("unavailable", "This chat has no live session. Send a message first.");
+    }
+    const runtime = Option.getOrNull(
+      yield* input.providerSessions
+        .get(providerThread.providerSessionId)
+        .pipe(
+          Effect.mapError((cause) =>
+            fail("unavailable", "The session could not be reached", cause),
+          ),
+        ),
+    );
+    if (runtime === null || runtime.reconnectMcpServer === undefined) {
+      return yield* fail("unavailable", "This provider cannot reconnect connectors.");
+    }
+    const done = yield* runtime
+      .reconnectMcpServer({ providerThread, serverName: input.serverName })
+      .pipe(
+        Effect.mapError((cause) =>
+          fail("provider-failed", `Could not reconnect ${input.serverName}`, cause),
+        ),
+      );
+    if (!done) {
+      return yield* fail("unavailable", "This chat has no live session. Send a message first.");
+    }
   },
 );

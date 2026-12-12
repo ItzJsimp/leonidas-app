@@ -73,7 +73,11 @@ import {
   ToolActivitySource,
 } from "./providerRuntime.ts";
 import { ThreadTokenUsageSnapshot } from "./providerRuntime.ts";
-import { ThreadContextBreakdown, ThreadContextBreakdownInput } from "./contextBreakdown.ts";
+import {
+  ThreadContextBreakdown,
+  ThreadContextBreakdownInput,
+  ThreadReconnectMcpServerInput,
+} from "./contextBreakdown.ts";
 
 export const OrchestrationV2Actor = Schema.Literals(["user", "agent", "system"]);
 export type OrchestrationV2Actor = typeof OrchestrationV2Actor.Type;
@@ -3287,6 +3291,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   readBackgroundCommandOutput: "orchestration.readBackgroundCommandOutput",
   getTurnItem: "orchestration.getTurnItem",
   getThreadContextBreakdown: "orchestration.getThreadContextBreakdown",
+  reconnectThreadMcpServer: "orchestration.reconnectThreadMcpServer",
   launchThread: "orchestration.launchThread",
   subscribeArchivedShell: "orchestration.subscribeArchivedShell",
   subscribeShell: "orchestration.subscribeShell",
@@ -3878,6 +3883,10 @@ export const OrchestrationV2RpcSchemas = {
   getThreadContextBreakdown: {
     input: ThreadContextBreakdownInput,
     output: ThreadContextBreakdown,
+  },
+  reconnectThreadMcpServer: {
+    input: ThreadReconnectMcpServerInput,
+    output: Schema.Void,
   },
   launchThread: {
     input: OrchestrationV2ThreadLaunchInput,

@@ -24,6 +24,7 @@ import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import { fileHeaderMimeType } from "./fileHeaderMimeType.ts";
+import { renameLegacyProjectFile, resolveProjectFileName } from "../project/projectFileAlias.ts";
 
 const PROJECT_READ_FILE_MAX_BYTES = 1024 * 1024;
 
@@ -50,6 +51,7 @@ export class WorkspaceFileSystemOperationError extends Schema.TaggedError<Worksp
       "close",
       "make-directory",
       "write-file",
+      "rename-project-file",
     ]),
     cause: Schema.Defect(),
   },
@@ -324,9 +326,18 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  // leonidas.json requests fall back to, or migrate, an old t3.json.
+  const withProjectFileName = <I extends { readonly cwd: string; readonly relativePath: string }>(
+    input: I,
+  ) =>
+    Effect.promise(() => resolveProjectFileName(input.cwd, input.relativePath)).pipe(
+      Effect.map((relativePath) => ({ ...input, relativePath })),
+    );
+
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
-  )(function* (input) {
+  )(function* (rawInput) {
+    const input = yield* withProjectFileName(rawInput);
     const target = yield* resolveReadTarget(input);
     const absentResult = {
       relativePath: target.relativePath,
@@ -523,8 +534,23 @@ export const make = Effect.gen(function* () {
 
   const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
     "WorkspaceFileSystem.writeFile",
-  )(function* (input) {
-    yield* knownWorkspaces.assertContains(input.cwd);
+  )(function* (rawInput) {
+    yield* knownWorkspaces.assertContains(rawInput.cwd);
+    if (rawInput.renameLegacyProjectFile === true) {
+      yield* Effect.tryPromise({
+        try: () => renameLegacyProjectFile(rawInput.cwd),
+        catch: (cause) =>
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: rawInput.cwd,
+            relativePath: rawInput.relativePath,
+            resolvedPath: rawInput.cwd,
+            operationPath: rawInput.cwd,
+            operation: "rename-project-file",
+            cause,
+          }),
+      });
+    }
+    const input = yield* withProjectFileName(rawInput);
     const target = yield* resolveWriteTarget(input);
     const realTargetPath = target.realTargetPath;
 

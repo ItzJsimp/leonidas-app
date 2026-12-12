@@ -29,11 +29,8 @@ describe("swap and split keys", () => {
     );
   });
 
-  it("toggles the split with Ctrl+\\ (Cmd+\\ on a Mac)", () => {
-    expect(resolve(press("\\"), "Win32")).toBe("layout.split");
-    expect(resolve(press("\\", { ctrlKey: false, metaKey: true }), "MacIntel")).toBe(
-      "layout.split",
-    );
+  it("binds no key to the removed split view", () => {
+    expect(resolve(press("\\"), "Win32")).not.toBe("layout.split");
   });
 
   it("keeps Ctrl+. as Stop while a turn runs", () => {

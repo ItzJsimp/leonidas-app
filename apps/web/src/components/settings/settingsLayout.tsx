@@ -447,7 +447,7 @@ export function SettingsRow({
     : source === "project"
       ? { state: "overridden", summary: "Changed for this project" }
       : source === "t3.json"
-        ? { state: "inherited", summary: "Taken from the t3.json file of the project" }
+        ? { state: "inherited", summary: "Taken from the leonidas.json file of the project" }
         : source === "environment" && scopedKeys.length > 0
           ? { state: "inherited", summary: `Inherited from ${inheritedFrom}` }
           : customized

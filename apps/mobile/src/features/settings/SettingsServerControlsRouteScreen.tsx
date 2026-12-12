@@ -71,7 +71,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: "Inherit",
-    description: "Use the project's t3.json, or set up all project folders.",
+    description: "Use the project's leonidas.json, or set up all project folders.",
   },
   { mode: "recursive", label: "Recursive", description: "Initialize nested submodules too." },
   {
@@ -90,7 +90,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: "Inherit",
-    description: "Use the project's t3.json, or the main folder.",
+    description: "Use the project's leonidas.json, or the main folder.",
   },
   {
     mode: "local",

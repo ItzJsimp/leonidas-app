@@ -56,7 +56,8 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
       pressed={threadPanelOpen}
-      aria-label="Show or hide chat details"
+      {...(threadPanelPresentation === "popover" ? {} : { onPressedChange: onToggleThreadPanel })}
+      aria-label="Details panel"
       variant="ghost"
       size="sm"
     >
@@ -65,12 +66,10 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   );
   const threadPanelTooltip = (trigger: ReactElement) => (
     <Tooltip>
-      <TooltipTrigger
-        render={trigger}
-        {...(threadPanelPresentation === "popover" ? {} : { onClick: onToggleThreadPanel })}
-      />
+      {/* A wrapping span keeps the tooltip working like the other panel toggles. */}
+      <TooltipTrigger render={<span className="flex shrink-0" />}>{trigger}</TooltipTrigger>
       <TooltipPopup side="bottom">
-        Show or hide chat details
+        Details panel
         {threadPanelShortcutLabel ? ` (${threadPanelShortcutLabel})` : ""}
       </TooltipPopup>
     </Tooltip>

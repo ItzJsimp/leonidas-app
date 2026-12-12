@@ -224,7 +224,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         isProjectScope
           ? "Where new chats in this project start."
           : builder
-            ? "Where new chats start. A project or its t3.json can use a different one."
+            ? "Where new chats start. A project or its leonidas.json can use a different one."
             : "Where new chats start. A project can use a different one."
       }
       resetAction={
@@ -361,7 +361,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               description={
                 isProjectScope
                   ? "How new separate copies in this project fill in git submodules."
-                  : "How new separate copies fill in git submodules. A project or its t3.json can use a different one."
+                  : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
               }
               resetAction={
                 !isProjectScope && settings.worktreeSubmodules !== null ? (

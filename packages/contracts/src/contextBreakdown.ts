@@ -79,6 +79,25 @@ export const ThreadContextBreakdownAgent = Schema.Struct({
 });
 export type ThreadContextBreakdownAgent = typeof ThreadContextBreakdownAgent.Type;
 
+export const ThreadContextBreakdownMcpServerStatus = Schema.Literals([
+  "connected",
+  "failed",
+  "needs-auth",
+  "pending",
+  "disabled",
+]);
+export type ThreadContextBreakdownMcpServerStatus =
+  typeof ThreadContextBreakdownMcpServerStatus.Type;
+
+/** A connector (MCP server) the live session knows, with its connection state. */
+export const ThreadContextBreakdownMcpServer = Schema.Struct({
+  name: Schema.String,
+  status: ThreadContextBreakdownMcpServerStatus,
+  error: Schema.optionalKey(Schema.String),
+  scope: Schema.optionalKey(Schema.String),
+});
+export type ThreadContextBreakdownMcpServer = typeof ThreadContextBreakdownMcpServer.Type;
+
 export const ThreadSkillUse = Schema.Struct({
   name: Schema.String,
   origins: Schema.Array(Schema.Literals(["user", "agent"])),
@@ -103,6 +122,8 @@ export const ThreadContextBreakdown = Schema.Struct({
   /** Recorded use across all turns, separate from available skill definitions. */
   usedSkills: Schema.optionalKey(Schema.Array(ThreadSkillUse)),
   agents: Schema.Array(ThreadContextBreakdownAgent),
+  /** Connectors the live provider session reports. Absent when the provider reports none. */
+  mcpServers: Schema.optionalKey(Schema.Array(ThreadContextBreakdownMcpServer)),
   /** Plain-language caveats, for example "Per-file sizes are estimated from tool output". */
   notes: Schema.Array(Schema.String),
 });
@@ -112,6 +133,12 @@ export const ThreadContextBreakdownInput = Schema.Struct({
   threadId: ThreadId,
 });
 export type ThreadContextBreakdownInput = typeof ThreadContextBreakdownInput.Type;
+
+export const ThreadReconnectMcpServerInput = Schema.Struct({
+  threadId: ThreadId,
+  serverName: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+});
+export type ThreadReconnectMcpServerInput = typeof ThreadReconnectMcpServerInput.Type;
 
 /**
  * Typed failure for getThreadContextBreakdown. A failed provider call is never

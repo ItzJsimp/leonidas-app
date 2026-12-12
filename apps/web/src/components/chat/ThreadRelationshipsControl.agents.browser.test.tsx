@@ -248,12 +248,12 @@ it("stops the entire native workflow through its parent without changing state b
   expect(stopButton().disabled).toBe(true);
   expect(byLabel("Stop helper Worker").disabled).toBe(true);
   expect(byLabel("Open Checker chat")).toBeDefined();
-  expect(heading()).toBe("Related chats · 2 running");
+  expect(heading()).toBe("Subagents · 2 running");
   await act(async () => {
     acknowledge({ _tag: "Success" });
   });
   expect(stopButton().disabled).toBe(false);
-  expect(heading()).toBe("Related chats · 2 running");
+  expect(heading()).toBe("Subagents · 2 running");
   state.workflowCommand.mockResolvedValueOnce({ _tag: "Failure" });
   await click(stopButton());
   expect(state.toast).toHaveBeenCalledExactlyOnceWith({
@@ -492,12 +492,12 @@ it("groups and counts a workflow by its run status instead of its coordinator ch
   );
   await render(panel);
   const text = () => textNodes("");
-  expect(heading()).toBe("Related chats · 1 running");
+  expect(heading()).toBe("Subagents · 1 running");
   await click(byLabel("Expand Checkout review"));
   expect(byLabel("Open Checker chat")).toBeDefined();
   state.shells = [{ environmentId: "test", source: { ...child, activityRunStatus: "waiting" } }];
   await update();
-  expect(heading()).toBe("Related chats · 1 running");
+  expect(heading()).toBe("Subagents · 1 running");
   expect(text()).toContain("Inspecting the checkout workflow");
   state.projection = {
     ...projection,
@@ -510,8 +510,8 @@ it("groups and counts a workflow by its run status instead of its coordinator ch
     ],
   };
   await update();
-  expect(heading()).toBe("Related chats");
-  expect(text()).toContain("Earlier helpers");
+  expect(heading()).toBe("Subagents");
+  expect(text()).toContain("Earlier subagents");
   expect(allByLabel("Open Checker chat")).toHaveLength(0);
   await click(sectionToggle(false));
   expect(byLabel("Expand Checkout review")).toBeDefined();
@@ -684,7 +684,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   await render(panel);
   const text = () => textNodes(" ").replace(/\s+/g, " ");
   expect(text()).toContain("Checker");
-  expect(text()).toContain("Related chats · 3 running");
+  expect(text()).toContain("Subagents · 3 running");
   expect(text()).toContain("running");
   expect(text()).not.toContain("gpt-5.4");
   expect(text()).not.toContain("gpt-5.3");
@@ -706,8 +706,8 @@ it("shows the matching child agent details and refreshes them when the agent set
     ],
   };
   await update();
-  expect(heading()).toBe("Related chats");
-  expect(text()).toContain("Earlier helpers 1");
+  expect(heading()).toBe("Subagents");
+  expect(text()).toContain("Earlier subagents 1");
   expect(text()).not.toContain("Checker");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
@@ -718,7 +718,7 @@ it("shows the matching child agent details and refreshes them when the agent set
   expect(text()).not.toContain("Worker");
   await click(sectionToggle(true));
   expect(text()).not.toContain("Checker");
-  expect(text()).toContain("Earlier helpers 1");
+  expect(text()).toContain("Earlier subagents 1");
   await click(sectionToggle(false));
   expect(text()).toContain("Checker");
 
@@ -731,7 +731,7 @@ it("shows the matching child agent details and refreshes them when the agent set
     })),
   };
   await update();
-  expect(text()).toContain("Related chats · 8 running");
+  expect(text()).toContain("Subagents · 8 running");
 
   state.projection = {
     ...projection,
@@ -756,7 +756,7 @@ it("shows the matching child agent details and refreshes them when the agent set
     subagents: [{ ...agent, childThreadId: null }],
   };
   await update();
-  expect(text()).toContain("Related chats · 1 running");
+  expect(text()).toContain("Subagents · 1 running");
 });
 
 it("keeps active supervisor status, progress, and task timing after its child turn ends", async () => {

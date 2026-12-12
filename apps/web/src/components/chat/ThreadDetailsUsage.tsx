@@ -13,14 +13,12 @@ import { useEffect, useState } from "react";
 import { useConnectedUsageAccounts } from "../../hooks/useConnectedUsageAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useRememberedHeight } from "../../hooks/useRememberedHeight";
-import { useClientSettings, useUpdateClientSettings } from "../../hooks/useSettings";
 import type { ContextWindowSnapshot } from "../../lib/contextWindow";
 import {
   accountFreshnessLabel,
   accountTitle,
   compactWindowLabel,
   extraUsageWindowRows,
-  extraUsageWindows,
   formatResetCountdown,
   type GlanceLimitRow,
   glanceLimitRows,
@@ -44,11 +42,7 @@ import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usa
 import { UsageBar } from "./PlanUsageLimits";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsChatQuota } from "./ThreadDetailsChatQuota";
-import {
-  ThreadDetailsFoldButton,
-  ThreadDetailsFoldLine,
-  ThreadDetailsSection,
-} from "./ThreadDetailsSection";
+import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { UsageBenchmarks } from "./UsageBenchmarks";
 
 type Account = UsageLimitsReport["accounts"][number];
@@ -391,12 +385,6 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
     "limits-ledger",
     !known,
   );
-  // The setting first showed the old usage card, so a user who turned that card off keeps limits folded.
-  const shown = useClientSettings((settings) => settings.usageOverlayEnabled);
-  const updateSettings = useUpdateClientSettings();
-  const setShown = (next: boolean) => void updateSettings({ usageOverlayEnabled: next });
-  // Only a user unfold eases the ledger in. Mounting with Limits open (every chat switch) stays still.
-  const [unfolded, setUnfolded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const minute = useNowMinute();
   const now = Date.parse(`${minute}:00Z`);
@@ -465,63 +453,6 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
     void navigate({ to: "/usage" });
   };
 
-  if (!shown) {
-    const lead = active[0] ?? accounts[0] ?? null;
-    const leadRows = lead ? glanceLimitRows(lead.limits.windows, now) : [];
-    const leadWindows = lead
-      ? [
-          ...leadRows.flatMap((row) => (row.window ? [row.window] : [])),
-          ...extraUsageWindows(lead.limits.windows, leadRows, now),
-        ]
-      : [];
-    const tightest = leadWindows.reduce<UsageWindow | null>(
-      (best, window) => (best === null || window.usedPercent > best.usedPercent ? window : best),
-      null,
-    );
-    const more = accounts.length - 1;
-    return (
-      <ThreadDetailsFoldLine
-        label="Limits"
-        ariaLabel={
-          lead && tightest
-            ? `Limits: ${titleOf(lead)} ${usedPercentLabel(tightest.usedPercent)}% used. Show all accounts`
-            : "Limits. Show all accounts"
-        }
-        onOpen={() => {
-          setUnfolded(true);
-          setShown(true);
-        }}
-      >
-        {lead ? (
-          <>
-            <ProviderInstanceIcon
-              driverKind={lead.driver}
-              displayName={titleOf(lead)}
-              iconClassName="size-3.5"
-            />
-            {tightest ? (
-              <>
-                <span className="shrink-0 font-semibold tabular-nums">
-                  {usedPercentLabel(tightest.usedPercent)}%
-                </span>
-                <span className="min-w-0 flex-1 truncate tabular-nums text-muted-foreground">
-                  {resetLabel(tightest, now)}
-                </span>
-              </>
-            ) : (
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">Limits pending</span>
-            )}
-            {more > 0 ? (
-              <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">+{more}</span>
-            ) : null}
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">No account</span>
-        )}
-      </ThreadDetailsFoldLine>
-    );
-  }
-
   return (
     <ThreadDetailsSection
       headingId="thread-details-limits-heading"
@@ -558,21 +489,10 @@ export function ThreadDetailsLimits({ usage }: { readonly usage: ThreadDetailsUs
               </TooltipPopup>
             </Tooltip>
           ) : null}
-          <ThreadDetailsFoldButton
-            label="limits"
-            tooltip="Fold limits to one line in every chat"
-            onFold={() => setShown(false)}
-          />
         </>
       }
     >
-      <div
-        className={cn(
-          "flex flex-col gap-1.5",
-          unfolded &&
-            "transition-[opacity,translate] duration-150 ease-drawer starting:-translate-y-0.5 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:starting:translate-y-0",
-        )}
-      >
+      <div className="flex flex-col gap-1.5">
         {!known ? (
           <Skeleton
             ref={ledgerRef}

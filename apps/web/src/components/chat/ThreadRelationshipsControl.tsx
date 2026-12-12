@@ -106,7 +106,7 @@ function ThreadLineageRowList(props: {
         max-height-only virtual viewport measures badly.
       */}
       <ul
-        aria-label="Related chats"
+        aria-label="Subagents"
         className="m-0 max-h-[13.5rem] list-none overflow-y-auto overscroll-contain p-0 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
       >
         {props.children}
@@ -334,7 +334,7 @@ export function ThreadRelationshipsPanel(props: {
   const groups = [
     { id: "related", label: null, rows: related, expanded: true },
     { id: "active", label: null, rows: active, expanded: true },
-    { id: "previous", label: "Earlier helpers", rows: previous, expanded: false },
+    { id: "previous", label: "Earlier subagents", rows: previous, expanded: false },
   ];
   const runningCount =
     (projection?.subagents.filter(
@@ -417,9 +417,7 @@ export function ThreadRelationshipsPanel(props: {
   return (
     <ThreadDetailsSection
       headingId="thread-details-lineage-heading"
-      title={runningCount > 0 ? `Related chats · ${runningCount} running` : "Related chats"}
-      // A lone "Previous agents" row names itself; the heading returns for status or actions.
-      showHeading={runningCount > 0 || canDetach || related.length > 0 || active.length > 0}
+      title={runningCount > 0 ? `Subagents · ${runningCount} running` : "Subagents"}
       data-thread-relationships-panel
       actions={
         canDetach ? (

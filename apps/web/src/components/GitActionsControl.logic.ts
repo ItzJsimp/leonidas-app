@@ -18,6 +18,8 @@ export interface GitActionMenuItem {
   icon: GitActionIconName;
   kind: "open_dialog";
   dialogAction?: GitDialogAction;
+  /** Create the pull request as a draft. */
+  draft?: boolean;
 }
 
 export interface GitQuickAction {
@@ -221,6 +223,20 @@ export function buildMenuItems(
       kind: "open_dialog",
       dialogAction: "create_pr",
     },
+    // Only GitHub opens drafts through the server today.
+    ...(gitStatus.sourceControlProvider?.kind === "github"
+      ? [
+          {
+            id: "pr" as const,
+            label: `Create draft ${terminology.shortLabel}`,
+            disabled: !canCreatePr,
+            icon: "pr" as const,
+            kind: "open_dialog" as const,
+            dialogAction: "create_pr" as const,
+            draft: true,
+          },
+        ]
+      : []),
   ];
 }
 
