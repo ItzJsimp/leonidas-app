@@ -226,13 +226,14 @@ export function ServerBrowserSurface(props: {
   // never shrinks, so only outgrowing it reconnects.
   const [cap, setCap] = useState<{ width: number; height: number } | null>(null);
 
-  // These read only refs, so each is cached once. The stream effect keys on
-  // clearInput and would reconnect if it changed.
   const send = (input: PreviewStreamInput) => {
     clientRef.current?.send(input);
   };
 
-  const clearInput = () => {
+  // An effect event keeps one identity on every render, compiled or not. The stream
+  // effect used to key on a plain clearInput: uncompiled builds rebuilt it each
+  // render, so every connect re-rendered and reconnected the stream in a loop.
+  const clearInput = useEffectEvent(() => {
     if (inputFrameRef.current !== null) cancelAnimationFrame(inputFrameRef.current);
     inputFrameRef.current = null;
     pendingMoveRef.current = pendingWheelRef.current = null;
@@ -243,7 +244,7 @@ export function ServerBrowserSurface(props: {
     keySentRef.current = false;
     if (inputRef.current) inputRef.current.value = INPUT_SENTINEL;
     inputRef.current?.blur();
-  };
+  });
 
   const flushInput = () => {
     if (inputFrameRef.current !== null) cancelAnimationFrame(inputFrameRef.current);
@@ -460,18 +461,7 @@ export function ServerBrowserSurface(props: {
       controlChanged(null);
       clearInput();
     };
-  }, [
-    access,
-    accessDenied,
-    cap,
-    clearInput,
-    environmentId,
-    followSize,
-    hostSetup,
-    tabId,
-    threadId,
-    visible,
-  ]);
+  }, [access, accessDenied, cap, environmentId, followSize, hostSetup, tabId, threadId, visible]);
 
   useEffect(() => {
     if (!visible || accessDenied || access !== null) return;
