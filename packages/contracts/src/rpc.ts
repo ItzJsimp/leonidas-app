@@ -84,6 +84,12 @@ import {
 } from "./images.ts";
 import * as Schema from "effect/Schema";
 import {
+  ComposerDraftSyncEntry,
+  ComposerDraftSyncError,
+  ComposerDraftSyncListInput,
+  ComposerDraftSyncListResult,
+} from "./composerDraftSync.ts";
+import {
   SavedItem,
   SavedItemError,
   SavedItemCreateInput,
@@ -691,6 +697,8 @@ export const WS_METHODS = {
 
   // Scheduled tasks
   scheduledTasksList: "scheduledTasks.list",
+  composerDraftSyncList: "composerDraftSync.list",
+  composerDraftSyncPut: "composerDraftSync.put",
   savedItemsList: "savedItems.list",
   savedItemsGet: "savedItems.get",
   savedItemsCreate: "savedItems.create",
@@ -2352,6 +2360,20 @@ const WsScheduledTasksListRpc = Rpc.make(WS_METHODS.scheduledTasksList, {
   error: Schema.Union([ScheduledTaskError, EnvironmentAuthorizationError]),
 });
 
+const composerDraftSyncRpcError = Schema.Union([
+  ComposerDraftSyncError,
+  EnvironmentAuthorizationError,
+]);
+const WsComposerDraftSyncListRpc = Rpc.make(WS_METHODS.composerDraftSyncList, {
+  payload: ComposerDraftSyncListInput,
+  success: ComposerDraftSyncListResult,
+  error: composerDraftSyncRpcError,
+});
+const WsComposerDraftSyncPutRpc = Rpc.make(WS_METHODS.composerDraftSyncPut, {
+  payload: ComposerDraftSyncEntry,
+  success: ComposerDraftSyncEntry,
+  error: composerDraftSyncRpcError,
+});
 const savedItemRpcError = Schema.Union([SavedItemError, EnvironmentAuthorizationError]);
 const WsSavedItemsListRpc = Rpc.make(WS_METHODS.savedItemsList, {
   payload: SavedItemListInput,
@@ -2495,6 +2517,8 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 ) {}
 
 export const WsRpcGroup = RpcGroup.make(
+  WsComposerDraftSyncListRpc,
+  WsComposerDraftSyncPutRpc,
   WsSavedItemsListRpc,
   WsSavedItemsGetRpc,
   WsSavedItemsCreateRpc,

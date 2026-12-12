@@ -12,6 +12,7 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.composerDraftSyncPut]: AuthOrchestrationOperateScope,
   [WS_METHODS.savedItemsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsRespondSpawnApproval]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsUpdate]: AuthOrchestrationOperateScope,

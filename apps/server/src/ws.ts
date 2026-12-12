@@ -148,6 +148,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as ComposerDraftSync from "./composerDrafts/ComposerDraftSyncService.ts";
 import * as SavedItems from "./savedItems/SavedItemService.ts";
 import * as SavedItemExecution from "./savedItems/SavedItemExecution.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1289,6 +1290,7 @@ const layerWsRpc = (
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
+      const composerDraftSync = yield* ComposerDraftSync.ComposerDraftSyncService;
       const savedItems = yield* SavedItems.SavedItemService;
       const savedItemExecution = yield* SavedItemExecution.SavedItemExecution;
       const secretRequests = yield* SecretRequests.SecretRequests;
@@ -2203,6 +2205,8 @@ const layerWsRpc = (
           ),
         [WS_METHODS.scheduledTasksList]: (_input) =>
           scheduledTasks.list().pipe(Effect.map(withVisibleWebhookUrls)),
+        [WS_METHODS.composerDraftSyncList]: (_input) => composerDraftSync.list,
+        [WS_METHODS.composerDraftSyncPut]: (input) => composerDraftSync.put(input),
         [WS_METHODS.savedItemsList]: (input) => savedItems.list(input),
         [WS_METHODS.savedItemsGet]: (input) => savedItems.get(input.id),
         [WS_METHODS.savedItemsCreate]: (input) => savedItems.create(input),

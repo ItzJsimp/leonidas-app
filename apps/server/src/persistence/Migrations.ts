@@ -80,6 +80,7 @@ import Migration0063 from "./Migrations/063_ThreadFailureLookupIndex.ts";
 import Migration0064 from "./Migrations/064_DelegatedTaskLedger.ts";
 import Migration0065 from "./Migrations/065_DelegatedTaskAcceptance.ts";
 import Migration0066 from "./Migrations/066_ScheduledTaskTokenCap.ts";
+import Migration0067 from "./Migrations/067_ComposerDraftSync.ts";
 
 /**
  * Migration loader with all migrations defined inline.
@@ -163,6 +164,7 @@ export const migrationEntries = [
   [64, "DelegatedTaskLedger", Migration0064],
   [65, "DelegatedTaskAcceptance", Migration0065],
   [66, "ScheduledTaskTokenCap", Migration0066],
+  [67, "ComposerDraftSync", Migration0067],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

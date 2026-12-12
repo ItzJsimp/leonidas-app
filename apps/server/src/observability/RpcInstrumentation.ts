@@ -15,6 +15,8 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
  * prefix. Adding an RPC to `WsRpcGroup` without a label is a type error.
  */
 const RPC_AGGREGATES = {
+  [WS_METHODS.composerDraftSyncList]: "composerDraftSync",
+  [WS_METHODS.composerDraftSyncPut]: "composerDraftSync",
   [WS_METHODS.savedItemsList]: "savedItems",
   [WS_METHODS.savedItemsGet]: "savedItems",
   [WS_METHODS.savedItemsCreate]: "savedItems",

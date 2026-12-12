@@ -1151,6 +1151,17 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:process-resource-history",
       tag: WS_METHODS.serverGetProcessResourceHistory,
     }),
+    composerDraftSyncList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:composer-draft-sync",
+      tag: WS_METHODS.composerDraftSyncList,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+      refreshIntervalMs: 4_000,
+    }),
+    putComposerDraftSync: createEnvironmentRpcCommand(runtime, {
+      label: "composer-draft-sync:put",
+      tag: WS_METHODS.composerDraftSyncPut,
+    }),
     savedItems: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:saved-items",
       tag: WS_METHODS.savedItemsList,

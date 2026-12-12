@@ -8,6 +8,7 @@ import { useBenchmarkRouteProfiles } from "../../lib/useBenchmarkRouteProfiles";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
+import { useComposerDraftSync } from "./useComposerDraftSync";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { runtimeModeConfig, runtimeModeOptions as runtimeModes } from "./runtimeModeConfig";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -2034,6 +2035,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           })
       : null);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
+  useComposerDraftSync({
+    environmentId,
+    threadId: typeof composerDraftTarget === "string" ? null : composerDraftTarget.threadId,
+    prompt: composerDraft?.prompt ?? "",
+    applyPrompt: (next) => setComposerDraftPrompt(composerDraftTarget, next),
+  });
   const addComposerDraftImages = useComposerDraftStore((store) => store.addImages);
   const removeComposerDraftImage = useComposerDraftStore((store) => store.removeImage);
   const addComposerDraftFiles = useComposerDraftStore((store) => store.addFiles);

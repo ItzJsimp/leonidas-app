@@ -22,6 +22,7 @@ import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as ComposerDraftSync from "./composerDrafts/ComposerDraftSyncService.ts";
 import * as SavedItems from "./savedItems/SavedItemService.ts";
 import * as SavedItemExecution from "./savedItems/SavedItemExecution.ts";
 import * as Scheduler from "./scheduling/Scheduler.ts";
@@ -635,6 +636,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   // Core Services
   Layer.provideMerge(layerOrchestrationApplication),
   Layer.provideMerge(Layer.merge(layerSavedItems, layerSavedItemWorker)),
+  Layer.provideMerge(ComposerDraftSync.layer),
   Layer.provideMerge(layerSystemCare),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   Layer.provideMerge(Layer.merge(ProjectStore.layer, ThreadSearch.layer)),

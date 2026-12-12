@@ -43,6 +43,7 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
  * runtime failure.
  */
 export const RPC_REQUIRED_SCOPES = {
+  [WS_METHODS.composerDraftSyncList]: AuthOrchestrationReadScope,
   [WS_METHODS.savedItemsList]: AuthOrchestrationReadScope,
   [WS_METHODS.savedItemsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.scribeGetStatus]: AuthOrchestrationReadScope,
