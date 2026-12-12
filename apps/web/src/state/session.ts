@@ -7,7 +7,6 @@ import {
   sessionGrantsScope,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { useMemo } from "react";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -44,10 +43,7 @@ export function useGrantedScopes<Scope extends AuthEnvironmentScope>(
       ? EMPTY_SESSION_STATE_ATOM
       : environmentSession.sessionStateAtom(environmentId),
   );
-  return useMemo(
-    () => candidates.filter((scope) => sessionHasScope(result, scope)),
-    [candidates, result],
-  );
+  return candidates.filter((scope) => sessionHasScope(result, scope));
 }
 
 function sessionHasScope(
