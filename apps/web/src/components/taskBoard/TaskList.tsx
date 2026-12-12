@@ -3,8 +3,10 @@ import {
   CheckIcon,
   CircleIcon,
   ChevronDownIcon,
+  ClockAlertIcon,
   EllipsisIcon,
   ListIcon,
+  UsersIcon,
 } from "lucide-react";
 import type { TaskBoardTaskStatus, TaskBoardTeamMember } from "@t3tools/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -33,14 +35,7 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
-import {
-  ChecklistBar,
-  DueChip,
-  PriorityBadge,
-  SharedBadge,
-  StatusBadge,
-  TaskFlagChips,
-} from "./TaskBadges";
+import { ChecklistBar, DueChip, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { TruncatedText } from "../windows/shared/TruncatedText";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { PresenceChips } from "./TaskPresence";
@@ -49,6 +44,7 @@ import {
   isOpen,
   relativeTime,
   statusLabel,
+  taskFlags,
   type TaskSectionGroup,
   type TaskView,
 } from "./taskBoard.logic";
@@ -186,12 +182,19 @@ const TaskRow = memo(function TaskRow({
           ) : (
             <span className={cn("block truncate", titleClass)}>{task.title}</span>
           )}
-          {/* Priority sits with the flags, so rows without one give the title that width. */}
-          <span className="hidden shrink-0 items-center gap-1 @min-[30rem]:flex">
-            {urgent ? <PriorityBadge priority={task.priority} /> : null}
-            <TaskFlagChips task={task} now={now} />
-            <SharedBadge task={task} />
-          </span>
+          {/* Flags are icons with a word for screen readers, so the title column keeps one shape. */}
+          {taskFlags(task, now).stale ? (
+            <>
+              <ClockAlertIcon aria-hidden className="size-3.5 shrink-0 text-warning-foreground" />
+              <span className="sr-only">Stale</span>
+            </>
+          ) : null}
+          {task.shared ? (
+            <>
+              <UsersIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="sr-only">Shared</span>
+            </>
+          ) : null}
           <PresenceChips taskId={task.id} />
         </span>
         {/* Narrow rows keep one chip (due, else priority), so a card still shows why it is here. */}
@@ -202,11 +205,15 @@ const TaskRow = memo(function TaskRow({
             <PriorityBadge priority={task.priority} />
           ) : null}
         </span>
+        {/* Every track below has a fixed width and exists on every row, so columns line up. */}
         {showStatusBadge ? (
-          <span className="hidden w-22 shrink-0 @min-[36rem]:flex">
+          <span className="hidden w-28 shrink-0 @min-[36rem]:flex">
             <StatusBadge status={task.status} />
           </span>
         ) : null}
+        <span className="hidden w-24 shrink-0 @min-[30rem]:flex">
+          <PriorityBadge priority={task.priority} />
+        </span>
         {projectName === null ? null : (
           <span className="hidden w-36 min-w-0 shrink-0 @min-[44rem]:flex">
             <ProjectChip name={projectName} />
@@ -216,7 +223,11 @@ const TaskRow = memo(function TaskRow({
           {done ? null : <DueChip due={task.due} now={now} />}
         </span>
         <span className="hidden w-24 shrink-0 @min-[52rem]:flex">
-          <ChecklistBar checklist={task.checklist} />
+          {task.checklist?.total ? (
+            <ChecklistBar checklist={task.checklist} />
+          ) : (
+            <span className="text-muted-foreground text-xs">{open ? "No gates" : ""}</span>
+          )}
         </span>
         {/* Only a card someone has taken shows an owner; "Anyone" on every row was noise. */}
         {showOwner ? (

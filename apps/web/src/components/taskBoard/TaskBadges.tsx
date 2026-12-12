@@ -1,14 +1,21 @@
 import type { TaskBoardTask, TaskBoardTaskPriority, TaskBoardTaskStatus } from "@t3tools/contracts";
 import {
+  ArchiveIcon,
   BanIcon,
   CalendarClockIcon,
   ChevronsUpIcon,
   ChevronUpIcon,
   CircleAlertIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
+  CircleDotIcon,
+  CircleIcon,
   ClockAlertIcon,
+  EyeIcon,
+  PauseIcon,
   UsersIcon,
 } from "lucide-react";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
@@ -17,7 +24,6 @@ import {
   priorityLabel,
   priorityTone,
   statusLabel,
-  statusTone,
   taskFlags,
   type TaskTone,
 } from "./taskBoard.logic";
@@ -34,12 +40,67 @@ const BADGE_VARIANT = {
   "outline" | "info" | "warning" | "error" | "success" | "secondary"
 >;
 
-export function StatusBadge({ status }: { readonly status: TaskBoardTaskStatus }) {
+// White text on a solid, darkened mix of one token (DESIGN.md: never coloured text on a tint).
+// Each hue has one job: state blue is work in progress, violet waits on a human, rose is stuck,
+// green is done. Red stays with the main button. Measured against white text in Graphite: review 5.3, blocked 5.2, done 5.1 (dark).
+// The fills are inline because the theme has no review, blocked or done token yet.
+const SOLID_WHITE = "border-transparent text-white";
+const solid = (token: string, percent: number): CSSProperties => ({
+  backgroundColor: `color-mix(in oklch, var(${token}) ${percent}%, black)`,
+});
+const OVERDUE_STYLE = solid("--color-error", 85);
+
+type ChipLook = {
+  readonly className: string;
+  readonly style?: CSSProperties;
+  readonly icon: ComponentType;
+};
+
+const STATUS_CHIP: Record<TaskBoardTaskStatus, ChipLook> = {
+  todo: { className: "bg-secondary text-secondary-foreground", icon: CircleIcon },
+  in_progress: { className: "bg-state text-state-foreground", icon: CircleDotIcon },
+  review: { className: SOLID_WHITE, style: solid("--color-series-2", 75), icon: EyeIcon },
+  blocked: { className: SOLID_WHITE, style: solid("--color-error", 85), icon: BanIcon },
+  done: { className: SOLID_WHITE, style: solid("--color-success", 75), icon: CircleCheckIcon },
+  parked: { className: "border-input bg-background text-muted-foreground", icon: PauseIcon },
+  retired: { className: "border-input bg-background text-muted-foreground", icon: ArchiveIcon },
+};
+
+/** The class and fill for a status chip, so the Calendar can wear the same look as the Table. */
+export function statusChipProps(status: TaskBoardTaskStatus) {
+  const { className, style } = STATUS_CHIP[status];
+  return { className, style };
+}
+
+/** A small solid chip. The Badge component has no solid status variants yet. */
+function Chip(props: {
+  readonly className: string;
+  readonly style?: CSSProperties | undefined;
+  readonly status?: TaskBoardTaskStatus;
+  readonly children: ReactNode;
+}) {
   return (
-    <Badge variant={BADGE_VARIANT[statusTone(status)]}>
-      {status === "blocked" ? <BanIcon /> : null}
+    <span
+      data-slot="badge"
+      data-status={props.status}
+      style={props.style}
+      className={cn(
+        "inline-flex h-4.5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm border px-1 font-medium text-xs [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
+        props.className,
+      )}
+    >
+      {props.children}
+    </span>
+  );
+}
+
+export function StatusBadge({ status }: { readonly status: TaskBoardTaskStatus }) {
+  const { className, style, icon: Icon } = STATUS_CHIP[status];
+  return (
+    <Chip className={className} style={style} status={status}>
+      <Icon />
       {statusLabel(status)}
-    </Badge>
+    </Chip>
   );
 }
 
@@ -69,10 +130,13 @@ export function DueChip({
   if (!text) return null;
   const overdue = text.startsWith("Overdue");
   return (
-    <Badge variant={overdue ? "error" : "outline"}>
+    <Chip
+      className={overdue ? SOLID_WHITE : "border-input bg-background text-foreground"}
+      style={overdue ? OVERDUE_STYLE : undefined}
+    >
       {overdue ? <CircleAlertIcon /> : <CalendarClockIcon />}
       {text}
-    </Badge>
+    </Chip>
   );
 }
 
@@ -84,8 +148,8 @@ export function SharedBadge({
 }) {
   if (!task.shared) return null;
   return (
-    <Badge variant="info">
-      <UsersIcon />
+    <Badge variant="outline">
+      <UsersIcon className="text-info-foreground" />
       {task.sharedBy ? `Shared by ${task.sharedBy}` : "Shared"}
     </Badge>
   );
@@ -132,8 +196,8 @@ export function TaskFlagChips({
   return (
     <>
       {flags.stale ? (
-        <Badge variant="warning">
-          <ClockAlertIcon />
+        <Badge variant="outline">
+          <ClockAlertIcon className="text-warning-foreground" />
           Stale
         </Badge>
       ) : null}

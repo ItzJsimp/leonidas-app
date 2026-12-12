@@ -18,6 +18,7 @@ import {
   sectionShareState,
   tasksInSection,
   toTaskFilters,
+  hasTaskTools,
   tasksInFocus,
   taskProjectSlug,
 } from "./tasksPage.logic";
@@ -156,7 +157,7 @@ describe("toTaskFilters", () => {
     expect(toTaskFilters({ ...DEFAULT_TASKS_PREFS, view: "board" }, "", 0).includeClosed).toBe(
       true,
     );
-    expect(toTaskFilters({ ...DEFAULT_TASKS_PREFS, view: "list" }, "", 0).includeClosed).toBe(
+    expect(toTaskFilters({ ...DEFAULT_TASKS_PREFS, view: "table" }, "", 0).includeClosed).toBe(
       false,
     );
   });
@@ -281,7 +282,7 @@ describe("landing and search", () => {
       sort: "due",
     } as const;
     expect(landingPrefs(saved)).toMatchObject({
-      view: "list",
+      view: "table",
       focus: "all",
       section: null,
       sort: "due",
@@ -298,10 +299,36 @@ describe("landing and search", () => {
   });
 });
 
+describe("views", () => {
+  it("reads the Table and Calendar views and keeps List as its own view", () => {
+    for (const view of [
+      "table",
+      "list",
+      "calendar",
+      "board",
+      "dashboard",
+      "roadmap",
+      "needs-you",
+    ]) {
+      expect(parseTasksPrefs(JSON.stringify({ view })).view).toBe(view);
+    }
+    expect(parseTasksPrefs(JSON.stringify({ view: "grid" })).view).toBe("table");
+  });
+
+  it("shows search and filters in every view that lists tasks", () => {
+    expect(
+      ["table", "list", "board", "calendar"].every((view) => hasTaskTools(view as never)),
+    ).toBe(true);
+    expect(["dashboard", "roadmap", "needs-you"].some((view) => hasTaskTools(view as never))).toBe(
+      false,
+    );
+  });
+});
+
 describe("prefsForList", () => {
   it("opens the grouped Table with only the tile's own filter", () => {
     expect(prefsForList("waiting")).toMatchObject({
-      view: "list",
+      view: "table",
       groupBy: "state",
       statuses: ["review", "blocked"],
       flag: null,

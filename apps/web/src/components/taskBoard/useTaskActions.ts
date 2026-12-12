@@ -348,6 +348,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
           note ? { status, note, expectedUpdatedAt: task.updatedAt } : { status },
           "Could not change status",
         ),
+      setTitle: (task, title) => void patchAction(task, { title }, "Could not rename the task"),
       setDue: (task, due) => void patchAction(task, { due }, "Could not change due date"),
       setMilestone: (task, milestone) =>
         void patchAction(task, { milestone }, "Could not change milestone"),

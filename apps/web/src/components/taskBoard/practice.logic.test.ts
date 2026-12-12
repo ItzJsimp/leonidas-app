@@ -36,6 +36,11 @@ describe("practice project", () => {
     expect(reopened).toMatchObject({ completedAt: null, completedBy: null });
   });
 
+  it("renames a practice task in place", () => {
+    const [task] = practiceSeed(NOW);
+    expect(applyPracticePatch(task!, { title: "New name" }, "You", NOW).title).toBe("New name");
+  });
+
   it("lets Organize fill in labels on a practice task", () => {
     const task = { ...practiceSeed(NOW)[1]!, effort: null, labels: [] };
     expect(suggestTriage(task)).not.toBeNull();

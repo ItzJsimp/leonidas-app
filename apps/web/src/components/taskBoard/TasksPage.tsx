@@ -2,28 +2,20 @@ import { useSearch } from "@tanstack/react-router";
 import {
   CircleCheckIcon,
   CloudUploadIcon,
-  ColumnsIcon,
-  InboxIcon,
-  LayoutDashboardIcon,
   ListChecksIcon,
-  ListIcon,
   PlusIcon,
   RefreshCwIcon,
-  RouteIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
-import { defaultDueForFocus } from "@t3tools/client-runtime/task-board/daily-planning";
 
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { SidebarInset } from "~/components/ui/sidebar";
-import { Spinner } from "~/components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { isElectron } from "~/env";
-import { cn } from "~/lib/utils";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardCreate, workspaceOrgQuery } from "~/state/taskBoard";
@@ -32,8 +24,19 @@ import { privateAreaOptions } from "./privateArea.logic";
 import { TaskCreateDialog } from "./TaskCreateDialog";
 import { TaskDashboardView } from "./TaskDashboard";
 import { useHiddenProjects } from "./useHiddenProjects";
-import { useFocusShortcut } from "./useFocusShortcut";
 import { TaskDetailPanel } from "./TaskDetail";
+import { TaskCalendar } from "./TaskCalendar";
+import { TaskDataGrid } from "./TaskDataGrid";
+import { TaskPeek } from "./TaskPeek";
+import { TaskCapPill, TaskScopePicker } from "./TaskScopePicker";
+import { TaskShortcutMap } from "./TaskShortcutMap";
+import { TaskSkeleton } from "./TaskSkeleton";
+import { TaskPresetTabs, TaskPropertiesMenu, TaskViewSwitcher } from "./TaskViewBar";
+import { useElementWidth } from "./useElementWidth";
+import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
+import { useTaskColumns } from "./useTaskColumns";
+import { peekModeFor } from "./taskPeek.logic";
+import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
 import { TaskFilterBar } from "./TaskFilterBar";
 import { TaskKanbanView } from "./TaskKanban";
 import { TaskPresenceProvider } from "./TaskPresence";
@@ -44,28 +47,25 @@ import { NeedsYouView } from "./NeedsYouView";
 import { RequestPanel } from "./RequestPanel";
 import { requestsOf } from "./needsYou.logic";
 import { toggleChecked } from "./bulkSelect.logic";
-import { TaskProjectRail, TaskProjectSelect } from "./TaskProjectRail";
-import { useRailWidth } from "./TaskRailResizer";
 import { AiosConfirmCard } from "./AiosConfirmCard";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
-import { TaskQuickAdd } from "./TaskQuickAdd";
 import { TaskRoadmapView } from "./TaskRoadmap";
 import { OwnerLensPicker } from "./OwnerLensPicker";
 import { isOpen } from "./taskBoard.logic";
 import leonidasRoadmap from "../../../../../project-roadmap.json";
 import type { TaskContext } from "./taskBoard.types";
-import type { TaskView } from "./taskBoard.logic";
+import type { TaskSort, TaskView } from "./taskBoard.logic";
 import {
   DEFAULT_TASKS_PREFS,
   TASKS_PREFS_KEY,
   activeFilterCount,
+  hasTaskTools,
   landingPrefs,
   capBadge,
   parseTasksPrefs,
   prefsForList,
   type FocusList,
   sectionShareState,
-  tasksInFocus,
   type TaskFocus,
   type TasksPrefs,
   type TasksView,
@@ -75,19 +75,6 @@ import { PRACTICE_NAME, PRACTICE_SLUG } from "./practice.logic";
 import { usePracticeActions } from "./usePracticeActions";
 import { useTaskActions } from "./useTaskActions";
 import { useTaskBoard } from "./useTaskBoard";
-import { rovingGroup } from "~/lib/rovingGroup";
-
-const VIEW_OPTIONS: ReadonlyArray<{
-  readonly view: TasksView;
-  readonly label: string;
-  readonly icon: typeof ListIcon;
-}> = [
-  { view: "needs-you", label: "Needs you", icon: InboxIcon },
-  { view: "list", label: "Table", icon: ListIcon },
-  { view: "board", label: "Board", icon: ColumnsIcon },
-  { view: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
-  { view: "roadmap", label: "Roadmap", icon: RouteIcon },
-];
 
 function readSavedPrefs(): TasksPrefs {
   try {
@@ -145,7 +132,12 @@ function SyncStatus(props: {
 
 export function TasksPage() {
   const [prefs, setPrefs] = useState<TasksPrefs>(readSavedPrefs);
-  const { width: railWidth, handle: railHandle } = useRailWidth();
+  const { columns, setColumns } = useTaskColumns();
+  const { enabled: shortcutsOn, setEnabled: setShortcutsOn } = useShortcutsEnabled();
+  const [shortcutMapOpen, setShortcutMapOpen] = useState(false);
+  const [fullPage, setFullPage] = useState(false);
+  const { ref: areaRef, width: areaWidth } = useElementWidth<HTMLDivElement>();
+  const peekMode = peekModeFor(areaWidth);
   const [query, setQuery] = useState("");
   // A link (`/tasks?task=<id>`) from a chat, notice or the Command Center opens that task.
   const linkedTask = (useSearch({ strict: false }) as { readonly task?: unknown }).task;
@@ -205,18 +197,24 @@ export function TasksPage() {
   const patchPrefs = useCallback((patch: Partial<TasksPrefs>) => {
     setPrefs((current) => ({ ...current, ...patch }));
   }, []);
-  // Search and quick add live in the Table and Board views.
-  const showListView = useCallback(
-    () =>
-      setPrefs((current) =>
-        current.view === "list" || current.view === "board"
-          ? current
-          : { ...current, view: "list" },
-      ),
-    [],
-  );
-  useFocusShortcut("/", "[data-tasks-search]", showListView);
-  useFocusShortcut("n", "[data-tasks-quick-add]", showListView);
+  // Search lives in the views that list tasks; a shortcut from Dashboard opens the Table first.
+  const focusSearch = () => {
+    setPrefs((current) => (hasTaskTools(current.view) ? current : { ...current, view: "table" }));
+    const focusField = (tries: number) => {
+      const field = document.querySelector<HTMLElement>("[data-tasks-search]");
+      if (field) field.focus();
+      else if (tries > 0) requestAnimationFrame(() => focusField(tries - 1));
+    };
+    requestAnimationFrame(() => focusField(5));
+  };
+  const openCreate = () => setCreateOpen(true);
+  const openShortcutMap = () => setShortcutMapOpen(true);
+  useTaskShortcuts({
+    enabled: shortcutsOn,
+    onSearch: focusSearch,
+    onNew: openCreate,
+    onHelp: openShortcutMap,
+  });
   const selectSection = useCallback(
     (slug: string | null) => {
       patchPrefs({ section: slug, focus: "all" });
@@ -240,9 +238,24 @@ export function TasksPage() {
     [patchPrefs],
   );
   const { hidden, setHidden } = useHiddenProjects();
-  const hiddenProjects = { hidden, onHide: setHidden };
   const selectTask = useCallback((task: TaskView) => setSelectedId(task.id), []);
-  const closeDetail = useCallback(() => setSelectedId(null), []);
+  const closeDetail = useCallback(() => {
+    setSelectedId(null);
+    setFullPage(false);
+  }, []);
+  const toggleFullPage = () => setFullPage((current) => !current);
+  const pickPreset = (id: PresetId) => {
+    setQuery("");
+    patchPrefs({ ...presetPrefs(id), view: hasTaskTools(prefs.view) ? prefs.view : "table" });
+    setSelectedId(null);
+  };
+  // Sorting a column ends the do-next grouping, which has its own order.
+  const sortBy = (sort: TaskSort) =>
+    setPrefs((current) => ({
+      ...current,
+      sort,
+      groupBy: current.groupBy === "state" ? "none" : current.groupBy,
+    }));
 
   const context = useMemo<TaskContext>(
     () => ({
@@ -303,31 +316,11 @@ export function TasksPage() {
     : sectionShareState(railEntry, board.scopedTasks);
   const allOpen = board.rail.reduce((sum, entry) => sum + entry.open, 0);
   const fullProjects = board.rail.filter((entry) => capBadge(entry)?.tone === "full");
-  const counts = useMemo(
-    () => ({
-      inbox: tasksInFocus(board.backlogTasks, "inbox", board.now).length,
-      today: tasksInFocus(board.backlogTasks, "today", board.now).length,
-      upcoming: tasksInFocus(board.backlogTasks, "upcoming", board.now).length,
-    }),
-    [board.backlogTasks, board.now],
-  );
   const requests = requestsOf(board.scopedTasks);
-  const searching = query.trim().length > 0 && (prefs.view === "list" || prefs.view === "board");
-  const heading =
-    prefs.view === "roadmap"
-      ? `${roadmap?.name ?? railEntry?.name ?? "Project"} roadmap`
-      : prefs.view === "needs-you"
-        ? "Needs you"
-        : searching
-          ? "Search"
-          : prefs.focus === "inbox"
-            ? "Inbox"
-            : prefs.focus === "today"
-              ? "Today"
-              : prefs.focus === "upcoming"
-                ? "Upcoming"
-                : (railEntry?.name ?? "All tasks");
+  const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
   const openInLens = board.scopedTasks.filter(isOpen).length;
+  const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
+  const preset = prefs.view === "needs-you" ? null : activePreset(prefs);
   const changeView = (view: TasksView) => {
     patchPrefs(
       view === "roadmap"
@@ -336,21 +329,6 @@ export function TasksPage() {
     );
     setSelectedId(null);
   };
-  const defaultDue =
-    prefs.focus === "all" ? "" : (defaultDueForFocus(prefs.focus, board.now) ?? "");
-
-  const picker = (
-    <div className="@4xl/tasks:hidden">
-      <TaskProjectSelect
-        entries={rail}
-        selectedSlug={prefs.section}
-        onSelect={selectSection}
-        focus={prefs.focus}
-        onFocus={selectFocus}
-      />
-    </div>
-  );
-
   const clearFilters =
     activeFilterCount(prefs, query) > 0
       ? () => {
@@ -366,11 +344,7 @@ export function TasksPage() {
 
   let body;
   if (board.isLoading && !inPractice) {
-    body = (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    body = <TaskSkeleton />;
   } else if (board.error !== null && board.allTasks.length === 0 && !inPractice) {
     body = (
       <Empty>
@@ -434,7 +408,18 @@ export function TasksPage() {
         empty={empty}
       />
     );
-  } else {
+  } else if (prefs.view === "calendar") {
+    body = (
+      <TaskCalendar
+        tasks={board.visibleTasks}
+        now={board.now}
+        actions={actions}
+        selectedId={selectedId}
+        onSelect={selectTask}
+        empty={empty}
+      />
+    );
+  } else if (prefs.view === "list") {
     body = (
       <TaskListView
         tasks={board.visibleTasks}
@@ -447,10 +432,53 @@ export function TasksPage() {
         onSelect={selectTask}
         empty={empty}
         checked={checked}
-        onCheck={(id) => setChecked((current) => toggleChecked(current, id))}
+        onCheck={onCheck}
+      />
+    );
+  } else {
+    body = (
+      <TaskDataGrid
+        tasks={board.visibleTasks}
+        sections={board.sections}
+        groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
+        columns={columns}
+        sort={prefs.sort}
+        onSort={sortBy}
+        context={context}
+        actions={actions}
+        selectedId={selectedId}
+        onSelect={selectTask}
+        empty={empty}
+        checked={checked}
+        onCheck={onCheck}
       />
     );
   }
+
+  const showTools = hasTaskTools(prefs.view);
+  const ownerPicker = (
+    <OwnerLensPicker
+      options={board.ownerOptions}
+      value={prefs.owner}
+      onChange={(owner) => {
+        patchPrefs({ owner });
+        setSelectedId(null);
+      }}
+    />
+  );
+  const scopePicker = (
+    <TaskScopePicker
+      entries={rail}
+      selectedSlug={prefs.section}
+      focus={prefs.focus}
+      hidden={hidden}
+      onHide={setHidden}
+      onSelect={selectSection}
+      onFocus={selectFocus}
+    />
+  );
+  const peekLayout =
+    peekMode === "sheet" ? undefined : { fullPage, onToggleFullPage: toggleFullPage };
 
   return (
     <TaskPresenceProvider tasks={board.allTasks}>
@@ -461,20 +489,20 @@ export function TasksPage() {
       >
         <WorkspacePageHeader electron={isElectron} className="gap-2 border-b border-border">
           <ListChecksIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <h1 className="truncate text-sm font-medium">Tasks</h1>
-          {/* In the header, not a row under it: the caps arrive late, and a new row pushed the
-              whole board down. */}
-          {fullProjects.length > 0 && !inPractice ? (
-            <p
-              role="status"
-              title="Park or retire a task before adding more."
-              className="min-w-0 truncate rounded-md bg-destructive/8 px-2 py-0.5 text-xs text-destructive-foreground"
-            >
-              At the open-task cap:{" "}
-              {fullProjects.map((entry) => `${entry.name} (${capBadge(entry)?.label})`).join(", ")}
-            </p>
-          ) : null}
-          <div className="ml-auto flex items-center gap-1">
+          {/* The title never shrinks: it was crushed to "T." at 728 px before. */}
+          <h1 className="shrink-0 text-sm font-medium">Tasks</h1>
+          {/* Wide panes: the scope sits in the header. Narrow panes move it to the toolbar row. */}
+          <div className="hidden min-w-0 max-w-48 shrink @2xl/tasks:block">{scopePicker}</div>
+          {/* One short pill in the header: the caps arrive late, and a new row pushed the board
+              down. The popover holds the long text. */}
+          {inPractice ? null : (
+            <TaskCapPill
+              full={fullProjects}
+              environmentId={board.environmentId}
+              onSaved={board.refresh}
+            />
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <Button
               variant="ghost"
               size="icon"
@@ -487,208 +515,162 @@ export function TasksPage() {
                 className={board.isRefreshing ? "animate-spin" : undefined}
               />
             </Button>
+            <div className="hidden @xl/tasks:block">
+              <TaskShortcutMap
+                open={shortcutMapOpen}
+                onOpenChange={setShortcutMapOpen}
+                enabled={shortcutsOn}
+                onEnabledChange={setShortcutsOn}
+              />
+            </div>
             <Button
               aria-label="New task"
               size="sm"
-              onClick={() => setCreateOpen(true)}
+              onClick={openCreate}
               disabled={!board.environmentId || !canCreate || inPractice}
             >
               <PlusIcon aria-hidden />
-              <span className="hidden sm:inline">New task</span>
+              <span className="hidden @xl/tasks:inline">New task</span>
             </Button>
           </div>
         </WorkspacePageHeader>
 
-        <div className="flex min-h-0 flex-1">
-          {/* An open task takes the rail's width until the pane is wide, so the list keeps room. */}
-          <div
-            className={cn(
-              "hidden min-h-0 shrink-0",
-              selectedTask ? "@7xl/tasks:flex" : "@4xl/tasks:flex",
-            )}
-          >
-            <aside style={{ width: railWidth }} className="overflow-y-auto p-2">
-              <TaskProjectRail
-                entries={rail}
-                allOpen={allOpen}
-                selectedSlug={prefs.section}
-                onSelect={selectSection}
-                focus={prefs.focus}
-                counts={counts}
-                onFocus={selectFocus}
-                environmentId={board.environmentId}
-                onCapSaved={board.refresh}
-                {...hiddenProjects}
-              />
-            </aside>
-            {railHandle}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">
+            <TaskPresetTabs
+              active={preset}
+              onPick={pickPreset}
+              needsYou={{
+                count: requests.length,
+                active: prefs.view === "needs-you",
+                onOpen: () => changeView("needs-you"),
+              }}
+            />
+            {prefs.view !== "roadmap" ? (
+              <div className="ml-auto hidden shrink-0 @2xl/tasks:block">{ownerPicker}</div>
+            ) : null}
           </div>
-
-          <div
-            className={
-              selectedTask
-                ? "hidden min-h-0 min-w-0 flex-1 flex-col @4xl/tasks:flex"
-                : "flex min-h-0 min-w-0 flex-1 flex-col"
-            }
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-2">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <h2 className="truncate text-lg font-semibold">{heading}</h2>
-                {prefs.view === "needs-you" ? (
-                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                    {requests.length} waiting
-                  </span>
-                ) : prefs.view !== "roadmap" ? (
-                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                    {searching ? `${board.visibleTasks.length} found` : `${openInLens} open`}
-                  </span>
-                ) : null}
-              </div>
-              <div
-                role="tablist"
-                ref={rovingGroup}
-                aria-label="View"
-                className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
-              >
-                {VIEW_OPTIONS.map(({ view, label, icon: Icon }) => (
-                  <button
-                    key={view}
-                    type="button"
-                    role="tab"
-                    aria-selected={prefs.view === view}
-                    aria-label={label}
-                    data-tour={view === "roadmap" ? "tasks-roadmap-tab" : undefined}
-                    onClick={() => changeView(view)}
-                    className={cn(
-                      "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                      prefs.view === view
-                        ? "bg-background font-medium text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-4" />
-                    <span className="hidden sm:inline">{label}</span>
-                    {view === "needs-you" && requests.length > 0 ? (
-                      <span
-                        aria-label={`${requests.length} waiting`}
-                        className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground tabular-nums"
-                      >
-                        {requests.length}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-              {/* Narrow panes: the two scope selects share a row, and search gets the next one. */}
-              <div className="ml-auto flex min-w-0 flex-1 basis-64 flex-wrap items-center justify-start gap-1 @4xl/tasks:justify-end">
-                {prefs.view !== "roadmap" ? (
-                  <OwnerLensPicker
-                    options={board.ownerOptions}
-                    value={prefs.owner}
-                    onChange={(owner) => {
-                      patchPrefs({ owner });
-                      setSelectedId(null);
-                    }}
-                  />
-                ) : null}
-                {picker}
-                {prefs.view === "list" || prefs.view === "board" ? (
-                  <TaskFilterBar
-                    prefs={prefs}
-                    query={query}
-                    onQueryChange={setQuery}
-                    onPrefsChange={patchPrefs}
-                    showGroupBy={prefs.view === "list"}
-                    showClosedToggle={prefs.view === "list"}
-                  />
-                ) : null}
-                <SyncStatus
-                  state={shareState}
-                  canSync={Boolean(railEntry?.projectId)}
-                  busy={isSharingSection}
-                  onSync={() => {
-                    if (railEntry?.projectId) shareSection(railEntry.projectId);
-                  }}
-                />
-              </div>
-            </div>
-            {activeWorkspace ? null : (
-              <AiosConfirmCard environmentId={board.environmentId} onConfirmed={board.refresh} />
-            )}
-            {inPractice ? (
-              <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1">
-                  Practice project: sample tasks to try things on. Nothing here touches your real
-                  tasks, GitHub or AI.
-                </span>
-                <Button size="sm" variant="outline" onClick={practice.reset}>
-                  Reset
-                </Button>
-              </div>
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2">
+            <div className="min-w-0 max-w-40 @2xl/tasks:hidden">{scopePicker}</div>
+            {prefs.view !== "roadmap" ? (
+              <div className="min-w-0 @2xl/tasks:hidden">{ownerPicker}</div>
             ) : null}
-            {(prefs.view === "list" || prefs.view === "board") && !inPractice ? (
-              <TaskQuickAdd
-                key={`${prefs.section}:${prefs.focus}`}
-                environmentId={board.environmentId}
-                member={board.member}
-                projectSlug={prefs.section === "general" ? null : prefs.section}
-                defaultDue={defaultDue}
-                onCreated={board.refresh}
-              />
-            ) : null}
-
-            {board.sharedError ? (
-              <p
-                role="status"
-                className="border-b border-border px-3 py-2 text-xs text-warning-foreground"
-              >
-                The shared board could not be read, so only the tasks on this computer show.
-              </p>
-            ) : null}
-
-            {prefs.view === "list" && !inPractice ? (
-              <TaskBulkBar
-                environmentId={board.environmentId}
-                member={board.member}
-                checked={checked}
-                entries={rail}
-                onClear={() => setChecked(new Set())}
-                onChanged={board.refresh}
-              />
-            ) : null}
-
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-              {prefs.view === "dashboard" ? (
-                <WorkspacePageContainer width="wide">{body}</WorkspacePageContainer>
-              ) : (
-                body
-              )}
-            </div>
-          </div>
-
-          {selectedTask ? (
-            <aside
-              aria-label="Task details"
-              className="flex min-h-0 w-full shrink-0 flex-col overflow-y-auto border-l border-border @4xl/tasks:w-[26rem]"
+            <TaskViewSwitcher
+              view={prefs.view === "needs-you" ? "table" : prefs.view}
+              onChange={changeView}
+            />
+            <span
+              aria-live="polite"
+              className="shrink-0 text-muted-foreground text-xs tabular-nums @max-xl/tasks:hidden"
             >
-              {prefs.view === "needs-you" && selectedTask.request ? (
-                <RequestPanel
-                  key={selectedTask.id}
-                  task={selectedTask}
-                  now={board.now}
-                  actions={actions}
-                  onClose={closeDetail}
-                />
-              ) : (
-                <TaskDetailPanel
-                  task={selectedTask}
-                  context={context}
-                  actions={actions}
-                  onClose={closeDetail}
-                />
-              )}
-            </aside>
+              {prefs.view === "needs-you"
+                ? `${requests.length} waiting`
+                : prefs.view === "roadmap"
+                  ? null
+                  : searching
+                    ? `${board.visibleTasks.length} found`
+                    : `${openInLens} open`}
+            </span>
+            {showTools ? (
+              <TaskFilterBar
+                prefs={prefs}
+                query={query}
+                onQueryChange={setQuery}
+                onPrefsChange={patchPrefs}
+                showGroupBy={prefs.view === "table" || prefs.view === "list"}
+                showClosedToggle={prefs.view === "table" || prefs.view === "list"}
+                extra={
+                  prefs.view === "table" ? (
+                    <TaskPropertiesMenu columns={columns} onChange={setColumns} />
+                  ) : null
+                }
+              />
+            ) : null}
+            <SyncStatus
+              state={shareState}
+              canSync={Boolean(railEntry?.projectId)}
+              busy={isSharingSection}
+              onSync={() => {
+                if (railEntry?.projectId) shareSection(railEntry.projectId);
+              }}
+            />
+          </div>
+          {activeWorkspace ? null : (
+            <AiosConfirmCard environmentId={board.environmentId} onConfirmed={board.refresh} />
+          )}
+          {inPractice ? (
+            <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                Practice project: sample tasks to try things on. Nothing here touches your real
+                tasks, GitHub or AI.
+              </span>
+              <Button size="sm" variant="outline" onClick={practice.reset}>
+                Reset
+              </Button>
+            </div>
           ) : null}
+          {board.sharedError ? (
+            <p
+              role="status"
+              className="border-b border-border px-3 py-2 text-xs text-warning-foreground"
+            >
+              The shared board could not be read, so only the tasks on this computer show.
+            </p>
+          ) : null}
+
+          <div ref={areaRef} className="relative flex min-h-0 min-w-0 flex-1">
+            <div
+              className={
+                selectedTask && fullPage && peekMode !== "sheet"
+                  ? "hidden"
+                  : "relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
+              }
+            >
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                {prefs.view === "dashboard" ? (
+                  <WorkspacePageContainer width="wide">{body}</WorkspacePageContainer>
+                ) : (
+                  body
+                )}
+              </div>
+              {(prefs.view === "table" || prefs.view === "list") && !inPractice ? (
+                <TaskBulkBar
+                  environmentId={board.environmentId}
+                  member={board.member}
+                  checked={checked}
+                  entries={rail}
+                  onClear={() => setChecked(new Set())}
+                  onChanged={board.refresh}
+                />
+              ) : null}
+            </div>
+
+            {selectedTask ? (
+              <TaskPeek
+                mode={peekMode}
+                fullPage={fullPage && peekMode !== "sheet"}
+                onClose={closeDetail}
+              >
+                {prefs.view === "needs-you" && selectedTask.request ? (
+                  <RequestPanel
+                    key={selectedTask.id}
+                    task={selectedTask}
+                    now={board.now}
+                    actions={actions}
+                    onClose={closeDetail}
+                  />
+                ) : (
+                  <TaskDetailPanel
+                    task={selectedTask}
+                    context={context}
+                    actions={actions}
+                    onClose={closeDetail}
+                    layout={peekLayout}
+                  />
+                )}
+              </TaskPeek>
+            ) : null}
+          </div>
         </div>
 
         <PracticeDryRunDialog

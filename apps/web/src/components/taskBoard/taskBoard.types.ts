@@ -29,6 +29,8 @@ export type TaskActions = {
   readonly answerRequest: (task: TaskView, answer: TaskBoardRequestAnswer) => Promise<boolean>;
   /** A note, when given, is saved with the change in the same write. */
   readonly setStatus: (task: TaskView, status: TaskBoardTaskStatus, note?: string) => void;
+  /** Renames the task. The caller trims the text and skips an empty or unchanged title. */
+  readonly setTitle: (task: TaskView, title: string) => void;
   readonly setPriority: (task: TaskView, priority: TaskBoardTaskPriority) => void;
   readonly setDue: (task: TaskView, due: string | null) => void;
   readonly setMilestone: (task: TaskView, milestone: string | null) => void;

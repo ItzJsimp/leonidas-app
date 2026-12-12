@@ -1,6 +1,6 @@
 import type { TaskBoardTaskPriority, TaskBoardTaskStatus } from "@t3tools/contracts";
 import { ArrowUpDownIcon, GroupIcon, ListFilterIcon, SearchIcon, XIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
@@ -64,6 +64,8 @@ export const TaskFilterBar = memo(function TaskFilterBar(props: {
   readonly showGroupBy: boolean;
   /** The Board always shows its Done column, so it has no closed-work toggle. */
   readonly showClosedToggle: boolean;
+  /** Controls that sit after Group, such as the Table's Properties menu. */
+  readonly extra?: ReactNode;
 }) {
   const { prefs, query, onPrefsChange } = props;
   const activeCount = activeFilterCount(prefs, query);
@@ -253,6 +255,7 @@ export const TaskFilterBar = memo(function TaskFilterBar(props: {
           </MenuPopup>
         </Menu>
       ) : null}
+      {props.extra}
       {/* Search clears from its own box, so this one shows only when a menu filter is on. */}
       {activeCount > 0 && menuCount > 0 ? (
         <Button

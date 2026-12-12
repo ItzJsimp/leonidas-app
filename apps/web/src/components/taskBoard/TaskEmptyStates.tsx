@@ -32,13 +32,10 @@ export function TasksEmpty(props: TasksEmptyContext & { icon: ReactNode }) {
             `Inbox holds tasks with no project. ${inbox.open} open ${inbox.open === 1 ? "task is" : "tasks are"} in All tasks.`,
           ]
         : inbox
-          ? [
-              "Inbox is empty",
-              "Inbox holds tasks with no project. Type a task in the box above to add one.",
-            ]
+          ? ["Inbox is empty", "Inbox holds tasks with no project. Select New task to add one."]
           : [
               "No tasks here",
-              "Tasks come from the files in your AIOS task folder. Type a task in the box above to add one.",
+              "Tasks come from the files in your AIOS task folder. Select New task to add one.",
             ];
   const action = onClearFilters
     ? { label: query ? "Clear search" : "Clear filters", run: onClearFilters }

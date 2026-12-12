@@ -35,9 +35,12 @@ export function ProjectChip({ name }: { readonly name: string | null }) {
 export function OwnerCell({
   task,
   team,
+  tooltip = true,
 }: {
   readonly task: TaskView;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  /** Rows mount the tooltip only once a pointer reaches them; until then they show the plain label. */
+  readonly tooltip?: boolean;
 }) {
   const owner = ownerOf(task, team);
   const agent = hasActiveAgent(task) ? (agentLabel(task.claimedAgent) ?? "an agent") : null;
@@ -48,31 +51,30 @@ export function OwnerCell({
   ]
     .filter(Boolean)
     .join(" ");
+  const className = cn(
+    "inline-flex min-w-0 items-center gap-1.5 text-xs",
+    owner ? "text-foreground" : "text-muted-foreground",
+  );
+  const content = (
+    <>
+      {owner ? (
+        <span
+          aria-hidden
+          className="flex size-4 shrink-0 items-center justify-center rounded-full bg-secondary font-medium text-3xs text-secondary-foreground"
+        >
+          {nameInitial(owner)}
+        </span>
+      ) : (
+        <CircleDashedIcon aria-hidden className="size-4 shrink-0" />
+      )}
+      <span className="truncate">{label}</span>
+      {agent ? <BotIcon aria-label="Agent working" className="size-3.5 shrink-0" /> : null}
+    </>
+  );
+  if (!tooltip) return <span className={className}>{content}</span>;
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            className={cn(
-              "inline-flex min-w-0 items-center gap-1.5 text-xs",
-              owner ? "text-foreground" : "text-muted-foreground",
-            )}
-          />
-        }
-      >
-        {owner ? (
-          <span
-            aria-hidden
-            className="flex size-4 shrink-0 items-center justify-center rounded-full bg-secondary font-medium text-3xs text-secondary-foreground"
-          >
-            {nameInitial(owner)}
-          </span>
-        ) : (
-          <CircleDashedIcon aria-hidden className="size-4 shrink-0" />
-        )}
-        <span className="truncate">{label}</span>
-        {agent ? <BotIcon aria-label="Agent working" className="size-3.5 shrink-0" /> : null}
-      </TooltipTrigger>
+      <TooltipTrigger render={<span className={className} />}>{content}</TooltipTrigger>
       <TooltipPopup>{detail}</TooltipPopup>
     </Tooltip>
   );

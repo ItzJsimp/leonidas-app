@@ -2,7 +2,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, TaskBoardTaskStatus } from "@t3tools/contracts";
+import type { EnvironmentId, TaskBoardTaskPriority, TaskBoardTaskStatus } from "@t3tools/contracts";
 import { useState } from "react";
 
 import { workspaceScopeInput } from "~/components/workspace/aiosWorkspace.logic";
@@ -13,7 +13,7 @@ import { taskBoardApplyChangeSet } from "~/state/taskBoard";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { bulkChanges, summarizeChangeSet, type BulkAction } from "./bulkSelect.logic";
-import { statusLabel } from "./taskBoard.logic";
+import { priorityLabel, statusLabel } from "./taskBoard.logic";
 import { capBadge, type RailEntry } from "./tasksPage.logic";
 import { failureText } from "./useTaskActions.logic";
 
@@ -25,7 +25,9 @@ const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "done",
 ];
 
-/** Acts on the checked rows: set status, park, retire or move, then offers one Undo. */
+const PRIORITIES: ReadonlyArray<TaskBoardTaskPriority> = ["critical", "high", "medium", "low"];
+
+/** Acts on the checked rows: set status or priority, park, retire or move, then offers one Undo. */
 export function TaskBulkBar(props: {
   readonly environmentId: EnvironmentId | null;
   readonly member: string;
@@ -88,7 +90,8 @@ export function TaskBulkBar(props: {
     <div
       role="region"
       aria-label="Bulk actions"
-      className="flex flex-wrap items-center gap-2 border-b bg-accent/40 px-3 py-1.5 text-sm"
+      // Floats over the rows so a selection never pushes the table down. Enters with a short rise.
+      className="absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-border bg-popover px-3 py-2 text-popover-foreground text-sm shadow-lg transition-[opacity,translate] duration-150 starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
     >
       {checked.size > 0 ? (
         <>
@@ -101,6 +104,18 @@ export function TaskBulkBar(props: {
               {STATUSES.map((status) => (
                 <MenuItem key={status} onClick={() => apply({ kind: "status", status })}>
                   {statusLabel(status)}
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+          <Menu>
+            <MenuTrigger render={<Button size="xs" variant="outline" disabled={busy} />}>
+              Set priority
+            </MenuTrigger>
+            <MenuPopup align="start">
+              {PRIORITIES.map((priority) => (
+                <MenuItem key={priority} onClick={() => apply({ kind: "priority", priority })}>
+                  {priorityLabel(priority)}
                 </MenuItem>
               ))}
             </MenuPopup>
