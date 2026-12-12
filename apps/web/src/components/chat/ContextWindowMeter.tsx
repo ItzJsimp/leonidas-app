@@ -155,9 +155,9 @@ function ActionRow({
   onClick?: (() => void) | undefined;
 }) {
   return (
-    <Button
-      variant="ghost"
-      className="h-auto w-full items-start justify-start gap-2.5 px-2.5 py-2 text-left whitespace-normal"
+    <button
+      type="button"
+      className="flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:hover:bg-transparent [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground disabled:[&>span:first-of-type]:opacity-60 disabled:[&>svg]:opacity-60"
       disabled={disabled}
       onClick={onClick}
     >
@@ -168,7 +168,7 @@ function ActionRow({
           {description}
         </span>
       </span>
-    </Button>
+    </button>
   );
 }
 
@@ -353,7 +353,9 @@ export function ContextWindowMeter(props: {
               {velocity ? (
                 <FoldRow
                   title="Speed"
-                  summary={formatTpsLabel(velocity.modelStreamTps ?? velocity.averageTurnTps)}
+                  summary={formatTpsLabel(
+                    velocity.modelStreamTps ?? velocity.averageTurnTps ?? null,
+                  )}
                 >
                   <SpeedSection summary={velocity} />
                 </FoldRow>
