@@ -5,6 +5,8 @@ import type { SidebarThreadStatus } from "../Sidebar.logic";
 
 export type SidebarGroupBy = "none" | "date" | "status" | "project" | "account";
 export type SidebarDensity = "comfortable" | "compact";
+/** all = every chat, cached = hide chats with an expired cache, expired = only those. */
+export type SidebarCacheFilter = "all" | "cached" | "expired";
 
 export interface SidebarView {
   /** none = one flat list, date = timeline, status = lanes, project = one group per project, account = one group per account. */
@@ -12,6 +14,7 @@ export interface SidebarView {
   /** Sort by Manual: drag order, no groups. Only valid with groupBy none. */
   readonly manualOrder: boolean;
   readonly density: SidebarDensity;
+  readonly cacheFilter: SidebarCacheFilter;
   /** The project name on each row (redundant once the list is scoped). */
   readonly showProject: boolean;
   /** The second line that says why a chat is in its state. */
@@ -23,6 +26,7 @@ export const DEFAULT_SIDEBAR_VIEW: SidebarView = {
   groupBy: "date",
   manualOrder: false,
   density: "comfortable",
+  cacheFilter: "all",
   showProject: true,
   showReason: true,
   showTime: true,
@@ -36,6 +40,11 @@ const GROUP_BY_VALUES: ReadonlySet<unknown> = new Set<SidebarGroupBy>([
   "account",
 ]);
 const DENSITY_VALUES: ReadonlySet<unknown> = new Set<SidebarDensity>(["comfortable", "compact"]);
+const CACHE_FILTER_VALUES: ReadonlySet<unknown> = new Set<SidebarCacheFilter>([
+  "all",
+  "cached",
+  "expired",
+]);
 const BOOLEAN_KEYS = ["manualOrder", "showProject", "showReason", "showTime"] as const;
 
 /** Reads a stored view; any unknown or broken field falls back to the default. */
@@ -59,6 +68,9 @@ export function parseSidebarView(raw: string | null): SidebarView {
   }
   if (DENSITY_VALUES.has(record.density)) {
     view.density = record.density as SidebarDensity;
+  }
+  if (CACHE_FILTER_VALUES.has(record.cacheFilter)) {
+    view.cacheFilter = record.cacheFilter as SidebarCacheFilter;
   }
   for (const key of BOOLEAN_KEYS) {
     if (typeof record[key] === "boolean") view[key] = record[key];

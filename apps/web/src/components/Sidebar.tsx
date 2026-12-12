@@ -152,6 +152,7 @@ import {
   firstValidTimestampMs,
   hasUnseenCompletion,
   isSidebarNestedLinkClick,
+  isSidebarThreadCacheExpired,
   isSidebarThreadUnreadOrWoke,
   isSidebarThreadWorking,
   isTrailingDoubleClick,
@@ -775,8 +776,16 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     // Subagent child threads live in the parent's Agents surface, not the
     // sidebar roster (v2 models them as real threads with lineage).
     const baseVisible = filterSidebarV2VisibleThreads(threads, scopedProjectKeys);
+    const cacheFiltered =
+      sidebarView.cacheFilter === "all"
+        ? baseVisible
+        : baseVisible.filter(
+            (thread) =>
+              isSidebarThreadCacheExpired(thread.contextUsage, Date.parse(preciseNow)) ===
+              (sidebarView.cacheFilter === "expired"),
+          );
     const attentionVisible = needsAttentionOnly
-      ? baseVisible.filter((thread) => {
+      ? cacheFiltered.filter((thread) => {
           const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
           const lastVisitedAt = resolveThreadLastVisitedAt(
             thread.lastVisitedAt,
@@ -784,7 +793,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           );
           return sidebarThreadNeedsAttention(thread, { now: preciseNow, lastVisitedAt });
         })
-      : baseVisible;
+      : cacheFiltered;
     const visible = starredOnly
       ? attentionVisible.filter((thread) => thread.starredAt != null)
       : attentionVisible;
@@ -902,6 +911,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     lastVisitedAtById,
     needsAttentionOnly,
     starredOnly,
+    sidebarView.cacheFilter,
     nowMinute,
     optimisticDrop,
     scopedProjectKeys,
