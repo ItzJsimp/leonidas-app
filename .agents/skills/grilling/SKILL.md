@@ -6,6 +6,9 @@ scope: structural
 source: "https://github.com/mattpocock/skills (skills/productivity/grilling, MIT, commit abeeaf9, adapted for the AIOS)"
 distribution: core
 license: MIT
+metadata:
+  job: plan
+  flow: sharpen
 ---
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.

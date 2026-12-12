@@ -7,6 +7,9 @@ source: "https://github.com/mattpocock/skills (skills/productivity/grill-me, MIT
 distribution: core
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: plan
+  flow: sharpen
 ---
 
 Call the Skill tool with "grilling".
