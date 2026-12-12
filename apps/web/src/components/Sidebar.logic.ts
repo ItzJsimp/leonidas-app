@@ -1501,6 +1501,14 @@ export function sidebarCacheWarmth(usage: SidebarThreadSummary["contextUsage"], 
   };
 }
 
+/** Expired = the cache is gone. Unknown (no lifetime reported) counts as cached, so no chat is hidden by guesswork. */
+export function isSidebarThreadCacheExpired(
+  usage: SidebarThreadSummary["contextUsage"],
+  now: number,
+): boolean {
+  return sidebarCacheWarmth(usage, now)?.label === "Cold";
+}
+
 /** Changes only when the label or the bar step changes, so a clock tick re-renders no other row. */
 export function sidebarCacheWarmthKey(usage: SidebarThreadSummary["contextUsage"], now: number) {
   const warmth = sidebarCacheWarmth(usage, now);

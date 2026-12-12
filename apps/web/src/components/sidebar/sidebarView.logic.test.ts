@@ -186,3 +186,12 @@ describe("groupSidebarThreads", () => {
     expect(groupSidebarThreads([], { ...options, groupBy: "date" })).toEqual([]);
   });
 });
+
+describe("cache filter", () => {
+  it("reads a stored cache filter and ignores a broken one", () => {
+    expect(parseSidebarView(JSON.stringify({ cacheFilter: "expired" })).cacheFilter).toBe(
+      "expired",
+    );
+    expect(parseSidebarView(JSON.stringify({ cacheFilter: "nope" })).cacheFilter).toBe("all");
+  });
+});

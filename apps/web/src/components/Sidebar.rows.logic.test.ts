@@ -48,3 +48,10 @@ describe("sidebarCacheWarmth", () => {
     expect(sidebarCacheWarmth({ usedTokens: 5 } as never, NOW)).toBeNull();
   });
 });
+
+describe("isSidebarThreadCacheExpired", () => {
+  it("keeps a thread with no cache report", async () => {
+    const { isSidebarThreadCacheExpired } = await import("./Sidebar.logic");
+    expect(isSidebarThreadCacheExpired(null, Date.now())).toBe(false);
+  });
+});
