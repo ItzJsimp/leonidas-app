@@ -13,6 +13,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -143,6 +145,51 @@ it.effect("stores how long the CLI took to send its first message", () =>
               },
               canonical: undefined,
             }),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("fails and closes a CLI that sends nothing after the first prompt", () =>
+  Effect.gen(function* () {
+    const close = vi.fn();
+    const query = vi.spyOn(ClaudeSdk, "query").mockReturnValue({
+      next: () => new Promise(() => {}),
+      close,
+    } as unknown as ClaudeSdk.Query);
+    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
+    yield* Effect.gen(function* () {
+      const runner = yield* ClaudeAgentSdkQueryRunner;
+      const session = yield* runner.open({
+        threadId: ThreadId.make("thread-silent"),
+        providerSessionId: ProviderSessionId.make("session-silent"),
+        options: {
+          sessionId: "native-session-silent",
+          model: "claude-sonnet-4-6",
+          tools: [],
+          permissionMode: "default",
+        },
+      });
+      const drain = yield* Stream.runDrain(session.messages).pipe(Effect.exit, Effect.forkChild);
+      // No prompt yet: a quiet CLI is normal.
+      yield* TestClock.adjust("10 minutes");
+      assert.equal(close.mock.calls.length, 0);
+      yield* session.offer({
+        type: "user",
+        message: { role: "user", content: "hi" },
+        parent_tool_use_id: null,
+      });
+      yield* TestClock.adjust("5 minutes");
+      assert.isTrue(Exit.isFailure(yield* Fiber.join(drain)));
+      assert.equal(close.mock.calls.length, 1);
+    }).pipe(
+      Effect.provide(
+        layerQueryRunner.pipe(
+          Layer.provide(PortScanner.layerTest),
+          Layer.provide(
+            Layer.succeed(ProviderEventLoggers, { native: undefined, canonical: undefined }),
           ),
         ),
       ),

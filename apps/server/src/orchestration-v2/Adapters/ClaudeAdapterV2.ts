@@ -336,6 +336,8 @@ const CLAUDE_MCP_REGISTRATION_TIMEOUT = "90 seconds";
 // Claude can consume a subagent result before the launching turn ends, leaving
 // its notification with no native wake turn to answer the continuation.
 const CLAUDE_WAKE_TURN_START_DEADLINE = "2 minutes";
+// A CLI that is paused or stuck at startup sends nothing and never exits.
+const CLAUDE_FIRST_MESSAGE_DEADLINE = "5 minutes";
 // Claude Code flushes transcript writes every 100 ms, so a workflow member's
 // reply can land after the progress frame that settles it. Its transcript
 // stays the source of its answer this long after it settles.
@@ -580,6 +582,15 @@ export class ClaudeAgentSdkQueryRunnerError extends Schema.TaggedError<ClaudeAge
 ) {
   override get message(): string {
     return "Claude Agent SDK query failed.";
+  }
+}
+
+export class ClaudeSilentStartError extends Schema.TaggedError<ClaudeSilentStartError>()(
+  "ClaudeSilentStartError",
+  {},
+) {
+  override get message(): string {
+    return "Claude did not respond for 5 minutes, so this turn stopped. Another program can pause Claude, for example Game Mode on Strict. Start a new thread and send the message again.";
   }
 }
 
@@ -966,6 +977,18 @@ export const layerQueryRunner: Layer.Layer<
       ) {
         const openedAt = yield* Clock.currentTimeMillis;
         let firstMessageLogged = false;
+        // The deadline starts at the first prompt: a CLI with no prompt may stay quiet.
+        const prompted = yield* Deferred.make<void>();
+        const silentStart = Deferred.await(prompted).pipe(
+          Effect.andThen(Effect.sleep(CLAUDE_FIRST_MESSAGE_DEADLINE)),
+          Effect.andThen(
+            Effect.suspend(() =>
+              firstMessageLogged
+                ? Effect.never
+                : Effect.fail(queryRunnerError(new ClaudeSilentStartError(), "firstMessage")),
+            ),
+          ),
+        );
         const protocolLogger = makeClaudeAgentSdkProtocolLogger({
           nativeEventLogger,
           threadId: input.threadId,
@@ -1121,9 +1144,15 @@ export const layerQueryRunner: Layer.Layer<
                 ),
               );
             }),
+            Stream.interruptWhen(silentStart),
+            // Ends the silent CLI process. No-op for the usual exits, which close it already.
+            Stream.onError(() =>
+              firstMessageLogged ? Effect.void : closeClaudeQuery(queryRuntime).pipe(Effect.ignore),
+            ),
           ),
           offer: (message) =>
             Queue.offer(promptQueue, message).pipe(
+              Effect.andThen(Deferred.succeed(prompted, undefined)),
               Effect.asVoid,
               Effect.tap(() =>
                 logProtocolEvent({
