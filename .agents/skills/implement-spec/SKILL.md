@@ -8,6 +8,8 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/implement-spec@abeeaf9", "addyosmani/planning-and-task-breakdown@aeac41d"]
+  job: build
+  flow: build
 license: MIT
 ---
 

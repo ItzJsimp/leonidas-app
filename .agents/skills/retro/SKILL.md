@@ -12,6 +12,9 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/engineering/retro, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: build
+  flow: retro
 ---
 
 The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.

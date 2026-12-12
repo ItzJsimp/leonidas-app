@@ -8,6 +8,7 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/improve-codebase-architecture@abeeaf9"]
+  job: build
 license: MIT
 ---
 

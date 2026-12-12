@@ -13,6 +13,9 @@ owner: shared
 verified: 2026-09-28
 source: "https://github.com/mattpocock/skills (skills/engineering/prototype, MIT, commit abeeaf9)"
 license: MIT
+metadata:
+  job: build
+  flow: prototype
 ---
 
 # Prototype

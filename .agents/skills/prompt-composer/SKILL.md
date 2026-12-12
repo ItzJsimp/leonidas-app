@@ -7,6 +7,7 @@ metadata:
   category: agents
   reach: aios
   distribution: portable
+  job: leonidas
 ---
 
 # Prompt Composer

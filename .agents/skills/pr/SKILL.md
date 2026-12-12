@@ -12,6 +12,9 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/engineering/pr, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: build
+  flow: ship
 ---
 
 Use this template for writing the PR body:

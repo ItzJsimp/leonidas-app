@@ -23,6 +23,9 @@ related:
   ]
 generated: false
 license: MIT
+metadata:
+  job: build
+  flow: verify
 ---
 
 # Performance Gate: Pre-Ship Audit for Every Code Change
