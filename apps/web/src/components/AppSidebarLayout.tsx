@@ -34,6 +34,7 @@ import { PhoneTabBar } from "./twoState/PhoneTabBar";
 import { RailDrawer } from "./twoState/RailDrawer";
 import { ShellCornerFallback } from "./shellCorner/ShellCornerControls";
 import { DRAWER_BELOW_WIDTH } from "./twoState/shellLayout";
+import { useTwoStateStore } from "./twoState/twoStateStore";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { MainAppLocationTracker } from "./sidebar/mainAppLocation";
 import { useProjects } from "../state/entities";
@@ -47,9 +48,6 @@ import {
 import { SidebarProvider } from "./ui/sidebar";
 import { openCapture } from "./capture/captureStore";
 import { BottomStatusRail } from "./statusRail/BottomStatusRail";
-
-// The icon rail is the only app navigation.
-const RAIL_WIDTH_PX = 240;
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -214,6 +212,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   // The keyboard takes the tab bar's place, so the composer gets the room.
   const keyboardOpen = useSoftwareKeyboardOpen();
   const railVisible = viewportWidth >= DRAWER_BELOW_WIDTH && !isShortTouchScreen;
+  const railWidth = useTwoStateStore((state) => state.railWidth);
   // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
   const tabBarVisible =
     viewportWidth < DRAWER_BELOW_WIDTH && !isShortTouchScreen && pathname !== "/welcome";
@@ -225,7 +224,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
     ...(isMacosDesktop && !isWindowFullscreen
       ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
       : railVisible
-        ? { "--workspace-controls-left": `calc(${RAIL_WIDTH_PX}px + 0.75rem)` }
+        ? { "--workspace-controls-left": `calc(${railWidth}px + 0.75rem)` }
         : {}),
   } as CSSProperties;
 

@@ -31,6 +31,7 @@ describe("shell layout store", () => {
         lastThread: place,
         leftPage: page,
         railGroups: {},
+        railWidth: 200,
       },
     );
   });

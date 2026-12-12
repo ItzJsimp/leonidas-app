@@ -69,6 +69,7 @@ import {
   type RailGroup,
   type RailItem,
 } from "./railItems";
+import { RailResizer } from "./RailResizer";
 import { Tip } from "./Tip";
 import { useRailItems } from "./useRailItems";
 import { useTwoStateStore } from "./twoStateStore";
@@ -132,6 +133,11 @@ export function AppRail({
   readonly drawerBottom?: ReactNode;
 }) {
   const lastThread = useTwoStateStore((state) => state.lastThread);
+  const railWidth = useTwoStateStore((state) => state.railWidth);
+  const setRailWidth = useTwoStateStore((state) => state.setRailWidth);
+  // The width while the edge is being dragged. The saved width changes once, on release.
+  const [draftWidth, setDraftWidth] = useState<number | null>(null);
+  const width = draftWidth ?? railWidth;
   // Same number as the Needs you tile and card: the badge counts what needs you.
   const unread = useTwoStateCounts().needsYou;
   const [announcement, setAnnouncement] = useState("");
@@ -188,11 +194,12 @@ export function AppRail({
   return (
     <nav
       aria-label="Main"
+      style={drawer ? undefined : { width, minWidth: width }}
       className={cn(
-        "flex h-full shrink-0 flex-col gap-1 border-r border-border bg-card pb-2",
+        "relative flex h-full shrink-0 flex-col gap-1 border-r border-border bg-card pb-2",
         // Empty rail space moves the window, as a title bar does. Its links and buttons stay clickable.
         isElectron && "drag-region",
-        drawer ? "w-full px-2" : "w-60 min-w-60 px-2",
+        drawer ? "w-full px-2" : "px-2",
         isElectron && isMacPlatform(navigator.platform) ? "pt-10" : "pt-2",
       )}
     >
@@ -272,6 +279,16 @@ export function AppRail({
           <SidebarUpdatePill className="ml-0" expanded />
         </SidebarMenu>
       </div>
+      {drawer ? null : (
+        <RailResizer
+          width={width}
+          onDrag={setDraftWidth}
+          onChange={(next) => {
+            setRailWidth(next);
+            setDraftWidth(null);
+          }}
+        />
+      )}
     </nav>
   );
 }

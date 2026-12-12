@@ -136,7 +136,7 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 
 Labels are one plain word. Business tabs follow the workspace template flag; Developer follows the builder flag.
 
-- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it, 240 px wide. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
+- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
 - **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
 - **Bottom:** Usage and Settings stay fixed, with their names.
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.

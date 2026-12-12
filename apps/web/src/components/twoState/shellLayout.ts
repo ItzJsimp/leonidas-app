@@ -40,3 +40,24 @@ export function keyRatio(key: string, ratio: number, width: number): number | nu
   if (key === "End") return clampRatio(1, width);
   return null;
 }
+
+/** The sidebar width in px: the default, and the limits a person can drag it between. */
+export const RAIL_DEFAULT_WIDTH = 200;
+export const RAIL_MIN_WIDTH = 176;
+export const RAIL_MAX_WIDTH = 360;
+const RAIL_STEP = 8;
+
+/** A sidebar width held between the limits. A bad number gives the default. */
+export function clampRailWidth(width: number): number {
+  if (!Number.isFinite(width)) return RAIL_DEFAULT_WIDTH;
+  return Math.round(Math.min(RAIL_MAX_WIDTH, Math.max(RAIL_MIN_WIDTH, width)));
+}
+
+/** The width a key sets, or null when the key does nothing. Home and End go to the limits. */
+export function keyRailWidth(key: string, width: number): number | null {
+  if (key === "ArrowLeft") return clampRailWidth(width - RAIL_STEP);
+  if (key === "ArrowRight") return clampRailWidth(width + RAIL_STEP);
+  if (key === "Home") return RAIL_MIN_WIDTH;
+  if (key === "End") return RAIL_MAX_WIDTH;
+  return null;
+}
