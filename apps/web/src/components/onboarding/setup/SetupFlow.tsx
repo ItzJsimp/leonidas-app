@@ -103,8 +103,12 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
     EMPTY_SETUP_STATE,
     SetupStateSchema,
   );
-  const [step, setStep] = useState<Step>(0);
-  const [basics, setBasics] = useState<SetupBasics | null>(null);
+  const [step, setStep] = useState<Step>(state.draftStep ?? 0);
+  const [basics, setBasics] = useState<SetupBasics | null>(state.draftBasics ?? null);
+  const goToStep = (next: Step) => {
+    setStep(next);
+    setState((current) => ({ ...current, draftStep: next }));
+  };
   // True once the user saw the "folder has other files" note or a write succeeded.
   const [folderConfirmed, setFolderConfirmed] = useState(false);
   const voice = voiceFor(basics?.coder ?? state.coder);
@@ -138,18 +142,29 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
 
   const finishReturning = (cloned: boolean) => {
     const folder = returningFolder ?? DEFAULT_AIOS_FOLDER;
-    setBasics({ aiName: DEFAULT_AI_NAME, userName: "", folder, coder: coderPreselect(editorIds) });
+    const nextBasics = {
+      aiName: DEFAULT_AI_NAME,
+      userName: "",
+      folder,
+      coder: coderPreselect(editorIds),
+    };
+    setBasics(nextBasics);
     setCameBack(true);
     setReturningFolder(null);
     setState((current) => {
       const next = markDone(
-        { ...current, startedAt: current.startedAt ?? new Date().toISOString() },
+        {
+          ...current,
+          draftBasics: nextBasics,
+          draftStep: 1,
+          startedAt: current.startedAt ?? new Date().toISOString(),
+        },
         "basics",
       );
       // A copied AIOS already holds the identity file the questions would write.
       return cloned ? { ...next, questionsAnswered: QUICK_QUESTION_COUNT } : next;
     });
-    setStep(1);
+    goToStep(1);
   };
 
   const writeAios = async (folder: string, files: readonly PlannedFile[]) => {
@@ -219,15 +234,17 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
   const skipStep = () => {
     markStarted();
     if (!basics) {
-      setBasics({
+      const nextBasics = {
         aiName: DEFAULT_AI_NAME,
         userName: "",
         folder: DEFAULT_AIOS_FOLDER,
         coder: coderPreselect(editorIds),
-      });
+      };
+      setBasics(nextBasics);
+      setState((current) => ({ ...current, draftBasics: nextBasics }));
     }
     if (step === 1 && cameBack) void finish();
-    else setStep(step === 0 ? 1 : 2);
+    else goToStep(step === 0 ? 1 : 2);
   };
 
   return (
@@ -273,10 +290,12 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
               }
               editorIds={editorIds}
               initial={basics ?? undefined}
+              onChange={(next) => setState((current) => ({ ...current, draftBasics: next }))}
               pickFolder={pickFolder}
               resolveFolder={resolveFolder}
               onContinue={(next) => {
                 setBasics(next);
+                setState((current) => ({ ...current, draftBasics: next }));
                 if (next.folder !== basics?.folder) setFolderConfirmed(false);
                 setStoredFolder(next.folder);
                 setState((current) =>
@@ -289,7 +308,7 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
                     "basics",
                   ),
                 );
-                setStep(1);
+                goToStep(1);
               }}
             />
           ) : step === 1 ? (
@@ -297,17 +316,17 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
               environmentIds={[environmentId]}
               title={SETUP_COPY[voice].accountTitle}
               description={SETUP_COPY[voice].accountLead}
-              onBack={() => setStep(0)}
+              onBack={() => goToStep(0)}
               onContinue={(ready) => {
                 if (ready) setState((current) => markDone(current, "account"));
                 if (cameBack) void finish();
-                else setStep(2);
+                else goToStep(2);
               }}
             />
           ) : (
             <SetupQuestionsScreen
               voice={voice}
-              onBack={() => setStep(1)}
+              onBack={() => goToStep(1)}
               onSave={saveAnswers}
               onSkip={() => void skipQuestions()}
               onImport={importMemory}
