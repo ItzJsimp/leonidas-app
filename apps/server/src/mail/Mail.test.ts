@@ -53,7 +53,7 @@ describe("Mail service", () => {
     ).pipe(
       Effect.map((got) => {
         expect(got.ok).toBe(false);
-        expect(got.message).toContain("Google sign-in is not set up");
+        expect(got.message).toContain("Google sign-in is not available");
         expect(got.messages).toEqual([]);
       }),
     ),

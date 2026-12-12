@@ -44,6 +44,7 @@ import {
 } from "../mailAutopilot/googleOAuth.ts";
 import { nodeLoopbackListener, nodeOAuthCrypto } from "../mailAutopilot/googleOAuthNode.ts";
 import { ExternalLauncher } from "../process/externalLauncher.ts";
+import { sharedGoogleClient } from "./sharedGoogleClient.ts";
 
 const MAILBOXES_SECRET = "mail-mailboxes";
 /** Mail shares the Google client that Calendar saved. */
@@ -60,7 +61,8 @@ const encodeMailboxes = Schema.encodeSync(MailboxesFile);
 const decodeClient = Schema.decodeUnknownOption(ClientFile);
 
 const MESSAGES = {
-  googleNotReady: "Google sign-in is not set up yet. Save a Google client ID in Calendar first.",
+  googleNotReady:
+    "Google sign-in is not available in this build yet. Try again after the next update.",
   unknownMailbox: "That mailbox is not connected.",
   reconnect: "Google sign-in ended for this mailbox. Connect it again.",
   badRecipient: "Use one plain address to reply to.",
@@ -158,7 +160,8 @@ const make = Effect.gen(function* () {
       return { id: envClientId.trim(), secret: envClientSecret.trim() } satisfies GoogleClient;
     }
     const raw = yield* readSecret(GOOGLE_CLIENT_SECRET);
-    return raw === null ? null : Option.getOrNull(decodeClient(raw));
+    const saved = raw === null ? null : Option.getOrNull(decodeClient(raw));
+    return saved ?? sharedGoogleClient;
   });
 
   const loadMailboxes = readSecret(MAILBOXES_SECRET).pipe(
