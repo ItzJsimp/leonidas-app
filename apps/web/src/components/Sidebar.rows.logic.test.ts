@@ -37,7 +37,11 @@ describe("sidebarCacheWarmth", () => {
     expect(sidebarCacheWarmth(usage(56), NOW)).toMatchObject({ label: "Cache 4m left", low: true });
   });
   it("says Cold after the lifetime ends", () => {
-    expect(sidebarCacheWarmth(usage(90), NOW)).toEqual({ fraction: 0, label: "Cold", low: false });
+    expect(sidebarCacheWarmth(usage(90), NOW)).toEqual({
+      fraction: 0,
+      label: "Expired",
+      low: false,
+    });
   });
   it("falls back to the report time when no anchor was stored", () => {
     const old = { ...(usage(5) as object), promptCacheAnchorAt: undefined } as never;
