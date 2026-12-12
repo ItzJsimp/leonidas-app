@@ -20,6 +20,7 @@ metadata:
       "vercel-labs/web-interface-guidelines@434b7f9",
       "uizze/ui-taste@0.2.0",
     ]
+  job: build
 ---
 
 # Design

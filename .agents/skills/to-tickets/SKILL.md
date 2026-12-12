@@ -8,6 +8,8 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/to-tickets@abeeaf9", "addyosmani/planning-and-task-breakdown@aeac41d"]
+  job: plan
+  flow: tickets
 license: MIT
 ---
 

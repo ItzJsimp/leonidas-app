@@ -12,6 +12,9 @@ related:
     "concurrent-session-commit-collisions",
   ]
 license: MIT
+metadata:
+  job: build
+  flow: ship
 ---
 
 # Safe Parallel Commit

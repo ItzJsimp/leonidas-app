@@ -13,6 +13,8 @@ owner: shared
 verified: 2026-09-28
 source: "https://github.com/mattpocock/skills (skills/engineering/codebase-design, MIT, commit abeeaf9)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Codebase Design

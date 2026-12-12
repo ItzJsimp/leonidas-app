@@ -8,6 +8,8 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/to-spec@abeeaf9", "addyosmani/spec-driven-development@aeac41d"]
+  job: plan
+  flow: spec
 license: MIT
 ---
 

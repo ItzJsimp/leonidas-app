@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/engineering/wizard, MIT, commit abeeaf9)"
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Wizard

@@ -5,6 +5,8 @@ category: design
 scope: structural
 distribution: core
 license: MIT
+metadata:
+  job: build
 ---
 
 # Web Accessibility & WCAG Compliance

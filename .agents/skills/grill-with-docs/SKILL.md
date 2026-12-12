@@ -7,6 +7,9 @@ scope: structural
 source: "https://github.com/mattpocock/skills (skills/engineering/grill-with-docs, MIT, commit abeeaf9, adapted for the AIOS)"
 distribution: core
 license: MIT
+metadata:
+  job: plan
+  flow: sharpen
 ---
 
 Call the Skill tool twice, for "grilling" and "domain-modeling".

@@ -7,6 +7,8 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/code-review@abeeaf9", "addyosmani/code-review-and-quality@aeac41d"]
+  job: build
+  flow: review
 license: MIT
 ---
 

@@ -5,6 +5,8 @@ category: knowledge
 scope: structural
 version: 0.4.0
 license: MIT
+metadata:
+  job: write
 ---
 
 # Simplified Technical English (ASD-STE100)

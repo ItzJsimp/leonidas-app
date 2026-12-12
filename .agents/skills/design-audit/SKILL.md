@@ -13,6 +13,8 @@ owner: leonidas
 verified: 2026-09-28
 related: ["design", "standard-design-system", "app-building-standard"]
 license: MIT
+metadata:
+  job: build
 ---
 
 # Design Audit

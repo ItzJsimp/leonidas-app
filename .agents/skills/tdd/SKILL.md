@@ -13,6 +13,9 @@ owner: shared
 verified: 2026-09-28
 source: "https://github.com/mattpocock/skills (skills/engineering/tdd, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: build
+  flow: build
 ---
 
 # Test-Driven Development

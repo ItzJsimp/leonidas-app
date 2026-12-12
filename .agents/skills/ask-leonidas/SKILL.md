@@ -7,6 +7,7 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/ask-matt@abeeaf9"]
+  job: leonidas
 license: MIT
 ---
 

@@ -5,6 +5,8 @@ category: efficiency
 scope: structural
 distribution: core
 license: MIT
+metadata:
+  job: build
 ---
 
 # Code Skimmer: AST Symbol & File Outline Engine

@@ -14,6 +14,9 @@ owner: shared
 verified: 2026-10-16
 source: "https://github.com/addyosmani/agent-skills (adapted from .claude/commands, MIT, commit aeac41d)"
 license: MIT
+metadata:
+  job: build
+  flow: ship
 ---
 
 # /ship: decide, then release

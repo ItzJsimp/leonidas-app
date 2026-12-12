@@ -8,6 +8,7 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/wait-what@abeeaf9"]
+  job: ask
 license: MIT
 ---
 

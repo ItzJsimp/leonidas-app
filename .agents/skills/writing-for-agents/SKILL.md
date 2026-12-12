@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/productivity/writing-for-agents, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a mode definition, a standard, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.

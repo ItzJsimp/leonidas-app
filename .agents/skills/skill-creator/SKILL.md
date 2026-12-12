@@ -7,6 +7,7 @@ metadata:
   reach: core
   distribution: portable
   sources: ["mattpocock/writing-for-agents@abeeaf9"]
+  job: leonidas
 license: MIT
 ---
 
