@@ -28,7 +28,9 @@ import { gitRunSummary, replyHeadOf, taskMoveDraft, workedDraft } from "./TaskLe
 const ACTOR = "Leonidas";
 const MIN_REQUEST_LENGTH = 12;
 const TITLE_LENGTH = 80;
-const IDLE_MS = 6 * 60 * 60 * 1000;
+// Fallback when the workspace has no AIOS limits file; the AIOS key is task_idle_days.
+const IDLE_DAYS_DEFAULT = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const SWEEP_EVERY = "5 minutes";
 const IDLE_MARKER = "[idle]";
 // Older unmarked runs predate the log (a claim made by hand), so replaying them would flood the ledger.
@@ -216,15 +218,21 @@ export const makeAutoLog = (deps: {
     return Effect.void;
   };
 
-  // An in-progress card with no run for IDLE_MS is not being worked: flag it for a person to check.
-  // It never sets done. The status change is the dedupe, so a second sweep finds nothing.
+  // A card a chat worked on, with no run for task_idle_days, is not being worked: park it as Dormant.
+  // A card with no linked chat is a person's; the AIOS archive script owns it. The status change is the dedupe.
   const sweep = (now: number, isLive: (threadId: string) => boolean) =>
     Effect.gen(function* () {
       const projects = yield* deps.allProjects;
+      const idleDays = yield* taskBoard.aiosLimits(projects).pipe(
+        Effect.map((limits) => limits.find((limit) => limit.id === "task_idle_days")?.value),
+        Effect.catchCause(() => Effect.succeed(undefined)),
+      );
+      const idleMs = (idleDays ?? IDLE_DAYS_DEFAULT) * DAY_MS;
       const idle = (yield* tasks(projects)).filter(
         (task) =>
           task.status === "in_progress" &&
-          now - task.updatedAt >= IDLE_MS &&
+          (task.threadIds?.length || task.claimedAgent?.threadId) &&
+          now - task.updatedAt >= idleMs &&
           !(task.threadIds ?? []).some(isLive) &&
           !(task.claimedAgent?.threadId !== undefined && isLive(task.claimedAgent.threadId)),
       );
@@ -235,8 +243,8 @@ export const makeAutoLog = (deps: {
             {
               taskId: task.id,
               actor: ACTOR,
-              status: "review",
-              note: `No chat has run on this for 6 hours. Moved to review.${last ? ` Last chat: ${last}.` : ""} ${IDLE_MARKER}`,
+              status: "parked",
+              note: `No chat has run on this for ${idleDays ?? IDLE_DAYS_DEFAULT} days. Moved to Dormant.${last ? ` Last chat: ${last}.` : ""} ${IDLE_MARKER}`,
             },
             projects,
           )

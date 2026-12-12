@@ -433,16 +433,16 @@ const HOUR = 3_600_000;
 const wallNow = Date.now();
 
 describe("TaskAutoLog sweeper", () => {
-  it.effect("moves an idle in-progress card to review and names the last chat, once", () =>
+  it.effect("parks an idle linked card as Dormant and names the last chat, once", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {
         const log = newLog();
         yield* linkedCard(board, project, "thread-1");
-        const now = wallNow + 7 * HOUR;
+        const now = wallNow + 8 * 24 * HOUR;
         yield* log.sweep(now, () => false);
         yield* log.sweep(now, () => false);
         const { tasks } = yield* board.workspace([project]);
-        expect(tasks[0]!.status).toBe("review");
+        expect(tasks[0]!.status).toBe("parked");
         const idle = notes(tasks[0]!).filter((note) => note.includes("[idle]"));
         expect(idle).toHaveLength(1);
         expect(idle[0]).toContain("thread-1");
@@ -455,8 +455,23 @@ describe("TaskAutoLog sweeper", () => {
       Effect.gen(function* () {
         const log = newLog();
         yield* linkedCard(board, project, "thread-1");
-        yield* log.sweep(wallNow + 5 * HOUR, () => false);
-        yield* log.sweep(wallNow + 99 * HOUR, (id) => id === "thread-1");
+        yield* log.sweep(wallNow + 5 * 24 * HOUR, () => false);
+        yield* log.sweep(wallNow + 99 * 24 * HOUR, (id) => id === "thread-1");
+        const { tasks } = yield* board.workspace([project]);
+        expect(tasks[0]!.status).toBe("in_progress");
+      }),
+    ),
+  );
+
+  it.effect("leaves an in-progress card with no linked chat alone", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const log = newLog();
+        const card = yield* newCard(board, project);
+        yield* board.cardUpdate({ taskId: card.id, actor: "Mob", status: "in_progress" }, [
+          project,
+        ]);
+        yield* log.sweep(wallNow + 99 * 24 * HOUR, () => false);
         const { tasks } = yield* board.workspace([project]);
         expect(tasks[0]!.status).toBe("in_progress");
       }),
