@@ -29,11 +29,11 @@ describe("spawn gate", () => {
     expect(decideSpawn({ ...base, callerDepth: 2, callerCanSpawn: true }).kind).toBe("reject");
   });
 
-  it("decision 2: at most 3 children of one parent run at once", () => {
-    expect(decideSpawn({ ...base, runningChildren: 2 }).kind).toBe("start");
-    expect(decideSpawn({ ...base, runningChildren: 3 })).toMatchObject({
+  it("decision 2: at most 2 children of one parent run at once", () => {
+    expect(decideSpawn({ ...base, runningChildren: 1 }).kind).toBe("start");
+    expect(decideSpawn({ ...base, runningChildren: 2 })).toMatchObject({
       kind: "reject",
-      reason: expect.stringContaining("3 subagents"),
+      reason: expect.stringContaining("2 subagents"),
     });
   });
 

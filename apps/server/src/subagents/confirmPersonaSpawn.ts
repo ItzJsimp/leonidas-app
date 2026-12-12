@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect";
 import type { TokenRates } from "../usage/usagePricing.ts";
 import { SpawnApprovals } from "./SpawnApprovals.ts";
 import { estimateSpawnCostUsd, formatRoughCost } from "./spawnCost.ts";
-import { decideSpawn, type SpawnGateInput } from "./spawnGate.ts";
+import { decideSpawn, MAX_RUNNING_CHILDREN, type SpawnGateInput } from "./spawnGate.ts";
 import {
   type AiosModelTiers,
   estimatePersonaStartTokens,
@@ -36,6 +36,12 @@ const denied = (message: string) =>
 const SPAWN_CALL_WAIT = Duration.seconds(45);
 
 /**
+ * How long a child slot counts before the child shows in the stored runs. App children release
+ * the slot after dispatch. Native children release it when this time ends.
+ */
+const CHILD_SLOT_TTL_MS = 30_000;
+
+/**
  * What the spawn gate needs about the caller and the paying account (ADR-0098). `rate` is the
  * target model's price, for the card's "about $X". Null when the price table does not know it.
  */
@@ -44,6 +50,8 @@ export interface SpawnGateContext extends Pick<
   "callerDepth" | "callerCanSpawn" | "runningChildren" | "todaySpendUsd" | "dailyCapUsd"
 > {
   readonly rate: TokenRates | null;
+  /** Reads the running-child count again just before the start. Absent: `runningChildren`. */
+  readonly recountRunning?: Effect.Effect<number>;
 }
 
 /**
@@ -58,7 +66,7 @@ const gateSpawn = Effect.fnUntraced(function* (input: {
   readonly gate: SpawnGateContext;
   readonly estimatedStartTokens: number;
 }) {
-  const { rate, ...facts } = input.gate;
+  const { rate, recountRunning: _recount, ...facts } = input.gate;
   const decision = decideSpawn({
     model: input.model,
     appFreeModels: input.appFreeModels,
@@ -99,8 +107,11 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
   readonly subagent: string;
   readonly model: string;
   readonly account: string;
+  /** The provider instance that pays. Keys "Allow for this chat" to this account. */
+  readonly instanceId?: string;
   readonly reason: string;
   readonly approvalId: string;
+  readonly gate: SpawnGateContext;
   readonly tier: Omit<ResolvedSpawnTier, "source"> & {
     readonly source: ResolvedSpawnTier["source"] | "subagent";
   };
@@ -118,11 +129,31 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
   /** Runs once when the spawn may start. */
   readonly started: Effect.Effect<void>;
 }) {
-  const { parent, subagent, model, tier, started } = input;
+  const { parent, subagent, model, tier, started, instanceId } = input;
   const approvals = yield* SpawnApprovals;
-  if (input.startsAtOnce) return yield* started;
-  if (yield* approvals.isAllowedForThread({ threadId: parent.thread.id, subagent, model })) {
-    return yield* started;
+  // The cap check before the card can be minutes old, and parallel calls all see the same count.
+  // Take a slot in one step just before the start. The result releases the slot.
+  const start = Effect.gen(function* () {
+    const running = yield* input.gate.recountRunning ?? Effect.succeed(input.gate.runningChildren);
+    const release = yield* approvals.tryReserveChild({
+      threadId: parent.thread.id,
+      running,
+      max: MAX_RUNNING_CHILDREN,
+      ttlMs: CHILD_SLOT_TTL_MS,
+    });
+    if (release === null) {
+      return yield* denied(
+        `${MAX_RUNNING_CHILDREN} subagents already run for this parent. Wait for one to finish.`,
+      );
+    }
+    yield* started;
+    return release;
+  });
+  if (input.startsAtOnce) return yield* start;
+  if (
+    yield* approvals.isAllowedForThread({ threadId: parent.thread.id, subagent, model, instanceId })
+  ) {
+    return yield* start;
   }
   const outcome = yield* approvals.request(
     {
@@ -132,6 +163,7 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
       subagent,
       model,
       account: input.account,
+      ...(instanceId === undefined ? {} : { instanceId }),
       reason: input.reason.trim().slice(0, 600),
       filesInScope: [...input.filesInScope],
       toolCount: input.toolCount,
@@ -154,7 +186,7 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
       });
     case "allow_once":
     case "allow_thread":
-      return yield* started;
+      return yield* start;
     case "deny":
       return yield* denied(
         `The user denied the ${subagent} spawn on ${model}. Do not retry it; continue without this subagent or ask the user.`,
@@ -186,6 +218,7 @@ export const confirmPersonaSpawn = Effect.fn("confirmPersonaSpawn")(function* (i
   readonly parent: { readonly thread: { readonly id: ThreadId; readonly title: string } };
   readonly model: string;
   readonly account: string;
+  readonly instanceId?: string;
   readonly reason: string;
   readonly appFreeModels: ReadonlyArray<string>;
   readonly approvalId: string;
@@ -225,6 +258,8 @@ export const confirmPersonaSpawn = Effect.fn("confirmPersonaSpawn")(function* (i
     subagent: persona.spec.name,
     model,
     account: input.account,
+    ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
+    gate: input.gate,
     reason: input.reason,
     approvalId: input.approvalId,
     tier,
@@ -251,6 +286,7 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
   readonly task: string;
   readonly model: string;
   readonly account: string;
+  readonly instanceId?: string;
   readonly reason: string;
   readonly appFreeModels: ReadonlyArray<string>;
   readonly approvalId: string;
@@ -261,6 +297,7 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
   readonly untilAnswered?: boolean;
   readonly details?: SpawnCardDetails;
 }) {
+  const approvals = yield* SpawnApprovals;
   const aios = input.cwd === null ? null : yield* readTiers(`${input.cwd}/.agents`);
   const estimatedStartTokens = estimatePersonaStartTokens({
     systemPromptChars: input.task.length,
@@ -279,6 +316,8 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
     subagent: input.label ?? DELEGATED_TASK_SPAWN_LABEL,
     model: input.model,
     account: input.account,
+    ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
+    gate: input.gate,
     reason: input.reason,
     approvalId: input.approvalId,
     tier: resolveSpawnTier({ model: input.model, appFreeModels: input.appFreeModels, aios }),
@@ -287,6 +326,6 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
     estimatedStartTokens,
     ...(input.untilAnswered === undefined ? {} : { untilAnswered: input.untilAnswered }),
     ...(input.details === undefined ? {} : { details: input.details }),
-    started: Effect.void,
+    started: approvals.recordSpawn(estimatedStartTokens),
   });
 });

@@ -67,6 +67,60 @@ describe("SpawnApprovals", () => {
     }),
   );
 
+  it.effect("keeps Allow for this thread to the account that was approved", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const key = {
+        threadId: ThreadId.make("thread-1"),
+        subagent: "frontend-designer",
+        model: "claude-opus-5-5",
+        instanceId: "claudeAgent",
+      };
+      const waiting = yield* Effect.forkChild(
+        broker.request({ ...approval("acct"), instanceId: "claudeAgent" }),
+      );
+      yield* Effect.yieldNow;
+      yield* broker.respond({ id: "acct", decision: { kind: "allow_thread" } });
+      yield* Fiber.join(waiting);
+      expect(yield* broker.isAllowedForThread(key)).toBe(true);
+      expect(yield* broker.isAllowedForThread({ ...key, instanceId: "claudeAgent_bird" })).toBe(
+        false,
+      );
+    }),
+  );
+
+  it.effect("counts child slots taken by parallel spawns that are not stored yet", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const threadId = ThreadId.make("thread-1");
+      const take = (running: number) =>
+        broker.tryReserveChild({ threadId, running, max: 2, ttlMs: 30_000 });
+      const first = yield* take(0);
+      const second = yield* take(0);
+      expect(first).not.toBeNull();
+      expect(second).not.toBeNull();
+      // Three parallel calls all read 0 stored children. The third must not start.
+      expect(yield* take(0)).toBeNull();
+      // Once the first child is stored and its slot released, the count does not double.
+      first!();
+      expect(yield* take(1)).toBeNull();
+      second!();
+      expect(yield* take(1)).not.toBeNull();
+    }),
+  );
+
+  it.effect("drops a child slot when its time ends", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const threadId = ThreadId.make("thread-1");
+      const take = () => broker.tryReserveChild({ threadId, running: 0, max: 1, ttlMs: 30_000 });
+      expect(yield* take()).not.toBeNull();
+      expect(yield* take()).toBeNull();
+      yield* TestClock.adjust(Duration.seconds(31));
+      expect(yield* take()).not.toBeNull();
+    }),
+  );
+
   it.effect("removes the card when the caller is interrupted", () =>
     Effect.gen(function* () {
       const broker = yield* makeSpawnApprovals;

@@ -29,13 +29,17 @@ const request = {
 
 const facts = { depth: 0, runningChildren: 0, callerCanSpawn: false, spendUsd: 0 };
 
-const gateWith = (spawnContext: typeof facts) =>
+const gateWith = (
+  spawnContext: typeof facts,
+  extraSettings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+) =>
   Layer.effect(NativeSpawnGate, NativeSpawnGateLive.make).pipe(
     Layer.provide(
       Layer.mergeAll(
         ServerSettings.layerTest({
           subagentFreeTierModels: ["claude-haiku-5-5"],
           subagentDailyCapUsd: 2,
+          ...extraSettings,
         }),
         Layer.mock(SubagentRuns.SubagentRuns)({ spawnContext: () => Effect.succeed(spawnContext) }),
         Layer.mock(UsageService.UsageService)({ rateFor: () => Effect.succeed(null) }),
@@ -63,6 +67,31 @@ const openCards = (broker: Effect.Success<typeof makeSpawnApprovals>) =>
   );
 
 describe("native spawn gate", () => {
+  it.effect("audit 9: the card names the account, not its id", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const gate = yield* NativeSpawnGate;
+      const waiting = yield* Effect.forkChild(
+        gate
+          .check({ ...request, model: "claude-opus-5-5" })
+          .pipe(Effect.provideService(SpawnApprovals, broker)),
+      );
+      yield* Effect.yieldNow;
+      const [card] = yield* openCards(broker);
+      expect([card?.account, card?.instanceId]).toEqual(["Claude (Jake)", "claude"]);
+      yield* broker.respond({ id: card!.id, decision: { kind: "deny" } });
+      yield* Fiber.join(waiting);
+    }).pipe(
+      Effect.provide(
+        gateWith(facts, {
+          providerInstances: {
+            claude: { driver: "claudeAgent", displayName: "Claude (Jake)" },
+          },
+        } as Parameters<typeof ServerSettings.layerTest>[0]),
+      ),
+    ),
+  );
+
   it.effect("decision 3: a free-tier model starts with no card", () =>
     Effect.gen(function* () {
       const { broker, verdict } = yield* check({});
@@ -106,10 +135,10 @@ describe("native spawn gate", () => {
         allow: false,
         message: expect.stringContaining("cannot start subagents"),
       });
-      const crowded = yield* check({}, { ...facts, runningChildren: 3 });
+      const crowded = yield* check({}, { ...facts, runningChildren: 2 });
       expect(yield* crowded.verdict).toMatchObject({
         allow: false,
-        message: expect.stringContaining("3 subagents already run"),
+        message: expect.stringContaining("2 subagents already run"),
       });
     }),
   );

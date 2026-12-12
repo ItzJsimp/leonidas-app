@@ -37,22 +37,25 @@ export const make = Effect.gen(function* () {
       }),
       "day",
     );
-    const facts = yield* subagentRuns.spawnContext(
-      {
-        threadId: request.threadId,
-        account: request.instanceId,
-        sinceIso: DateTime.formatIso(DateTime.toUtc(dayStart)),
-      },
-      usageService.rateFor,
-    );
+    const factsInput = {
+      threadId: request.threadId,
+      account: request.instanceId,
+      sinceIso: DateTime.formatIso(DateTime.toUtc(dayStart)),
+    };
+    const facts = yield* subagentRuns.spawnContext(factsInput, usageService.rateFor);
     const rate =
       usageService.rateFor === undefined ? null : yield* usageService.rateFor(request.model);
+    // A native child is stored only after the SDK starts it, so its slot ends by time, not here.
     yield* confirmDelegatedSpawn({
       parent: { thread: { id: request.threadId, title: request.threadTitle } },
       cwd: request.cwd,
       task: request.task,
       model: request.model,
-      account: request.account,
+      // The card shows the account's name, not its id.
+      account:
+        settings.providerInstances[request.instanceId as keyof typeof settings.providerInstances]
+          ?.displayName ?? request.account,
+      instanceId: request.instanceId,
       reason: request.reason,
       appFreeModels: settings.subagentFreeTierModels,
       // One card for one tool call: the same id joins a retry of the same call.
@@ -60,6 +63,11 @@ export const make = Effect.gen(function* () {
       label: request.label,
       untilAnswered: true,
       gate: {
+        // A failed recount keeps the first count, so the gate never fails open on it.
+        recountRunning: subagentRuns.spawnContext(factsInput, usageService.rateFor).pipe(
+          Effect.map((next) => next.runningChildren),
+          Effect.orElseSucceed(() => facts.runningChildren),
+        ),
         // A native subagent is one level below the chat that runs it.
         callerDepth: facts.depth + (request.callerIsSubagent ? 1 : 0),
         callerCanSpawn: facts.callerCanSpawn && !request.callerIsSubagent,

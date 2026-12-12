@@ -562,6 +562,11 @@ export interface ClaudeAgentSdkQuerySession {
     toolUseId?: string,
   ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
   readonly interrupt: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
+  /** Agent types with their models. Optional so replay fakes need not model it. */
+  readonly supportedAgents?: Effect.Effect<
+    ReadonlyArray<{ readonly name: string; readonly model?: string | undefined }>,
+    ClaudeAgentSdkQueryRunnerError
+  >;
   /** Optional so replay fakes need not model it; the real query always provides it. */
   readonly getContextUsage?: (input: {
     readonly detail: "summary" | "full";
@@ -1227,6 +1232,10 @@ export const layerQueryRunner: Layer.Layer<
               }),
             ),
           ),
+          supportedAgents: Effect.tryPromise({
+            try: () => queryRuntime.supportedAgents(),
+            catch: (cause) => queryRunnerError(cause, "supportedAgents"),
+          }),
           getContextUsage: ({ detail }) =>
             Effect.tryPromise({
               try: () => queryRuntime.getContextUsage({ detail }),
@@ -1545,6 +1554,9 @@ export function makeClaudeQueryOptions(input: {
 }
 
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__leonidas__*";
+/** App tools that start agents. A native subagent may not call them (spawn depth rule). */
+export const CLAUDE_APP_SPAWN_TOOL_MATCHER =
+  "mcp__leonidas__leo_delegate_task|mcp__leonidas__leo_thread_launch|mcp__leonidas__leo_create_threads";
 /**
  * Checks the append launch arguments the way the Claude CLI would and reads
  * the file relative to the process cwd. makeClaudeQueryOptions folds these
@@ -9278,6 +9290,24 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         let questionTurn = { id: "", asked: 0 };
         // Verdicts by tool use id: the PreToolUse hook and canUseTool can both see one Agent call.
         const spawnVerdicts = new Map<string, NativeSpawnVerdict>();
+        // Agent type models, read once per session: an agent file can set its own model.
+        let agentTypeModels: ReadonlyMap<string, string | undefined> | undefined;
+        const agentTypeModel = Effect.fn("ClaudeAdapterV2.agentTypeModel")(function* (
+          agentType: string | undefined,
+        ) {
+          if (agentType === undefined) return undefined;
+          if (agentTypeModels === undefined) {
+            const live = yield* Ref.get(queryContext);
+            const agents =
+              live?.query.supportedAgents === undefined
+                ? undefined
+                : yield* live.query.supportedAgents.pipe(Effect.orElseSucceed(() => undefined));
+            // A failed read is not cached, so the next spawn tries again.
+            if (agents === undefined) return undefined;
+            agentTypeModels = new Map(agents.map((agent) => [agent.name, agent.model]));
+          }
+          return agentTypeModels.get(agentType);
+        });
         /** The spawn gate for one native Agent call, checked once. Null when no gate is set. */
         const checkNativeSpawn = Effect.fn("ClaudeAdapterV2.checkNativeSpawn")(function* (
           context: ActiveClaudeTurnContext,
@@ -9289,8 +9319,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (nativeSpawnGate === undefined) return null;
           const known = spawnVerdicts.get(toolUseId);
           if (known !== undefined) return known;
-          // The child's model: the call's own, else the chat's ("inherit" is the chat's too).
-          const requested = firstStringInputField(nativeToolInput, ["model"]);
+          // The child's model: the call's own, else its agent type's, else the chat's.
+          // "inherit" is the chat's model too.
+          const agentType = firstStringInputField(nativeToolInput, ["subagent_type"]);
+          const requested =
+            firstStringInputField(nativeToolInput, ["model"]) ?? (yield* agentTypeModel(agentType));
           const verdict = yield* nativeSpawnGate.check({
             threadId: context.input.threadId,
             threadTitle: context.input.appThread.title,
@@ -9302,7 +9335,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 ? context.input.modelSelection.model
                 : canonicalClaudeSubagentModel(subagentModelCatalog, requested),
             callerIsSubagent,
-            label: firstStringInputField(nativeToolInput, ["subagent_type"]) ?? "subagent",
+            label: agentType ?? "subagent",
             task: firstStringInputField(nativeToolInput, ["prompt"]) ?? "",
             reason: firstStringInputField(nativeToolInput, ["description"]) ?? "",
             toolUseId,
@@ -9640,11 +9673,24 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ),
             ),
           );
+        // A native subagent gets the app tools too. Through them it would start agents with the
+        // chat's scope, as if it were the chat, so the depth rule never saw it.
+        const subagentAppSpawnHook: HookCallback = async (hookInput) =>
+          hookInput.hook_event_name === "PreToolUse" && hookInput.agent_id !== undefined
+            ? denySpawn(
+                "A subagent cannot start other agents. Return your result to the parent chat, and it can start them.",
+              )
+            : {};
         // The card waits up to 15 minutes; the hook must not time out and let the call through.
         const hooks: ClaudeQueryOptions["hooks"] =
           adapterOptions.nativeSpawnGate === undefined
             ? undefined
-            : { PreToolUse: [{ matcher: "Agent", hooks: [spawnGateHook], timeout: 20 * 60 }] };
+            : {
+                PreToolUse: [
+                  { matcher: "Agent", hooks: [spawnGateHook], timeout: 20 * 60 },
+                  { matcher: CLAUDE_APP_SPAWN_TOOL_MATCHER, hooks: [subagentAppSpawnHook] },
+                ],
+              };
 
         const onUserDialog: NonNullable<ClaudeQueryOptions["onUserDialog"]> = (
           request,
