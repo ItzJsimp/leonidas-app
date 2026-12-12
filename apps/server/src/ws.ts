@@ -1505,47 +1505,46 @@ export const layerWsRpc = (
         });
 
       // Resolves a project and provider instance to one instruction file. A client sends a kind only.
-      const withInstructionFile = <A>(
+      const withInstructionFile = Effect.fn("ws.withInstructionFile")(function* <A>(
         input: InstructionFileReadInput,
         use: (scope: InstructionFileScope, target: InstructionFileTarget) => Promise<A>,
-      ) =>
-        Effect.gen(function* () {
-          const project = yield* projectService
-            .getById(input.projectId)
-            .pipe(
-              Effect.mapError(
-                (cause) => new InstructionFileError({ message: "Project not found.", cause }),
-              ),
-            );
-          if (Option.isNone(project)) {
-            return yield* new InstructionFileError({ message: "Project not found." });
-          }
-          const instance = (yield* providerInstances.listInstances.pipe(
-            Effect.orElseSucceed(() => []),
-          )).find((candidate) => String(candidate.instanceId) === input.providerInstanceId);
-          if (!instance) {
-            return yield* new InstructionFileError({ message: "Provider not found." });
-          }
-          const key = instance.continuationIdentity.continuationKey;
-          const scope: InstructionFileScope = {
-            driver: String(instance.driverKind),
-            workspaceRoot: project.value.workspaceRoot,
-            providerHome: /^(claude|codex):home:/.test(key)
-              ? key.slice(key.indexOf(":home:") + 6)
-              : "",
-          };
-          const target = resolveInstructionFile(scope, input.kind);
-          if (!target) {
-            return yield* new InstructionFileError({
-              message: "This provider has no file of that kind.",
-            });
-          }
-          return yield* Effect.tryPromise({
-            try: () => use(scope, target),
-            catch: (cause) =>
-              new InstructionFileError({ message: "Could not use the instruction file.", cause }),
+      ) {
+        const project = yield* projectService
+          .getById(input.projectId)
+          .pipe(
+            Effect.mapError(
+              (cause) => new InstructionFileError({ message: "Project not found.", cause }),
+            ),
+          );
+        if (Option.isNone(project)) {
+          return yield* new InstructionFileError({ message: "Project not found." });
+        }
+        const instance = (yield* providerInstances.listInstances.pipe(
+          Effect.orElseSucceed(() => []),
+        )).find((candidate) => String(candidate.instanceId) === input.providerInstanceId);
+        if (!instance) {
+          return yield* new InstructionFileError({ message: "Provider not found." });
+        }
+        const key = instance.continuationIdentity.continuationKey;
+        const scope: InstructionFileScope = {
+          driver: String(instance.driverKind),
+          workspaceRoot: project.value.workspaceRoot,
+          providerHome: /^(claude|codex):home:/.test(key)
+            ? key.slice(key.indexOf(":home:") + 6)
+            : "",
+        };
+        const target = resolveInstructionFile(scope, input.kind);
+        if (!target) {
+          return yield* new InstructionFileError({
+            message: "This provider has no file of that kind.",
           });
+        }
+        return yield* Effect.tryPromise({
+          try: () => use(scope, target),
+          catch: (cause) =>
+            new InstructionFileError({ message: "Could not use the instruction file.", cause }),
         });
+      });
 
       const withTaskBoardProject = <A, E, R>(
         projectId: ProjectId,

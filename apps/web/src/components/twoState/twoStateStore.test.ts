@@ -49,9 +49,10 @@ describe("shell layout store", () => {
     ).not.toHaveProperty("chatRoute");
   });
 
-  it("turns the split off once for a layout saved by version 1", () => {
+  it("turns the split off once for a layout saved before version 3", () => {
     const migrate = useTwoStateStore.persist.getOptions().migrate;
     expect(migrate?.({ split: true, ratio: 0.3 }, 1)).toEqual({ split: false, ratio: 0.3 });
-    expect(migrate?.({ split: true, ratio: 0.3 }, 2)).toEqual({ split: true, ratio: 0.3 });
+    expect(migrate?.({ split: true, ratio: 0.3 }, 2)).toEqual({ split: false, ratio: 0.3 });
+    expect(migrate?.({ split: true, ratio: 0.3 }, 3)).toEqual({ split: true, ratio: 0.3 });
   });
 });
