@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-10-14
 source: "https://github.com/mattpocock/skills (skills/engineering/diagnosing-bugs, MIT, commit abeeaf9, adapted for the AIOS)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Diagnosing Bugs

@@ -13,6 +13,8 @@ owner: shared
 verified: 2026-10-12
 source: "https://github.com/addyosmani/agent-skills (skills/code-simplification, MIT, commit 1be8e34)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Code Simplification

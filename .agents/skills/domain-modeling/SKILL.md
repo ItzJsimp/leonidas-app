@@ -6,6 +6,9 @@ scope: structural
 source: "https://github.com/mattpocock/skills (skills/engineering/domain-modeling, MIT, commit abeeaf9, adapted for the AIOS)"
 distribution: core
 license: MIT
+metadata:
+  job: plan
+  flow: sharpen
 ---
 
 # Domain Modeling

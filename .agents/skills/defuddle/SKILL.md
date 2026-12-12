@@ -13,6 +13,8 @@ owner: "shared"
 verified: 2026-10-04
 source: "https://github.com/kepano/obsidian-skills (skills/defuddle, MIT, commit 3ccff53)"
 license: MIT
+metadata:
+  job: ask
 ---
 
 # Defuddle
