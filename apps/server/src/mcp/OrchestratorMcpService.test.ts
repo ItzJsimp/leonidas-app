@@ -3290,6 +3290,7 @@ describe("OrchestratorMcpService board tasks", () => {
           }),
           Layer.mock(TaskBoardService.TaskBoardService)({
             workspace: () => Effect.succeed(workspace(tasks)),
+            cardLane: () => Effect.succeed(null),
             ...board,
           }),
           Layer.mock(SecretRequests.SecretRequests)({}),
@@ -3578,6 +3579,51 @@ describe("OrchestratorMcpService board tasks", () => {
       const saved = yield* Ref.get(received);
       assert.equal(saved.length, 1);
       assert.include(saved[0]?.checkFailed ?? "", "## Done when");
+    }),
+  );
+
+  it.effect("tells the agent when the Delegation Gate puts a new card in lane grill", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          service([], {
+            cardCreate: (input) => Effect.succeed(boardTask({ id: "new", title: input.title })),
+            cardLane: () => Effect.succeed("grill"),
+          }),
+        ),
+      );
+      const row = yield* mcp.boardTaskCreate(threadScope, {
+        title: "Fix the date picker",
+        description:
+          "## Done when\n\n- [ ] `vp test run picker.test.ts` exits 0\n- [ ] Docs list 4 keys",
+      });
+      assert.include(row.warning ?? "", "lane grill");
+    }),
+  );
+
+  it.effect("saves the card when the lane write fails", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          service([], {
+            cardCreate: (input) => Effect.succeed(boardTask({ id: "new", title: input.title })),
+            cardLane: () =>
+              Effect.fail(
+                new TaskBoardOperationError({
+                  reason: "storage_error",
+                  message: "No write.",
+                }),
+              ),
+          }),
+        ),
+      );
+      const row = yield* mcp.boardTaskCreate(threadScope, {
+        title: "Fix the date picker",
+        description:
+          "## Done when\n\n- [ ] `vp test run picker.test.ts` exits 0\n- [ ] Docs list 4 keys",
+      });
+      assert.equal(row.id, "new");
+      assert.isUndefined(row.warning);
     }),
   );
 

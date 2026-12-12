@@ -615,6 +615,18 @@ describe("applyCardPatch", () => {
     expect(() => applyCardPatch("# nope\n", patchBase, NOW)).toThrow("invalid_card");
   });
 
+  it("writes the gate lane without logging activity or touching last_touched", () => {
+    const raw = card(header);
+    const laned = applyCardPatch(raw, { ...patchBase, lane: "grill" }, NOW);
+    expect(laned).toContain('lane: "grill"\n');
+    // Only the lane line is new: no activity line and no last_touched change.
+    expect(laned.replace('lane: "grill"\n', "")).toBe(raw);
+    expect(applyCardPatch(laned, { ...patchBase, lane: "grill" }, NOW)).toBe(laned);
+    const changed = applyCardPatch(laned, { ...patchBase, lane: "leonidas" }, NOW);
+    expect(changed).toContain('lane: "leonidas"\n');
+    expect(changed).not.toContain("grill");
+  });
+
   it("records shared sync state without logging activity, and drops it when sharing stops", () => {
     const shared = applyCardPatch(card(header), { ...patchBase, shared: true }, NOW);
     const failed = applyCardPatch(shared, { ...patchBase, sharedSync: "failed" }, NOW);

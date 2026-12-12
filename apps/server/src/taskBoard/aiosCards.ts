@@ -36,6 +36,8 @@ export interface AiosCardPatch {
   readonly sharedBy?: string | null | undefined;
   /** Shared-board sync state. Recorded without an activity line or a `last_touched` bump. */
   readonly sharedSync?: "pending" | "failed" | null | undefined;
+  /** Delegation Gate lane. Recorded without an activity line or a `last_touched` bump. */
+  readonly lane?: (typeof CARD_LANES)[number] | undefined;
   readonly note?: string | undefined;
   readonly actor: string;
   readonly agentLabel?: string | undefined;
@@ -654,6 +656,8 @@ function assigneeFromLane(lane: string): string {
 }
 
 const REQUEST_KINDS = ["approval", "question", "review", "manual"] as const;
+/** The executor lanes the Delegation Gate assigns (ADR-0065). */
+export const CARD_LANES = ["hermes", "leonidas", "grill", "draft", "human"] as const;
 
 /**
  * The ticketing fields of a card: `parent` (a child task), `request` (what a human must answer),
@@ -1174,6 +1178,9 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
   const syncChanged =
     sharedSync !== undefined && (sharedSync ?? "") !== field(fields, "shared_sync");
   if (syncChanged) setKey("shared_sync", sharedSync);
+  const laneChanged = patch.lane !== undefined && patch.lane !== field(fields, "lane");
+  if (laneChanged) setKey("lane", quote(patch.lane!));
+  const quietChanged = syncChanged || laneChanged;
 
   let body = text.slice(span.bodyStart);
   if (patch.check !== undefined && patch.check.length > 0) {
@@ -1191,10 +1198,10 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
 
   // Game cards are edited byte-clean: only the changed lines differ, with no last_touched bump
   // and no Activity section.
-  if (game) return changed || syncChanged ? header() + body : raw;
+  if (game) return changed || quietChanged ? header() + body : raw;
 
   const note = patch.note === undefined ? "" : oneLine(patch.note);
-  if (!changed && !note) return syncChanged ? header() + body : raw;
+  if (!changed && !note) return quietChanged ? header() + body : raw;
 
   setKey("last_touched", localDate(now));
   const parts = [...lifecycle, ...claim, ...other];

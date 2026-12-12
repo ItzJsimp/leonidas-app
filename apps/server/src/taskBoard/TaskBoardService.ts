@@ -118,6 +118,7 @@ import { triageDrop } from "./triage.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
   applyCardPatch,
+  CARD_LANES,
   createCardFile,
   discoverProjects,
   doneWhenItems,
@@ -257,6 +258,19 @@ function githubRepository(project: Project): string | null {
 
 /** The slug cards use for a Leonidas project: its folder under `projects/`, else its slugified title. */
 const MAX_RECENT_COMPLETIONS = 20;
+
+/** Reads the lane from `Test-TaskGate.ps1` output: a JSON object, maybe with log text around it. */
+function parseGateLane(stdout: string): (typeof CARD_LANES)[number] | null {
+  const start = stdout.indexOf("{");
+  const end = stdout.lastIndexOf("}");
+  if (start < 0 || end < start) return null;
+  try {
+    const lane = (JSON.parse(stdout.slice(start, end + 1)) as { lane?: unknown }).lane;
+    return CARD_LANES.find((candidate) => candidate === lane) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function aiosSlugFor(project: Project): string {
   const root = project.workspaceRoot.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -713,6 +727,14 @@ export class TaskBoardService extends Context.Service<
       input: TaskBoardCardCreateInput,
       projects: ReadonlyArray<Project>,
     ) => Effect.Effect<TaskBoardTask, TaskBoardReadError | TaskBoardOperationError>;
+    /**
+     * Writes the Delegation Gate lane on a card an agent just made. It runs the AIOS's own
+     * `scripts/Test-TaskGate.ps1`, so the heuristics have one source. A card that failed the create
+     * check, or one the script cannot place, gets `grill`. A folder with no gate script gets no lane.
+     */
+    readonly cardLane: (
+      task: TaskBoardTask,
+    ) => Effect.Effect<(typeof CARD_LANES)[number] | null, TaskBoardOperationError>;
     /** Previews, applies or undoes a bulk change of status, priority or project, with a ledger. */
     readonly applyChangeSet: (
       input: TaskBoardChangeSetInput,
@@ -2110,6 +2132,46 @@ const make = Effect.gen(function* () {
       });
     });
 
+  const cardLane = Effect.fn("TaskBoardService.cardLane")(function* (task: TaskBoardTask) {
+    const root = task.sourceRoot;
+    const file = root && task.sourceFile ? findCardFile(root, task.sourceFile) : null;
+    const script = root ? NodePath.join(root, "scripts", "Test-TaskGate.ps1") : null;
+    if (!root || !file || !script || !NodeFS.existsSync(script)) return null;
+    let lane: (typeof CARD_LANES)[number] = "grill";
+    if (!task.checkFailed) {
+      const run = yield* processes
+        .run({
+          command: "pwsh",
+          args: [
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            script,
+            "-TaskFile",
+            file,
+            "-RepoPath",
+            root,
+          ],
+          timeout: "20 seconds",
+          maxOutputBytes: 1024 * 1024,
+        })
+        .pipe(Effect.option);
+      if (Option.isSome(run) && run.value.code === 0 && !run.value.timedOut) {
+        lane = parseGateLane(run.value.stdout) ?? "grill";
+      }
+    }
+    const now = yield* Clock.currentTimeMillis;
+    yield* Effect.try({
+      try: () => {
+        const raw = NodeFS.readFileSync(file, "utf8");
+        writeCardAtomically(file, applyCardPatch(raw, { actor: "Leonidas", lane }, now));
+        cardReader.invalidate(root);
+      },
+      catch: cardWriteFailure,
+    });
+    return lane;
+  });
+
   const applyChangeSet = (input: TaskBoardChangeSetInput, projects: ReadonlyArray<Project>) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
@@ -2876,6 +2938,7 @@ const make = Effect.gen(function* () {
     cardUpdate,
     requestAnswer,
     cardCreate,
+    cardLane,
     applyChangeSet,
     capSet,
     aiosLimits,
