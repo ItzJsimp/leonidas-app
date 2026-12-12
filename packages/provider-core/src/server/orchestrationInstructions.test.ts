@@ -5,6 +5,7 @@ import {
   T3_ACP_FALLBACK_INSTRUCTIONS,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_SECTIONS,
   t3AcpPromptWithInstructions,
   t3OrchestrationPromptForFirstRun,
   t3OrchestrationSystemPrompt,
@@ -29,10 +30,7 @@ describe("T3 orchestration provider instructions", () => {
   it("guides model discovery, bounded delegation, and review", () => {
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Tiered orchestration");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "NEEDS_CONTEXT:");
-    assert.include(
-      LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
-      "Keep planning, architecture, integration, and final review",
-    );
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "you plan, scope and integrate");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "from `leo_orchestrator_capabilities`");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Track every delegated task by `taskId`");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Report checks that could not run");
@@ -46,10 +44,47 @@ describe("T3 orchestration provider instructions", () => {
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "inspect it again");
   });
 
-  it("tells the lead agent to delegate simple work to cheaper or faster models", () => {
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "You lead the AI accounts");
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "cheaper or faster model");
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Inspect its diff");
+  it("lists the 5 spawn triggers, the review rule, the cheap tier and the cap", () => {
+    for (const trigger of [
+      "(1) wide search or reading",
+      "(2) independent slices",
+      "(3) a read-only second opinion",
+      "(4) long runs",
+      "(5) planned execution",
+    ]) {
+      assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, trigger);
+    }
+    assert.include(
+      LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
+      "replace any default to spawn only when asked",
+    );
+    assert.include(
+      LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
+      "run the card's checks, then read its diff",
+    );
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "the cheapest ready model");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "under $5 per million tokens");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "At most 2 children");
+  });
+
+  it("sends the spawn standard to Claude, Codex and ACP sessions", () => {
+    const rule = "(5) planned execution";
+    assert.include(t3OrchestrationSystemPrompt(true) ?? "", rule);
+    assert.include(
+      t3OrchestrationPromptForFirstRun({ prompt: "x", runOrdinal: 1, hasT3Mcp: true }),
+      rule,
+    );
+    assert.include(
+      t3AcpPromptWithInstructions({
+        prompt: "x",
+        state: { interactionMode: "default", hasT3Mcp: true },
+      }),
+      rule,
+    );
+    assert.include(T3_CODE_ORCHESTRATION_SECTIONS.join("\n\n"), rule);
+    for (const section of T3_CODE_ORCHESTRATION_SECTIONS) {
+      assert.isBelow(Buffer.byteLength(section), 4000);
+    }
   });
 
   it("documents structured schedules instead of JSON strings", () => {

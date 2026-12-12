@@ -235,6 +235,18 @@ A client-side multi-step UI action sequence in the composer (such as queuing, fo
 **Pending background work**:
 In-flight background commands or subagents that will report back into a thread's next turn.
 
+**Spawn trigger**:
+One of 5 cases where an agent starts a subagent without a user request: wide search or reading, independent slices, a read-only second opinion, long runs, planned execution. The rule text is in `orchestrationInstructions.ts`.
+
+**Planned execution**:
+The spawn trigger where the parent plans and scopes the work, a cheap subagent executes it, and the parent runs the card's checks, then reads the diff, before it reports done.
+
+**Cheap tier**:
+Models with an output price under $5 per million tokens at low or medium effort. A subagent uses the cheapest model that fits its spawn trigger.
+
+**Model ranking**:
+The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_orchestrator_capabilities` and `leo_model_benchmarks` until a ranking tool exists.
+
 ### Automations and saved items
 
 **Scheduled task**:
