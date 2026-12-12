@@ -19,6 +19,13 @@ describe("bulkSelect", () => {
     ]);
   });
 
+  it("sets one priority on every checked card", () => {
+    expect(bulkChanges(["a", "b"], { kind: "priority", priority: "high" })).toEqual([
+      { taskId: "a", priority: "high" },
+      { taskId: "b", priority: "high" },
+    ]);
+  });
+
   it("summarizes a result with the first refusal", () => {
     const row = (outcome: string, reason?: string) => ({ outcome, reason }) as never;
     expect(

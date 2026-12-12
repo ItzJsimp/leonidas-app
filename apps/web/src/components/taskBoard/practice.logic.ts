@@ -126,6 +126,7 @@ export function practiceSeed(now: number): TaskBoardTask[] {
 }
 
 export type PracticePatch = {
+  readonly title?: string;
   readonly status?: TaskBoardTaskStatus;
   readonly priority?: TaskBoardTaskPriority;
   readonly due?: string | null;
@@ -147,6 +148,7 @@ export function applyPracticePatch(
   const { note, ...fields } = patch;
   const next: TaskBoardTask = {
     ...task,
+    ...(fields.title !== undefined ? { title: fields.title } : {}),
     ...(fields.status !== undefined ? { status: fields.status } : {}),
     ...(fields.priority !== undefined ? { priority: fields.priority } : {}),
     ...(fields.due !== undefined ? { due: fields.due } : {}),

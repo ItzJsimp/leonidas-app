@@ -1,7 +1,13 @@
-import type { TaskBoardChange, TaskBoardChangeRow, TaskBoardTaskStatus } from "@t3tools/contracts";
+import type {
+  TaskBoardChange,
+  TaskBoardChangeRow,
+  TaskBoardTaskPriority,
+  TaskBoardTaskStatus,
+} from "@t3tools/contracts";
 
 export type BulkAction =
   | { readonly kind: "status"; readonly status: TaskBoardTaskStatus }
+  | { readonly kind: "priority"; readonly priority: TaskBoardTaskPriority }
   | { readonly kind: "project"; readonly slug: string | null };
 
 export function toggleChecked(checked: ReadonlySet<string>, id: string): Set<string> {
@@ -11,11 +17,16 @@ export function toggleChecked(checked: ReadonlySet<string>, id: string): Set<str
 }
 
 export function bulkChanges(ids: ReadonlyArray<string>, action: BulkAction): TaskBoardChange[] {
-  return ids.map((taskId) =>
-    action.kind === "status"
-      ? { taskId, status: action.status }
-      : { taskId, projectSlug: action.slug },
-  );
+  return ids.map((taskId) => {
+    switch (action.kind) {
+      case "status":
+        return { taskId, status: action.status };
+      case "priority":
+        return { taskId, priority: action.priority };
+      case "project":
+        return { taskId, projectSlug: action.slug };
+    }
+  });
 }
 
 export function summarizeChangeSet(

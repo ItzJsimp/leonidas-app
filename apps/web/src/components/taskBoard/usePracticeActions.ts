@@ -80,6 +80,7 @@ export function usePracticeActions(): PracticeState {
       // The practice project has no requests to answer.
       answerRequest: () => Promise.resolve(false),
       setStatus: (task, status) => patch([task.id], { status }),
+      setTitle: (task, title) => patch([task.id], { title }),
       setPriority: (task, priority) => patch([task.id], { priority }),
       setDue: (task, due) =>
         patch([task.id], { due, note: due ? `Due ${due}` : "Due date removed" }),

@@ -1,0 +1,413 @@
+import type { TaskBoardTaskStatus, TaskBoardTeamMember } from "@t3tools/contracts";
+import { BotIcon, ClockAlertIcon, EllipsisIcon, UsersIcon } from "lucide-react";
+import { memo, useEffect, useRef, useState, type FocusEvent } from "react";
+import { flushSync } from "react-dom";
+
+import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
+import { cn } from "~/lib/utils";
+import { TruncatedText } from "../windows/shared/TruncatedText";
+import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
+import {
+  DueEditCell,
+  DueFace,
+  OwnerEditCell,
+  PriorityCell,
+  ProjectCell,
+  ProjectFace,
+  StatusCell,
+  TitleEdit,
+} from "./TaskCells";
+import { PresenceChips } from "./TaskPresence";
+import { OwnerCell } from "./TaskRowParts";
+import { isOpen, statusLabel, taskFlags, type TaskView } from "./taskBoard.logic";
+import type { TaskActions, TaskContext } from "./taskBoard.types";
+import { type RowLayout, type TaskColumn } from "./taskColumns.logic";
+
+export type RowAction = "send" | "claim" | "release" | TaskBoardTaskStatus;
+const MOVE_TO: ReadonlyArray<TaskBoardTaskStatus> = ["todo", "in_progress", "review", "blocked"];
+
+export type RowProps = {
+  readonly task: TaskView;
+  readonly layout: RowLayout;
+  readonly columns: ReadonlyArray<TaskColumn>;
+  readonly template: string;
+  readonly selected: boolean;
+  readonly tabbable: boolean;
+  readonly busy: boolean;
+  readonly now: number;
+  readonly projectName: string | null;
+  readonly context: TaskContext;
+  readonly actions: TaskActions;
+  readonly canSend: boolean;
+  readonly mine: boolean;
+  readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly onSelect: (task: TaskView) => void;
+  readonly onAction: (task: TaskView, action: RowAction) => void;
+  readonly checked: boolean;
+  readonly selecting: boolean;
+  readonly onCheck: ((id: string) => void) | undefined;
+};
+
+function RowMenu(props: {
+  readonly task: TaskView;
+  readonly live: boolean;
+  readonly busy: boolean;
+  readonly canSend: boolean;
+  readonly mine: boolean;
+  readonly onAction: RowProps["onAction"];
+  readonly onRename: () => void;
+}) {
+  const { task } = props;
+  const open = isOpen(task);
+  const done = task.status === "done";
+  const label = `Actions for ${task.title}`;
+  const trigger = (
+    <Button
+      aria-label={label}
+      data-row-menu
+      disabled={props.busy}
+      size="icon-xs"
+      variant="ghost-muted"
+    />
+  );
+  return (
+    <div
+      role="cell"
+      className="flex justify-end opacity-0 focus-within:opacity-100 group-hover/row:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100 max-sm:opacity-100"
+    >
+      {props.live ? (
+        <Menu>
+          <MenuTrigger render={trigger}>
+            <EllipsisIcon />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem onClick={props.onRename}>Rename</MenuItem>
+            {props.canSend ? (
+              <MenuItem onClick={() => props.onAction(task, "send")}>
+                <BotIcon />
+                Draft AI chat
+              </MenuItem>
+            ) : null}
+            {open && !task.claimedBy ? (
+              <MenuItem onClick={() => props.onAction(task, "claim")}>Take</MenuItem>
+            ) : null}
+            {open && props.mine ? (
+              <MenuItem onClick={() => props.onAction(task, "release")}>Give back</MenuItem>
+            ) : null}
+            {open ? (
+              <>
+                <MenuSeparator />
+                <MenuGroup>
+                  <MenuGroupLabel>Move to</MenuGroupLabel>
+                  {MOVE_TO.filter((status) => status !== task.status).map((status) => (
+                    <MenuItem key={status} onClick={() => props.onAction(task, status)}>
+                      {statusLabel(status)}
+                    </MenuItem>
+                  ))}
+                </MenuGroup>
+              </>
+            ) : null}
+            <MenuSeparator />
+            {done ? (
+              <MenuItem onClick={() => props.onAction(task, "todo")}>Reopen</MenuItem>
+            ) : (
+              <MenuItem onClick={() => props.onAction(task, "done")}>Complete</MenuItem>
+            )}
+          </MenuPopup>
+        </Menu>
+      ) : (
+        <Button
+          {...{ "aria-label": label, "data-row-menu": true }}
+          size="icon-xs"
+          variant="ghost-muted"
+        >
+          <EllipsisIcon />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One Table row, in the layout the table's width allows. Until a pointer or focus reaches it the
+ * row draws plain labels; then it swaps in the editable cells, so a long list stays light.
+ */
+export const DataRow = memo(function DataRow(props: RowProps) {
+  const { task, layout, columns, selected, busy, now, actions, context } = props;
+  const done = task.status === "done";
+  const [live, setLive] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const refocusMenu = useRef(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!live || !refocusMenu.current) return;
+    refocusMenu.current = false;
+    rowRef.current?.querySelector<HTMLElement>("[data-row-menu]")?.focus();
+  }, [live]);
+  const wake = live
+    ? undefined
+    : (event: FocusEvent) => {
+        refocusMenu.current =
+          event.target instanceof HTMLElement && event.target.hasAttribute("data-row-menu");
+        setLive(true);
+      };
+  const flags = taskFlags(task, now);
+  const has = (column: TaskColumn) => columns.includes(column);
+  const titleClass = cn("min-w-0 text-sm", done && "text-muted-foreground line-through");
+
+  const title = editing ? (
+    <TitleEdit
+      title={task.title}
+      editing
+      onCancel={() => setEditing(false)}
+      onCommit={(next) => {
+        setEditing(false);
+        actions.setTitle(task, next);
+      }}
+    />
+  ) : (
+    <button
+      aria-current={selected ? "true" : undefined}
+      className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      data-row-id={task.id}
+      onClick={() => props.onSelect(task)}
+      onDoubleClick={() => actions.canEdit && setEditing(true)}
+      onKeyDown={(event) => {
+        if (event.key === "F2" && actions.canEdit) {
+          event.preventDefault();
+          setEditing(true);
+        }
+      }}
+      tabIndex={props.tabbable ? 0 : -1}
+      type="button"
+    >
+      {live ? (
+        <TruncatedText text={task.title} className={titleClass} />
+      ) : (
+        <span className={cn("block truncate", titleClass)}>{task.title}</span>
+      )}
+      {flags.stale ? (
+        <>
+          <ClockAlertIcon aria-hidden className="size-3.5 shrink-0 text-warning-foreground" />
+          <span className="sr-only">Stale</span>
+        </>
+      ) : null}
+      {task.shared ? (
+        <>
+          <UsersIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Shared</span>
+        </>
+      ) : null}
+      <PresenceChips taskId={task.id} />
+    </button>
+  );
+
+  const check =
+    props.onCheck && layout !== "card" ? (
+      <div
+        role="cell"
+        className={cn(
+          "flex justify-center",
+          !props.selecting &&
+            "opacity-0 focus-within:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        <Checkbox
+          aria-label={`Select ${task.title}`}
+          data-row-check
+          checked={props.checked}
+          onCheckedChange={() => props.onCheck?.(task.id)}
+        />
+      </div>
+    ) : (
+      <div role="cell" />
+    );
+
+  const status = live ? (
+    <StatusCell task={task} actions={actions} busy={busy} />
+  ) : (
+    <StatusBadge status={task.status} />
+  );
+  const priority = live ? (
+    <PriorityCell task={task} actions={actions} busy={busy} />
+  ) : (
+    <PriorityBadge priority={task.priority} />
+  );
+  const project = live ? (
+    <ProjectCell
+      task={task}
+      name={props.projectName}
+      context={context}
+      actions={actions}
+      busy={busy}
+    />
+  ) : (
+    <ProjectFace name={props.projectName} />
+  );
+  const owner = live ? (
+    <OwnerEditCell task={task} context={context} actions={actions} busy={busy} />
+  ) : (
+    <OwnerCell task={task} team={props.team} tooltip={false} />
+  );
+  const due = live ? (
+    <DueEditCell task={task} now={now} actions={actions} busy={busy} />
+  ) : (
+    <DueFace task={task} now={now} />
+  );
+  const gates = task.checklist?.total ? (
+    <ChecklistBar checklist={task.checklist} />
+  ) : (
+    <span className="text-muted-foreground text-xs">{isOpen(task) ? "No gates" : ""}</span>
+  );
+  const menu = (
+    <RowMenu
+      task={task}
+      live={live}
+      busy={busy}
+      canSend={props.canSend}
+      mine={props.mine}
+      onAction={props.onAction}
+      onRename={() => setEditing(true)}
+    />
+  );
+
+  const shared = cn(
+    "group/row relative border-b",
+    "hover:bg-accent/40",
+    selected &&
+      "bg-sidebar-row-active before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary hover:bg-sidebar-row-active",
+    busy && "opacity-60",
+  );
+
+  if (layout === "card") {
+    return (
+      <div ref={rowRef} role="row" aria-busy={busy} onFocus={wake} className="px-3 py-1.5">
+        <div
+          className={cn(
+            "relative flex flex-col gap-2 rounded-lg border bg-card p-3",
+            selected && "border-primary",
+          )}
+        >
+          <div role="cell" className="flex min-w-0 items-start gap-2">
+            <button
+              aria-current={selected ? "true" : undefined}
+              className={cn(
+                "min-h-11 min-w-0 flex-1 cursor-pointer text-left font-medium text-sm leading-snug outline-none",
+                "line-clamp-2 after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
+                done && "text-muted-foreground line-through",
+              )}
+              data-row-id={task.id}
+              onClick={() => props.onSelect(task)}
+              tabIndex={props.tabbable ? 0 : -1}
+              type="button"
+            >
+              {task.title}
+            </button>
+          </div>
+          <div role="cell" className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={task.status} />
+            <PriorityBadge priority={task.priority} />
+            {task.due ? <DueFace task={task} now={now} /> : null}
+          </div>
+          <div role="cell" className="flex min-w-0 items-center justify-between gap-3 text-xs">
+            <ProjectFace name={props.projectName} />
+            <OwnerCell task={task} team={props.team} tooltip={false} />
+            {gates}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (layout === "stacked") {
+    return (
+      <div
+        ref={rowRef}
+        role="row"
+        aria-busy={busy}
+        onFocus={wake}
+        onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
+        className={cn(
+          shared,
+          "grid h-[62px] grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] grid-rows-[1fr_1fr] items-center gap-x-2 pr-2",
+        )}
+      >
+        <div className="row-span-2 flex justify-center">{check}</div>
+        <div role="cell" className="flex min-w-0 items-center">
+          {title}
+        </div>
+        <div className="row-span-2">{menu}</div>
+        <div role="cell" className="col-start-2 flex min-w-0 items-center gap-3">
+          {has("status") ? status : null}
+          {has("priority") ? priority : null}
+          {has("project") ? (
+            <span className="min-w-0 max-w-40 overflow-hidden">{project}</span>
+          ) : null}
+          {has("owner") ? <span className="min-w-0 max-w-28 overflow-hidden">{owner}</span> : null}
+          {has("due") ? due : null}
+          {has("gates") ? gates : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={rowRef}
+      role="row"
+      aria-busy={busy}
+      onFocus={wake}
+      // Swap in the live cells before the press starts: a press on a node that a later render
+      // removes fires no click.
+      onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
+      className={cn(shared, "grid h-10 items-center gap-x-2 pr-2")}
+      style={{ gridTemplateColumns: props.template }}
+    >
+      {check}
+      <div role="cell" className="flex min-w-0 items-center">
+        {title}
+      </div>
+      {has("status") ? (
+        <div role="cell" className="min-w-0">
+          {status}
+        </div>
+      ) : null}
+      {has("priority") ? (
+        <div role="cell" className="min-w-0">
+          {priority}
+        </div>
+      ) : null}
+      {has("project") ? (
+        <div role="cell" className="min-w-0">
+          {project}
+        </div>
+      ) : null}
+      {has("owner") ? (
+        <div role="cell" className="min-w-0">
+          {owner}
+        </div>
+      ) : null}
+      {has("due") ? (
+        <div role="cell" className="min-w-0">
+          {due}
+        </div>
+      ) : null}
+      {has("gates") ? (
+        <div role="cell" className="min-w-0">
+          {gates}
+        </div>
+      ) : null}
+      {menu}
+    </div>
+  );
+});

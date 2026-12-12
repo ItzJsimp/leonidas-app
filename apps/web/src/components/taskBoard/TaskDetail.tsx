@@ -12,6 +12,8 @@ import {
   RotateCcwIcon,
   SparklesIcon,
   UserCheckIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   UserMinusIcon,
   UsersIcon,
   XIcon,
@@ -35,6 +37,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
 import { TaskHistory } from "./TaskHistory";
@@ -172,13 +175,20 @@ function Source(props: { readonly task: TaskView }) {
   return <span>Shared board</span>;
 }
 
+/** The Full Page toggle's state and handler, set by the page that hosts the panel. */
+export type TaskDetailLayout = {
+  readonly fullPage: boolean;
+  readonly onToggleFullPage: () => void;
+};
+
 function TaskDetailBody(props: {
   readonly task: TaskView;
   readonly context: TaskContext;
   readonly actions: TaskActions;
   readonly onClose: () => void;
+  readonly layout?: TaskDetailLayout | undefined;
 }) {
-  const { task, context, actions, onClose } = props;
+  const { task, context, actions, onClose, layout } = props;
   const [note, setNote] = useState("");
   const [pressed, setPressed] = useState<ActionKey | null>(null);
   const [showRuns, setShowRuns] = useState(false);
@@ -289,6 +299,18 @@ function TaskDetailBody(props: {
             </div>
             <PresenceChips taskId={task.id} />
           </div>
+          {layout ? (
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label={layout.fullPage ? "Back to the side peek" : "Open as full page"}
+              aria-pressed={layout.fullPage}
+              className="max-sm:hidden"
+              onClick={layout.onToggleFullPage}
+            >
+              {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
+            </Button>
+          ) : null}
           <Button variant="ghost-muted" size="icon-sm" aria-label="Close task" onClick={onClose}>
             <XIcon />
           </Button>
@@ -351,7 +373,15 @@ function TaskDetailBody(props: {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
+        <dl
+          className={cn(
+            "grid items-center gap-x-3 gap-y-2",
+            // Full page: two columns of label and value, side by side.
+            layout?.fullPage
+              ? "grid-cols-[6.5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]"
+              : "grid-cols-[6.5rem_minmax(0,1fr)]",
+          )}
+        >
           <Property label="Status">
             <Select
               value={task.status}
@@ -738,6 +768,7 @@ export const TaskDetailPanel = memo(function TaskDetailPanel(props: {
   readonly context: TaskContext;
   readonly actions: TaskActions;
   readonly onClose: () => void;
+  readonly layout?: TaskDetailLayout | undefined;
 }) {
   // Keyed so the note draft, spinner and description expansion never leak between tasks.
   return <TaskDetailBody key={props.task.id} {...props} />;
