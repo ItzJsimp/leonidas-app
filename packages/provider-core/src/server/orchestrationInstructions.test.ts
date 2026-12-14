@@ -31,7 +31,7 @@ describe("T3 orchestration provider instructions", () => {
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Tiered orchestration");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "NEEDS_CONTEXT:");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "you plan, scope and integrate");
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "from `leo_orchestrator_capabilities`");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "first row of `leo_rank_models`");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Track every delegated task by `taskId`");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "Report checks that could not run");
   });

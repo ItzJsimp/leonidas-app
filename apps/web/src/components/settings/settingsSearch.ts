@@ -449,6 +449,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["subagent spawn tier free confirm card approval premium model haiku opus cost"],
   },
   {
+    id: "subagent-banned-models",
+    title: "Models agents never start as helpers",
+    to: "/settings/threads",
+    searchTerms: ["subagent ban banned block exclude never model rank ranking helper"],
+  },
+  {
+    id: "subagent-pinned-models",
+    title: "Models agents prefer as helpers",
+    to: "/settings/threads",
+    searchTerms: ["subagent pin pinned prefer favorite first model rank ranking helper"],
+  },
+  {
     id: "subagent-daily-cap",
     title: "Daily spend cap for agents",
     to: "/settings/threads",

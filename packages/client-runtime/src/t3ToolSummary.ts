@@ -476,6 +476,9 @@ export function summarizeT3ToolCalls(
     case "model-benchmarks":
       label = phrase("Compared", "compare", `model scores ${times}`);
       break;
+    case "model-ranking":
+      label = phrase("Ranked", "rank", `helper models ${times}`);
+      break;
     case "board-task-list":
       label = phrase("Listed", "list", `board tasks ${times}`);
       break;

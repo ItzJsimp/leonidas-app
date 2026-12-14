@@ -1546,6 +1546,14 @@ export const ServerSettings = Schema.Struct({
   subagentFreeTierModels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([...DEFAULT_SUBAGENT_FREE_TIER_MODELS])),
   ),
+  /** Models `leo_rank_models` never ranks. An AIOS `model-tiers.json` adds to this list. */
+  subagentBannedModels: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
+  ),
+  /** Models `leo_rank_models` ranks first, in this order. An AIOS `model-tiers.json` adds to this list. */
+  subagentPinnedModels: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
+  ),
   /**
    * Most a user's subagent runs may cost in one local day, for each account.
    * The spawn card warns at 80 percent and a spawn is refused at the cap.
@@ -1918,6 +1926,8 @@ export const ServerSettingsPatch = Schema.Struct({
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   subagentFreeTierModels: Schema.optionalKey(Schema.Array(Schema.String)),
+  subagentBannedModels: Schema.optionalKey(Schema.Array(Schema.String)),
+  subagentPinnedModels: Schema.optionalKey(Schema.Array(Schema.String)),
   subagentDailyCapUsd: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
   subagentQuotaBlockPercent: Schema.optionalKey(
     Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 100 })),

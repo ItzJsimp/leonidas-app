@@ -1646,6 +1646,7 @@ const readClaudeAppendSystemPromptFile = Effect.fnUntraced(function* (input: {
 export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__leonidas__leo_focus_list",
   "mcp__leonidas__leo_model_benchmarks",
+  "mcp__leonidas__leo_rank_models",
   "mcp__leonidas__leo_saved_item_get",
   "mcp__leonidas__leo_saved_item_list",
   "mcp__leonidas__leo_orchestrator_capabilities",

@@ -19,6 +19,7 @@ export type T3McpToolSummaryAction =
   | "saved-item-task"
   | "capabilities"
   | "model-benchmarks"
+  | "model-ranking"
   | "delegate"
   | "task-status"
   | "task-cancel"
@@ -190,6 +191,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Compare", "Comparing", "Compared", "model scores"],
     "model-benchmarks",
   ),
+  leo_rank_models: tool(["Rank", "Ranking", "Ranked", "helper models"], "model-ranking"),
   leo_delegate_task: tool(["Start", "Starting", "Started", "a helper"], "delegate"),
   leo_task_status: tool(["Get", "Getting", "Got", "helper status"], "task-status"),
   leo_task_cancel: tool(["Stop", "Stopping", "Requested a stop of", "a helper"], "task-cancel"),

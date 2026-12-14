@@ -245,7 +245,7 @@ The spawn trigger where the parent plans and scopes the work, a cheap subagent e
 Models with an output price under $5 per million tokens at low or medium effort. A subagent uses the cheapest model that fits its spawn trigger.
 
 **Model ranking**:
-The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_orchestrator_capabilities` and `leo_model_benchmarks` until a ranking tool exists.
+The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_rank_models`. The user bans or pins models in Settings or in the AIOS `model-tiers.json`.
 
 ### Automations and saved items
 

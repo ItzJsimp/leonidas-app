@@ -1,6 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { cheapTierOf, rankModelsForTrigger, type RankCandidate } from "./modelRanking.ts";
+import {
+  candidateFromBenchmarks,
+  cheapTierOf,
+  rankModelsForTrigger,
+  type RankCandidate,
+} from "./modelRanking.ts";
 
 const model = (name: string, extra: Partial<RankCandidate> = {}): RankCandidate => ({
   providerInstanceId: "p",
@@ -97,6 +102,38 @@ describe("rankModelsForTrigger", () => {
       scoreKey: null,
       ranked: [],
       skipped: [],
+    });
+  });
+});
+
+describe("candidateFromBenchmarks", () => {
+  it("merges every source's values and takes the first output price", () => {
+    const candidate = candidateFromBenchmarks(
+      { providerInstanceId: "p", model: "m", quotaLeftPercent: 40 },
+      [
+        { entry: { values: { "benchLm:overall": 80, "aa:price:output": 3 } } },
+        { entry: { values: { "aa:index": 55, "benchLm:price:output": 2 } } },
+      ],
+    );
+    assert.deepStrictEqual(candidate, {
+      providerInstanceId: "p",
+      model: "m",
+      scores: {
+        "benchLm:overall": 80,
+        "aa:price:output": 3,
+        "aa:index": 55,
+        "benchLm:price:output": 2,
+      },
+      outputPriceUsd: 2,
+      quotaLeftPercent: 40,
+    });
+  });
+
+  it("leaves price and quota out when unknown", () => {
+    assert.deepStrictEqual(candidateFromBenchmarks({ providerInstanceId: "p", model: "m" }, []), {
+      providerInstanceId: "p",
+      model: "m",
+      scores: {},
     });
   });
 });
