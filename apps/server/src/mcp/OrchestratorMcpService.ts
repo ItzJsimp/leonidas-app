@@ -130,7 +130,8 @@ import {
 } from "../taskBoard/cardCreateCheck.ts";
 import { taskMoveDraft } from "../taskBoard/TaskLedger.ts";
 import { delegatedTaskUsage } from "./delegatedTaskUsage.ts";
-import { spawnQuotaBlock } from "./spawnQuotaGuard.ts";
+import { peakPercent, spawnQuotaBlock } from "./spawnQuotaGuard.ts";
+import { readAiosModelTiersNear } from "../subagents/spawnTiers.ts";
 import {
   subagentResultForRun,
   delegatedTaskProgress,
@@ -188,7 +189,23 @@ type TerminalTaskStatus = Extract<
   "completed" | "failed" | "cancelled" | "interrupted"
 >;
 
+/** What `leo_rank_models` ranks: every model a child can run, with the user's overrides. */
+export interface RankingInputs {
+  readonly models: ReadonlyArray<{
+    readonly providerInstanceId: ProviderInstanceId;
+    readonly model: string;
+    readonly label: string | null;
+    /** Absent when the account has no usage meter. */
+    readonly quotaLeftPercent?: number;
+  }>;
+  readonly banned: ReadonlyArray<string>;
+  readonly pinned: ReadonlyArray<string>;
+}
+
 export interface OrchestratorMcpServiceShape {
+  readonly rankingInputs: (
+    scope: McpInvocationScope,
+  ) => Effect.Effect<RankingInputs, OrchestratorMcpFailure>;
   readonly capabilities: (
     scope: McpInvocationScope,
     input?: OrchestratorMcpCapabilitiesInput,
@@ -2672,6 +2689,60 @@ const make = Effect.gen(function* () {
           },
         };
       }),
+    rankingInputs: Effect.fn("OrchestratorMcpService.rankingInputs")(function* (
+      scope: McpInvocationScope,
+    ) {
+      const { parent } = yield* loadCaller(scope);
+      const providers = yield* loadProviders;
+      const capableIds = yield* loadOrchestrationCapableInstanceIds();
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      );
+      const preferences = settings.providerModelPreferences ?? {};
+      const nowMs = yield* Clock.currentTimeMillis;
+      const cwd =
+        parent === undefined
+          ? null
+          : (parent.thread.worktreePath ??
+            (yield* projects.getById(parent.thread.projectId).pipe(
+              Effect.map((project) =>
+                Option.isSome(project) ? project.value.workspaceRoot : null,
+              ),
+              Effect.orElseSucceed(() => null),
+            )));
+      // A broken model-tiers.json must not stop a ranking: the Settings lists still apply.
+      const aios =
+        cwd === null
+          ? null
+          : yield* Effect.try(() => readAiosModelTiersNear(`${cwd}/.agents/subagents/x.md`)).pipe(
+              Effect.orElseSucceed(() => null),
+            );
+      return {
+        models: providers
+          .filter(
+            (provider) =>
+              providerConstraints(provider, capableIds.has(provider.instanceId)).length === 0,
+          )
+          .flatMap((provider) => {
+            const peak = peakPercent(provider, nowMs);
+            return provider.models
+              .filter(
+                (model) =>
+                  model.isCustom ||
+                  !preferences[provider.instanceId]?.hiddenModels.includes(model.slug),
+              )
+              .map((model) => ({
+                providerInstanceId: provider.instanceId,
+                model: model.slug,
+                label: model.name ?? null,
+                ...(peak === null ? {} : { quotaLeftPercent: 100 - peak }),
+              }));
+          }),
+        // The AIOS file leads the pin order; a ban in either place counts.
+        banned: [...(aios?.banned ?? []), ...settings.subagentBannedModels],
+        pinned: [...(aios?.pinned ?? []), ...settings.subagentPinnedModels],
+      };
+    }),
     delegateTask: (callerScope, input) =>
       Effect.gen(function* () {
         const { scope, parent } = yield* loadThreadCaller(callerScope, "leo_delegate_task");

@@ -11,6 +11,8 @@ import {
   OrchestratorMcpBoardTaskRow,
   OrchestratorMcpBoardTaskUpdateInput,
   OrchestratorMcpCapabilitiesInput,
+  OrchestratorMcpRankModelsInput,
+  OrchestratorMcpRankModelsResult,
   OrchestratorMcpCapabilitiesResult,
   OrchestrationV2StopWorkflowInput,
   OrchestratorMcpCreateThreadsInput,
@@ -399,6 +401,25 @@ const ModelBenchmarksTool = Tool.make("leo_model_benchmarks", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
+const RankModelsTool = Tool.make("leo_rank_models", {
+  description:
+    "Rank the models a child can run for one spawn trigger. Cheapest model that fits comes first. Skips models the user banned and accounts near their limit; models the user pinned come first. Use low or medium effort for the cheap tier. Pass the first row as `target` to `leo_delegate_task`. Credit BenchLM.ai when you show scores.",
+  parameters: OrchestratorMcpRankModelsInput,
+  success: OrchestratorMcpRankModelsResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    OrchestratorMcpService.OrchestratorMcpService,
+    ModelBenchmarks.ModelBenchmarks,
+  ],
+})
+  .annotate(Tool.Title, "Rank models for a spawn")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
 export const OrchestratorToolkit = Toolkit.make(
   Tool.make("leo_saved_item_list", {
     description:
@@ -516,4 +537,5 @@ export const OrchestratorToolkit = Toolkit.make(
   ThreadWaitTool,
   ThreadInterruptTool,
   ModelBenchmarksTool,
+  RankModelsTool,
 );

@@ -3716,6 +3716,8 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <AdvancedSettings
               targetIds={[
                 searchableSetting("subagent-free-tier-models").id,
+                searchableSetting("subagent-banned-models").id,
+                searchableSetting("subagent-pinned-models").id,
                 searchableSetting("subagent-daily-cap").id,
                 searchableSetting("response-streaming").id,
               ]}
@@ -3731,6 +3733,34 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     selected={settings.subagentFreeTierModels}
                     onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
                     aria-label="Helper models that start without asking"
+                  />
+                }
+              />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-banned-models")}
+                description="Agents never pick a ticked model as a helper. A banned entry in your AIOS model-tiers.json also applies."
+                settingKeys={["subagentBannedModels"]}
+                control={
+                  <SubagentModelPicker
+                    providers={serverProviders}
+                    selected={settings.subagentBannedModels}
+                    onChange={(next) => updateSettings({ subagentBannedModels: next })}
+                    aria-label="Helper models agents never pick"
+                  />
+                }
+              />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-pinned-models")}
+                description="Agents try a ticked model first when it fits the job. A pinned entry in your AIOS model-tiers.json goes before these."
+                settingKeys={["subagentPinnedModels"]}
+                control={
+                  <SubagentModelPicker
+                    providers={serverProviders}
+                    selected={settings.subagentPinnedModels}
+                    onChange={(next) => updateSettings({ subagentPinnedModels: next })}
+                    aria-label="Helper models agents try first"
                   />
                 }
               />

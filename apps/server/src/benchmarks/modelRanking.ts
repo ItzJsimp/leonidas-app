@@ -148,3 +148,24 @@ export function rankModelsForTrigger(input: {
   });
   return { scoreKey, ranked, skipped };
 }
+
+const OUTPUT_PRICE_KEYS = ["benchLm:price:output", "aa:price:output"] as const;
+
+/** Joins a benchmark row to a model: every source's values, and the first published output price. */
+export function candidateFromBenchmarks(
+  base: Pick<RankCandidate, "providerInstanceId" | "model" | "quotaLeftPercent">,
+  matches: ReadonlyArray<{ readonly entry: { readonly values: Readonly<Record<string, number>> } }>,
+): RankCandidate {
+  const scores = Object.assign({}, ...matches.map((match) => match.entry.values)) as Record<
+    string,
+    number
+  >;
+  const priceKey = OUTPUT_PRICE_KEYS.find((key) => scores[key] !== undefined);
+  return {
+    providerInstanceId: base.providerInstanceId,
+    model: base.model,
+    scores,
+    ...(priceKey === undefined ? {} : { outputPriceUsd: scores[priceKey] }),
+    ...(base.quotaLeftPercent === undefined ? {} : { quotaLeftPercent: base.quotaLeftPercent }),
+  };
+}

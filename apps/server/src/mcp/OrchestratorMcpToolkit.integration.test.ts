@@ -774,7 +774,17 @@ describe("orchestrator MCP toolkit", () => {
             Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
             Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
             Layer.provide(Layer.mock(Mail.Mail)({})),
-            Layer.provide(Layer.mock(ModelBenchmarks.ModelBenchmarks)({})),
+            Layer.provide(
+              Layer.mock(ModelBenchmarks.ModelBenchmarks)({
+                // No source knows any model: every row is unscored, so the ranking still lists them.
+                report: (queries) =>
+                  Effect.succeed({
+                    sources: [],
+                    metrics: [],
+                    rows: queries.map((query) => ({ query, matches: [] })),
+                  }),
+              }),
+            ),
             Layer.provide(
               Layer.mock(ProjectService.ProjectService)({
                 getById: (id) =>
@@ -1598,6 +1608,22 @@ describe("orchestrator MCP toolkit", () => {
               // The unfiltered overview stays small: models carry no option descriptors.
               modelOptionsOmitted: true,
             });
+            const ranking = yield* invoke("leo_rank_models", { trigger: "plannedExecution" });
+            expect(ranking.isError).toBe(false);
+            expect(ranking.structuredContent).toMatchObject({
+              trigger: "plannedExecution",
+              scoreKey: null,
+              ranked: expect.arrayContaining([
+                expect.objectContaining({ providerInstanceId: claudeInstanceId, tier: "paid" }),
+              ]),
+              skipped: [],
+            });
+            const rankedProviders = (
+              ranking.structuredContent as { ranked: ReadonlyArray<{ providerInstanceId: string }> }
+            ).ranked.map((row) => row.providerInstanceId);
+            // The provider that cannot run a child never ranks.
+            expect(rankedProviders).not.toContain("opencode");
+
             const overviewCodex = (
               capabilities.structuredContent as {
                 providers: ReadonlyArray<{

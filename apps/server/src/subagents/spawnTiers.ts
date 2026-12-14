@@ -14,6 +14,10 @@ export interface AiosModelTiers {
   readonly path: string;
   readonly free: ReadonlyArray<string>;
   readonly confirm: ReadonlyArray<string>;
+  /** Models `leo_rank_models` never ranks. */
+  readonly banned: ReadonlyArray<string>;
+  /** Models `leo_rank_models` ranks first, in this order. */
+  readonly pinned: ReadonlyArray<string>;
   readonly goodFor: Partial<Record<SubagentSpawnTier, string>>;
 }
 
@@ -57,6 +61,8 @@ export function parseModelTiers(source: string, path: string): AiosModelTiers {
     path,
     free: modelList(fields.free, "free"),
     confirm: modelList(fields.confirm, "confirm"),
+    banned: modelList(fields.banned, "banned"),
+    pinned: modelList(fields.pinned, "pinned"),
     goodFor,
   };
 }

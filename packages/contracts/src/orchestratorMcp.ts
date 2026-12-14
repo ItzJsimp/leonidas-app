@@ -632,6 +632,43 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
 });
 export type OrchestratorMcpCapabilitiesResult = typeof OrchestratorMcpCapabilitiesResult.Type;
 
+export const OrchestratorMcpRankModelsInput = Schema.Struct({
+  trigger: Schema.Literals(["search", "slices", "review", "longRun", "plannedExecution"]).annotate({
+    description:
+      "Why you spawn: search (wide search or reading), slices (independent slices), review (read-only second opinion), longRun (long tests, builds or waits), plannedExecution (you plan, a cheap child executes).",
+  }),
+});
+export type OrchestratorMcpRankModelsInput = typeof OrchestratorMcpRankModelsInput.Type;
+
+export const OrchestratorMcpRankModelsResult = Schema.Struct({
+  trigger: Schema.String,
+  /** The one benchmark metric every ranked model was compared on; null when none covers enough models. */
+  scoreKey: Schema.NullOr(Schema.String),
+  ranked: Schema.Array(
+    Schema.Struct({
+      providerInstanceId: Schema.String,
+      model: Schema.String,
+      tier: Schema.Literals(["cheap", "paid"]),
+      tierBasis: Schema.Literals(["price", "measured"]),
+      pinned: Schema.Boolean,
+      /** Scores within 85 percent of the best ranked model. */
+      fit: Schema.Boolean,
+      score: Schema.NullOr(Schema.Number),
+      outputPriceUsdPerMillion: Schema.NullOr(Schema.Number),
+    }),
+  ),
+  /** Models left out: banned by the user, or on an account near its limit. */
+  skipped: Schema.Array(
+    Schema.Struct({
+      providerInstanceId: Schema.String,
+      model: Schema.String,
+      reason: Schema.Literals(["banned", "near-limit"]),
+    }),
+  ),
+  note: Schema.String,
+});
+export type OrchestratorMcpRankModelsResult = typeof OrchestratorMcpRankModelsResult.Type;
+
 export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
   projectId: OrchestratorMcpProjectTarget,
   prompt: OrchestratorMcpPrompt,

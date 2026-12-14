@@ -28,6 +28,18 @@ describe("resolveSpawnTier", () => {
     );
   });
 
+  it("reads banned and pinned lists, empty when absent", () => {
+    const aios = parseModelTiers(
+      JSON.stringify({ banned: ["old-model"], pinned: [" a ", "b"] }),
+      "model-tiers.json",
+    );
+    expect(aios.banned).toEqual(["old-model"]);
+    expect(aios.pinned).toEqual(["a", "b"]);
+    const bare = parseModelTiers("{}", "model-tiers.json");
+    expect(bare.banned).toEqual([]);
+    expect(bare.pinned).toEqual([]);
+  });
+
   it("decision 3: lets the AIOS file override the app map in both directions", () => {
     const aios = parseModelTiers(
       JSON.stringify({

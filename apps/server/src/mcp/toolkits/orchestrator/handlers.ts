@@ -3,6 +3,7 @@ import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
 import * as ModelBenchmarks from "../../../benchmarks/ModelBenchmarks.ts";
+import { candidateFromBenchmarks, rankModelsForTrigger } from "../../../benchmarks/modelRanking.ts";
 import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -10,6 +11,8 @@ import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
 import * as SavedItems from "../../../savedItems/SavedItemService.ts";
 import * as SavedItemExecution from "../../../savedItems/SavedItemExecution.ts";
+
+const MAX_RANKED_ROWS = 10;
 
 const savedItemCall = <A, R>(effect: Effect.Effect<A, SavedItemError, R>) =>
   Effect.gen(function* () {
@@ -289,6 +292,46 @@ const handlers = {
   ),
   leo_model_benchmarks: McpToolAccess.reads(({ models }) =>
     Effect.flatMap(ModelBenchmarks.ModelBenchmarks, (benchmarks) => benchmarks.report(models)),
+  ),
+  leo_rank_models: McpToolAccess.reads(({ trigger }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const benchmarks = yield* ModelBenchmarks.ModelBenchmarks;
+      const inputs = yield* service.rankingInputs(scope);
+      const report = yield* benchmarks.report(
+        inputs.models.map(({ model }) => ({ modelId: model })),
+      );
+      const candidates = inputs.models.map((base, index) =>
+        candidateFromBenchmarks(base, report.rows[index]?.matches ?? []),
+      );
+      const result = rankModelsForTrigger({
+        trigger,
+        candidates,
+        overrides: { banned: inputs.banned, pinned: inputs.pinned },
+      });
+      const priceOf = (candidate: (typeof candidates)[number]) => candidate.outputPriceUsd ?? null;
+      return {
+        trigger,
+        scoreKey: result.scoreKey,
+        ranked: result.ranked.slice(0, MAX_RANKED_ROWS).map((row) => ({
+          providerInstanceId: row.candidate.providerInstanceId,
+          model: row.candidate.model,
+          tier: row.tier,
+          tierBasis: row.tierBasis,
+          pinned: row.pinned,
+          fit: row.fit,
+          score: row.score ?? null,
+          outputPriceUsdPerMillion: priceOf(row.candidate),
+        })),
+        skipped: result.skipped.map(({ candidate, reason }) => ({
+          providerInstanceId: candidate.providerInstanceId,
+          model: candidate.model,
+          reason,
+        })),
+        note: "Scores share one metric (scoreKey), so rows compare. A null score means BenchLM and Artificial Analysis do not know the model. Credit BenchLM.ai.",
+      };
+    }),
   ),
 } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
 
