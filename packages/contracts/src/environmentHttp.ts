@@ -209,6 +209,8 @@ export class EnvironmentInternalError extends Schema.TaggedError<EnvironmentInte
     code: Schema.Literal("internal_error"),
     reason: EnvironmentInternalErrorReason,
     traceId: TrimmedNonEmptyString,
+    // Set only for requests that already need access-management rights.
+    detail: Schema.optionalKey(Schema.String),
   },
   { httpApiStatus: 500 },
 ) {

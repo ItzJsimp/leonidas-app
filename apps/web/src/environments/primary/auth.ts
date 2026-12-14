@@ -63,7 +63,10 @@ export class PrimaryEnvironmentRequestError extends Schema.TaggedError<PrimaryEn
   }
 
   override get message(): string {
-    return `Primary environment request failed during ${this.operation} (HTTP ${this.status}).`;
+    const detail = (this.cause as { detail?: unknown } | null)?.detail;
+    return `Primary environment request failed during ${this.operation} (HTTP ${this.status}).${
+      typeof detail === "string" ? ` ${detail}` : ""
+    }`;
   }
 }
 

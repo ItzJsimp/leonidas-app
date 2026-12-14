@@ -187,7 +187,11 @@ export const authenticateMediaRequest =
 
 export const failEnvironmentInternal =
   /* Request instrumentation already owns the span; keep this helper in that context. */
-  Effect.fnUntraced(function* (reason: EnvironmentInternalErrorReason, error?: unknown) {
+  Effect.fnUntraced(function* (
+    reason: EnvironmentInternalErrorReason,
+    error?: unknown,
+    exposeDetail = false,
+  ) {
     const traceId = yield* currentEnvironmentTraceId;
     if (error !== undefined) {
       yield* Effect.logError("environment api operation failed", {
@@ -196,8 +200,23 @@ export const failEnvironmentInternal =
         cause: error,
       });
     }
-    return yield* new EnvironmentInternalError({ code: "internal_error", reason, traceId });
+    return yield* new EnvironmentInternalError({
+      code: "internal_error",
+      reason,
+      traceId,
+      ...(exposeDetail && error !== undefined ? { detail: describeErrorChain(error) } : {}),
+    });
   });
+
+/** The message of an error and its nested causes, short enough to show in a dialog. */
+function describeErrorChain(error: unknown): string {
+  const parts: string[] = [];
+  for (let current = error, depth = 0; current !== undefined && depth < 4; depth++) {
+    parts.push(current instanceof Error ? current.message : String(current));
+    current = (current as { cause?: unknown } | null)?.cause;
+  }
+  return parts.join(" <- ").slice(0, 400);
+}
 
 /** A proxy that ends HTTPS (Tailscale Serve) says so in X-Forwarded-Proto; then the cookie must never travel over plain HTTP. */
 const isHttpsRequest = (request: HttpServerRequest.HttpServerRequest) =>
@@ -453,7 +472,7 @@ export const layer = HttpApiBuilder.group(
             return yield* serverAuth.issuePairingCredential(args.payload);
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
-            failEnvironmentInternal("pairing_credential_issuance_failed", error),
+            failEnvironmentInternal("pairing_credential_issuance_failed", error, true),
           ),
         ),
       )
