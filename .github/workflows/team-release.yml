@@ -194,6 +194,9 @@ jobs:
           VITE_LEONIDAS_FEEDBACK_URL: ${{ vars.LEONIDAS_FEEDBACK_URL }}
           # Public PostHog project key (write-only); without it the app sends no usage events.
           VITE_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
+          # Shared Google client for Mail sign-in. Repository secrets, baked in at build time.
+          LEONIDAS_GOOGLE_CLIENT_ID: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_ID }}
+          LEONIDAS_GOOGLE_CLIENT_SECRET: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_SECRET }}
         run: vp run build:desktop
 
       - name: Check the web bundle boots
@@ -308,6 +311,9 @@ jobs:
         env:
           VITE_LEONIDAS_FEEDBACK_URL: ${{ vars.LEONIDAS_FEEDBACK_URL }}
           VITE_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
+          # Shared Google client for Mail sign-in. Repository secrets, baked in at build time.
+          LEONIDAS_GOOGLE_CLIENT_ID: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_ID }}
+          LEONIDAS_GOOGLE_CLIENT_SECRET: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_SECRET }}
         run: vp run build:desktop
 
       # The Mac updater accepts a new build only when its signature requirement matches the old one.
