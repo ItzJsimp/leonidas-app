@@ -735,8 +735,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(layerVcs),
   Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice, layerLocalVm)),
   Layer.provideMerge(ScribeSupervisor.layer),
-  Layer.provideMerge(Layer.merge(ScribeStatus.layer, ScribeEngine.layer)),
   Layer.provideMerge(VoiceDictation.layer.pipe(Layer.provideMerge(VoiceKeyStore.layer))),
+  Layer.provideMerge(Layer.merge(ScribeStatus.layer, ScribeEngine.layer)),
   Layer.provideMerge(layerPersistence),
   Layer.provideMerge(
     Layer.mergeAll(Keybindings.layer, EnvironmentTheme.layer, UsageLimitSources.layer),

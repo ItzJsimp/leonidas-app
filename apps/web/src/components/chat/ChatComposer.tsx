@@ -12,7 +12,9 @@ import {
   useCacheActionWarning,
   usePendingCacheNote,
 } from "./CacheAwareness";
+import { ComposerRewriteBar, type RewriteSelection } from "../voice/ComposerRewriteBar";
 import { ComposerVoiceButton } from "../voice/ComposerVoiceButton";
+import { useVoiceHost, VoiceSlot } from "../voice/VoiceSlot";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
 import { type ComposerSession, resolveSessionQuestionAttachmentTarget } from "./composerSession";
@@ -1370,6 +1372,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
+  const isTouchInput = useMediaQuery("(pointer: coarse)");
   const {
     isComposerFocused,
     setIsComposerFocused,
@@ -1389,7 +1392,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     key: 0,
     active: false,
   });
-  // Dictation lives in the footer: collapsing would unmount it and drop the take.
+  const voiceHost = useVoiceHost();
+  // A message about a take (an error, a retry) opens above the mic, so the composer stays open for it.
   const [isDictationHeld, setIsDictationHeld] = useState(false);
   const isComposerCollapsedMobile =
     isMobileViewport &&
@@ -2044,6 +2048,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : props.resumeCompactionTokens !== null && !props.keepFullHistory
       ? "Open the message box to shorten history and send"
       : "Send message";
+  // The desktop app has the engine's own rewrite hotkey and picker.
+  const showRewriteBar =
+    isTouchInput && !window.desktopBridge && canOperateThread && !isComposerCollapsedMobile;
   const showMobilePendingAnswerActions =
     isMobileViewport && !isComposerCollapsedMobile && pendingPrimaryAction !== null;
 
@@ -5244,12 +5251,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ensureLeadingBoundary?: boolean;
         citationCommentAnchor?: AssistantCitationSourceAnchor;
         clipboardData?: DataTransfer;
+        /** Dictation also writes into the answer of an open question. */
+        allowPendingAnswer?: boolean;
       },
     ): boolean => {
       if (
         text.length === 0 ||
         isConnecting ||
-        pendingUserInputs.length > 0 ||
+        (pendingUserInputs.length > 0 && !options?.allowPendingAnswer) ||
         projectSelectionRequired ||
         (options?.citationCommentAnchor && !composerEditorRef.current)
       ) {
@@ -5292,6 +5301,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       importContextFragment,
     ],
   );
+
+  const insertDictation = (text: string): boolean => {
+    const inserted = insertComposerText(text, "cursor", {
+      ensureLeadingBoundary: true,
+      allowPendingAnswer: true,
+    });
+    if (inserted && isComposerCollapsedMobile) expandMobileComposer();
+    return inserted;
+  };
+
+  const readRewriteSelection = (): RewriteSelection | null => {
+    const range = composerEditorRef.current?.readSelectionRange();
+    if (!range || range.end <= range.start) return null;
+    const text = promptRef.current.slice(range.start, range.end);
+    return text.trim().length === 0 ? null : { ...range, text };
+  };
+  const replaceRewrittenText = (start: number, expected: string, next: string): boolean =>
+    applyPromptReplacement(start, start + expected.length, next, { expectedText: expected });
 
   const insertComposerTextAtEnd = useCallback<ChatComposerHandle["insertTextAtEnd"]>(
     (text, options) => {
@@ -6006,6 +6033,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               {activePendingProgress?.customAnswer || "Write your own answer"}
                             </button>
                           ) : null}
+                          <VoiceSlot host={voiceHost} />
                           <ComposerPrimaryActions
                             compact
                             canOperateThread={canOperateThread}
@@ -6090,6 +6118,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   </span>
                 </button>
                 {collapsedComposerImagePreviews}
+                <VoiceSlot host={voiceHost} />
                 <button
                   type="button"
                   data-chat-composer-transition-actions="true"
@@ -6697,6 +6726,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     data-chat-composer-mobile-pending-actions="true"
                     className="absolute bottom-0 right-0 flex items-center justify-end gap-1"
                   >
+                    <VoiceSlot host={voiceHost} />
                     <ComposerPrimaryActions
                       compact
                       canOperateThread={canOperateThread}
@@ -6725,6 +6755,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             </div>
 
+            {showRewriteBar ? (
+              <ComposerRewriteBar
+                environmentId={environmentId}
+                readSelection={readRewriteSelection}
+                replace={replaceRewrittenText}
+              />
+            ) : null}
             <ComposerPromptLengthValidation
               message={providerInputSubmissionError ?? composerSubmissionError}
             />
@@ -6831,19 +6868,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       />
                     </>
                   ) : null}
-                  {/* Unmounted (not disabled) while a question card is open; unmount also stops a live recording. */}
-                  {pendingUserInputs.length === 0 ? (
-                    <ComposerVoiceButton
-                      key={`${environmentId}:${activeThreadId ?? draftId}`}
-                      environmentId={environmentId}
-                      globalTrigger
-                      onHoldChange={setIsDictationHeld}
-                      disabled={!canOperateThread || isConnecting}
-                      onText={(text) =>
-                        insertComposerText(text, "cursor", { ensureLeadingBoundary: true })
-                      }
-                    />
-                  ) : null}
+                  {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
                   <ComposerFooterPrimaryActions
                     compact={isComposerResting || isComposerPrimaryActionsCompact}
                     canOperateThread={canOperateThread}
@@ -6929,6 +6954,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </ComposerSurface.Main>
       </div>
+      {createPortal(
+        <ComposerVoiceButton
+          key={`${environmentId}:${activeThreadId ?? draftId}`}
+          environmentId={environmentId}
+          globalTrigger
+          onHoldChange={setIsDictationHeld}
+          disabled={!canOperateThread}
+          onText={insertDictation}
+        />,
+        voiceHost,
+      )}
     </form>
   );
 });

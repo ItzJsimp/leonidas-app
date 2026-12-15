@@ -352,6 +352,22 @@ export const ScribeMeetingsInput = Schema.Struct({
 export type ScribeMeetingsInput = typeof ScribeMeetingsInput.Type;
 export const ScribeMeetingsResult = Schema.Unknown;
 
+/** Contract v1.10 `GET /v1/rewrite`: the presets of the desktop rewrite picker. */
+export const ScribeRewritePresets = Schema.Struct({
+  presets: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+});
+export type ScribeRewritePresets = typeof ScribeRewritePresets.Type;
+
+/** Contract v1.10 `POST /v1/rewrite`. The engine accepts a 64 KB body. */
+export const ScribeRewriteTextInput = Schema.Struct({
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(15_000)),
+  preset: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+});
+export type ScribeRewriteTextInput = typeof ScribeRewriteTextInput.Type;
+
+export const ScribeRewriteTextResult = Schema.Struct({ text: Schema.String });
+export type ScribeRewriteTextResult = typeof ScribeRewriteTextResult.Type;
+
 export const ScribeEngineErrorReason = Schema.Literals([
   "offline",
   "timeout",

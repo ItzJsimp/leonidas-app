@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 /** Groq keys start with `gsk_`; the rest is base62. */
 export const GROQ_KEY_PATTERN = /^gsk_[A-Za-z0-9]{20,120}$/;
 
-/** About 10 minutes of Opus audio. Longer takes are rejected before upload. */
+/** The limit for one part. A take has no limit: the recorder sends a new part every few minutes. */
 export const VOICE_MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
 export const VoiceStatus = Schema.Struct({
@@ -30,6 +30,7 @@ export const VoiceTranscribeInput = Schema.Struct({
   ),
   mimeType: Schema.String.check(Schema.isMaxLength(100)),
   polish: Schema.Boolean,
+  durationMs: Schema.optionalKey(Schema.Number),
 });
 export type VoiceTranscribeInput = typeof VoiceTranscribeInput.Type;
 
@@ -52,6 +53,7 @@ export const VoiceErrorReason = Schema.Literals([
   "empty_audio",
   "provider_error",
   "storage_error",
+  "private_mode",
 ]);
 export type VoiceErrorReason = typeof VoiceErrorReason.Type;
 
@@ -75,12 +77,14 @@ function voiceErrorMessage(reason: VoiceErrorReason): string {
     case "network":
       return "Leonidas could not reach Groq. Check your internet, then try again.";
     case "audio_too_large":
-      return "That recording is too long. Keep each take under 10 minutes.";
+      return "Groq refused this part of the recording because the file is too large. Try again.";
     case "empty_audio":
       return "No speech was heard. Check that the right microphone is on.";
     case "provider_error":
       return "Groq had a problem with this recording. Try again.";
     case "storage_error":
       return "Leonidas could not read or save the Groq key on this computer.";
+    case "private_mode":
+      return "Scribe private mode is on. Turn it off in Scribe settings to dictate here.";
   }
 }

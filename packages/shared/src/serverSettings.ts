@@ -583,6 +583,8 @@ export function applyServerSettingsPatch(
     ...(backgroundActivity === undefined && backgroundActivityPatch !== undefined
       ? { backgroundActivity: backgroundActivityPatch }
       : {}),
+    // A merge would bring back a grouping override the user removed.
+    ...(patch.projectListView !== undefined ? { projectListView: patch.projectListView } : {}),
     ...(patch.providerInstances !== undefined
       ? { providerInstances: patch.providerInstances }
       : {}),

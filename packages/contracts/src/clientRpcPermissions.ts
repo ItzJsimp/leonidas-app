@@ -31,6 +31,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scribeStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.scribeStop]: AuthOrchestrationOperateScope,
   [WS_METHODS.scribeRetry]: AuthOrchestrationOperateScope,
+  [WS_METHODS.scribeRewriteText]: AuthOrchestrationOperateScope,
   [WS_METHODS.scribeDeleteHistory]: AuthOrchestrationOperateScope,
   [WS_METHODS.scribeMeetings]: AuthOrchestrationOperateScope,
   [WS_METHODS.scribeMeetingsDiscord]: AuthSettingsWriteScope,

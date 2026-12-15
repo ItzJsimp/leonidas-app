@@ -107,6 +107,21 @@ pub trait Paster: Send + Sync {
     }
 }
 
+/// v1.10: the reply for a take that another device recorded. `text` is empty when nothing was heard.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteTake {
+    pub text: String,
+    pub raw: String,
+    /// A model cleaned the text. False for a fast-path or dictionary-only result.
+    pub polished: bool,
+    pub transcribe_ms: u64,
+    pub polish_ms: u64,
+}
+
+/// The history `app` of a take or rewrite that came from a browser.
+const REMOTE_APP: &str = "Leonidas web";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineError {
     /// The command is not allowed in the current state.
@@ -385,6 +400,97 @@ impl Engine {
             shared.rewriting.store(false, Ordering::Release);
         });
         Ok(self.state())
+    }
+
+    /// v1.10: one take that another device recorded, for example a phone. It gets the same
+    /// speech-to-text, words and polish as a take from this mic. Nothing is pasted here, and
+    /// `state` does not change, so a desktop take can run at the same time.
+    pub fn dictate_audio(&self, audio: &EncodedAudio) -> Result<RemoteTake, String> {
+        let shared = &*self.0;
+        let started = Instant::now();
+        let heard = shared.transcriber.transcribe(audio)?;
+        let transcribe_ms = millis(started.elapsed());
+        if heard.text.trim().is_empty() {
+            return Ok(RemoteTake {
+                transcribe_ms,
+                ..RemoteTake::default()
+            });
+        }
+        let polish_started = Instant::now();
+        let polished = shared.polisher.polish_traced(&heard.text);
+        let polish_ms = millis(polish_started.elapsed());
+        self.save_remote(NewItem {
+            at: String::new(),
+            mode: "toggle".into(),
+            app: REMOTE_APP.into(),
+            raw_text: heard.text.clone(),
+            cleaned_text: polished.text.clone(),
+            preset: polished.clarity.then(|| "Clarity".into()),
+            stt: heard.source,
+            polish: polished.by.clone(),
+            metrics: HistoryMetrics {
+                transcribe_ms,
+                polish_ms,
+                total_ms: transcribe_ms + polish_ms,
+            },
+            pasted: true,
+            private: heard.private || shared.transcriber.private_mode(),
+            at_ms: 0,
+        });
+        Ok(RemoteTake {
+            polished: !matches!(polished.by.as_str(), "" | "none" | "fast-path"),
+            text: polished.text,
+            raw: heard.text,
+            transcribe_ms,
+            polish_ms,
+        })
+    }
+
+    /// v1.10: rewrite text that another device selected. The caller puts the result in place.
+    pub fn rewrite_text(
+        &self,
+        text: &str,
+        preset: crate::rewrite::Preset,
+    ) -> Result<String, String> {
+        let started = Instant::now();
+        let result = self.0.polisher.rewrite(text, &preset.instruction)?;
+        if result.trim().is_empty() {
+            return Err("Rewrite returned empty text.".into());
+        }
+        let polish_ms = millis(started.elapsed());
+        self.save_remote(NewItem {
+            at: String::new(),
+            mode: "rewrite".into(),
+            app: REMOTE_APP.into(),
+            raw_text: text.to_owned(),
+            cleaned_text: result.clone(),
+            preset: Some(preset.name),
+            stt: String::new(),
+            polish: String::new(),
+            metrics: HistoryMetrics {
+                transcribe_ms: 0,
+                polish_ms,
+                total_ms: polish_ms,
+            },
+            pasted: true,
+            // Selected text is not dictation, so it stays off the public feed.
+            private: true,
+            at_ms: 0,
+        });
+        Ok(result)
+    }
+
+    /// Stamp one item with the time now, save it and tell the subscribers.
+    fn save_remote(&self, mut item: NewItem) {
+        let Some(history) = &self.0.history else {
+            return;
+        };
+        item.at_ms = crate::contract::unix_ms_now();
+        item.at = crate::contract::iso_from_unix_ms(item.at_ms);
+        match history.add(item) {
+            Ok(item) => Self::emit(&self.0, Event::History { item }),
+            Err(_) => self.report_error("Could not save the text to history."),
+        }
     }
 
     /// Stops a running rewrite: its result is dropped. Returns false when none runs.
@@ -752,6 +858,39 @@ mod tests {
         let page = history.page(10, None, Some("rewrite"));
         assert_eq!(page.items[0].preset.as_deref(), Some("Shorter"));
         assert_eq!(page.items[0].raw_text, "text");
+    }
+
+    #[test]
+    fn a_remote_take_is_polished_and_saved_and_never_pasted() {
+        let path = std::env::temp_dir()
+            .join(format!("scribe-remote-{}", std::process::id()))
+            .join("history.jsonl");
+        let _ = std::fs::remove_file(&path);
+        let history = Arc::new(History::open(&path));
+        let paster = Arc::new(FakePaster::default());
+        let engine = Engine::new(
+            Box::new(FakeRecorder::default()),
+            Box::new(FakeStt(Ok("hello phone".into()))),
+            Box::new(UpperPolish),
+            Box::new(paster.clone()),
+            250,
+            Some(history.clone()),
+        );
+        let audio = EncodedAudio {
+            bytes: vec![1],
+            mime: "audio/mp4",
+            file_name: "audio.m4a",
+            duration_ms: 1000,
+            pcm: Vec::new(),
+        };
+        let take = engine.dictate_audio(&audio).unwrap();
+        assert_eq!(take.text, "HELLO PHONE");
+        assert_eq!(take.raw, "hello phone");
+        assert!(paster.0.lock().unwrap().is_empty());
+        assert_eq!(engine.state(), State::Ready);
+        let page = history.page(10, None, None);
+        assert_eq!(page.items[0].cleaned_text, "HELLO PHONE");
+        assert_eq!(page.items[0].app, REMOTE_APP);
     }
 
     #[test]
