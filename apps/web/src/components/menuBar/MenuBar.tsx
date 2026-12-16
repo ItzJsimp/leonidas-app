@@ -62,6 +62,7 @@ export function MenuBar() {
       {MENUS.map((menu) => (
         <Menu
           key={menu.id}
+          modal={false}
           open={openId === menu.id}
           onOpenChange={(open) => setOpenId(open ? menu.id : null)}
         >
@@ -96,7 +97,7 @@ export function MenuBar() {
       <button
         type="button"
         aria-label="Hide menu bar"
-        className={`${NO_DRAG} ml-auto rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground`}
+        className={`${NO_DRAG} ml-1 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground`}
         onClick={() => setCollapsed(true)}
       >
         <ChevronUpIcon className="size-4" />
