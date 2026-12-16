@@ -1,5 +1,12 @@
 import type { MailSummaryView } from "@t3tools/contracts";
-import { ArrowLeftIcon, MailIcon, PaperclipIcon, PlusIcon, SearchIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  MailIcon,
+  MenuIcon,
+  PaperclipIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
@@ -10,6 +17,7 @@ import { cn } from "~/lib/utils";
 
 import { DraftPanel } from "./DraftPanel";
 import { MailBody } from "./MailBody";
+import { MailSettings } from "./MailSettings";
 import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
 import { useMailboxes, useMailConnect, useMailList, useMailThread } from "./useMail";
 
@@ -222,6 +230,8 @@ export function MailView(): ReactElement {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  // Phones have no room for the rail, so it opens over the inbox.
+  const [railOpen, setRailOpen] = useState(false);
   // shortcut: one clock read per render, so "9:02 AM" and "Tue" stay stable. Upgrade for a live clock.
   // eslint-disable-next-line react-hooks/purity
   const nowMs = Date.now();
@@ -250,7 +260,13 @@ export function MailView(): ReactElement {
   };
 
   const connectButton = (
-    <Button size="compact" variant="outline" disabled={signingIn} onClick={() => void signIn()}>
+    <Button
+      size="compact"
+      variant="outline"
+      className="max-md:h-11"
+      disabled={signingIn}
+      onClick={() => void signIn()}
+    >
       <PlusIcon aria-hidden /> Add mailbox
     </Button>
   );
@@ -279,8 +295,18 @@ export function MailView(): ReactElement {
     <div className="flex min-h-0 flex-1">
       <nav
         aria-label="Mailboxes"
-        className="hidden w-56 shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar p-2.5 md:flex"
+        className={cn(
+          "shrink-0 flex-col gap-1 overflow-y-auto border-r border-sidebar-border bg-sidebar p-2.5 md:flex md:w-56",
+          railOpen ? "flex w-full" : "hidden",
+        )}
       >
+        <Button
+          variant="ghost-muted"
+          className="h-11 justify-start md:hidden"
+          onClick={() => setRailOpen(false)}
+        >
+          <ArrowLeftIcon aria-hidden /> Back to inbox
+        </Button>
         {addresses.map((address) => (
           <button
             key={address}
@@ -288,10 +314,11 @@ export function MailView(): ReactElement {
             onClick={() => {
               setPicked(address);
               setThreadId(null);
+              setRailOpen(false);
             }}
             aria-current={address === mailbox ? "true" : undefined}
             className={cn(
-              "truncate rounded-lg px-2 py-1.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "truncate rounded-lg px-2 py-1.5 text-left max-md:min-h-11 text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               address === mailbox && "bg-sidebar-row-selected font-medium",
             )}
           >
@@ -300,16 +327,25 @@ export function MailView(): ReactElement {
         ))}
         <div className="mt-2">{connectButton}</div>
         {notice ? <Notice text={notice} /> : null}
+        <MailSettings
+          mailbox={mailbox}
+          agentAccess={boxes.data.agentAccess}
+          onChanged={() => {
+            setThreadId(null);
+            boxes.refresh();
+          }}
+        />
       </nav>
       <section
         aria-label="Inbox"
         className={cn(
           "min-w-0 flex-col border-r border-border md:flex md:w-[440px] md:shrink-0",
           threadId ? "hidden" : "flex flex-1",
+          railOpen && "max-md:hidden",
         )}
       >
         <form onSubmit={onSearch} className="flex items-center gap-2 border-b border-border p-2.5">
-          <label className="flex h-8 flex-1 items-center gap-2 rounded-lg border border-input bg-card px-2.5 text-sm">
+          <label className="flex h-8 flex-1 items-center gap-2 rounded-lg max-md:h-11 border border-input bg-card px-2.5 text-sm">
             <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
             <input
               value={draft}
@@ -319,6 +355,15 @@ export function MailView(): ReactElement {
               className="min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-placeholder"
             />
           </label>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label="Mailboxes and settings"
+            className="size-11 md:hidden"
+            onClick={() => setRailOpen(true)}
+          >
+            <MenuIcon aria-hidden />
+          </Button>
         </form>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <InboxList

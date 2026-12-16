@@ -13,9 +13,14 @@ const resolveMailbox = Effect.fn("MailToolkit.resolveMailbox")(function* (
   requested: string | undefined,
 ) {
   const mail = yield* Mail.Mail;
+  const { mailboxes, agentAccess } = yield* mail.mailboxes;
+  if (!agentAccess) {
+    return yield* failure(
+      "Agents may not read mail. Only the user can allow it, with Agent access in the Mail tab.",
+    );
+  }
   const named = requested?.trim();
   if (named) return named;
-  const { mailboxes } = yield* mail.mailboxes;
   const [only, ...rest] = mailboxes;
   if (only === undefined) {
     return yield* failure("No mailbox is connected. Ask the user to add one in the Mail tab.");

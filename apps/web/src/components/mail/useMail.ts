@@ -3,6 +3,7 @@ import type {
   MailCreateDraftResult,
   MailDiscardDraftResult,
   MailGoogleConnectResult,
+  MailSettingResult,
 } from "@t3tools/contracts";
 
 import { usePrimaryEnvironmentId } from "~/state/environments";
@@ -96,4 +97,22 @@ export function useMailDiscardDraft() {
     environmentId === null
       ? failed
       : settle(await discard({ environmentId, input: { mailbox, draftId } }), failed);
+}
+
+/** The two mailbox settings: whether agents may read mail, and forgetting a mailbox. */
+export function useMailSettings() {
+  const environmentId = usePrimaryEnvironmentId();
+  const access = useAtomCommand(serverEnvironment.mailSetAgentAccess, { reportFailure: false });
+  const remove = useAtomCommand(serverEnvironment.mailRemoveMailbox, { reportFailure: false });
+  const failed: MailSettingResult = { ok: false, message: OFFLINE };
+  return {
+    setAgentAccess: async (allowed: boolean): Promise<MailSettingResult> =>
+      environmentId === null
+        ? failed
+        : settle(await access({ environmentId, input: { allowed } }), failed),
+    removeMailbox: async (mailbox: string): Promise<MailSettingResult> =>
+      environmentId === null
+        ? failed
+        : settle(await remove({ environmentId, input: { mailbox } }), failed),
+  };
 }
