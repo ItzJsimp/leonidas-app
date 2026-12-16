@@ -337,3 +337,8 @@ export function toggleCompare(chosen: ReadonlyArray<string>, id: string): string
   if (chosen.length >= MAX_COMPARE) return [...chosen.slice(1), id];
   return [...chosen, id];
 }
+
+/** A price in US dollars. Under one cent it keeps a third decimal, so a $0.004 image is not shown as free. */
+export function formatUsd(value: number): string {
+  return `$${value >= 0.01 || value === 0 ? value.toFixed(2) : value.toFixed(3)}`;
+}

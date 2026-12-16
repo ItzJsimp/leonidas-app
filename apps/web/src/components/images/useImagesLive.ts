@@ -7,7 +7,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 
 import { BENCHMARK_PROMPTS, BENCHMARK_SEED } from "./imageTypes";
-import { liveCatalog } from "./liveCatalog";
+import { cloudCatalog, liveCatalog } from "./liveCatalog";
 import type { GalleryItem } from "./imageTypes";
 import type { GenerateRequest, ImagesApi } from "./useImagesCatalog";
 import { useImages } from "./useImages";
@@ -67,7 +67,13 @@ export function useImagesLive(): ImagesApi {
   }, [sample, appleSilicon]);
 
   const serverIds = useMemo(() => new Set(state?.setup?.installedModelIds ?? []), [state]);
-  const baseCatalog = useMemo(() => liveCatalog(hardware), [hardware]);
+  const baseCatalog = useMemo(
+    () => [
+      ...liveCatalog(hardware),
+      ...cloudCatalog(state?.models ?? [], state?.cloud?.openrouterConnected ?? false),
+    ],
+    [hardware, state?.models, state?.cloud?.openrouterConnected],
+  );
   const defaultsById = useMemo(
     () => new Map(baseCatalog.map((model) => [model.id, model.defaults] as const)),
     [baseCatalog],
@@ -102,9 +108,10 @@ export function useImagesLive(): ImagesApi {
           times.length === 0 ? null : times.reduce((sum, value) => sum + value, 0) / times.length;
         return {
           ...model,
-          state:
-            setupState?.modelId === model.id &&
-            (setupState.phase === "downloading" || setupState.phase === "extracting")
+          state: model.cloud
+            ? model.state
+            : setupState?.modelId === model.id &&
+                (setupState.phase === "downloading" || setupState.phase === "extracting")
               ? "installing"
               : serverIds.has(model.id)
                 ? "ready"
@@ -196,6 +203,8 @@ export function useImagesLive(): ImagesApi {
   return {
     retentionEnabled: state?.retentionEnabled ?? false,
     setRetention: images.setRetention,
+    ...(state?.cloud ? { cloud: state.cloud } : {}),
+    setCloud: images.setCloud,
     storageVolumes:
       sample?.volumes.map((volume) => ({
         mount: volume.mount,

@@ -18,6 +18,7 @@ import {
   SIZES,
   dimensionsFor,
   estimateRunRange,
+  formatUsd,
   formatRange,
   needsConfirm,
   resolveSeed,
@@ -75,20 +76,28 @@ export function MakePanel({
   const model =
     requestedModel?.state === "ready"
       ? requestedModel
-      : (api.catalog.find((entry) => entry.state === "ready" && entry.fit !== "too-big") ??
-        requestedModel);
+      : (api.catalog.find(
+          (entry) => entry.state === "ready" && entry.fit !== "too-big" && !entry.cloud,
+        ) ?? requestedModel);
   const count = clampVariations(memory.count);
   const range = estimateRunRange(model ? [model] : [], count);
   const dimensions = dimensionsFor(memory.aspect, memory.size);
   const seed = resolveSeed(memory.seedMode, memory.seed);
+  // A cloud model needs only its key. It never waits for this computer's engine.
   const ready =
     model?.state === "ready" &&
-    model.fit !== "too-big" &&
-    (api.source.online ||
-      api.setupState?.phase === "ready" ||
-      (api.setupState?.installedModelIds?.includes(model.id) ?? false)) &&
-    api.setupState?.phase !== "downloading" &&
-    api.setupState?.phase !== "extracting";
+    (model.cloud === true ||
+      (model.fit !== "too-big" &&
+        (api.source.online ||
+          api.setupState?.phase === "ready" ||
+          (api.setupState?.installedModelIds?.includes(model.id) ?? false)) &&
+        api.setupState?.phase !== "downloading" &&
+        api.setupState?.phase !== "extracting"));
+  const cost = model?.cloud
+    ? model.priceUsd === undefined
+      ? "price unknown"
+      : formatUsd(model.priceUsd * count)
+    : null;
   const change = (patch: Partial<CreateMemory>) => {
     setConfirming(false);
     onChange(patch);
@@ -315,7 +324,12 @@ export function MakePanel({
                 disabled={entry.state !== "ready" || entry.fit === "too-big"}
               >
                 {entry.label}
-                {entry.state !== "ready" ? " · Not installed" : ""}
+                {entry.priceUsd === undefined ? "" : ` · ${formatUsd(entry.priceUsd)}`}
+                {entry.state === "ready"
+                  ? ""
+                  : entry.cloud
+                    ? " · Add a key in Models"
+                    : " · Not installed"}
               </SelectItem>
             ))}
           </SelectPopup>
@@ -346,7 +360,7 @@ export function MakePanel({
           ? "Starting"
           : confirming
             ? "Confirm generation"
-            : `Generate ${count} ${count === 1 ? "image" : "images"} · ${formatRange(range)}`}
+            : `Generate ${count} ${count === 1 ? "image" : "images"} · ${cost ?? formatRange(range)}`}
       </Button>
     </form>
   );

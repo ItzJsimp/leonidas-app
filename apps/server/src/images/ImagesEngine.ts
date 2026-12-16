@@ -329,7 +329,9 @@ export class ImagesEngine {
         workspaceRoot: input.workspaceRoot,
         prompt: input.prompt,
         modelId: planned.modelId,
-        modelLabel: comfyModelLabel(planned.modelId),
+        modelLabel:
+          this.models.find((model) => model.id === planned.modelId)?.label ??
+          comfyModelLabel(planned.modelId),
         seed: planned.seed,
         width:
           reference && (planned.modelId === "birefnet" || planned.modelId === "upscale")
@@ -507,7 +509,7 @@ export class ImagesEngine {
     let lastProgress = 0;
     try {
       if (shouldFreeMemory(this.lastModelId, entry.modelId)) {
-        await source.freeMemory?.();
+        await source.freeMemory?.(entry.modelId);
       }
       this.lastModelId = entry.modelId;
       const referenceImage = entry.referenceName
@@ -556,7 +558,7 @@ export class ImagesEngine {
         bytes: result.bytes,
         base: imageBaseName(new Date(finishedAt), entry.modelId, entry.seed),
         recipe: {
-          source: source.id,
+          source: result.sourceId ?? source.id,
           prompt: entry.prompt,
           seed: entry.seed,
           modelId: entry.modelId,
