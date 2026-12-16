@@ -27,6 +27,22 @@ describe("desktop primary auth", () => {
     expect(getLocalEnvironmentBearerToken).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a failed token read so a slow backend start does not strand callers", async () => {
+    vi.useFakeTimers();
+    const getLocalEnvironmentBearerToken = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("backend not ready"))
+      .mockResolvedValue("desktop-bearer-token");
+    window.desktopBridge = {
+      getLocalEnvironmentBearerToken,
+    } as unknown as DesktopBridge;
+
+    const read = readDesktopPrimaryBearerToken();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(read).resolves.toBe("desktop-bearer-token");
+    vi.useRealTimers();
+  });
+
   it("does not require desktop auth in a browser", async () => {
     await expect(readDesktopPrimaryBearerToken()).resolves.toBeNull();
   });
