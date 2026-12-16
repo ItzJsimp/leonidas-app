@@ -2,7 +2,13 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ImageItem, ImagesState, ProjectId, ImagesSetupInput } from "@t3tools/contracts";
+import type {
+  ImageItem,
+  ImagesSetCloudInput,
+  ImagesState,
+  ProjectId,
+  ImagesSetupInput,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useCallback, useMemo } from "react";
 
@@ -20,6 +26,7 @@ import {
   imagesSetup,
   imagesImportReference,
   imagesDelete,
+  imagesSetCloud,
   imagesSetRetention,
   imagesImprovePrompt,
 } from "~/state/images";
@@ -92,6 +99,7 @@ export function useImages() {
   const runImportReference = useAtomCommand(imagesImportReference, { reportFailure: false });
   const runDelete = useAtomCommand(imagesDelete, { reportFailure: false });
   const runSetRetention = useAtomCommand(imagesSetRetention, { reportFailure: false });
+  const runSetCloud = useAtomCommand(imagesSetCloud, { reportFailure: false });
   const runImprovePrompt = useAtomCommand(imagesImprovePrompt, { reportFailure: false });
   const improvePrompt = async (prompt: string) => {
     if (!environmentId || !project) throw new Error("Add a project before improving a prompt.");
@@ -245,9 +253,16 @@ export function useImages() {
       unwrap(await runSetRetention({ environmentId, input: { enabled } }));
     });
 
+  const setCloud = (input: ImagesSetCloudInput) =>
+    attempt("Could not save the cloud settings", async () => {
+      if (!environmentId) throw new Error("Connect to the computer first.");
+      unwrap(await runSetCloud({ environmentId, input }));
+    });
+
   return {
     remove,
     setRetention,
+    setCloud,
     environmentId,
     projects,
     projectId: (project?.id ?? null) as ProjectId | null,

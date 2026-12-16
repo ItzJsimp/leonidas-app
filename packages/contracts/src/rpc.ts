@@ -172,6 +172,8 @@ import {
   ImagesImportReferenceInput,
   ImagesDeleteInput,
   ImagesRetentionInput,
+  ImagesSetCloudInput,
+  ImagesCloudState,
   ImagesRetryInput,
   ImagesSetBaseUrlInput,
   ImagesSetupInput,
@@ -929,6 +931,7 @@ export const WS_METHODS = {
   imagesImportReference: "images.importReference",
   imagesDelete: "images.delete",
   imagesSetRetention: "images.setRetention",
+  imagesSetCloud: "images.setCloud",
   imagesImprovePrompt: "images.improvePrompt",
   localModelsSubscribe: "localModels.subscribe",
   localModelsPull: "localModels.pull",
@@ -2343,6 +2346,13 @@ const WsImagesRetentionRpc = defineWsRpc(WS_METHODS.imagesSetRetention, {
   category: "workspace",
   payload: ImagesRetentionInput,
   success: Schema.Struct({ enabled: Schema.Boolean }),
+  error: ImagesRpcError,
+});
+const WsImagesSetCloudRpc = defineWsRpc(WS_METHODS.imagesSetCloud, {
+  scope: AuthSettingsWriteScope,
+  category: "workspace",
+  payload: ImagesSetCloudInput,
+  success: ImagesCloudState,
   error: ImagesRpcError,
 });
 const WsImagesImprovePromptRpc = defineWsRpc(WS_METHODS.imagesImprovePrompt, {
@@ -5022,6 +5032,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsImagesImportReferenceRpc,
   WsImagesDeleteRpc,
   WsImagesRetentionRpc,
+  WsImagesSetCloudRpc,
   WsImagesImprovePromptRpc,
   WsLocalModelsSubscribeRpc,
   WsLocalModelsPullRpc,

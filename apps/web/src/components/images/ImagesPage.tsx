@@ -27,6 +27,7 @@ import { AddressField, SetupCard } from "./SetupCard";
 import { useCreateMemory, type CreateMemory, type ImagesView } from "./useCreateMemory";
 import { useImagesCatalog, type ImagesApi, type PreviewSettings } from "./useImagesCatalog";
 import { useImagesLive } from "./useImagesLive";
+import { ImagesCloudControls } from "./ImagesCloudControls";
 import { ImagesStorageControls } from "./ImagesStorageControls";
 import {
   AlertDialog,
@@ -278,6 +279,7 @@ function ImagesPageBody({
                 Cancel setup
               </Button>
             ) : null}
+            <ImagesCloudControls api={api} />
             {memory.view === "gallery" ? <ImagesStorageControls api={api} /> : null}
             {previewControls}
           </>

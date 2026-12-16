@@ -7,7 +7,7 @@ export const IMAGES_MAX_VARIATIONS = 12;
 const IMAGES_PROMPT_MAX_LENGTH = 4000;
 
 /** Where an image engine lives. Slice 1 has one source: a ComfyUI server the user runs. */
-export const ImageSourceId = Schema.Literals(["comfyui"]);
+export const ImageSourceId = Schema.Literals(["comfyui", "openrouter"]);
 export type ImageSourceId = typeof ImageSourceId.Type;
 
 /** "check" means the licence is not verified yet. The panel never claims "yes" for it. */
@@ -24,6 +24,8 @@ export const ImageModel = Schema.Struct({
   typicalSeconds: NonNegativeInt,
   licence: Schema.String,
   commercialUse: ImageCommercialUse,
+  /** Estimated price of one image in US dollars. Only paid cloud models have it. */
+  priceUsd: Schema.optional(Schema.Number),
 });
 export type ImageModel = typeof ImageModel.Type;
 
@@ -107,7 +109,45 @@ export const ImagesSetupInput = Schema.Struct({
 });
 export type ImagesSetupInput = typeof ImagesSetupInput.Type;
 
+/** A new user starts with this monthly cap for paid image sources. */
+export const IMAGES_DEFAULT_MONTHLY_CAP_USD = 5;
+
+/** Spend in one calendar window and its cap. A null cap means no limit. */
+export const ImageSpendWindow = Schema.Struct({
+  spentUsd: Schema.Number,
+  capUsd: Schema.NullOr(Schema.Number),
+});
+export type ImageSpendWindow = typeof ImageSpendWindow.Type;
+
+/** Paid cloud sources: whether the key is saved, and spend against the caps. Day, week (from Monday) and month use the server's local time. */
+export const ImagesCloudState = Schema.Struct({
+  openrouterConnected: Schema.Boolean,
+  day: ImageSpendWindow,
+  week: ImageSpendWindow,
+  month: ImageSpendWindow,
+});
+export type ImagesCloudState = typeof ImagesCloudState.Type;
+
+const CapUsd = Schema.NullOr(
+  Schema.Number.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(100000)),
+);
+/** Omit a field to keep it. A null key removes the key. A null cap removes that cap. */
+export const ImagesSetCloudInput = Schema.Struct({
+  openrouterKey: Schema.optional(
+    Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(500))),
+  ),
+  caps: Schema.optional(
+    Schema.Struct({
+      dayUsd: Schema.optional(CapUsd),
+      weekUsd: Schema.optional(CapUsd),
+      monthUsd: Schema.optional(CapUsd),
+    }),
+  ),
+});
+export type ImagesSetCloudInput = typeof ImagesSetCloudInput.Type;
+
 export const ImagesState = Schema.Struct({
+  cloud: Schema.optional(ImagesCloudState),
   retentionEnabled: Schema.optional(Schema.Boolean),
   setup: Schema.optional(ImagesSetupState),
   source: ImageSourceStatus,
@@ -268,6 +308,10 @@ export const ImageCatalogModel = Schema.Struct({
   defaults: ImageModelDefaults,
   ranges: Schema.Struct({ steps: ImageNumberRange, guidance: ImageNumberRange }),
   samplers: Schema.Array(Schema.String),
+  /** True for a paid model that runs in the cloud. It needs a key, not an install. */
+  cloud: Schema.optional(Schema.Boolean),
+  /** Estimated price of one image in US dollars. Cloud models only. */
+  priceUsd: Schema.optional(Schema.Number),
 });
 export type ImageCatalogModel = typeof ImageCatalogModel.Type;
 

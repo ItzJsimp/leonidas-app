@@ -122,6 +122,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.imagesImportReference]: AuthOrchestrationOperateScope,
   [WS_METHODS.imagesDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.imagesSetRetention]: AuthSettingsWriteScope,
+  [WS_METHODS.imagesSetCloud]: AuthSettingsWriteScope,
   [WS_METHODS.imagesImprovePrompt]: AuthOrchestrationOperateScope,
   [WS_METHODS.localModelsPull]: AuthOrchestrationOperateScope,
   [WS_METHODS.localModelsCancelPull]: AuthOrchestrationOperateScope,

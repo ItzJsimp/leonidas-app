@@ -6,6 +6,7 @@
 import {
   ImagesError,
   type ImagesCancelInput,
+  type ImagesCloudState,
   type ImagesGenerateInput,
   type ImagesGenerateResult,
   type ImagesKeepInput,
@@ -14,6 +15,7 @@ import {
   type ImagesRetentionInput,
   type ImagesRetryInput,
   type ImagesSetBaseUrlInput,
+  type ImagesSetCloudInput,
   type ImagesState,
   type ImagesSetupInput,
   type ImagesSetupState,
@@ -22,6 +24,7 @@ import {
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -37,7 +40,11 @@ import * as NetService from "@t3tools/shared/Net";
 import * as ServerConfig from "../config.ts";
 import * as HardwareWatch from "../hardwareWatch/HardwareWatch.ts";
 import { DEFAULT_COMFY_URL, createComfyAdapter, normalizeBaseUrl } from "./comfyAdapter.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { combineSources } from "./combinedSource.ts";
 import { ImagesEngine } from "./ImagesEngine.ts";
+import { OPENROUTER_PREFIX, createOpenRouterSource } from "./openRouterSource.ts";
+import { createSpendLedger } from "./spendLedger.ts";
 import { withOnDemandStart, type LaunchConfig } from "./onDemandSource.ts";
 import { engineDownloadBytes, installImageEngine } from "./engineInstall.ts";
 import { modelDownloadBytes } from "@t3tools/shared/imageAssets";
@@ -71,6 +78,8 @@ export class ImageService extends Context.Service<
     readonly setRetention: (
       input: ImagesRetentionInput,
     ) => Effect.Effect<{ readonly enabled: boolean }, ImagesError>;
+    /** Saves or removes the OpenRouter key and sets the spend caps. */
+    readonly setCloud: (input: ImagesSetCloudInput) => Effect.Effect<ImagesCloudState, ImagesError>;
     readonly cancel: (
       input: ImagesCancelInput,
     ) => Effect.Effect<{ readonly cancelled: number }, ImagesError>;
@@ -167,6 +176,17 @@ const make = Effect.gen(function* () {
   const clock = yield* Clock.Clock;
   const config = yield* ServerConfig.ServerConfig;
   const net = yield* NetService.NetService;
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const OPENROUTER_SECRET = "images-openrouter-key";
+  let openrouterKey: string | null = yield* secrets.get(OPENROUTER_SECRET).pipe(
+    Effect.map((saved) =>
+      Option.isSome(saved) ? new TextDecoder().decode(saved.value).trim() || null : null,
+    ),
+    Effect.catch(() => Effect.succeed(null)),
+  );
+  const ledger = createSpendLedger({
+    file: NodePath.join(config.stateDir, "images", "spend.json"),
+  });
   const settingsFile = NodePath.join(config.stateDir, "images", "settings.json");
   const retentionFile = NodePath.join(config.stateDir, "images", "retention.json");
   let retentionEnabled = readSettings(retentionFile)["enabled"] === true;
@@ -212,8 +232,18 @@ const make = Effect.gen(function* () {
     sleep: (ms) => Effect.runPromise(Effect.sleep(ms)),
   });
   yield* Effect.addFinalizer(() => Effect.sync(() => source.dispose()));
+  // The cloud list loads only once someone opens Images, so a start of the server makes no network call.
+  let cloudListed = false;
+  const cloud = createOpenRouterSource({
+    apiKey: () => openrouterKey,
+    ledger,
+    enabled: () => cloudListed,
+    // The list loads in the background, so a new list reaches the panel through the engine.
+    onModelsChange: () => void engine.loadModels(),
+  });
+  const combined = combineSources(source, cloud);
   const engine = new ImagesEngine({
-    source,
+    source: combined,
     onChange: () => {
       PubSub.publishUnsafe(changes, undefined);
     },
@@ -258,10 +288,16 @@ const make = Effect.gen(function* () {
           catch: storage,
         });
         yield* scheduleCleanup(project.workspaceRoot);
+        yield* Effect.sync(() => {
+          if (cloudListed) return;
+          cloudListed = true;
+          void engine.loadModels();
+        });
         const snapshot = Effect.sync(() => ({
           ...engine.snapshot(project.workspaceRoot),
           setup: setupState,
           retentionEnabled,
+          cloud: ledger.state(openrouterKey !== null),
         }));
         // The first snapshot goes out at once. The tick checks the connection and publishes a change.
         const polling = Stream.tick(STATUS_POLL_MS).pipe(
@@ -278,7 +314,10 @@ const make = Effect.gen(function* () {
 
   const generate = (project: Project, input: ImagesGenerateInput) =>
     Effect.gen(function* () {
-      const known = new Set((yield* Effect.promise(() => source.listModels())).map((m) => m.id));
+      if (input.modelIds.some((id) => id.startsWith(OPENROUTER_PREFIX))) {
+        yield* Effect.promise(() => cloud.ready());
+      }
+      const known = new Set((yield* Effect.promise(() => combined.listModels())).map((m) => m.id));
       const unknown = input.modelIds.find((id) => !known.has(id));
       if (unknown !== undefined) {
         return yield* new ImagesError({
@@ -291,6 +330,19 @@ const make = Effect.gen(function* () {
           reason: "invalid_input",
           detail: "Wait for image setup to finish.",
         });
+      const paidModels = input.modelIds.filter((id) => id.startsWith(OPENROUTER_PREFIX));
+      if (paidModels.length > 0) {
+        if (openrouterKey === null)
+          return yield* new ImagesError({
+            reason: "invalid_input",
+            detail: "Add your OpenRouter key in Images settings first.",
+          });
+        // The whole press is checked now. Each image is checked again when it runs.
+        const estimate = paidModels.reduce((sum, id) => sum + cloud.priceOf(id), 0) * input.count;
+        const blocked = ledger.check(estimate);
+        if (blocked !== null)
+          return yield* new ImagesError({ reason: "invalid_input", detail: blocked });
+      }
       return yield* Effect.try({
         try: () =>
           engine.enqueue({
@@ -535,6 +587,27 @@ const make = Effect.gen(function* () {
       });
       for (const root of engine.workspaceRoots()) yield* scheduleCleanup(root);
       return { enabled: retentionEnabled };
+    }),
+    setCloud: Effect.fn("ImageService.setCloud")(function* (input) {
+      if (input.openrouterKey !== undefined) {
+        const key = input.openrouterKey;
+        yield* (
+          key === null
+            ? secrets.remove(OPENROUTER_SECRET)
+            : secrets.set(OPENROUTER_SECRET, new TextEncoder().encode(key))
+        ).pipe(Effect.mapError(storage));
+        openrouterKey = key;
+      }
+      if (input.caps) {
+        const { dayUsd, weekUsd, monthUsd } = input.caps;
+        ledger.setCaps({
+          ...(dayUsd === undefined ? {} : { dayUsd }),
+          ...(weekUsd === undefined ? {} : { weekUsd }),
+          ...(monthUsd === undefined ? {} : { monthUsd }),
+        });
+      }
+      PubSub.publishUnsafe(changes, undefined);
+      return ledger.state(openrouterKey !== null);
     }),
     importReference: Effect.fn("ImageService.importReference")(function* (project, input) {
       const file =

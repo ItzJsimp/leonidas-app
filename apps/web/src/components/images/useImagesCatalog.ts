@@ -3,6 +3,8 @@ import type {
   ImageHardwareFit,
   ImageSourceStatus,
   ImagesSetupState,
+  ImagesCloudState,
+  ImagesSetCloudInput,
   ImagesSetupInput,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -71,6 +73,9 @@ const mockDurationMs = (seconds: number) => Math.min(2500, Math.max(500, seconds
 export interface ImagesApi {
   readonly retentionEnabled?: boolean;
   readonly setRetention?: (enabled: boolean) => Promise<boolean>;
+  /** Cloud key state and spend. Live mode only. */
+  readonly cloud?: ImagesCloudState;
+  readonly setCloud?: (input: ImagesSetCloudInput) => Promise<boolean>;
   readonly importReference?: (file: File, signal?: AbortSignal) => Promise<string | null>;
   readonly improvePrompt?: (prompt: string) => Promise<string>;
   readonly storageVolumes?: readonly { readonly mount: string; readonly freeBytes: number }[];
