@@ -1,15 +1,19 @@
-import type { ScheduledTaskSchedule } from "@t3tools/contracts";
+import type { ScheduledTask, ScheduledTaskSchedule } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
   FileCodeIcon,
+  InboxIcon,
   PencilIcon,
   PlayIcon,
+  PlusIcon,
   SearchIcon,
+  Trash2Icon,
   ZapIcon,
 } from "lucide-react";
 import {
@@ -31,6 +35,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenAiosFile } from "../aiosFile/useOpenAiosFile";
 import { useNowMs } from "../commandCenter/useHomeReads";
 import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
+import {
+  ScheduledTaskEditorDialog,
+  WebhookDeliveriesDialog,
+} from "../settings/ScheduledTasksSettings";
 import { SystemCarePage } from "../systemCare/SystemCarePage";
 import { WindowHeader } from "../twoState/WindowHeader";
 import { Button } from "../ui/button";
@@ -113,6 +121,12 @@ export function AutomationsPage(props: {
   readonly onSelect: (id: string | undefined) => void;
 }) {
   const data = useAutomations();
+  // `null` is closed, "new" is a blank form, a job is that job's form.
+  const [editor, setEditor] = useState<ScheduledTask | "new" | null>(null);
+  const canCreate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(data.environmentId),
+  );
+  const openNew = data.environmentId && canCreate ? () => setEditor("new") : undefined;
   // Ticks each minute, so the now line and Next up stay true while the tab is open.
   const now = useNowMs();
   const summary = useMemo(() => summarize(data.rows, now), [data.rows, now]);
@@ -125,22 +139,28 @@ export function AutomationsPage(props: {
       <WindowHeader
         title="Automations"
         actions={
-          <span
-            aria-live="polite"
-            className="inline-flex items-center gap-2 text-xs text-muted-foreground"
-          >
+          <>
             <span
-              aria-hidden
-              className={cn(
-                "size-2 rounded-full",
-                summary.needs.length > 0 ? "bg-warning" : "bg-state",
-              )}
-            />
-            {status}
-            {data.registerBuiltAt
-              ? ` · register built ${timeLabel(Date.parse(data.registerBuiltAt), now)}`
-              : ""}
-          </span>
+              aria-live="polite"
+              className="inline-flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "size-2 rounded-full",
+                  summary.needs.length > 0 ? "bg-warning" : "bg-state",
+                )}
+              />
+              {status}
+              {data.registerBuiltAt
+                ? ` · register built ${timeLabel(Date.parse(data.registerBuiltAt), now)}`
+                : ""}
+            </span>
+            <Button size="xs" disabled={!openNew} onClick={openNew}>
+              <PlusIcon className="size-3" />
+              New
+            </Button>
+          </>
         }
         tabs={VIEWS}
         active={props.view}
@@ -183,7 +203,7 @@ export function AutomationsPage(props: {
                       morning summary.
                     </EmptyDescription>
                   </EmptyHeader>
-                  <Button render={<Link to="/settings/scheduled-tasks" />}>
+                  <Button disabled={!openNew} onClick={openNew}>
                     Create an automation
                   </Button>
                 </Empty>
@@ -196,6 +216,8 @@ export function AutomationsPage(props: {
                     loading={data.loading}
                     now={now}
                     onChanged={data.refresh}
+                    scheduledTasks={data.scheduledTasks}
+                    onEdit={setEditor}
                     {...props}
                   />
                 </>
@@ -204,6 +226,14 @@ export function AutomationsPage(props: {
           </div>
         )}
       </div>
+      {editor && data.environmentId ? (
+        <ScheduledTaskEditorDialog
+          key={editor === "new" ? "new" : editor.id}
+          initialEnvironmentId={data.environmentId}
+          task={editor === "new" ? null : editor}
+          onClose={() => setEditor(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -512,6 +542,8 @@ function Browse(props: {
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
   readonly onChanged: () => void;
+  readonly scheduledTasks: ReadonlyArray<ScheduledTask>;
+  readonly onEdit: (task: ScheduledTask) => void;
 }) {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<ShowFilter>("all");
@@ -693,6 +725,8 @@ function Browse(props: {
           {selected ? (
             <Detail
               row={selected}
+              task={props.scheduledTasks.find((task) => task.id === selected.scheduledTaskId)}
+              onEdit={props.onEdit}
               now={props.now}
               onChanged={props.onChanged}
               onBack={() => props.onSelect(undefined)}
@@ -720,6 +754,9 @@ const COST: Record<AutomationRow["kind"], string> = {
 
 function Detail(props: {
   readonly row: AutomationRow;
+  /** The full agent job behind an agent row. */
+  readonly task: ScheduledTask | undefined;
+  readonly onEdit: (task: ScheduledTask) => void;
   readonly now: number;
   readonly onBack: () => void;
   readonly onChanged: () => void;
@@ -746,6 +783,10 @@ function Detail(props: {
   const runAgent = useAtomCommand(serverEnvironment.runScheduledTaskNow, {
     label: "scheduled task run now",
   });
+  const removeAgent = useAtomCommand(serverEnvironment.deleteScheduledTask, {
+    label: "scheduled task delete",
+  });
+  const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const environmentId = usePrimaryEnvironmentId();
   const isAgent = row.kind === "agent_schedule";
   const canToggle =
@@ -772,10 +813,11 @@ function Detail(props: {
           description: String(squashAtomCommandFailure(result as never)),
         });
       }
-      return;
+      return false;
     }
     props.onChanged();
     if (done) toastManager.add({ type: "success", title: done });
+    return true;
   };
 
   const toggle = (next: boolean) => {
@@ -808,6 +850,18 @@ function Detail(props: {
       () => runNow({ environmentId: environmentId!, input: { id: row.id } }),
       `${row.name} ran`,
     );
+  };
+
+  const remove = async () => {
+    const ok = await requestConfirmDialog(`Delete ${row.name}? This cannot be undone.`);
+    if (!ok) return;
+    const deleted = await act(
+      "delete it",
+      () =>
+        removeAgent({ environmentId: environmentId!, input: { id: row.scheduledTaskId as never } }),
+      `${row.name} deleted`,
+    );
+    if (deleted) props.onBack();
   };
 
   const facts = [
@@ -880,24 +934,27 @@ function Detail(props: {
             </Button>
           </Tip>
         ) : null}
-        {isAgent && row.scheduledTaskId ? (
+        {props.task ? (
           <Tip tip="Change the prompt, the model and when it runs.">
-            <Button
-              size="sm"
-              variant="outline"
-              render={
-                <Link
-                  to="/settings/scheduled-tasks"
-                  search={{
-                    environmentId: row.environmentId as never,
-                    taskId: row.scheduledTaskId as never,
-                  }}
-                />
-              }
-            >
+            <Button size="sm" variant="outline" onClick={() => props.onEdit(props.task!)}>
               <PencilIcon /> Edit prompt and schedule
             </Button>
           </Tip>
+        ) : null}
+        {props.task?.schedule.type === "webhook" ? (
+          <Button size="sm" variant="outline" onClick={() => setDeliveriesOpen(true)}>
+            <InboxIcon /> Deliveries
+          </Button>
+        ) : null}
+        {props.task ? (
+          <Button
+            size="sm"
+            variant="destructive-outline"
+            disabled={busy || !environmentId}
+            onClick={() => void remove()}
+          >
+            <Trash2Icon /> Delete
+          </Button>
         ) : null}
         {canEditTime ? (
           <Tip
@@ -932,6 +989,13 @@ function Detail(props: {
           </Tip>
         ) : null}
       </div>
+      {deliveriesOpen && props.task && environmentId ? (
+        <WebhookDeliveriesDialog
+          environmentId={environmentId}
+          task={props.task}
+          onClose={() => setDeliveriesOpen(false)}
+        />
+      ) : null}
       {editing ? (
         <ScheduleEditor
           row={row}

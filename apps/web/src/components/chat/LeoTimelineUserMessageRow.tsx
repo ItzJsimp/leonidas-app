@@ -89,6 +89,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { FileDiff } from "@pierre/diffs/react";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
+import { agentRowId } from "../automations/automations.logic";
 
 function UserVideoAttachment({ file }: { readonly file: ChatFileAttachment }) {
   const ctx = use(TimelineRowCtx);
@@ -324,11 +325,8 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
         >
           {userMessage.scheduledTaskId ? (
             <Link
-              to="/settings/scheduled-tasks"
-              search={{
-                environmentId: ctx.activeThreadEnvironmentId,
-                taskId: userMessage.scheduledTaskId,
-              }}
+              to="/automations"
+              search={{ id: agentRowId(userMessage.scheduledTaskId) }}
               className="rounded-sm hover:text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               Sent by automation

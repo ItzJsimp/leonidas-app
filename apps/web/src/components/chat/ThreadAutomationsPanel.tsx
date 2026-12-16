@@ -30,6 +30,7 @@ import {
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
 } from "./threadDetailsPanelStyles";
 import { userErrorToastFields } from "~/lib/userErrorToast";
+import { agentRowId } from "../automations/automations.logic";
 
 const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
   never: "bg-muted-foreground/40",
@@ -143,8 +144,7 @@ export function ThreadAutomationsPanel(props: {
                 aria-label="Manage scheduled tasks"
                 onClick={() =>
                   void navigate({
-                    to: "/settings/scheduled-tasks",
-                    search: { environmentId: props.environmentId },
+                    to: "/automations",
                   })
                 }
               >
@@ -203,8 +203,8 @@ export function ThreadAutomationsPanel(props: {
                     aria-label={`Edit ${task.title}`}
                     onClick={() =>
                       void navigate({
-                        to: "/settings/scheduled-tasks",
-                        search: { environmentId: props.environmentId, taskId: task.id },
+                        to: "/automations",
+                        search: { id: agentRowId(task.id) },
                       })
                     }
                   >

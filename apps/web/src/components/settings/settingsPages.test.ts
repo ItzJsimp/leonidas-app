@@ -27,8 +27,7 @@ const routeSource = (slug: string): string | undefined =>
   routeSources[`../../routes/_chat.settings.${slug}.tsx`];
 
 const NAV_PATHS = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
-// Pages that keep their route but not a nav row. Scheduled tasks left the nav on 2026-11-07:
-// the Automations tab links to it.
+// Routes with no nav row. Scheduled tasks moved to Automations: the old route only redirects.
 const PAGES_OUTSIDE_NAV: readonly SettingsPath[] = ["/settings/scheduled-tasks"];
 
 /** The block of a settings page inside the shared page panel. */

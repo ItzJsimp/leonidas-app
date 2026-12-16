@@ -2,6 +2,8 @@ import type { AutomationEntry } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  agentRowId,
+  automationsTargetForScheduledTask,
   filterRows,
   fromEntry,
   groupMarks,
@@ -160,5 +162,18 @@ describe("automations logic", () => {
       "Mondays at 8:00 PM",
     );
     expect(scheduleWords({ type: "interval", everyMs: 2 * 24 * HOUR })).toBe("Every 2 days");
+  });
+});
+
+describe("automationsTargetForScheduledTask", () => {
+  it("opens the job named by an old link", () => {
+    expect(automationsTargetForScheduledTask({ taskId: "t1" })).toEqual({
+      to: "/automations",
+      search: { id: agentRowId("t1") },
+    });
+  });
+
+  it("opens the plain page when the link names no job", () => {
+    expect(automationsTargetForScheduledTask({})).toEqual({ to: "/automations", search: {} });
   });
 });

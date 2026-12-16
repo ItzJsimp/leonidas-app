@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { type ScheduledTask, WS_METHODS } from "@t3tools/contracts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
@@ -34,9 +34,13 @@ export const automationsRunNow = createEnvironmentRpcCommand(connectionAtomRunti
   tag: WS_METHODS.automationsRunNow,
 });
 
+const NO_TASKS: ReadonlyArray<ScheduledTask> = [];
+
 export interface AutomationsData {
   readonly environmentId: ReturnType<typeof usePrimaryEnvironmentId>;
   readonly rows: ReadonlyArray<AutomationRow>;
+  /** The full agent jobs, so a row can open the edit form. */
+  readonly scheduledTasks: ReadonlyArray<ScheduledTask>;
   readonly loading: boolean;
   readonly error: string | null;
   readonly registerBuiltAt: string | null;
@@ -65,6 +69,7 @@ export function useAutomations(): AutomationsData {
   return {
     environmentId,
     rows,
+    scheduledTasks: tasks.data?.tasks ?? NO_TASKS,
     loading: list.data === null && list.error === null,
     error: list.error,
     registerBuiltAt: list.data?.registerBuiltAt ?? null,

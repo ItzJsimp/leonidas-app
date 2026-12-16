@@ -107,10 +107,20 @@ const RUN_RESULT = {
   failed: "failed",
 } as const;
 
+export const agentRowId = (taskId: string) => `agent:${taskId}`;
+
+/** Where an old Scheduled tasks link goes: Automations, with the job open when the link names one. */
+export function automationsTargetForScheduledTask(search: { readonly taskId?: string }) {
+  return {
+    to: "/automations" as const,
+    search: search.taskId ? { id: agentRowId(search.taskId) } : {},
+  };
+}
+
 export function fromScheduledTask(task: ScheduledTask, environmentId: string): AutomationRow {
   const firstLine = task.prompt.split(/(?<=[.!?])\s/)[0] ?? task.prompt;
   return {
-    id: `agent:${task.id}`,
+    id: agentRowId(task.id),
     kind: "agent_schedule",
     name: task.title,
     line: firstLine.length > 140 ? `${firstLine.slice(0, 137)}...` : firstLine,
@@ -121,7 +131,7 @@ export function fromScheduledTask(task: ScheduledTask, environmentId: string): A
     lastResult: RUN_RESULT[task.lastRunStatus],
     lastSummary: task.lastRunError,
     nextRunAt: task.enabled ? task.nextRunAt : null,
-    canRunNow: true,
+    canRunNow: task.schedule.type !== "webhook",
     runsIn: "Leonidas app (agent chat)",
     what: "A chat with your model, using the prompt below.",
     group: "agents",
