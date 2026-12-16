@@ -20,12 +20,13 @@ describe("WindowHeader", () => {
     expect(html).not.toContain('role="tablist"');
   });
 
-  it("marks the active tab with the neutral underline", () => {
+  it("marks the active tab and draws one sliding underline", () => {
     const html = renderToStaticMarkup(
       <WindowHeader title="Developer" tabs={TABS} active="prs" onSelect={() => {}} />,
     );
     expect(html).toContain('role="tablist"');
-    expect(html).toMatch(/aria-selected="true"[^>]*class="[^"]*border-primary/);
+    expect(html).toMatch(/aria-selected="true"[^>]*class="[^"]*font-medium/);
+    expect(html.match(/data-tab-indicator/g)).toHaveLength(1);
     expect(html.match(/aria-selected="false"/g)).toHaveLength(1);
   });
 });

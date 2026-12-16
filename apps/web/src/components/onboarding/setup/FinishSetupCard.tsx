@@ -125,8 +125,8 @@ export function FinishSetupCard() {
           className="h-2 overflow-hidden rounded-full bg-muted"
         >
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
-            style={{ width: `${score}%` }}
+            className="h-full w-full rounded-full bg-primary transition-transform duration-240 ease-drawer motion-reduce:transition-none"
+            style={{ transform: `translateX(${Math.min(100, Math.max(0, score)) - 100}%)` }}
           />
         </div>
       </div>

@@ -242,6 +242,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
   --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 12px 28px -18px rgb(0 0 0 / 40%);
@@ -1974,6 +1975,53 @@ code {
 @layer base {
   :where(svg.lucide[stroke-width="2"]) {
     stroke-width: 1.75;
+  }
+}
+
+/* Chevrons turn instead of snapping when a section opens. rotate only, so it stays on the
+   compositor. Base layer, so a component's own transition utility still wins. */
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(svg[class*="lucide-chevron"]) {
+      transition: rotate 150ms var(--ease-out-strong);
+    }
+  }
+}
+
+/* Rail rows that a group reveals fade in. A checkbox mark pops in when the user checks it. Reduced motion keeps opacity only. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-rail-reveal] {
+    transition:
+      opacity 150ms var(--ease-out-strong),
+      translate 150ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  /* :focus limits the pop to the box the user just changed, not every checked box on mount. */
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
+    transition:
+      opacity 120ms var(--ease-out-strong),
+      scale 120ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-rail-reveal] {
+    transition: opacity 150ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
+    transition: opacity 120ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+    }
   }
 }
 
