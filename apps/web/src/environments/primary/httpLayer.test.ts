@@ -62,4 +62,35 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       expect(request.headers.get("authorization")).toBe("Bearer desktop-bearer-token");
     }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
   });
+  // Replay of the cold-boot failure: the desktop token IPC rejected once while the
+  // backend still answered 503, then worked. The request must not die as a defect.
+  it.effect("survives one failed desktop token read at boot", () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        location: { origin: "t3code://app" },
+        desktopBridge: {
+          getLocalEnvironmentBearerToken: vi
+            .fn()
+            .mockRejectedValueOnce(new Error("Failed to create the local desktop bearer session."))
+            .mockResolvedValue("desktop-bearer-token"),
+        } as unknown as DesktopBridge,
+      },
+    });
+
+    return Effect.gen(function* () {
+      const [exit] = yield* Effect.all(
+        [
+          Effect.exit(HttpClient.get("http://127.0.0.1:3773/api/connect/link-state")),
+          Effect.promise(() => vi.advanceTimersByTimeAsync(2_000)),
+        ],
+        { concurrency: 2 },
+      );
+      expect(exit._tag).toBe("Success");
+      vi.useRealTimers();
+    }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
+  });
 });

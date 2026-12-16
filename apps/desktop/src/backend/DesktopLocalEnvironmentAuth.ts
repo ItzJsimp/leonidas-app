@@ -16,7 +16,9 @@ import * as HttpClient from "effect/http/HttpClient";
 
 import * as DesktopBackendPool from "./DesktopBackendPool.ts";
 
-const BOOTSTRAP_TRANSIENT_RETRY_TIMEOUT = Duration.seconds(15);
+// A cold boot (PC just restarted, disk busy) can keep the backend returning 503 for
+// 25s or more. Its own readiness probe waits 60s, so wait longer than that here.
+const BOOTSTRAP_TRANSIENT_RETRY_TIMEOUT = Duration.seconds(90);
 const BOOTSTRAP_TRANSIENT_RETRY_INTERVAL = Duration.millis(100);
 const TRANSIENT_BOOTSTRAP_STATUS_CODES = new Set([502, 503, 504]);
 
