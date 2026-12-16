@@ -47,6 +47,7 @@ import {
 } from "./threadSidebarWidth";
 import { SidebarProvider } from "./ui/sidebar";
 import { openCapture } from "./capture/captureStore";
+import { MenuBar } from "./menuBar/MenuBar";
 import { BottomStatusRail } from "./statusRail/BottomStatusRail";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
@@ -263,6 +264,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         <SkipToContent />
         <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
         <ProjectProjectionRetention />
+        {railVisible ? <MenuBar /> : null}
         <div className="flex min-h-0 w-full flex-1">
           {railVisible ? <AppRail /> : <RailDrawer />}
           {children}
