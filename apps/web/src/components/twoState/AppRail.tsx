@@ -322,7 +322,15 @@ function RailSection({
         {RAIL_GROUP_LABELS[group]}
         <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
       </button>
-      {(open ? items : items.filter(keep)).map(renderItem)}
+      {(open ? items : items.filter(keep)).map((item) =>
+        keep(item) ? (
+          renderItem(item)
+        ) : (
+          <div key={item.id} data-rail-reveal="">
+            {renderItem(item)}
+          </div>
+        ),
+      )}
     </>
   );
 }

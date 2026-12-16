@@ -696,7 +696,7 @@ export default function FocusWidget(props: {
           </Tip>
         </header>
         <div
-          className="h-0.5 bg-muted"
+          className="h-0.5 overflow-hidden bg-muted"
           role="progressbar"
           aria-label="Focus progress"
           aria-valuemin={0}
@@ -704,8 +704,10 @@ export default function FocusWidget(props: {
           aria-valuenow={done}
         >
           <div
-            className="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: total === 0 ? 0 : `${(done / total) * 100}%` }}
+            className="h-full w-full bg-primary transition-transform duration-240 ease-drawer motion-reduce:transition-none"
+            style={{
+              transform: `translateX(${(total === 0 ? 0 : Math.min(100, (done / total) * 100)) - 100}%)`,
+            }}
           />
         </div>
         {body}

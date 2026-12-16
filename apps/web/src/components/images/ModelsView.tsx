@@ -279,8 +279,10 @@ function ModelRow(props: {
             className="h-1.5 w-full max-w-32 overflow-hidden rounded-full bg-muted"
           >
             <div
-              className="h-full bg-info transition-[width] motion-reduce:transition-none"
-              style={{ width: `${String(Math.round((model.installProgress ?? 0) * 100))}%` }}
+              className="h-full w-full bg-info transition-transform duration-240 ease-drawer motion-reduce:transition-none"
+              style={{
+                transform: `translateX(${Math.min(100, Math.max(0, Math.round((model.installProgress ?? 0) * 100))) - 100}%)`,
+              }}
             />
           </div>
         ) : null}
