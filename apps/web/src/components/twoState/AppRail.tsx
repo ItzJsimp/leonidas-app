@@ -297,7 +297,7 @@ export function AppRail({
 }
 
 /** A heading that opens and closes its tabs. The app remembers the choice. */
-function RailSection({
+export function RailSection({
   group,
   items,
   keep,

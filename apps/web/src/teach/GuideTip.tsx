@@ -28,7 +28,7 @@ export function GuideCard({ guide, ai }: { readonly guide: Guide; readonly ai: s
   const move = guide.moves[0];
   return (
     <div className="flex min-w-0 flex-col gap-1.5 py-1 text-left" data-slot="guide-card">
-      <p className="truncate text-sm font-semibold">{guideName(guide, ai)}</p>
+      <p className="text-sm font-semibold wrap-anywhere">{guideName(guide, ai)}</p>
       <p>{fillAi(guide.line, ai)}</p>
       {guide.picture ? (
         <div aria-hidden className="flex flex-col gap-1 rounded-md border border-border p-1.5">
@@ -75,7 +75,7 @@ export function GuideTip({
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger render={children} />
-      <TooltipPopup className={grown ? "max-w-72" : undefined}>
+      <TooltipPopup className={grown ? "min-w-60 max-w-72" : undefined}>
         {grown ? <GuideCard guide={guide} ai={ai} /> : fillAi(guide.line, ai)}
       </TooltipPopup>
     </Tooltip>
