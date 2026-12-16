@@ -1,6 +1,6 @@
 import type { MailSummaryView } from "@t3tools/contracts";
 import { ArrowLeftIcon, MailIcon, PaperclipIcon, PlusIcon, SearchIcon } from "lucide-react";
-import { type FormEvent, type ReactElement, useState } from "react";
+import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
@@ -9,10 +9,13 @@ import { SidebarInset } from "~/components/ui/sidebar";
 import { cn } from "~/lib/utils";
 
 import { DraftPanel } from "./DraftPanel";
+import { MailBody } from "./MailBody";
 import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
 import { useMailboxes, useMailConnect, useMailList, useMailThread } from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
+/** A check with nothing new costs one small request. */
+const REFRESH_MS = 20_000;
 
 function Notice({ text }: { readonly text: string }) {
   return (
@@ -61,6 +64,87 @@ function MessageRow(props: {
   );
 }
 
+/** One page of rows. The first inbox page paints from the local copy, then Gmail's answer lands. */
+function InboxPage(props: {
+  readonly mailbox: string;
+  readonly query: string;
+  readonly pageToken: string | undefined;
+  readonly threadId: string | null;
+  readonly nowMs: number;
+  readonly onOpen: (threadId: string) => void;
+  /** Set on the last page only. */
+  readonly onMore: ((pageToken: string) => void) | undefined;
+}) {
+  const first = props.pageToken === undefined;
+  const fresh = useMailList(props.mailbox, props.query, { pageToken: props.pageToken });
+  const local = useMailList(first && !props.query.trim() ? props.mailbox : null, "", {
+    cached: true,
+  });
+  const data = fresh.data ?? (local.data?.messages.length ? local.data : undefined);
+  const { refresh } = fresh;
+
+  useEffect(() => {
+    if (!first) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [first, refresh]);
+
+  if (!data)
+    return fresh.error ? <Notice text={OFFLINE} /> : <WindowLoading label="Loading inbox" />;
+  if (!data.ok) return <Notice text={data.message} />;
+  if (first && data.messages.length === 0) {
+    return (
+      <Notice text={props.query.trim() ? "No mail matches that search." : "Your inbox is empty."} />
+    );
+  }
+  const next = data.nextPageToken;
+  return (
+    <>
+      {data.messages.map((mail) => (
+        <MessageRow
+          key={mail.id}
+          mail={mail}
+          nowMs={props.nowMs}
+          selected={mail.threadId === props.threadId}
+          onOpen={() => props.onOpen(mail.threadId)}
+        />
+      ))}
+      {props.onMore && next ? (
+        <div className="flex justify-center p-2.5">
+          <Button size="compact" variant="outline" onClick={() => props.onMore?.(next)}>
+            Load more
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Remounted per mailbox and search, so loaded pages never carry over. */
+function InboxList(props: {
+  readonly mailbox: string;
+  readonly query: string;
+  readonly threadId: string | null;
+  readonly nowMs: number;
+  readonly onOpen: (threadId: string) => void;
+}) {
+  const [tokens, setTokens] = useState<ReadonlyArray<string>>([]);
+  return (
+    <>
+      {[undefined, ...tokens].map((pageToken, index) => (
+        <InboxPage
+          {...props}
+          key={pageToken ?? "first"}
+          pageToken={pageToken}
+          onMore={index === tokens.length ? (next) => setTokens([...tokens, next]) : undefined}
+        />
+      ))}
+    </>
+  );
+}
+
 function ThreadPane(props: {
   readonly mailbox: string;
   readonly threadId: string;
@@ -99,14 +183,13 @@ function ThreadPane(props: {
                   {formatMailWhen(m.date, props.nowMs)}
                 </span>
               </header>
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                {m.bodyText || m.snippet}
-              </p>
+              <MailBody html={m.bodyHtml} text={m.bodyText || m.snippet} />
               {m.attachmentNames.length > 0 ? (
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {m.attachmentNames.map((name) => (
+                  {Array.from(m.attachmentNames.entries(), ([at, name]) => (
                     <li
-                      key={name}
+                      // Two files in one mail can share a name.
+                      key={`${at}:${name}`}
                       className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground"
                     >
                       <PaperclipIcon aria-hidden className="size-3.5" />
@@ -145,7 +228,6 @@ export function MailView(): ReactElement {
 
   const addresses = boxes.data?.mailboxes.map((b) => b.address) ?? [];
   const mailbox = picked !== null && addresses.includes(picked) ? picked : (addresses[0] ?? null);
-  const list = useMailList(mailbox, query);
 
   const signIn = async () => {
     setSigningIn(true);
@@ -154,6 +236,8 @@ export function MailView(): ReactElement {
     setSigningIn(false);
     setNotice(result.ok ? "" : result.message);
     if (result.ok) {
+      // The browser has focus after Google. Bring the app back in front of it.
+      void window.desktopBridge?.revealMainWindow?.().catch(() => undefined);
       boxes.refresh();
       if (result.mailbox) setPicked(result.mailbox);
     }
@@ -237,27 +321,14 @@ export function MailView(): ReactElement {
           </label>
         </form>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {!list.data ? (
-            list.error ? (
-              <Notice text={OFFLINE} />
-            ) : (
-              <WindowLoading label="Loading inbox" />
-            )
-          ) : !list.data.ok ? (
-            <Notice text={list.data.message} />
-          ) : list.data.messages.length === 0 ? (
-            <Notice text={query.trim() ? "No mail matches that search." : "Your inbox is empty."} />
-          ) : (
-            list.data.messages.map((mail) => (
-              <MessageRow
-                key={mail.id}
-                mail={mail}
-                nowMs={nowMs}
-                selected={mail.threadId === threadId}
-                onOpen={() => setThreadId(mail.threadId)}
-              />
-            ))
-          )}
+          <InboxList
+            key={`${mailbox}:${query}`}
+            mailbox={mailbox}
+            query={query}
+            threadId={threadId}
+            nowMs={nowMs}
+            onOpen={setThreadId}
+          />
         </div>
       </section>
       <div className={cn("min-w-0 flex-1 flex-col", threadId ? "flex" : "hidden md:flex")}>

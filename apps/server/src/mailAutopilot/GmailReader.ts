@@ -7,6 +7,7 @@ import {
 } from "@t3tools/mail-autopilot";
 
 import { makeGmailRequest, type GmailRequestDeps } from "./gmailRequest.ts";
+import { readBody, tidyText } from "./gmailBody.ts";
 import { decodeWords, parseAddress } from "./gmailMime.ts";
 
 const ME = "/gmail/v1/users/me";
@@ -34,49 +35,7 @@ const headerOf = (headers: unknown[], name: string): string => {
   return "";
 };
 
-const unescapeSnippet = (s: string): string =>
-  s
-    .replaceAll("&#39;", "'")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&")
-    // Newsletters pad the preview with invisible characters. Drop them and collapse the gaps.
-    .replaceAll(/͏|[­​-‏⁠﻿]/g, "")
-    .replaceAll(/\s{2,}/g, " ")
-    .trim();
-
-const decode = (data: unknown): string =>
-  typeof data === "string" ? Buffer.from(data, "base64url").toString("utf8") : "";
-
-// shortcut: tag strip, not a real HTML parser. Upgrade when the viewer renders sanitized HTML.
-const htmlToText = (html: string): string =>
-  html
-    .replaceAll(/<(script|style)[\s\S]*?<\/\1>/gi, "")
-    .replaceAll(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
-    .replaceAll(/<[^>]+>/g, "")
-    .replaceAll("&nbsp;", " ")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&")
-    .replaceAll(/\n{3,}/g, "\n\n")
-    .trim();
-
-/** Prefers text/plain. Falls back to stripped text/html. Attachments are skipped. */
-const bodyText = (payload: Json): string => {
-  const found: { plain: string; html: string } = { plain: "", html: "" };
-  const walk = (part: Json): void => {
-    if (typeof part.filename === "string" && part.filename !== "") return;
-    const data = decode(obj(part.body).data);
-    if (part.mimeType === "text/plain" && found.plain === "") found.plain = data;
-    else if (part.mimeType === "text/html" && found.html === "") found.html = data;
-    for (const child of arr(part.parts)) walk(obj(child));
-  };
-  walk(payload);
-  return found.plain !== "" ? found.plain.trim() : htmlToText(found.html);
-};
+const unescapeSnippet = (s: string): string => tidyText(s).replaceAll(/\s{2,}/g, " ");
 
 const filenames = (part: Json, out: string[] = []): string[] => {
   if (typeof part.filename === "string" && part.filename !== "") out.push(part.filename);
@@ -104,12 +63,67 @@ const toSummary = (m: Json): MailSummary => {
   };
 };
 
+/** What changed in a mailbox since one history id. */
+export interface MailDelta {
+  readonly historyId: string;
+  readonly messageIds: ReadonlySet<string>;
+  readonly threadIds: ReadonlySet<string>;
+}
+
+/** The read side plus the two calls that keep a local copy of the inbox current. */
+export interface GmailReader extends MailReader {
+  /** `known` rows are reused, so only unseen messages cost a request. */
+  listMessages(
+    input: ListMessagesInput,
+    known?: ReadonlyMap<string, MailSummary>,
+  ): ReturnType<MailReader["listMessages"]>;
+  currentHistoryId(): Promise<string>;
+  /** Null when Gmail no longer holds that history, so the caller must read the inbox again. */
+  changesSince(historyId: string): Promise<MailDelta | null>;
+}
+
 /** Gmail read side. Every call is a GET, and the request fence already refuses anything else. */
-export const makeGmailReader = (deps: GmailRequestDeps): MailReader => {
+export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
   const request = makeGmailRequest(deps);
 
   return {
-    async listMessages(input: ListMessagesInput) {
+    async currentHistoryId() {
+      return str(obj(await request("GET", `${ME}/profile`)).historyId);
+    },
+
+    async changesSince(historyId) {
+      const messageIds = new Set<string>();
+      const threadIds = new Set<string>();
+      let latest = historyId;
+      let pageToken = "";
+      try {
+        do {
+          const page = obj(
+            await request(
+              "GET",
+              `${ME}/history?startHistoryId=${encodeURIComponent(historyId)}${pageToken}`,
+            ),
+          );
+          for (const record of arr(page.history)) {
+            for (const raw of arr(obj(record).messages)) {
+              messageIds.add(str(obj(raw).id));
+              threadIds.add(str(obj(raw).threadId));
+            }
+          }
+          if (typeof page.historyId === "string") latest = page.historyId;
+          pageToken =
+            typeof page.nextPageToken === "string"
+              ? `&pageToken=${encodeURIComponent(page.nextPageToken)}`
+              : "";
+        } while (pageToken);
+      } catch (err) {
+        if (err instanceof ProviderError && err.code === "not_found") return null;
+        throw err;
+      }
+      return { historyId: latest, messageIds, threadIds };
+    },
+
+    async listMessages(input, known) {
       const limit = Math.min(Math.max(Math.trunc(input.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
       const params = [`maxResults=${limit}`];
       if (input.query) params.push(`q=${encodeURIComponent(input.query)}`);
@@ -119,15 +133,17 @@ export const makeGmailReader = (deps: GmailRequestDeps): MailReader => {
       const page = obj(await request("GET", `${ME}/messages?${params.join("&")}`));
       const ids = arr(page.messages).map((m) => str(obj(m).id));
       const messages = await Promise.all(
-        ids.map(async (id) =>
-          toSummary(
-            obj(
-              await request(
-                "GET",
-                `${ME}/messages/${encodeURIComponent(id)}?format=metadata&${META_HEADERS}`,
+        ids.map(
+          async (id) =>
+            known?.get(id) ??
+            toSummary(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(id)}?format=metadata&${META_HEADERS}`,
+                ),
               ),
             ),
-          ),
         ),
       );
       return {
@@ -140,16 +156,30 @@ export const makeGmailReader = (deps: GmailRequestDeps): MailReader => {
       const thread = obj(
         await request("GET", `${ME}/threads/${encodeURIComponent(threadId)}?format=full`),
       );
-      const messages = arr(thread.messages).map((raw): MailThreadMessage => {
-        const m = obj(raw);
-        const payload = obj(m.payload);
-        return {
-          ...toSummary(m),
-          to: decodeWords(headerOf(arr(payload.headers), "To")),
-          bodyText: bodyText(payload),
-          attachmentNames: filenames(payload),
-        };
-      });
+      const messages = await Promise.all(
+        arr(thread.messages).map(async (raw): Promise<MailThreadMessage> => {
+          const m = obj(raw);
+          const payload = obj(m.payload);
+          const id = str(m.id);
+          const body = await readBody(payload, async (attachmentId) =>
+            str(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`,
+                ),
+              ).data,
+            ),
+          );
+          return {
+            ...toSummary(m),
+            to: decodeWords(headerOf(arr(payload.headers), "To")),
+            bodyText: body.text,
+            ...(body.html === "" ? {} : { bodyHtml: body.html }),
+            attachmentNames: filenames(payload),
+          };
+        }),
+      );
       return { id: str(thread.id), subject: messages[0]?.subject ?? "", messages };
     },
   };

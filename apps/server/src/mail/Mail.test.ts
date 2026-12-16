@@ -1,9 +1,11 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
+import { ServerConfig } from "../config.ts";
 import { ExternalLauncher } from "../process/externalLauncher.ts";
 import { layer, Mail } from "./Mail.ts";
 
@@ -15,6 +17,7 @@ const makeLayer = (store: Map<string, string>) =>
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(ServerSecretStore)({
+          getOrCreateRandom: (_name, bytes) => Effect.succeed(new Uint8Array(bytes)),
           get: (name) =>
             Effect.succeed(
               store.has(name) ? Option.some(encoder.encode(store.get(name)!)) : Option.none(),
@@ -25,8 +28,10 @@ const makeLayer = (store: Map<string, string>) =>
             }),
         }),
         Layer.mock(ExternalLauncher)({}),
+        ServerConfig.layerTest(process.cwd(), { prefix: "mail-test-" }),
       ),
     ),
+    Layer.provide(NodeServices.layer),
   );
 
 const withMail = <A>(

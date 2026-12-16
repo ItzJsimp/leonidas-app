@@ -16,8 +16,10 @@ export interface MailSummary {
 
 export interface MailThreadMessage extends MailSummary {
   readonly to: string;
-  /** Plain text only. HTML is stripped and raw encoded payloads never reach the client. */
+  /** Readable text. Raw encoded payloads never reach the client. */
   readonly bodyText: string;
+  /** The sender's HTML with inline pictures filled in. Untrusted: render only in a sandbox. */
+  readonly bodyHtml?: string;
   readonly attachmentNames: readonly string[];
 }
 

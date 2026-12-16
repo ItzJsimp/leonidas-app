@@ -45,7 +45,11 @@ export const layer = McpToolAccess.toLayer(MailToolkit, {
     Effect.gen(function* () {
       const mail = yield* Mail.Mail;
       const mailbox = yield* resolveMailbox(input.mailbox);
-      return yield* mail.thread({ mailbox, threadId: input.threadId });
+      const result = yield* mail.thread({ mailbox, threadId: input.threadId });
+      if (!result.thread) return result;
+      // Agents read the text. The sender's HTML would only fill their context.
+      const messages = result.thread.messages.map(({ bodyHtml: _html, ...message }) => message);
+      return { ...result, thread: { ...result.thread, messages } };
     }),
   ),
   leo_mail_change: McpToolAccess.writes((input) =>

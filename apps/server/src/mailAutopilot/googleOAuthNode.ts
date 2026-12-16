@@ -12,8 +12,28 @@ export const nodeOAuthCrypto: OAuthCrypto = {
   sha256: (data) => new Uint8Array(NodeCrypto.createHash("sha256").update(data).digest()),
 };
 
-const DONE_PAGE =
-  "<!doctype html><meta charset=utf-8><title>Leonidas</title><p>You are signed in. You can close this tab.</p>";
+/** The page the browser shows after Google. Self-contained: it loads nothing. */
+const resultPage = (title: string, line: string, mark: string): string =>
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leonidas</title><style>
+:root{color-scheme:dark light}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:15px/1.5 Inter,system-ui,sans-serif;background:light-dark(#f4f1ea,#161719);color:light-dark(#1d1d1f,#ececee)}
+main{width:min(360px,calc(100vw - 48px));box-sizing:border-box;padding:36px 32px;text-align:center;border-radius:16px;background:light-dark(#fff,#202124);border:1px solid light-dark(#e3dfd6,#2e2f33)}
+.mark{width:52px;height:52px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:#fff;background:#b3262e}
+h1{margin:0 0 6px;font-size:19px;font-weight:600}
+p{margin:0;color:light-dark(#66666c,#a3a4aa)}
+small{display:block;margin-top:24px;letter-spacing:.14em;text-transform:uppercase;font-size:11px;color:light-dark(#8a8a90,#77787e)}
+</style><main><div class="mark" aria-hidden="true">${mark}</div><h1>${title}</h1><p>${line}</p><small>Leonidas</small></main></html>`;
+
+const DONE_PAGE = resultPage(
+  "You are signed in",
+  "Leonidas is ready. You can close this tab.",
+  "&#10003;",
+);
+const DENIED_PAGE = resultPage(
+  "Sign-in did not finish",
+  "Go back to Leonidas and try again. You can close this tab.",
+  "!",
+);
 
 /** A web server on 127.0.0.1 and a random port that accepts one `/callback` request, then stops. */
 export const nodeLoopbackListener = {
@@ -36,7 +56,9 @@ export const nodeLoopbackListener = {
         return;
       }
       answered = true;
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(DONE_PAGE);
+      res
+        .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+        .end(url.searchParams.has("error") ? DENIED_PAGE : DONE_PAGE);
       settle({
         code: url.searchParams.get("code"),
         state: url.searchParams.get("state"),

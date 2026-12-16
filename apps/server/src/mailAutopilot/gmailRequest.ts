@@ -13,6 +13,7 @@ export const ALLOWED_ROUTES: readonly RegExp[] = [
   new RegExp(`^GET ${ME}\\/profile$`),
   new RegExp(`^GET ${ME}\\/messages$`),
   new RegExp(`^GET ${ME}\\/messages\\/${ID}$`),
+  new RegExp(`^GET ${ME}\\/messages\\/${ID}\\/attachments\\/${ID}$`),
   new RegExp(`^POST ${ME}\\/messages\\/${ID}\\/modify$`),
   new RegExp(`^GET ${ME}\\/threads\\/${ID}$`),
   new RegExp(`^GET ${ME}\\/labels$`),

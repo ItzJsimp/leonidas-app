@@ -35,6 +35,9 @@ const pendingRpcAckRequests = new Map<string, PendingRpcAckRequest>();
 const untrackedRpcAckMethods = new Set<string>([
   WS_METHODS.serverGetUsageSummary,
   WS_METHODS.serverReportClientActivity,
+  // These wait for the user to finish a sign-in in the browser.
+  WS_METHODS.mailGoogleConnect,
+  WS_METHODS.calendarGoogleConnect,
 ]);
 const longRunningRpcAckMethods = new Set<string>([
   WS_METHODS.serverUpdateProvider,

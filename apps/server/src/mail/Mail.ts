@@ -18,12 +18,7 @@ import type {
   MailThreadInput,
   MailThreadResult,
 } from "@t3tools/contracts";
-import {
-  assertDraftInput,
-  ProviderError,
-  type MailProvider,
-  type MailReader,
-} from "@t3tools/mail-autopilot";
+import { assertDraftInput, ProviderError, type MailProvider } from "@t3tools/mail-autopilot";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
@@ -33,8 +28,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
+import { ServerConfig } from "../config.ts";
 import { makeGmailProvider } from "../mailAutopilot/GmailProvider.ts";
-import { makeGmailReader } from "../mailAutopilot/GmailReader.ts";
+import { makeGmailReader, type GmailReader } from "../mailAutopilot/GmailReader.ts";
 import {
   connectGoogle,
   makeTokenSource,
@@ -44,9 +40,22 @@ import {
 } from "../mailAutopilot/googleOAuth.ts";
 import { nodeLoopbackListener, nodeOAuthCrypto } from "../mailAutopilot/googleOAuthNode.ts";
 import { ExternalLauncher } from "../process/externalLauncher.ts";
+import {
+  INBOX_PAGE,
+  makeThreadCache,
+  readSnapshot,
+  syncInbox,
+  writeSnapshot,
+  type InboxSnapshot,
+} from "./mailIndex.ts";
 import { sharedGoogleClient } from "./sharedGoogleClient.ts";
 
 const MAILBOXES_SECRET = "mail-mailboxes";
+const INDEX_KEY_SECRET = "mail-index-key";
+/** A thread cached by the last sync is served only while that sync is this fresh. */
+const THREAD_FRESH_MS = 60_000;
+/** Threads read ahead after a sync, so a click opens them at once. */
+const PREFETCH_THREADS = 10;
 /** Mail shares the Google client that Calendar saved. */
 const GOOGLE_CLIENT_SECRET = "calendar-google-client";
 
@@ -175,10 +184,60 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const indexDir = `${(yield* ServerConfig).stateDir}/mail`;
+  // Without a stored key the index still works, and only lasts until the next start.
+  const indexKey = yield* secrets
+    .getOrCreateRandom(INDEX_KEY_SECRET, 32)
+    .pipe(Effect.orElseSucceed(() => nodeOAuthCrypto.randomBytes(32)));
+  interface Local {
+    snapshot: InboxSnapshot | null;
+    syncedAt: number;
+    syncing: Promise<InboxSnapshot> | null;
+    readonly threads: ReturnType<typeof makeThreadCache>;
+  }
+  const locals = new Map<string, Local>();
+  const localFor = (address: string): Local => {
+    const known = locals.get(address);
+    if (known) return known;
+    const made = { snapshot: null, syncedAt: 0, syncing: null, threads: makeThreadCache() };
+    locals.set(address, made);
+    return made;
+  };
+
+  // Reads the first threads ahead, one at a time, so user requests keep the quota.
+  const prefetch = async (reader: GmailReader, local: Local, snapshot: InboxSnapshot) => {
+    for (const { threadId } of snapshot.messages.slice(0, PREFETCH_THREADS)) {
+      if (local.threads.get(threadId)) continue;
+      local.threads.set(await reader.getThread(threadId));
+    }
+  };
+
+  const syncMailbox = (address: string, reader: GmailReader): Promise<InboxSnapshot> => {
+    const local = localFor(address);
+    local.syncing ??= (async () => {
+      const prior = local.snapshot ?? (await readSnapshot(indexDir, indexKey, address));
+      const { snapshot, changedThreads } = await syncInbox(reader, prior);
+      if (changedThreads === null) local.threads.clear();
+      else for (const id of changedThreads) local.threads.drop(id);
+      local.snapshot = snapshot;
+      // @effect-diagnostics-next-line globalDate:off
+      local.syncedAt = Date.now();
+      if (snapshot.historyId !== prior?.historyId) {
+        // A failed write only costs the instant open after a restart.
+        await writeSnapshot(indexDir, indexKey, address, snapshot).catch(() => undefined);
+      }
+      void prefetch(reader, local, snapshot).catch(() => undefined);
+      return snapshot;
+    })().finally(() => {
+      local.syncing = null;
+    });
+    return local.syncing;
+  };
+
   // One reader and one provider per mailbox, so token refreshes are shared between calls.
   const readers = new Map<
     string,
-    { reader: MailReader; provider: MailProvider; tokens: TokenSource }
+    { reader: GmailReader; provider: MailProvider; tokens: TokenSource }
   >();
   const toolsFor = (client: GoogleClient, address: string) => {
     const known = readers.get(address);
@@ -208,7 +267,7 @@ const make = Effect.gen(function* () {
   const withMailbox = Effect.fn("Mail.withMailbox")(
     function* <A>(
       address: string,
-      run: (tools: { reader: MailReader; provider: MailProvider }) => Promise<A>,
+      run: (tools: { reader: GmailReader; provider: MailProvider }) => Promise<A>,
       fallback: string = MESSAGES.failed,
     ) {
       const client = yield* googleClient;
@@ -230,24 +289,63 @@ const make = Effect.gen(function* () {
     Effect.map((list) => ({ mailboxes: list.map((address) => ({ address })) })),
   );
 
-  const list: Mail["Service"]["list"] = (input) =>
-    withMailbox(input.mailbox, ({ reader }) =>
-      reader.listMessages({
+  /** The plain inbox is the only view the local index holds. */
+  const isInbox = (input: MailListInput) =>
+    !input.query &&
+    input.labelId === undefined &&
+    input.pageToken === undefined &&
+    input.limit === INBOX_PAGE;
+
+  const list: Mail["Service"]["list"] = (input) => {
+    if (input.cached) {
+      return Effect.gen(function* () {
+        const known = yield* loadMailboxes;
+        const snapshot =
+          isInbox(input) && known.includes(input.mailbox)
+            ? (localFor(input.mailbox).snapshot ??
+              (yield* Effect.promise(() => readSnapshot(indexDir, indexKey, input.mailbox))))
+            : null;
+        return {
+          ok: true,
+          message: "",
+          messages: snapshot?.messages ?? [],
+          nextPageToken: snapshot?.nextPageToken ?? null,
+        };
+      });
+    }
+    return withMailbox(input.mailbox, async ({ reader }) => {
+      if (isInbox(input)) return syncMailbox(input.mailbox, reader);
+      return reader.listMessages({
         ...(input.query === undefined ? {} : { query: input.query }),
         ...(input.labelId === undefined ? {} : { labelId: input.labelId }),
         ...(input.pageToken === undefined ? {} : { pageToken: input.pageToken }),
         ...(input.limit === undefined ? {} : { limit: input.limit }),
-      }),
-    ).pipe(
+      });
+    }).pipe(
       Effect.map((got) =>
         got.ok
-          ? { ok: true, message: "", ...got.value }
+          ? {
+              ok: true,
+              message: "",
+              messages: got.value.messages,
+              nextPageToken: got.value.nextPageToken,
+            }
           : { ok: false, message: got.message, messages: [], nextPageToken: null },
       ),
     );
+  };
 
   const thread: Mail["Service"]["thread"] = (input) =>
-    withMailbox(input.mailbox, ({ reader }) => reader.getThread(input.threadId)).pipe(
+    withMailbox(input.mailbox, async ({ reader }) => {
+      const local = localFor(input.mailbox);
+      // @effect-diagnostics-next-line globalDate:off
+      const fresh = Date.now() - local.syncedAt < THREAD_FRESH_MS;
+      const cached = fresh ? local.threads.get(input.threadId) : undefined;
+      if (cached) return cached;
+      const read = await reader.getThread(input.threadId);
+      local.threads.set(read);
+      return read;
+    }).pipe(
       Effect.map((got) =>
         got.ok ? { ok: true, message: "", thread: got.value } : { ok: false, message: got.message },
       ),
@@ -259,13 +357,15 @@ const make = Effect.gen(function* () {
     if (refusal !== null) return Effect.succeed({ ok: false, message: refusal });
     return withMailbox(
       input.mailbox,
-      ({ provider }) =>
-        provider.createDraft({
+      ({ provider }) => {
+        localFor(input.mailbox).threads.clear();
+        return provider.createDraft({
           threadId: input.threadId,
           to: input.to,
           subject: input.subject,
           body: input.body,
-        }),
+        });
+      },
       MESSAGES.draftFailed,
     ).pipe(
       Effect.map((got) =>
@@ -277,7 +377,10 @@ const make = Effect.gen(function* () {
   };
 
   const discardDraft: Mail["Service"]["discardDraft"] = (input) =>
-    withMailbox(input.mailbox, ({ provider }) => provider.deleteDraft(input.draftId)).pipe(
+    withMailbox(input.mailbox, ({ provider }) => {
+      localFor(input.mailbox).threads.clear();
+      return provider.deleteDraft(input.draftId);
+    }).pipe(
       Effect.map((got) =>
         got.ok ? { ok: true, message: "Draft discarded." } : { ok: false, message: got.message },
       ),
@@ -288,7 +391,10 @@ const make = Effect.gen(function* () {
     if (typeof labels === "string") return Effect.succeed({ ok: false, message: labels });
     return withMailbox(
       input.mailbox,
-      ({ provider }) => provider.modifyLabels(input.messageId, labels),
+      ({ provider }) => {
+        localFor(input.mailbox).threads.clear();
+        return provider.modifyLabels(input.messageId, labels);
+      },
       MESSAGES.changeFailed,
     ).pipe(
       Effect.map((got) =>
