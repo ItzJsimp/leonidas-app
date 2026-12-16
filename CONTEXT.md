@@ -34,6 +34,17 @@ A non-message timeline item, such as a tool action, approval, or failure.
 **T3 home**:
 The base data directory. Runtime state normally lives under its `userdata` directory.
 
+### Teaching
+
+**ChatGPT dabbler**:
+The reference reader for every teaching surface. They have typed questions into ChatGPT, know no AI terms, and fear they will break something. Write for them in plain words and short sentences.
+
+**Guide**:
+One record per feature in `apps/web/src/teach/guides.ts`: id, page, name, line, optional picture, 1 to 3 pro moves, optional help questions. The hover card, tour, Help and update spotlight all read it, so nobody writes the same text twice.
+
+**Hover card**:
+The short guide line shows first on a tab, a sidebar heading or a named feature. The full card grows 1 second later, by hover or by keyboard focus. A small button keeps the plain short tooltip.
+
 ### Orchestration
 
 **Command**:
