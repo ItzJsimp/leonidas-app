@@ -2,11 +2,12 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
+import { TAB_LABEL_CLASS, TabIndicator } from "~/components/ui/underlineTabs";
 
 // The design sets tab labels at 13 px, between the xs and sm tokens.
 // oxlint-disable-next-line shadcn/no-arbitrary-values
 const TAB_TEXT = "text-[13px]";
-const TAB_CLASS = `-mb-px shrink-0 rounded-t-sm border-b-2 py-2 pointer-coarse:min-w-11 pointer-coarse:py-3 pointer-coarse:text-center ${TAB_TEXT} whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none`;
+const TAB_CLASS = `-mb-px shrink-0 rounded-t-sm border-b-2 border-transparent py-2 pointer-coarse:min-w-11 pointer-coarse:py-3 pointer-coarse:text-center ${TAB_TEXT} whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none`;
 const NO_TABS: readonly WindowTab[] = [];
 
 export interface WindowTab {
@@ -46,6 +47,7 @@ export function WindowHeader({
   readonly idBase?: string;
 }) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const next = nextTabIndex(event.key, index, tabs.length);
     if (next === null) return;
@@ -83,9 +85,10 @@ export function WindowHeader({
       {tabs.length > 0 ? (
         // oxlint-disable-next-line t3code/require-group-keyboard -- each tab handles the arrow keys.
         <div
+          ref={listRef}
           role="tablist"
           aria-label={`${title} sections`}
-          className="flex shrink-0 gap-4 overflow-x-auto border-b border-border px-4"
+          className="relative flex shrink-0 gap-4 overflow-x-auto border-b border-border px-4"
         >
           {tabs.map((tab, index) => {
             const selected = tab.id === active;
@@ -106,14 +109,21 @@ export function WindowHeader({
                 className={cn(
                   TAB_CLASS,
                   selected
-                    ? "border-primary font-medium text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {tab.label}
+                <span data-label={tab.label} className={TAB_LABEL_CLASS}>
+                  {tab.label}
+                </span>
               </button>
             );
           })}
+          <TabIndicator
+            listRef={listRef}
+            selected={tabs.findIndex((tab) => tab.id === active)}
+            count={tabs.length}
+          />
         </div>
       ) : null}
     </>

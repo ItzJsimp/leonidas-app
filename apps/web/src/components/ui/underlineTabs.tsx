@@ -1,15 +1,73 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
-/** An in-content tab: DESIGN.md "Tabs", a primary underline and medium text when selected. */
+/** An in-content tab: DESIGN.md "Tabs", medium text when selected. `TabIndicator` draws the underline. */
 export function underlineTabClass(selected: boolean, className?: string): string {
   return cn(
-    "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-2 pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:py-3 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-    selected
-      ? "border-primary font-medium text-foreground"
-      : "border-transparent text-muted-foreground hover:text-foreground",
+    "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 border-transparent py-2 pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:py-3 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    selected ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
     className,
+  );
+}
+
+/**
+ * Wrap a tab label in this, with `data-label` set to the label. A hidden medium-weight copy
+ * reserves the bold width, so selecting a tab never shifts its neighbors.
+ */
+export const TAB_LABEL_CLASS =
+  "inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]";
+
+/**
+ * The primary underline that slides to the selected tab of the tablist `listRef`. It moves with
+ * transform only and writes its style directly, so a switch costs no React render and no layout.
+ * `count` is the number of tabs, so adding or removing one moves the bar.
+ */
+export function TabIndicator({
+  listRef,
+  selected,
+  count,
+}: {
+  listRef: RefObject<HTMLElement | null>;
+  selected: number;
+  count: number;
+}) {
+  const barRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const bar = barRef.current;
+    if (!list || !bar) return;
+    // shortcut: a renamed tab with an unchanged count waits for the next resize, fine for fixed labels.
+    const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].slice(0, count);
+    const tab = tabs[selected];
+    const place = () => {
+      bar.style.opacity = tab ? "1" : "0";
+      if (tab) bar.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+    };
+    place();
+    // The first placement must not slide in from the left edge.
+    const frame = requestAnimationFrame(() => (bar.dataset.ready = "true"));
+    const stop = observeResize([list, ...tabs], place);
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
+  }, [listRef, selected, count]);
+  return (
+    <span
+      ref={barRef}
+      aria-hidden
+      data-tab-indicator=""
+      className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-primary opacity-0 data-ready:transition-transform data-ready:duration-200 data-ready:ease-drawer motion-reduce:transition-none!"
+    />
   );
 }
 
@@ -46,6 +104,7 @@ export function UnderlineTabs({
 }) {
   const id = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = KEY_STEP[event.key];
     if (!step) return;
@@ -57,10 +116,11 @@ export function UnderlineTabs({
   return (
     <>
       <div
+        ref={listRef}
         role="tablist"
         aria-label={label}
         className={cn(
-          "flex overflow-x-auto border-b border-border",
+          "relative flex overflow-x-auto border-b border-border",
           size === "sm" ? "gap-4" : "gap-5",
           inset && "px-4",
         )}
@@ -88,11 +148,14 @@ export function UnderlineTabs({
               )}
               onClick={() => onSelect(index)}
             >
-              {tab.label}
+              <span data-label={tab.label} className={TAB_LABEL_CLASS}>
+                {tab.label}
+              </span>
               {tab.badge}
             </button>
           );
         })}
+        <TabIndicator listRef={listRef} selected={selected} count={tabs.length} />
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${selected}`}>
         {children}
