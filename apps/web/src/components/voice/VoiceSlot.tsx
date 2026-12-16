@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 /**
  * The composer swaps its button row as it collapses, expands or shows a question. The mic lives in
@@ -15,11 +15,8 @@ export function useVoiceHost(): HTMLElement {
 
 /** Marks where the mic shows. Render one slot in each layout of the composer. */
 export function VoiceSlot({ host, className }: { host: HTMLElement; className?: string }) {
-  const attach = useCallback(
-    (slot: HTMLDivElement | null) => {
-      if (slot) slot.append(host);
-    },
-    [host],
-  );
+  const attach = (slot: HTMLDivElement | null) => {
+    if (slot) slot.append(host);
+  };
   return <div ref={attach} data-voice-slot="" className={className} />;
 }

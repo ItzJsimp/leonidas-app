@@ -11,6 +11,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { commandErrorMessage } from "../scribe/home.logic";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { rovingGroup } from "../../lib/rovingGroup";
 
 export interface RewriteSelection {
   readonly start: number;
@@ -91,6 +92,7 @@ export function ComposerRewriteBar({ environmentId, readSelection, replace }: Pr
   if (!undo && !error && !running && (!selection || presets.length === 0)) return null;
   return (
     <div
+      ref={rovingGroup}
       role="toolbar"
       aria-label="Rewrite selected text"
       // A tap here must not end the text selection.
