@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { RAIL_GROUP_LABELS, railItems } from "../components/twoState/railItems";
 import { GUIDES, fillAi, guideFor, guideName, parseAiName, tabTooltip } from "./guides";

@@ -1,0 +1,83 @@
+import { useEffect, useState, type ReactElement } from "react";
+
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
+
+import { fillAi, guideFor, guideName, type Guide } from "./guides";
+import { useAiName } from "./useAiName";
+
+/** How long the short line shows before the full card grows (the teaching spec, surface 1). */
+export const GUIDE_CARD_DELAY_MS = 1000;
+
+/** True once `open` has stayed true for `delayMs`. It resets when `open` ends. */
+export function useGrownAfter(open: boolean, delayMs: number = GUIDE_CARD_DELAY_MS): boolean {
+  const [grownFor, setGrownFor] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setGrownFor(true), delayMs);
+    return () => {
+      clearTimeout(timer);
+      setGrownFor(false);
+    };
+  }, [open, delayMs]);
+  return open && grownFor;
+}
+
+/** The full card: name, line, a small drawing, and one pro move. */
+export function GuideCard({ guide, ai }: { readonly guide: Guide; readonly ai: string | null }) {
+  const move = guide.moves[0];
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 py-1 text-left" data-slot="guide-card">
+      <p className="truncate text-sm font-semibold">{guideName(guide, ai)}</p>
+      <p>{fillAi(guide.line, ai)}</p>
+      {guide.picture ? (
+        <div aria-hidden className="flex flex-col gap-1 rounded-md border border-border p-1.5">
+          {guide.picture.map((row, index) => (
+            <div
+              key={row}
+              className={cn(
+                "truncate rounded-sm px-1.5 py-1 text-3xs",
+                index === 0
+                  ? "bg-primary/14 text-primary ring-1 ring-primary/40"
+                  : "bg-secondary text-secondary-foreground",
+              )}
+            >
+              {row}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {move ? (
+        <p>
+          <span className="font-semibold">Pro move.</span> {fillAi(move, ai)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The tooltip for a tab, a sidebar heading or a named feature. The short line shows first. The full
+ * card grows 1 second after it opens, by hover or by keyboard focus. A small button keeps `Tip`.
+ */
+export function GuideTip({
+  guideId,
+  children,
+}: {
+  readonly guideId: string;
+  readonly children: ReactElement;
+}) {
+  const guide = guideFor(guideId);
+  const [open, setOpen] = useState(false);
+  const grown = useGrownAfter(open);
+  const ai = useAiName();
+  if (!guide) return children;
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger render={children} />
+      <TooltipPopup className={grown ? "max-w-72" : undefined}>
+        {grown ? <GuideCard guide={guide} ai={ai} /> : fillAi(guide.line, ai)}
+      </TooltipPopup>
+    </Tooltip>
+  );
+}

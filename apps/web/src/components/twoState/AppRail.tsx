@@ -56,6 +56,9 @@ import {
 import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
+import { GuideTip } from "~/teach/GuideTip";
+import { guideFor, guideName } from "~/teach/guides";
+import { useAiName } from "~/teach/useAiName";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 
 import {
@@ -308,20 +311,25 @@ function RailSection({
   const saved = useTwoStateStore((state) => state.railGroups[group]);
   const setRailGroup = useTwoStateStore((state) => state.setRailGroup);
   const open = isRailGroupOpen(group, saved);
+  const guide = guideFor(`group-${group}`);
+  const ai = useAiName();
+  const heading = guide ? guideName(guide, ai) : RAIL_GROUP_LABELS[group];
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setRailGroup(group, !open)}
-        className={cn(
-          CONTROL_CLASS,
-          "mt-2 h-7 w-full justify-between px-2.5 text-xs font-semibold",
-        )}
-      >
-        {RAIL_GROUP_LABELS[group]}
-        <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
-      </button>
+      <GuideTip guideId={`group-${group}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setRailGroup(group, !open)}
+          className={cn(
+            CONTROL_CLASS,
+            "mt-2 h-7 w-full justify-between gap-2 px-2.5 text-xs font-semibold",
+          )}
+        >
+          <span className="min-w-0 truncate">{heading}</span>
+          <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
+        </button>
+      </GuideTip>
       {(open ? items : items.filter(keep)).map(renderItem)}
     </>
   );
@@ -381,7 +389,7 @@ function RailLink({
     </>
   );
   return (
-    <Tip text={item.tooltip}>
+    <GuideTip guideId={item.id}>
       {item.id === "chat" && lastThread ? (
         <Link
           to="/$environmentId/$threadId"
@@ -395,7 +403,7 @@ function RailLink({
           {content}
         </Link>
       )}
-    </Tip>
+    </GuideTip>
   );
 }
 
