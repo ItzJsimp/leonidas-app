@@ -91,6 +91,8 @@ import { ActionToolkit } from "./toolkits/actions/tools.ts";
 import * as InsightHandlers from "./toolkits/insight/handlers.ts";
 import { InsightToolkit } from "./toolkits/insight/tools.ts";
 import { ContentToolkit } from "./toolkits/content/tools.ts";
+import * as ImagesHandlers from "./toolkits/images/handlers.ts";
+import { ImagesToolkit } from "./toolkits/images/tools.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   HttpServerRequest.toURL(request).pipe(
@@ -1155,6 +1157,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(MarketingToolkit, MarketingHandlers.layer),
   toolkitRegistration(MailToolkit, MailHandlers.layer),
   toolkitRegistration(ContentToolkit, ContentHandlers.layer),
+  toolkitRegistration(ImagesToolkit, ImagesHandlers.layer),
   toolkitRegistration(InsightToolkit, InsightHandlers.layer),
   toolkitRegistration(ActionToolkit, ActionHandlers.layer),
 );

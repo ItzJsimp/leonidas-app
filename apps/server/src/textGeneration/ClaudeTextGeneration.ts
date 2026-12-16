@@ -190,6 +190,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     const runClaudeCommand = Effect.fn("runClaudeJson.runClaudeCommand")(function* () {
       const workingDirectory =
         operation === "generateThreadTitle" ||
+        operation === "improveImagePrompt" ||
         operation === "generatePromptSuggestion" ||
         operation === "pickSkills" ||
         operation === "draftAgent" ||

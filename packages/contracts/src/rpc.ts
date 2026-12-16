@@ -169,8 +169,13 @@ import {
   ImagesGenerateInput,
   ImagesGenerateResult,
   ImagesKeepInput,
+  ImagesImportReferenceInput,
+  ImagesDeleteInput,
+  ImagesRetentionInput,
   ImagesRetryInput,
   ImagesSetBaseUrlInput,
+  ImagesSetupInput,
+  ImagesSetupState,
   ImagesState,
   ImagesSubscribeInput,
 } from "./images.ts";
@@ -915,6 +920,11 @@ export const WS_METHODS = {
   imagesKeep: "images.keep",
   imagesRetry: "images.retry",
   imagesSetBaseUrl: "images.setBaseUrl",
+  imagesSetup: "images.setup",
+  imagesImportReference: "images.importReference",
+  imagesDelete: "images.delete",
+  imagesSetRetention: "images.setRetention",
+  imagesImprovePrompt: "images.improvePrompt",
   localModelsSubscribe: "localModels.subscribe",
   localModelsPull: "localModels.pull",
   localModelsCancelPull: "localModels.cancelPull",
@@ -2298,6 +2308,46 @@ const WsImagesSetBaseUrlRpc = defineWsRpc(WS_METHODS.imagesSetBaseUrl, {
   category: "workspace",
   payload: ImagesSetBaseUrlInput,
   success: Schema.Struct({ baseUrl: Schema.String }),
+  error: ImagesRpcError,
+});
+
+const WsImagesSetupRpc = defineWsRpc(WS_METHODS.imagesSetup, {
+  scope: AuthSettingsWriteScope,
+  category: "workspace",
+  payload: ImagesSetupInput,
+  success: ImagesSetupState,
+  error: ImagesRpcError,
+});
+
+const WsImagesImportReferenceRpc = defineWsRpc(WS_METHODS.imagesImportReference, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: ImagesImportReferenceInput,
+  success: Schema.Struct({ itemId: Schema.String }),
+  error: ImagesRpcError,
+});
+const WsImagesDeleteRpc = defineWsRpc(WS_METHODS.imagesDelete, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: ImagesDeleteInput,
+  success: Schema.Struct({ removed: Schema.Boolean }),
+  error: ImagesRpcError,
+});
+const WsImagesRetentionRpc = defineWsRpc(WS_METHODS.imagesSetRetention, {
+  scope: AuthSettingsWriteScope,
+  category: "workspace",
+  payload: ImagesRetentionInput,
+  success: Schema.Struct({ enabled: Schema.Boolean }),
+  error: ImagesRpcError,
+});
+const WsImagesImprovePromptRpc = defineWsRpc(WS_METHODS.imagesImprovePrompt, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: Schema.Struct({
+    projectId: ImagesGenerateInput.fields.projectId,
+    prompt: Schema.String.pipe(Schema.check(Schema.isMinLength(1), Schema.isMaxLength(4000))),
+  }),
+  success: Schema.Struct({ prompt: Schema.String }),
   error: ImagesRpcError,
 });
 
@@ -4945,6 +4995,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsImagesKeepRpc,
   WsImagesRetryRpc,
   WsImagesSetBaseUrlRpc,
+  WsImagesSetupRpc,
+  WsImagesImportReferenceRpc,
+  WsImagesDeleteRpc,
+  WsImagesRetentionRpc,
+  WsImagesImprovePromptRpc,
   WsLocalModelsSubscribeRpc,
   WsLocalModelsPullRpc,
   WsLocalModelsCancelPullRpc,

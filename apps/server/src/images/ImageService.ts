@@ -9,25 +9,44 @@ import {
   type ImagesGenerateInput,
   type ImagesGenerateResult,
   type ImagesKeepInput,
+  type ImagesImportReferenceInput,
+  type ImagesDeleteInput,
+  type ImagesRetentionInput,
   type ImagesRetryInput,
   type ImagesSetBaseUrlInput,
   type ImagesState,
+  type ImagesSetupInput,
+  type ImagesSetupState,
   type Project,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as NodeFS from "node:fs";
+import * as NodeFSP from "node:fs/promises";
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as NetService from "@t3tools/shared/Net";
 
 import * as ServerConfig from "../config.ts";
+import * as HardwareWatch from "../hardwareWatch/HardwareWatch.ts";
 import { DEFAULT_COMFY_URL, createComfyAdapter, normalizeBaseUrl } from "./comfyAdapter.ts";
 import { ImagesEngine } from "./ImagesEngine.ts";
 import { withOnDemandStart, type LaunchConfig } from "./onDemandSource.ts";
+import { engineDownloadBytes, installImageEngine } from "./engineInstall.ts";
+import { modelDownloadBytes } from "@t3tools/shared/imageAssets";
+import { installImageModel, writeImageModelPaths } from "./modelInstall.ts";
+import {
+  parseThreadSegmentFromAttachmentId,
+  PENDING_ATTACHMENT_THREAD_SEGMENT,
+  resolveAttachmentPathById,
+} from "../attachmentStore.ts";
 
 /** How often the panel re-checks that ComfyUI answers while it is open. */
 const STATUS_POLL_MS = 5_000;
@@ -41,6 +60,17 @@ export class ImageService extends Context.Service<
       project: Project,
       input: ImagesGenerateInput,
     ) => Effect.Effect<ImagesGenerateResult, ImagesError>;
+    readonly importReference: (
+      project: Project,
+      input: ImagesImportReferenceInput,
+    ) => Effect.Effect<{ readonly itemId: string }, ImagesError>;
+    readonly remove: (
+      project: Project,
+      input: ImagesDeleteInput,
+    ) => Effect.Effect<{ readonly removed: boolean }, ImagesError>;
+    readonly setRetention: (
+      input: ImagesRetentionInput,
+    ) => Effect.Effect<{ readonly enabled: boolean }, ImagesError>;
     readonly cancel: (
       input: ImagesCancelInput,
     ) => Effect.Effect<{ readonly cancelled: number }, ImagesError>;
@@ -55,6 +85,9 @@ export class ImageService extends Context.Service<
     readonly setBaseUrl: (
       input: ImagesSetBaseUrlInput,
     ) => Effect.Effect<{ readonly baseUrl: string }, ImagesError>;
+    readonly setup: (
+      input: ImagesSetupInput,
+    ) => Effect.Effect<ImagesSetupState, ImagesError, HardwareWatch.HardwareWatch>;
   }
 >()("t3/images/ImageService") {}
 
@@ -89,25 +122,36 @@ const readLaunchConfig = (file: string): LaunchConfig | null => {
   const idle = settings["idleMinutes"];
   return {
     command,
+    ...(Array.isArray(settings["startArgs"]) &&
+    settings["startArgs"].every((arg) => typeof arg === "string")
+      ? { args: settings["startArgs"] as string[] }
+      : {}),
     folder: folder.length > 0 ? folder : null,
     idleMinutes: typeof idle === "number" && idle >= 1 ? Math.round(idle) : 10,
   };
 };
 
 /** Start the command in the background. The returned kill stops the whole process tree. */
-const launchComfy = (config: LaunchConfig) => {
-  const child = NodeChildProcess.spawn(config.command, {
+const launchComfy = (config: LaunchConfig, platform: NodeJS.Platform) => {
+  const child = NodeChildProcess.spawn(config.command, [...(config.args ?? [])], {
     cwd: config.folder ?? undefined,
-    shell: true,
+    shell: config.args === undefined,
     stdio: "ignore",
     windowsHide: true,
   });
-  child.once("error", () => undefined);
+  let exited = false;
+  child.once("error", () => {
+    exited = true;
+  });
+  child.once("exit", () => {
+    exited = true;
+  });
   const pid = child.pid;
   return {
+    hasExited: () => exited,
     kill: () => {
-      if (pid === undefined) return;
-      if (process.platform === "win32") {
+      if (pid === undefined || exited) return;
+      if (platform === "win32") {
         NodeChildProcess.execFile("taskkill", ["/PID", String(pid), "/T", "/F"], () => undefined);
       } else {
         child.kill();
@@ -117,14 +161,49 @@ const launchComfy = (config: LaunchConfig) => {
 };
 
 const make = Effect.gen(function* () {
+  const platform = yield* HostProcess.Platform;
+  const arch = yield* HostProcess.Architecture;
+  const scope = yield* Effect.scope;
+  const clock = yield* Clock.Clock;
   const config = yield* ServerConfig.ServerConfig;
+  const net = yield* NetService.NetService;
   const settingsFile = NodePath.join(config.stateDir, "images", "settings.json");
+  const retentionFile = NodePath.join(config.stateDir, "images", "retention.json");
+  let retentionEnabled = readSettings(retentionFile)["enabled"] === true;
   let baseUrl = readSavedBaseUrl(settingsFile) ?? DEFAULT_COMFY_URL;
 
   const changes = yield* PubSub.sliding<void>(1);
+  let setupController: AbortController | null = null;
+  let setupState: ImagesSetupState = {
+    platform,
+    architecture: arch,
+    phase: readLaunchConfig(settingsFile)?.args ? "ready" : "not-installed",
+    received: 0,
+    total: platform === "win32" || platform === "darwin" ? engineDownloadBytes(platform) : 0,
+    engineBytes: platform === "win32" || platform === "darwin" ? engineDownloadBytes(platform) : 0,
+    folder:
+      typeof readSettings(settingsFile)["installFolder"] === "string"
+        ? (readSettings(settingsFile)["installFolder"] as string)
+        : config.stateDir,
+    error: null,
+    installedModelIds: Array.isArray(readSettings(settingsFile)["installedModelIds"])
+      ? (readSettings(settingsFile)["installedModelIds"] as string[]).filter(
+          (id) => typeof id === "string",
+        )
+      : [],
+  };
+  yield* Effect.addFinalizer(() => Effect.sync(() => setupController?.abort()));
   const source = withOnDemandStart(createComfyAdapter({ baseUrl: () => baseUrl }), {
     readConfig: () => readLaunchConfig(settingsFile),
-    launch: launchComfy,
+    launch: async (launchConfig) => {
+      if (launchConfig.args === undefined) return launchComfy(launchConfig, platform);
+      const port = await Effect.runPromise(net.findAvailablePort(8189));
+      baseUrl = `http://127.0.0.1:${port}`;
+      return launchComfy(
+        { ...launchConfig, args: [...launchConfig.args, "--port", String(port)] },
+        platform,
+      );
+    },
     // Effect timers keep the timer and the wait on the same fiber system as the rest of the server.
     setTimer: (run, ms) => Effect.runFork(Effect.andThen(Effect.sleep(ms), Effect.sync(run))),
     clearTimer: (timer) => {
@@ -147,6 +226,30 @@ const make = Effect.gen(function* () {
       detail: cause instanceof Error ? cause.message : String(cause),
     });
 
+  const cleanupQueue = yield* Queue.sliding<string>(128);
+  const cleanupLast = new Map<string, number>();
+  yield* Stream.fromQueue(cleanupQueue).pipe(
+    Stream.runForEach((root) =>
+      Effect.tryPromise({
+        try: (signal) => engine.cleanup(root, () => retentionEnabled && !signal.aborted),
+        catch: storage,
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Image cleanup failed", { detail: error.detail }),
+        ),
+      ),
+    ),
+    Effect.forkIn(scope),
+  );
+  const scheduleCleanup = Effect.fn("ImageService.scheduleCleanup")(function* (root: string) {
+    const now = clock.currentTimeMillisUnsafe();
+    if (!retentionEnabled || now - (cleanupLast.get(root) ?? 0) < 86400000) return;
+    cleanupLast.delete(root);
+    cleanupLast.set(root, now);
+    if (cleanupLast.size > 128) cleanupLast.delete(cleanupLast.keys().next().value!);
+    yield* Queue.offer(cleanupQueue, root);
+  });
+
   const subscribe = (project: Project): Stream.Stream<ImagesState, ImagesError> =>
     Stream.unwrap(
       Effect.gen(function* () {
@@ -154,7 +257,12 @@ const make = Effect.gen(function* () {
           try: () => engine.hydrate(project.workspaceRoot),
           catch: storage,
         });
-        const snapshot = Effect.sync(() => engine.snapshot(project.workspaceRoot));
+        yield* scheduleCleanup(project.workspaceRoot);
+        const snapshot = Effect.sync(() => ({
+          ...engine.snapshot(project.workspaceRoot),
+          setup: setupState,
+          retentionEnabled,
+        }));
         // The first snapshot goes out at once. The tick checks the connection and publishes a change.
         const polling = Stream.tick(STATUS_POLL_MS).pipe(
           Stream.mapEffect(() => Effect.promise(() => engine.refreshStatus())),
@@ -178,12 +286,34 @@ const make = Effect.gen(function* () {
           detail: `Unknown model: ${unknown}`,
         });
       }
-      return engine.enqueue({
-        workspaceRoot: project.workspaceRoot,
-        prompt: input.prompt,
-        modelIds: input.modelIds,
-        seed: input.seed,
-        count: input.count,
+      if (setupController)
+        return yield* new ImagesError({
+          reason: "invalid_input",
+          detail: "Wait for image setup to finish.",
+        });
+      return yield* Effect.try({
+        try: () =>
+          engine.enqueue({
+            workspaceRoot: project.workspaceRoot,
+            prompt: input.prompt,
+            modelIds: input.modelIds,
+            seed: input.seed,
+            count: input.count,
+            ...(input.width === undefined ? {} : { width: input.width }),
+            ...(input.height === undefined ? {} : { height: input.height }),
+            ...(input.referenceItemId === undefined
+              ? {}
+              : { referenceItemId: input.referenceItemId }),
+            ...(input.maskPng === undefined ? {} : { maskPng: input.maskPng }),
+            ...(input.clientRequestId === undefined
+              ? {}
+              : { clientRequestId: input.clientRequestId }),
+          }),
+        catch: (cause) =>
+          new ImagesError({
+            reason: "invalid_input",
+            detail: cause instanceof Error ? cause.message : "Invalid image request.",
+          }),
       });
     });
 
@@ -237,14 +367,204 @@ const make = Effect.gen(function* () {
       return { baseUrl: next };
     });
 
+  const setup = Effect.fn("ImageService.setup")(function* (input: ImagesSetupInput) {
+    if (setupController) return setupState;
+    if (!NodePath.isAbsolute(input.folder)) {
+      return yield* new ImagesError({
+        reason: "invalid_input",
+        detail: "Choose an absolute installation folder.",
+      });
+    }
+    const hardwareWatch = yield* HardwareWatch.HardwareWatch;
+    const sample = yield* hardwareWatch.latestSample;
+    const supportedGpu =
+      platform === "darwin" && arch === "arm64"
+        ? true
+        : platform === "win32" &&
+          arch === "x64" &&
+          sample?.gpus.some(
+            (gpu) => /nvidia/i.test(gpu.name) && (gpu.vramTotalBytes ?? 0) >= 6 * 1024 ** 3,
+          );
+    if (!supportedGpu || !sample || sample.memory.totalBytes < 8 * 1024 ** 3) {
+      return yield* new ImagesError({
+        reason: "invalid_input",
+        detail:
+          "Setup needs NVIDIA graphics with 6 GB or Apple Silicon, plus 8 GB of memory. Wait for the hardware check.",
+      });
+    }
+    if (setupController) return setupState;
+    if (engine.isBusy())
+      return yield* new ImagesError({
+        reason: "invalid_input",
+        detail: "Finish or cancel the image queue before setup.",
+      });
+    const controller = new AbortController();
+    const modelId = input.modelId ?? "flux2klein";
+    const engineBytes = engineDownloadBytes(platform === "darwin" ? "darwin" : "win32");
+    const totalBytes = engineBytes + modelDownloadBytes(modelId);
+    setupController = controller;
+    setupState = {
+      ...setupState,
+      phase: "downloading",
+      folder: input.folder,
+      received: 0,
+      error: null,
+      total: totalBytes,
+      modelId,
+    };
+    PubSub.publishUnsafe(changes, undefined);
+    const install = Effect.tryPromise({
+      try: async () => {
+        let lastUpdate = 0;
+        const root = NodePath.join(input.folder, "LeonidasImages");
+        const savedSettings = readSettings(settingsFile);
+        const previousFolders = Array.isArray(savedSettings["modelFolders"])
+          ? (savedSettings["modelFolders"] as unknown[]).filter(
+              (folder): folder is string => typeof folder === "string",
+            )
+          : [];
+        if (typeof savedSettings["installFolder"] === "string") {
+          previousFolders.push(
+            NodePath.join(savedSettings["installFolder"], "LeonidasImages", "data", "models"),
+          );
+        }
+        const reused = await installImageModel({
+          modelId,
+          folder: NodePath.join(root, "data", "models"),
+          existingFolders: [...(input.existingFolders ?? []), ...previousFolders],
+          reserveBytes: 12 * 1024 ** 3,
+          signal: controller.signal,
+          onProgress: (received) => {
+            setupState = {
+              ...setupState,
+              phase: "downloading",
+              received,
+            };
+            if (
+              clock.currentTimeMillisUnsafe() - lastUpdate >= 1000 ||
+              setupState.received === totalBytes
+            ) {
+              lastUpdate = clock.currentTimeMillisUnsafe();
+              PubSub.publishUnsafe(changes, undefined);
+            }
+          },
+        });
+        const launch = await installImageEngine({
+          folder: input.folder,
+          platform,
+          arch,
+          signal: controller.signal,
+          onProgress: (received, total) => {
+            setupState = {
+              ...setupState,
+              received: modelDownloadBytes(modelId) + received,
+              total: totalBytes,
+              phase: received === total ? "extracting" : "downloading",
+            };
+            if (clock.currentTimeMillisUnsafe() - lastUpdate >= 250 || received === total) {
+              lastUpdate = clock.currentTimeMillisUnsafe();
+              PubSub.publishUnsafe(changes, undefined);
+            }
+          },
+        });
+        const extraPaths = NodePath.join(root, "model-paths.yaml");
+        const modelFolders = [...new Set([...previousFolders, ...reused])];
+        await writeImageModelPaths(extraPaths, modelFolders);
+        const installedModelIds = [...new Set([...(setupState.installedModelIds ?? []), modelId])];
+        await NodeFSP.mkdir(NodePath.dirname(settingsFile), { recursive: true });
+        await NodeFSP.writeFile(
+          settingsFile,
+          JSON.stringify({
+            ...readSettings(settingsFile),
+            startCommand: launch.command,
+            startArgs: [...launch.args, "--extra-model-paths-config", extraPaths],
+            startFolder: launch.folder,
+            idleMinutes: 1,
+            installedModelIds,
+            installFolder: input.folder,
+            modelFolders,
+          }),
+        );
+        source.reset();
+        setupState = { ...setupState, phase: "ready", error: null, installedModelIds };
+      },
+      catch: storage,
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          setupState = {
+            ...setupState,
+            phase: controller.signal.aborted ? "cancelled" : "error",
+            error: error.detail ?? "Image setup failed. Try again.",
+          };
+        }),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          setupController = null;
+          PubSub.publishUnsafe(changes, undefined);
+        }),
+      ),
+    );
+    yield* Effect.forkIn(install, scope);
+    return setupState;
+  });
+
   return ImageService.of({
+    remove: (project, input) =>
+      Effect.tryPromise({
+        try: async () => ({
+          removed: await engine.remove({
+            workspaceRoot: project.workspaceRoot,
+            itemId: input.itemId,
+          }),
+        }),
+        catch: storage,
+      }),
+    setRetention: Effect.fn("ImageService.setRetention")(function* (input) {
+      yield* Effect.try({
+        try: () => {
+          NodeFS.mkdirSync(NodePath.dirname(retentionFile), { recursive: true });
+          NodeFS.writeFileSync(`${retentionFile}.tmp`, JSON.stringify({ enabled: input.enabled }));
+          NodeFS.renameSync(`${retentionFile}.tmp`, retentionFile);
+          retentionEnabled = input.enabled;
+          cleanupLast.clear();
+          PubSub.publishUnsafe(changes, undefined);
+        },
+        catch: storage,
+      });
+      for (const root of engine.workspaceRoots()) yield* scheduleCleanup(root);
+      return { enabled: retentionEnabled };
+    }),
+    importReference: Effect.fn("ImageService.importReference")(function* (project, input) {
+      const file =
+        parseThreadSegmentFromAttachmentId(input.attachmentId) === PENDING_ATTACHMENT_THREAD_SEGMENT
+          ? resolveAttachmentPathById({
+              attachmentsDir: config.attachmentsDir,
+              attachmentId: input.attachmentId,
+            })
+          : null;
+      if (!file)
+        return yield* new ImagesError({
+          reason: "invalid_input",
+          detail: "Upload a PNG image before importing it.",
+        });
+      return yield* Effect.tryPromise({
+        try: () => engine.importReference({ workspaceRoot: project.workspaceRoot, file }),
+        catch: storage,
+      });
+    }),
     subscribe,
     generate,
     cancel: (input) =>
-      Effect.promise(() => engine.cancel(input)).pipe(Effect.map((cancelled) => ({ cancelled }))),
+      Effect.promise(() => {
+        if (input.stopRunning && input.jobId === undefined) setupController?.abort();
+        return engine.cancel(input);
+      }).pipe(Effect.map((cancelled) => ({ cancelled }))),
     keep,
     retry,
     setBaseUrl,
+    setup,
   });
 });
 
