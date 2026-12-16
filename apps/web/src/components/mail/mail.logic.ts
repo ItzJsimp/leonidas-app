@@ -38,3 +38,20 @@ export function replyDraftFor(
 export function senderLabel(fromName: string, fromAddress: string): string {
   return fromName.trim() === "" ? fromAddress : fromName;
 }
+
+/** Splits text on web addresses. Long tracking addresses read as their site name. */
+export function splitLinks(
+  text: string,
+): ReadonlyArray<{ readonly at: number; readonly text: string; readonly href?: string }> {
+  const parts: { at: number; text: string; href?: string }[] = [];
+  let end = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/g)) {
+    const href = match[0];
+    if (match.index > end) parts.push({ at: end, text: text.slice(end, match.index) });
+    const host = URL.canParse(href) ? new URL(href).hostname.replace(/^www\./, "") : href;
+    parts.push({ at: match.index, text: href.length > 48 ? `${host}/…` : href, href });
+    end = match.index + href.length;
+  }
+  if (end < text.length) parts.push({ at: end, text: text.slice(end) });
+  return parts;
+}

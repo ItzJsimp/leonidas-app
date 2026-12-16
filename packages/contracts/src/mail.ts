@@ -27,6 +27,8 @@ export const MailThreadMessageView = Schema.Struct({
   ...MailSummaryView.fields,
   to: Schema.String,
   bodyText: Schema.String,
+  /** Untrusted sender HTML. The client renders it only in a sandbox. */
+  bodyHtml: Schema.optionalKey(Schema.String),
   attachmentNames: Schema.Array(Schema.String),
 });
 export type MailThreadMessageView = typeof MailThreadMessageView.Type;
@@ -44,6 +46,8 @@ export const MailListInput = Schema.Struct({
   labelId: Schema.optionalKey(Schema.String),
   pageToken: Schema.optionalKey(Schema.String),
   limit: Schema.optionalKey(Schema.Number),
+  /** Answer from the local copy of the inbox only, with no call to the provider. */
+  cached: Schema.optionalKey(Schema.Boolean),
 });
 export type MailListInput = typeof MailListInput.Type;
 

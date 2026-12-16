@@ -1,6 +1,21 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
+import { formatMailWhen, replyDraftFor, senderLabel, splitLinks } from "./mail.logic";
+
+describe("splitLinks", () => {
+  it("turns addresses into links and shortens long ones", () => {
+    const long = `https://www.shop.test/track?id=${"a".repeat(60)}`;
+    const got = splitLinks(`Track: ${long}. Or https://shop.test/a.`);
+    expect(got.map((p) => p.text)).toEqual([
+      "Track: ",
+      "shop.test/…",
+      ". Or ",
+      "https://shop.test/a",
+      ".",
+    ]);
+    expect(got[1]!.href).toBe(long);
+  });
+});
 
 describe("replyDraftFor", () => {
   const msg = (fromAddress: string, subject: string) => ({ fromAddress, subject });

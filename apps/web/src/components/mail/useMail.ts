@@ -20,8 +20,15 @@ export function useMailboxes() {
   );
 }
 
-/** One page of a mailbox. `query` is Gmail search text. An empty query shows the inbox. */
-export function useMailList(mailbox: string | null, query: string) {
+/**
+ * One page of a mailbox. `query` is Gmail search text. An empty query shows the inbox. `cached`
+ * answers from the server's local copy, with no call to Gmail.
+ */
+export function useMailList(
+  mailbox: string | null,
+  query: string,
+  page: { readonly pageToken?: string | undefined; readonly cached?: boolean } = {},
+) {
   const environmentId = usePrimaryEnvironmentId();
   const text = query.trim();
   return useEnvironmentQuery(
@@ -29,7 +36,13 @@ export function useMailList(mailbox: string | null, query: string) {
       ? null
       : serverEnvironment.mailList({
           environmentId,
-          input: { mailbox, limit: 50, ...(text === "" ? {} : { query: text }) },
+          input: {
+            mailbox,
+            limit: 50,
+            ...(text === "" ? {} : { query: text }),
+            ...(page.pageToken === undefined ? {} : { pageToken: page.pageToken }),
+            ...(page.cached ? { cached: true } : {}),
+          },
         }),
   );
 }
