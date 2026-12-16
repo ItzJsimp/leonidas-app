@@ -1988,7 +1988,7 @@ code {
   }
 }
 
-/* Rail rows that a group reveals fade in. Checkbox marks pop in. Reduced motion keeps opacity only. */
+/* Rail rows that a group reveals fade in. A checkbox mark pops in when the user checks it. Reduced motion keeps opacity only. */
 @media (prefers-reduced-motion: no-preference) {
   [data-rail-reveal] {
     transition:
@@ -1999,7 +1999,8 @@ code {
       translate: 0 -4px;
     }
   }
-  [data-slot="checkbox-indicator"][data-checked] {
+  /* :focus limits the pop to the box the user just changed, not every checked box on mount. */
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
     transition:
       opacity 120ms var(--ease-out-strong),
       scale 120ms var(--ease-out-strong);
@@ -2016,7 +2017,7 @@ code {
       opacity: 0;
     }
   }
-  [data-slot="checkbox-indicator"][data-checked] {
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
     transition: opacity 120ms var(--ease-out-strong);
     @starting-style {
       opacity: 0;
