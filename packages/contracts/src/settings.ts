@@ -1450,7 +1450,19 @@ export function effectiveAiLevel(level: AiLevel, sinceDay: string, today: string
   return level === "new" ? "beginner" : level === "beginner" ? "comfortable" : level;
 }
 
+/** How the project list groups and sorts. The computer keeps it, so each linked device shows the same list. */
+export const ProjectListView = Schema.Struct({
+  groupingMode: SidebarProjectGroupingMode,
+  groupingOverrides: Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),
+  sortOrder: SidebarProjectSortOrder,
+});
+export type ProjectListView = typeof ProjectListView.Type;
+
 export const ServerSettings = Schema.Struct({
+  /** Null until the desktop app shares its list once. */
+  projectListView: Schema.NullOr(ProjectListView).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means no client has migrated this preference yet; an empty value is
   // authoritative so another device cannot resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1825,6 +1837,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  projectListView: Schema.optionalKey(Schema.NullOr(ProjectListView)),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

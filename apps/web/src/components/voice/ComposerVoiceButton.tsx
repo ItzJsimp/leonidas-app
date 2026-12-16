@@ -4,7 +4,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { VoiceError, type EnvironmentId } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { MicIcon, SquareIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -32,6 +33,9 @@ import { VoiceSetup } from "./VoiceSetup";
 import { recordVoice, voiceAudioBase64 } from "./recordVoice";
 import { ScribePill } from "./ScribePill";
 import { describeVoiceFailure } from "./voiceErrors";
+import { voiceTake, type VoiceTake } from "./voiceTake";
+
+const isVoiceError = Schema.is(VoiceError);
 
 export function ComposerVoiceButton({
   environmentId,
@@ -57,8 +61,8 @@ export function ComposerVoiceButton({
   const [error, setError] = useState("");
   const [retainedText, setRetainedText] = useState("");
   const [seconds, setSeconds] = useState(0);
-  /** The audio of a take that did not transcribe, kept for Retry until dismissed or replaced. */
-  const [failedTake, setFailedTake] = useState<Blob | null>(null);
+  /** A take that did not transcribe, kept for Retry until dismissed or replaced. */
+  const [failedTake, setFailedTake] = useState<VoiceTake | null>(null);
   const held = state !== "idle" || setup || discordSteps || Boolean(error || retainedText);
   useEffect(() => {
     onHoldChange?.(held);
@@ -81,14 +85,14 @@ export function ComposerVoiceButton({
     useEnvironmentQuery(scribeLive({ environmentId, input: {} })).data ?? INITIAL_SCRIBE_LIVE;
   const viaEngine = Boolean(window.desktopBridge) && live.connected === true;
   const engineButton = dictateButton(live.connected, live.state);
-  const take = useRef<EngineTake>("idle");
+  const engineTake = useRef<EngineTake>("idle");
   const runStart = useAtomCommand(scribeStart, { reportFailure: false });
   const runStop = useAtomCommand(scribeStop, { reportFailure: false });
   const canEngine = useAtomValue(scribeStart.permissionAtom(environmentId));
   useEffect(() => {
     if (!viaEngine) return;
-    const step = stepEngineTake(take.current, live.state, live.lastTranscript);
-    take.current = step.take;
+    const step = stepEngineTake(engineTake.current, live.state, live.lastTranscript);
+    engineTake.current = step.take;
     if (step.insert !== null && !insert.current(`${step.insert} `)) setRetainedText(step.insert);
   }, [viaEngine, live.state, live.lastTranscript]);
   const pressEngine = async () => {
@@ -98,12 +102,17 @@ export function ComposerVoiceButton({
     const result =
       engineButton.action === "start"
         ? await runStart({ environmentId, input: { mode: "toggle" } })
-        : await runStop({ environmentId, input: { paste: take.current === "idle" } });
-    if (engineButton.action === "start" && result._tag === "Success") take.current = "started";
+        : await runStop({ environmentId, input: { paste: engineTake.current === "idle" } });
+    if (engineButton.action === "start" && result._tag === "Success")
+      engineTake.current = "started";
     if (result._tag !== "Success" && !isAtomCommandInterrupted(result)) {
       setError(commandErrorMessage(squashAtomCommandFailure(result)));
     }
   };
+  // Read ahead of the first tap, so a user with no key gets setup and not a microphone prompt.
+  const knownStatus = useEnvironmentQuery(
+    window.desktopBridge ? null : serverEnvironment.voiceStatus({ environmentId, input: {} }),
+  ).data;
   const transcribe = useAtomCommand(serverEnvironment.transcribeVoice, { reportFailure: false });
   const clear = useAtomCommand(serverEnvironment.clearVoiceKey, { reportFailure: false });
   const allowed = useAtomValue(serverEnvironment.transcribeVoice.permissionAtom(environmentId));
@@ -120,26 +129,34 @@ export function ComposerVoiceButton({
     const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
     return () => clearInterval(timer);
   }, [state]);
+  const transcribePart = async (part: Blob): Promise<string> => {
+    const audioBase64 = await voiceAudioBase64(part);
+    const result = await transcribe({
+      environmentId,
+      input: { audioBase64, mimeType: part.type, polish: true },
+    });
+    if (result._tag === "Success") return result.value.text;
+    const failure = squashAtomCommandFailure(result);
+    // Silence in one part of a long take is not a failure of the take.
+    if (isVoiceError(failure) && failure.reason === "empty_audio") return "";
+    throw failure;
+  };
   /** Resolves true when the words reached the composer. A failure keeps the audio. */
-  const write = async (blob: Blob) => {
+  const write = async (take: VoiceTake) => {
     setState("writing");
+    let text: string;
     try {
-      const audioBase64 = await voiceAudioBase64(blob);
-      if (!active.current) return false;
-      const result = await transcribe({
-        environmentId,
-        input: { audioBase64, mimeType: blob.type, polish: true },
-      });
-      if (!active.current) return false;
-      if (result._tag !== "Success") throw squashAtomCommandFailure(result);
-      setFailedTake(null);
-      if (insert.current(`${result.value.text} `)) return true;
-      setRetainedText(result.value.text);
-      return false;
+      text = await take.text();
     } catch (failure) {
-      if (active.current) setFailedTake(blob);
+      if (active.current) setFailedTake(take);
       throw failure;
     }
+    if (!active.current) return false;
+    setFailedTake(null);
+    if (!text) throw new VoiceError({ reason: "empty_audio" });
+    if (insert.current(`${text} `)) return true;
+    setRetainedText(text);
+    return false;
   };
   /** The pill says Pasted for a moment; a new take in that time keeps its own state. */
   const settle = (pasted: boolean) => {
@@ -174,16 +191,18 @@ export function ComposerVoiceButton({
     setError("");
     setState("starting");
     try {
-      const status = await executeAtomQuery(
+      // The server call takes seconds on a phone, so the mic never waits for it. Only a user with
+      // no key yet waits: setup comes first, not a microphone prompt.
+      const readStatus = executeAtomQuery(
         appAtomRegistry,
         serverEnvironment.voiceStatus({ environmentId, input: {} }),
         { refresh: true, reportFailure: false },
       );
-      if (!active.current) return;
-      if (status._tag !== "Success")
-        throw new Error("Voice status is unavailable. Reconnect this computer and try again.");
-      if (!status.value.keyConfigured) {
-        setSetup(true);
+      const lacksKey = readStatus.then(
+        (status) => status._tag === "Success" && !status.value.keyConfigured,
+      );
+      if (knownStatus?.keyConfigured === false && (await lacksKey)) {
+        if (active.current) setSetup(true);
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -195,17 +214,24 @@ export function ComposerVoiceButton({
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const session = recordVoice(stream);
+      const take = voiceTake(transcribePart);
+      const session = recordVoice(stream, take.add);
       recording.current = session;
       opening.current = false;
       if (pendingEnd.current) session[pendingEnd.current]();
       setSeconds(0);
       setFailedTake(null);
       setState("listening");
+      void lacksKey.then((lacks) => {
+        if (!lacks || !active.current || recording.current !== session) return;
+        session.cancel();
+        setSetup(true);
+      });
       const blob = await session.result;
       recording.current = null;
       if (!blob || !active.current) return;
-      pasted = await write(blob);
+      take.add(blob);
+      pasted = await write(take);
     } catch (failure) {
       if (active.current) setError(describeVoiceFailure(failure));
     } finally {

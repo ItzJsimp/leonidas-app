@@ -54,6 +54,22 @@ export const scribeRetry = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: WS_METHODS.scribeRetry,
 });
 
+/** The presets of the desktop rewrite picker, for the rewrite bar on a phone. */
+export const scribeRewritePresetsQuery = createEnvironmentRpcQueryAtomFamily(
+  connectionAtomRuntime,
+  {
+    label: "environment-data:scribe:rewrite-presets",
+    tag: WS_METHODS.scribeListRewritePresets,
+    staleTimeMs: 60_000,
+    idleTtlMs: 5 * 60_000,
+  },
+);
+
+export const scribeRewriteText = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:scribe:rewrite-text",
+  tag: WS_METHODS.scribeRewriteText,
+});
+
 /** One page of history, read on demand (the Transcripts tab pages by cursor and searches loaded pages). */
 export const scribeListHistoryPage = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:scribe:history-page",

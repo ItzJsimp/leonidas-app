@@ -8,6 +8,7 @@ use crate::contract::{
 use crate::credentials::KeyStore;
 use crate::dictionary::{SharedDictionary, VOCABULARY_CAP};
 use crate::engine::{Engine, EngineError};
+use crate::http_remote;
 use crate::local_stt::LocalModel;
 use crate::settings::{PatchError, Settings};
 use crate::suggestions::Rejects;
@@ -19,7 +20,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const MAX_BODY: usize = 64 * 1024;
+pub(crate) const MAX_BODY: usize = 64 * 1024;
 const PING_INTERVAL: Duration = Duration::from_secs(15);
 
 pub struct ServerHandle {
@@ -91,8 +92,21 @@ fn serve_with_ping(
                 }
                 if !allowed(&request, &host) {
                     error(request, 403, "forbidden");
-                } else if request.body_length().is_some_and(|len| len > MAX_BODY) {
+                } else if request
+                    .body_length()
+                    .is_some_and(|len| len > http_remote::body_limit(&request))
+                {
                     error(request, 400, "bad_request");
+                } else if http_remote::owns(&request) {
+                    // A cloud call takes seconds. Its own thread keeps status and hotkeys fast.
+                    let engine = engine.clone();
+                    let settings = services.settings.clone();
+                    if let Ok(worker) = thread::Builder::new()
+                        .name("scribe-remote".into())
+                        .spawn(move || http_remote::route(request, &engine, &settings))
+                    {
+                        streams.push(worker);
+                    }
                 } else if request.url() == "/v1/events" && request.method() == &Method::Get {
                     let events = engine.subscribe();
                     let stopping = worker_stopping.clone();
@@ -130,7 +144,7 @@ fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name, value).unwrap()
 }
 
-fn json(request: Request, status: u16, value: &impl Serialize) {
+pub(crate) fn json(request: Request, status: u16, value: &impl Serialize) {
     let response = Response::from_data(serde_json::to_vec(value).unwrap())
         .with_status_code(status)
         .with_header(header("Content-Type", "application/json"))
@@ -139,7 +153,7 @@ fn json(request: Request, status: u16, value: &impl Serialize) {
     let _ = request.respond(response);
 }
 
-fn error(request: Request, status: u16, code: &str) {
+pub(crate) fn error(request: Request, status: u16, code: &str) {
     json(request, status, &ErrorBody { error: code.into() });
 }
 
@@ -147,7 +161,7 @@ fn empty(request: Request) {
     let _ = request.respond(Response::empty(204).with_header(header("Cache-Control", "no-store")));
 }
 
-fn body<T: DeserializeOwned>(request: &mut Request) -> Result<T, ()> {
+pub(crate) fn body<T: DeserializeOwned>(request: &mut Request) -> Result<T, ()> {
     let mut bytes = Vec::new();
     request
         .as_reader()
@@ -671,6 +685,45 @@ mod tests {
             assert_eq!(self.status, status);
             assert_eq!(self.body, json!({"error": code}));
         }
+    }
+
+    #[test]
+    fn a_phone_take_and_the_rewrite_presets_have_routes() {
+        let (server, _) = settings_server("remote-text");
+        let send = |kind: &str| {
+            let head = format!(
+                "POST /v1/dictate?durationMs=900 HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\nContent-Type: {kind}\r\nContent-Length: 70000\r\n\r\n",
+                server.port(),
+            );
+            server.raw(&(head + &"a".repeat(70_000)))
+        };
+        // Private mode: no audio leaves the computer.
+        let on = r#"{"section":"transcription","values":{"privateMode":true}}"#;
+        assert_eq!(server.request("PATCH", "/v1/settings", on).status, 200);
+        let refused = send("audio/mp4");
+        assert_eq!(refused.status, 409);
+        assert_eq!(refused.body["error"], "private_mode");
+        let off = r#"{"section":"transcription","values":{"privateMode":false}}"#;
+        assert_eq!(server.request("PATCH", "/v1/settings", off).status, 200);
+        // The body is over the JSON limit of 64 KB, so this proves the audio limit applies.
+        let reply = send("audio/mp4;codecs=mp4a.40.2");
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["text"], "HELLO");
+        assert_eq!(reply.body["raw"], "hello");
+        send("text/plain").error(400, "bad_request");
+        server
+            .request("GET", "/v1/dictate", "")
+            .error(405, "method_not_allowed");
+
+        let presets = server.request("GET", "/v1/rewrite", "").body;
+        assert_eq!(presets["presets"][0]["name"], "Clarity");
+        server
+            .request("POST", "/v1/rewrite", r#"{"text":"hi","preset":"Nope"}"#)
+            .error(400, "bad_request");
+        // The fake polisher cannot rewrite, so the route reports the failure with a message.
+        let reply = server.request("POST", "/v1/rewrite", r#"{"text":"hi","preset":"Clarity"}"#);
+        assert_eq!(reply.status, 502);
+        assert_eq!(reply.body["error"], "rewrite_error");
     }
 
     #[test]

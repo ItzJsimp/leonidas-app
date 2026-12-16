@@ -1,9 +1,13 @@
+// @effect-diagnostics nodeBuiltinImport:off -- One test compares a constant with the Rust source file.
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { VOICE_MAX_AUDIO_BYTES } from "@t3tools/contracts";
+import * as NodeFS from "node:fs";
+import { ScribeEngineError, VOICE_MAX_AUDIO_BYTES } from "@t3tools/contracts";
+import { ScribeEngine } from "./ScribeEngine.ts";
 import * as Voice from "./VoiceDictation.ts";
+import { POLISH_SYSTEM_PROMPT } from "./voiceDictation.logic.ts";
 import * as Keys from "./VoiceKeyStore.ts";
 
 const key = `gsk_${"a".repeat(40)}`;
@@ -15,6 +19,8 @@ const input = {
 function service(
   fetch: (url: string, init: RequestInit) => Promise<Response>,
   initial: string | null = key,
+  dictate: ScribeEngine["Service"]["dictate"] = () =>
+    Effect.fail(new ScribeEngineError({ reason: "offline" })),
 ) {
   let stored = Option.fromNullishOr(initial);
   return Voice.VoiceDictation.pipe(
@@ -23,6 +29,7 @@ function service(
         Layer.provide(
           Layer.mergeAll(
             Layer.succeed(Voice.GroqHttp, { fetch }),
+            Layer.mock(ScribeEngine, { dictate }),
             Layer.succeed(Keys.VoiceKeyStore, {
               get: Effect.sync(() => stored),
               set: (value) =>
@@ -41,6 +48,39 @@ function service(
 }
 
 describe("composer voice service", () => {
+  const noGroq = async (): Promise<Response> => {
+    throw new Error("Groq must not be called from here");
+  };
+  it.effect("uses the Scribe engine, so a phone take gets the desktop clean-up", () =>
+    Effect.gen(function* () {
+      const reply = { text: "Cleaned.", polished: true, transcribeMs: 5, polishMs: 6 };
+      const voice = yield* service(noGroq, key, (take) => {
+        expect(take.mimeType).toBe("audio/webm");
+        expect(take.audio.byteLength).toBe(1024);
+        return Effect.succeed({ ...reply, raw: "cleaned" });
+      });
+      expect(yield* voice.transcribe(input)).toEqual({ ...reply, rawText: "cleaned" });
+    }),
+  );
+  it.effect("sends no audio out when Scribe private mode is on", () =>
+    Effect.gen(function* () {
+      const voice = yield* service(noGroq, key, () =>
+        Effect.fail(new ScribeEngineError({ reason: "invalid_state" })),
+      );
+      expect(yield* Effect.flip(voice.transcribe(input))).toMatchObject({ reason: "private_mode" });
+    }),
+  );
+  it("cleans up with the engine's own instructions when no engine runs", () => {
+    const file = new URL("../../../../services/scribe-engine/src/polish.rs", import.meta.url);
+    const source = NodeFS.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+    const start = source.indexOf('DEFAULT_INSTRUCTIONS: &str = "');
+    const body = source.slice(start, source.indexOf('";\n', start));
+    const rust = body
+      .slice(body.indexOf('"') + 1)
+      .replace(/\\\n/g, "")
+      .replaceAll('\\"', '"');
+    expect(POLISH_SYSTEM_PROMPT).toBe(rust);
+  });
   it.effect("validates before storing and removes a saved key", () =>
     Effect.gen(function* () {
       const voice = yield* service(async () => new Response(null, { status: 401 }), null);

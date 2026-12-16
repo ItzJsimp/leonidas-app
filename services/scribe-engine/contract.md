@@ -1,4 +1,6 @@
-# Scribe engine contract (v1.9)
+# Scribe engine contract (v1.10)
+
+v1.10 (2026-12-15): `POST /v1/dictate` transcribes and cleans a take that another device recorded, for example the phone web app. `GET` and `POST /v1/rewrite` list the rewrite presets and rewrite text with one. Additive: an older engine answers 404. A client must then use its own path or hide the control.
 
 v1.9 (2026-12-10): the `hud` settings section adds `theme`: `null`, or overlay colors as `#rrggbb` strings (`surface`, `text`, `muted`, `state`, `onState`, `action`, `onAction`, `error`, `errorSurface`, `errorText`). The engine draws the pill, the rewrite picker and the rewrite status with them. A missing or bad color keeps the built-in dark one. A `theme` change is live at once. Additive: an older engine leaves the key out, and a client must not send it then.
 
@@ -82,6 +84,16 @@ Reply: `{"service":"leonidas-scribe","apiVersion":1,"state":"processing"}`. When
 Run the newest failed take again. Allowed in `ready` only. When every speech provider fails, the engine keeps the audio in `failed/` next to the history file (20 files, 7 days at most), and the `stt_error` message ends with "The audio is saved. Retry it in Scribe."
 
 Reply: the state reply with `processing`. The result is a normal `history` event. The text goes to the clipboard, never into the focused window. The file is removed when the take succeeds. `404 nothing_to_retry` when no file is saved. `409 invalid_state` when not ready.
+
+### `POST /v1/dictate` (v1.10)
+
+The body is the audio file, 24 MB or less. `Content-Type` is `audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`. `?durationMs=` is optional. The take uses the saved speech model, words, polish and Clarity settings. It is saved to history with the app `Leonidas web`. It is never pasted, and the engine state does not change.
+
+Reply: `{"text","raw","polished","transcribeMs","polishMs"}`. `text` is empty when no speech was heard. Errors: 409 `private_mode` (the offline model cannot read this audio) and 502 `stt_error`. Both add a plain `message`.
+
+### `GET` and `POST /v1/rewrite` (v1.10)
+
+`GET` returns `{"presets":[{"name","description"}]}`, the same list as the desktop picker. `POST` takes `{"text","preset"}`, where `preset` is a name from that list, and returns `{"text"}`. Errors: 409 `private_mode` and 502 `rewrite_error`, both with a `message`.
 
 ### `PUT /v1/credentials/groq` (v1.1)
 

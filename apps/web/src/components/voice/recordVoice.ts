@@ -22,7 +22,7 @@ function meterFor(stream: MediaStream) {
   }
 }
 
-/** Speech-grade bitrate: a full 10 minute take stays far under the upload limit. */
+/** Speech-grade bitrate: small uploads on a phone connection. */
 const VOICE_BITS_PER_SECOND = 32_000;
 
 /** Keeps a phone from locking itself in the middle of a take. Best effort: some browsers refuse. */
@@ -50,64 +50,104 @@ function stopWhenPhoneHidesPage(stop: () => void) {
   return () => document.removeEventListener("visibilitychange", onChange);
 }
 
-/** One bounded recording. Both completion and cancellation release the microphone. */
-export function recordVoice(stream: MediaStream) {
+/** A long take is cut into parts of about 4 minutes, so no take reaches the upload limit. */
+const PART_MS = 4 * 60_000;
+/** After PART_MS the cut waits this long for a pause, so it does not split a word. */
+const PART_GRACE_MS = 30_000;
+const PART_BYTES = VOICE_MAX_AUDIO_BYTES / 2;
+const QUIET_LEVEL = 0.04;
+const CHECK_MS = 100;
+
+/**
+ * One recording with no time limit. `onPart` gets each finished part while the take goes on, and
+ * `result` gives the last one. Both completion and cancellation release the microphone.
+ */
+export function recordVoice(stream: MediaStream, onPart: (part: Blob) => void = () => {}) {
   const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((type) =>
     MediaRecorder.isTypeSupported(type),
   );
-  let recorder: MediaRecorder;
-  try {
-    recorder = new MediaRecorder(stream, {
+  const releaseMic = () => stream.getTracks().forEach((track) => track.stop());
+  const openPart = () => {
+    const recorder = new MediaRecorder(stream, {
       ...(mimeType ? { mimeType } : {}),
       audioBitsPerSecond: VOICE_BITS_PER_SECOND,
     });
+    return { recorder, chunks: [] as Blob[], bytes: 0, startedAt: Date.now() };
+  };
+  let part: ReturnType<typeof openPart>;
+  try {
+    part = openPart();
   } catch (error) {
-    stream.getTracks().forEach((track) => track.stop());
+    releaseMic();
     throw error;
   }
   const meter = meterFor(stream);
-  let chunks: Blob[] = [];
-  let bytes = 0;
   let cancelled = false;
-  let timer: ReturnType<typeof setTimeout>;
+  let ended = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const stop = () => {
-    if (recorder.state === "recording") recorder.stop();
+    if (ended) return;
+    ended = true;
+    if (part.recorder.state === "recording") part.recorder.stop();
   };
   let releaseScreen = () => {};
   let unwatchPage = () => {};
   const result = new Promise<Blob | null>((resolve, reject) => {
     const release = () => {
-      clearTimeout(timer);
+      ended = true;
+      clearInterval(timer);
       releaseScreen();
       unwatchPage();
       meter.close();
-      stream.getTracks().forEach((track) => track.stop());
-      recorder.ondataavailable = null;
-      recorder.onstop = null;
-      recorder.onerror = null;
+      releaseMic();
     };
-    recorder.ondataavailable = ({ data }) => {
-      bytes += data.size;
-      if (bytes > VOICE_MAX_AUDIO_BYTES) {
+    const listen = (current: typeof part) => {
+      const { recorder } = current;
+      const detach = () => {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+      };
+      recorder.ondataavailable = ({ data }) => {
+        if (cancelled) return;
+        current.bytes += data.size;
+        current.chunks.push(data);
+      };
+      recorder.onerror = () => {
         cancelled = true;
-        reject(new Error("Recording reached the size limit. Try a shorter take."));
-        stop();
-      } else if (!cancelled) chunks.push(data);
+        detach();
+        release();
+        reject(new Error("The microphone stopped. Check its connection and try again."));
+      };
+      recorder.onstop = () => {
+        detach();
+        const blob = cancelled ? null : new Blob(current.chunks, { type: recorder.mimeType });
+        current.chunks = [];
+        if (current !== part) {
+          if (blob) onPart(blob);
+          return;
+        }
+        release();
+        resolve(blob);
+      };
+      recorder.start(1000);
     };
-    recorder.onerror = () => {
-      cancelled = true;
-      release();
-      chunks = [];
-      reject(new Error("The microphone stopped. Check its connection and try again."));
-    };
-    recorder.onstop = () => {
-      release();
-      const blob = cancelled ? null : new Blob(chunks, { type: recorder.mimeType });
-      chunks = [];
-      resolve(blob);
+    /** The next part starts before the old one stops, so no sound is lost between them. */
+    const cut = () => {
+      const old = part;
+      try {
+        const next = openPart();
+        listen(next);
+        part = next;
+      } catch {
+        // The browser refused a second recorder: the current part goes on.
+        old.startedAt = Date.now();
+        return;
+      }
+      old.recorder.stop();
     };
     try {
-      recorder.start(1000);
+      listen(part);
     } catch (error) {
       release();
       reject(error);
@@ -115,7 +155,12 @@ export function recordVoice(stream: MediaStream) {
     }
     releaseScreen = holdScreenAwake();
     unwatchPage = stopWhenPhoneHidesPage(stop);
-    timer = setTimeout(stop, 600_000);
+    timer = setInterval(() => {
+      if (ended) return;
+      const age = Date.now() - part.startedAt;
+      const due = age >= PART_MS && meter.level() < QUIET_LEVEL;
+      if (due || age >= PART_MS + PART_GRACE_MS || part.bytes >= PART_BYTES) cut();
+    }, CHECK_MS);
   });
   return {
     result,

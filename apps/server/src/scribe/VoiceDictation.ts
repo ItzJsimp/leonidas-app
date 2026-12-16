@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ScribeEngine from "./ScribeEngine.ts";
 import * as VoiceKeyStore from "./VoiceKeyStore.ts";
 import { PerfMonitor } from "../diagnostics/perfMonitor.ts";
 import {
@@ -68,6 +69,7 @@ const fail = (reason: VoiceErrorReason) => Effect.fail(new VoiceError({ reason }
 const make = Effect.gen(function* () {
   const secrets = yield* VoiceKeyStore.VoiceKeyStore;
   const http = yield* GroqHttp;
+  const engine = yield* ScribeEngine.ScribeEngine;
   let perf: PerfMonitor | undefined;
 
   const call = (path: string, init: RequestInit, timeoutMs: number) =>
@@ -156,6 +158,24 @@ const make = Effect.gen(function* () {
       if (audio.byteLength > VOICE_MAX_AUDIO_BYTES) return yield* fail("audio_too_large");
       if (audio.byteLength < 512) return yield* fail("empty_audio");
 
+      // The engine is the desktop dictation path: same speech model, words, polish and Clarity.
+      const take = yield* engine
+        .dictate({ audio, mimeType: input.mimeType || "audio/webm", durationMs: input.durationMs })
+        .pipe(
+          Effect.catch((error) => {
+            if (error.reason === "invalid_state") return fail("private_mode");
+            // A second upload after a long wait would only double it.
+            if (error.reason === "timeout") return fail("network");
+            return Effect.succeed(null);
+          }),
+        );
+      if (take !== null) {
+        if (take.text.trim().length === 0) return yield* fail("empty_audio");
+        const { raw: rawText, ...result } = take;
+        return { ...result, rawText };
+      }
+
+      // No engine on this computer, or one from before contract v1.10.
       const form = new FormData();
       form.append(
         "file",

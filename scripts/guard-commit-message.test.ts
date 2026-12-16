@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { messageProblems } from "./guard-commit-message.ts";
+import { messageProblems, unprovenPhoneUi } from "./guard-commit-message.ts";
 
 const good = "Added a Guardrails table to new projects, so agents log hooks and lint rules.";
 
@@ -24,5 +24,34 @@ describe("messageProblems", () => {
     expect(messageProblems("fix(chat): x\n\nRelease-Note: none", ".")).toEqual([]);
     expect(messageProblems("Merge branch 'a' into main", ".")).toEqual([]);
     expect(messageProblems("# only a comment", ".")).toEqual([]);
+  });
+});
+
+describe("unprovenPhoneUi", () => {
+  const screen = "apps/web/src/components/chat/ChatComposer.tsx";
+
+  it("names a screen file when the trailer is missing or says nothing", () => {
+    expect(unprovenPhoneUi("fix(chat): x", [screen])).toEqual([screen]);
+    const empty = "fix(chat): x\n\nPhone-Web: checked\nRelease-Note: none at all here";
+    expect(unprovenPhoneUi(empty, [screen])).toEqual([screen]);
+  });
+
+  it("passes with either trailer", () => {
+    for (const proof of [
+      "checked at 390 px, the mic stays in view",
+      "not needed, only types moved",
+    ])
+      expect(unprovenPhoneUi(`fix(chat): x\n\nPhone-Web: ${proof}`, [screen])).toEqual([]);
+  });
+
+  it("ignores files that a phone never draws, and merges", () => {
+    const others = [
+      "apps/web/src/components/chat/ChatComposer.test.tsx",
+      "apps/web/src/components/DesktopUpdateCoordinator.tsx",
+      "apps/web/src/state/scribe.ts",
+      "apps/mobile/src/Home.tsx",
+    ];
+    expect(unprovenPhoneUi("fix(chat): x", others)).toEqual([]);
+    expect(unprovenPhoneUi("Merge branch 'a' into main", [screen])).toEqual([]);
   });
 });

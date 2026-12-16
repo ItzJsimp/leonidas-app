@@ -255,6 +255,25 @@ it("reads the engine port from the environment, loopback only", () => {
   );
 });
 
+it.effect("sends a phone take and a rewrite, and keeps the engine message", () =>
+  Effect.gen(function* () {
+    const engine = yield* withMock();
+    const audio = new Uint8Array(2048).fill(1);
+    const take = yield* engine.dictate({ audio, mimeType: "audio/mp4;codecs=mp4a.40.2" });
+    expect(take).toMatchObject({
+      raw: "mock take of 2048 bytes",
+      text: "Mock take of 2048 bytes.",
+    });
+    const { presets } = yield* engine.listRewritePresets;
+    expect(presets[0]?.name).toBe("Clarity");
+    expect(yield* engine.rewriteText({ text: "some words", preset: "Shorter" })).toEqual({
+      text: "[Shorter] some words",
+    });
+    const error = yield* Effect.flip(engine.rewriteText({ text: "x", preset: "Fails" }));
+    expect(error.message).toBe("Rewrite failed. Please try again.");
+  }),
+);
+
 it.effect("proxies meetings calls and keeps the engine message", () =>
   Effect.gen(function* () {
     const engine = yield* withMock();

@@ -469,6 +469,36 @@ export async function startMockScribeEngine(
       if (state !== "ready") return fail(res, 409, "invalid_state");
       return fail(res, 404, "nothing_to_retry");
     }
+    // Contract v1.10: a take from a phone and the rewrite presets.
+    if (path === "/v1/dictate") {
+      if (!allow("POST")) return;
+      let bytes = 0;
+      for await (const chunk of req) bytes += Buffer.byteLength(chunk as Uint8Array);
+      const raw = `mock take of ${bytes} bytes`;
+      return send(res, 200, {
+        text: `${raw.charAt(0).toUpperCase()}${raw.slice(1)}.`,
+        raw,
+        polished: true,
+        transcribeMs: 1,
+        polishMs: 1,
+      });
+    }
+    if (path === "/v1/rewrite" && req.method === "GET") {
+      const names = ["Clarity", "Shorter", "Friendly", "Prompt", "Slack", "Email"];
+      return send(res, 200, {
+        presets: names.map((name) => ({ name, description: `Mock ${name} preset.` })),
+      });
+    }
+    if (path === "/v1/rewrite") {
+      if (!allow("POST")) return;
+      const body = await readJson(req);
+      if (!body) return fail(res, 400, "bad_request");
+      if (body.preset === "Fails") {
+        const message = "Rewrite failed. Please try again.";
+        return send(res, 502, { error: "rewrite_error", message });
+      }
+      return send(res, 200, { text: `[${String(body.preset)}] ${String(body.text)}` });
+    }
     // Meetings (contract v1.6): one saved meeting, enough for the server bridge and web dev.
     if (path === "/v1/meetings") {
       if (!allow("GET")) return;

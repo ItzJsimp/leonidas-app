@@ -12,6 +12,9 @@ import {
   type ScribePatchSettingsInput,
   ScribePatchSettingsResult,
   type ScribeSetGroqKeyInput,
+  ScribeRewritePresets,
+  type ScribeRewriteTextInput,
+  ScribeRewriteTextResult,
   ScribeSettings,
   type ScribeRejectSuggestionInput,
   ScribeRejectSuggestionResult,
@@ -32,6 +35,21 @@ import * as Stream from "effect/Stream";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { scribeEngineBaseUrl } from "./engineUrl.ts";
+
+interface ScribeRemoteAudio {
+  readonly audio: Uint8Array;
+  readonly mimeType: string;
+  readonly durationMs?: number | undefined;
+}
+
+const ScribeRemoteTake = Schema.Struct({
+  text: Schema.String,
+  raw: Schema.String,
+  polished: Schema.Boolean,
+  transcribeMs: Schema.Number,
+  polishMs: Schema.Number,
+});
+type ScribeRemoteTake = typeof ScribeRemoteTake.Type;
 
 /**
  * The server's only client of the Scribe engine. The browser never calls the
@@ -73,6 +91,14 @@ export class ScribeEngine extends Context.Service<
     /** The key goes to the engine's OS credential store. It is never returned. */
     readonly setGroqKey: (input: ScribeSetGroqKeyInput) => Effect.Effect<void, ScribeEngineError>;
     readonly clearGroqKey: Effect.Effect<void, ScribeEngineError>;
+    /** The take gets the engine's own speech model, words and polish. `not_found` on an engine before v1.10. */
+    readonly dictate: (
+      input: ScribeRemoteAudio,
+    ) => Effect.Effect<ScribeRemoteTake, ScribeEngineError>;
+    readonly listRewritePresets: Effect.Effect<ScribeRewritePresets, ScribeEngineError>;
+    readonly rewriteText: (
+      input: ScribeRewriteTextInput,
+    ) => Effect.Effect<ScribeRewriteTextResult, ScribeEngineError>;
     /** Meetings routes except the Discord app settings. */
     readonly meetings: (input: ScribeMeetingsInput) => Effect.Effect<unknown, ScribeEngineError>;
     /** Save, remove or connect the Discord app (settings scope). */
@@ -95,6 +121,9 @@ const decodeRejected = Schema.decodeUnknownEffect(ScribeRejectSuggestionResult);
 const decodeSettings = Schema.decodeUnknownEffect(ScribeSettings);
 const decodePatched = Schema.decodeUnknownEffect(ScribePatchSettingsResult);
 const decodeDevices = Schema.decodeUnknownEffect(ScribeDevices);
+const decodeRemoteTake = Schema.decodeUnknownEffect(ScribeRemoteTake);
+const decodePresets = Schema.decodeUnknownEffect(ScribeRewritePresets);
+const decodeRewrite = Schema.decodeUnknownEffect(ScribeRewriteTextResult);
 const decodePage = Schema.decodeUnknownEffect(ScribeHistoryPage);
 const decodeWireEvent = Schema.decodeUnknownOption(Schema.fromJsonString(ScribeEngineWireEvent));
 
@@ -250,16 +279,13 @@ export const makeWith = (options: {
       null,
     );
 
-    /** Engine meetings call. Keeps the engine's plain `message` on errors. */
-    const meetingsCall = (input: ScribeMeetingsInput) =>
+    /** An engine call that keeps the engine's plain `message` on errors. */
+    const messageCall = (
+      request: HttpClientRequest.HttpClientRequest,
+      timeout: Duration.Input,
+    ): Effect.Effect<unknown, ScribeEngineError> =>
       Effect.gen(function* () {
-        const url = `${baseUrl}/v1/meetings${input.path === "" ? "" : `/${input.path}`}`;
-        const request = HttpClientRequest.make(input.method)(url);
-        const response = yield* http.execute(
-          input.body === undefined
-            ? request
-            : HttpClientRequest.bodyJsonUnsafe(request, input.body),
-        );
+        const response = yield* http.execute(request);
         if (response.status === 204) return null;
         const body = yield* response.json.pipe(Effect.orElseSucceed(() => null));
         if (response.status >= 400) {
@@ -279,8 +305,7 @@ export const makeWith = (options: {
           cache: "no-store",
         }),
         Effect.scoped,
-        // Ask can wait out a provider rate limit; Discord connect waits for the user's click.
-        Effect.timeout(meetingsSlow(input) ? "200 seconds" : "5 seconds"),
+        Effect.timeout(timeout),
         Effect.mapError((error) =>
           error._tag === "ScribeEngineError"
             ? error
@@ -289,6 +314,43 @@ export const makeWith = (options: {
               }),
         ),
       );
+
+    const meetingsCall = (input: ScribeMeetingsInput) => {
+      const url = `${baseUrl}/v1/meetings${input.path === "" ? "" : `/${input.path}`}`;
+      const request = HttpClientRequest.make(input.method)(url);
+      return messageCall(
+        input.body === undefined ? request : HttpClientRequest.bodyJsonUnsafe(request, input.body),
+        // Ask can wait out a provider rate limit; Discord connect waits for the user's click.
+        meetingsSlow(input) ? "200 seconds" : "5 seconds",
+      );
+    };
+
+    const decoded =
+      <A>(decode: (body: unknown) => Effect.Effect<A, Schema.SchemaError>) =>
+      (body: unknown) =>
+        decode(body).pipe(
+          Effect.mapError(() => new ScribeEngineError({ reason: "invalid_response" })),
+        );
+
+    const dictate = (input: ScribeRemoteAudio) =>
+      messageCall(
+        HttpClientRequest.post(`${baseUrl}/v1/dictate`).pipe(
+          HttpClientRequest.setUrlParams({ durationMs: String(Math.round(input.durationMs ?? 0)) }),
+          HttpClientRequest.bodyUint8Array(input.audio, input.mimeType),
+        ),
+        "90 seconds",
+      ).pipe(Effect.flatMap(decoded(decodeRemoteTake)));
+
+    const listRewritePresets = call(HttpClientRequest.get(`${baseUrl}/v1/rewrite`), decodePresets);
+
+    // The engine stops a rewrite after 20 seconds for each model it tries.
+    const rewriteText = (input: ScribeRewriteTextInput) =>
+      messageCall(
+        HttpClientRequest.post(`${baseUrl}/v1/rewrite`).pipe(
+          HttpClientRequest.bodyJsonUnsafe(input),
+        ),
+        "60 seconds",
+      ).pipe(Effect.flatMap(decoded(decodeRewrite)));
 
     const meetings = (input: ScribeMeetingsInput) =>
       meetingsPathAllowed(input, false)
@@ -367,6 +429,9 @@ export const makeWith = (options: {
       listDevices,
       setGroqKey,
       clearGroqKey,
+      dictate,
+      listRewritePresets,
+      rewriteText,
       meetings,
       meetingsDiscord,
       events,

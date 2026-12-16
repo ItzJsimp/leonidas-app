@@ -82,20 +82,50 @@ it("reads the loudest sample and closes the audio context on release", async () 
   await session.result;
   expect(close).toHaveBeenCalledTimes(1);
 });
-it("records at a speech bitrate so ten minutes fits the upload limit", () => {
+it("records past ten minutes and gives every part, each one under the upload limit", async () => {
+  vi.useFakeTimers();
+  let live = 0;
+  let most = 0;
+  let count = 0;
   let bitrate = 0;
   vi.stubGlobal(
     "MediaRecorder",
     class extends Recorder {
+      readonly name = `part ${++count}`;
       constructor(_stream?: unknown, options?: MediaRecorderOptions) {
         super();
         bitrate = options?.audioBitsPerSecond ?? 0;
       }
+      override start() {
+        super.start();
+        most = Math.max(most, ++live);
+      }
+      override stop() {
+        live--;
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob([this.name]) });
+        this.onstop?.();
+      }
     },
   );
-  recordVoice({ getTracks: () => [{ stop: vi.fn() }] } as unknown as MediaStream).cancel();
-  expect(bitrate).toBeGreaterThan(0);
-  expect((bitrate / 8) * 600).toBeLessThan(VOICE_MAX_AUDIO_BYTES);
+  const stopTrack = vi.fn();
+  const parts: Blob[] = [];
+  const session = recordVoice(
+    { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream,
+    (part) => parts.push(part),
+  );
+  vi.advanceTimersByTime(30 * 60_000);
+  expect(stopTrack).not.toHaveBeenCalled();
+  session.stop();
+  const last = await session.result;
+  const names = await Promise.all([...parts, last!].map((part) => part.text()));
+  expect(names).toEqual(names.map((_, index) => `part ${index + 1}`));
+  expect(names.length).toBeGreaterThanOrEqual(6);
+  // Old and new overlap at a cut, so no sound is lost.
+  expect(most).toBe(2);
+  expect((bitrate / 8) * 270).toBeLessThan(VOICE_MAX_AUDIO_BYTES);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(stopTrack).toHaveBeenCalledOnce();
 });
 it("keeps the screen awake, and keeps the audio when a phone hides the page", async () => {
   vi.stubGlobal("MediaRecorder", Recorder);

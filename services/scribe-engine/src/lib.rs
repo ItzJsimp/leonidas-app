@@ -16,6 +16,7 @@ pub mod groq;
 pub mod history;
 pub mod hotkeys;
 pub mod http;
+mod http_remote;
 pub mod hud;
 pub mod local_stt;
 pub mod meetings;

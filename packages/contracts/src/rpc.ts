@@ -716,6 +716,9 @@ import {
 } from "./voiceLogMemory.ts";
 import {
   ScribeCommandResult,
+  ScribeRewritePresets,
+  ScribeRewriteTextInput,
+  ScribeRewriteTextResult,
   ScribeDeleteHistoryInput,
   ScribeDeleteHistoryResult,
   ScribeMeetingsInput,
@@ -780,6 +783,8 @@ export const WS_METHODS = {
   scribeGetGroqKey: "scribe.getGroqKey",
   scribeSetGroqKey: "scribe.setGroqKey",
   scribeClearGroqKey: "scribe.clearGroqKey",
+  scribeListRewritePresets: "scribe.listRewritePresets",
+  scribeRewriteText: "scribe.rewriteText",
   scribeSubscribeEvents: "scribe.subscribeEvents",
   voiceGetStatus: "voice.getStatus",
   voiceSetGroqKey: "voice.setGroqKey",
@@ -3940,6 +3945,22 @@ const WsScribeRetryRpc = defineWsRpc(WS_METHODS.scribeRetry, {
   error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
 });
 
+const WsScribeListRewritePresetsRpc = defineWsRpc(WS_METHODS.scribeListRewritePresets, {
+  scope: AuthOrchestrationReadScope,
+  category: "scribe",
+  payload: Schema.Struct({}),
+  success: ScribeRewritePresets,
+  error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
+});
+
+const WsScribeRewriteTextRpc = defineWsRpc(WS_METHODS.scribeRewriteText, {
+  scope: AuthOrchestrationOperateScope,
+  category: "scribe",
+  payload: ScribeRewriteTextInput,
+  success: ScribeRewriteTextResult,
+  error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
+});
+
 const WsVoiceLogMemoryReviewRpc = defineWsRpc(WS_METHODS.voiceLogMemoryReview, {
   scope: AuthOrchestrationReadScope,
   category: "scribe",
@@ -4728,6 +4749,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsScribeStartRpc,
   WsScribeStopRpc,
   WsScribeRetryRpc,
+  WsScribeListRewritePresetsRpc,
+  WsScribeRewriteTextRpc,
   WsVoiceLogMemoryReviewRpc,
   WsVoiceLogMemoryApproveRpc,
   WsScribeListHistoryRpc,
