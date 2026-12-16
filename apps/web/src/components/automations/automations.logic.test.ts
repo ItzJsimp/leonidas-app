@@ -1,10 +1,20 @@
-import type { AutomationEntry } from "@t3tools/contracts";
+import {
+  type AutomationEntry,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  type ScheduledTask,
+  ScheduledTaskId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   agentRowId,
+  agentRows,
   automationsTargetForScheduledTask,
+  environmentForRow,
   filterRows,
+  findRow,
   fromEntry,
   groupMarks,
   NOW_X,
@@ -175,5 +185,87 @@ describe("automationsTargetForScheduledTask", () => {
 
   it("opens the plain page when the link names no job", () => {
     expect(automationsTargetForScheduledTask({})).toEqual({ to: "/automations", search: {} });
+  });
+});
+
+const HOME = EnvironmentId.make("env-home");
+const LAPTOP = EnvironmentId.make("env-laptop");
+
+const job = (id: string, title: string): ScheduledTask => ({
+  id: ScheduledTaskId.make(id),
+  title,
+  prompt: "Summarize the news.",
+  enabled: true,
+  schedule: { type: "interval", everyMs: HOUR },
+  projectId: ProjectId.make("project"),
+  threadId: null,
+  workspaceStrategy: { type: "worktree", baseRef: "main" },
+  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+  runtimeMode: "full-access",
+  interactionMode: "default",
+  createdBy: "user",
+  creationSource: "web",
+  createdAt: "2026-09-17T00:00:00.000Z",
+  updatedAt: "2026-09-17T00:00:00.000Z",
+  nextRunAt: null,
+  lastRunAt: null,
+  lastRunStatus: "never",
+  lastRunError: null,
+  runCount: 0,
+});
+
+const twoComputers = [
+  { environmentId: HOME, label: "Desk", tasks: [job("same", "Morning news")] },
+  { environmentId: LAPTOP, label: "Laptop", tasks: [job("same", "Weekly report")] },
+];
+
+describe("agent jobs from every computer", () => {
+  it("lists a job on a second computer, even with the same job id", () => {
+    const list = agentRows(twoComputers, HOME, true);
+    expect(list.map((row) => row.name)).toEqual(["Morning news", "Weekly report"]);
+    expect(new Set(list.map((row) => row.id)).size).toBe(2);
+  });
+
+  it("keeps the short id for the primary computer and puts the computer in the other id", () => {
+    const [home, laptop] = agentRows(twoComputers, HOME, true);
+    expect(home!.id).toBe("agent:same");
+    expect(laptop!.id).toBe("agent:env-laptop:same");
+    expect(agentRowId("same", LAPTOP, HOME)).toBe("agent:env-laptop:same");
+    expect(agentRowId("same", HOME, HOME)).toBe("agent:same");
+    expect(agentRowId("same")).toBe("agent:same");
+  });
+
+  it("sends each action to the computer of the row", () => {
+    const [home, laptop] = agentRows(twoComputers, HOME, true);
+    expect(environmentForRow(laptop!, HOME)).toBe(LAPTOP);
+    expect(environmentForRow(home!, HOME)).toBe(HOME);
+    expect(environmentForRow(rows[0]!, HOME)).toBe(HOME);
+  });
+
+  it("shows the computer name only when asked", () => {
+    expect(agentRows(twoComputers, HOME, true).map((row) => row.computerName)).toEqual([
+      "Desk",
+      "Laptop",
+    ]);
+    expect(agentRows(twoComputers.slice(0, 1), HOME, false).map((row) => row.computerName)).toEqual(
+      [undefined],
+    );
+  });
+
+  it("opens a job from an old link with a computer and a job id", () => {
+    const list = agentRows(twoComputers, HOME, true);
+    const target = automationsTargetForScheduledTask({
+      environmentId: "env-laptop",
+      taskId: "same",
+    });
+    expect(target.search.id).toBe("agent:env-laptop:same");
+    expect(findRow(list, target.search.id)?.name).toBe("Weekly report");
+    const homeTarget = automationsTargetForScheduledTask({
+      environmentId: "env-home",
+      taskId: "same",
+    });
+    expect(findRow(list, homeTarget.search.id)?.name).toBe("Morning news");
+    expect(findRow(list, "agent:same")?.name).toBe("Morning news");
+    expect(findRow(list, "agent:missing")).toBeUndefined();
   });
 });

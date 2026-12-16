@@ -886,7 +886,9 @@ function SavedItemsPanel(props: Props & { canOperate: boolean; close: () => void
                               props.close();
                               void navigate({
                                 to: "/automations",
-                                search: { id: agentRowId(item.scheduledTaskId!) },
+                                search: {
+                                  id: agentRowId(item.scheduledTaskId!, props.environmentId),
+                                },
                               });
                             }}
                           >

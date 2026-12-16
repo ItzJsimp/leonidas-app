@@ -17,7 +17,7 @@ describe("old Scheduled tasks route", () => {
   it("sends a link with a job to that job on Automations", () => {
     expect(redirectFor({ environmentId: "env-1", taskId: "task-1" })).toMatchObject({
       to: "/automations",
-      search: { id: "agent:task-1" },
+      search: { id: "agent:env-1:task-1" },
       replace: true,
     });
   });

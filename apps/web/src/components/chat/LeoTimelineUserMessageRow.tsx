@@ -326,7 +326,9 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
           {userMessage.scheduledTaskId ? (
             <Link
               to="/automations"
-              search={{ id: agentRowId(userMessage.scheduledTaskId) }}
+              search={{
+                id: agentRowId(userMessage.scheduledTaskId, ctx.activeThreadEnvironmentId),
+              }}
               className="rounded-sm hover:text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               Sent by automation

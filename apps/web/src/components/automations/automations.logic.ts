@@ -1,4 +1,9 @@
-import type { AutomationEntry, ScheduledTask, ScheduledTaskSchedule } from "@t3tools/contracts";
+import type {
+  AutomationEntry,
+  EnvironmentId,
+  ScheduledTask,
+  ScheduledTaskSchedule,
+} from "@t3tools/contracts";
 
 /** One row in the Automations tab: an app automation, an agent schedule or a register entry. */
 export interface AutomationRow extends AutomationEntry {
@@ -11,7 +16,10 @@ export interface AutomationRow extends AutomationEntry {
   readonly prompt?: string;
   readonly model?: string;
   readonly scheduledTaskId?: string;
-  readonly environmentId?: string;
+  /** Agent schedules only: the computer the job lives on. */
+  readonly environmentId?: EnvironmentId;
+  /** Agent schedules only, and only when more than one computer is connected. */
+  readonly computerName?: string;
 }
 
 export type GroupId = "app" | "agents" | "windows" | "always" | "hooks";
@@ -107,20 +115,89 @@ const RUN_RESULT = {
   failed: "failed",
 } as const;
 
-export const agentRowId = (taskId: string) => `agent:${taskId}`;
+/**
+ * The row id of an agent job. A job on the primary computer keeps the short form, so older links
+ * stay valid. A job on any other computer carries its computer, because two computers can hold the
+ * same job id.
+ */
+export const agentRowId = (
+  taskId: string,
+  environmentId?: string,
+  primaryEnvironmentId?: string | null,
+) =>
+  environmentId === undefined || environmentId === primaryEnvironmentId
+    ? `agent:${taskId}`
+    : `agent:${environmentId}:${taskId}`;
 
 /** Where an old Scheduled tasks link goes: Automations, with the job open when the link names one. */
-export function automationsTargetForScheduledTask(search: { readonly taskId?: string }) {
+export function automationsTargetForScheduledTask(search: {
+  readonly environmentId?: string;
+  readonly taskId?: string;
+}) {
   return {
     to: "/automations" as const,
-    search: search.taskId ? { id: agentRowId(search.taskId) } : {},
+    search: search.taskId ? { id: agentRowId(search.taskId, search.environmentId) } : {},
   };
 }
 
-export function fromScheduledTask(task: ScheduledTask, environmentId: string): AutomationRow {
+/** The row a link points at. A link that names its computer finds the job on any computer. */
+export function findRow(
+  rows: ReadonlyArray<AutomationRow>,
+  id: string | undefined,
+): AutomationRow | undefined {
+  if (id === undefined) return undefined;
+  return (
+    rows.find((row) => row.id === id) ??
+    rows.find(
+      (row) =>
+        row.environmentId !== undefined &&
+        row.scheduledTaskId !== undefined &&
+        agentRowId(row.scheduledTaskId, row.environmentId) === id,
+    )
+  );
+}
+
+/** The computer an action on a row goes to: the row's own for an agent job, else the primary one. */
+export function environmentForRow(
+  row: AutomationRow,
+  primaryEnvironmentId: EnvironmentId | null,
+): EnvironmentId | null {
+  return row.kind === "agent_schedule" ? (row.environmentId ?? null) : primaryEnvironmentId;
+}
+
+export interface EnvironmentTasks {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly tasks: ReadonlyArray<ScheduledTask>;
+}
+
+/** Agent job rows from every connected computer, in the order the computers are given. */
+export function agentRows(
+  groups: ReadonlyArray<EnvironmentTasks>,
+  primaryEnvironmentId: EnvironmentId | null,
+  showComputerName: boolean,
+): AutomationRow[] {
+  return groups.flatMap((group) =>
+    group.tasks.map((task) =>
+      fromScheduledTask(task, group.environmentId, {
+        primaryEnvironmentId,
+        computerName: showComputerName ? group.label : undefined,
+      }),
+    ),
+  );
+}
+
+export function fromScheduledTask(
+  task: ScheduledTask,
+  environmentId: EnvironmentId,
+  options: {
+    readonly primaryEnvironmentId: EnvironmentId | null;
+    readonly computerName?: string | undefined;
+  },
+): AutomationRow {
   const firstLine = task.prompt.split(/(?<=[.!?])\s/)[0] ?? task.prompt;
   return {
-    id: agentRowId(task.id),
+    id: agentRowId(task.id, environmentId, options.primaryEnvironmentId),
     kind: "agent_schedule",
     name: task.title,
     line: firstLine.length > 140 ? `${firstLine.slice(0, 137)}...` : firstLine,
@@ -139,6 +216,7 @@ export function fromScheduledTask(task: ScheduledTask, environmentId: string): A
     model: task.modelSelection.model,
     scheduledTaskId: task.id,
     environmentId,
+    ...(options.computerName ? { computerName: options.computerName } : {}),
   };
 }
 

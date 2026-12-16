@@ -204,7 +204,7 @@ export function ThreadAutomationsPanel(props: {
                     onClick={() =>
                       void navigate({
                         to: "/automations",
-                        search: { id: agentRowId(task.id) },
+                        search: { id: agentRowId(task.id, props.environmentId) },
                       })
                     }
                   >
