@@ -27,6 +27,8 @@ import {
 } from "./subagents/subagentStudioWrites.ts";
 import { appendDraft, feedStream } from "./events/eventsRpc.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
+import { makeFreeStepsReader } from "./automations/freeSteps.ts";
+import { answerHelp } from "./help/helpAnswer.ts";
 import * as PushService from "./push/PushService.ts";
 import * as MarketingRpc from "./marketing/marketingRpc.ts";
 import * as ContentRpc from "./content/contentRpc.ts";
@@ -1409,6 +1411,7 @@ export const layerWsRpc = (
       const voice = yield* VoiceDictation.VoiceDictation;
       const voiceKeys = yield* VoiceKeyStore.VoiceKeyStore;
       const automations = yield* AutomationService.AutomationService;
+      const freeSteps = yield* makeFreeStepsReader;
       const push = yield* PushService.PushService;
       const deviceService = yield* DeviceService.DeviceService;
       const deviceHostContext =
@@ -3270,6 +3273,10 @@ export const layerWsRpc = (
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),
+        [WS_METHODS.helpAsk]: (input) =>
+          Effect.flatMap(freeSteps, (onlineSteps) =>
+            Effect.promise(() => answerHelp(input, { onlineSteps })),
+          ),
         [WS_METHODS.eventsAppend]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.orElseSucceed(() => []),

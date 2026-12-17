@@ -5,6 +5,8 @@
 export interface GuideQuestion {
   readonly question: string;
   readonly answer: string;
+  /** A CSS selector for the control that "Show me where" points at. */
+  readonly target?: string;
 }
 
 export interface Guide {
@@ -93,6 +95,7 @@ export const GUIDES: readonly Guide[] = [
         {
           question: "How do I make one?",
           answer: "Press New. Then tell {ai} the job in your own words.",
+          target: '[data-guide="automations-new"]',
         },
         {
           question: "What should I try first?",
@@ -193,6 +196,20 @@ export const GUIDES: readonly Guide[] = [
     "Compare results with people you trust. Your money stays private until you share it.",
   ]),
 ];
+
+/** Help's questions on a page with no questions of its own. The answers come from its guide. */
+export function generalQuestions(entry: Guide | undefined): readonly GuideQuestion[] {
+  const about = entry ? [entry.line, entry.about].filter(Boolean).join(" ") : null;
+  const move = entry?.moves[0];
+  return [
+    ...(about ? [{ question: "What is this page for?", answer: about }] : []),
+    ...(move ? [{ question: "What is a good tip?", answer: move }] : []),
+    {
+      question: "What can I ask here?",
+      answer: "Ask about this page or any sidebar tab. For real work, type in Leonidas Chat.",
+    },
+  ];
+}
 
 const BY_ID: ReadonlyMap<string, Guide> = new Map(GUIDES.map((entry) => [entry.id, entry]));
 

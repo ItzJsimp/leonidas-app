@@ -165,7 +165,7 @@ export function AutomationsPage(props: {
                 ? ` · register built ${timeLabel(Date.parse(data.registerBuiltAt), now)}`
                 : ""}
             </span>
-            <Button size="xs" disabled={!openNew} onClick={openNew}>
+            <Button size="xs" data-guide="automations-new" disabled={!openNew} onClick={openNew}>
               <PlusIcon className="size-3" />
               New
             </Button>
