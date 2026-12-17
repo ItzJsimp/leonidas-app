@@ -25,7 +25,7 @@ export function LicenceBadge(props: {
 }
 
 export function StateBadge(props: {
-  readonly model: Pick<ImageCatalogModel, "state" | "installProgress">;
+  readonly model: Pick<ImageCatalogModel, "state" | "installProgress" | "cloud">;
 }) {
   const { model } = props;
   switch (model.state) {
@@ -34,7 +34,7 @@ export function StateBadge(props: {
     case "broken":
       return <Badge variant="error">Broken</Badge>;
     case "not-installed":
-      return <Badge variant="outline">Not installed</Badge>;
+      return <Badge variant="outline">{model.cloud ? "Needs a key" : "Not installed"}</Badge>;
     case "installing":
       return (
         <Badge variant="info">Installing {Math.round((model.installProgress ?? 0) * 100)}%</Badge>

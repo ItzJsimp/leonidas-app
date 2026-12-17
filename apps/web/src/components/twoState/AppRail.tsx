@@ -330,7 +330,12 @@ export function RailSection({
           <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
         </button>
       </GuideTip>
-      {(open ? items : items.filter(keep)).map(renderItem)}
+      {/* Every row gets the same wrapper, so a row that stays never mounts again. Only new rows fade in. */}
+      {(open ? items : items.filter(keep)).map((item) => (
+        <div key={item.id} data-rail-reveal="">
+          {renderItem(item)}
+        </div>
+      ))}
     </>
   );
 }

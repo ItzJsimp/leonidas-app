@@ -54,6 +54,10 @@ export const imagesDelete = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:images:delete",
   tag: WS_METHODS.imagesDelete,
 });
+export const imagesSetCloud = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:images:set-cloud",
+  tag: WS_METHODS.imagesSetCloud,
+});
 export const imagesSetRetention = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:images:set-retention",
   tag: WS_METHODS.imagesSetRetention,

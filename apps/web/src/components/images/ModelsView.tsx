@@ -255,7 +255,9 @@ function ModelRow(props: {
           {model.candidate ? <Badge variant="outline">Not tested</Badge> : null}
         </div>
         <div className="text-xs text-muted-foreground">
-          {model.family} · {formatBytes(model.sizeBytes)} on disk
+          {model.cloud
+            ? "Runs in the cloud"
+            : `${model.family} · ${formatBytes(model.sizeBytes)} on disk`}
         </div>
         {model.tags.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-1">
@@ -279,8 +281,10 @@ function ModelRow(props: {
             className="h-1.5 w-full max-w-32 overflow-hidden rounded-full bg-muted"
           >
             <div
-              className="h-full bg-info transition-[width] motion-reduce:transition-none"
-              style={{ width: `${String(Math.round((model.installProgress ?? 0) * 100))}%` }}
+              className="h-full w-full bg-info transition-transform duration-240 ease-drawer motion-reduce:transition-none"
+              style={{
+                transform: `translateX(${Math.min(100, Math.max(0, Math.round((model.installProgress ?? 0) * 100))) - 100}%)`,
+              }}
             />
           </div>
         ) : null}
@@ -294,12 +298,12 @@ function ModelRow(props: {
         {model.licenceVerifiedOn === null ? <Unverified /> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2 lg:w-56 lg:justify-end">
-        {model.state === "ready" ? (
+        {model.state === "ready" && !model.cloud ? (
           <Button size="sm" variant="outline" onClick={props.onInstall}>
             Verify files
           </Button>
         ) : null}
-        {model.state === "not-installed" || model.state === "broken" ? (
+        {!model.cloud && (model.state === "not-installed" || model.state === "broken") ? (
           <Button
             size="sm"
             variant="outline"
@@ -331,7 +335,7 @@ function ModelRow(props: {
           View details
         </Button>
       </div>
-      {model.state === "not-installed" ? (
+      {model.state === "not-installed" && !model.cloud ? (
         <p className="text-xs text-muted-foreground lg:col-span-5">{install.text}</p>
       ) : null}
     </li>
@@ -384,7 +388,9 @@ function ModelDetailSheet(props: {
                 <FitBadge model={model} />
                 <LicenceBadge model={model} />
               </div>
-              {install && (model.state === "not-installed" || model.state === "broken") ? (
+              {install &&
+              !model.cloud &&
+              (model.state === "not-installed" || model.state === "broken") ? (
                 <div className="flex flex-col gap-1.5">
                   <Button
                     className="self-start"

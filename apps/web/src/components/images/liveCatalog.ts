@@ -1,7 +1,7 @@
-import type { ImageCatalogModel, ImageHardwareFit } from "@t3tools/contracts";
+import type { ImageCatalogModel, ImageHardwareFit, ImageModel } from "@t3tools/contracts";
 import { IMAGE_MODEL_ASSETS, modelDownloadBytes } from "@t3tools/shared/imageAssets";
 
-import { computeFit } from "./catalog.logic";
+import { computeFit, formatUsd } from "./catalog.logic";
 
 const GB = 1024 ** 3;
 const MODELS = [
@@ -87,4 +87,45 @@ export function liveCatalog(hardware: ImageHardwareFit): ImageCatalogModel[] {
       samplers: [model.id === "hidream" ? "lcm" : "euler"],
     };
   });
+}
+
+/** Paid cloud models from the server list. They have no files and no hardware limit. */
+export function cloudCatalog(
+  models: ReadonlyArray<ImageModel>,
+  connected: boolean,
+): ImageCatalogModel[] {
+  return models
+    .filter((model) => model.sourceId === "openrouter")
+    .map((model) => ({
+      id: model.id,
+      label: model.label,
+      family: "Cloud",
+      sizeBytes: 0,
+      files: [],
+      state: connected ? "ready" : "not-installed",
+      installProgress: null,
+      vramBytes: 0,
+      fit: "runs-well",
+      fitReason: "Runs on OpenRouter, not on this computer.",
+      measuredSeconds: null,
+      measuredRuns: 0,
+      estimatedSeconds: model.typicalSeconds,
+      loadSeconds: 0,
+      licenceName: "Check the provider terms",
+      licenceUrl: null,
+      commercialUse: "check",
+      licenceVerifiedOn: null,
+      sourceUrl: null,
+      candidate: false,
+      tags:
+        model.priceUsd === undefined
+          ? ["Cloud"]
+          : ["Cloud", `${formatUsd(model.priceUsd)} per image`],
+      speedTier: "fast",
+      defaults: { steps: 1, guidance: 1, sampler: "", width: 1024, height: 1024 },
+      ranges: { steps: { min: 1, max: 1, step: 1 }, guidance: { min: 1, max: 1, step: 1 } },
+      samplers: [],
+      cloud: true,
+      ...(model.priceUsd === undefined ? {} : { priceUsd: model.priceUsd }),
+    }));
 }

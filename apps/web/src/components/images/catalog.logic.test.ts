@@ -10,6 +10,7 @@ import {
   filterGallery,
   fitView,
   formatRange,
+  formatUsd,
   groupRuns,
   installCheck,
   licenceView,
@@ -213,5 +214,14 @@ describe("gallery", () => {
     for (const id of ["a", "b", "c", "d", "e"]) chosen = toggleCompare(chosen, id);
     expect(chosen).toEqual(["b", "c", "d", "e"]);
     expect(toggleCompare(chosen, "c")).toEqual(["b", "d", "e"]);
+  });
+});
+
+describe("formatUsd", () => {
+  it("keeps a third decimal under one cent so a cheap image is not shown as free", () => {
+    expect(formatUsd(0.004)).toBe("$0.004");
+    expect(formatUsd(0.03)).toBe("$0.03");
+    expect(formatUsd(5)).toBe("$5.00");
+    expect(formatUsd(0)).toBe("$0.00");
   });
 });
