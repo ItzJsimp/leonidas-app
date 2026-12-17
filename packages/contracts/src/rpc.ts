@@ -45,6 +45,7 @@ import {
   AutomationsSetScheduleInput,
   AutomationEntry,
 } from "./automations.ts";
+import { HelpAskInput, HelpAskResult } from "./help.ts";
 import {
   McpAppCallToolInput,
   McpAppCallToolResult,
@@ -927,6 +928,7 @@ export const WS_METHODS = {
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
+  helpAsk: "help.ask",
   marketingList: "marketing.list",
   marketingDecide: "marketing.decide",
   contentList: "content.list",
@@ -3278,6 +3280,15 @@ const WsAutomationsRunNowRpc = defineWsRpc(WS_METHODS.automationsRunNow, {
   error: Schema.Union([AutomationError, EnvironmentAuthorizationError]),
 });
 
+/** Asks a free AI one Help question. It never uses a paid model. */
+const WsHelpAskRpc = defineWsRpc(WS_METHODS.helpAsk, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: HelpAskInput,
+  success: HelpAskResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Reads the Marketing screens: the queue, the posts and the metrics of the open workspace. */
 const WsMarketingListRpc = defineWsRpc(WS_METHODS.marketingList, {
   scope: AuthOrchestrationReadScope,
@@ -5050,6 +5061,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,
+  WsHelpAskRpc,
   WsMarketingListRpc,
   WsMarketingDecideRpc,
   WsContentListRpc,

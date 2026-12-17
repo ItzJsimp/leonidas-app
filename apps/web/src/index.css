@@ -2901,3 +2901,43 @@ html[data-theme-id]:not([data-theme-id=""])[data-wallpaper] {
     font-size: 0.75rem;
   }
 }
+
+/* The Help ? and its window (src/teach) sit above the composer, the status bar and the tab bar. */
+[data-chat-composer-stack="true"] {
+  anchor-name: --leo-composer;
+}
+[data-slot="phone-tab-bar"] {
+  anchor-name: --leo-tabbar;
+}
+footer[aria-label="System status"] {
+  anchor-name: --leo-statusbar;
+}
+.leo-help {
+  position: fixed;
+  right: 14px;
+  bottom: calc(
+    max(
+        anchor(--leo-composer top, 0px),
+        anchor(--leo-tabbar top, 0px),
+        anchor(--leo-statusbar top, 0px)
+      ) +
+      14px
+  );
+}
+.leo-help-panel {
+  top: 8px;
+  margin-top: auto;
+  width: 312px;
+  max-height: 430px;
+}
+@media (max-width: 639.98px) {
+  .leo-help-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+[data-guide-ring] {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
