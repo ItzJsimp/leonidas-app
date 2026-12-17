@@ -95,6 +95,9 @@ export const writeSnapshot = async (
   await NodeFSP.rename(`${target}.tmp`, target);
 };
 
+export const removeSnapshot = (dir: string, mailbox: string): Promise<void> =>
+  NodeFSP.rm(fileFor(dir, mailbox), { force: true });
+
 /** About 30 million characters of bodies, oldest out first. */
 const MAX_CACHED_CHARS = 30_000_000;
 

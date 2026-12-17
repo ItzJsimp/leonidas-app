@@ -13,6 +13,7 @@ import {
   NodeId,
   TurnItemId,
   type OrchestrationV2Run,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
@@ -38,6 +39,8 @@ import {
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpDeleteScheduledTaskInput,
+  type OrchestratorMcpAskUserInput,
+  type OrchestratorMcpAskUserResult,
   type OrchestratorMcpRequestSecretInput,
   type OrchestratorMcpRequestSecretResult,
   type OrchestratorMcpDeleteScheduledTaskResult,
@@ -70,6 +73,7 @@ import {
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
   type RuntimeMode,
+  RuntimeRequestId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   type ServerProvider,
@@ -110,6 +114,7 @@ import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Hex from "effect/encoding/Hex";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -158,6 +163,16 @@ import * as TaskBoardService from "../taskBoard/TaskBoardService.ts";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_WAIT_TIMEOUT_MS = 60 * 60 * 1_000;
+
+const encodeCardIdentity = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * Longest one `leo_ask_user` call may block on a client with a fixed tool timeout.
+ * Antigravity drops the call at 3 minutes, whatever `timeoutMs` says.
+ */
+export const AskUserClientCapMillis = Context.Reference<number>("t3/mcp/AskUserClientCapMillis", {
+  defaultValue: () => 150_000,
+});
 // Task completion and pending input or approval requests must end a blocking wait.
 const TASK_WAKE_EVENTS = [
   { thread: "parent", eventType: "subagent.updated" },
@@ -280,6 +295,14 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpRequestSecretInput,
   ) => Effect.Effect<OrchestratorMcpRequestSecretResult, OrchestratorMcpFailure>;
+  /**
+   * Asks the user 1 to 4 structured questions in Leonidas's native question card
+   * and waits for the answer or cancellation.
+   */
+  readonly askUser: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpAskUserInput,
+  ) => Effect.Effect<OrchestratorMcpAskUserResult, OrchestratorMcpFailure>;
   readonly listThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadListInput,
@@ -1192,6 +1215,9 @@ function timelineItem(input: {
 
 const make = Effect.gen(function* () {
   const crypto = yield* Crypto.Crypto;
+  const serviceScope = yield* Effect.scope;
+  // Question cards that already have a background watcher, so repeat calls add none.
+  const watchedCards = new Set<string>();
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   // Presence is advice for agents; without a shell snapshot the rows list no other chats.
   const liveShells = Effect.suspend(() =>
@@ -1941,7 +1967,8 @@ const make = Effect.gen(function* () {
             (request) =>
               request.kind === "user_input" &&
               request.status === "pending" &&
-              request.responseCapability.type === "live",
+              (request.responseCapability.type === "live" ||
+                request.responseCapability.type === "mcp"),
           ),
         pendingApproval:
           isTerminalTaskStatus(status) || task.completionDelivery?.state === "disposed"
@@ -2614,6 +2641,215 @@ const make = Effect.gen(function* () {
         }
         return { status, secretRef: secretRef.value };
       }).pipe(Effect.withSpan("OrchestratorMcpService.requestSecret")),
+
+    askUser: Effect.fn("OrchestratorMcpService.askUser")(function* (
+      scope: McpInvocationScope,
+      input: OrchestratorMcpAskUserInput,
+    ) {
+      const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "leo_ask_user");
+      const threadId = threadScope.thread.threadId;
+      const run = ThreadManagementService.latestActiveRun(parent);
+      if (
+        run === undefined ||
+        run.rootNodeId === null ||
+        run.providerInstanceId !== threadScope.thread.providerInstanceId
+      ) {
+        return yield* failure(
+          "parent_not_active",
+          "Asking the user a question requires an active run owned by this MCP provider session.",
+        );
+      }
+      const seenIds = new Set<string>();
+      const questions = input.questions.map((question, index) => ({
+        id: question.id ?? `q${index + 1}`,
+        header: question.header,
+        question: question.question,
+        options: question.options.map((option) => ({
+          label: option.label,
+          description: option.description,
+        })),
+        ...(question.multiSelect === undefined ? {} : { multiSelect: question.multiSelect }),
+        ...(question.allowCustomAnswer === undefined
+          ? {}
+          : { allowCustomAnswer: question.allowCustomAnswer }),
+      }));
+      for (const question of questions) {
+        if (seenIds.has(question.id)) {
+          return yield* failure(
+            "invalid_request",
+            `Duplicate question id "${question.id}". Give each question a unique id.`,
+          );
+        }
+        seenIds.add(question.id);
+      }
+
+      const runId = run.id;
+      const nodeId = run.rootNodeId;
+      const providers = yield* loadProviders;
+      const clientCapMs =
+        providers.find((provider) => provider.instanceId === run.providerInstanceId)?.driver ===
+        "antigravity"
+          ? yield* AskUserClientCapMillis
+          : undefined;
+      // A capped client calls again to keep waiting. Without a clientRequestId, the
+      // questions identify the card, so the repeat call does not open a second one.
+      const key =
+        clientCapMs === undefined || input.clientRequestId !== undefined
+          ? yield* requestKey(input.clientRequestId)
+          : yield* crypto
+              .digest("SHA-256", new TextEncoder().encode(encodeCardIdentity([runId, questions])))
+              .pipe(Effect.map(Hex.encode), Effect.orDie);
+      const stableSuffix = `${stablePart(threadId)}:${stablePart(key)}`;
+      const requestId = RuntimeRequestId.make(`runtime-request:mcp-user-input:${stableSuffix}`);
+      const requestNodeId = NodeId.make(`node:mcp-user-input:${stableSuffix}`);
+      const turnItemId = TurnItemId.make(`turn-item:mcp-user-input:${stableSuffix}`);
+
+      const record = (requestStatus: "pending" | "cancelled") =>
+        threadManagement
+          .dispatch({
+            type: "user_input_request.record",
+            commandId: stableCommandId({
+              scope,
+              requestKey: key,
+              operation: `ask-user-${requestStatus}`,
+            }),
+            threadId,
+            runId,
+            nodeId,
+            requestNodeId,
+            requestId,
+            turnItemId,
+            questions,
+            requestStatus,
+          })
+          .pipe(
+            Effect.mapError((error) =>
+              failure(
+                "orchestration_error",
+                `Could not record the user question: ${errorMessage(error)}`,
+              ),
+            ),
+          );
+      yield* record("pending");
+
+      const closeCard = record("cancelled").pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not close a user question card", { error: error.message }),
+        ),
+      );
+
+      const resolvedResult = (
+        request: OrchestrationV2RuntimeRequest | undefined,
+      ): OrchestratorMcpAskUserResult | undefined => {
+        if (request === undefined || request.status === "pending") return undefined;
+        if (request.status === "resolved") {
+          if (request.decision === "cancel" || request.decision === "decline") {
+            return { status: "cancelled", requestId };
+          }
+          return {
+            status: "answered",
+            requestId,
+            answers: request.answers ?? {},
+            ...(request.additionalContext === undefined
+              ? {}
+              : { additionalContext: request.additionalContext }),
+          };
+        }
+        return { status: "cancelled", requestId };
+      };
+
+      const requestedMs = Math.min(input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS);
+      const keepsCardOpen = clientCapMs !== undefined && clientCapMs < requestedMs;
+
+      const awaitAnswer = Effect.gen(function* () {
+        while (true) {
+          const projection = yield* threadManagement
+            .getThreadRecords(threadId, ["runs", "runtimeRequests"], {
+              turnItemTypes: [],
+              messageRoles: [],
+            })
+            .pipe(
+              Effect.mapError((error) =>
+                failure(
+                  "orchestration_error",
+                  `Unable to read the user question: ${errorMessage(error)}`,
+                ),
+              ),
+            );
+          const request = projection.runtimeRequests.find(
+            (candidate) => candidate.id === requestId,
+          );
+          const done = resolvedResult(request);
+          if (done !== undefined) return done;
+          const current = projection.runs.find((candidate) => candidate.id === runId);
+          if (
+            current === undefined ||
+            ThreadManagementService.isTerminalRunStatus(current.status)
+          ) {
+            yield* record("cancelled");
+            return { status: "cancelled" as const, requestId };
+          }
+          yield* Effect.sleep(Duration.millis(SECRET_REQUEST_POLL_INTERVAL_MS));
+        }
+      });
+
+      const outcome = yield* awaitAnswer.pipe(
+        Effect.timeoutOption(Duration.millis(keepsCardOpen ? clientCapMs : requestedMs)),
+        Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : closeCard)),
+      );
+
+      if (Option.isSome(outcome)) return outcome.value;
+      if (keepsCardOpen) {
+        // No call is waiting now. Close the card when the run ends or the full wait passes.
+        const records = yield* threadManagement
+          .getThreadRecords(threadId, ["runtimeRequests"], {
+            turnItemTypes: [],
+            messageRoles: [],
+          })
+          .pipe(Effect.orElseSucceed(() => undefined));
+        const createdAt = records?.runtimeRequests.find(
+          (candidate) => candidate.id === requestId,
+        )?.createdAt;
+        const now = yield* DateTime.now;
+        const remainingMs =
+          createdAt === undefined
+            ? 0
+            : requestedMs - (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(createdAt));
+        if (remainingMs > 0 && watchedCards.has(requestId)) {
+          return { status: "timed_out" as const, requestId };
+        }
+        if (remainingMs > 0) {
+          watchedCards.add(requestId);
+          yield* awaitAnswer.pipe(
+            Effect.timeoutOption(Duration.millis(remainingMs)),
+            Effect.flatMap(Option.match({ onNone: () => closeCard, onSome: () => Effect.void })),
+            Effect.catch((error) =>
+              Effect.logWarning("Could not watch a user question card", { error: error.message }),
+            ),
+            Effect.ensuring(Effect.sync(() => watchedCards.delete(requestId))),
+            Effect.forkIn(serviceScope),
+          );
+          return { status: "timed_out" as const, requestId };
+        }
+      }
+      yield* closeCard;
+      // An answer that raced the timeout still wins: the card is answered once.
+      return yield* threadManagement
+        .getThreadRecords(threadId, ["runtimeRequests"], {
+          turnItemTypes: [],
+          messageRoles: [],
+        })
+        .pipe(
+          Effect.map((records) => {
+            const request = records.runtimeRequests.find((candidate) => candidate.id === requestId);
+            if (request?.status === "resolved") {
+              return resolvedResult(request) ?? { status: "timed_out" as const, requestId };
+            }
+            return { status: "timed_out" as const, requestId };
+          }),
+          Effect.orElseSucceed(() => ({ status: "timed_out" as const, requestId })),
+        );
+    }),
 
     capabilities: (scope, input) =>
       Effect.gen(function* () {

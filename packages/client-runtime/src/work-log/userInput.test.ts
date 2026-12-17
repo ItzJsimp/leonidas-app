@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ApprovalRequestId, type UserInputAttachmentAnswerPayload } from "@t3tools/contracts";
-import { getQuestionTextPreview } from "./userInput.ts";
+import { getQuestionAdditionalContext, getQuestionTextPreview } from "./userInput.ts";
 
 function answer(
   overrides: Partial<UserInputAttachmentAnswerPayload> = {},
@@ -33,5 +33,17 @@ describe("getQuestionTextPreview", () => {
 
   it("returns an empty string without question texts", () => {
     expect(getQuestionTextPreview(answer({ questionTextById: undefined }))).toBe("");
+  });
+});
+
+describe("getQuestionAdditionalContext", () => {
+  it("returns trimmed additionalContext when present", () => {
+    expect(
+      getQuestionAdditionalContext(answer({ additionalContext: "  Keep it focused.  " })),
+    ).toBe("Keep it focused.");
+  });
+
+  it("returns an empty string when omitted", () => {
+    expect(getQuestionAdditionalContext(answer())).toBe("");
   });
 });

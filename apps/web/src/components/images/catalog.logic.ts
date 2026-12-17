@@ -337,3 +337,101 @@ export function toggleCompare(chosen: ReadonlyArray<string>, id: string): string
   if (chosen.length >= MAX_COMPARE) return [...chosen.slice(1), id];
   return [...chosen, id];
 }
+
+/** A price in US dollars. Under one cent it keeps a third decimal, so a $0.004 image is not shown as free. */
+export function formatUsd(value: number): string {
+  return `$${value >= 0.01 || value === 0 ? value.toFixed(2) : value.toFixed(3)}`;
+}
+
+export type LibrarySource = "local" | "openrouter" | "gemini";
+export type LibraryFilter = "kept" | LibrarySource;
+export type LibrarySort = "newest" | "oldest";
+
+/** Where a picture came from, read from its model id. Cloud ids start with "openrouter:". */
+export function librarySources(modelId: string): ReadonlyArray<LibrarySource> {
+  if (!modelId.startsWith("openrouter:")) return ["local"];
+  return /gemini/i.test(modelId) ? ["openrouter", "gemini"] : ["openrouter"];
+}
+
+/** Search reads prompts. A picture must match every chosen chip. */
+export function filterLibrary<T extends Pick<ImageItem, "prompt" | "modelId" | "kept">>(
+  items: ReadonlyArray<T>,
+  query: string,
+  filters: ReadonlySet<LibraryFilter>,
+): T[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    if (filters.has("kept") && !item.kept) return false;
+    const sources = librarySources(item.modelId);
+    for (const filter of filters) if (filter !== "kept" && !sources.includes(filter)) return false;
+    const prompt = item.prompt.toLowerCase();
+    return words.every((word) => prompt.includes(word));
+  });
+}
+
+export interface DayGroup<T> {
+  readonly key: string;
+  readonly label: string;
+  readonly items: ReadonlyArray<T>;
+}
+
+const DAY_MS = 86_400_000;
+
+function startOfDay(time: number): number {
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** Groups pictures by local day: "Today", "Yesterday", then the date. Sorted by sort. */
+export function groupByDay<T extends Pick<ImageItem, "createdAt">>(
+  items: ReadonlyArray<T>,
+  now: number,
+  sort: LibrarySort,
+): DayGroup<T>[] {
+  const sorted = items.toSorted((a, b) =>
+    sort === "newest" ? b.createdAt - a.createdAt : a.createdAt - b.createdAt,
+  );
+  const today = startOfDay(now);
+  const groups: Array<{ key: string; label: string; items: T[] }> = [];
+  for (const item of sorted) {
+    const day = startOfDay(item.createdAt);
+    const key = String(day);
+    let group = groups.at(-1);
+    if (group?.key !== key) {
+      const label =
+        day === today
+          ? "Today"
+          : day === startOfDay(today - DAY_MS / 2)
+            ? "Yesterday"
+            : new Date(day).toLocaleDateString(undefined, {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              });
+      group = { key, label, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups;
+}
+
+/** Models above this size sit in the "Heavy" group of the Models list. */
+export const HEAVY_MODEL_BYTES = 16 * GB;
+
+export interface ModelGroup {
+  readonly id: "picked" | "heavy" | "cloud";
+  readonly models: ReadonlyArray<ImageCatalogModel>;
+}
+
+/** Cloud models, heavy local models, and the rest ("picked for your PC"), in that order of kind. */
+export function groupCatalog(models: ReadonlyArray<ImageCatalogModel>): ModelGroup[] {
+  const picked = models.filter((m) => !m.cloud && m.sizeBytes <= HEAVY_MODEL_BYTES);
+  const heavy = models.filter((m) => !m.cloud && m.sizeBytes > HEAVY_MODEL_BYTES);
+  const cloud = models.filter((m) => m.cloud);
+  return [
+    { id: "picked" as const, models: picked },
+    { id: "heavy" as const, models: heavy },
+    { id: "cloud" as const, models: cloud },
+  ].filter((group) => group.models.length > 0);
+}

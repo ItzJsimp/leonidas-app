@@ -432,6 +432,9 @@ export const layerExecutor: Layer.Layer<
                 ...(effect.request.answers === undefined
                   ? {}
                   : { answers: effect.request.answers }),
+                ...(effect.request.additionalContext === undefined
+                  ? {}
+                  : { additionalContext: effect.request.additionalContext }),
               })
               .pipe(
                 Effect.mapError(

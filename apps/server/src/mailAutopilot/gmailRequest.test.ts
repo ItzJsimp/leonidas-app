@@ -58,6 +58,7 @@ describe("gmail request allow-list", () => {
     ["GET", `${base}/threads/18f2a?format=metadata`],
     ["GET", `${base}/labels`],
     ["POST", `${base}/labels`],
+    ["GET", `${base}/labels/Label_1`],
     ["GET", `${base}/history?startHistoryId=1`],
     ["POST", `${base}/drafts`],
     ["GET", `${base}/drafts/r-123?format=full`],

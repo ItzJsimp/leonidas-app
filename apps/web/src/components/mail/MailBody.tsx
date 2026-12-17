@@ -17,6 +17,8 @@ function HtmlBody({ html }: { readonly html: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const stopObserving = useRef<(() => void) | null>(null);
   const [height, setHeight] = useState(160);
+  // Pictures load like Gmail. Invisible tracking pixels are stripped in toMailDocument.
+  const { document: srcDoc } = toMailDocument(html, true);
 
   useEffect(() => () => stopObserving.current?.(), []);
 
@@ -45,16 +47,18 @@ function HtmlBody({ html }: { readonly html: string }) {
   };
 
   return (
-    <iframe
-      ref={frame}
-      title="Message"
-      sandbox="allow-same-origin"
-      referrerPolicy="no-referrer"
-      srcDoc={toMailDocument(html)}
-      onLoad={onLoad}
-      style={{ height }}
-      className="w-full rounded-lg border border-border bg-white"
-    />
+    <div className="flex flex-col gap-2">
+      <iframe
+        ref={frame}
+        title="Message"
+        sandbox="allow-same-origin"
+        referrerPolicy="no-referrer"
+        srcDoc={srcDoc}
+        onLoad={onLoad}
+        style={{ height }}
+        className="w-full rounded-lg border border-border bg-white"
+      />
+    </div>
   );
 }
 

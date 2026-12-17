@@ -27,6 +27,10 @@ export interface GeneratedImage {
   readonly mimeType: "image/png";
   /** Sampler values for the Recipe sidecar. */
   readonly settings: WorkflowSettings;
+  /** The source that made the image, when a combined source routed the request. */
+  readonly sourceId?: ImageSourceId;
+  /** What a paid source charged for this image, in US dollars. */
+  readonly costUsd?: number;
 }
 
 export interface SourceStatus {
@@ -49,7 +53,7 @@ export interface ImageSource {
   /** Stops the image that runs now. */
   readonly interrupt: () => Promise<void>;
   /** Unloads models to free graphics memory. The queue calls it when the model changes. */
-  readonly freeMemory?: () => Promise<void>;
+  readonly freeMemory?: (nextModelId?: string) => Promise<void>;
 }
 
 /** Thrown by `generate` when the user stopped the image. */

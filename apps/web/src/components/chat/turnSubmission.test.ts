@@ -235,10 +235,17 @@ describe("createTurnSubmitter guards", () => {
     });
   });
 
-  it("advances a pending question instead of sending", async () => {
+  it("advances a pending question instead of sending when answering via composer", async () => {
     const fake = fakePorts(sendContext({ answeringPendingUserInput: true }));
     await fake.submit(snapshot({ hasPendingUserInput: true }));
     expect(fake.names()).toEqual(["advancePendingUserInput"]);
+  });
+
+  it("sends a normal turn when a question card is open and the main composer is un-hijacked", async () => {
+    const fake = fakePorts(sendContext({ answeringPendingUserInput: false, prompt: "hello" }));
+    const result = await fake.submit(snapshot({ hasPendingUserInput: true, prompt: "hello" }));
+    expect(result._tag).toBe("continue");
+    expect(fake.names()).toEqual([]);
   });
 
   it("stops when the provider is not available", async () => {

@@ -1,33 +1,43 @@
 import type { ImageCatalogModel, ImageHardwareFit } from "@t3tools/contracts";
 import {
   CheckIcon,
+  CpuIcon,
   DownloadIcon,
   ExternalLinkIcon,
   GaugeIcon,
-  InfoIcon,
-  PlusIcon,
+  MoreHorizontalIcon,
 } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { Badge } from "../ui/badge";
+import { ProgressBar } from "../commandCenter/charts";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Sheet, SheetDescription, SheetHeader, SheetPopup, SheetTitle } from "../ui/sheet";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { FitBadge, HelpText, LicenceBadge, StateBadge, Unverified } from "./catalogBadges";
+import {
+  FitBadge,
+  HelpText,
+  LicenceBadge,
+  SolidBadge,
+  StateBadge,
+  Unverified,
+} from "./catalogBadges";
 import {
   estimateRunRange,
   filterCatalog,
   formatBytes,
   formatRange,
+  groupCatalog,
+  HEAVY_MODEL_BYTES,
   installCheck,
   modelTimeLabel,
   sortCatalog,
   type CatalogFilter,
   type CatalogSort,
 } from "./catalog.logic";
+import { ImageChip } from "./ImageChip";
+import { ImageSearch } from "./ImageSearch";
 import { formatSeconds, toggleModel } from "./images.logic";
 import { ARENA_URL, BENCHMARK_PROMPTS, type GalleryItem } from "./imageTypes";
 
@@ -45,8 +55,10 @@ const SORTS: ReadonlyArray<{ id: CatalogSort; label: string }> = [
   { id: "name", label: "Name" },
 ];
 
-const ROW_GRID =
-  "lg:grid lg:grid-cols-[minmax(13rem,1.6fr)_8rem_minmax(9rem,1fr)_minmax(8rem,0.9fr)_auto] lg:items-center lg:gap-4";
+const GB = 1024 ** 3;
+
+/** Doop ModelRow columns: model, fit and licence, disk, action. */
+const ROW_GRID = "lg:grid lg:grid-cols-[minmax(0,1fr)_280px_64px_180px] lg:items-center lg:gap-4";
 
 export function ModelsView(props: {
   readonly catalog: ReadonlyArray<ImageCatalogModel>;
@@ -64,127 +76,138 @@ export function ModelsView(props: {
   const [filters, setFilters] = useState<ReadonlyArray<CatalogFilter>>([]);
   const [sort, setSort] = useState<CatalogSort>("recommended");
   const [detailId, setDetailId] = useState<string | null>(null);
-  const shown = useMemo(
-    () => sortCatalog(filterCatalog(props.catalog, query, new Set(filters)), sort),
-    [filters, props.catalog, query, sort],
+  const groups = groupCatalog(
+    sortCatalog(filterCatalog(props.catalog, query, new Set(filters)), sort),
   );
   const detail = props.catalog.find((model) => model.id === detailId) ?? null;
   const benchModels = props.catalog.filter(
     (model) => model.state === "ready" && model.fit !== "too-big",
   );
   const benchRange = estimateRunRange(benchModels, BENCHMARK_PROMPTS.length);
+  const { hardware } = props;
+  const noGpu = hardware.vramBytes === 0 && !hardware.unifiedMemory;
+  const memory = hardware.unifiedMemory
+    ? `${formatBytes(hardware.ramBytes)} shared memory`
+    : `${formatBytes(hardware.vramBytes)} graphics memory`;
+  const toggleFilter = (id: CatalogFilter, on: boolean) =>
+    setFilters((current) => (on ? [...current, id] : current.filter((value) => value !== id)));
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Your PC: {props.hardware.gpuName}, {formatBytes(props.hardware.ramBytes)} memory,{" "}
-        {formatBytes(props.hardware.freeDiskBytes)} free on the disk. Fit and time use these
-        numbers.
-      </p>
-
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="lg:w-72">
-          <Input
-            type="search"
-            aria-label="Search models"
-            placeholder="Search models"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <ToggleGroup
-          multiple
-          variant="outline"
-          aria-label="Filters"
-          className="flex-wrap *:pointer-coarse:min-h-11"
-          value={[...filters]}
-          onValueChange={(next) => setFilters(next as CatalogFilter[])}
-        >
-          {FILTERS.map((filter) => (
-            <Toggle key={filter.id} value={filter.id}>
-              {filter.label}
-            </Toggle>
-          ))}
-        </ToggleGroup>
-        <div className="flex items-center gap-2 lg:ms-auto">
-          <label htmlFor={`${ids}-sort`} className="text-sm text-muted-foreground">
-            Sort
-          </label>
-          <Select value={sort} onValueChange={(value) => value && setSort(value as CatalogSort)}>
-            <SelectTrigger id={`${ids}-sort`} className="w-44">
-              <SelectValue>{SORTS.find((entry) => entry.id === sort)?.label}</SelectValue>
-            </SelectTrigger>
-            <SelectPopup alignItemWithTrigger={false}>
-              {SORTS.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  {entry.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </div>
-      </div>
-
-      {/* Catalog */}
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        Showing {shown.length} of {props.catalog.length} models
-      </p>
-      <div className="max-h-[68vh] overflow-y-auto overscroll-contain rounded-2xl border bg-card shadow-xs/5">
+    <div className="flex flex-col gap-3">
+      {noGpu ? (
         <div
-          className={cn(
-            ROW_GRID,
-            "sticky top-0 z-10 hidden border-b bg-muted px-4 py-2 text-xs font-medium text-muted-foreground",
-          )}
-          aria-hidden
+          role="status"
+          className="flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning-surface p-3 text-sm"
         >
-          <span>Model</span>
-          <span>State</span>
-          <span>On your PC</span>
-          <span>Licence</span>
-          <span className="w-56 text-end">Actions</span>
+          <p className="font-semibold text-warning-foreground">No NVIDIA graphics card found</p>
+          <p>Local models need one. Mac and AMD support come later. Cloud models work on any PC.</p>
         </div>
-        {shown.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            No model matches. Remove a filter or change the search.
-          </p>
-        ) : (
-          <ul aria-label="Models">
-            {shown.map((model) => (
-              <ModelRow
-                key={model.id}
-                model={model}
-                freeDiskBytes={props.hardware.freeDiskBytes}
-                selected={props.selectedIds.includes(model.id)}
-                onToggle={() => props.onSelect(toggleModel(props.selectedIds, model.id))}
-                onInstall={() => props.onInstall(model)}
-                onDetails={() => setDetailId(model.id)}
-              />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-3 text-sm">
+          <CpuIcon className="size-4.5 text-muted-foreground" aria-hidden />
+          <span>
+            <b className="font-medium">{hardware.gpuName}</b>{" "}
+            <span className="text-muted-foreground">· {memory}</span>
+          </span>
+          <span className="hidden text-muted-foreground sm:inline" aria-hidden>
+            ·
+          </span>
+          <span className="tabular-nums">
+            {formatBytes(hardware.freeDiskBytes)} free on the disk
+          </span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <ImageSearch label="Search models" value={query} onChange={setQuery} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filters">
+          {FILTERS.map((filter) => (
+            <ImageChip
+              key={filter.id}
+              pressed={filters.includes(filter.id)}
+              onPressedChange={(on) => toggleFilter(filter.id, on)}
+            >
+              {filter.label}
+            </ImageChip>
+          ))}
+        </div>
+        <Select value={sort} onValueChange={(value) => value && setSort(value as CatalogSort)}>
+          <SelectTrigger aria-label="Sort" className="w-44 sm:ms-auto">
+            <SelectValue>{SORTS.find((entry) => entry.id === sort)?.label}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup alignItemWithTrigger={false}>
+            {SORTS.map((entry) => (
+              <SelectItem key={entry.id} value={entry.id}>
+                {entry.label}
+              </SelectItem>
             ))}
-          </ul>
-        )}
+          </SelectPopup>
+        </Select>
       </div>
-      <HelpText>
+
+      {groups.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          No model matches. Remove a filter or change the search.
+        </p>
+      ) : (
+        groups.map((group, index) => (
+          <section key={group.id} aria-label={groupTitle(group.id, hardware)}>
+            <h3 className="flex items-baseline gap-2 px-4 pt-4.5 pb-2 text-sm leading-none font-semibold">
+              {groupTitle(group.id, hardware)}
+              <span className="text-xs font-normal text-muted-foreground">
+                {group.models.length} {group.models.length === 1 ? "model" : "models"}
+              </span>
+            </h3>
+            {index === 0 ? (
+              <div
+                className={cn(
+                  ROW_GRID,
+                  "hidden border-b px-4 pb-1.5 text-2xs leading-none font-medium text-muted-foreground",
+                )}
+                aria-hidden
+              >
+                <span>Model</span>
+                <span>Fit and licence</span>
+                <span className="text-end">Disk</span>
+                <span />
+              </div>
+            ) : null}
+            <ul aria-label={groupTitle(group.id, hardware)}>
+              {group.models.map((model) => (
+                <ModelRow
+                  key={model.id}
+                  model={model}
+                  freeDiskBytes={hardware.freeDiskBytes}
+                  selected={props.selectedIds.includes(model.id)}
+                  onToggle={() => props.onSelect(toggleModel(props.selectedIds, model.id))}
+                  onInstall={() => props.onInstall(model)}
+                  onDetails={() => setDetailId(model.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+      <HelpText className="px-4">
         Times marked "on your PC" come from pictures you made. "Estimate" means no picture ran yet.
         Models marked "Not tested" are candidates: Leonidas did not test them yet.
       </HelpText>
 
       {/* Benchmarks */}
-      <section
-        aria-labelledby={`${ids}-bench`}
-        className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs/5 sm:p-5"
-      >
+      <section aria-labelledby={`${ids}-bench`} className="mx-4 flex flex-col gap-2 border-t pt-4">
         <h2 id={`${ids}-bench`} className="flex items-center gap-2 text-sm font-semibold">
-          <GaugeIcon className="size-4" aria-hidden />
+          <GaugeIcon className="size-4 text-muted-foreground" aria-hidden />
           Compare models on your PC
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Make the same {BENCHMARK_PROMPTS.length} test prompts with each ready model. The prompts
-          test text, faces, hands, a busy scene, a style and a product photo. You then see the
-          answers side by side in Gallery.
+        <p className="text-xs text-muted-foreground">
+          Make the same {BENCHMARK_PROMPTS.length} test prompts with each ready model. They test
+          text, faces, hands, a busy scene, a style and a product photo. You then see the answers
+          side by side in the Library.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <Button
+            size="sm"
+            variant="outline"
             disabled={!props.online || benchModels.length === 0}
             onClick={() => props.onBenchmark(benchModels.map((model) => model.id))}
           >
@@ -211,24 +234,35 @@ export function ModelsView(props: {
         </p>
       </section>
 
-      {/* Selection footer */}
-      <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 rounded-2xl border bg-popover/95 p-3 shadow-lg/5 backdrop-blur">
-        <span className="flex-1 text-sm">
-          <strong className="tabular-nums">{props.selectedIds.length}</strong> models chosen for
-          Create
-        </span>
-        <Button onClick={props.onDone}>Go to Create</Button>
-      </div>
+      {props.selectedIds.length > 0 ? (
+        <div className="sticky bottom-0 z-10 flex items-center gap-3 rounded-xl border bg-popover/95 p-3 shadow-lg/5 backdrop-blur">
+          <span className="flex-1 text-sm">
+            <strong className="tabular-nums">{props.selectedIds.length}</strong> models chosen for
+            Create
+          </span>
+          <Button size="sm" onClick={props.onDone}>
+            Go to Create
+          </Button>
+        </div>
+      ) : null}
 
       <ModelDetailSheet
         model={detail}
         items={props.items}
-        freeDiskBytes={props.hardware.freeDiskBytes}
+        freeDiskBytes={hardware.freeDiskBytes}
         onInstall={props.onInstall}
         onClose={() => setDetailId(null)}
       />
     </div>
   );
+}
+
+function groupTitle(id: "picked" | "heavy" | "cloud", hardware: ImageHardwareFit): string {
+  if (id === "heavy") return "Heavy";
+  if (id === "cloud") return "Cloud";
+  return hardware.vramBytes > 0
+    ? `Picked for ${String(Math.round(hardware.vramBytes / GB))} GB`
+    : "Models";
 }
 
 function ModelRow(props: {
@@ -241,99 +275,93 @@ function ModelRow(props: {
 }) {
   const { model } = props;
   const install = installCheck(model, props.freeDiskBytes);
+  const local = !model.cloud;
+  const needsInstall = local && (model.state === "not-installed" || model.state === "broken");
+  const facts = [
+    model.family,
+    model.cloud
+      ? "Runs in the cloud"
+      : needsInstall && !install.ok
+        ? install.text
+        : modelTimeLabel(model),
+  ].join(" · ");
   return (
     <li
       className={cn(
         ROW_GRID,
-        "flex flex-col gap-3 border-b px-4 py-3 last:border-b-0",
+        "flex min-h-14 flex-col gap-2 border-b px-4 py-2 text-sm lg:gap-y-0",
         props.selected && "bg-accent/30",
       )}
     >
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{model.label}</span>
-          {model.candidate ? <Badge variant="outline">Not tested</Badge> : null}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {model.family} · {formatBytes(model.sizeBytes)} on disk
-        </div>
-        {model.tags.length > 0 ? (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {model.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" size="sm">
-                {tag}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium">{model.label}</span>
+        <span className="truncate text-xs text-muted-foreground">{facts}</span>
       </div>
-      <div className="flex flex-col items-start gap-1">
-        <StateBadge model={model} />
-        {model.state === "installing" ? (
-          <div
-            role="progressbar"
-            aria-label={`Install progress, ${model.label}`}
-            aria-valuenow={Math.round((model.installProgress ?? 0) * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-1.5 w-full max-w-32 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className="h-full bg-info transition-[width] motion-reduce:transition-none"
-              style={{ width: `${String(Math.round((model.installProgress ?? 0) * 100))}%` }}
-            />
-          </div>
+      <div className="flex flex-wrap gap-1.5">
+        {model.state === "broken" ? <SolidBadge tone="error">Install failed</SolidBadge> : null}
+        {model.sizeBytes > HEAVY_MODEL_BYTES && !model.cloud ? (
+          <SolidBadge tone="kind">Heavy</SolidBadge>
         ) : null}
-      </div>
-      <div className="flex flex-col items-start gap-1">
         <FitBadge model={model} />
-        <span className="text-xs text-muted-foreground tabular-nums">{modelTimeLabel(model)}</span>
-      </div>
-      <div className="flex flex-col items-start gap-1">
         <LicenceBadge model={model} />
-        {model.licenceVerifiedOn === null ? <Unverified /> : null}
+        {model.candidate ? <SolidBadge tone="outline">Not tested</SolidBadge> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2 lg:w-56 lg:justify-end">
-        {model.state === "ready" ? (
-          <Button size="sm" variant="outline" onClick={props.onInstall}>
-            Verify files
-          </Button>
-        ) : null}
-        {model.state === "not-installed" || model.state === "broken" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!install.ok}
-            title={install.text}
-            onClick={props.onInstall}
-          >
-            <DownloadIcon />
-            {model.state === "broken" ? "Repair" : "Install"}
-          </Button>
-        ) : null}
-        <Button
-          size="sm"
-          variant={props.selected ? "secondary" : "outline"}
-          aria-pressed={props.selected}
-          aria-label={`${props.selected ? "Chosen" : "Choose"}: ${model.label}`}
-          onClick={props.onToggle}
-        >
-          {props.selected ? <CheckIcon /> : <PlusIcon />}
-          {props.selected ? "Chosen" : "Choose"}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={props.onDetails}
-          aria-label={`View details: ${model.label}`}
-        >
-          <InfoIcon />
-          View details
-        </Button>
+      <div className="flex items-center justify-between gap-3 lg:contents">
+        <span className="font-mono text-xs text-muted-foreground tabular-nums lg:text-end">
+          {local ? formatBytes(model.sizeBytes) : ""}
+        </span>
+        <div className="flex items-center justify-end gap-2">
+          {model.state === "installing" ? (
+            <div className="flex w-full min-w-32 flex-col gap-1.5">
+              <span className="text-xs tabular-nums">
+                {formatBytes((model.installProgress ?? 0) * model.sizeBytes)} of{" "}
+                {formatBytes(model.sizeBytes)}
+              </span>
+              <ProgressBar
+                percent={Math.round((model.installProgress ?? 0) * 100)}
+                label={`Install progress, ${model.label}`}
+              />
+            </div>
+          ) : needsInstall ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!install.ok}
+              title={install.text}
+              onClick={props.onInstall}
+            >
+              {model.state === "broken" ? "Repair" : "Install"}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {model.cloud ? (model.state === "ready" ? "Ready" : "Needs a key") : "Installed"}
+            </span>
+          )}
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`More actions: ${model.label}`}
+                />
+              }
+            >
+              <MoreHorizontalIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem onClick={props.onToggle}>
+                {props.selected ? <CheckIcon /> : null}
+                {props.selected ? "Chosen for Create" : "Use in Create"}
+              </MenuItem>
+              <MenuItem onClick={props.onDetails}>View details</MenuItem>
+              {model.state === "ready" && local ? (
+                <MenuItem onClick={props.onInstall}>Verify files</MenuItem>
+              ) : null}
+            </MenuPopup>
+          </Menu>
+        </div>
       </div>
-      {model.state === "not-installed" ? (
-        <p className="text-xs text-muted-foreground lg:col-span-5">{install.text}</p>
-      ) : null}
     </li>
   );
 }
@@ -355,15 +383,11 @@ function ModelDetailSheet(props: {
   readonly onClose: () => void;
 }) {
   const { model } = props;
-  const runs = useMemo(
-    () =>
-      model
-        ? props.items.filter(
-            (item) => item.modelId === model.id && item.status === "done" && item.seconds !== null,
-          )
-        : [],
-    [model, props.items],
-  );
+  const runs = model
+    ? props.items.filter(
+        (item) => item.modelId === model.id && item.status === "done" && item.seconds !== null,
+      )
+    : [];
   const average =
     runs.length > 0 ? runs.reduce((sum, item) => sum + (item.seconds ?? 0), 0) / runs.length : null;
   const install = model ? installCheck(model, props.freeDiskBytes) : null;
@@ -384,7 +408,9 @@ function ModelDetailSheet(props: {
                 <FitBadge model={model} />
                 <LicenceBadge model={model} />
               </div>
-              {install && (model.state === "not-installed" || model.state === "broken") ? (
+              {install &&
+              !model.cloud &&
+              (model.state === "not-installed" || model.state === "broken") ? (
                 <div className="flex flex-col gap-1.5">
                   <Button
                     className="self-start"

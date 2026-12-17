@@ -3,6 +3,8 @@ import { ProviderError } from "@t3tools/mail-autopilot";
 import { makeGmailRequest, type FetchLike } from "./gmailRequest.ts";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
+/** Filters (Block, Filter messages like this). Asked for at sign-in, but Mail works without it. */
+export const GMAIL_SETTINGS_SCOPE = "https://www.googleapis.com/auth/gmail.settings.basic";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const EXPIRY_SKEW_MS = 60_000;
@@ -137,7 +139,7 @@ export const connectGoogle = async (
       client_id: deps.client.id,
       redirect_uri: session.redirectUri,
       response_type: "code",
-      scope: GMAIL_SCOPE,
+      scope: `${GMAIL_SCOPE} ${GMAIL_SETTINGS_SCOPE}`,
       code_challenge: challenge,
       code_challenge_method: "S256",
       state,

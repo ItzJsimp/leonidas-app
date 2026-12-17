@@ -30,8 +30,11 @@ export function ProgressBar({
       className="h-1 w-full overflow-hidden rounded-full bg-muted-foreground/70"
     >
       <div
-        className={cn("h-full rounded-full", percent >= 100 ? "bg-success" : "bg-state")}
-        style={{ width: `${percent}%` }}
+        className={cn(
+          "h-full w-full rounded-full transition-transform duration-240 ease-drawer motion-reduce:transition-none",
+          percent >= 100 ? "bg-success" : "bg-state",
+        )}
+        style={{ transform: `translateX(${Math.min(100, Math.max(0, percent)) - 100}%)` }}
       />
     </div>
   );

@@ -6,11 +6,9 @@ import { leonidasOutputStandard } from "./outputStandard.ts";
 import { PONYTAIL_RULES } from "./ponytailRules.ts";
 import { SKILL_ROUTING_INSTRUCTIONS } from "./skillRouting.ts";
 import {
-  actFirstQuestionInstructions,
+  FRIENDLY_QUESTION_INSTRUCTIONS,
   USER_QUESTION_INSTRUCTIONS,
 } from "./userQuestionInstructions.ts";
-
-export { QUESTION_BUDGET_REPLY, questionBudgetAllows } from "./userQuestionInstructions.ts";
 
 const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
 Link each PR you create, take over, or push to: one link_pull_request per PR, full URL, every stack layer, as your next call. Host tools do not link for you. If linking fails, say so. Skip PRs you only read or review, and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. Never wait with sleep, loops, gh --watch, Monitor, or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch.
@@ -87,7 +85,7 @@ export function buildRuntimeInstructions(runtime: {
 ${PONYTAIL_RULES}`
   }
 
-${builder ? USER_QUESTION_INSTRUCTIONS : actFirstQuestionInstructions(level === "comfortable")}${sharedBrowserAccess ? `\n\n${SHARED_BROWSER_INSTRUCTIONS}` : ""}${
+${builder ? USER_QUESTION_INSTRUCTIONS : FRIENDLY_QUESTION_INSTRUCTIONS}${sharedBrowserAccess ? `\n\n${SHARED_BROWSER_INSTRUCTIONS}` : ""}${
     runtime.homeAgent
       ? `
 

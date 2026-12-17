@@ -53,6 +53,7 @@ export type T3McpToolSummaryAction =
   | "question-read"
   | "question-respond"
   | "secret-request"
+  | "ask-user"
   | "event-emit"
   | "worktree-handoff"
   | "worktree-list"
@@ -221,6 +222,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   leo_focus_list: tool(["List", "Listing", "Listed", "focus notes"], "board-task-list"),
   leo_focus_check: tool(["Tick", "Ticking", "Ticked", "a focus note"], "board-task-update"),
   leo_request_secret: tool(["Ask for", "Asking for", "Asked for", "a secret"], "secret-request"),
+  leo_ask_user: tool(["Ask", "Asking", "Asked", "the user"], "ask-user"),
   leo_event_emit: tool(["Post", "Posting", "Posted", "a feed event"], "event-emit"),
   leo_create_threads: tool(["Create", "Creating", "Created", "chats"], "thread-create"),
   leo_thread_start: tool(["Start", "Starting", "Started", "a chat"], "thread-create"),

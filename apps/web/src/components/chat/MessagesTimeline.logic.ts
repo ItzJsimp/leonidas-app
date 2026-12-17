@@ -1,3 +1,4 @@
+import { questionMilestoneReplyIds } from "@t3tools/client-runtime/work-log/user-input";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 export { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { isLiveSubagentTurnItem } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -789,6 +790,50 @@ function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<Timeli
   return new Set([...lastAssistantMessageIdByResponseKey.values(), ...dockReplyIds]);
 }
 
+/**
+ * Entries that never fold or collapse: answered questions, and the replies
+ * around the questions of a response.
+ */
+function deriveQuestionMilestoneEntryIds(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+): ReadonlySet<string> {
+  const visible = new Set<string>();
+  const responses = new Map<string, Array<{ id: string; kind: "reply" | "question" }>>();
+  // Most threads ask nothing: skip the grouping pass for them.
+  if (
+    !timelineEntries.some(
+      (entry) => entry.kind === "work" && entry.entry.itemType === "user_input_request",
+    )
+  ) {
+    return visible;
+  }
+  let nullTurnResponseIndex = 0;
+  for (const entry of timelineEntries) {
+    let runId: RunId | null | undefined;
+    let kind: "reply" | "question";
+    if (entry.kind === "message") {
+      if (entry.message.role === "user") nullTurnResponseIndex += 1;
+      if (entry.message.role !== "assistant") continue;
+      runId = entry.message.runId;
+      kind = "reply";
+    } else if (entry.kind === "work" && entry.entry.itemType === "user_input_request") {
+      if (entry.entry.questionAnswer !== undefined) visible.add(entry.id);
+      runId = entry.entry.runId;
+      kind = "question";
+    } else {
+      continue;
+    }
+    const key = runId ? `turn:${runId}` : `unkeyed:${nullTurnResponseIndex}`;
+    const response = responses.get(key);
+    if (response) response.push({ id: entry.id, kind });
+    else responses.set(key, [{ id: entry.id, kind }]);
+  }
+  for (const response of responses.values()) {
+    for (const id of questionMilestoneReplyIds(response)) visible.add(id);
+  }
+  return visible;
+}
+
 interface TurnFold {
   runId: RunId;
   anchorEntryId: string;
@@ -860,6 +905,7 @@ function deriveSupersededAttemptFolds(
   unfoldedRunIds: ReadonlySet<RunId>,
   liveSubagentEntryIds: ReadonlySet<string>,
   completeReplyEntryIds: ReadonlySet<string>,
+  questionMilestoneEntryIds: ReadonlySet<string>,
 ): ReadonlyMap<string, SupersededAttemptFold> {
   const completeAttemptIds = new Set(
     timelineEntries.flatMap((entry) =>
@@ -879,6 +925,7 @@ function deriveSupersededAttemptFolds(
       timelineEntryIsPersistentResourceCard(entry) ||
       // A steer supersedes the attempt but leaves its children running.
       liveSubagentEntryIds.has(entry.id) ||
+      questionMilestoneEntryIds.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
     ) {
       continue;
@@ -1074,6 +1121,7 @@ function deriveTurnFolds(input: {
   liveSubagentEntryIds: ReadonlySet<string>;
   /** Finished replies a steer superseded; they answer their prompt, so they stay out. */
   completeSupersededReplyEntryIds: ReadonlySet<string>;
+  questionMilestoneEntryIds: ReadonlySet<string>;
 }): ReadonlyMap<string, TurnFold> {
   const interruptedRunIds = new Set<RunId>();
   for (const entry of input.timelineEntries) {
@@ -1191,7 +1239,8 @@ function deriveTurnFolds(input: {
       if (
         timelineEntryIsPersistentResourceCard(entry) ||
         input.liveSubagentEntryIds.has(entry.id) ||
-        input.completeSupersededReplyEntryIds.has(entry.id)
+        input.completeSupersededReplyEntryIds.has(entry.id) ||
+        input.questionMilestoneEntryIds.has(entry.id)
       ) {
         continue;
       }
@@ -1430,6 +1479,7 @@ function deriveTimelineTurnFolds(
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
     liveSubagentEntryIds: liveSubagentCardEntryIds(timelineEntries),
     completeSupersededReplyEntryIds: completeSupersededReplyEntryIds(timelineEntries),
+    questionMilestoneEntryIds: deriveQuestionMilestoneEntryIds(timelineEntries),
   });
 }
 
@@ -1520,11 +1570,13 @@ export function deriveMessagesTimelineRows(input: {
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
   const completeSupersededReplyIds = completeSupersededReplyEntryIds(timelineEntries);
+  const questionMilestoneEntryIds = deriveQuestionMilestoneEntryIds(timelineEntries);
   const supersededFoldsByAnchorEntryId = deriveSupersededAttemptFolds(
     timelineEntries,
     failedRunIds,
     liveSubagentEntryIds,
     completeSupersededReplyIds,
+    questionMilestoneEntryIds,
   );
   const activeVisualResponseRunIds = deriveActiveVisualResponseRunIds({
     timelineEntries: timelineEntries,
@@ -1540,6 +1592,7 @@ export function deriveMessagesTimelineRows(input: {
     runlessWorkActive,
     liveSubagentEntryIds,
     completeSupersededReplyEntryIds: completeSupersededReplyIds,
+    questionMilestoneEntryIds,
   });
   const timelineEntryById = new Map(timelineEntries.map((entry) => [entry.id, entry]));
   const collapsedEntryIds = new Set<string>();
@@ -1571,6 +1624,7 @@ export function deriveMessagesTimelineRows(input: {
         entry.message.role === "assistant" &&
         !terminalAssistantMessageIds.has(entry.message.id) &&
         !completeSupersededReplyIds.has(entry.id) &&
+        !questionMilestoneEntryIds.has(entry.id) &&
         entry.attempt?.status !== "superseded" &&
         runIdIsActiveResponse(entry.message.runId)
       ) {
@@ -1605,6 +1659,7 @@ export function deriveMessagesTimelineRows(input: {
         entry.entry.sourceActivityKind === "runtime.error" ||
         entry.entry.itemType === "system_notice" ||
         entry.entry.itemType === "notification" ||
+        entry.entry.questionAnswer !== undefined ||
         !runIdIsActiveResponse(entry.entry.runId) ||
         entry.entry.sourceActivityKind === "context-compaction" ||
         collapsedEntryIds.has(entry.id) ||
@@ -1782,7 +1837,8 @@ export function deriveMessagesTimelineRows(input: {
         timelineEntry.entry.tone === "error" ||
         timelineEntry.entry.sourceActivityKind === "runtime.error" ||
         timelineEntry.entry.itemType === "system_notice" ||
-        timelineEntry.entry.itemType === "notification"
+        timelineEntry.entry.itemType === "notification" ||
+        timelineEntry.entry.questionAnswer !== undefined
       ) {
         nextRows.push({
           kind: "work",
@@ -1805,6 +1861,7 @@ export function deriveMessagesTimelineRows(input: {
           nextEntry.entry.sourceActivityKind === "runtime.error" ||
           nextEntry.entry.itemType === "system_notice" ||
           nextEntry.entry.itemType === "notification" ||
+          nextEntry.entry.questionAnswer !== undefined ||
           activeWorkEntryIds.has(nextEntry.id) ||
           collapsedEntryIds.has(nextEntry.id) ||
           collapsedSupersededEntryIds.has(nextEntry.id) ||

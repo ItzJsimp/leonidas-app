@@ -3343,6 +3343,7 @@ export const layerWsRpc = (
         [WS_METHODS.imagesDelete]: (input) =>
           withImagesProject(input.projectId, (project) => images.remove(project, input)),
         [WS_METHODS.imagesSetRetention]: (input) => images.setRetention(input),
+        [WS_METHODS.imagesSetCloud]: (input) => images.setCloud(input),
         [WS_METHODS.imagesImprovePrompt]: (input) =>
           withImagesProject(input.projectId, () =>
             Effect.gen(function* () {
@@ -3614,6 +3615,18 @@ export const layerWsRpc = (
         [WS_METHODS.mailGoogleConnect]: () => mail.googleConnect,
         [WS_METHODS.mailCreateDraft]: (input) => mail.createDraft(input),
         [WS_METHODS.mailDiscardDraft]: (input) => mail.discardDraft(input),
+        [WS_METHODS.mailSetAgentAccess]: (input) => mail.setAgentAccess(input),
+        [WS_METHODS.mailRemoveMailbox]: (input) => mail.removeMailbox(input),
+        [WS_METHODS.mailLabels]: (input) => mail.labels(input),
+        [WS_METHODS.mailChange]: (input) => mail.change(input),
+        [WS_METHODS.mailSend]: (input) => mail.send(input),
+        [WS_METHODS.mailCreateLabel]: (input) => mail.createLabel(input),
+        [WS_METHODS.mailCreateFilter]: (input) => mail.createFilter(input),
+        [WS_METHODS.mailOriginal]: (input) => mail.original(input),
+        [WS_METHODS.mailAttachment]: (input) => mail.attachment(input),
+        [WS_METHODS.mailContacts]: (input) => mail.contacts(input),
+        [WS_METHODS.mailAccountSettings]: (input) => mail.accountSettings(input),
+        [WS_METHODS.mailSaveAccountSettings]: (input) => mail.saveAccountSettings(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

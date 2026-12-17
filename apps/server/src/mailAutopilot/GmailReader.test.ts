@@ -111,4 +111,34 @@ describe("GmailReader", () => {
     });
     assert.equal((await reader.getThread("t1")).messages[0]!.bodyText, "Hi there");
   });
+
+  it("lists user labels and counted folders with their counts", async () => {
+    const reader = makeGmailReader({
+      getAccessToken: async () => "tok",
+      sleep: async () => {},
+      fetch: async (url) => {
+        const path = new URL(url).pathname;
+        const reply = path.endsWith("/labels")
+          ? {
+              labels: [
+                { id: "INBOX", name: "INBOX", type: "system" },
+                { id: "SENT", name: "SENT", type: "system" },
+                { id: "CHAT", name: "CHAT", type: "system" },
+                { id: "Label_1", name: "Needs reply", type: "user" },
+              ],
+            }
+          : { threadsUnread: 3, threadsTotal: 9 };
+        return { status: 200, text: async () => JSON.stringify(reply) };
+      },
+    });
+    const labels = await reader.listLabels();
+    assert.deepEqual(
+      labels.map((l) => [l.id, l.name, l.kind, l.unread, l.total]),
+      [
+        ["INBOX", "INBOX", "system", 3, 9],
+        ["SENT", "SENT", "system", 3, 9],
+        ["Label_1", "Needs reply", "user", 3, 9],
+      ],
+    );
+  });
 });

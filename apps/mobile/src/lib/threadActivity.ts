@@ -1,3 +1,4 @@
+import { questionMilestoneReplyIds } from "@t3tools/client-runtime/work-log/user-input";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
@@ -973,7 +974,9 @@ function groupAdjacentActivities(
     const isStandaloneActivity =
       entry.activity.projectedItem.item.type === "compaction" ||
       entry.activity.projectedItem.item.type === "handoff" ||
-      entry.activity.projectedItem.item.type === "notification";
+      entry.activity.projectedItem.item.type === "notification" ||
+      // An answered question is its own card, so tool calls around it can fold.
+      entry.activity.workEntry.questionAnswer !== undefined;
     if (
       isStandaloneActivity ||
       entry.activity.prominent ||
@@ -1164,10 +1167,25 @@ function deriveThreadFeedRunFolds(
     }
     const firstAssistantId = firstAssistantMessageIdByRun.get(runId);
     const terminalAssistantId = terminalAssistantMessageIdByRun.get(runId);
+    const milestoneIds = new Set(
+      questionMilestoneReplyIds(
+        group.entries.flatMap((entry): Array<{ id: string; kind: "reply" | "question" }> => {
+          if (entry.type === "message") return [{ id: entry.id, kind: "reply" }];
+          const asks =
+            entry.type === "activity-group" &&
+            entry.activities.some(
+              (activity) => activity.projectedItem.item.type === "user_input_request",
+            );
+          return asks ? [{ id: entry.id, kind: "question" }] : [];
+        }),
+      ),
+    );
     const hiddenEntryIds = new Set(
       group.entries
         .filter(
           (entry) =>
+            !milestoneIds.has(entry.id) &&
+            !(entry.type === "activity-group" && isUserInputActivityGroup(entry)) &&
             entry.id !== firstAssistantId &&
             entry.id !== terminalAssistantId &&
             entry.type !== "html-render" &&

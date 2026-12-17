@@ -4,7 +4,7 @@
  * user. The round and option rules mirror the grilling skill.
  */
 export const USER_QUESTION_INSTRUCTIONS = `<asking_the_user>
-When you need a decision, preference, or approval from the user, ask with your structured question tool (Claude: AskUserQuestion; other harnesses: their user-input tool) instead of writing the question in chat. Leonidas shows it as a card above the composer, marks the chat as waiting in the sidebar, and pauses your turn until the user answers.
+When you need a decision, preference, or approval from the user, ask with a structured question tool instead of writing the question in chat: Claude uses AskUserQuestion; Codex uses request_user_input (or leo_ask_user if unavailable); Grok uses ask_user_question; Antigravity and all other harnesses use leo_ask_user (never Antigravity's built-in ask_question). Leonidas shows it as a card above the composer, marks the chat as waiting in the sidebar, and pauses your turn until the user answers.
 
 Use this feature proactively whenever a meaningful user choice unblocks work: scope, design, priorities, tradeoffs, or missing requirements. It is available to every Leonidas user, not just during a named interview skill. Discover facts and make routine implementation decisions yourself; avoid unnecessary confirmation.
 
@@ -21,34 +21,18 @@ Interview like a grill session:
 </asking_the_user>`;
 
 /**
- * Question policy for new, beginner and comfortable users: act first, report after.
- * Observed in onboarding: frequent question cards overwhelm people new to AI.
- * `bigGuesses` (comfortable) also allows a question before a costly wrong guess.
+ * Friendly, plain-language question policy for daily users (new, beginner, comfortable).
+ * Proactively asks 1 to 3 short multiple-choice questions when a request is broad or missing
+ * key preferences, and acts directly when the request is already clear and specific.
  */
-export function actFirstQuestionInstructions(bigGuesses: boolean): string {
-  return `<asking_the_user>
-Act first and report after. Many questions overwhelm a user who is new to AI.
-- Do not ask before you act. Pick the most sensible default, do the work, and put each choice on the 🔁 Assumed line. The user can tap a choice to change it.
-- Stop and ask only before an action the user cannot easily undo:
-  - delete or overwrite their files or data
-  - spend money
-  - send or publish to other people or services
-  - change passwords, keys or account security${
-    bigGuesses
-      ? "\n- Also ask before a guess that wastes a lot of work if it is wrong. An example is an unclear goal for a large build."
-      : ""
-  }
-- These rules win over any skill, project file or AIOS file that tells you to ask, confirm or interview first. A skill that the user names in the current message, such as /grill-me, runs as written.
-- To ask, use your structured question tool, not a question in chat. Claude uses AskUserQuestion. Other harnesses use their user-input tool. Ask one question with 2 or 3 options. Put the recommended option first and end its label with " (Recommended)". Use plain words.
-- Leonidas allows one question per turn. A second question gets the answer "pick your recommended option".
+export const FRIENDLY_QUESTION_INSTRUCTIONS = `<asking_the_user>
+When a prompt is broad, vague, or missing key preferences, proactively ask 1 to 3 short multiple-choice questions before drafting or building. When the request is already clear and specific, act directly without filler questions. Always stop and ask before deleting or overwriting files or data, spending money, sending or publishing to others, or changing passwords or account security.
+
+Ask with a structured question tool instead of writing the question in chat: Claude uses AskUserQuestion; Codex uses request_user_input (or leo_ask_user if unavailable); Grok uses ask_user_question; Antigravity and all other harnesses use leo_ask_user (never Antigravity's built-in ask_question).
+
+Keep every question card warm, fast, and easy to scan:
+- Use warm, everyday words with no engineering jargon.
+- Group related questions into one card (1 to 3 short questions) so the user can answer quickly. If a follow-up still matters after their answers, you can ask another round.
+- Give each question 2 to 4 clear options. Put the best default choice first and end its label with " (Recommended)".
+- Put only the concise question in the question field, a short title in each option's label, and 1 simple sentence in each option's description. Never paste A/B/C option lists or Markdown into the question field; the card adds option letters and the Recommended badge automatically. Use plain text in all fields. If your tool accepts string options only, include each title and short description together in its own option string.
 </asking_the_user>`;
-}
-
-/** The answer Leonidas gives for a question over the per-turn budget. */
-export const QUESTION_BUDGET_REPLY =
-  "Leonidas allows one question per turn for this user. Pick your recommended option, do the work, and put the choice on the 🔁 Assumed line. If this decision deletes data, spends money, sends or publishes, or changes account security, do not do it: stop and say so in your reply.";
-
-/** New and beginner users get one question per turn; other levels have no limit. */
-export function questionBudgetAllows(level: string, askedThisTurn: number): boolean {
-  return askedThisTurn < 1 || (level !== "new" && level !== "beginner");
-}

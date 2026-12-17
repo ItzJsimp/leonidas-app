@@ -83,7 +83,8 @@ const make = Effect.gen(function* () {
             if (
               request.kind !== "user_input" ||
               request.status !== "pending" ||
-              request.responseCapability.type !== "live"
+              (request.responseCapability.type !== "live" &&
+                request.responseCapability.type !== "mcp")
             ) {
               continue;
             }
@@ -145,7 +146,8 @@ const make = Effect.gen(function* () {
       // A blocking delegate_task wait delivers the question itself.
       if (
         task.completionWake === "settled_only" &&
-        event.payload.responseCapability.type === "live" &&
+        (event.payload.responseCapability.type === "live" ||
+          event.payload.responseCapability.type === "mcp") &&
         parent.runs.some(
           (run) =>
             run.id === task.runId &&

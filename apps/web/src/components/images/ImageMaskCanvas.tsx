@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { readFileAsDataUrl } from "~/lib/imageCompression";
-import { Button } from "../ui/button";
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -9,6 +8,8 @@ export function ImageMaskCanvas({
   width,
   height,
   enabled,
+  brushSize,
+  erase,
   alt,
   onMask,
   onBusy,
@@ -18,6 +19,10 @@ export function ImageMaskCanvas({
   readonly width: number;
   readonly height: number;
   readonly enabled: boolean;
+  /** 1 to 100 on the inspector slider. 52 is the design default. */
+  readonly brushSize: number;
+  /** Erase takes paint off the mask instead of adding it. */
+  readonly erase: boolean;
   readonly alt: string;
   readonly onMask: (png: string | null) => void;
   readonly onBusy: (busy: boolean) => void;
@@ -28,7 +33,7 @@ export function ImageMaskCanvas({
   const stroke = useRef<Point | null>(null);
   const revision = useRef(0);
   const [cursor, setCursor] = useState<Point>({ x: width / 2, y: height / 2 });
-  const radius = Math.max(1, Math.min(width, height) / 32);
+  const radius = Math.max(1, (Math.min(width, height) * brushSize) / 1040);
   useEffect(
     () => () => {
       revision.current += 1;
@@ -70,6 +75,7 @@ export function ImageMaskCanvas({
     if (!context) return;
     revision.current += 1;
     onBusy(true);
+    context.globalCompositeOperation = erase ? "destination-out" : "source-over";
     context.strokeStyle = "white";
     context.fillStyle = "white";
     context.lineWidth = radius * 2;
@@ -120,7 +126,7 @@ export function ImageMaskCanvas({
             role="application"
             aria-label="Edit mask brush"
             aria-describedby={instructions}
-            className="absolute inset-0 size-full touch-none cursor-crosshair opacity-40 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="absolute inset-0 size-full touch-none cursor-crosshair opacity-50 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onPointerDown={(event) => {
               if (event.button !== 0) return;
               event.preventDefault();
@@ -185,20 +191,6 @@ export function ImageMaskCanvas({
               transform: "translate(-50%, -50%)",
             }}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="absolute bottom-2 end-2"
-            onClick={() => {
-              revision.current += 1;
-              canvasRef.current?.getContext("2d")?.clearRect(0, 0, width, height);
-              onMask(null);
-              onBusy(false);
-            }}
-          >
-            Clear mask
-          </Button>
         </>
       ) : null}
     </div>

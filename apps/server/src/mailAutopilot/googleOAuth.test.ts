@@ -8,6 +8,7 @@ import { ProviderError } from "@t3tools/mail-autopilot";
 import type { FetchLike } from "./gmailRequest.ts";
 import {
   GMAIL_SCOPE,
+  GMAIL_SETTINGS_SCOPE,
   connectGoogle,
   makeTokenSource,
   type LoopbackSession,
@@ -126,7 +127,7 @@ describe("connectGoogle", () => {
     assert.equal(url.searchParams.get("client_id"), "client-id.apps.example.test");
     assert.equal(url.searchParams.get("redirect_uri"), "http://127.0.0.1:49152/callback");
     assert.equal(url.searchParams.get("response_type"), "code");
-    assert.equal(url.searchParams.get("scope"), GMAIL_SCOPE);
+    assert.equal(url.searchParams.get("scope"), `${GMAIL_SCOPE} ${GMAIL_SETTINGS_SCOPE}`);
     assert.equal(url.searchParams.get("access_type"), "offline");
     assert.equal(url.searchParams.get("code_challenge_method"), "S256");
     assert.isAtLeast(url.searchParams.get("state")!.length, 16);

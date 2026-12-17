@@ -4,14 +4,19 @@ import { formatInlineContextReference } from "./lib/composerContextReferences";
 import { threadContextRecord, threadContextReference } from "./lib/composerContextRecords";
 
 import {
+  applyRecommendedToUnansweredPendingUserInputDrafts,
   buildPendingUserInputAnswers,
+  buildRecommendedPendingUserInputAnswers,
   buildSkippedPendingUserInputAnswers,
   countAnsweredPendingUserInputQuestions,
   derivePendingUserInputProgress,
   findFirstUnansweredPendingUserInputQuestionIndex,
+  findNextUnansweredPendingUserInputQuestionIndex,
   projectPendingUserInputAnswer,
   resolvePendingUserInputAnswer,
+  resolveRecommendedPendingUserInputOptionValue,
   setPendingUserInputCustomAnswer,
+  setPendingUserInputInlineCustomAnswer,
   threadContextsReferencedByAnswer,
   togglePendingUserInputOptionSelection,
 } from "./pendingUserInput";
@@ -457,5 +462,138 @@ describe("buildSkippedPendingUserInputAnswers", () => {
     expect(Object.keys(answers)).toEqual(["scope", "areas"]);
     expect(answers.scope).toMatch(/^Skipped/);
     expect(answers.areas).toBe(answers.scope);
+  });
+});
+
+describe("stepper helpers", () => {
+  it("identifies the recommended option via label suffix, grill marker, or option 0 fallback", () => {
+    expect(
+      resolveRecommendedPendingUserInputOptionValue({
+        id: "q-suffix",
+        header: "Approach",
+        question: "Pick one",
+        options: [
+          { label: "Fast", description: "Quick" },
+          { label: "Safe (Recommended)", description: "Safer", value: "safe-id" },
+        ],
+        multiSelect: false,
+      }),
+    ).toBe("safe-id");
+
+    expect(
+      resolveRecommendedPendingUserInputOptionValue({
+        id: "q-fallback",
+        header: "Scope",
+        question: "Pick one",
+        options: [
+          { label: "First", description: "Default" },
+          { label: "Second", description: "Alt" },
+        ],
+        multiSelect: false,
+      }),
+    ).toBe("First");
+
+    expect(
+      resolveRecommendedPendingUserInputOptionValue({
+        id: "q-empty",
+        header: "Note",
+        question: "Write anything",
+        options: [],
+        multiSelect: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("fills only remaining unanswered questions with recommended options", () => {
+    const questions = [
+      {
+        id: "q1",
+        header: "One",
+        question: "First?",
+        options: [
+          { label: "Alpha", description: "A" },
+          { label: "Beta (Recommended)", description: "B" },
+        ],
+        multiSelect: false,
+      },
+      {
+        id: "q2",
+        header: "Two",
+        question: "Second?",
+        options: [
+          { label: "Fast", description: "F" },
+          { label: "Thorough (Recommended)", description: "T", value: "thorough" },
+        ],
+        multiSelect: false,
+      },
+    ] as const;
+
+    const drafts = applyRecommendedToUnansweredPendingUserInputDrafts(questions, {
+      q1: { selectedOptionValues: ["Alpha"] },
+    });
+    expect(drafts.q1?.selectedOptionValues).toEqual(["Alpha"]);
+    expect(drafts.q2?.selectedOptionValues).toEqual(["thorough"]);
+    expect(
+      buildRecommendedPendingUserInputAnswers(questions, {
+        q1: { selectedOptionValues: ["Alpha"] },
+      }),
+    ).toEqual({
+      q1: "Alpha",
+      q2: "thorough",
+    });
+  });
+
+  it("finds the next unanswered question wrapping around and returns null when complete", () => {
+    const questions = [
+      { ...singleSelectQuestion, id: "q0" },
+      { ...singleSelectQuestion, id: "q1" },
+      { ...singleSelectQuestion, id: "q2" },
+    ];
+    expect(
+      findNextUnansweredPendingUserInputQuestionIndex(
+        questions,
+        { q0: { selectedOptionValues: ["Orchestration-first"] } },
+        0,
+      ),
+    ).toBe(1);
+    expect(
+      findNextUnansweredPendingUserInputQuestionIndex(
+        questions,
+        {
+          q1: { selectedOptionValues: ["Orchestration-first"] },
+          q2: { selectedOptionValues: ["Orchestration-first"] },
+        },
+        2,
+      ),
+    ).toBe(0);
+    expect(
+      findNextUnansweredPendingUserInputQuestionIndex(
+        questions,
+        {
+          q0: { selectedOptionValues: ["Orchestration-first"] },
+          q1: { selectedOptionValues: ["Orchestration-first"] },
+          q2: { selectedOptionValues: ["Orchestration-first"] },
+        },
+        2,
+      ),
+    ).toBeNull();
+  });
+
+  it("clears preset selection on single-select inline custom answer while keeping multi-select picks", () => {
+    expect(
+      setPendingUserInputInlineCustomAnswer(
+        singleSelectQuestion,
+        { selectedOptionValues: ["Orchestration-first"] },
+        "Custom single answer",
+      ),
+    ).toEqual({ customAnswer: "Custom single answer" });
+
+    expect(
+      setPendingUserInputInlineCustomAnswer(
+        multiSelectQuestion,
+        { selectedOptionValues: ["Server"] },
+        "Plus CLI",
+      ),
+    ).toEqual({ selectedOptionValues: ["Server"], customAnswer: "Plus CLI" });
   });
 });

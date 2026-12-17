@@ -143,6 +143,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
+  --menu-bar-height: 32px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
@@ -173,6 +174,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 .wco {
+  --menu-bar-height: max(32px, env(titlebar-area-height, 32px));
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
@@ -242,6 +244,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
   --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 12px 28px -18px rgb(0 0 0 / 40%);
@@ -1974,6 +1977,39 @@ code {
 @layer base {
   :where(svg.lucide[stroke-width="2"]) {
     stroke-width: 1.75;
+  }
+}
+
+/* Chevrons turn instead of snapping when a section opens. rotate only, so it stays on the
+   compositor. Base layer, so a component's own transition utility still wins. */
+@layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(svg[class*="lucide-chevron"]) {
+      transition: rotate 150ms var(--ease-out-strong);
+    }
+  }
+}
+
+/* A checkbox mark pops in when the user checks it. Reduced motion keeps opacity only.
+   Rail group rows animate in collapseMotion.ts. */
+@media (prefers-reduced-motion: no-preference) {
+  /* :focus limits the pop to the box the user just changed, not every checked box on mount. */
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
+    transition:
+      opacity 120ms var(--ease-out-strong),
+      scale 120ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
+    transition: opacity 120ms var(--ease-out-strong);
+    @starting-style {
+      opacity: 0;
+    }
   }
 }
 

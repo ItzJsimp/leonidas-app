@@ -47,7 +47,7 @@ export function UpdatedNoticeBar() {
   return (
     <div
       role="status"
-      className="fixed top-[calc(var(--workspace-topbar-height)+0.5rem)] left-1/2 z-40 flex max-w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-card py-1.5 ps-4 pe-2 text-xs text-card-foreground shadow-sm"
+      className="fixed top-[calc(var(--menu-bar-height)+var(--workspace-topbar-height)+0.5rem)] left-1/2 z-40 flex max-w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-card py-1.5 ps-4 pe-2 text-xs text-card-foreground shadow-sm"
     >
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-state" />
       <b className="shrink-0 font-semibold">Updated to {notice.version}</b>

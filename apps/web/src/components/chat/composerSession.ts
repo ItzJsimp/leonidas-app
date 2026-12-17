@@ -284,22 +284,10 @@ export function readComposerSendSnapshot(
       useComposerDraftStore.getState().getComposerDraft(target));
   const heldRequestIds = deps?.heldRequestIds ?? EMPTY_HELD_REQUEST_IDS;
 
-  const firstPendingUserInput = input.pendingUserInputs[0] ?? null;
-  const holdingUserInput =
-    firstPendingUserInput !== null && heldRequestIds.has(firstPendingUserInput.requestId);
-  const effectivePendingUserInput = holdingUserInput ? null : firstPendingUserInput;
-  const effectivePendingProgress = holdingUserInput ? null : input.activePendingProgress;
-
   const threadDraft = getComposerDraft(input.composerDraftTarget);
-  const questionAttachmentTarget = resolveSessionQuestionAttachmentTarget({
-    environmentId: input.environmentId,
-    activeThreadId: input.activeThreadId,
-    pendingUserInput: effectivePendingUserInput,
-    activePendingProgress: effectivePendingProgress,
-  });
-  const attachmentDraft = questionAttachmentTarget
-    ? getComposerDraft(questionAttachmentTarget)
-    : threadDraft;
+  // Pending question answers live inside the question card, so the main composer
+  // always reads and submits the thread draft without being hijacked.
+  const attachmentDraft = threadDraft;
 
   const resolved = resolveComposerSessionProviders(input, threadDraft?.activeProvider ?? null);
 
@@ -336,12 +324,11 @@ export function readComposerSendSnapshot(
   );
 
   return {
-    answeringPendingUserInput: effectivePendingProgress !== null,
+    answeringPendingUserInput: false,
     shownPendingApprovalIds: input.pendingApprovals
       .map((approval) => approval.requestId)
       .filter((requestId) => !heldRequestIds.has(requestId)),
-    prompt:
-      effectivePendingProgress !== null ? effectivePendingProgress.customAnswer : threadPrompt,
+    prompt: threadPrompt,
     images: attachmentDraft?.images ?? [],
     files: attachmentDraft?.files ?? [],
     terminalContexts: threadDraft?.terminalContexts ?? [],

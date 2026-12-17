@@ -209,6 +209,7 @@ export interface RespondToThreadUserInputInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly answers: ProviderUserInputAnswers;
   readonly attachmentsByQuestionId?: import("@t3tools/contracts").UserInputAttachments;
+  readonly additionalContext?: string;
 }
 
 export interface DismissThreadUserInputInput extends ThreadCommandInput {
@@ -906,6 +907,7 @@ export const respondToThreadApproval = Effect.fn("EnvironmentCommands.respondToT
 
 export const respondToThreadUserInput = Effect.fn("EnvironmentCommands.respondToThreadUserInput")(
   function* (input: RespondToThreadUserInputInput) {
+    const additionalContext = input.additionalContext?.trim();
     return yield* dispatch({
       type: "runtime-request.respond",
       commandId: yield* allocateCommandId(input),
@@ -915,6 +917,7 @@ export const respondToThreadUserInput = Effect.fn("EnvironmentCommands.respondTo
       ...(input.attachmentsByQuestionId === undefined
         ? {}
         : { attachmentsByQuestionId: input.attachmentsByQuestionId }),
+      ...(additionalContext ? { additionalContext } : {}),
     });
   },
 );
