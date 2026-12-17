@@ -1560,8 +1560,9 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
   ),
   /**
-   * Most a user's subagent runs may cost in one local day, for each account.
-   * The spawn card warns at 80 percent and a spawn is refused at the cap.
+   * Most a user's subagent runs may cost in one local day, for each API-key account.
+   * The spawn card warns at 80 percent and a spawn is refused at the cap. An account
+   * with plan usage windows has no dollar cap: the quota block guards it.
    */
   subagentDailyCapUsd: Schema.Number.check(Schema.isGreaterThan(0)).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SUBAGENT_DAILY_CAP_USD)),

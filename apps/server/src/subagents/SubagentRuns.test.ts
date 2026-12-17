@@ -228,6 +228,14 @@ it.effect("reads the caller's depth, live children and today's spend for the spa
       child: "scout-chat",
       payload: { prompt: "Look", model: "claude-haiku-5-5" },
     });
+    // A retried delegate task adds a second row for the same child chat. It must count once.
+    yield* addRun(sql, {
+      ...done,
+      id: "scout-retry",
+      thread: "lead-chat",
+      child: "scout-chat",
+      payload: { prompt: "Look", model: "claude-haiku-5-5" },
+    });
     for (const id of ["live-1", "live-2"]) {
       yield* addRun(sql, {
         id,
