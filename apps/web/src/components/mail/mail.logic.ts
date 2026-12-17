@@ -365,3 +365,21 @@ export function previewKind(mimeType: string, name: string): "image" | "pdf" | n
   if (PICTURE.test(mimeType) || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(name)) return "image";
   return null;
 }
+
+/**
+ * Unread inbox mail not seen before, newest first. The first look only learns what is there:
+ * mail that was waiting before the watcher started never alerts.
+ */
+export function newUnread(
+  seen: Set<string> | null,
+  messages: ReadonlyArray<MailSummaryView>,
+): { readonly seen: Set<string>; readonly fresh: ReadonlyArray<MailSummaryView> } {
+  const next = new Set(seen ?? []);
+  const fresh: MailSummaryView[] = [];
+  for (const m of messages) {
+    if (next.has(m.id)) continue;
+    next.add(m.id);
+    if (seen !== null && m.unread) fresh.push(m);
+  }
+  return { seen: next, fresh };
+}

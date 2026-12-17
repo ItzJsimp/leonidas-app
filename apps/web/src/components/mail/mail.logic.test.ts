@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "@effect/vitest";
 
 import {
   BLANK_SEARCH,
+  newUnread,
   previewKind,
   applyRecipient,
   recipientSuggestions,
@@ -266,5 +267,31 @@ describe("previewKind", () => {
     assert.equal(previewKind("application/octet-stream", "Invoice.PDF"), "pdf");
     assert.equal(previewKind("image/jpeg", "photo"), "image");
     assert.equal(previewKind("application/zip", "files.zip"), null);
+  });
+});
+
+describe("newUnread", () => {
+  const mail = (id: string, unread = true) =>
+    ({
+      id,
+      threadId: id,
+      fromName: "",
+      fromAddress: "a@b.test",
+      subject: id,
+      snippet: "",
+      date: "2026-12-17T10:00:00.000Z",
+      unread,
+      hasAttachment: false,
+      labelIds: ["INBOX"],
+    }) as const;
+  it("learns the inbox first, then reports only new unread mail once", () => {
+    const first = newUnread(null, [mail("m1"), mail("m2")]);
+    assert.deepEqual(first.fresh, []);
+    const second = newUnread(first.seen, [mail("m3"), mail("m4", false), mail("m1")]);
+    assert.deepEqual(
+      second.fresh.map((m) => m.id),
+      ["m3"],
+    );
+    assert.deepEqual(newUnread(second.seen, [mail("m3")]).fresh, []);
   });
 });

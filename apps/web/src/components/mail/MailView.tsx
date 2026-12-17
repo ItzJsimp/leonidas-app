@@ -37,6 +37,7 @@ import {
   useMailTools,
 } from "./useMail";
 import { useMailKeys } from "./useMailKeys";
+import { onMailOpenRequest, takeMailOpenRequest } from "./mailOpenRequest";
 import { htmlToText } from "./mailHtml";
 
 const OFFLINE = "Mail is not available now. Try again later.";
@@ -122,6 +123,23 @@ export function MailView(): ReactElement {
     shownFolder.current = folder;
     refreshIfOld();
   }, [folder, refreshIfOld]);
+
+  // A notification click opens its conversation, now or when this tab mounts.
+  useEffect(() => {
+    const take = () => {
+      const request = takeMailOpenRequest();
+      if (!request) return;
+      setPicked(request.mailbox);
+      setFolder("INBOX");
+      setQuery("");
+      setDraft("");
+      setTokens(FIRST_PAGE);
+      setRailOpen(false);
+      setThreadId(request.threadId);
+    };
+    take();
+    return onMailOpenRequest(take);
+  }, []);
 
   useEffect(() => {
     if (pageIndex !== 0) return;
