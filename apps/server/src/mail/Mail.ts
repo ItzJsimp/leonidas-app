@@ -15,6 +15,9 @@ import type {
   MailListInput,
   MailListResult,
   MailMailboxesResult,
+  MailRemoveMailboxInput,
+  MailSetAgentAccessInput,
+  MailSettingResult,
   MailThreadInput,
   MailThreadResult,
 } from "@t3tools/contracts";
@@ -34,6 +37,7 @@ import { makeGmailReader, type GmailReader } from "../mailAutopilot/GmailReader.
 import {
   connectGoogle,
   makeTokenSource,
+  secretNameFor,
   type GoogleClient,
   type SecretText,
   type TokenSource,
@@ -44,6 +48,7 @@ import {
   INBOX_PAGE,
   makeThreadCache,
   readSnapshot,
+  removeSnapshot,
   syncInbox,
   writeSnapshot,
   type InboxSnapshot,
@@ -52,6 +57,8 @@ import { sharedGoogleClient } from "./sharedGoogleClient.ts";
 
 const MAILBOXES_SECRET = "mail-mailboxes";
 const INDEX_KEY_SECRET = "mail-index-key";
+/** Holds "1" once the user let agents read mail. Missing means no. */
+const AGENT_ACCESS_SECRET = "mail-agent-access";
 /** A thread cached by the last sync is served only while that sync is this fresh. */
 const THREAD_FRESH_MS = 60_000;
 /** Threads read ahead after a sync, so a click opens them at once. */
@@ -81,6 +88,7 @@ const MESSAGES = {
   changeFailed: "Could not change this message. Try again in a moment.",
   failed: "Could not read this mailbox. Try again in a moment.",
   signInFailed: "Google sign-in did not finish. Try again.",
+  settingFailed: "Could not save that. Try again.",
 } as const;
 
 export class Mail extends Context.Service<
@@ -93,6 +101,10 @@ export class Mail extends Context.Service<
     /** Saves a reply in Drafts. It never sends. */
     readonly createDraft: (input: MailCreateDraftInput) => Effect.Effect<MailCreateDraftResult>;
     readonly discardDraft: (input: MailDiscardDraftInput) => Effect.Effect<MailDiscardDraftResult>;
+    /** Lets agents read and sort mail, or stops them. Only the user calls this. */
+    readonly setAgentAccess: (input: MailSetAgentAccessInput) => Effect.Effect<MailSettingResult>;
+    /** Forgets one mailbox: its sign-in and its local index. Mail at Google stays. */
+    readonly removeMailbox: (input: MailRemoveMailboxInput) => Effect.Effect<MailSettingResult>;
     /** Marks, archives, trashes or labels one message. It never deletes for good and never sends. */
     readonly change: (input: MailChangeInput) => Effect.Effect<MailChangeResult>;
   }
@@ -105,6 +117,17 @@ class MailFailure extends Data.TaggedError("MailFailure")<{
 
 const plainReason = (err: unknown, fallback: string = MESSAGES.failed): string =>
   err instanceof ProviderError && err.code === "needsReconnect" ? MESSAGES.reconnect : fallback;
+
+/** Best effort: the local sign-in is already gone when this runs. */
+const revokeGoogleToken = (token: string): Promise<void> =>
+  fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token }).toString(),
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
 
 /** Null when the draft is safe to hand to a provider, otherwise the plain-words reason. */
 /** Gmail's own labels. The `label` action must not touch them: `TRASH` or `SENT` would fake a move. */
@@ -219,6 +242,8 @@ const make = Effect.gen(function* () {
       const { snapshot, changedThreads } = await syncInbox(reader, prior);
       if (changedThreads === null) local.threads.clear();
       else for (const id of changedThreads) local.threads.drop(id);
+      // The mailbox may have been removed while Gmail answered.
+      if (locals.get(address) !== local) return snapshot;
       local.snapshot = snapshot;
       // @effect-diagnostics-next-line globalDate:off
       local.syncedAt = Date.now();
@@ -285,8 +310,43 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const mailboxes: Mail["Service"]["mailboxes"] = loadMailboxes.pipe(
-    Effect.map((list) => ({ mailboxes: list.map((address) => ({ address })) })),
+  const mailboxes: Mail["Service"]["mailboxes"] = Effect.gen(function* () {
+    const list = yield* loadMailboxes;
+    const agentAccess = (yield* readSecret(AGENT_ACCESS_SECRET)) === "1";
+    return { mailboxes: list.map((address) => ({ address })), agentAccess };
+  });
+
+  const settled = Effect.match({
+    onSuccess: () => ({ ok: true, message: "" }),
+    onFailure: () => ({ ok: false, message: MESSAGES.settingFailed }),
+  });
+
+  const setAgentAccess: Mail["Service"]["setAgentAccess"] = ({ allowed }) =>
+    secrets.set(AGENT_ACCESS_SECRET, encoder.encode(allowed ? "1" : "0")).pipe(settled);
+
+  const removeMailbox: Mail["Service"]["removeMailbox"] = Effect.fn("Mail.removeMailbox")(
+    function* ({ mailbox }: MailRemoveMailboxInput) {
+      const known = yield* loadMailboxes;
+      if (!known.includes(mailbox)) return { ok: false, message: MESSAGES.unknownMailbox };
+      const token = yield* readSecret(secretNameFor(mailbox));
+      // A client the user saved is shared with Calendar, and a revoke would sign that out too.
+      const ownClient = envClientId.trim() || (yield* readSecret(GOOGLE_CLIENT_SECRET));
+      readers.delete(mailbox);
+      locals.delete(mailbox);
+      return yield* Effect.gen(function* () {
+        yield* secrets.set(
+          MAILBOXES_SECRET,
+          encoder.encode(
+            encodeMailboxes({ v: 1, mailboxes: known.filter((box) => box !== mailbox) }),
+          ),
+        );
+        yield* secrets.remove(secretNameFor(mailbox));
+        yield* Effect.promise(() => removeSnapshot(indexDir, mailbox));
+        const refresh = token && /"refreshToken":"([^"]+)"/.exec(token)?.[1];
+        if (refresh && !ownClient) yield* Effect.promise(() => revokeGoogleToken(refresh));
+      }).pipe(settled);
+    },
+    Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.settingFailed })),
   );
 
   /** The plain inbox is the only view the local index holds. */
@@ -435,7 +495,17 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ ok: false, message: MESSAGES.signInFailed })),
   );
 
-  return Mail.of({ mailboxes, list, thread, googleConnect, createDraft, discardDraft, change });
+  return Mail.of({
+    mailboxes,
+    list,
+    thread,
+    googleConnect,
+    createDraft,
+    discardDraft,
+    change,
+    setAgentAccess,
+    removeMailbox,
+  });
 });
 
 export const layer = Layer.effect(Mail, make);
