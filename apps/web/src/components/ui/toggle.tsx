@@ -30,6 +30,8 @@ const toggleVariants = cva(
         filter:
           "border-transparent bg-surface-raised data-pressed:bg-state data-pressed:text-state-foreground",
         chip: "border-input bg-transparent font-normal text-muted-foreground hover:bg-accent data-pressed:border-transparent data-pressed:bg-foreground data-pressed:text-background",
+        "library-filter":
+          "h-7 rounded-full border-input px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-pressed:border-foreground data-pressed:bg-foreground data-pressed:text-background sm:h-7",
         pill: "border-transparent rounded-full px-3 font-normal text-muted-foreground data-pressed:text-foreground",
         ghost:
           "border-transparent text-foreground shadow-none [:disabled,:active,[data-pressed]]:shadow-none before:shadow-none data-pressed:bg-accent data-pressed:text-accent-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:[&_svg]:opacity-100",

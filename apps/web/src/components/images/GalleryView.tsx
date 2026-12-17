@@ -1,9 +1,11 @@
 import {
+  ArrowLeftIcon,
   CheckIcon,
   ClipboardCopyIcon,
   Columns2Icon,
-  ImageOffIcon,
+  ImageIcon,
   LockIcon,
+  MoreHorizontalIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   StarIcon,
@@ -11,171 +13,318 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "../ui/sheet";
-import { Spinner } from "../ui/spinner";
-import { Switch } from "../ui/switch";
+import { Sheet, SheetPopup, SheetTitle } from "../ui/sheet";
 import { toastManager } from "../ui/toast";
 import { HelpText } from "./catalogBadges";
 import {
-  filterGallery,
-  groupRuns,
+  filterLibrary,
+  groupByDay,
+  librarySources,
   MAX_COMPARE,
   toggleCompare,
-  type RunGroup,
+  type LibraryFilter,
+  type LibrarySort,
 } from "./catalog.logic";
+import { scheduleDelete, UNDO_DELETE_MS } from "./deleteUndo";
 import { ElapsedText } from "./ElapsedText";
+import { ImageChip } from "./ImageChip";
+import { ImageSearch } from "./ImageSearch";
+import { ImageTile } from "./ImageTile";
 import { canRetry, formatSeconds } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
 
-/** Runs shown before "Show older runs". Pictures are full size files, so the first screen stays small. */
-const RUNS_PER_PAGE = 6;
+/** Pictures shown before "Show more". Pictures are full size files, so the first screen stays small. */
+const TILES_PER_PAGE = 48;
 
 export interface GalleryActions {
   readonly imageUrl: (item: GalleryItem) => string | null;
   readonly onKeep: (item: GalleryItem, kept: boolean) => void;
   readonly onRetry: (item: GalleryItem) => void;
-  /** Missing when the server cannot delete a picture. */
+  /** Asks the page to delete a picture, which shows its own confirm step. Missing when the server cannot delete. */
   readonly onRemove?: ((item: GalleryItem) => void) | undefined;
+  /** Deletes a picture at once. When set, the Library shows an Undo toast instead of a confirm step. */
+  readonly onDelete?: ((item: GalleryItem) => unknown) | undefined;
   readonly onReuse: (item: GalleryItem) => void;
   readonly onLockSeed: (item: GalleryItem) => void;
 }
 
-function timeAgo(createdAt: number): string {
-  const minutes = Math.round((Date.now() - createdAt) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${String(minutes)} min ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 24 ? `${String(hours)} h ago` : `${String(Math.round(hours / 24))} days ago`;
+const SOURCE_CHIPS: ReadonlyArray<{ id: LibraryFilter; label: string }> = [
+  { id: "local", label: "This PC" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "gemini", label: "Gemini" },
+];
+
+const SORTS: ReadonlyArray<{ id: LibrarySort; label: string }> = [
+  { id: "newest", label: "Newest" },
+  { id: "oldest", label: "Oldest" },
+];
+
+function sourceLabel(item: GalleryItem): string {
+  return librarySources(item.modelId).includes("local") ? "This PC" : "OpenRouter";
+}
+
+function madeText(item: GalleryItem): string {
+  const date = new Date(item.createdAt);
+  const midnight = (value: Date) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((midnight(new Date()) - midnight(date)) / 86_400_000);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const day =
+    days === 0
+      ? "Today"
+      : days === 1
+        ? "Yesterday"
+        : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `${day}, ${time}${item.seconds !== null ? ` · ${formatSeconds(item.seconds)}` : ""}`;
 }
 
 export function GalleryView(
   props: GalleryActions & {
     readonly items: ReadonlyArray<GalleryItem>;
-    /** True in the Create view: no filter row, shorter empty text. */
-    readonly compact?: boolean;
+    /** Shows the empty state's button. Missing: the button is hidden. */
+    readonly onMake?: (() => void) | undefined;
   },
 ) {
-  const ids = useId();
-  const [modelId, setModelId] = useState<string | null>(null);
-  const [keptOnly, setKeptOnly] = useState(false);
-  const [pages, setPages] = useState(1);
+  const wide = useMediaQuery({ min: 728 });
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<ReadonlySet<LibraryFilter>>(new Set());
+  const [sort, setSort] = useState<LibrarySort>("newest");
+  const [shownCount, setShownCount] = useState(TILES_PER_PAGE);
   const [compareIds, setCompareIds] = useState<ReadonlyArray<string>>([]);
   const [comparing, setComparing] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [now] = useState(Date.now);
 
-  const models = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const item of props.items) seen.set(item.modelId, item.modelLabel);
-    return [...seen.entries()];
-  }, [props.items]);
-  const runs = useMemo(
-    () => groupRuns(filterGallery(props.items, modelId, keptOnly)),
-    [keptOnly, modelId, props.items],
-  );
-  const shown = runs.slice(0, pages * RUNS_PER_PAGE);
-  const byId = useMemo(() => new Map(props.items.map((item) => [item.id, item])), [props.items]);
+  const visible = props.items.filter((item) => !hidden.has(item.id));
+  const filtered = filterLibrary(visible, query, filters);
+  const groups = groupByDay(filtered, now, sort);
+  const byId = new Map(props.items.map((item) => [item.id, item]));
   const compareItems = compareIds.flatMap((id) => {
     const item = byId.get(id);
     return item && item.status === "done" ? [item] : [];
   });
-  const detail = detailId ? (byId.get(detailId) ?? null) : null;
+  const firstDone = groups.flatMap((group) => group.items).find((item) => item.status === "done");
+  const picked = detailId ? (byId.get(detailId) ?? null) : null;
+  const detail = picked && !hidden.has(picked.id) ? picked : wide ? (firstDone ?? null) : null;
+  const sourcesPresent = new Set(props.items.flatMap((item) => librarySources(item.modelId)));
 
-  const toggle = useCallback(
-    (item: GalleryItem) => setCompareIds((current) => toggleCompare(current, item.id)),
-    [],
-  );
-  const open = useCallback((item: GalleryItem) => setDetailId(item.id), []);
+  const toggleFilter = (id: LibraryFilter, on: boolean) => {
+    const next = new Set(filters);
+    if (on) next.add(id);
+    else next.delete(id);
+    setFilters(next);
+    setShownCount(TILES_PER_PAGE);
+  };
+  const toggleCompareItem = (item: GalleryItem) =>
+    setCompareIds((current) => toggleCompare(current, item.id));
+
+  const deleteWithUndo = (item: GalleryItem) => {
+    const { onDelete, onRemove } = props;
+    if (!onDelete) {
+      onRemove?.(item);
+      return;
+    }
+    const hide = (on: boolean) =>
+      setHidden((current) => {
+        const next = new Set(current);
+        if (on) next.add(item.id);
+        else next.delete(item.id);
+        return next;
+      });
+    hide(true);
+    setDetailId(null);
+    // The server has no restore, so the file stays until the toast ends.
+    const job = scheduleDelete(() => {
+      // shortcut: unhide after 3 s so a failed delete shows the picture again, move it when the push lands.
+      void Promise.resolve(onDelete(item)).finally(() => setTimeout(() => hide(false), 3000));
+    }, UNDO_DELETE_MS);
+    const toastId = toastManager.add({
+      type: "info",
+      title: "Image deleted",
+      timeout: UNDO_DELETE_MS,
+      actionProps: {
+        children: "Undo",
+        onClick: () => {
+          job.cancel();
+          hide(false);
+          toastManager.close(toastId);
+        },
+      },
+    });
+  };
 
   if (props.items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-16 text-center">
-        <p className="text-sm font-medium">No pictures yet</p>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          {props.compact
-            ? "Write a prompt, choose models and press Generate. The pictures of each model appear here side by side."
-            : "Pictures from each run appear here, grouped by prompt. Go to Create, write a prompt and press Generate."}
+      <div className="flex min-h-80 flex-col items-center justify-center gap-2.5 rounded-xl border p-6 text-center">
+        <ImageIcon className="size-7 text-muted-foreground" aria-hidden />
+        <p className="text-sm font-semibold">Your Library is empty</p>
+        <p className="max-w-xs text-sm text-muted-foreground">
+          Every image you make or edit lands here with its prompt and settings.
         </p>
+        {props.onMake ? (
+          <Button size="sm" onClick={props.onMake}>
+            Make an image
+          </Button>
+        ) : null}
       </div>
     );
   }
 
+  const shownGroups = groups.flatMap((group, index) => {
+    const before = groups.slice(0, index).reduce((sum, entry) => sum + entry.items.length, 0);
+    const items = group.items.slice(0, Math.max(0, shownCount - before));
+    return items.length > 0 ? [{ ...group, items, total: group.items.length }] : [];
+  });
+  const shownTotal = shownGroups.reduce((sum, group) => sum + group.items.length, 0);
+
+  const detailProps = detail
+    ? {
+        item: detail,
+        url: props.imageUrl(detail),
+        actions: props,
+        comparing: compareIds.includes(detail.id),
+        onToggleCompare: () => toggleCompareItem(detail),
+        onDelete: props.onDelete || props.onRemove ? () => deleteWithUndo(detail) : undefined,
+      }
+    : null;
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className={cn("flex flex-wrap items-center gap-3", props.compact && "hidden")}>
-        <label htmlFor={`${ids}-model`} className="sr-only">
-          Model
-        </label>
-        <Select value={modelId ?? ""} onValueChange={(value) => setModelId(value ? value : null)}>
-          <SelectTrigger id={`${ids}-model`} className="w-52" aria-label="Show model">
-            <SelectValue>
-              {modelId ? (models.find(([id]) => id === modelId)?.[1] ?? modelId) : "All models"}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup alignItemWithTrigger={false}>
-            <SelectItem value="">All models</SelectItem>
-            {models.map(([id, label]) => (
-              <SelectItem key={id} value={id}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-8">
-          <Switch checked={keptOnly} onCheckedChange={setKeptOnly} />
-          Kept only
-        </label>
-        <span className="text-xs text-muted-foreground sm:ms-auto">
-          Choose 2 to {MAX_COMPARE} pictures to compare them side by side.
-        </span>
+    <div className="flex min-w-0 items-start gap-5">
+      <div className="@container flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <ImageSearch
+            label="Search prompts"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setShownCount(TILES_PER_PAGE);
+            }}
+          />
+          <Select value={sort} onValueChange={(value) => value && setSort(value as LibrarySort)}>
+            <SelectTrigger aria-label="Sort" className="ms-auto w-32">
+              <SelectValue>{SORTS.find((entry) => entry.id === sort)?.label}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup alignItemWithTrigger={false}>
+              {SORTS.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filters">
+          <ImageChip
+            pressed={filters.size === 0}
+            onPressedChange={() => {
+              setFilters(new Set());
+              setShownCount(TILES_PER_PAGE);
+            }}
+          >
+            All
+          </ImageChip>
+          <ImageChip
+            pressed={filters.has("kept")}
+            onPressedChange={(on) => toggleFilter("kept", on)}
+          >
+            Favorites
+          </ImageChip>
+          {SOURCE_CHIPS.filter((chip) => sourcesPresent.has(chip.id as never)).map((chip) => (
+            <ImageChip
+              key={chip.id}
+              pressed={filters.has(chip.id)}
+              onPressedChange={(on) => toggleFilter(chip.id, on)}
+            >
+              {chip.label}
+            </ImageChip>
+          ))}
+        </div>
+
+        {shownGroups.length === 0 ? (
+          <div className="flex min-h-64 flex-col items-center justify-center gap-2.5 text-center">
+            <p className="text-sm font-semibold">
+              {query.trim() ? `No images match "${query.trim()}"` : "No images match these filters"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Search reads prompts. Try another word or clear the filters.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setQuery("");
+                setFilters(new Set());
+              }}
+            >
+              Clear search
+            </Button>
+          </div>
+        ) : (
+          shownGroups.map((group) => (
+            <section key={group.key} aria-label={group.label} className="flex flex-col gap-2">
+              <h3 className="mt-1 flex gap-1.5 text-xs font-medium text-muted-foreground">
+                <span className="text-foreground">{group.label}</span>
+                <span className="tabular-nums">{group.total}</span>
+              </h3>
+              <div className="grid grid-cols-3 gap-2 @lg:grid-cols-4 @4xl:grid-cols-5 @6xl:grid-cols-6">
+                {group.items.map((item) => (
+                  <LibraryTile
+                    key={item.id}
+                    item={item}
+                    url={props.imageUrl(item)}
+                    selected={detail?.id === item.id}
+                    chosen={compareIds.includes(item.id)}
+                    onOpen={setDetailId}
+                    onRetry={props.onRetry}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+        {filtered.length > shownTotal ? (
+          <Button
+            variant="outline"
+            className="self-center"
+            onClick={() => setShownCount((value) => value + TILES_PER_PAGE)}
+          >
+            Show more ({filtered.length - shownTotal})
+          </Button>
+        ) : null}
+
+        {compareIds.length > 0 ? (
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-popover/95 p-3 shadow-lg/5 backdrop-blur">
+            <span className="flex-1 text-sm">
+              <strong className="tabular-nums">{compareItems.length}</strong> of {MAX_COMPARE}{" "}
+              chosen to compare
+            </span>
+            <Button variant="outline" size="sm" onClick={() => setCompareIds([])}>
+              Clear
+            </Button>
+            <Button size="sm" disabled={compareItems.length < 2} onClick={() => setComparing(true)}>
+              <Columns2Icon />
+              Compare
+            </Button>
+          </div>
+        ) : null}
       </div>
 
-      {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-          No picture matches these filters.
-        </p>
-      ) : (
-        shown.map((run) => (
-          <RunCard
-            key={run.jobId}
-            run={run}
-            compareIds={compareIds}
-            actions={props}
-            onToggleCompare={toggle}
-            onOpen={open}
-          />
-        ))
-      )}
-      {runs.length > shown.length ? (
-        <Button
-          variant="outline"
-          className="self-center"
-          onClick={() => setPages((value) => value + 1)}
+      {wide && detailProps ? (
+        <aside
+          aria-label="Picture and recipe"
+          className="sticky top-0 flex w-85 shrink-0 flex-col gap-3.5 border-s ps-5"
         >
-          Show older runs ({runs.length - shown.length})
-        </Button>
-      ) : null}
-
-      {compareIds.length > 0 ? (
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-2xl border bg-popover/95 p-3 shadow-lg/5 backdrop-blur">
-          <span className="flex-1 text-sm">
-            <strong className="tabular-nums">{compareItems.length}</strong> of {MAX_COMPARE} chosen
-            to compare
-          </span>
-          <Button variant="outline" size="sm" onClick={() => setCompareIds([])}>
-            Clear
-          </Button>
-          <Button size="sm" disabled={compareItems.length < 2} onClick={() => setComparing(true)}>
-            <Columns2Icon />
-            Compare
-          </Button>
-        </div>
+          <DetailPanel {...detailProps} />
+        </aside>
       ) : null}
 
       {comparing ? (
@@ -185,184 +334,250 @@ export function GalleryView(
           onClose={() => setComparing(false)}
         />
       ) : null}
-      <ImageDetailSheet item={detail} actions={props} onClose={() => setDetailId(null)} />
+      {!wide ? (
+        <Sheet
+          open={picked !== null && detailProps !== null}
+          onOpenChange={(open) => !open && setDetailId(null)}
+        >
+          <SheetPopup side="right" showCloseButton={false} className="w-full max-w-none">
+            {detailProps ? (
+              <PhoneDetail {...detailProps} onClose={() => setDetailId(null)} />
+            ) : null}
+          </SheetPopup>
+        </Sheet>
+      ) : null}
     </div>
   );
 }
 
-const RunCard = memo(function RunCard(props: {
-  readonly run: RunGroup<GalleryItem>;
-  readonly compareIds: ReadonlyArray<string>;
-  readonly actions: GalleryActions;
-  readonly onToggleCompare: (item: GalleryItem) => void;
-  readonly onOpen: (item: GalleryItem) => void;
-}) {
-  const { run } = props;
-  const count = run.byModel.reduce((sum, entry) => sum + entry.items.length, 0);
-  return (
-    <section
-      aria-label={`Run: ${run.first.prompt}`}
-      className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs/5"
-    >
-      <header className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-sm font-medium">{run.first.prompt}</h3>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {run.byModel.length} {run.byModel.length === 1 ? "model" : "models"} · {count}{" "}
-            {count === 1 ? "picture" : "pictures"} · {run.first.width} × {run.first.height} ·{" "}
-            {timeAgo(run.createdAt)}
-            {run.first.benchmark ? " · Benchmark" : ""}
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={() => props.actions.onReuse(run.first)}>
-          <RotateCcwIcon />
-          Reuse settings
-        </Button>
-      </header>
-      <div className="flex flex-col gap-4">
-        {run.byModel.map((entry) => (
-          <div key={entry.modelId} className="flex min-w-0 flex-col gap-2">
-            <h4 className="truncate text-sm font-semibold">{entry.items[0]?.modelLabel}</h4>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(12rem,14rem))]">
-              {entry.items.map((item) =>
-                item.status === "done" ? (
-                  <Tile
-                    key={item.id}
-                    item={item}
-                    url={props.actions.imageUrl(item)}
-                    chosen={props.compareIds.includes(item.id)}
-                    onToggleCompare={props.onToggleCompare}
-                    onOpen={props.onOpen}
-                  />
-                ) : (
-                  <StatusRow key={item.id} item={item} onRetry={props.actions.onRetry} />
-                ),
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-});
-
-function Tile(props: {
+function LibraryTile(props: {
   readonly item: GalleryItem;
   readonly url: string | null;
+  readonly selected: boolean;
   readonly chosen: boolean;
-  readonly onToggleCompare: (item: GalleryItem) => void;
-  readonly onOpen: (item: GalleryItem) => void;
-}) {
-  const { item } = props;
-  return (
-    <figure className="flex flex-col gap-1">
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-lg bg-muted ring-offset-2 ring-offset-card",
-          props.chosen && "ring-2 ring-primary",
-        )}
-        style={{ aspectRatio: `${String(item.width)} / ${String(item.height)}` }}
-      >
-        {props.url ? (
-          <button
-            type="button"
-            onClick={() => props.onOpen(item)}
-            aria-label={`Open picture, ${item.modelLabel}, seed ${String(item.seed)}`}
-            className="block size-full cursor-zoom-in outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          >
-            <img
-              src={props.url}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              width={item.width}
-              height={item.height}
-              className="size-full object-cover"
-            />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-pressed={props.chosen}
-          aria-label={`${props.chosen ? "Remove from" : "Add to"} compare: ${item.modelLabel}, seed ${String(item.seed)}`}
-          onClick={() => props.onToggleCompare(item)}
-          className={cn(
-            "absolute start-1.5 top-1.5 flex size-8 items-center justify-center rounded-md border bg-background/90 text-foreground shadow-sm outline-hidden backdrop-blur focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:size-11",
-            props.chosen && "border-primary bg-primary text-primary-foreground",
-          )}
-        >
-          {props.chosen ? <CheckIcon className="size-4" /> : <Columns2Icon className="size-4" />}
-        </button>
-        {item.kept ? (
-          <Badge variant="secondary" className="absolute end-1.5 top-1.5">
-            <StarIcon /> Kept
-          </Badge>
-        ) : null}
-      </div>
-      <figcaption className="text-xs text-muted-foreground tabular-nums">
-        {item.seconds !== null ? formatSeconds(item.seconds) : ""} · Seed {item.seed}
-      </figcaption>
-    </figure>
-  );
-}
-
-/** A compact row for an image that is not a finished picture. */
-function StatusRow(props: {
-  readonly item: GalleryItem;
+  readonly onOpen: (id: string) => void;
   readonly onRetry: (item: GalleryItem) => void;
 }) {
   const { item } = props;
+  if (item.status !== "done") {
+    const state =
+      item.status === "waiting" ? "queued" : item.status === "running" ? "running" : "error";
+    return (
+      <ImageTile
+        src={null}
+        state={state}
+        status={
+          item.status === "waiting" ? (
+            "Waiting"
+          ) : item.status === "running" ? (
+            <span className="tabular-nums">
+              Running
+              {item.startedAt !== null ? (
+                <>
+                  {" · "}
+                  <ElapsedText startedAt={item.startedAt} clockSkew={0} />
+                </>
+              ) : null}
+            </span>
+          ) : (
+            <div className="flex flex-col items-center">
+              {item.status === "cancelled" ? "Stopped" : "Failed"}
+              {item.error ? (
+                <span className="mt-0.5 line-clamp-3 font-normal">{item.error}</span>
+              ) : null}
+              {canRetry(item) ? (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  className="mt-2 pointer-coarse:min-h-10"
+                  onClick={() => props.onRetry(item)}
+                >
+                  <RefreshCwIcon />
+                  Try again
+                </Button>
+              ) : null}
+            </div>
+          )
+        }
+      />
+    );
+  }
   return (
-    <div
-      className={cn(
-        "flex min-h-11 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs",
-        item.status === "error" && "border-destructive/30 bg-destructive/6",
-        item.status === "waiting" && "border-dashed",
-      )}
-      role={item.status === "error" ? "alert" : undefined}
-    >
-      <span className="mt-0.5 shrink-0">
-        {item.status === "running" ? (
-          <Spinner className="size-3.5" />
-        ) : item.status === "error" ? (
-          <ImageOffIcon className="size-3.5 text-destructive-foreground" />
-        ) : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">
-          {item.status === "waiting"
-            ? "Waiting"
-            : item.status === "running"
-              ? "Running"
-              : item.status === "cancelled"
-                ? "Stopped"
-                : "Failed"}{" "}
-          <span className="font-normal text-muted-foreground tabular-nums">
-            · Seed {item.seed}
-            {item.status === "running" && item.startedAt !== null ? (
-              <>
-                {" · "}
-                <ElapsedText startedAt={item.startedAt} clockSkew={0} />
-              </>
-            ) : null}
-          </span>
-        </span>
-        {item.error ? (
-          <span className="mt-0.5 block text-destructive-foreground">{item.error}</span>
-        ) : null}
-      </span>
-      {canRetry(item) ? (
-        <Button
-          size="compact"
-          variant="outline"
-          className="pointer-coarse:min-h-10"
-          onClick={() => props.onRetry(item)}
+    <ImageTile
+      src={props.url}
+      state="bare"
+      selected={props.selected || props.chosen}
+      label={`Open picture, ${item.modelLabel}, seed ${String(item.seed)}`}
+      onOpen={() => props.onOpen(item.id)}
+      actions={
+        <>
+          {item.kept ? (
+            <span className="flex size-6 items-center justify-center rounded-md bg-background/90 text-foreground">
+              <StarIcon className="size-3.5" aria-label="Favorite" />
+            </span>
+          ) : null}
+          {props.chosen ? (
+            <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <CheckIcon className="size-3.5" aria-label="Chosen to compare" />
+            </span>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+interface DetailProps {
+  readonly item: GalleryItem;
+  readonly url: string | null;
+  readonly actions: GalleryActions;
+  readonly comparing: boolean;
+  readonly onToggleCompare: () => void;
+  readonly onDelete: (() => void) | undefined;
+}
+
+function ItemMenu(props: DetailProps) {
+  const { item, actions } = props;
+  return (
+    <Menu>
+      <MenuTrigger render={<Button size="icon" variant="outline" aria-label="More actions" />}>
+        <MoreHorizontalIcon />
+      </MenuTrigger>
+      <MenuPopup align="end" className="min-w-52">
+        <MenuItem onClick={() => actions.onKeep(item, !item.kept)}>
+          <StarIcon />
+          {item.kept ? "Remove from favorites" : "Add to favorites"}
+        </MenuItem>
+        <MenuItem onClick={props.onToggleCompare}>
+          <Columns2Icon />
+          {props.comparing ? "Remove from compare" : "Add to compare"}
+        </MenuItem>
+        <MenuItem onClick={() => actions.onLockSeed(item)}>
+          <LockIcon />
+          Lock this seed
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(recipeText(item))
+              .then(() => toastManager.add({ type: "success", title: "Recipe copied" }))
+              .catch(() => toastManager.add({ type: "error", title: "Could not copy" }));
+          }}
         >
-          <RefreshCwIcon />
-          Try again
-        </Button>
+          <ClipboardCopyIcon />
+          Copy recipe
+        </MenuItem>
+        {props.onDelete ? (
+          <>
+            <MenuSeparator />
+            <MenuItem variant="destructive" onClick={props.onDelete}>
+              <Trash2Icon />
+              Delete
+            </MenuItem>
+          </>
+        ) : null}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+function Recipe(props: { readonly rows: ReadonlyArray<readonly [string, string, boolean?]> }) {
+  return (
+    <dl className="grid grid-cols-[4.75rem_1fr] gap-y-1.5 text-xs">
+      {props.rows.map(([label, value, mono]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className={cn("min-w-0 break-words tabular-nums", mono && "font-mono")}>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function DetailPanel(props: DetailProps) {
+  const { item, actions } = props;
+  const local = librarySources(item.modelId).includes("local");
+  return (
+    <>
+      {props.url ? (
+        <img
+          src={props.url}
+          alt={item.prompt}
+          className="aspect-square w-full rounded-lg bg-muted object-cover"
+        />
       ) : null}
-    </div>
+      <p className="text-sm">{item.prompt}</p>
+      <div className="flex gap-1.5">
+        <Button size="sm" onClick={() => actions.onReuse(item)}>
+          <RotateCcwIcon />
+          Remix
+        </Button>
+        <ItemMenu {...props} />
+      </div>
+      <Recipe
+        rows={[
+          ["Model", item.modelLabel],
+          ["Source", sourceLabel(item)],
+          ["Seed", String(item.seed), true],
+          ["Steps", `${String(item.steps)} · ${item.sampler}`],
+          ["Size", `${String(item.width)} x ${String(item.height)}`],
+          ...(local ? ([["Cost", "Free"]] as const) : []),
+          ["Made", madeText(item)],
+          ...(item.negativePrompt ? ([["Avoid", item.negativePrompt]] as const) : []),
+        ]}
+      />
+    </>
+  );
+}
+
+function PhoneDetail(props: DetailProps & { readonly onClose: () => void }) {
+  const { item, actions } = props;
+  return (
+    <>
+      <header className="flex h-13 shrink-0 items-center gap-1.5 ps-12 pe-2">
+        <Button size="icon" variant="ghost" aria-label="Back to Library" onClick={props.onClose}>
+          <ArrowLeftIcon />
+        </Button>
+        <SheetTitle>Library</SheetTitle>
+        <span className="ms-auto">
+          <ItemMenu {...props} />
+        </span>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {props.url ? (
+          <img
+            src={props.url}
+            alt={item.prompt}
+            className="aspect-square w-full shrink-0 bg-muted object-cover"
+          />
+        ) : null}
+        <div className="flex flex-col gap-3 px-4 py-3.5">
+          <p className="text-sm">{item.prompt}</p>
+          <Recipe
+            rows={[
+              ["Model", `${item.modelLabel} · ${sourceLabel(item)}`],
+              ["Seed", String(item.seed), true],
+              [
+                "Settings",
+                `${String(item.steps)} steps · ${item.sampler} · ${String(item.width)} x ${String(item.height)}`,
+              ],
+            ]}
+          />
+        </div>
+      </div>
+      <div className="flex gap-2 border-t px-4 pt-2.5 pb-5">
+        <Button
+          className="h-11 flex-1"
+          onClick={() => {
+            actions.onReuse(item);
+            props.onClose();
+          }}
+        >
+          <RotateCcwIcon />
+          Remix
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -481,119 +696,5 @@ function recipeText(item: GalleryItem): string {
     },
     null,
     2,
-  );
-}
-
-function ImageDetailSheet(props: {
-  readonly item: GalleryItem | null;
-  readonly actions: GalleryActions;
-  readonly onClose: () => void;
-}) {
-  const { item, actions } = props;
-  const url = item ? actions.imageUrl(item) : null;
-  const rows: ReadonlyArray<readonly [string, string]> = item
-    ? [
-        ["Model", item.modelLabel],
-        ["Seed", String(item.seed)],
-        ["Size", `${String(item.width)} × ${String(item.height)} pixels`],
-        ["Steps", String(item.steps)],
-        ["Guidance", String(item.guidance)],
-        ["Sampler", item.sampler],
-        ["Things to avoid", item.negativePrompt === "" ? "None" : item.negativePrompt],
-        ["Time", item.seconds !== null ? formatSeconds(item.seconds) : "Not done"],
-        ["File", item.file ?? "None"],
-      ]
-    : [];
-  return (
-    <Sheet open={item !== null} onOpenChange={(open) => !open && props.onClose()}>
-      <SheetPopup side="right" className="max-w-xl">
-        {item ? (
-          <>
-            <SheetHeader>
-              <SheetTitle>Picture and recipe</SheetTitle>
-            </SheetHeader>
-            <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-6">
-              {url ? (
-                <img
-                  src={url}
-                  alt={item.prompt}
-                  className="w-full rounded-lg bg-muted"
-                  style={{ aspectRatio: `${String(item.width)} / ${String(item.height)}` }}
-                />
-              ) : null}
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  onClick={() => {
-                    actions.onReuse(item);
-                    props.onClose();
-                  }}
-                >
-                  <RotateCcwIcon />
-                  Reuse all settings
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    actions.onLockSeed(item);
-                    props.onClose();
-                  }}
-                >
-                  <LockIcon />
-                  Lock this seed
-                </Button>
-                <Button
-                  variant={item.kept ? "secondary" : "outline"}
-                  aria-pressed={item.kept}
-                  onClick={() => actions.onKeep(item, !item.kept)}
-                >
-                  {item.kept ? <CheckIcon /> : <StarIcon />}
-                  {item.kept ? "Kept" : "Keep"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(recipeText(item))
-                      .then(() => toastManager.add({ type: "success", title: "Recipe copied" }))
-                      .catch(() => toastManager.add({ type: "error", title: "Could not copy" }));
-                  }}
-                >
-                  <ClipboardCopyIcon />
-                  Copy recipe
-                </Button>
-                {actions.onRemove ? (
-                  <Button
-                    variant="destructive-outline"
-                    onClick={() => {
-                      actions.onRemove?.(item);
-                      props.onClose();
-                    }}
-                  >
-                    <Trash2Icon />
-                    Delete
-                  </Button>
-                ) : null}
-              </div>
-              <HelpText>
-                Reuse all settings puts the prompt, model, seed and settings back in Create. Lock
-                this seed keeps your prompt and models, and fixes the seed.
-              </HelpText>
-              <section>
-                <h3 className="mb-1 text-sm font-semibold">Prompt</h3>
-                <p className="text-sm">{item.prompt}</p>
-              </section>
-              <dl className="text-sm">
-                {rows.map(([label, value]) => (
-                  <div key={label} className="grid grid-cols-[8rem_1fr] gap-2 border-t py-1.5">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="min-w-0 break-words tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </>
-        ) : null}
-      </SheetPopup>
-    </Sheet>
   );
 }

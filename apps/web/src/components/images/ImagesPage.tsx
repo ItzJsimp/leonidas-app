@@ -31,15 +31,6 @@ import { useImagesCatalog, type ImagesApi, type PreviewSettings } from "./useIma
 import { useImagesLive } from "./useImagesLive";
 import { ImagesCloudControls } from "./ImagesCloudControls";
 import { ImagesStorageControls } from "./ImagesStorageControls";
-import {
-  AlertDialog,
-  AlertDialogPopup,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogClose,
-} from "../ui/alert-dialog";
 
 /** Finds the aspect and size presets that give these pixels. Null when no preset matches. */
 function presetsFor(width: number, height: number): Pick<CreateMemory, "aspect" | "size"> | null {
@@ -193,8 +184,6 @@ function ImagesPageBody({
 }) {
   const sample = api.mode === "sample";
   const [memory, patch] = useCreateMemory();
-  const [deleteCandidate, setDeleteCandidate] = useState<GalleryItem | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const { items, catalog } = api;
   // Projects arrive with the environment shell, after the first paint. Until then the picker
   // keeps the slot it had on the last visit, so the form below does not drop when it shows.
@@ -256,7 +245,7 @@ function ImagesPageBody({
     imageUrl: api.imageUrl,
     onKeep: api.keep,
     onRetry: api.retry,
-    onRemove: api.remove ? setDeleteCandidate : undefined,
+    onDelete: api.remove ?? undefined,
     onReuse: reuse,
     onLockSeed: lockSeed,
   };
@@ -306,43 +295,6 @@ function ImagesPageBody({
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none isolate">
-      <AlertDialog
-        open={deleteCandidate !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleting) setDeleteCandidate(null);
-        }}
-      >
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes the image and its Recipe from the project.
-              {deleteCandidate?.kept ? " It also removes the kept copy." : ""} You cannot undo this
-              action.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={deleting} />}>
-              Cancel
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => {
-                if (!deleteCandidate || !api.remove) return;
-                setDeleting(true);
-                void Promise.resolve(api.remove(deleteCandidate))
-                  .then((result) => {
-                    if (result !== false) setDeleteCandidate(null);
-                  })
-                  .finally(() => setDeleting(false));
-              }}
-            >
-              {deleting ? "Deleting" : "Delete image"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
       <ImagesHeader
         actions={
           <>

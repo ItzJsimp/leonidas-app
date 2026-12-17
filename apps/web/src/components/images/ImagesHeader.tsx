@@ -59,7 +59,7 @@ export function ImagesHeader({
         ref={listRef}
         role="tablist"
         aria-label="Images sections"
-        className="relative order-3 flex min-w-0 gap-5 overflow-x-auto max-[727px]:basis-full min-[728px]:order-2"
+        className="relative order-3 flex min-w-0 gap-5 overflow-x-auto overflow-y-hidden max-[727px]:basis-full min-[728px]:order-2"
       >
         {tabs.map((tab, index) => {
           const selected = tab.id === active;
