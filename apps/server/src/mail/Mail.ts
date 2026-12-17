@@ -6,6 +6,10 @@
  */
 import type {
   MailChangeResult,
+  MailCreateFilterInput,
+  MailCreateLabelInput,
+  MailOriginalInput,
+  MailOriginalResult,
   MailLabelsInput,
   MailLabelsResult,
   MailUserChangeInput,
@@ -57,6 +61,7 @@ import {
   writeSnapshot,
   type InboxSnapshot,
 } from "./mailIndex.ts";
+import { makeMailFilters, type MailFilters } from "./mailFilters.ts";
 import { assertOutgoing, type MailSender, makeMailSender } from "./mailSend.ts";
 import { sharedGoogleClient } from "./sharedGoogleClient.ts";
 
@@ -98,6 +103,8 @@ const MESSAGES = {
   noRecipient: "Add at least one recipient.",
   badAddresses: "Use plain addresses, separated by commas.",
   badSend: "That message cannot be sent.",
+  labelFailed: "Could not make that label. Use a new name with no slash at the start.",
+  filterFailed: "Sign in to this mailbox again to allow filters, then try again.",
 } as const;
 
 export class Mail extends Context.Service<
@@ -123,6 +130,11 @@ export class Mail extends Context.Service<
     readonly send: (input: MailSendInput) => Effect.Effect<MailSendResult>;
     /** Labels with their counts, for the folder column. */
     readonly labels: (input: MailLabelsInput) => Effect.Effect<MailLabelsResult>;
+    readonly createLabel: (input: MailCreateLabelInput) => Effect.Effect<MailSettingResult>;
+    /** A Gmail filter on one sender. Block is the `trash` filter. Only the web client calls this. */
+    readonly createFilter: (input: MailCreateFilterInput) => Effect.Effect<MailSettingResult>;
+    /** One message as Gmail stores it, headers included. */
+    readonly original: (input: MailOriginalInput) => Effect.Effect<MailOriginalResult>;
   }
 >()("t3/mail/Mail") {}
 
@@ -170,6 +182,10 @@ const labelChangeFor = (
       return { add: ["SPAM"], remove: ["INBOX"] };
     case "inbox":
       return { add: ["INBOX"], remove: ["SPAM", "TRASH"] };
+    case "important":
+      return { add: ["IMPORTANT"], remove: [] };
+    case "unimportant":
+      return { add: [], remove: ["IMPORTANT"] };
     case "label":
     case "unlabel": {
       const label = input.label?.trim() ?? "";
@@ -299,7 +315,13 @@ const make = Effect.gen(function* () {
   // One reader and one provider per mailbox, so token refreshes are shared between calls.
   const readers = new Map<
     string,
-    { reader: GmailReader; provider: MailProvider; sender: MailSender; tokens: TokenSource }
+    {
+      reader: GmailReader;
+      provider: MailProvider;
+      sender: MailSender;
+      filters: MailFilters;
+      tokens: TokenSource;
+    }
   >();
   const toolsFor = (client: GoogleClient, address: string) => {
     const known = readers.get(address);
@@ -320,7 +342,13 @@ const make = Effect.gen(function* () {
     // 10 parallel reads: a 50-row page took 1.9 s at 3 and about 1.0 s at 10, inside Gmail quota.
     const reader = makeGmailReader({ ...deps, maxInFlight: 10 });
     const provider = makeGmailProvider(deps);
-    const made = { reader, provider, sender: makeMailSender(deps), tokens };
+    const made = {
+      reader,
+      provider,
+      sender: makeMailSender(deps),
+      filters: makeMailFilters(deps),
+      tokens,
+    };
     readers.set(address, made);
     return made;
   };
@@ -333,6 +361,7 @@ const make = Effect.gen(function* () {
         reader: GmailReader;
         provider: MailProvider;
         sender: MailSender;
+        filters: MailFilters;
       }) => Promise<A>,
       fallback: string = MESSAGES.failed,
     ) {
@@ -531,6 +560,43 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const createLabel: Mail["Service"]["createLabel"] = (input) =>
+    withMailbox(
+      input.mailbox,
+      ({ provider }) => provider.ensureLabel(input.name),
+      MESSAGES.labelFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Label made." } : { ok: false, message: got.message },
+      ),
+    );
+
+  const createFilter: Mail["Service"]["createFilter"] = (input) =>
+    withMailbox(
+      input.mailbox,
+      ({ filters }) =>
+        // A mailbox signed in before filters existed lacks the scope: Gmail answers 403.
+        filters.create(input.from, input.action).catch((err: unknown) => {
+          throw err instanceof ProviderError && err.code === "needsReconnect"
+            ? new Error("filter scope")
+            : err;
+        }),
+      MESSAGES.filterFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Filter made." } : { ok: false, message: got.message },
+      ),
+    );
+
+  const original: Mail["Service"]["original"] = (input) =>
+    withMailbox(input.mailbox, ({ reader }) => reader.rawMessage(input.messageId)).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "", raw: got.value }
+          : { ok: false, message: got.message, raw: "" },
+      ),
+    );
+
   const googleConnect: Mail["Service"]["googleConnect"] = Effect.gen(function* () {
     const client = yield* googleClient;
     if (!client) return { ok: false, message: MESSAGES.googleNotReady } as const;
@@ -572,6 +638,9 @@ const make = Effect.gen(function* () {
     discardDraft,
     change,
     labels,
+    createLabel,
+    createFilter,
+    original,
     send,
     setAgentAccess,
     removeMailbox,

@@ -1,6 +1,8 @@
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
   MailChangeResult,
+  MailFilterAction,
+  MailOriginalResult,
   MailGoogleConnectResult,
   MailSendResult,
   MailSettingResult,
@@ -166,13 +168,48 @@ export function useMailChange() {
     mailbox: string,
     messageIds: ReadonlyArray<string>,
     action: MailUserChangeAction,
+    label?: string,
   ): Promise<MailChangeResult> => {
     if (environmentId === null) return failed;
     const results = await Promise.all(
       messageIds.map(async (messageId) =>
-        settle(await change({ environmentId, input: { mailbox, messageId, action } }), failed),
+        settle(
+          await change({
+            environmentId,
+            input: { mailbox, messageId, action, ...(label === undefined ? {} : { label }) },
+          }),
+          failed,
+        ),
       ),
     );
     return results.find((r) => !r.ok) ?? { ok: true, message: "Done." };
+  };
+}
+
+/** Label, filter and raw-message calls for the folder column and the open mail. */
+export function useMailTools() {
+  const environmentId = usePrimaryEnvironmentId();
+  const label = useAtomCommand(serverEnvironment.mailCreateLabel, { reportFailure: false });
+  const filter = useAtomCommand(serverEnvironment.mailCreateFilter, { reportFailure: false });
+  const raw = useAtomCommand(serverEnvironment.mailOriginal, { reportFailure: false });
+  const failed: MailSettingResult = { ok: false, message: OFFLINE };
+  const noRaw: MailOriginalResult = { ...failed, raw: "" };
+  return {
+    createLabel: async (mailbox: string, name: string): Promise<MailSettingResult> =>
+      environmentId === null
+        ? failed
+        : settle(await label({ environmentId, input: { mailbox, name } }), failed),
+    createFilter: async (
+      mailbox: string,
+      from: string,
+      action: MailFilterAction,
+    ): Promise<MailSettingResult> =>
+      environmentId === null
+        ? failed
+        : settle(await filter({ environmentId, input: { mailbox, from, action } }), failed),
+    original: async (mailbox: string, messageId: string): Promise<MailOriginalResult> =>
+      environmentId === null
+        ? noRaw
+        : settle(await raw({ environmentId, input: { mailbox, messageId } }), noRaw),
   };
 }
