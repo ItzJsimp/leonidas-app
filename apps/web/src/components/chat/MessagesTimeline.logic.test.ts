@@ -5577,3 +5577,104 @@ describe("shouldCollapseUserMessage", () => {
     expect(shouldCollapseUserMessage(text)).toBe(false);
   });
 });
+
+describe("replies and answers around questions", () => {
+  const runId = "turn-q" as never;
+  const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`;
+  const message = (
+    id: string,
+    second: number,
+    role: "user" | "assistant" = "assistant",
+  ): TimelineEntry => ({
+    id,
+    kind: "message",
+    createdAt: at(second),
+    message: {
+      id: MessageId.make(id),
+      role,
+      text: `Text of ${id}`,
+      runId: role === "user" ? null : runId,
+      createdAt: at(second),
+      updatedAt: at(second),
+      streaming: false,
+    },
+  });
+  const work = (id: string, second: number, extra: Partial<WorkLogEntry> = {}): TimelineEntry => ({
+    id,
+    kind: "work",
+    createdAt: at(second),
+    entry: { id, createdAt: at(second), runId, label: id, tone: "tool", ...extra },
+  });
+  const question = (id: string, second: number) =>
+    work(id, second, {
+      itemType: "user_input_request",
+      questionAnswer: {
+        requestId: RuntimeRequestId.make(id),
+        questionTextById: { color: "Which color?" },
+        answers: { color: "Blue" },
+        attachmentsByQuestionId: {},
+      },
+    });
+  const rowsFor = (timelineEntries: TimelineEntry[], isWorking: boolean) =>
+    deriveMessagesTimelineRows({
+      timelineEntries,
+      ...(isWorking
+        ? {
+            latestRun: { runId, status: "running" as const, startedAt: at(0), completedAt: null },
+          }
+        : {}),
+      isWorking,
+      activeTurnStartedAt: isWorking ? at(0) : null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+
+  it("keeps the replies around a question visible while the run is active", () => {
+    const rows = rowsFor(
+      [
+        message("user", 0, "user"),
+        message("before", 1),
+        question("question", 2),
+        message("after", 3),
+        work("tool", 4),
+        message("progress", 5),
+        work("tool-2", 6),
+        message("latest", 7),
+      ],
+      true,
+    );
+    const ids = rows.map((row) => row.id);
+    expect(ids).toEqual(expect.arrayContaining(["before", "question", "after", "latest"]));
+    expect(ids).not.toContain("progress");
+  });
+
+  it("folds only tool calls between settled question rounds", () => {
+    const ids = rowsFor(
+      [
+        message("user", 0, "user"),
+        message("before", 1),
+        work("tool-1", 2),
+        question("question-1", 3),
+        work("tool-2", 4),
+        message("between", 5),
+        question("question-2", 6),
+        message("after", 7),
+        work("tool-3", 8),
+        message("progress", 9),
+        work("tool-4", 10),
+        message("final", 11),
+      ],
+      false,
+    ).map((row) => row.id);
+    expect(ids).toEqual([
+      "user",
+      "turn-fold:turn-q",
+      "before",
+      "question-1",
+      "between",
+      "question-2",
+      "after",
+      "final",
+    ]);
+  });
+});
