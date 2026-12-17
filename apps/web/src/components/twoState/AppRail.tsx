@@ -54,6 +54,7 @@ import {
   WorkspaceTypeChip,
 } from "~/components/workspace/WorkspacePicture";
 import { isElectron } from "~/env";
+import { rowsAfter, toggleGroupWithMotion } from "~/lib/collapseMotion";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
@@ -313,7 +314,16 @@ function RailSection({
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setRailGroup(group, !open)}
+        onClick={(event) => {
+          const heading = event.currentTarget;
+          toggleGroupWithMotion({
+            key: `rail-group:${group}`,
+            expanding: !open,
+            rows: () => rowsAfter(heading, (row) => row.hasAttribute("data-rail-reveal")),
+            stays: (row) => row.hasAttribute("data-rail-keep"),
+            commit: () => setRailGroup(group, !open),
+          });
+        }}
         className={cn(
           CONTROL_CLASS,
           "mt-2 h-7 w-full justify-between px-2.5 text-xs font-semibold",
@@ -322,9 +332,9 @@ function RailSection({
         {RAIL_GROUP_LABELS[group]}
         <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
       </button>
-      {/* Every row gets the same wrapper, so a row that stays never mounts again. Only new rows fade in. */}
+      {/* Every row gets the same wrapper, so a row that stays never mounts again. */}
       {(open ? items : items.filter(keep)).map((item) => (
-        <div key={item.id} data-rail-reveal="">
+        <div key={item.id} data-rail-reveal="" data-rail-keep={keep(item) ? "" : undefined}>
           {renderItem(item)}
         </div>
       ))}

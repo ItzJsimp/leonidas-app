@@ -26,6 +26,7 @@ import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 
 import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/work-log/scroll-anchor";
 
+import { enterView } from "~/lib/collapseMotion";
 import { observeResize } from "~/lib/observeResize";
 
 const NOOP_USE_ARTIFACT_TEMPLATE = () => {};
@@ -911,6 +912,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
   );
+  // A chat switch fades the new chat in. The first chat after load does not animate.
+  const shownThreadKeyRef = useRef(listIdentityKey);
+  useLayoutEffect(() => {
+    if (shownThreadKeyRef.current === listIdentityKey) return;
+    shownThreadKeyRef.current = listIdentityKey;
+    enterView(timelineViewportElement);
+  }, [listIdentityKey, timelineViewportElement]);
   // Re-measure the minimap gutter when the chat column changes width without a viewport resize.
   const chatWidth = useClientSettings((settings) => settings.chatWidth);
   const {
