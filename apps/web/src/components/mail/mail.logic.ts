@@ -258,3 +258,62 @@ export function queueSend(run: () => void, ms: number): () => void {
 
 /** The Undo window after Send. */
 export const UNDO_MS = 5_000;
+
+const CODE_WORDS =
+  /\b(code|passcode|verification|verify|one[- ]time|otp|pin|log ?in|sign[- ]in)\b/i;
+// 4 to 8 digits, "123-456", or 6 to 8 capitals with at least one digit and one letter.
+const CODE =
+  /(?<![\w-])(\d{3}[- ]\d{3}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w-])/g;
+
+/** A one-time code near a word like "code" or "verify", subject first. Null when there is none. */
+export function findCode(subject: string, text: string): string | null {
+  for (const source of [subject, text.slice(0, 3000)]) {
+    if (!CODE_WORDS.test(source)) continue;
+    for (const match of source.matchAll(CODE)) {
+      const near = source.slice(Math.max(0, match.index - 60), match.index + match[0].length + 60);
+      if (CODE_WORDS.test(near)) return match[0].replaceAll(/[- ]/g, "");
+    }
+  }
+  return null;
+}
+
+export interface SearchFields {
+  readonly from: string;
+  readonly to: string;
+  readonly subject: string;
+  readonly words: string;
+  readonly without: string;
+  readonly hasAttachment: boolean;
+  /** A Gmail age such as "7d", or "" for any time. */
+  readonly within: string;
+}
+
+export const BLANK_SEARCH: SearchFields = {
+  from: "",
+  to: "",
+  subject: "",
+  words: "",
+  without: "",
+  hasAttachment: false,
+  within: "",
+};
+
+/** Gmail search text for the search options form. */
+export function searchQuery(f: SearchFields): string {
+  const group = (op: string, value: string) => {
+    const v = value.trim();
+    return v === "" ? "" : /\s/.test(v) ? `${op}:(${v})` : `${op}:${v}`;
+  };
+  const without = f.without.trim();
+  return [
+    group("from", f.from),
+    group("to", f.to),
+    group("subject", f.subject),
+    f.words.trim(),
+    without === "" ? "" : `-{${without}}`,
+    f.hasAttachment ? "has:attachment" : "",
+    f.within === "" ? "" : `newer_than:${f.within}`,
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}

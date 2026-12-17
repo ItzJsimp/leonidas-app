@@ -12,7 +12,7 @@ import {
   StarIcon,
   Trash2Icon,
 } from "lucide-react";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -93,8 +93,12 @@ export function MailRow(props: {
   const starred = group.starredIds.length > 0;
   const important = group.labelIds.includes("IMPORTANT");
   const chips = group.labelIds.flatMap((id) => props.labelNames.get(id) ?? []);
+  // The hover actions mount on first hover or focus: 4 tooltips on every row slowed folder switches.
+  const [hot, setHot] = useState(false);
   return (
     <div
+      onPointerEnter={() => setHot(true)}
+      onFocus={() => setHot(true)}
       className={cn(
         "group relative flex items-center gap-1 border-b border-border pl-2 pr-3.5 text-sm hover:bg-surface-raised",
         (props.selected || props.checked) && "bg-surface-raised",
@@ -165,19 +169,21 @@ export function MailRow(props: {
         </span>
       </button>
       {/* Phones reach the same actions through the checkbox and the bulk bar. */}
-      <div className="absolute inset-y-0 right-2 hidden items-center gap-0.5 bg-surface-raised pl-2 md:group-focus-within:flex md:group-hover:flex">
-        <TriageButtons folder={props.folder} onAction={props.onAction} />
-        <IconAction
-          label={unread ? "Mark as read" : "Mark as unread"}
-          onClick={() => props.onAction(unread ? "read" : "unread")}
-        >
-          {unread ? (
-            <MailOpenIcon aria-hidden className="size-4" />
-          ) : (
-            <MailIcon aria-hidden className="size-4" />
-          )}
-        </IconAction>
-      </div>
+      {hot ? (
+        <div className="absolute inset-y-0 right-2 hidden items-center gap-0.5 bg-surface-raised pl-2 md:group-focus-within:flex md:group-hover:flex">
+          <TriageButtons folder={props.folder} onAction={props.onAction} />
+          <IconAction
+            label={unread ? "Mark as read" : "Mark as unread"}
+            onClick={() => props.onAction(unread ? "read" : "unread")}
+          >
+            {unread ? (
+              <MailOpenIcon aria-hidden className="size-4" />
+            ) : (
+              <MailIcon aria-hidden className="size-4" />
+            )}
+          </IconAction>
+        </div>
+      ) : null}
     </div>
   );
 }

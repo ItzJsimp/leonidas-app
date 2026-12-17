@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from "@effect/vitest";
+import { assert, describe, expect, it, vi } from "@effect/vitest";
 
 import {
+  BLANK_SEARCH,
   changeTargets,
+  findCode,
+  searchQuery,
   forwardFields,
   formatMailWhen,
   groupByThread,
@@ -196,5 +199,38 @@ describe("queueSend", () => {
     expect(second).not.toHaveBeenCalled();
     void cancel;
     vi.useRealTimers();
+  });
+});
+
+describe("findCode", () => {
+  it("reads the code from a Kalshi style subject", () => {
+    assert.equal(
+      findCode("2214 is your Kalshi registration code", "© 2026 Kalshi Inc. PO Box 30972"),
+      "2214",
+    );
+  });
+  it("reads a split or lettered code from the body", () => {
+    assert.equal(findCode("Sign in", "Your verification code is 123-456."), "123456");
+    assert.equal(findCode("Your login", "Use code AB12CD to log in"), "AB12CD");
+  });
+  it("ignores numbers with no code word near them", () => {
+    assert.equal(findCode("Order 55123 shipped", "Track order 55123 today"), null);
+  });
+});
+
+describe("searchQuery", () => {
+  it("builds Gmail search text from the form", () => {
+    assert.equal(
+      searchQuery({
+        ...BLANK_SEARCH,
+        from: "sam@x.test",
+        subject: "rent due",
+        without: "promo",
+        hasAttachment: true,
+        within: "7d",
+      }),
+      "from:sam@x.test subject:(rent due) -{promo} has:attachment newer_than:7d",
+    );
+    assert.equal(searchQuery(BLANK_SEARCH), "");
   });
 });

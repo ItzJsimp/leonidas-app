@@ -11,6 +11,7 @@ import { cn } from "~/lib/utils";
 
 import { ComposeWindow } from "./ComposeWindow";
 import { ListToolbar, MailRow } from "./MailList";
+import { MailSearchOptions } from "./MailSearchOptions";
 import { MailSidebar } from "./MailSidebar";
 import { ThreadPane } from "./MailThread";
 import {
@@ -31,6 +32,7 @@ import {
   useMailLabels,
   useMailPage,
   useMailSend,
+  useMailTools,
 } from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
@@ -85,6 +87,7 @@ export function MailView(): ReactElement {
     labelList.flatMap((l) => (l.kind === "user" ? [[l.id, l.name] as const] : [])),
   );
   const changeMail = useMailChange();
+  const tools = useMailTools();
   const sendMail = useMailSend();
   // The compose window, and a message held for the Undo window or on its way.
   const [compose, setCompose] = useState<ComposeFields | null>(null);
@@ -168,6 +171,20 @@ export function MailView(): ReactElement {
     setSelected(NO_SELECTION);
     refresh();
     refreshLabels();
+  };
+
+  /** An action inside the open mail, such as star or label. The mail stays open. */
+  const changeOpen = async (
+    ids: ReadonlyArray<string>,
+    action: MailUserChangeAction,
+    label?: string,
+  ) => {
+    if (mailbox === null) return false;
+    const result = await changeMail(mailbox, ids, action, label);
+    setNotice(result.ok ? "" : result.message);
+    refresh();
+    refreshLabels();
+    return result.ok;
   };
 
   const startCompose = (fields: ComposeFields) => {
@@ -276,16 +293,17 @@ export function MailView(): ReactElement {
         onSubmit={onSearch}
         className={cn("flex items-center gap-2 p-2.5", threadId && "max-md:hidden")}
       >
-        <label className="flex h-9 flex-1 items-center gap-2 rounded-full border border-input bg-card px-3.5 text-sm max-md:h-11 md:max-w-2xl">
+        <div className="flex h-9 flex-1 items-center gap-2 rounded-full border border-input bg-card pl-3.5 pr-1 text-sm max-md:h-11 md:max-w-2xl">
           <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-label="Search mail"
-            placeholder="Search mail, for example from:sam newer_than:7d"
+            placeholder="Search mail"
             className="min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-placeholder"
           />
-        </label>
+          <MailSearchOptions onSearch={(text) => show({ query: text })} />
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -316,6 +334,11 @@ export function MailView(): ReactElement {
             setRailOpen(false);
             startCompose(BLANK_COMPOSE);
           }}
+          onCreateLabel={async (name) => {
+            const result = await tools.createLabel(mailbox, name);
+            if (result.ok) refreshLabels();
+            return result.ok ? "" : result.message;
+          }}
           onSettingsChanged={() => {
             setThreadId(null);
             boxes.refresh();
@@ -341,6 +364,9 @@ export function MailView(): ReactElement {
                 if (next) openGroup(next);
               }}
               onCompose={startCompose}
+              labels={labelList}
+              onChange={changeOpen}
+              onNotice={setNotice}
               onAction={(action) => {
                 const open = groups.find((g) => g.threadId === threadId);
                 setThreadId(null);

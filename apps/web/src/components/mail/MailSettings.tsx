@@ -1,3 +1,4 @@
+import { MinusIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
 
 import {
@@ -34,7 +35,7 @@ export function MailSettings(props: {
   };
 
   return (
-    <div className="mt-auto flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm text-sidebar-foreground max-md:min-h-11">
         Agent access
         <Switch
@@ -47,10 +48,10 @@ export function MailSettings(props: {
       <Button
         variant="ghost-muted"
         size="compact"
-        className="max-md:h-11"
+        className="justify-start max-md:h-11"
         onClick={() => setAsking("remove")}
       >
-        Remove mailbox
+        <MinusIcon aria-hidden /> Remove mailbox
       </Button>
       {notice ? (
         <p role="status" className="px-2 text-xs text-muted-foreground">

@@ -96,6 +96,8 @@ export interface GmailReader extends MailReader {
   listLabels(): Promise<readonly LabelCounts[]>;
   /** Null when Gmail no longer holds that history, so the caller must read the inbox again. */
   changesSince(historyId: string): Promise<MailDelta | null>;
+  /** The message as Gmail stores it (RFC 822 text), for Show original. */
+  rawMessage(id: string): Promise<string>;
 }
 
 /** Gmail read side. Every call is a GET, and the request fence already refuses anything else. */
@@ -187,6 +189,13 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
         messages,
         nextPageToken: typeof page.nextPageToken === "string" ? page.nextPageToken : null,
       };
+    },
+
+    async rawMessage(id) {
+      const reply = obj(
+        await request("GET", `${ME}/messages/${encodeURIComponent(id)}?format=raw`),
+      );
+      return Buffer.from(str(reply.raw), "base64url").toString("utf8");
     },
 
     async getThread(threadId: string) {

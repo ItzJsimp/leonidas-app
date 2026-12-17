@@ -1361,6 +1361,18 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "mail:mailRemoveMailbox",
       tag: WS_METHODS.mailRemoveMailbox,
     }),
+    mailCreateLabel: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailCreateLabel",
+      tag: WS_METHODS.mailCreateLabel,
+    }),
+    mailCreateFilter: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailCreateFilter",
+      tag: WS_METHODS.mailCreateFilter,
+    }),
+    mailOriginal: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailOriginal",
+      tag: WS_METHODS.mailOriginal,
+    }),
     calendarTestLink: createEnvironmentRpcCommand(runtime, {
       label: "calendar:calendarTestLink",
       tag: WS_METHODS.calendarTestLink,

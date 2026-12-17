@@ -149,6 +149,8 @@ export const MailUserChangeAction = Schema.Literals([
   "spam",
   // Moves mail out of Spam or Trash back to the Inbox. Agents cannot restore.
   "inbox",
+  "important",
+  "unimportant",
 ]);
 export type MailUserChangeAction = typeof MailUserChangeAction.Type;
 
@@ -205,3 +207,36 @@ export type MailRemoveMailboxInput = typeof MailRemoveMailboxInput.Type;
 
 export const MailSettingResult = Schema.Struct({ ok: Schema.Boolean, message: Schema.String });
 export type MailSettingResult = typeof MailSettingResult.Type;
+
+/** A new user label. Only the web client asks for this. */
+export const MailCreateLabelInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+});
+export type MailCreateLabelInput = typeof MailCreateLabelInput.Type;
+
+/** What a Gmail filter does to new mail from one sender. `trash` is Block. */
+export const MailFilterAction = Schema.Literals(["trash", "archive", "read", "star", "important"]);
+export type MailFilterAction = typeof MailFilterAction.Type;
+
+/** A Gmail filter on one sender. Only the web client asks for this. */
+export const MailCreateFilterInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  from: TrimmedNonEmptyString,
+  action: MailFilterAction,
+});
+export type MailCreateFilterInput = typeof MailCreateFilterInput.Type;
+
+/** One message as Gmail stores it, for Show original and Download message. */
+export const MailOriginalInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  messageId: TrimmedNonEmptyString,
+});
+export type MailOriginalInput = typeof MailOriginalInput.Type;
+
+export const MailOriginalResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  raw: Schema.String,
+});
+export type MailOriginalResult = typeof MailOriginalResult.Type;

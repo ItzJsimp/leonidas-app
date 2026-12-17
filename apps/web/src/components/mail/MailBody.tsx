@@ -1,7 +1,5 @@
-import { ImageOffIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "~/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { observeResize } from "~/lib/observeResize";
 import { ensureLocalApi } from "~/localApi";
@@ -19,9 +17,8 @@ function HtmlBody({ html }: { readonly html: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const stopObserving = useRef<(() => void) | null>(null);
   const [height, setHeight] = useState(160);
-  // Per message and not saved: the sender sees the reader's address once pictures load.
-  const [showPictures, setShowPictures] = useState(false);
-  const { document: srcDoc, hasRemote } = toMailDocument(html, showPictures);
+  // Pictures load like Gmail. Invisible tracking pixels are stripped in toMailDocument.
+  const { document: srcDoc } = toMailDocument(html, true);
 
   useEffect(() => () => stopObserving.current?.(), []);
 
@@ -51,22 +48,6 @@ function HtmlBody({ html }: { readonly html: string }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {hasRemote && !showPictures ? (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-sm text-muted-foreground">
-          <ImageOffIcon aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1">
-            Pictures are hidden so the sender cannot track you.
-          </span>
-          <Button
-            variant="ghost-muted"
-            size="compact"
-            className="max-md:h-11"
-            onClick={() => setShowPictures(true)}
-          >
-            Show pictures
-          </Button>
-        </div>
-      ) : null}
       <iframe
         ref={frame}
         title="Message"
