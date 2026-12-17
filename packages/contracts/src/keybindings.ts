@@ -87,6 +87,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "usage.open",
   "settings.open",
   "tasks.open",
+  "notifications.open",
+  "chatPanes.toggle",
   "layout.swap",
   // Kept so saved keybinding files that name it still decode. Nothing runs it now.
   "layout.split",

@@ -44,17 +44,29 @@ export function getQuotaPreflightAdvice(input: {
   return { target, usedPercent: evaluation.currentUsedPercent };
 }
 
+/** Percent at which the 5-hour and weekly usage warnings start. */
+export const USAGE_WARNING_THRESHOLDS = { session: 75, weekly: 90 } as const;
+
+export interface UsageWarning {
+  readonly session: number | null;
+  readonly weekly: number | null;
+}
+
 /**
- * The busiest usage window at or above the user's warning threshold, or null.
+ * The 5-hour and weekly windows at or above their warning threshold, or null when neither is.
  * An exhausted account stays with the usage-limit banner, so 100% and above is left to it.
+ * Monthly and other windows never warn.
  */
-export function getUsageWarning(input: {
-  readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
-  readonly thresholdPercent: number | null;
-}): { readonly usedPercent: number } | null {
-  if (input.thresholdPercent === null) return null;
-  const busiest = Math.max(-1, ...input.windows.map((window) => window.usedPercent));
-  return busiest >= input.thresholdPercent && busiest < 100 ? { usedPercent: busiest } : null;
+export function getUsageWarning(
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+): UsageWarning | null {
+  const busiest = (kind: keyof typeof USAGE_WARNING_THRESHOLDS) => {
+    const used = Math.max(-1, ...windows.filter((w) => w.kind === kind).map((w) => w.usedPercent));
+    return used >= USAGE_WARNING_THRESHOLDS[kind] && used < 100 ? used : null;
+  };
+  const session = busiest("session");
+  const weekly = busiest("weekly");
+  return session === null && weekly === null ? null : { session, weekly };
 }
 
 function toQuotaWindowSnapshot(window: ServerProviderUsageWindow): QuotaWindowSnapshot {

@@ -39,13 +39,6 @@ import { SettingRow } from "./SettingRow";
 import { changedLabel } from "../../twoState/areaRows";
 import { Tip } from "../../twoState/Tip";
 
-const USAGE_WARNING_OPTIONS = [
-  { value: "off", label: "Off" },
-  { value: "70", label: "At 70%" },
-  { value: "80", label: "At 80%" },
-  { value: "90", label: "At 90%" },
-] as const;
-
 function summarizeLabels(labels: ReadonlyArray<string>, fallback: string): string {
   if (labels.length === 0) return fallback;
   if (labels.length <= 3) return labels.join(", ");
@@ -103,7 +96,6 @@ export function NotificationRules({
   const quietStart = useClientSettings((settings) => settings.notificationQuietHoursStart);
   const quietEnd = useClientSettings((settings) => settings.notificationQuietHoursEnd);
   const volume = useClientSettings((settings) => settings.notificationVolume);
-  const usageWarningPercent = useClientSettings((settings) => settings.usageWarningPercent);
   const snoozeLimitedThreads = usePrimarySettings((settings) => settings.snoozeLimitedThreads);
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const updateSettings = useUpdateClientSettings();
@@ -147,10 +139,6 @@ export function NotificationRules({
   const quietHoursSummary = quietEnabled
     ? `${quietStart} to ${quietEnd} (sounds and system alerts paused)`
     : "Off";
-  const usageWarningValue = usageWarningPercent === null ? "off" : String(usageWarningPercent);
-  const usageWarningLabel =
-    USAGE_WARNING_OPTIONS.find((option) => option.value === usageWarningValue)?.label ??
-    `At ${usageWarningValue}%`;
 
   const sendTestToast = () => {
     toastManager.add({
@@ -361,30 +349,6 @@ export function NotificationRules({
               </div>
             </SettingRow>
           ) : null}
-
-          <SettingRow
-            title="Usage warning banner"
-            description="Show a notice above the chat box when your active AI account approaches its limit."
-          >
-            <Select
-              value={usageWarningValue}
-              onValueChange={(next) => {
-                if (next === "off") updateSettings({ usageWarningPercent: null });
-                else if (next) updateSettings({ usageWarningPercent: Number(next) });
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Usage warning banner">
-                <SelectValue>{usageWarningLabel}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                {USAGE_WARNING_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} hideIndicator value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </SettingRow>
 
           <SettingRow
             title="Auto-snooze rate-limited chats"

@@ -530,13 +530,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["notification silence mute night do not disturb sleep sound alert"],
   },
   {
-    id: "usage-warning",
-    title: "Usage warning",
-    to: "/settings/general",
-    targetId: "notifications",
-    searchTerms: ["usage limit quota percent subscription warn threshold session weekly"],
-  },
-  {
     id: "settings-backup",
     title: "Export and import settings",
     to: "/settings/maintenance",

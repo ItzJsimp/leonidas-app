@@ -120,20 +120,30 @@ describe("getQuotaPreflightAdvice", () => {
 });
 
 describe("getUsageWarning", () => {
-  const windows = [
-    { id: "session", kind: "session", label: "Session", usedPercent: 40 },
-    { id: "week", kind: "weekly", label: "Week", usedPercent: 86 },
-  ] as const;
+  const win = (kind: "session" | "weekly" | "monthly", usedPercent: number) =>
+    ({ id: kind, kind, label: kind, usedPercent }) as const;
 
-  it("warns on the busiest window at or past the threshold", () => {
-    expect(getUsageWarning({ windows, thresholdPercent: 80 })).toEqual({ usedPercent: 86 });
+  it("warns the 5-hour window at 75% and the weekly window at 90%", () => {
+    expect(getUsageWarning([win("session", 75), win("weekly", 89)])).toEqual({
+      session: 75,
+      weekly: null,
+    });
+    expect(getUsageWarning([win("session", 74), win("weekly", 90)])).toEqual({
+      session: null,
+      weekly: 90,
+    });
   });
 
-  it("stays quiet when off, below the threshold, or exhausted", () => {
-    expect(getUsageWarning({ windows, thresholdPercent: null })).toBeNull();
-    expect(getUsageWarning({ windows, thresholdPercent: 90 })).toBeNull();
-    expect(
-      getUsageWarning({ windows: [{ ...windows[0], usedPercent: 100 }], thresholdPercent: 80 }),
-    ).toBeNull();
+  it("reports both windows in one result", () => {
+    expect(getUsageWarning([win("session", 80), win("weekly", 95)])).toEqual({
+      session: 80,
+      weekly: 95,
+    });
+  });
+
+  it("stays quiet below thresholds, when exhausted, or for other windows", () => {
+    expect(getUsageWarning([win("session", 40), win("weekly", 86)])).toBeNull();
+    expect(getUsageWarning([win("session", 100), win("weekly", 100)])).toBeNull();
+    expect(getUsageWarning([win("monthly", 95)])).toBeNull();
   });
 });

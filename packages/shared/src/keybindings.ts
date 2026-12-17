@@ -174,6 +174,8 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+u", command: "usage.open", when: "!terminalFocus" },
   { key: "mod+,", command: "settings.open", when: "!terminalFocus" },
   { key: "mod+alt+t", command: "tasks.open", when: "!terminalFocus" },
+  { key: "mod+alt+i", command: "notifications.open", when: "!terminalFocus" },
+  { key: "mod+alt+l", command: "chatPanes.toggle", when: "!terminalFocus" },
   // Literal ctrl: Cmd+Tab is the macOS app switcher. Browsers keep Ctrl+Tab, so the web uses Ctrl+Shift+.
   { key: "ctrl+tab", command: "layout.swap" },
   { key: "ctrl+shift+.", command: "layout.swap" },

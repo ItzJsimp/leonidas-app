@@ -4,6 +4,7 @@ import {
   type ImageItem,
   type ImageModel,
   type ImageSourceStatus,
+  type ImageSpendWindow,
 } from "@t3tools/contracts";
 
 export const MAX_VARIATIONS = 12;
@@ -116,4 +117,16 @@ export function sourcePhase(
 ): "checking" | "online" | "offline" {
   if (source.online) return "online";
   return source.message === IMAGE_SOURCE_CHECKING ? "checking" : "offline";
+}
+
+/** Reads a spend cap field. Empty text means no limit. Undefined means the text is not an amount. */
+export function parseCap(text: string): number | null | undefined {
+  if (text.trim() === "") return null;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** Dollars left under the cap, never below 0. Null when the window has no cap. */
+export function capLeft(window: ImageSpendWindow): number | null {
+  return window.capUsd === null ? null : Math.max(0, window.capUsd - window.spentUsd);
 }

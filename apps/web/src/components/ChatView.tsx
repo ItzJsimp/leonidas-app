@@ -7559,28 +7559,19 @@ export default function ChatView(props: ChatViewProps) {
     const entry = providerInstanceEntries.find(
       (candidate) => candidate.instanceId === activeThreadShell.modelSelection.instanceId,
     );
-    const warning = entry
-      ? getUsageWarning({
-          windows: entry.snapshot.usageLimits?.windows ?? [],
-          thresholdPercent: loadBalancingSettings.usageWarningPercent,
-        })
-      : null;
+    const warning = entry ? getUsageWarning(entry.snapshot.usageLimits?.windows ?? []) : null;
     if (!entry || warning === null) return null;
     // Dismissal holds per account and threshold step, so a higher reading warns again.
-    const dismissKey = `${entry.instanceId}:${Math.floor(warning.usedPercent / 5)}`;
+    const step = (percent: number | null) => (percent === null ? "-" : Math.floor(percent / 5));
+    const dismissKey = `${entry.instanceId}:${step(warning.session)}:${step(warning.weekly)}`;
     if (dismissKey === dismissedUsageWarningKey) return null;
     return usageWarningBannerItem({
       instanceId: entry.instanceId,
       label: entry.displayName,
-      usedPercent: warning.usedPercent,
+      warning,
       onDismiss: () => setDismissedUsageWarningKey(dismissKey),
     });
-  }, [
-    activeThreadShell,
-    dismissedUsageWarningKey,
-    loadBalancingSettings.usageWarningPercent,
-    providerInstanceEntries,
-  ]);
+  }, [activeThreadShell, dismissedUsageWarningKey, providerInstanceEntries]);
   const [dismissedUiVerifyRunId, setDismissedUiVerifyRunId] = useState<string | null>(null);
   const uiVerificationBanner = useMemo(() => {
     const latestRun = activeThreadShell?.latestRun;

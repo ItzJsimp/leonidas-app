@@ -48,7 +48,6 @@ import {
 import { SidebarProvider } from "./ui/sidebar";
 import { openCapture } from "./capture/captureStore";
 import { MenuBar } from "./menuBar/MenuBar";
-import { useMenuBarHidden } from "./menuBar/useMenuBarHidden";
 import { BottomStatusRail } from "./statusRail/BottomStatusRail";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
@@ -214,7 +213,6 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   // The keyboard takes the tab bar's place, so the composer gets the room.
   const keyboardOpen = useSoftwareKeyboardOpen();
   const railVisible = viewportWidth >= DRAWER_BELOW_WIDTH && !isShortTouchScreen;
-  const [menuBarHidden] = useMenuBarHidden();
   const railWidth = useTwoStateStore((state) => state.railWidth);
   // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
   const tabBarVisible =
@@ -267,17 +265,14 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
         <ProjectProjectionRetention />
         {railVisible ? <MenuBar /> : null}
-        {/* contain-layout: fixed controls inside place from here, below the menu bar, not the window top. */}
-        <div
-          className={`flex min-h-0 w-full flex-1${railVisible && !menuBarHidden ? " contain-layout" : ""}`}
-        >
+        <div className="flex min-h-0 w-full flex-1">
           {railVisible ? <AppRail /> : <RailDrawer />}
           {children}
-          <ShellCornerFallback />
         </div>
         {/* The tab bar replaces the status bar on a phone: the menu drawer shows the version. */}
         {pathname === "/welcome" || tabBarVisible ? null : <BottomStatusRail />}
         {tabBarVisible && !keyboardOpen ? <PhoneTabBar /> : null}
+        <ShellCornerFallback />
         <NavigationHistoryShortcuts />
         <MainAppLocationTracker />
       </SidebarProvider>

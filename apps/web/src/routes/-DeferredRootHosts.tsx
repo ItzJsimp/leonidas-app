@@ -19,6 +19,7 @@ import { ProviderUpdateLaunchNotification } from "../components/ProviderUpdateLa
 import { DesktopUpdateLaunchNotice } from "../components/sidebar/updateEverythingRun";
 import { LegacyThreadMigrationToast } from "../components/LegacyThreadMigrationToast";
 import { ThreadNotificationCoordinator } from "../components/ThreadNotificationCoordinator";
+import { MailNotificationCoordinator } from "../components/mail/MailNotificationCoordinator";
 import { TaskCelebrationCoordinator } from "../components/taskCelebration/TaskCelebrationCoordinator";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { PullRequestGuideRunCoordinator } from "../components/pullRequest/guide/PullRequestGuideRunCoordinator";
@@ -60,6 +61,7 @@ export function DeferredRootHosts({
       <RegenerateTitleHintDialog />
       <SnapShotCoordinator />
       <ThreadNotificationCoordinator />
+      <MailNotificationCoordinator />
       <CacheNoticeCoordinator />
       <TaskCelebrationCoordinator />
       <ReleaseHistoryDialogHost />
