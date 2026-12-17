@@ -114,6 +114,7 @@ import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
+import * as Hex from "effect/encoding/Hex";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -162,6 +163,16 @@ import * as TaskBoardService from "../taskBoard/TaskBoardService.ts";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_WAIT_TIMEOUT_MS = 60 * 60 * 1_000;
+
+const encodeCardIdentity = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * Longest one `leo_ask_user` call may block on a client with a fixed tool timeout.
+ * Antigravity drops the call at 3 minutes, whatever `timeoutMs` says.
+ */
+export const AskUserClientCapMillis = Context.Reference<number>("t3/mcp/AskUserClientCapMillis", {
+  defaultValue: () => 150_000,
+});
 // Task completion and pending input or approval requests must end a blocking wait.
 const TASK_WAKE_EVENTS = [
   { thread: "parent", eventType: "subagent.updated" },
@@ -1204,6 +1215,9 @@ function timelineItem(input: {
 
 const make = Effect.gen(function* () {
   const crypto = yield* Crypto.Crypto;
+  const serviceScope = yield* Effect.scope;
+  // Question cards that already have a background watcher, so repeat calls add none.
+  const watchedCards = new Set<string>();
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   // Presence is advice for agents; without a shell snapshot the rows list no other chats.
   const liveShells = Effect.suspend(() =>
@@ -2671,7 +2685,20 @@ const make = Effect.gen(function* () {
 
       const runId = run.id;
       const nodeId = run.rootNodeId;
-      const key = yield* requestKey(input.clientRequestId);
+      const providers = yield* loadProviders;
+      const clientCapMs =
+        providers.find((provider) => provider.instanceId === run.providerInstanceId)?.driver ===
+        "antigravity"
+          ? yield* AskUserClientCapMillis
+          : undefined;
+      // A capped client calls again to keep waiting. Without a clientRequestId, the
+      // questions identify the card, so the repeat call does not open a second one.
+      const key =
+        clientCapMs === undefined || input.clientRequestId !== undefined
+          ? yield* requestKey(input.clientRequestId)
+          : yield* crypto
+              .digest("SHA-256", new TextEncoder().encode(encodeCardIdentity([runId, questions])))
+              .pipe(Effect.map(Hex.encode), Effect.orDie);
       const stableSuffix = `${stablePart(threadId)}:${stablePart(key)}`;
       const requestId = RuntimeRequestId.make(`runtime-request:mcp-user-input:${stableSuffix}`);
       const requestNodeId = NodeId.make(`node:mcp-user-input:${stableSuffix}`);
@@ -2731,7 +2758,10 @@ const make = Effect.gen(function* () {
         return { status: "cancelled", requestId };
       };
 
-      const outcome = yield* Effect.gen(function* () {
+      const requestedMs = Math.min(input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS);
+      const keepsCardOpen = clientCapMs !== undefined && clientCapMs < requestedMs;
+
+      const awaitAnswer = Effect.gen(function* () {
         while (true) {
           const projection = yield* threadManagement
             .getThreadRecords(threadId, ["runs", "runtimeRequests"], {
@@ -2761,16 +2791,47 @@ const make = Effect.gen(function* () {
           }
           yield* Effect.sleep(Duration.millis(SECRET_REQUEST_POLL_INTERVAL_MS));
         }
-      }).pipe(
-        Effect.timeoutOption(
-          Duration.millis(
-            Math.min(input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS),
-          ),
-        ),
+      });
+
+      const outcome = yield* awaitAnswer.pipe(
+        Effect.timeoutOption(Duration.millis(keepsCardOpen ? clientCapMs : requestedMs)),
         Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : closeCard)),
       );
 
       if (Option.isSome(outcome)) return outcome.value;
+      if (keepsCardOpen) {
+        // No call is waiting now. Close the card when the run ends or the full wait passes.
+        const records = yield* threadManagement
+          .getThreadRecords(threadId, ["runtimeRequests"], {
+            turnItemTypes: [],
+            messageRoles: [],
+          })
+          .pipe(Effect.orElseSucceed(() => undefined));
+        const createdAt = records?.runtimeRequests.find(
+          (candidate) => candidate.id === requestId,
+        )?.createdAt;
+        const now = yield* DateTime.now;
+        const remainingMs =
+          createdAt === undefined
+            ? 0
+            : requestedMs - (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(createdAt));
+        if (remainingMs > 0 && watchedCards.has(requestId)) {
+          return { status: "timed_out" as const, requestId };
+        }
+        if (remainingMs > 0) {
+          watchedCards.add(requestId);
+          yield* awaitAnswer.pipe(
+            Effect.timeoutOption(Duration.millis(remainingMs)),
+            Effect.flatMap(Option.match({ onNone: () => closeCard, onSome: () => Effect.void })),
+            Effect.catch((error) =>
+              Effect.logWarning("Could not watch a user question card", { error: error.message }),
+            ),
+            Effect.ensuring(Effect.sync(() => watchedCards.delete(requestId))),
+            Effect.forkIn(serviceScope),
+          );
+          return { status: "timed_out" as const, requestId };
+        }
+      }
       yield* closeCard;
       // An answer that raced the timeout still wins: the card is answered once.
       return yield* threadManagement
