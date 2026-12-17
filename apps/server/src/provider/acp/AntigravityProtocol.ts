@@ -156,6 +156,7 @@ export function extractAntigravityUserInputQuestion(
 export function makeAntigravityUserInputResponse(
   request: EffectAcpSchema.RequestPermissionRequest,
   answers: ProviderUserInputAnswers,
+  additionalContext?: string,
 ): EffectAcpSchema.RequestPermissionResponse | undefined {
   if (extractAntigravityUserInputQuestion(request) === undefined) {
     return undefined;
@@ -165,13 +166,19 @@ export function makeAntigravityUserInputResponse(
   if (value === undefined) {
     return undefined;
   }
+  const trimmedAdditionalContext = additionalContext?.trim();
+  const meta = trimmedAdditionalContext
+    ? { _meta: { additionalContext: trimmedAdditionalContext } }
+    : {};
   const exact = request.options.find((option) => option.optionId === value);
   if (exact) {
-    return { outcome: { outcome: "selected", optionId: exact.optionId } };
+    return { outcome: { outcome: "selected", optionId: exact.optionId }, ...meta };
   }
   const matchingLabels = request.options.filter((option) => questionLabel(option) === value);
   const option = matchingLabels.length === 1 ? matchingLabels[0] : undefined;
-  return option ? { outcome: { outcome: "selected", optionId: option.optionId } } : undefined;
+  return option
+    ? { outcome: { outcome: "selected", optionId: option.optionId }, ...meta }
+    : undefined;
 }
 
 function boundText(text: string, limit = TOOL_TEXT_LIMIT): string {

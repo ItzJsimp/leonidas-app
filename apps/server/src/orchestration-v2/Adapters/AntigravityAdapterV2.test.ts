@@ -136,6 +136,16 @@ describe("AntigravityAdapterV2 flavor", () => {
     assert.deepEqual(question?.respond({ interaction_1: "opt_dev" }), {
       outcome: { outcome: "selected", optionId: "opt_dev" },
     });
+    assert.deepEqual(
+      question?.respond({ interaction_1: "opt_dev" }, "  Rebase before merging.  "),
+      {
+        outcome: { outcome: "selected", optionId: "opt_dev" },
+        _meta: { additionalContext: "Rebase before merging." },
+      },
+    );
+    assert.deepEqual(question?.respond({ interaction_1: "opt_dev" }, "   "), {
+      outcome: { outcome: "selected", optionId: "opt_dev" },
+    });
     assert.isUndefined(question?.respond({ interaction_1: "nope" }));
     assert.isUndefined(
       flavor.extractPermissionQuestion?.(

@@ -3232,12 +3232,17 @@ export const awaitClaudeApprovalDecision = Effect.fn("awaitClaudeApprovalDecisio
   return yield* Effect.raceFirst(Deferred.await(decision), cancellation);
 });
 
+interface ClaudeUserInputResponse {
+  readonly answers: ProviderUserInputAnswers;
+  readonly additionalContext?: string;
+}
+
 const awaitClaudeUserInputAnswers = Effect.fn("awaitClaudeUserInputAnswers")(function* (
-  answers: Deferred.Deferred<ProviderUserInputAnswers>,
+  answers: Deferred.Deferred<ClaudeUserInputResponse>,
   signal: AbortSignal,
 ) {
-  const cancellation = Effect.callback<ProviderUserInputAnswers>((resume) => {
-    const abort = () => resume(Effect.succeed({}));
+  const cancellation = Effect.callback<ClaudeUserInputResponse>((resume) => {
+    const abort = () => resume(Effect.succeed({ answers: {} }));
     signal.addEventListener("abort", abort, { once: true });
     if (signal.aborted) abort();
     return Effect.sync(() => signal.removeEventListener("abort", abort));
@@ -3928,7 +3933,7 @@ type PendingClaudeRuntimeRequest =
   | {
       readonly type: "user_input";
       readonly requestId: OrchestrationV2RuntimeRequest["id"];
-      readonly answers: Deferred.Deferred<ProviderUserInputAnswers, never>;
+      readonly answers: Deferred.Deferred<ClaudeUserInputResponse, never>;
     };
 
 export function claudeUserInputQuestions(
@@ -3983,8 +3988,9 @@ export function claudeUserInputQuestions(
 
 export function claudeSdkUserInputAnswers(
   answers: ProviderUserInputAnswers,
+  additionalContext?: string,
 ): NonNullable<AskUserQuestionInput["answers"]> {
-  return Object.fromEntries(
+  const sdkAnswers: Record<string, string> = Object.fromEntries(
     Object.entries(answers).map(([question, answer]) => [
       question,
       Array.isArray(answer)
@@ -3994,6 +4000,11 @@ export function claudeSdkUserInputAnswers(
           : String(answer ?? ""),
     ]),
   );
+  const trimmedAdditionalContext = additionalContext?.trim();
+  if (trimmedAdditionalContext) {
+    sdkAnswers._additionalContext = trimmedAdditionalContext;
+  }
+  return sdkAnswers;
 }
 
 export function claudeTodoSteps(input: unknown): ReadonlyArray<OrchestrationV2PlanStep> {
@@ -9480,7 +9491,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               requestKind: "user_input",
               questions,
             });
-            const answers = yield* Deferred.make<ProviderUserInputAnswers, never>();
+            const answers = yield* Deferred.make<ClaudeUserInputResponse, never>();
             yield* Ref.update(pendingRuntimeRequests, (current) => {
               const updated = new Map(current);
               updated.set(String(artifacts.request.id), {
@@ -9510,7 +9521,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ],
               { concurrency: 1 },
             );
-            const resolvedAnswers = yield* awaitClaudeUserInputAnswers(
+            const resolvedResponse = yield* awaitClaudeUserInputAnswers(
               answers,
               callbackOptions.signal,
             ).pipe(
@@ -9524,9 +9535,21 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             );
             if (!(yield* Deferred.isDone(answers))) yield* cancelWithdrawnRequest(artifacts);
             // A `$skill` typed in the answer box expands like it does in a message.
-            const expandedAnswers = yield* expandSkillsInAnswers(resolvedAnswers, (text) =>
-              invocableSkillBodies(context.input.runtimePolicy.cwd, text),
+            const skillLookup = (text: string) =>
+              invocableSkillBodies(context.input.runtimePolicy.cwd, text);
+            const expandedAnswers = yield* expandSkillsInAnswers(
+              resolvedResponse.answers,
+              skillLookup,
             );
+            const expandedAdditionalContext =
+              resolvedResponse.additionalContext === undefined
+                ? undefined
+                : String(
+                    (yield* expandSkillsInAnswers(
+                      { additionalContext: resolvedResponse.additionalContext },
+                      skillLookup,
+                    )).additionalContext ?? resolvedResponse.additionalContext,
+                  );
             return callbackOptions.signal.aborted
               ? ({
                   behavior: "deny",
@@ -9536,7 +9559,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   behavior: "allow",
                   updatedInput: {
                     questions: toolInput.questions,
-                    answers: claudeSdkUserInputAnswers(expandedAnswers),
+                    answers: claudeSdkUserInputAnswers(expandedAnswers, expandedAdditionalContext),
                   },
                   toolUseID: callbackOptions.toolUseID,
                 } satisfies PermissionResult);
@@ -11108,7 +11131,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 });
               }
               if (pending.type === "user_input") {
-                yield* Deferred.succeed(pending.answers, requestInput.answers ?? {});
+                const trimmedAdditionalContext = requestInput.additionalContext?.trim();
+                yield* Deferred.succeed(pending.answers, {
+                  answers: requestInput.answers ?? {},
+                  ...(trimmedAdditionalContext
+                    ? { additionalContext: trimmedAdditionalContext }
+                    : {}),
+                });
                 return;
               }
               if (requestInput.decision === undefined) {

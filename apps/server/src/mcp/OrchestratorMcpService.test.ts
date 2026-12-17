@@ -3709,6 +3709,7 @@ describe("OrchestratorMcpService askUser", () => {
       readonly status: "pending" | "resolved" | "cancelled";
       readonly decision?: "accept" | "cancel" | "decline";
       readonly answers?: Record<string, string | ReadonlyArray<string>>;
+      readonly additionalContext?: string;
     };
     readonly existingQuestionItems?: ReadonlyArray<{
       readonly id: string;
@@ -3759,6 +3760,9 @@ describe("OrchestratorMcpService askUser", () => {
                   ...(options.requestState?.().answers === undefined
                     ? {}
                     : { answers: options.requestState?.().answers }),
+                  ...(options.requestState?.().additionalContext === undefined
+                    ? {}
+                    : { additionalContext: options.requestState?.().additionalContext }),
                 },
               ],
         turnItems: options.existingQuestionItems ?? [],
@@ -3836,6 +3840,28 @@ describe("OrchestratorMcpService askUser", () => {
       assert.equal(answered.status, "answered");
       if (answered.status === "answered") {
         assert.deepEqual(answered.answers, { q1: "Server (Recommended)" });
+        assert.isUndefined(answered.additionalContext);
+      }
+
+      const withContextMcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          makeAskLayer({
+            requestState: () => ({
+              status: "resolved",
+              answers: { q1: "Server (Recommended)" },
+              additionalContext: "Focus on backend tests first.",
+            }),
+          }),
+        ),
+      );
+      const answeredWithContext = yield* withContextMcp.askUser(scope, {
+        questions: [sampleQuestion],
+        clientRequestId: "ask-answered-with-context",
+      });
+      assert.equal(answeredWithContext.status, "answered");
+      if (answeredWithContext.status === "answered") {
+        assert.deepEqual(answeredWithContext.answers, { q1: "Server (Recommended)" });
+        assert.equal(answeredWithContext.additionalContext, "Focus on backend tests first.");
       }
       assert.equal(dispatched[0]?.type, "user_input_request.record");
       assert.equal(dispatched[0]?.requestStatus, "pending");

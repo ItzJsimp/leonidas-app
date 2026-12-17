@@ -835,6 +835,9 @@ export const OrchestratorMcpAskUserResult = Schema.Union([
     answers: ProviderUserInputAnswers.annotate({
       description: "Answers keyed by question id.",
     }),
+    additionalContext: Schema.optional(TrimmedNonEmptyString).annotate({
+      description: "Optional turn-wide extra context provided alongside the answers.",
+    }),
   }),
   Schema.Struct({
     status: Schema.Literals(["cancelled", "timed_out"]).annotate({

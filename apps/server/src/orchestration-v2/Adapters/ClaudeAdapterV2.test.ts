@@ -359,6 +359,23 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       "Which approach?": "Simple, Safe",
       "Deploy now?": "Yes",
     });
+    assert.deepEqual(
+      ClaudeAdapterV2.claudeSdkUserInputAnswers(
+        {
+          "Which approach?": "Simple",
+          "Deploy now?": "Yes",
+        },
+        "  Keep the diff minimal.  ",
+      ),
+      {
+        "Which approach?": "Simple",
+        "Deploy now?": "Yes",
+        _additionalContext: "Keep the diff minimal.",
+      },
+    );
+    assert.deepEqual(ClaudeAdapterV2.claudeSdkUserInputAnswers({ "Deploy now?": "Yes" }, "   "), {
+      "Deploy now?": "Yes",
+    });
     assert.isTrue(
       ClaudeAdapterV2.ClaudeProviderCapabilitiesV2.planning.supportsStructuredQuestions,
     );
@@ -2050,6 +2067,7 @@ describe("ClaudeAdapterV2 resume compaction", () => {
         yield* runtime.respondToRuntimeRequest({
           requestId: questionEvent.value.runtimeRequest.id,
           answers: { [longQuestion]: ["Production", "Staging"] },
+          additionalContext: "  Prefer zero-downtime rollout.  ",
         });
         assert.deepEqual(yield* Fiber.join(questionResult), {
           behavior: "allow",
@@ -2065,7 +2083,10 @@ describe("ClaudeAdapterV2 resume compaction", () => {
                 multiSelect: true,
               },
             ],
-            answers: { [longQuestion]: "Production, Staging" },
+            answers: {
+              [longQuestion]: "Production, Staging",
+              _additionalContext: "Prefer zero-downtime rollout.",
+            },
           },
           toolUseID: "tool-question-full-access",
         });

@@ -226,7 +226,8 @@ export function makeAntigravityAcpAdapterFlavor(
             ? {}
             : { allowCustomAnswer: question.allowCustomAnswer }),
         },
-        respond: (answers) => makeAntigravityUserInputResponse(request, answers),
+        respond: (answers, additionalContext) =>
+          makeAntigravityUserInputResponse(request, answers, additionalContext),
       };
     },
     normalizeToolCall: normalizeAntigravityToolCall,

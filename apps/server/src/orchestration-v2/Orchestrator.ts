@@ -8230,19 +8230,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
 
       const now = yield* DateTime.now;
+      const resolvedNodeStatus =
+        command.decision === "decline" || command.decision === "cancel"
+          ? ("cancelled" as const)
+          : ("completed" as const);
+      const trimmedAdditionalContext = command.additionalContext?.trim();
+      const additionalContext =
+        runtimeRequest.kind === "user_input" &&
+        resolvedNodeStatus !== "cancelled" &&
+        trimmedAdditionalContext !== undefined &&
+        trimmedAdditionalContext.length > 0
+          ? trimmedAdditionalContext
+          : undefined;
       const resolvedRequest = {
         ...runtimeRequest,
         status: "resolved" as const,
         resolvedAt: now,
         ...(command.decision === undefined ? {} : { decision: command.decision }),
         ...(answers === undefined ? {} : { answers }),
+        ...(additionalContext === undefined ? {} : { additionalContext }),
       };
       const emitEvent = emit(events, command);
       const requestNode = context.node;
-      const resolvedNodeStatus =
-        command.decision === "decline" || command.decision === "cancel"
-          ? ("cancelled" as const)
-          : ("completed" as const);
       yield* emitEvent({
         type: "runtime-request.updated",
         threadId: command.threadId,
@@ -8306,6 +8315,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                         question.question,
                       ]),
                     ),
+                    ...(additionalContext === undefined ? {} : { additionalContext }),
                   },
                 }
               : {}),
@@ -8343,6 +8353,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             commandType: command.type,
             cause: "Enter an answer before sending.",
           });
+        }
+        if (additionalContext !== undefined) {
+          replies.push(`Additional context: ${additionalContext}`);
         }
         let dispatchMode: Extract<
           OrchestrationV2Command,
@@ -8406,6 +8419,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             requestId: command.requestId,
             ...(command.decision === undefined ? {} : { decision: command.decision }),
             ...(answers === undefined ? {} : { answers }),
+            ...(additionalContext === undefined ? {} : { additionalContext }),
           },
         } satisfies PendingOrchestrationEffectV2,
       ]);
