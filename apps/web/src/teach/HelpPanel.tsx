@@ -69,7 +69,7 @@ export default function HelpPanel({
   }, []);
   // Keep the newest message in view when it appears and again when its answer arrives.
   useEffect(() => {
-    newest.current?.scrollIntoView({ block: "nearest" });
+    if (allMessages.length > 0) newest.current?.scrollIntoView({ block: "nearest" });
   }, [allMessages]);
   const add = (question: string, reply: Reply | null) => {
     const id = nextId.current++;
