@@ -58,6 +58,10 @@ export const imagesSetCloud = createEnvironmentRpcCommand(connectionAtomRuntime,
   label: "environment-data:images:set-cloud",
   tag: WS_METHODS.imagesSetCloud,
 });
+export const imagesSetAgentApproval = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:images:set-agent-approval",
+  tag: WS_METHODS.imagesSetAgentApproval,
+});
 export const imagesSetRetention = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:images:set-retention",
   tag: WS_METHODS.imagesSetRetention,

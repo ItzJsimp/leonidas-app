@@ -146,9 +146,17 @@ export const ImagesSetCloudInput = Schema.Struct({
 });
 export type ImagesSetCloudInput = typeof ImagesSetCloudInput.Type;
 
+/** `required` asks before an agent runs an image. `seen` is true after the first agent run asked. */
+export const ImagesAgentApproval = Schema.Struct({
+  required: Schema.Boolean,
+  seen: Schema.Boolean,
+});
+export type ImagesAgentApproval = typeof ImagesAgentApproval.Type;
+
 export const ImagesState = Schema.Struct({
   cloud: Schema.optional(ImagesCloudState),
   retentionEnabled: Schema.optional(Schema.Boolean),
+  agentApproval: Schema.optional(ImagesAgentApproval),
   setup: Schema.optional(ImagesSetupState),
   source: ImageSourceStatus,
   models: Schema.Array(ImageModel),
@@ -229,6 +237,8 @@ export const ImagesDeleteInput = Schema.Struct({
 export type ImagesDeleteInput = typeof ImagesDeleteInput.Type;
 export const ImagesRetentionInput = Schema.Struct({ enabled: Schema.Boolean });
 export type ImagesRetentionInput = typeof ImagesRetentionInput.Type;
+export const ImagesAgentApprovalInput = Schema.Struct({ required: Schema.Boolean });
+export type ImagesAgentApprovalInput = typeof ImagesAgentApprovalInput.Type;
 
 export const ImagesSetBaseUrlInput = Schema.Struct({
   baseUrl: TrimmedNonEmptyString.check(Schema.isMaxLength(300)),

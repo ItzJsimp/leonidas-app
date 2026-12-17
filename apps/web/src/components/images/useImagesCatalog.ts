@@ -72,6 +72,8 @@ const mockDurationMs = (seconds: number) => Math.min(2500, Math.max(500, seconds
 /** What the Images page needs from a data source. The sample hook and the live hook both give it. */
 export interface ImagesApi {
   readonly retentionEnabled?: boolean;
+  readonly agentApprovalRequired?: boolean;
+  readonly setAgentApproval?: (required: boolean) => Promise<boolean>;
   readonly setRetention?: (enabled: boolean) => Promise<boolean>;
   /** Cloud key state and spend. Live mode only. */
   readonly cloud?: ImagesCloudState;

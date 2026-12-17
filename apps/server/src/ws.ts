@@ -3343,6 +3343,7 @@ export const layerWsRpc = (
         [WS_METHODS.imagesDelete]: (input) =>
           withImagesProject(input.projectId, (project) => images.remove(project, input)),
         [WS_METHODS.imagesSetRetention]: (input) => images.setRetention(input),
+        [WS_METHODS.imagesSetAgentApproval]: (input) => images.setAgentApproval(input),
         [WS_METHODS.imagesSetCloud]: (input) => images.setCloud(input),
         [WS_METHODS.imagesImprovePrompt]: (input) =>
           withImagesProject(input.projectId, () =>

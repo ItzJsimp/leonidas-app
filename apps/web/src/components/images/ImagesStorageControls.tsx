@@ -24,6 +24,19 @@ export function ImagesStorageControls({ api }: { readonly api: ImagesApi }) {
               }}
             />
           </label>
+          {api.setAgentApproval ? (
+            <label className="flex items-center justify-between gap-4 text-sm">
+              <span>Ask before an agent makes an image</span>
+              <Switch
+                checked={api.agentApprovalRequired ?? true}
+                disabled={saving}
+                onCheckedChange={(required) => {
+                  setSaving(true);
+                  void api.setAgentApproval?.(required).finally(() => setSaving(false));
+                }}
+              />
+            </label>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Cleanup runs when you open Images. Kept images stay. This setting applies to every
             project on this computer.

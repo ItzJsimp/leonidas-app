@@ -57,7 +57,8 @@ const client = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 
-function setup(installed = ["flux2klein"]) {
+function setup(installed = ["flux2klein"], approval = { required: true, seen: false }) {
+  const settings = { ...approval };
   const submitted: ImagesGenerateInput[] = [];
   const state: ImagesState = {
     source: {
@@ -98,11 +99,21 @@ function setup(installed = ["flux2klein"]) {
             submitted.push(input);
             return { jobId: "job-one", queued: input.count };
           }),
+        agentApproval: (markSeen) =>
+          Effect.sync(() => {
+            if (markSeen) settings.seen = true;
+            return { ...settings };
+          }),
+        setAgentApproval: (input) =>
+          Effect.sync(() => {
+            Object.assign(settings, { required: input.required, seen: true });
+            return { ...settings };
+          }),
         cancel: () => Effect.succeed({ cancelled: 1 }),
       }),
     ),
   );
-  return { server, submitted };
+  return { server, submitted, settings };
 }
 
 const call = (name: string, args: Record<string, unknown> = {}) =>
@@ -134,6 +145,33 @@ describe("Images MCP", () => {
       expect(JSON.stringify(result.json)).toContain("Ask the user");
     }).pipe(Effect.provide(server));
   });
+  it.effect("offers to stop asking only on the first ask", () => {
+    const { server, settings } = setup();
+    return Effect.gen(function* () {
+      const first = yield* call("leo_images_generate", { prompt: "a fox", clientRequestId: "a" });
+      const second = yield* call("leo_images_generate", { prompt: "a fox", clientRequestId: "b" });
+      expect(JSON.stringify(first.json)).toContain("stop being asked");
+      expect(JSON.stringify(second.json)).not.toContain("stop being asked");
+      expect(settings.seen).toBe(true);
+    }).pipe(Effect.provide(server));
+  });
+
+  it.effect("turns approval off when the user says so", () => {
+    const { server, submitted, settings } = setup();
+    return Effect.gen(function* () {
+      yield* call("leo_images_generate", {
+        prompt: "a fox",
+        clientRequestId: "c",
+        userApproved: true,
+        turnOffApproval: true,
+      });
+      expect(settings.required).toBe(false);
+      const next = yield* call("leo_images_generate", { prompt: "a cat", clientRequestId: "d" });
+      expect(next.isError).toBe(false);
+      expect(submitted).toHaveLength(2);
+    }).pipe(Effect.provide(server));
+  });
+
   it.effect("queues one image with the current project and installed model", () => {
     const { server, submitted } = setup();
     return Effect.gen(function* () {

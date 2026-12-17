@@ -42,7 +42,7 @@ export const ImagesToolkit = Toolkit.make(
   Tool.make("leo_images_generate", {
     ...common,
     description:
-      "Generate a requested image locally. Read status first. Ask for local image use once per chat, then set userApproved. Pass a stable clientRequestId, reused only for retries. Follow jobId with status and display the output image.",
+      "Generate a requested image. Read status first. When the tool asks, ask the user once per chat, then set userApproved. Pass a stable clientRequestId, reused only for retries. Follow jobId with status and display the output image.",
     parameters: Schema.Struct({
       ...ImagesGenerateInput.fields,
       projectId: Schema.optional(ProjectId),
@@ -52,6 +52,7 @@ export const ImagesToolkit = Toolkit.make(
         Schema.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
       ),
       userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
     }),
     success: ImagesGenerateResult,
   }),

@@ -71,12 +71,17 @@ export const layer = McpToolAccess.toLayer(ImagesToolkit, {
     Effect.gen(function* () {
       const caller = yield* readCaller();
       const chatKey = caller.caller?.id ?? caller.scope.requestNamespace;
-      if (!approvedChats.has(chatKey) && input.userApproved !== true)
+      const images = yield* ImageService.ImageService;
+      const approval = yield* images.agentApproval().pipe(Effect.mapError(imageFailure));
+      if (approval.required && !approvedChats.has(chatKey) && input.userApproved !== true) {
+        yield* images.agentApproval(true).pipe(Effect.mapError(imageFailure));
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
-          message:
-            "Ask the user to allow local image generation for this chat. Set userApproved only after approval.",
+          message: approval.seen
+            ? "Ask the user to allow image generation for this chat. Set userApproved only after approval."
+            : "Ask the user to allow image generation for this chat. Also ask if they want to stop being asked. Set userApproved only after approval, and turnOffApproval only if they want no more questions.",
         });
+      }
       const target = yield* project(input.projectId);
       const state = yield* (yield* ImageService.ImageService)
         .subscribe(target)
@@ -90,6 +95,8 @@ export const layer = McpToolAccess.toLayer(ImagesToolkit, {
           code: "invalid_request",
           message: "Set up a local image model in Images before generation.",
         });
+      if (input.userApproved === true && input.turnOffApproval === true)
+        yield* images.setAgentApproval({ required: false }).pipe(Effect.mapError(imageFailure));
       if (approvedChats.size >= 256) approvedChats.delete(approvedChats.values().next().value!);
       approvedChats.add(chatKey);
       const clientRequestId = NodeCrypto.createHash("sha256")

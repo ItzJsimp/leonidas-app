@@ -28,6 +28,7 @@ import {
   imagesDelete,
   imagesSetCloud,
   imagesSetRetention,
+  imagesSetAgentApproval,
   imagesImprovePrompt,
 } from "~/state/images";
 import { useEnvironmentQuery } from "~/state/query";
@@ -98,6 +99,7 @@ export function useImages() {
   const runSetup = useAtomCommand(imagesSetup, { reportFailure: false });
   const runImportReference = useAtomCommand(imagesImportReference, { reportFailure: false });
   const runDelete = useAtomCommand(imagesDelete, { reportFailure: false });
+  const runSetAgentApproval = useAtomCommand(imagesSetAgentApproval, { reportFailure: false });
   const runSetRetention = useAtomCommand(imagesSetRetention, { reportFailure: false });
   const runSetCloud = useAtomCommand(imagesSetCloud, { reportFailure: false });
   const runImprovePrompt = useAtomCommand(imagesImprovePrompt, { reportFailure: false });
@@ -253,6 +255,12 @@ export function useImages() {
       unwrap(await runSetRetention({ environmentId, input: { enabled } }));
     });
 
+  const setAgentApproval = (required: boolean) =>
+    attempt("Could not change image approval", async () => {
+      if (!environmentId) throw new Error("Connect to the computer first.");
+      unwrap(await runSetAgentApproval({ environmentId, input: { required } }));
+    });
+
   const setCloud = (input: ImagesSetCloudInput) =>
     attempt("Could not save the cloud settings", async () => {
       if (!environmentId) throw new Error("Connect to the computer first.");
@@ -262,6 +270,7 @@ export function useImages() {
   return {
     remove,
     setRetention,
+    setAgentApproval,
     setCloud,
     environmentId,
     projects,
