@@ -28,7 +28,11 @@ export function useMailboxes() {
 export function useMailList(
   mailbox: string | null,
   query: string,
-  page: { readonly pageToken?: string | undefined; readonly cached?: boolean } = {},
+  page: {
+    readonly pageToken?: string | undefined;
+    readonly cached?: boolean;
+    readonly labelId?: string | null | undefined;
+  } = {},
 ) {
   const environmentId = usePrimaryEnvironmentId();
   const text = query.trim();
@@ -41,11 +45,33 @@ export function useMailList(
             mailbox,
             limit: 50,
             ...(text === "" ? {} : { query: text }),
+            ...(page.labelId ? { labelId: page.labelId } : {}),
             ...(page.pageToken === undefined ? {} : { pageToken: page.pageToken }),
             ...(page.cached ? { cached: true } : {}),
           },
         }),
   );
+}
+
+/**
+ * One page of the open view: a folder, or a search when `query` has text. The first inbox page
+ * shows the local copy while Gmail's answer is on its way.
+ */
+export function useMailPage(
+  mailbox: string | null,
+  query: string,
+  labelId: string | null,
+  pageToken: string | undefined,
+) {
+  const searching = query.trim() !== "";
+  const fresh = useMailList(mailbox, query, {
+    pageToken,
+    labelId: searching ? null : labelId,
+  });
+  const first = pageToken === undefined && !searching && labelId === null;
+  const local = useMailList(first ? mailbox : null, "", { cached: true });
+  const data = fresh.data ?? (first && local.data?.messages.length ? local.data : undefined);
+  return { data, error: fresh.error, refresh: fresh.refresh };
 }
 
 export function useMailThread(mailbox: string | null, threadId: string | null) {

@@ -55,3 +55,41 @@ export function splitLinks(
   if (end < text.length) parts.push({ at: end, text: text.slice(end) });
   return parts;
 }
+
+/** The fixed folders. `labelId` is Gmail's id for the folder, and null is the plain inbox. */
+export const MAIL_FOLDERS = [
+  { key: "inbox", name: "Inbox", labelId: null },
+  { key: "starred", name: "Starred", labelId: "STARRED" },
+  { key: "sent", name: "Sent", labelId: "SENT" },
+  { key: "drafts", name: "Drafts", labelId: "DRAFT" },
+  { key: "spam", name: "Spam", labelId: "SPAM" },
+  { key: "trash", name: "Trash", labelId: "TRASH" },
+] as const;
+export type MailFolderKey = (typeof MAIL_FOLDERS)[number]["key"];
+
+export const MAIL_PAGE_SIZE = 50;
+
+/** "1 to 50" or "51 to 100 of 141". The total shows only when it is known. */
+export function pagerText(pageIndex: number, rowCount: number, total?: number | null): string {
+  if (rowCount === 0) return "";
+  const from = pageIndex * MAIL_PAGE_SIZE + 1;
+  const range = `${from} to ${from + rowCount - 1}`;
+  return total == null ? range : `${range} of ${total}`;
+}
+
+/** "Dec 13, 9:02 AM" for the open message. */
+export function formatMailFull(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return at.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** "me" when the mail went to this mailbox, otherwise the address line as written. */
+export function recipientLabel(to: string, mailbox: string): string {
+  return to.toLowerCase().includes(mailbox.toLowerCase()) ? "me" : to || "undisclosed recipients";
+}

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { formatMailWhen, replyDraftFor, senderLabel, splitLinks } from "./mail.logic";
+import {
+  formatMailWhen,
+  pagerText,
+  recipientLabel,
+  replyDraftFor,
+  senderLabel,
+  splitLinks,
+} from "./mail.logic";
 
 describe("splitLinks", () => {
   it("turns addresses into links and shortens long ones", () => {
@@ -64,5 +71,20 @@ describe("senderLabel", () => {
   it("falls back to the address", () => {
     expect(senderLabel("  ", "a@b.test")).toBe("a@b.test");
     expect(senderLabel("Sam", "a@b.test")).toBe("Sam");
+  });
+});
+
+describe("pagerText", () => {
+  it("counts from the page and shows the total only when known", () => {
+    expect(pagerText(0, 50)).toBe("1 to 50");
+    expect(pagerText(2, 41, 141)).toBe("101 to 141 of 141");
+    expect(pagerText(0, 0)).toBe("");
+  });
+});
+
+describe("recipientLabel", () => {
+  it("says me for this mailbox", () => {
+    expect(recipientLabel("Sam <SAM@example.test>", "sam@example.test")).toBe("me");
+    expect(recipientLabel("a@b.test", "sam@example.test")).toBe("a@b.test");
   });
 });

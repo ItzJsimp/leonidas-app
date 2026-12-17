@@ -10,14 +10,11 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
-import { ensureLocalApi } from "~/localApi";
 
 import { useMailSettings } from "./useMail";
 
-export const PRIVACY_URL = "https://itzjsimp.github.io/privacy.html";
-
 /**
- * Agent access, mailbox removal and the privacy page. Turning access on shows what leaves the
+ * Agent access, mailbox removal. Turning access on shows what leaves the
  * computer first, which Google requires before any consent.
  */
 export function MailSettings(props: {
@@ -54,14 +51,6 @@ export function MailSettings(props: {
         onClick={() => setAsking("remove")}
       >
         Remove mailbox
-      </Button>
-      <Button
-        variant="ghost-muted"
-        size="compact"
-        className="max-md:h-11"
-        onClick={() => void ensureLocalApi().shell.openExternal(PRIVACY_URL)}
-      >
-        Privacy policy
       </Button>
       {notice ? (
         <p role="status" className="px-2 text-xs text-muted-foreground">
