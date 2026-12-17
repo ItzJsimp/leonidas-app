@@ -631,6 +631,8 @@ import {
   MailDiscardDraftResult,
   MailRemoveMailboxInput,
   MailLabelsInput,
+  MailSendInput,
+  MailSendResult,
   MailLabelsResult,
   MailUserChangeInput,
   MailChangeResult,
@@ -896,6 +898,7 @@ export const WS_METHODS = {
   mailRemoveMailbox: "mail.removeMailbox",
   mailLabels: "mail.labels",
   mailChange: "mail.change",
+  mailSend: "mail.send",
   ponytailCodexHooks: "ponytail.codexHooks",
   focusSubscribe: "focus.subscribe",
   eventsSubscribe: "events.subscribe",
@@ -3072,6 +3075,14 @@ const WsMailChangeRpc = defineWsRpc(WS_METHODS.mailChange, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsMailSendRpc = defineWsRpc(WS_METHODS.mailSend, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailSendInput,
+  success: MailSendResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsMailRemoveMailboxRpc = defineWsRpc(WS_METHODS.mailRemoveMailbox, {
   scope: AuthSettingsWriteScope,
   category: "server",
@@ -5054,6 +5065,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMailRemoveMailboxRpc,
   WsMailLabelsRpc,
   WsMailChangeRpc,
+  WsMailSendRpc,
   WsPonytailCodexHooksRpc,
   WsHardwareGetInventoryRpc,
   WsHardwareGetHistoryRpc,

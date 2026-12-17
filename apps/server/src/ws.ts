@@ -3619,6 +3619,7 @@ export const layerWsRpc = (
         [WS_METHODS.mailRemoveMailbox]: (input) => mail.removeMailbox(input),
         [WS_METHODS.mailLabels]: (input) => mail.labels(input),
         [WS_METHODS.mailChange]: (input) => mail.change(input),
+        [WS_METHODS.mailSend]: (input) => mail.send(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

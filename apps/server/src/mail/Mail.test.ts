@@ -251,9 +251,34 @@ describe("Mail service", () => {
       ),
   );
 
-  it.effect("has no call that sends mail (Draft only)", () =>
+  it.effect("has one delivery call, named send, for the web client", () =>
     withMail(new Map(), (mail) => Effect.succeed(Object.keys(mail))).pipe(
-      Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual([])),
+      Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual(["send"])),
+    ),
+  );
+
+  it.effect("refuses a bad recipient or subject before any network call", () =>
+    Effect.forEach(
+      [
+        [{ to: "" }, "Add at least one recipient."],
+        [{ to: "a@b.test\r\nBcc: x@y.test" }, "Use plain addresses, separated by commas."],
+        [{ to: "a@b.test", cc: "bad address" }, "Use plain addresses, separated by commas."],
+        [{ to: "a@b.test", subject: "hi\nBcc: x@y.test" }, "The subject must be one line."],
+      ] as const,
+      ([fields, message]) =>
+        withMail(
+          new Map([
+            ["mail-mailboxes", boxes],
+            ["calendar-google-client", client],
+          ]),
+          (mail) =>
+            mail.send({ mailbox: "jake@example.test", subject: "Hi", body: "Hello", ...fields }),
+        ).pipe(
+          Effect.map((got) => {
+            expect(got.ok).toBe(false);
+            expect(got.message).toBe(message);
+          }),
+        ),
     ),
   );
 });

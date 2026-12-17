@@ -3,6 +3,7 @@ import {
   FileIcon,
   InboxIcon,
   OctagonAlertIcon,
+  PencilIcon,
   PlusIcon,
   SendIcon,
   TagIcon,
@@ -43,6 +44,7 @@ export function MailSidebar(props: {
   readonly onMailbox: (address: string) => void;
   readonly onFolder: (id: string) => void;
   readonly onAdd: () => void;
+  readonly onCompose: () => void;
   readonly onSettingsChanged: () => void;
 }): ReactElement {
   const userLabels = props.labels.filter((l) => l.kind === "user");
@@ -54,6 +56,9 @@ export function MailSidebar(props: {
         props.className,
       )}
     >
+      <Button size="lg" className="mb-2" onClick={props.onCompose}>
+        <PencilIcon aria-hidden /> Compose
+      </Button>
       {MAIL_FOLDERS.map((f) => {
         const Icon = FOLDER_ICON[f.id];
         const counts = props.labels.find((l) => l.id === f.id);

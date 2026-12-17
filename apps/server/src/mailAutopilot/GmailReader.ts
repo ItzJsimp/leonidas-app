@@ -214,6 +214,12 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
             bodyText: body.text,
             ...(body.html === "" ? {} : { bodyHtml: body.html }),
             attachmentNames: filenames(payload),
+            ...(headerOf(arr(payload.headers), "Message-ID")
+              ? { rfcMessageId: headerOf(arr(payload.headers), "Message-ID") }
+              : {}),
+            ...(headerOf(arr(payload.headers), "References")
+              ? { references: headerOf(arr(payload.headers), "References") }
+              : {}),
           };
         }),
       );

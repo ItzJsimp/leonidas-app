@@ -4,19 +4,28 @@ import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ForwardIcon,
   MailIcon,
   OctagonAlertIcon,
   PaperclipIcon,
+  ReplyIcon,
   Trash2Icon,
 } from "lucide-react";
 import type { ReactElement } from "react";
 
+import { Button } from "~/components/ui/button";
 import { WindowLoading } from "~/components/twoState/RailWindow";
 
-import { DraftPanel } from "./DraftPanel";
 import { IconAction } from "./MailList";
 import { MailBody } from "./MailBody";
-import { formatMailFull, recipientLabel, replyDraftFor, senderLabel } from "./mail.logic";
+import {
+  type ComposeFields,
+  forwardFields,
+  formatMailFull,
+  recipientLabel,
+  replyFields,
+  senderLabel,
+} from "./mail.logic";
 import { useMailThread } from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
@@ -87,6 +96,8 @@ export function ThreadPane(props: {
   readonly onStep: (by: -1 | 1) => void;
   /** Archive, report spam, delete or mark unread. The caller returns to the list afterwards. */
   readonly onAction: (action: MailUserChangeAction) => void;
+  /** Opens the compose window with a reply or a forward filled in. */
+  readonly onCompose: (fields: ComposeFields) => void;
 }): ReactElement {
   const query = useMailThread(props.mailbox, props.threadId);
   const result = query.data;
@@ -146,12 +157,26 @@ export function ThreadPane(props: {
           {thread.messages.map((m) => (
             <MessageCard key={m.id} m={m} mailbox={props.mailbox} />
           ))}
-          <DraftPanel
-            key={thread.id}
-            mailbox={props.mailbox}
-            threadId={thread.id}
-            {...replyDraftFor(props.mailbox, thread.subject, thread.messages)}
-          />
+          <div className="flex gap-2 px-5 pb-8 pt-2 md:px-8 md:pl-20">
+            <Button
+              variant="outline"
+              className="max-md:h-11"
+              onClick={() =>
+                props.onCompose(
+                  replyFields(props.mailbox, thread.subject, thread.messages, thread.id),
+                )
+              }
+            >
+              <ReplyIcon aria-hidden /> Reply
+            </Button>
+            <Button
+              variant="outline"
+              className="max-md:h-11"
+              onClick={() => props.onCompose(forwardFields(thread.subject, thread.messages))}
+            >
+              <ForwardIcon aria-hidden /> Forward
+            </Button>
+          </div>
         </>
       )}
     </div>

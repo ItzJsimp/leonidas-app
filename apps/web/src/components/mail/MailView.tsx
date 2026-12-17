@@ -1,4 +1,4 @@
-import { MailIcon, MenuIcon, SearchIcon } from "lucide-react";
+import { MailIcon, MenuIcon, PencilIcon, SearchIcon } from "lucide-react";
 import type { MailUserChangeAction } from "@t3tools/contracts";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 
@@ -8,17 +8,29 @@ import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { cn } from "~/lib/utils";
 
+import { ComposeWindow } from "./ComposeWindow";
 import { ListToolbar, MailRow } from "./MailList";
 import { MailSidebar } from "./MailSidebar";
 import { ThreadPane } from "./MailThread";
 import {
+  BLANK_COMPOSE,
   changeTargets,
+  type ComposeFields,
   groupByThread,
   MAIL_FOLDERS,
   type MailGroup,
   pagerText,
+  queueSend,
+  UNDO_MS,
 } from "./mail.logic";
-import { useMailboxes, useMailChange, useMailConnect, useMailLabels, useMailPage } from "./useMail";
+import {
+  useMailboxes,
+  useMailChange,
+  useMailConnect,
+  useMailLabels,
+  useMailPage,
+  useMailSend,
+} from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
 /** A check with nothing new costs one small request. */
@@ -69,6 +81,15 @@ export function MailView(): ReactElement {
     labelList.flatMap((l) => (l.kind === "user" ? [[l.id, l.name] as const] : [])),
   );
   const changeMail = useMailChange();
+  const sendMail = useMailSend();
+  // The compose window, and a message held for the Undo window or on its way.
+  const [compose, setCompose] = useState<ComposeFields | null>(null);
+  const [composeNotice, setComposeNotice] = useState("");
+  const [outgoing, setOutgoing] = useState<{
+    readonly fields: ComposeFields;
+    readonly cancel: () => void;
+    readonly sending: boolean;
+  } | null>(null);
   const refreshLabels = labels.refresh;
 
   useEffect(() => {
@@ -130,6 +151,46 @@ export function MailView(): ReactElement {
     setSelected(NO_SELECTION);
     refresh();
     refreshLabels();
+  };
+
+  const startCompose = (fields: ComposeFields) => {
+    // One message at a time: a second send would drop the first one's Undo handle.
+    if (outgoing) {
+      setNotice("Wait for the last message to finish sending.");
+      return;
+    }
+    setComposeNotice("");
+    setCompose(fields);
+  };
+
+  /** Holds the message for the Undo window. Nothing leaves before it ends. */
+  const sendComposed = (fields: ComposeFields) => {
+    if (mailbox === null) return;
+    const from = mailbox;
+    setCompose(null);
+    const cancel = queueSend(() => {
+      setOutgoing((o) => (o ? { ...o, sending: true } : o));
+      void sendMail(from, fields).then((result) => {
+        setOutgoing(null);
+        if (result.ok) {
+          setNotice("Message sent.");
+          refresh();
+          refreshLabels();
+        } else {
+          setComposeNotice(result.message);
+          setCompose(fields);
+        }
+      });
+    }, UNDO_MS);
+    setOutgoing({ fields, cancel, sending: false });
+  };
+
+  const undoSend = () => {
+    if (!outgoing || outgoing.sending) return;
+    outgoing.cancel();
+    setComposeNotice("");
+    setCompose(outgoing.fields);
+    setOutgoing(null);
   };
 
   const openGroup = (group: MailGroup) => {
@@ -233,6 +294,10 @@ export function MailView(): ReactElement {
           }}
           onFolder={(id) => show({ folder: id })}
           onAdd={() => void signIn()}
+          onCompose={() => {
+            setRailOpen(false);
+            startCompose(BLANK_COMPOSE);
+          }}
           onSettingsChanged={() => {
             setThreadId(null);
             boxes.refresh();
@@ -256,6 +321,7 @@ export function MailView(): ReactElement {
                 const next = groups[(position?.index ?? 0) + by];
                 if (next) openGroup(next);
               }}
+              onCompose={startCompose}
               onAction={(action) => {
                 const open = groups.find((g) => g.threadId === threadId);
                 setThreadId(null);
@@ -292,9 +358,42 @@ export function MailView(): ReactElement {
   );
 
   return (
-    <SidebarInset className="isolate h-full min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="relative isolate h-full min-h-0 overflow-hidden overscroll-y-none">
       <WindowHeader title="Mail" />
       {body}
+      {mailbox !== null && !compose && !threadId ? (
+        <Button
+          aria-label="Compose"
+          size="icon-xl"
+          className="absolute bottom-4 right-4 z-20 md:hidden"
+          onClick={() => startCompose(BLANK_COMPOSE)}
+        >
+          <PencilIcon aria-hidden />
+        </Button>
+      ) : null}
+      {compose ? (
+        <ComposeWindow
+          // A new window each time, so fields never carry over between messages.
+          key={`${compose.threadId ?? "new"}:${compose.subject}:${compose.to}`}
+          initial={compose}
+          notice={composeNotice}
+          onSend={sendComposed}
+          onClose={() => setCompose(null)}
+        />
+      ) : null}
+      {outgoing ? (
+        <div
+          role="status"
+          className="absolute bottom-4 left-4 z-40 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 text-sm shadow-lg max-md:right-4"
+        >
+          {outgoing.sending ? "Sending..." : "Sending in 5 seconds"}
+          {outgoing.sending ? null : (
+            <Button variant="ghost-muted" size="compact" className="max-md:h-11" onClick={undoSend}>
+              Undo
+            </Button>
+          )}
+        </div>
+      ) : null}
     </SidebarInset>
   );
 }

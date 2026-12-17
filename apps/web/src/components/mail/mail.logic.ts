@@ -1,4 +1,8 @@
-import type { MailSummaryView, MailUserChangeAction } from "@t3tools/contracts";
+import type {
+  MailSummaryView,
+  MailThreadMessageView,
+  MailUserChangeAction,
+} from "@t3tools/contracts";
 
 /** Time for today's mail, short weekday inside a week, date after that. Uses the browser zone. */
 export function formatMailWhen(iso: string, nowMs: number): string {
@@ -14,26 +18,28 @@ export function formatMailWhen(iso: string, nowMs: number): string {
 
 const MAX_SUBJECT = 200;
 
-/** One line, with a single `Re:` in front. The subject comes from the sender and becomes a header. */
-export function replySubject(subject: string): string {
+/** One line, with a single prefix such as `Re:` in front. The subject comes from the sender. */
+function prefixedSubject(prefix: "Re" | "Fwd", subject: string): string {
   const line = subject
     .replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
     .trim()
     .slice(0, MAX_SUBJECT);
-  if (line === "") return "Re: (no subject)";
-  return /^re:/i.test(line) ? line : `Re: ${line}`;
+  if (line === "") return `${prefix}: (no subject)`;
+  return new RegExp(`^${prefix}:`, "i").test(line) ? line : `${prefix}: ${line}`;
 }
 
+export const replySubject = (subject: string): string => prefixedSubject("Re", subject);
+
 /** Who to answer and under what subject: the last message not from this mailbox, or the first. */
-export function replyDraftFor(
+export function replyDraftFor<M extends { readonly fromAddress: string }>(
   mailbox: string,
   subject: string,
-  messages: ReadonlyArray<{ readonly fromAddress: string; readonly subject: string }>,
-): { readonly to: string; readonly subject: string } {
+  messages: ReadonlyArray<M>,
+): { readonly to: string; readonly subject: string; readonly target: M | undefined } {
   const own = mailbox.trim().toLowerCase();
   const target =
     messages.toReversed().find((m) => m.fromAddress.trim().toLowerCase() !== own) ?? messages[0];
-  return { to: target?.fromAddress ?? "", subject: replySubject(subject) };
+  return { to: target?.fromAddress ?? "", subject: replySubject(subject), target };
 }
 
 /** The name when the mail has one, otherwise the address. */
@@ -145,3 +151,92 @@ export function changeTargets(
       return group.ids;
   }
 }
+
+/** What the compose window starts with. */
+export interface ComposeFields {
+  readonly to: string;
+  readonly cc: string;
+  readonly subject: string;
+  readonly body: string;
+  readonly threadId?: string;
+  readonly inReplyTo?: string;
+  readonly references?: string;
+  /** A line under the fields, for example that attachments are not included. */
+  readonly hint?: string;
+}
+
+export const BLANK_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", body: "" };
+
+type Original = Pick<
+  MailThreadMessageView,
+  | "fromName"
+  | "fromAddress"
+  | "date"
+  | "to"
+  | "subject"
+  | "bodyText"
+  | "snippet"
+  | "attachmentNames"
+> &
+  Partial<Pick<MailThreadMessageView, "rfcMessageId" | "references">>;
+
+const bodyOf = (m: Original) => (m.bodyText || m.snippet).trim();
+
+/** A reply to the message another person sent last, with the thread and message ids it needs. */
+export function replyFields(
+  mailbox: string,
+  subject: string,
+  messages: ReadonlyArray<Original>,
+  threadId: string,
+): ComposeFields {
+  const { to, subject: re, target } = replyDraftFor(mailbox, subject, messages);
+  const quoted = target
+    ? `\n\nOn ${formatMailFull(target.date)}, ${senderLabel(target.fromName, target.fromAddress)} wrote:\n${bodyOf(
+        target,
+      )
+        .split("\n")
+        .map((line) => `> ${line}`)
+        .join("\n")}`
+    : "";
+  return {
+    ...BLANK_COMPOSE,
+    to,
+    subject: re,
+    body: quoted,
+    threadId,
+    ...(target?.rfcMessageId ? { inReplyTo: target.rfcMessageId } : {}),
+    ...(target?.references ? { references: target.references } : {}),
+  };
+}
+
+/** A forward of the last message. A forward starts a new conversation, so it has no thread. */
+export function forwardFields(subject: string, messages: ReadonlyArray<Original>): ComposeFields {
+  const last = messages.at(-1);
+  if (!last) return { ...BLANK_COMPOSE, subject: prefixedSubject("Fwd", subject) };
+  const lines = [
+    "",
+    "",
+    "---------- Forwarded message ---------",
+    `From: ${senderLabel(last.fromName, last.fromAddress)} <${last.fromAddress}>`,
+    `Date: ${formatMailFull(last.date)}`,
+    `Subject: ${last.subject}`,
+    `To: ${last.to}`,
+    "",
+    bodyOf(last),
+  ];
+  return {
+    ...BLANK_COMPOSE,
+    subject: prefixedSubject("Fwd", subject),
+    body: lines.join("\n"),
+    ...(last.attachmentNames.length > 0 ? { hint: "Attachments are not included." } : {}),
+  };
+}
+
+/** Starts the delay before a send goes out. Returns the call that stops it. */
+export function queueSend(run: () => void, ms: number): () => void {
+  const timer = setTimeout(run, ms);
+  return () => clearTimeout(timer);
+}
+
+/** The Undo window after Send. */
+export const UNDO_MS = 5_000;

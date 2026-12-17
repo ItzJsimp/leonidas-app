@@ -1,8 +1,8 @@
 // @effect-diagnostics globalFetch:off globalTimers:off - the Gmail adapters are promise based and take fetch and sleep as injected values.
 /**
  * The Mail tab's server side: which mailboxes are connected, the inbox list, thread view, Google
- * sign-in and reply drafts. Drafts stay in the mailbox's Drafts folder. This service has no call
- * that sends mail. Google tokens stay in the ServerSecretStore and never reach a client.
+ * sign-in, reply drafts and, for a person only, `send`. Agent tools never reach `send`; a test
+ * fails when one does. Google tokens stay in the ServerSecretStore and never reach a client.
  */
 import type {
   MailChangeResult,
@@ -18,6 +18,8 @@ import type {
   MailListResult,
   MailMailboxesResult,
   MailRemoveMailboxInput,
+  MailSendInput,
+  MailSendResult,
   MailSetAgentAccessInput,
   MailSettingResult,
   MailThreadInput,
@@ -55,6 +57,7 @@ import {
   writeSnapshot,
   type InboxSnapshot,
 } from "./mailIndex.ts";
+import { assertOutgoing, type MailSender, makeMailSender } from "./mailSend.ts";
 import { sharedGoogleClient } from "./sharedGoogleClient.ts";
 
 const MAILBOXES_SECRET = "mail-mailboxes";
@@ -91,6 +94,10 @@ const MESSAGES = {
   failed: "Could not read this mailbox. Try again in a moment.",
   signInFailed: "Google sign-in did not finish. Try again.",
   settingFailed: "Could not save that. Try again.",
+  sendFailed: "Could not send. Look in Sent before you try again.",
+  noRecipient: "Add at least one recipient.",
+  badAddresses: "Use plain addresses, separated by commas.",
+  badSend: "That message cannot be sent.",
 } as const;
 
 export class Mail extends Context.Service<
@@ -109,6 +116,11 @@ export class Mail extends Context.Service<
     readonly removeMailbox: (input: MailRemoveMailboxInput) => Effect.Effect<MailSettingResult>;
     /** Marks, archives, trashes or labels one message. It never deletes for good and never sends. */
     readonly change: (input: MailUserChangeInput) => Effect.Effect<MailChangeResult>;
+    /**
+     * Sends one message a person wrote. Only the web client reaches this: no agent tool, autopilot
+     * or MCP handler may call it, and a test fails when one does.
+     */
+    readonly send: (input: MailSendInput) => Effect.Effect<MailSendResult>;
     /** Labels with their counts, for the folder column. */
     readonly labels: (input: MailLabelsInput) => Effect.Effect<MailLabelsResult>;
   }
@@ -162,6 +174,19 @@ const labelChangeFor = (
       if (label === "" || SYSTEM_LABEL.test(label)) return MESSAGES.badLabel;
       return input.action === "label" ? { add: [label], remove: [] } : { add: [], remove: [label] };
     }
+  }
+};
+
+/** Null when the message may go out, otherwise the plain-words reason. */
+const sendRefusal = (input: MailSendInput): string | null => {
+  try {
+    assertOutgoing(input);
+    return null;
+  } catch (err) {
+    if (!(err instanceof ProviderError)) throw err;
+    if (err.message.startsWith("to needs")) return MESSAGES.noRecipient;
+    if (/^(to|cc) must/.test(err.message)) return MESSAGES.badAddresses;
+    return err.message.startsWith("subject") ? MESSAGES.badSubject : MESSAGES.badSend;
   }
 };
 
@@ -272,7 +297,7 @@ const make = Effect.gen(function* () {
   // One reader and one provider per mailbox, so token refreshes are shared between calls.
   const readers = new Map<
     string,
-    { reader: GmailReader; provider: MailProvider; tokens: TokenSource }
+    { reader: GmailReader; provider: MailProvider; sender: MailSender; tokens: TokenSource }
   >();
   const toolsFor = (client: GoogleClient, address: string) => {
     const known = readers.get(address);
@@ -293,7 +318,7 @@ const make = Effect.gen(function* () {
     // 10 parallel reads: a 50-row page took 1.9 s at 3 and about 1.0 s at 10, inside Gmail quota.
     const reader = makeGmailReader({ ...deps, maxInFlight: 10 });
     const provider = makeGmailProvider(deps);
-    const made = { reader, provider, tokens };
+    const made = { reader, provider, sender: makeMailSender(deps), tokens };
     readers.set(address, made);
     return made;
   };
@@ -302,7 +327,11 @@ const make = Effect.gen(function* () {
   const withMailbox = Effect.fn("Mail.withMailbox")(
     function* <A>(
       address: string,
-      run: (tools: { reader: GmailReader; provider: MailProvider }) => Promise<A>,
+      run: (tools: {
+        reader: GmailReader;
+        provider: MailProvider;
+        sender: MailSender;
+      }) => Promise<A>,
       fallback: string = MESSAGES.failed,
     ) {
       const client = yield* googleClient;
@@ -473,6 +502,24 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const send: Mail["Service"]["send"] = (input) => {
+    // Header safety first: a bad address or subject never reaches the network.
+    const refusal = sendRefusal(input);
+    if (refusal !== null) return Effect.succeed({ ok: false, message: refusal });
+    return withMailbox(
+      input.mailbox,
+      ({ sender }) => {
+        localFor(input.mailbox).threads.clear();
+        return sender.deliver(input);
+      },
+      MESSAGES.sendFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Message sent." } : { ok: false, message: got.message },
+      ),
+    );
+  };
+
   const labels: Mail["Service"]["labels"] = (input) =>
     withMailbox(input.mailbox, ({ reader }) => reader.listLabels()).pipe(
       Effect.map((got) =>
@@ -523,6 +570,7 @@ const make = Effect.gen(function* () {
     discardDraft,
     change,
     labels,
+    send,
     setAgentAccess,
     removeMailbox,
   });

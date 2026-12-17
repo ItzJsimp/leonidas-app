@@ -1,13 +1,13 @@
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
-  MailCreateDraftResult,
-  MailDiscardDraftResult,
   MailChangeResult,
   MailGoogleConnectResult,
+  MailSendResult,
   MailSettingResult,
   MailUserChangeAction,
 } from "@t3tools/contracts";
 
+import type { ComposeFields } from "./mail.logic";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -98,33 +98,30 @@ export function useMailConnect() {
     environmentId === null ? failed : settle(await connect({ environmentId, input: {} }), failed);
 }
 
-export interface MailDraftFields {
-  readonly mailbox: string;
-  readonly threadId: string;
-  readonly to: string;
-  readonly subject: string;
-  readonly body: string;
-}
-
-/** Saves a reply in the mailbox's Drafts folder. Nothing is sent. */
-export function useMailCreateDraft() {
+/** Sends one message a person wrote. A failed call becomes a plain `ok: false` answer. */
+export function useMailSend() {
   const environmentId = usePrimaryEnvironmentId();
-  const create = useAtomCommand(serverEnvironment.mailCreateDraft, { reportFailure: false });
-  const failed: MailCreateDraftResult = { ok: false, message: OFFLINE };
-  return async (fields: MailDraftFields): Promise<MailCreateDraftResult> =>
-    environmentId === null
-      ? failed
-      : settle(await create({ environmentId, input: fields }), failed);
-}
-
-export function useMailDiscardDraft() {
-  const environmentId = usePrimaryEnvironmentId();
-  const discard = useAtomCommand(serverEnvironment.mailDiscardDraft, { reportFailure: false });
-  const failed: MailDiscardDraftResult = { ok: false, message: OFFLINE };
-  return async (mailbox: string, draftId: string): Promise<MailDiscardDraftResult> =>
-    environmentId === null
-      ? failed
-      : settle(await discard({ environmentId, input: { mailbox, draftId } }), failed);
+  const send = useAtomCommand(serverEnvironment.mailSend, { reportFailure: false });
+  const failed: MailSendResult = { ok: false, message: OFFLINE };
+  return async (mailbox: string, fields: ComposeFields): Promise<MailSendResult> => {
+    if (environmentId === null) return failed;
+    return settle(
+      await send({
+        environmentId,
+        input: {
+          mailbox,
+          to: fields.to,
+          subject: fields.subject,
+          body: fields.body,
+          ...(fields.cc.trim() === "" ? {} : { cc: fields.cc }),
+          ...(fields.threadId === undefined ? {} : { threadId: fields.threadId }),
+          ...(fields.inReplyTo === undefined ? {} : { inReplyTo: fields.inReplyTo }),
+          ...(fields.references === undefined ? {} : { references: fields.references }),
+        },
+      }),
+      failed,
+    );
+  };
 }
 
 /** The two mailbox settings: whether agents may read mail, and forgetting a mailbox. */

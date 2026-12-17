@@ -1337,6 +1337,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "mail:mailChange",
       tag: WS_METHODS.mailChange,
     }),
+    mailSend: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSend",
+      tag: WS_METHODS.mailSend,
+    }),
     mailGoogleConnect: createEnvironmentRpcCommand(runtime, {
       label: "mail:mailGoogleConnect",
       tag: WS_METHODS.mailGoogleConnect,

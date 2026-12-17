@@ -34,6 +34,8 @@ export const MailThreadMessageView = Schema.Struct({
   /** Untrusted sender HTML. The client renders it only in a sandbox. */
   bodyHtml: Schema.optionalKey(Schema.String),
   attachmentNames: Schema.Array(Schema.String),
+  rfcMessageId: Schema.optionalKey(Schema.String),
+  references: Schema.optionalKey(Schema.String),
 });
 export type MailThreadMessageView = typeof MailThreadMessageView.Type;
 
@@ -173,6 +175,25 @@ export const MailLabelsResult = Schema.Struct({
   labels: Schema.Array(MailLabelView),
 });
 export type MailLabelsResult = typeof MailLabelsResult.Type;
+
+/** One message a person wrote in the Mail tab. Only the web client can ask for this. */
+export const MailSendInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  /** One or more plain addresses, separated by commas. */
+  to: Schema.String,
+  cc: Schema.optionalKey(Schema.String),
+  subject: Schema.String,
+  body: Schema.String,
+  /** Set on a reply, so the message joins the conversation. */
+  threadId: Schema.optionalKey(Schema.String),
+  /** The `Message-ID` and `References` of the message being answered. */
+  inReplyTo: Schema.optionalKey(Schema.String),
+  references: Schema.optionalKey(Schema.String),
+});
+export type MailSendInput = typeof MailSendInput.Type;
+
+export const MailSendResult = Schema.Struct({ ok: Schema.Boolean, message: Schema.String });
+export type MailSendResult = typeof MailSendResult.Type;
 
 export const MailSetAgentAccessInput = Schema.Struct({ allowed: Schema.Boolean });
 export type MailSetAgentAccessInput = typeof MailSetAgentAccessInput.Type;

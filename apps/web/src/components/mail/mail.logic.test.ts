@@ -1,11 +1,14 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 
 import {
   changeTargets,
+  forwardFields,
   formatMailWhen,
   groupByThread,
   pagerText,
+  queueSend,
   recipientLabel,
+  replyFields,
   replyDraftFor,
   senderLabel,
   splitLinks,
@@ -33,7 +36,7 @@ describe("replyDraftFor", () => {
       msg("sam@y.test", "Spring shoot"),
       msg("Jake@X.test", "Re: Spring shoot"),
     ]);
-    expect(got).toEqual({ to: "sam@y.test", subject: "Re: Spring shoot" });
+    expect(got).toMatchObject({ to: "sam@y.test", subject: "Re: Spring shoot" });
   });
   it("does not stack Re: prefixes", () => {
     const got = replyDraftFor("jake@x.test", "re: Hello", [msg("sam@y.test", "re: Hello")]);
@@ -121,5 +124,59 @@ describe("groupByThread", () => {
     expect(changeTargets(first!, "unstar")).toEqual(["m3", "m1"]);
     expect(changeTargets(first!, "read")).toEqual(["m3"]);
     expect(changeTargets(first!, "archive")).toEqual(["m3", "m1"]);
+  });
+});
+
+const original = {
+  fromName: "Sam Rivera",
+  fromAddress: "sam@northpeak.example",
+  date: "2026-12-13T16:02:00.000Z",
+  to: "jake@x.test",
+  subject: "Spring shoot",
+  bodyText: "Hi\nSee the brief.",
+  snippet: "",
+  attachmentNames: ["brief.pdf"],
+  rfcMessageId: "<a1@northpeak.example>",
+  references: "<z0@northpeak.example>",
+};
+
+describe("replyFields and forwardFields", () => {
+  it("answers the other person in the same thread, quoting them", () => {
+    const got = replyFields("jake@x.test", "Spring shoot", [original], "t1");
+    expect(got).toMatchObject({
+      to: "sam@northpeak.example",
+      subject: "Re: Spring shoot",
+      threadId: "t1",
+      inReplyTo: "<a1@northpeak.example>",
+      references: "<z0@northpeak.example>",
+    });
+    expect(got.body).toContain("Sam Rivera wrote:\n> Hi\n> See the brief.");
+  });
+
+  it("forwards into a new conversation and says attachments are left out", () => {
+    const got = forwardFields("Spring shoot", [original]);
+    expect(got.subject).toBe("Fwd: Spring shoot");
+    expect(got.to).toBe("");
+    expect(got.threadId).toBeUndefined();
+    expect(got.body).toContain("---------- Forwarded message ---------");
+    expect(got.hint).toBe("Attachments are not included.");
+  });
+});
+
+describe("queueSend", () => {
+  it("runs after the delay, and not at all once cancelled", () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const cancel = queueSend(run, 5000);
+    vi.advanceTimersByTime(4999);
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(1);
+    const second = vi.fn();
+    queueSend(second, 5000)();
+    vi.advanceTimersByTime(10_000);
+    expect(second).not.toHaveBeenCalled();
+    void cancel;
+    vi.useRealTimers();
   });
 });

@@ -39,6 +39,8 @@ export interface GmailRequestDeps {
   readonly getAccessToken: (opts?: { force?: boolean }) => Promise<string>;
   readonly sleep: (ms: number) => Promise<void>;
   readonly maxInFlight?: number;
+  /** Retries after a rate limit or a server error. Default 3. */
+  readonly maxRetries?: number;
 }
 
 export type GmailRequest = (method: string, path: string, body?: unknown) => Promise<unknown>;
@@ -56,14 +58,18 @@ const reasonsOf = (text: string): string[] => {
   }
 };
 
-const assertAllowed = (method: string, path: string): void => {
+const assertAllowed = (routes: readonly RegExp[], method: string, path: string): void => {
   const [pathname = "", query = ""] = path.split(/\?(.*)/s);
-  if (!ALLOWED_ROUTES.some((re) => re.test(`${method} ${pathname}`)) || !SAFE_QUERY.test(query)) {
+  if (!routes.some((re) => re.test(`${method} ${pathname}`)) || !SAFE_QUERY.test(query)) {
     throw new ProviderError("blocked", `gmail call not allowed: ${method} ${pathname}`);
   }
 };
 
-export const makeGmailRequest = (deps: GmailRequestDeps): GmailRequest => {
+/** `routes` is the fence. Only a module that owns its own single route passes another list. */
+export const makeGmailRequest = (
+  deps: GmailRequestDeps,
+  routes: readonly RegExp[] = ALLOWED_ROUTES,
+): GmailRequest => {
   const limit = deps.maxInFlight ?? 3;
   let active = 0;
   const waiting: (() => void)[] = [];
@@ -77,7 +83,7 @@ export const makeGmailRequest = (deps: GmailRequestDeps): GmailRequest => {
   };
 
   return async (method, path, body) => {
-    assertAllowed(method, path);
+    assertAllowed(routes, method, path);
     let refresh = false;
     let refreshed = false;
     for (let attempt = 0; ;) {
@@ -118,7 +124,8 @@ export const makeGmailRequest = (deps: GmailRequestDeps): GmailRequest => {
         (res.status === 403 && reasonsOf(text).some((r) => RATE_LIMIT_REASONS.has(r)));
       if (rateLimited || res.status >= 500) {
         const code: ProviderErrorCode = rateLimited ? "rate_limited" : "transient";
-        if (attempt >= MAX_RETRIES) throw new ProviderError(code, `gmail status ${res.status}`);
+        if (attempt >= (deps.maxRetries ?? MAX_RETRIES))
+          throw new ProviderError(code, `gmail status ${res.status}`);
         await deps.sleep(BASE_DELAY_MS * 2 ** attempt);
         attempt++;
         continue;
