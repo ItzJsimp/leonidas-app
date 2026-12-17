@@ -4,8 +4,6 @@ import { LEONIDAS_RENDER_CONTRACT, LEONIDAS_REPLY_STYLE } from "./outputStandard
 import {
   activeAiLevel,
   buildRuntimeInstructions,
-  QUESTION_BUDGET_REPLY,
-  questionBudgetAllows,
   setAiLevelSetting,
   setSharedBrowserAccess,
 } from "./runtimeInstructions.ts";
@@ -134,18 +132,24 @@ describe("AI level", () => {
   const forLevel = (aiLevel: "new" | "beginner" | "comfortable" | "builder") =>
     buildRuntimeInstructions({ harness: "Claude Code", aiLevel });
 
-  it("gives new and beginner users act-first rules and the Leonidas reply style", () => {
-    for (const level of ["new", "beginner"] as const) {
+  it("gives new, beginner, and comfortable users friendly proactive question guidance", () => {
+    for (const level of ["new", "beginner", "comfortable"] as const) {
       const text = forLevel(level);
-      expect(text).toContain("Act first and report after.");
+      const questionBlock = text.match(/<asking_the_user>[\s\S]*?<\/asking_the_user>/)?.[0] ?? "";
+      expect(questionBlock).toContain("proactively ask 1 to 3 short multiple-choice questions");
+      expect(questionBlock).toContain(
+        "already clear and specific, act directly without filler questions",
+      );
+      expect(questionBlock).toContain("warm, everyday words");
+      expect(questionBlock).toContain("1 simple sentence");
+      expect(questionBlock).toContain('end its label with " (Recommended)"');
+      expect(questionBlock).not.toContain("Wins when:");
+      expect(questionBlock).not.toContain("Flips if:");
+      expect(questionBlock).not.toContain("whole frontier in one call");
+      expect(questionBlock).not.toContain("Act first and report after.");
+      expect(questionBlock).not.toContain("one question per turn");
       expect(text).toContain(LEONIDAS_REPLY_STYLE);
-      expect(text).not.toContain("whole frontier in one call");
-      expect(text).not.toContain("Also ask before a guess");
     }
-  });
-
-  it("lets comfortable users get a question before a costly guess", () => {
-    expect(forLevel("comfortable")).toContain("Also ask before a guess");
   });
 
   it("uses the given reply style instead of Leonidas and keeps the render contract", () => {
@@ -164,10 +168,12 @@ describe("AI level", () => {
     expect(text).not.toContain("Act first and report after.");
   });
 
-  it("routes Antigravity and other harnesses to leo_ask_user in act-first mode too", () => {
-    const text = forLevel("new");
-    expect(text).toContain("leo_ask_user");
-    expect(text).toContain("never Antigravity's built-in ask_question");
+  it("routes Antigravity and other harnesses to leo_ask_user for daily users too", () => {
+    for (const level of ["new", "beginner", "comfortable"] as const) {
+      const text = forLevel(level);
+      expect(text).toContain("leo_ask_user");
+      expect(text).toContain("never Antigravity's built-in ask_question");
+    }
   });
 
   it("uses the install's level when none is passed, after the day-30 step up", () => {
@@ -176,22 +182,15 @@ describe("AI level", () => {
     setAiLevelSetting("new", "2026-01-01");
     expect(activeAiLevel("2026-03-01")).toBe("beginner");
     setAiLevelSetting("new", "");
-    expect(buildRuntimeInstructions({ harness: "Codex" })).toContain("Act first and report after.");
+    expect(buildRuntimeInstructions({ harness: "Codex" })).toContain(
+      "proactively ask 1 to 3 short multiple-choice questions",
+    );
   });
 
-  it("keeps the new-user prompt no larger than the builder prompt", () => {
-    expect(forLevel("new").length).toBeLessThanOrEqual(forLevel("builder").length);
-  });
-});
-
-describe("question budget", () => {
-  it("allows one question per turn for new and beginner users only", () => {
-    expect(questionBudgetAllows("new", 0)).toBe(true);
-    expect(questionBudgetAllows("new", 1)).toBe(false);
-    expect(questionBudgetAllows("beginner", 1)).toBe(false);
-    expect(questionBudgetAllows("comfortable", 5)).toBe(true);
-    expect(questionBudgetAllows("builder", 5)).toBe(true);
-    expect(QUESTION_BUDGET_REPLY).toContain("Pick your recommended option");
+  it("keeps every daily-user prompt no larger than the builder prompt", () => {
+    for (const level of ["new", "beginner", "comfortable"] as const) {
+      expect(forLevel(level).length).toBeLessThanOrEqual(forLevel("builder").length);
+    }
   });
 });
 
