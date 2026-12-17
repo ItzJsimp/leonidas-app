@@ -4072,6 +4072,7 @@ export const layerWsRpc = (
         [WS_METHODS.scribeGetStatus]: () => scribeStatus.get,
         [WS_METHODS.scribeStart]: (input) => scribeEngine.start(input),
         [WS_METHODS.scribeStop]: (input) => scribeEngine.stop(input),
+        [WS_METHODS.scribeSetCapture]: (input) => scribeEngine.setCapture(input),
         [WS_METHODS.scribeRetry]: () => scribeEngine.retry,
         [WS_METHODS.scribeListRewritePresets]: () => scribeEngine.listRewritePresets,
         [WS_METHODS.scribeRewriteText]: (input) => scribeEngine.rewriteText(input),

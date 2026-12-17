@@ -121,7 +121,7 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
 }
 
 /// Percent-encode a query value (RFC 3986 unreserved characters stay).
-fn query_value(text: &str) -> String {
+pub(crate) fn query_value(text: &str) -> String {
     text.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
