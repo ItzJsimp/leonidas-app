@@ -5,7 +5,14 @@
  * fails when one does. Google tokens stay in the ServerSecretStore and never reach a client.
  */
 import type {
+  MailAccountSettingsInput,
+  MailAccountSettingsResult,
+  MailSaveAccountSettingsInput,
+  MailAttachmentInput,
+  MailAttachmentResult,
   MailChangeResult,
+  MailContactsInput,
+  MailContactsResult,
   MailCreateFilterInput,
   MailCreateLabelInput,
   MailOriginalInput,
@@ -104,7 +111,7 @@ const MESSAGES = {
   badAddresses: "Use plain addresses, separated by commas.",
   badSend: "That message cannot be sent.",
   labelFailed: "Could not make that label. Use a new name with no slash at the start.",
-  filterFailed: "Sign in to this mailbox again to allow filters, then try again.",
+  filterFailed: "Sign in to this mailbox again to allow filters and settings, then try again.",
 } as const;
 
 export class Mail extends Context.Service<
@@ -135,6 +142,16 @@ export class Mail extends Context.Service<
     readonly createFilter: (input: MailCreateFilterInput) => Effect.Effect<MailSettingResult>;
     /** One message as Gmail stores it, headers included. */
     readonly original: (input: MailOriginalInput) => Effect.Effect<MailOriginalResult>;
+    readonly attachment: (input: MailAttachmentInput) => Effect.Effect<MailAttachmentResult>;
+    /** Signature and vacation reply. Only the web client calls these. */
+    readonly accountSettings: (
+      input: MailAccountSettingsInput,
+    ) => Effect.Effect<MailAccountSettingsResult>;
+    readonly saveAccountSettings: (
+      input: MailSaveAccountSettingsInput,
+    ) => Effect.Effect<MailSettingResult>;
+    /** Recent people, most frequent first, for recipient suggestions. */
+    readonly contacts: (input: MailContactsInput) => Effect.Effect<MailContactsResult>;
   }
 >()("t3/mail/Mail") {}
 
@@ -270,6 +287,8 @@ const make = Effect.gen(function* () {
     syncedAt: number;
     syncing: Promise<InboxSnapshot> | null;
     readonly threads: ReturnType<typeof makeThreadCache>;
+    /** Read once per run. A send clears it, so new recipients show next time. */
+    sentTo?: Promise<readonly { readonly name: string; readonly address: string }[]>;
   }
   const locals = new Map<string, Local>();
   const localFor = (address: string): Local => {
@@ -540,7 +559,9 @@ const make = Effect.gen(function* () {
     return withMailbox(
       input.mailbox,
       ({ sender }) => {
-        localFor(input.mailbox).threads.clear();
+        const local = localFor(input.mailbox);
+        local.threads.clear();
+        delete local.sentTo;
         return sender.deliver(input);
       },
       MESSAGES.sendFailed,
@@ -597,6 +618,88 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const attachment: Mail["Service"]["attachment"] = (input) =>
+    withMailbox(input.mailbox, ({ reader }) =>
+      reader.attachment(input.messageId, input.index),
+    ).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "", ...got.value }
+          : { ok: false, message: got.message, name: "", mimeType: "", data: "" },
+      ),
+    );
+
+  // A mailbox signed in before settings access answers 403: ask for a new sign-in.
+  const needsSettingsScope = (err: unknown) => {
+    throw err instanceof ProviderError && err.code === "needsReconnect"
+      ? new Error("settings scope")
+      : err;
+  };
+
+  const accountSettings: Mail["Service"]["accountSettings"] = (input) =>
+    withMailbox(
+      input.mailbox,
+      ({ filters }) => filters.read(input.mailbox).catch(needsSettingsScope),
+      MESSAGES.filterFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "", settings: got.value }
+          : { ok: false, message: got.message },
+      ),
+    );
+
+  const saveAccountSettings: Mail["Service"]["saveAccountSettings"] = ({
+    mailbox,
+    signature,
+    ...vacation
+  }) =>
+    withMailbox(
+      mailbox,
+      ({ filters }) => filters.save(mailbox, signature, vacation).catch(needsSettingsScope),
+      MESSAGES.filterFailed,
+    ).pipe(
+      Effect.map((got) =>
+        got.ok ? { ok: true, message: "Saved." } : { ok: false, message: got.message },
+      ),
+    );
+
+  const contacts: Mail["Service"]["contacts"] = (input) =>
+    withMailbox(input.mailbox, async ({ reader }) => {
+      const local = localFor(input.mailbox);
+      local.sentTo ??= reader.sentRecipients().catch((err: unknown) => {
+        delete local.sentTo;
+        throw err;
+      });
+      const people = [
+        ...(await local.sentTo),
+        ...(local.snapshot?.messages ?? []).map((m) => ({
+          name: m.fromName,
+          address: m.fromAddress,
+        })),
+      ];
+      const own = input.mailbox.toLowerCase();
+      const seen = new Map<string, { name: string; address: string; count: number }>();
+      for (const p of people) {
+        if (p.address === "" || p.address === own || !p.address.includes("@")) continue;
+        const known = seen.get(p.address);
+        if (known) {
+          known.count += 1;
+          known.name ||= p.name;
+        } else seen.set(p.address, { ...p, count: 1 });
+      }
+      return [...seen.values()]
+        .toSorted((a, b) => b.count - a.count)
+        .slice(0, 300)
+        .map(({ name, address }) => ({ name, address }));
+    }).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "", contacts: got.value }
+          : { ok: false, message: got.message, contacts: [] },
+      ),
+    );
+
   const googleConnect: Mail["Service"]["googleConnect"] = Effect.gen(function* () {
     const client = yield* googleClient;
     if (!client) return { ok: false, message: MESSAGES.googleNotReady } as const;
@@ -641,6 +744,10 @@ const make = Effect.gen(function* () {
     createLabel,
     createFilter,
     original,
+    attachment,
+    contacts,
+    accountSettings,
+    saveAccountSettings,
     send,
     setAgentAccess,
     removeMailbox,

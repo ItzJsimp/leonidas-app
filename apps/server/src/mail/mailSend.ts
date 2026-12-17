@@ -22,6 +22,8 @@ export interface OutgoingMessage {
   readonly threadId?: string | undefined;
   readonly inReplyTo?: string | undefined;
   readonly references?: string | undefined;
+  /** One emoji: a Gmail reaction to the message in `inReplyTo`. `body` is then unused. */
+  readonly reaction?: string | undefined;
 }
 
 const MAX_RECIPIENTS = 20;
@@ -65,6 +67,41 @@ export const assertOutgoing = (m: OutgoingMessage): void => {
   if (m.threadId !== undefined && !/^[A-Za-z0-9_-]+$/.test(m.threadId)) {
     throw invalid("thread id is not valid");
   }
+  if (m.reaction !== undefined) {
+    if (m.inReplyTo === undefined) throw invalid("a reaction needs the message it answers");
+    if (!REACTION.test(m.reaction)) throw invalid("a reaction must be one emoji");
+  }
+};
+
+// One emoji, with skin tone or joiner pieces. Nothing else fits.
+const REACTION =
+  /^(?=.{1,16}$)\p{Extended_Pictographic}(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f)*$/u;
+
+const base64Lines = (text: string): string =>
+  Buffer.from(text, "utf8")
+    .toString("base64")
+    .replaceAll(/(.{76})/g, "$1\r\n");
+
+/** Gmail's reaction format: a JSON part, with text and HTML for other mail apps. */
+const reactionBody = (emoji: string): { readonly type: string; readonly body: string } => {
+  const boundary = "leonidas-reaction";
+  const part = (type: string, text: string) =>
+    [
+      `--${boundary}`,
+      `Content-Type: ${type}; charset=UTF-8`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      base64Lines(text),
+    ].join("\r\n");
+  return {
+    type: `multipart/alternative; boundary="${boundary}"`,
+    body: [
+      part("text/plain", `Reacted ${emoji}`),
+      part("text/vnd.google.email-reaction+json", JSON.stringify({ version: 1, emoji })),
+      part("text/html", `<p>Reacted ${emoji}</p>`),
+      `--${boundary}--`,
+    ].join("\r\n"),
+  };
 };
 
 /** A plain text RFC 822 message as base64url. The caller has already run `assertOutgoing`. */
@@ -72,9 +109,10 @@ export const buildRawMessage = (m: OutgoingMessage): string => {
   const cc = parseRecipients(m.cc, "cc");
   const references = [...(m.references?.split(/\s+/).filter(Boolean) ?? [])];
   if (m.inReplyTo !== undefined && !references.includes(m.inReplyTo)) references.push(m.inReplyTo);
-  const body = Buffer.from(m.body, "utf8")
-    .toString("base64")
-    .replaceAll(/(.{76})/g, "$1\r\n");
+  const content =
+    m.reaction === undefined
+      ? { type: "text/plain; charset=UTF-8", body: base64Lines(m.body) }
+      : reactionBody(m.reaction);
   const head = [
     `To: ${parseRecipients(m.to, "to").join(", ")}`,
     ...(cc.length > 0 ? [`Cc: ${cc.join(", ")}`] : []),
@@ -82,10 +120,10 @@ export const buildRawMessage = (m: OutgoingMessage): string => {
     ...(m.inReplyTo === undefined ? [] : [`In-Reply-To: ${m.inReplyTo}`]),
     ...(references.length > 0 ? [`References: ${references.join(" ")}`] : []),
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
+    `Content-Type: ${content.type}`,
+    ...(m.reaction === undefined ? ["Content-Transfer-Encoding: base64"] : []),
   ];
-  return Buffer.from([...head, "", body].join("\r\n"), "utf8").toString("base64url");
+  return Buffer.from([...head, "", content.body].join("\r\n"), "utf8").toString("base64url");
 };
 
 export interface MailSender {

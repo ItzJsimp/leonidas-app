@@ -37,6 +37,17 @@ const headerOf = (headers: unknown[], name: string): string => {
 
 const unescapeSnippet = (s: string): string => tidyText(s).replaceAll(/\s{2,}/g, " ");
 
+/** The parts that carry a file name, in the same order as `filenames`. */
+const fileParts = (part: Json, out: Json[] = []): Json[] => {
+  if (typeof part.filename === "string" && part.filename !== "") out.push(part);
+  for (const child of arr(part.parts)) fileParts(obj(child), out);
+  return out;
+};
+
+/** "A <a@x>, \"B, C\" <b@x>" into one header per person. Commas inside quotes stay. */
+const splitAddressList = (header: string): string[] =>
+  (header.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g) ?? []).map((s) => s.trim()).filter(Boolean);
+
 const filenames = (part: Json, out: string[] = []): string[] => {
   if (typeof part.filename === "string" && part.filename !== "") out.push(part.filename);
   for (const child of arr(part.parts)) filenames(obj(child), out);
@@ -98,6 +109,13 @@ export interface GmailReader extends MailReader {
   changesSince(historyId: string): Promise<MailDelta | null>;
   /** The message as Gmail stores it (RFC 822 text), for Show original. */
   rawMessage(id: string): Promise<string>;
+  /** The file at `index` among the message's attachments, in `attachmentNames` order. */
+  attachment(
+    id: string,
+    index: number,
+  ): Promise<{ readonly name: string; readonly mimeType: string; readonly data: string }>;
+  /** Everyone on the To and Cc lines of the last 50 sent messages. */
+  sentRecipients(): Promise<readonly { readonly name: string; readonly address: string }[]>;
 }
 
 /** Gmail read side. Every call is a GET, and the request fence already refuses anything else. */
@@ -196,6 +214,50 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
         await request("GET", `${ME}/messages/${encodeURIComponent(id)}?format=raw`),
       );
       return Buffer.from(str(reply.raw), "base64url").toString("utf8");
+    },
+
+    async attachment(id, index) {
+      const m = obj(await request("GET", `${ME}/messages/${encodeURIComponent(id)}?format=full`));
+      const part = fileParts(obj(m.payload))[index];
+      if (!part) throw new ProviderError("invalid", "no such attachment");
+      const body = obj(part.body);
+      const data =
+        typeof body.data === "string"
+          ? body.data
+          : str(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(str(body.attachmentId))}`,
+                ),
+              ).data,
+            );
+      return {
+        name: str(part.filename),
+        mimeType: typeof part.mimeType === "string" ? part.mimeType : "application/octet-stream",
+        data,
+      };
+    },
+
+    async sentRecipients() {
+      const page = obj(await request("GET", `${ME}/messages?maxResults=50&labelIds=SENT`));
+      const heads = await Promise.all(
+        arr(page.messages).map(async (m) =>
+          arr(
+            obj(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(str(obj(m).id))}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`,
+                ),
+              ).payload,
+            ).headers,
+          ),
+        ),
+      );
+      return heads.flatMap((h) =>
+        [headerOf(h, "To"), headerOf(h, "Cc")].flatMap(splitAddressList).map(parseAddress),
+      );
     },
 
     async getThread(threadId: string) {

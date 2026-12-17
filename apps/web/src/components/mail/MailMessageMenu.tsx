@@ -76,9 +76,11 @@ const fileName = (subject: string): string =>
       .slice(0, 80) || "message"
   }.eml`;
 
-/** Saves text as a file through the browser download, which the app turns into a save. */
-function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "message/rfc822" }));
+/** Saves a file through the browser download, which the app turns into a save. */
+export function download(content: string | Blob, name: string) {
+  const url = URL.createObjectURL(
+    typeof content === "string" ? new Blob([content], { type: "message/rfc822" }) : content,
+  );
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

@@ -3623,6 +3623,10 @@ export const layerWsRpc = (
         [WS_METHODS.mailCreateLabel]: (input) => mail.createLabel(input),
         [WS_METHODS.mailCreateFilter]: (input) => mail.createFilter(input),
         [WS_METHODS.mailOriginal]: (input) => mail.original(input),
+        [WS_METHODS.mailAttachment]: (input) => mail.attachment(input),
+        [WS_METHODS.mailContacts]: (input) => mail.contacts(input),
+        [WS_METHODS.mailAccountSettings]: (input) => mail.accountSettings(input),
+        [WS_METHODS.mailSaveAccountSettings]: (input) => mail.saveAccountSettings(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;

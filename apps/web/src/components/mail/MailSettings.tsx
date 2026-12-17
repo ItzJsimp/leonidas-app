@@ -1,4 +1,4 @@
-import { MinusIcon } from "lucide-react";
+import { MinusIcon, SignatureIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 
+import { MailAccountDialog } from "./MailAccountDialog";
 import { useMailSettings } from "./useMail";
 
 /**
@@ -26,6 +27,7 @@ export function MailSettings(props: {
   const settings = useMailSettings();
   const [asking, setAsking] = useState<"access" | "remove" | null>(null);
   const [notice, setNotice] = useState("");
+  const [account, setAccount] = useState(false);
 
   const run = async (change: Promise<{ readonly ok: boolean; readonly message: string }>) => {
     setAsking(null);
@@ -45,6 +47,15 @@ export function MailSettings(props: {
           }
         />
       </label>
+      <Button
+        variant="ghost-muted"
+        size="compact"
+        className="justify-start max-md:h-11"
+        onClick={() => setAccount(true)}
+      >
+        <SignatureIcon aria-hidden /> Signature and vacation
+      </Button>
+      <MailAccountDialog mailbox={props.mailbox} open={account} onOpenChange={setAccount} />
       <Button
         variant="ghost-muted"
         size="compact"

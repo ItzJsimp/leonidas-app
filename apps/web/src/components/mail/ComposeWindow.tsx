@@ -1,14 +1,109 @@
 import { MinusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 import { IconAction } from "./MailList";
-import type { ComposeFields } from "./mail.logic";
+import {
+  applyRecipient,
+  type ComposeFields,
+  type MailContact,
+  recipientSuggestions,
+} from "./mail.logic";
 
 const FIELD =
   "w-full min-w-0 border-b border-border bg-transparent py-2.5 text-sm outline-hidden placeholder:text-placeholder max-md:min-h-11";
+
+/** A recipient box that suggests recent people for the address being typed. */
+function RecipientInput({
+  ref,
+  ...props
+}: {
+  readonly ref?: Ref<HTMLInputElement>;
+  readonly id: string;
+  readonly value: string;
+  readonly contacts: ReadonlyArray<MailContact>;
+  readonly onChange: (value: string) => void;
+}) {
+  const [active, setActive] = useState(0);
+  const [closed, setClosed] = useState(false);
+  const matches = closed ? [] : recipientSuggestions(props.value, props.contacts);
+  const open = matches.length > 0;
+  const pick = (address: string) => {
+    props.onChange(applyRecipient(props.value, address));
+    setActive(0);
+  };
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!open) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((at) => (at + step + matches.length) % matches.length);
+    } else if (event.key === "Enter" || event.key === "Tab") {
+      event.preventDefault();
+      pick(matches[Math.min(active, matches.length - 1)]!.address);
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      setClosed(true);
+    }
+  };
+  return (
+    <div className="relative min-w-0 flex-1">
+      <input
+        id={props.id}
+        ref={ref}
+        value={props.value}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={`${props.id}-list`}
+        aria-autocomplete="list"
+        onChange={(e) => {
+          setClosed(false);
+          setActive(0);
+          props.onChange(e.target.value);
+        }}
+        onKeyDown={onKey}
+        onBlur={() => setClosed(true)}
+        className={FIELD}
+        inputMode="email"
+        autoComplete="off"
+      />
+      {open ? (
+        <ul
+          id={`${props.id}-list`}
+          role="listbox"
+          className="absolute inset-x-0 top-full z-10 overflow-hidden rounded-lg border border-border bg-popover py-1 shadow-lg"
+        >
+          {matches.map((c, at) => (
+            <li
+              key={c.address}
+              role="option"
+              aria-selected={at === active}
+              // Keeps focus in the box, so blur does not close the list before the click.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(c.address)}
+              className={cn(
+                "flex cursor-pointer flex-col px-3 py-1.5 text-sm max-md:min-h-11",
+                at === active && "bg-accent",
+              )}
+            >
+              {c.name ? <span className="truncate">{c.name}</span> : null}
+              <span className="truncate text-xs text-muted-foreground">{c.address}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * The floating compose window (Doop frame "Mail · C"). On a phone it fills the screen. Send hands
@@ -20,6 +115,8 @@ export function ComposeWindow(props: {
   readonly notice: string;
   readonly onSend: (fields: ComposeFields) => void;
   readonly onClose: () => void;
+  /** Recent people for the To and Cc suggestions. */
+  readonly contacts: ReadonlyArray<MailContact>;
 }): ReactElement {
   const [fields, setFields] = useState(props.initial);
   const [showCc, setShowCc] = useState(props.initial.cc !== "");
@@ -69,14 +166,12 @@ export function ComposeWindow(props: {
               <label htmlFor="mail-to" className="w-6 text-sm text-muted-foreground">
                 To
               </label>
-              <input
+              <RecipientInput
                 id="mail-to"
                 ref={first}
                 value={fields.to}
-                onChange={(e) => set("to")(e.target.value)}
-                className={FIELD}
-                inputMode="email"
-                autoComplete="off"
+                contacts={props.contacts}
+                onChange={set("to")}
               />
               {showCc ? null : (
                 <Button
@@ -94,13 +189,11 @@ export function ComposeWindow(props: {
                 <label htmlFor="mail-cc" className="w-6 text-sm text-muted-foreground">
                   Cc
                 </label>
-                <input
+                <RecipientInput
                   id="mail-cc"
                   value={fields.cc}
-                  onChange={(e) => set("cc")(e.target.value)}
-                  className={FIELD}
-                  inputMode="email"
-                  autoComplete="off"
+                  contacts={props.contacts}
+                  onChange={set("cc")}
                 />
               </div>
             ) : null}

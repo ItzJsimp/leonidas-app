@@ -1369,6 +1369,24 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "mail:mailCreateFilter",
       tag: WS_METHODS.mailCreateFilter,
     }),
+    mailAttachment: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailAttachment",
+      tag: WS_METHODS.mailAttachment,
+    }),
+    mailContacts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:contacts",
+      tag: WS_METHODS.mailContacts,
+      staleTimeMs: 300_000,
+    }),
+    mailAccountSettings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:accountSettings",
+      tag: WS_METHODS.mailAccountSettings,
+      staleTimeMs: 300_000,
+    }),
+    mailSaveAccountSettings: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSaveAccountSettings",
+      tag: WS_METHODS.mailSaveAccountSettings,
+    }),
     mailOriginal: createEnvironmentRpcCommand(runtime, {
       label: "mail:mailOriginal",
       tag: WS_METHODS.mailOriginal,

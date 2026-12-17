@@ -1,6 +1,7 @@
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
   MailChangeResult,
+  MailAttachmentResult,
   MailFilterAction,
   MailOriginalResult,
   MailGoogleConnectResult,
@@ -124,6 +125,7 @@ export function useMailSend() {
           ...(fields.threadId === undefined ? {} : { threadId: fields.threadId }),
           ...(fields.inReplyTo === undefined ? {} : { inReplyTo: fields.inReplyTo }),
           ...(fields.references === undefined ? {} : { references: fields.references }),
+          ...(fields.reaction === undefined ? {} : { reaction: fields.reaction }),
         },
       }),
       failed,
@@ -211,5 +213,58 @@ export function useMailTools() {
       environmentId === null
         ? noRaw
         : settle(await raw({ environmentId, input: { mailbox, messageId } }), noRaw),
+  };
+}
+
+/** Recent people for recipient suggestions. Read once, then kept for 5 minutes. */
+export function useMailContacts(mailbox: string | null) {
+  const environmentId = usePrimaryEnvironmentId();
+  const query = useEnvironmentQuery(
+    environmentId === null || mailbox === null
+      ? null
+      : serverEnvironment.mailContacts({ environmentId, input: { mailbox } }),
+  );
+  return query.data?.ok ? query.data.contacts : [];
+}
+
+/** One attachment's bytes, read when the person opens it. */
+export function useMailAttachment() {
+  const environmentId = usePrimaryEnvironmentId();
+  const read = useAtomCommand(serverEnvironment.mailAttachment, { reportFailure: false });
+  const failed: MailAttachmentResult = {
+    ok: false,
+    message: OFFLINE,
+    name: "",
+    mimeType: "",
+    data: "",
+  };
+  return async (mailbox: string, messageId: string, index: number) =>
+    environmentId === null
+      ? failed
+      : settle(await read({ environmentId, input: { mailbox, messageId, index } }), failed);
+}
+
+/** The signature and vacation reply, read from Gmail and kept for 5 minutes. */
+export function useMailAccountSettings(mailbox: string | null) {
+  const environmentId = usePrimaryEnvironmentId();
+  const query = useEnvironmentQuery(
+    environmentId === null || mailbox === null
+      ? null
+      : serverEnvironment.mailAccountSettings({ environmentId, input: { mailbox } }),
+  );
+  const save = useAtomCommand(serverEnvironment.mailSaveAccountSettings, { reportFailure: false });
+  const failed: MailSettingResult = { ok: false, message: OFFLINE };
+  return {
+    data: query.data,
+    refresh: query.refresh,
+    save: async (input: {
+      readonly signature: string;
+      readonly vacationOn: boolean;
+      readonly vacationSubject: string;
+      readonly vacationText: string;
+    }): Promise<MailSettingResult> =>
+      environmentId === null || mailbox === null
+        ? failed
+        : settle(await save({ environmentId, input: { mailbox, ...input } }), failed),
   };
 }

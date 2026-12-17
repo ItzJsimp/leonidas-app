@@ -31,9 +31,13 @@ import {
   useMailConnect,
   useMailLabels,
   useMailPage,
+  useMailAccountSettings,
+  useMailContacts,
   useMailSend,
   useMailTools,
 } from "./useMail";
+import { useMailKeys } from "./useMailKeys";
+import { htmlToText } from "./mailHtml";
 
 const OFFLINE = "Mail is not available now. Try again later.";
 /** A check with nothing new costs one small request. */
@@ -88,6 +92,14 @@ export function MailView(): ReactElement {
   );
   const changeMail = useMailChange();
   const tools = useMailTools();
+  const contacts = useMailContacts(mailbox);
+  const account = useMailAccountSettings(mailbox).data;
+  // Gmail adds the signature only in its own apps, so compose writes it in.
+  const signature =
+    account?.ok && account.settings ? htmlToText(account.settings.signatureHtml) : "";
+  // The row j and k point at. -1 is none.
+  const [cursor, setCursor] = useState(-1);
+  const searchBox = useRef<HTMLInputElement>(null);
   const sendMail = useMailSend();
   // The compose window, and a message held for the Undo window or on its way.
   const [compose, setCompose] = useState<ComposeFields | null>(null);
@@ -127,6 +139,7 @@ export function MailView(): ReactElement {
     setTokens(FIRST_PAGE);
     setEarlierRows([]);
     setThreadId(null);
+    setCursor(-1);
     setRailOpen(false);
   };
 
@@ -194,7 +207,11 @@ export function MailView(): ReactElement {
       return;
     }
     setComposeNotice("");
-    setCompose(fields);
+    setCompose(
+      signature && !fields.body.includes(signature)
+        ? { ...fields, body: `\n\n-- \n${signature}${fields.body}` }
+        : fields,
+    );
   };
 
   /** Holds the message for the Undo window. Nothing leaves before it ends. */
@@ -232,6 +249,42 @@ export function MailView(): ReactElement {
     if (group.unreadIds.length > 0) void apply([group], "read");
   };
 
+  useMailKeys((key) => {
+    if (key === "c" && mailbox !== null) startCompose(BLANK_COMPOSE);
+    else if (key === "/") searchBox.current?.focus();
+    else if (threadId !== null || groups.length === 0) return false;
+    else if (key === "j" || key === "k") {
+      const next = Math.min(Math.max(cursor + (key === "j" ? 1 : -1), 0), groups.length - 1);
+      setCursor(next);
+      requestAnimationFrame(() =>
+        document.querySelector("[data-mail-cursor]")?.scrollIntoView({ block: "nearest" }),
+      );
+    } else {
+      const at = groups[cursor];
+      if (!at) return false;
+      const act: Record<string, () => void> = {
+        o: () => openGroup(at),
+        Enter: () => openGroup(at),
+        x: () =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(at.threadId)) next.delete(at.threadId);
+            else next.add(at.threadId);
+            return next;
+          }),
+        e: () => void apply([at], folder === "SPAM" || folder === "TRASH" ? "inbox" : "archive"),
+        "#": () => void apply([at], "trash"),
+        "!": () => void apply([at], "spam"),
+        s: () => void apply([at], at.starredIds.length > 0 ? "unstar" : "star"),
+        U: () => void apply([at], "unread"),
+        I: () => void apply([at], "read"),
+      };
+      if (!act[key]) return false;
+      act[key]();
+    }
+    return true;
+  });
+
   const list = !data ? (
     page.error ? (
       <Notice text={OFFLINE} />
@@ -243,10 +296,11 @@ export function MailView(): ReactElement {
   ) : groups.length === 0 ? (
     <Notice text={emptyText} />
   ) : (
-    groups.map((group) => (
+    groups.map((group, at) => (
       <MailRow
         key={group.threadId}
         group={group}
+        cursor={at === cursor}
         folder={folder}
         nowMs={nowMs}
         labelNames={labelNames}
@@ -296,6 +350,7 @@ export function MailView(): ReactElement {
         <div className="flex h-9 flex-1 items-center gap-2 rounded-full border border-input bg-card pl-3.5 pr-1 text-sm max-md:h-11 md:max-w-2xl">
           <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
           <input
+            ref={searchBox}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-label="Search mail"
@@ -367,6 +422,7 @@ export function MailView(): ReactElement {
               labels={labelList}
               onChange={changeOpen}
               onNotice={setNotice}
+              onSend={sendComposed}
               onAction={(action) => {
                 const open = groups.find((g) => g.threadId === threadId);
                 setThreadId(null);
@@ -435,6 +491,7 @@ export function MailView(): ReactElement {
           initial={compose}
           notice={composeNotice}
           onSend={sendComposed}
+          contacts={contacts}
           onClose={() => setCompose(null)}
         />
       ) : null}

@@ -163,3 +163,34 @@ describe("no agent can reach send", () => {
     );
   });
 });
+
+describe("reactions", () => {
+  const reply = { ...base, subject: "Re: Rates", inReplyTo: "<m1@harbor.example>" };
+
+  it("builds Gmail's reaction part with text and HTML for other apps", () => {
+    const raw = decode(buildRawMessage({ ...reply, reaction: "👍" }));
+    assert.include(raw, 'Content-Type: multipart/alternative; boundary="leonidas-reaction"');
+    assert.include(raw, "Content-Type: text/vnd.google.email-reaction+json; charset=UTF-8");
+    assert.include(raw, Buffer.from('{"version":1,"emoji":"👍"}').toString("base64"));
+    assert.include(raw, "In-Reply-To: <m1@harbor.example>");
+  });
+
+  it("refuses text, header tricks and a reaction with no message to answer", () => {
+    assert.equal(
+      codeOf(() => assertOutgoing({ ...reply, reaction: "nice" })),
+      "invalid",
+    );
+    assert.equal(
+      codeOf(() => assertOutgoing({ ...reply, reaction: "👍\r\nBcc: x@y.test" })),
+      "invalid",
+    );
+    assert.equal(
+      codeOf(() => assertOutgoing({ ...base, reaction: "👍" })),
+      "invalid",
+    );
+    assert.equal(
+      codeOf(() => assertOutgoing({ ...reply, reaction: "👍🏽" })),
+      undefined,
+    );
+  });
+});

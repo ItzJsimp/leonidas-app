@@ -181,6 +181,8 @@ export interface ComposeFields {
   readonly references?: string;
   /** A line under the fields, for example that attachments are not included. */
   readonly hint?: string;
+  /** One emoji: send a Gmail reaction to `inReplyTo` instead of a text reply. */
+  readonly reaction?: string;
 }
 
 export const BLANK_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", body: "" };
@@ -316,4 +318,40 @@ export function searchQuery(f: SearchFields): string {
   ]
     .filter((part) => part !== "")
     .join(" ");
+}
+
+export interface MailContact {
+  readonly name: string;
+  readonly address: string;
+}
+
+/** Up to 6 people whose name or address starts with the word being typed after the last comma. */
+export function recipientSuggestions(
+  field: string,
+  contacts: ReadonlyArray<MailContact>,
+): ReadonlyArray<MailContact> {
+  const word = (field.split(",").at(-1) ?? "").trim().toLowerCase();
+  if (word.length < 2) return [];
+  const chosen = new Set(field.split(",").map((part) => part.trim().toLowerCase()));
+  return contacts
+    .filter(
+      (c) =>
+        !chosen.has(c.address) &&
+        (c.address.startsWith(word) ||
+          c.name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((part) => part.startsWith(word))),
+    )
+    .slice(0, 6);
+}
+
+/** Replaces the word being typed with the chosen address and starts the next one. */
+export function applyRecipient(field: string, address: string): string {
+  const done = field
+    .split(",")
+    .slice(0, -1)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return `${[...done, address].join(", ")}, `;
 }

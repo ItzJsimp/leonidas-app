@@ -193,6 +193,8 @@ export const MailSendInput = Schema.Struct({
   /** The `Message-ID` and `References` of the message being answered. */
   inReplyTo: Schema.optionalKey(Schema.String),
   references: Schema.optionalKey(Schema.String),
+  /** One emoji. Sends a Gmail reaction to the message in `inReplyTo` instead of a text reply. */
+  reaction: Schema.optionalKey(Schema.String),
 });
 export type MailSendInput = typeof MailSendInput.Type;
 
@@ -240,3 +242,62 @@ export const MailOriginalResult = Schema.Struct({
   raw: Schema.String,
 });
 export type MailOriginalResult = typeof MailOriginalResult.Type;
+
+/** One attachment of a message, by its place among the message's files. */
+export const MailAttachmentInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  messageId: TrimmedNonEmptyString,
+  index: Schema.Int,
+});
+export type MailAttachmentInput = typeof MailAttachmentInput.Type;
+
+export const MailAttachmentResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  name: Schema.String,
+  mimeType: Schema.String,
+  /** The file as base64url. */
+  data: Schema.String,
+});
+export type MailAttachmentResult = typeof MailAttachmentResult.Type;
+
+export const MailContactsInput = Schema.Struct({ mailbox: TrimmedNonEmptyString });
+export type MailContactsInput = typeof MailContactsInput.Type;
+
+/** People this mailbox wrote to or heard from lately, for recipient suggestions. */
+export const MailContactsResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  contacts: Schema.Array(Schema.Struct({ name: Schema.String, address: Schema.String })),
+});
+export type MailContactsResult = typeof MailContactsResult.Type;
+
+/** The signature and vacation reply, as saved in Gmail. */
+export const MailAccountSettings = Schema.Struct({
+  /** Gmail keeps the signature as HTML. The client shows and edits it as text. */
+  signatureHtml: Schema.String,
+  vacationOn: Schema.Boolean,
+  vacationSubject: Schema.String,
+  vacationText: Schema.String,
+});
+export type MailAccountSettings = typeof MailAccountSettings.Type;
+
+export const MailAccountSettingsInput = Schema.Struct({ mailbox: TrimmedNonEmptyString });
+export type MailAccountSettingsInput = typeof MailAccountSettingsInput.Type;
+
+export const MailAccountSettingsResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  settings: Schema.optionalKey(MailAccountSettings),
+});
+export type MailAccountSettingsResult = typeof MailAccountSettingsResult.Type;
+
+export const MailSaveAccountSettingsInput = Schema.Struct({
+  mailbox: TrimmedNonEmptyString,
+  /** Plain text. The server turns it into HTML for Gmail. */
+  signature: Schema.String,
+  vacationOn: Schema.Boolean,
+  vacationSubject: Schema.String,
+  vacationText: Schema.String,
+});
+export type MailSaveAccountSettingsInput = typeof MailSaveAccountSettingsInput.Type;

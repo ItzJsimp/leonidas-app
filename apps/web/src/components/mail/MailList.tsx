@@ -79,6 +79,8 @@ export function MailRow(props: {
   readonly group: MailGroup;
   readonly folder: string;
   readonly selected: boolean;
+  /** The keyboard cursor (j and k) is on this row. */
+  readonly cursor?: boolean;
   readonly checked: boolean;
   readonly nowMs: number;
   /** Names of the user labels, by id. A label missing here shows no chip. */
@@ -97,11 +99,13 @@ export function MailRow(props: {
   const [hot, setHot] = useState(false);
   return (
     <div
+      data-mail-cursor={props.cursor ? "" : undefined}
       onPointerEnter={() => setHot(true)}
       onFocus={() => setHot(true)}
       className={cn(
         "group relative flex items-center gap-1 border-b border-border pl-2 pr-3.5 text-sm hover:bg-surface-raised",
         (props.selected || props.checked) && "bg-surface-raised",
+        props.cursor && "ring-1 ring-inset ring-ring",
         !unread && "text-muted-foreground",
       )}
     >

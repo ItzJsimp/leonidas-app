@@ -2,6 +2,8 @@ import { assert, describe, expect, it, vi } from "@effect/vitest";
 
 import {
   BLANK_SEARCH,
+  applyRecipient,
+  recipientSuggestions,
   changeTargets,
   findCode,
   searchQuery,
@@ -232,5 +234,27 @@ describe("searchQuery", () => {
       "from:sam@x.test subject:(rent due) -{promo} has:attachment newer_than:7d",
     );
     assert.equal(searchQuery(BLANK_SEARCH), "");
+  });
+});
+
+describe("recipient suggestions", () => {
+  const people = [
+    { name: "Sam Rivera", address: "rivera@example.test" },
+    { name: "Ana Diaz", address: "ana@x.test" },
+    { name: "", address: "samuel@y.test" },
+  ];
+  it("matches the word after the last comma by name or address", () => {
+    assert.deepEqual(
+      recipientSuggestions("ana@x.test, sa", people).map((p) => p.address),
+      ["rivera@example.test", "samuel@y.test"],
+    );
+    assert.deepEqual(recipientSuggestions("s", people), []);
+    assert.deepEqual(recipientSuggestions("ana@x.test, an", people), []);
+  });
+  it("puts the chosen address in place of the typed word", () => {
+    assert.equal(
+      applyRecipient("ana@x.test, sa", "rivera@example.test"),
+      "ana@x.test, rivera@example.test, ",
+    );
   });
 });

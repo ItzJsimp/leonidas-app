@@ -13,6 +13,7 @@ import {
   MailIcon,
   PaperclipIcon,
   ReplyIcon,
+  SmilePlusIcon,
   StarIcon,
 } from "lucide-react";
 import { type ReactElement, useState } from "react";
@@ -22,7 +23,8 @@ import { WindowLoading } from "~/components/twoState/RailWindow";
 
 import { IconAction, TriageButtons } from "./MailList";
 import { MailBody } from "./MailBody";
-import { MessageMenu } from "./MailMessageMenu";
+import { download, MessageMenu } from "./MailMessageMenu";
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { htmlToText } from "./mailHtml";
 import {
   type ComposeFields,
@@ -33,7 +35,8 @@ import {
   replyFields,
   senderLabel,
 } from "./mail.logic";
-import { useMailThread } from "./useMail";
+import { useMailAttachment, useMailThread } from "./useMail";
+import { useMailKeys } from "./useMailKeys";
 
 const OFFLINE = "Mail is not available now. Try again later.";
 
@@ -44,6 +47,51 @@ function Notice({ text }: { readonly text: string }) {
     </p>
   );
 }
+
+const REACTIONS = ["👍", "❤️", "😂", "🎉", "😮", "🙏"] as const;
+
+/** The smile button: one tap sends a Gmail reaction to this message. */
+function ReactButton({ onReact }: { readonly onReact: (emoji: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost-muted"
+            size="icon"
+            aria-label="Add reaction"
+            className="max-md:size-11"
+          />
+        }
+      >
+        <SmilePlusIcon aria-hidden className="size-4" />
+      </PopoverTrigger>
+      <PopoverPopup align="end" aria-label="Reactions">
+        <div className="flex gap-1">
+          {REACTIONS.map((emoji) => (
+            <Button
+              key={emoji}
+              variant="ghost"
+              size="icon"
+              aria-label={`React ${emoji}`}
+              className="max-md:size-11"
+              onClick={() => {
+                setOpen(false);
+                onReact(emoji);
+              }}
+            >
+              <span className="text-lg">{emoji}</span>
+            </Button>
+          ))}
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+const fromBase64Url = (data: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(data.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
 /** Gmail's code card: a one-time code from the mail, ready to copy. */
 function CodeCard({ code }: { readonly code: string }) {
@@ -72,10 +120,20 @@ function MessageCard(props: {
   readonly labels: ReadonlyArray<MailLabelView>;
   readonly onReply: () => void;
   readonly onForward: () => void;
+  readonly onReact: (emoji: string) => void;
   readonly onChange: (action: MailUserChangeAction, label?: string, leave?: boolean) => void;
   readonly onNotice: (text: string) => void;
 }) {
   const { m } = props;
+  const readAttachment = useMailAttachment();
+  const save = async (index: number) => {
+    const file = await readAttachment(props.mailbox, m.id, index);
+    if (!file.ok) {
+      props.onNotice(file.message);
+      return;
+    }
+    download(new Blob([fromBase64Url(file.data)], { type: file.mimeType }), file.name);
+  };
   const name = senderLabel(m.fromName, m.fromAddress);
   const starred = m.labelIds.includes("STARRED");
   return (
@@ -111,6 +169,7 @@ function MessageCard(props: {
               className={starred ? "size-4 fill-warning text-warning" : "size-4"}
             />
           </IconAction>
+          <ReactButton onReact={props.onReact} />
           <IconAction label="Reply" onClick={props.onReply}>
             <ReplyIcon aria-hidden className="size-4" />
           </IconAction>
@@ -131,13 +190,17 @@ function MessageCard(props: {
         {m.attachmentNames.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-2">
             {Array.from(m.attachmentNames.entries(), ([at, file]) => (
-              <li
-                // Two files in one mail can share a name.
-                key={`${at}:${file}`}
-                className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground"
-              >
-                <PaperclipIcon aria-hidden className="size-3.5" />
-                {file}
+              // Two files in one mail can share a name.
+              <li key={`${at}:${file}`}>
+                <button
+                  type="button"
+                  aria-label={`Download ${file}`}
+                  onClick={() => void save(at)}
+                  className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:min-h-11"
+                >
+                  <PaperclipIcon aria-hidden className="size-3.5" />
+                  {file}
+                </button>
               </li>
             ))}
           </ul>
@@ -175,8 +238,11 @@ export function ThreadPane(props: {
     label?: string,
   ) => Promise<boolean>;
   readonly onNotice: (text: string) => void;
+  /** Sends at once, after the Undo window. Used for reactions. */
+  readonly onSend: (fields: ComposeFields) => void;
 }): ReactElement {
   const query = useMailThread(props.mailbox, props.threadId);
+  const [showAll, setShowAll] = useState(false);
   const result = query.data;
   const thread = result?.ok ? result.thread : undefined;
   const { position } = props;
@@ -200,6 +266,35 @@ export function ThreadPane(props: {
       if (ok) query.refresh();
     });
   };
+
+  const replyTo = (m: MailThreadMessageView) =>
+    replyFields(props.mailbox, thread?.subject ?? "", quotable([m]), props.threadId);
+
+  useMailKeys((key) => {
+    const run: Record<string, () => void> = {
+      u: props.onBack,
+      Escape: props.onBack,
+      j: () => position && position.index < position.count - 1 && props.onStep(1),
+      k: () => position && position.index > 0 && props.onStep(-1),
+      e: () =>
+        props.onAction(props.folder === "SPAM" || props.folder === "TRASH" ? "inbox" : "archive"),
+      "#": () => props.onAction("trash"),
+      "!": () => props.onAction("spam"),
+      U: () => props.onAction("unread"),
+      r: () => latest && props.onCompose(replyTo(latest)),
+      a: () => latest && props.onCompose(replyTo(latest)),
+      f: () =>
+        latest && thread && props.onCompose(forwardFields(thread.subject, quotable([latest]))),
+      s: () => latest && changeOne(latest, latest.labelIds.includes("STARRED") ? "unstar" : "star"),
+    };
+    const action = run[key];
+    action?.();
+    return action !== undefined;
+  });
+
+  // Gmail folds the middle of a long conversation into one "older messages" line.
+  const messages = thread?.messages ?? [];
+  const folded = !showAll && messages.length >= 4 ? messages.length - 3 : 0;
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1">
@@ -244,18 +339,36 @@ export function ThreadPane(props: {
         <>
           <h2 className="px-5 pb-1 pt-5 text-xl md:px-8">{thread.subject || "(no subject)"}</h2>
           {code ? <CodeCard code={code} /> : null}
-          {thread.messages.map((m) => (
+          {folded > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm text-muted-foreground hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:px-8"
+              >
+                <span className="font-medium text-foreground">
+                  {senderLabel(messages[0]!.fromName, messages[0]!.fromAddress)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{messages[0]!.snippet}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="mx-5 my-1 self-start rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:min-h-11 md:mx-8"
+              >
+                {folded === 1 ? "1 older message" : `${folded} older messages`}
+              </button>
+            </>
+          ) : null}
+          {(folded > 0 ? messages.slice(-2) : messages).map((m) => (
             <MessageCard
               key={m.id}
               m={m}
               mailbox={props.mailbox}
               subject={thread.subject}
               labels={props.labels}
-              onReply={() =>
-                props.onCompose(
-                  replyFields(props.mailbox, thread.subject, quotable([m]), thread.id),
-                )
-              }
+              onReply={() => props.onCompose(replyTo(m))}
+              onReact={(emoji) => props.onSend({ ...replyTo(m), reaction: emoji })}
               onForward={() => props.onCompose(forwardFields(thread.subject, quotable([m])))}
               onChange={(action, label, leave) => changeOne(m, action, label, leave)}
               onNotice={props.onNotice}
