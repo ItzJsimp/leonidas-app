@@ -48,9 +48,21 @@ describe("What's new from the update notice bar", () => {
     );
 
     await expect.element(screen.getByRole("button", { name: "What's new" })).toBeVisible();
-    // Electron drag rectangles ignore z-index, so the bar must opt out of the titlebar drag region.
-    const bar = screen.getByRole("status").element() as HTMLElement;
-    expect(getComputedStyle(bar).getPropertyValue("-webkit-app-region")).toBe("no-drag");
+    // Electron swallows clicks inside a drag region whatever the z-index. The menu bar and chat
+    // topbar form that strip, so the notice must start below it. A stand-in strip proves that here.
+    const strip = document.createElement("div");
+    strip.className = "drag-region";
+    strip.style.cssText =
+      "position:fixed;top:0;left:0;right:0;height:calc(var(--menu-bar-height) + var(--workspace-topbar-height))";
+    document.body.append(strip);
+    try {
+      const bar = screen.getByRole("status").element() as HTMLElement;
+      expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        strip.getBoundingClientRect().bottom,
+      );
+    } finally {
+      strip.remove();
+    }
     await page.getByRole("button", { name: "What's new" }).click();
 
     await expect
