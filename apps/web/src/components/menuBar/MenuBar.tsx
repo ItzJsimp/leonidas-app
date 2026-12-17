@@ -35,24 +35,23 @@ export function MenuBar() {
   };
 
   if (collapsed) {
+    // Out of the layout, so nothing shifts. no-drag keeps the Electron drag region from eating the click.
     return (
-      <div className="flex h-3 shrink-0 items-start justify-center border-b bg-card/60">
-        <button
-          type="button"
-          aria-label="Show menu bar"
-          className="flex h-3 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
-          onClick={() => setCollapsed(false)}
-        >
-          <ChevronDownIcon className="size-3" />
-        </button>
-      </div>
+      <button
+        type="button"
+        aria-label="Show menu bar"
+        className={`${NO_DRAG} fixed top-0 left-1/2 z-50 flex h-3 w-12 -translate-x-1/2 items-center justify-center rounded-b-md border border-t-0 bg-card/80 text-muted-foreground hover:text-foreground`}
+        onClick={() => setCollapsed(false)}
+      >
+        <ChevronDownIcon className="size-3" />
+      </button>
     );
   }
 
   return (
     <nav
       aria-label="Menu bar"
-      className="flex h-8 shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm [-webkit-app-region:drag]"
+      className="flex h-8 shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
       style={{
         // Leave room for the macOS traffic lights and the Windows caption buttons.
         paddingLeft: isElectron && isMac ? "var(--desktop-window-controls-inset, 90px)" : "0.5rem",
@@ -102,6 +101,11 @@ export function MenuBar() {
       >
         <ChevronUpIcon className="size-4" />
       </button>
+      {/* Drag area ends short of the corner, so the top-right buttons stay clickable. */}
+      <div
+        className="h-full min-w-0 flex-1 [-webkit-app-region:drag]"
+        style={{ marginRight: "9rem" }}
+      />
     </nav>
   );
 }
