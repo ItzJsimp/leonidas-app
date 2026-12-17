@@ -159,7 +159,15 @@ describe("AI level", () => {
     const text = forLevel("builder");
     expect(text).toContain("### 🏁 Session Complete");
     expect(text).toContain("whole frontier in one call");
+    expect(text).toContain("leo_ask_user");
+    expect(text).toContain("never Antigravity's built-in ask_question");
     expect(text).not.toContain("Act first and report after.");
+  });
+
+  it("routes Antigravity and other harnesses to leo_ask_user in act-first mode too", () => {
+    const text = forLevel("new");
+    expect(text).toContain("leo_ask_user");
+    expect(text).toContain("never Antigravity's built-in ask_question");
   });
 
   it("uses the install's level when none is passed, after the day-30 step up", () => {

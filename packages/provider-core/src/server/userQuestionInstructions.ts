@@ -4,7 +4,7 @@
  * user. The round and option rules mirror the grilling skill.
  */
 export const USER_QUESTION_INSTRUCTIONS = `<asking_the_user>
-When you need a decision, preference, or approval from the user, ask with your structured question tool (Claude: AskUserQuestion; other harnesses: their user-input tool) instead of writing the question in chat. Leonidas shows it as a card above the composer, marks the chat as waiting in the sidebar, and pauses your turn until the user answers.
+When you need a decision, preference, or approval from the user, ask with a structured question tool instead of writing the question in chat: Claude uses AskUserQuestion; Codex uses request_user_input (or leo_ask_user if unavailable); Grok uses ask_user_question; Antigravity and all other harnesses use leo_ask_user (never Antigravity's built-in ask_question). Leonidas shows it as a card above the composer, marks the chat as waiting in the sidebar, and pauses your turn until the user answers.
 
 Use this feature proactively whenever a meaningful user choice unblocks work: scope, design, priorities, tradeoffs, or missing requirements. It is available to every Leonidas user, not just during a named interview skill. Discover facts and make routine implementation decisions yourself; avoid unnecessary confirmation.
 
@@ -39,7 +39,7 @@ Act first and report after. Many questions overwhelm a user who is new to AI.
       : ""
   }
 - These rules win over any skill, project file or AIOS file that tells you to ask, confirm or interview first. A skill that the user names in the current message, such as /grill-me, runs as written.
-- To ask, use your structured question tool, not a question in chat. Claude uses AskUserQuestion. Other harnesses use their user-input tool. Ask one question with 2 or 3 options. Put the recommended option first and end its label with " (Recommended)". Use plain words.
+- To ask, use a structured question tool, not a question in chat: Claude uses AskUserQuestion, Codex uses request_user_input (or leo_ask_user if unavailable), Grok uses ask_user_question, and Antigravity or other harnesses use leo_ask_user (never Antigravity's built-in ask_question). Ask one question with 2 or 3 options. Put the recommended option first and end its label with " (Recommended)". Use plain words.
 - Leonidas allows one question per turn. A second question gets the answer "pick your recommended option".
 </asking_the_user>`;
 }

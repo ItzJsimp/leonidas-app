@@ -21,6 +21,8 @@ import {
   OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpDeleteScheduledTaskInput,
   OrchestratorMcpDeleteScheduledTaskResult,
+  OrchestratorMcpAskUserInput,
+  OrchestratorMcpAskUserResult,
   OrchestratorMcpRequestSecretInput,
   OrchestratorMcpRequestSecretResult,
   OrchestratorMcpFailure,
@@ -292,6 +294,18 @@ const RequestSecretTool = Tool.make("leo_request_secret", {
   .annotate(Tool.Title, "Request a secret from the user")
   .annotate(Tool.Destructive, false);
 
+const AskUserTool = Tool.make("leo_ask_user", {
+  description:
+    "Ask the user 1 to 4 structured questions in Leonidas's native question card and wait for their answers. Use this instead of writing questions in chat when your harness lacks a bridged native question tool (including Antigravity; never call Antigravity's built-in ask_question).",
+  parameters: OrchestratorMcpAskUserInput,
+  success: OrchestratorMcpAskUserResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Ask the user questions")
+  .annotate(Tool.Destructive, false);
+
 export const CreateThreadsTool = Tool.make("leo_create_threads", {
   description:
     "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `leo_thread_launch`. Project, branch, and worktree inherit.",
@@ -529,6 +543,7 @@ export const OrchestratorToolkit = Toolkit.make(
   FocusListTool,
   FocusCheckTool,
   RequestSecretTool,
+  AskUserTool,
   CreateThreadsTool,
   ThreadListTool,
   ThreadReadTool,
