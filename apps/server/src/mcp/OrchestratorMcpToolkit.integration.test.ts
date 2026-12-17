@@ -92,6 +92,7 @@ import * as ModelBenchmarks from "../benchmarks/ModelBenchmarks.ts";
 import * as Mail from "../mail/Mail.ts";
 import * as TaskBoardService from "../taskBoard/TaskBoardService.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { delegatedTaskRun, hasPendingChildRuns } from "./OrchestratorMcpService.ts";
@@ -620,6 +621,14 @@ describe("orchestrator MCP toolkit", () => {
                   : `Claude completed: ${turn.message.text}`,
               steerReceived: (steer) => steerReceivedGates.get(steer.message.text),
             }),
+            makeDeterministicAdapter({
+              instanceId: ProviderInstanceId.make("antigravity"),
+              driver: ProviderDriverKind.make("antigravity"),
+              capabilities: CodexProviderCapabilitiesV2,
+              capturedTurns,
+              shouldComplete: () => false,
+              response: () => "",
+            }),
           ]);
           const approvalParentId = ThreadId.make("thread:mcp-approval-parent");
           const approvalOffered = yield* Deferred.make<void>();
@@ -724,6 +733,11 @@ describe("orchestrator MCP toolkit", () => {
               instanceId: ProviderInstanceId.make("opencode"),
               driver: ProviderDriverKind.make("opencode"),
               model: "opencode/test",
+            }),
+            makeProviderSnapshot({
+              instanceId: ProviderInstanceId.make("antigravity"),
+              driver: ProviderDriverKind.make("antigravity"),
+              model: "gemini-test",
             }),
           ]);
           const scheduledStore = yield* Ref.make<ReadonlyArray<ScheduledTask>>([]);
@@ -1934,6 +1948,86 @@ describe("orchestrator MCP toolkit", () => {
                 (item) => item.type === "user_input_request",
               ),
             ).toHaveLength(1);
+
+            // Antigravity drops a tool call after 3 minutes. Its card must outlive the call.
+            const antigravityInstanceId = ProviderInstanceId.make("antigravity");
+            const antigravityThreadId = ThreadId.make("thread:mcp-antigravity-ask");
+            const antigravitySelection = {
+              instanceId: antigravityInstanceId,
+              model: "gemini-test",
+            };
+            yield* orchestrator.dispatch({
+              type: "thread.create",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make("command:antigravity-ask:create"),
+              threadId: antigravityThreadId,
+              projectId,
+              title: "Antigravity ask",
+              modelSelection: antigravitySelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: cwd,
+            });
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make("command:antigravity-ask:start"),
+              threadId: antigravityThreadId,
+              messageId: MessageId.make("message:antigravity-ask:start"),
+              text: parentPrompt,
+              attachments: [],
+              modelSelection: antigravitySelection,
+              dispatchMode: { type: "start_immediately" },
+            });
+            yield* waitForProjection(orchestrator, antigravityThreadId, (projection) =>
+              projection.providerTurns.some((turn) => turn.status === "running"),
+            );
+            const askAsAntigravity = () =>
+              invokeAs(
+                {
+                  ...invocation,
+                  requestNamespace: "mcp-provider-session-antigravity",
+                  thread: {
+                    threadId: antigravityThreadId,
+                    providerSessionId: "mcp-provider-session-antigravity",
+                    providerInstanceId: antigravityInstanceId,
+                  },
+                },
+                "leo_ask_user",
+                {
+                  questions: [
+                    {
+                      id: "ship",
+                      header: "Ship",
+                      question: "Ship the fix now?",
+                      options: [
+                        { label: "Yes (Recommended)", description: "Ship it. Why: tested." },
+                        { label: "Later", description: "Wait. Wins when: review is due." },
+                      ],
+                    },
+                  ],
+                },
+              ).pipe(Effect.provideService(OrchestratorMcpService.AskUserClientCapMillis, 50));
+            const firstWait = yield* askAsAntigravity();
+            expect(firstWait.structuredContent).toMatchObject({ status: "timed_out" });
+            const open = (yield* orchestrator.getThreadShell(antigravityThreadId))
+              ?.pendingRuntimeRequest;
+            expect(open).toMatchObject({ kind: "user_input" });
+            yield* orchestrator.dispatch({
+              type: "runtime-request.respond",
+              commandId: CommandId.make("command:antigravity-ask:respond"),
+              threadId: antigravityThreadId,
+              requestId: open!.id,
+              answers: { ship: "Yes (Recommended)" },
+            });
+            expect((yield* askAsAntigravity()).structuredContent).toEqual({
+              status: "answered",
+              requestId: open!.id,
+              answers: { ship: "Yes (Recommended)" },
+            });
 
             const delegatedOptions = [
               { id: "effort", value: "max" },
