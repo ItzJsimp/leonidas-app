@@ -387,7 +387,8 @@ export const make = Effect.gen(function* () {
       minWidth: 840,
       minHeight: 620,
       show: false,
-      autoHideMenuBar: true,
+      // The in-app menu bar owns Alt. Auto-hide would also pop up the native bar on Alt.
+      autoHideMenuBar: false,
       ...(environment.platform === "darwin" ? { disableAutoHideCursor: true } : {}),
       backgroundColor: getInitialWindowBackgroundColor(shouldUseDarkColors),
       ...iconOption,
@@ -418,6 +419,8 @@ export const make = Effect.gen(function* () {
     yield* rendererHistory.register(window.webContents, { surface: "main" });
     if (environment.platform === "darwin") {
       window.setAutoHideCursor(false);
+    } else {
+      window.setMenuBarVisibility(false);
     }
     let boundsPersistFiber: Fiber.Fiber<void, never> | undefined;
     let pendingBoundsPersistFiber: Fiber.Fiber<void, never> | undefined;

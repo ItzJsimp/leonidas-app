@@ -8,7 +8,8 @@ export type MenuEntry =
       readonly label: string;
       readonly edit: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
     }
-  | { readonly label: string; readonly reload: true };
+  | { readonly label: string; readonly reload: true }
+  | { readonly label: string; readonly toggleBar: true };
 
 export interface MenuDefinition {
   readonly id: string;
@@ -51,6 +52,7 @@ export const MENUS: readonly MenuDefinition[] = [
       { label: "Toggle preview", command: "preview.toggle" },
       { label: "Toggle right panel", command: "rightPanel.toggle" },
       "separator",
+      { label: "Hide menu bar", toggleBar: true },
       { label: "Reload", reload: true },
     ],
   },
