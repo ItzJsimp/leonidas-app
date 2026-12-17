@@ -21,6 +21,15 @@ export const peakPercent = (provider: ServerProvider, nowMs: number): number | n
   return windows.length === 0 ? null : Math.max(...windows.map((window) => window.usedPercent));
 };
 
+/**
+ * The daily dollar cap for subagents on this account. A plan account (it reports usage windows)
+ * pays nothing per token, and the quota block guards it, so it has no dollar cap.
+ */
+export const subagentCapFor = (
+  provider: Pick<ServerProvider, "usageLimits"> | undefined,
+  capUsd: number,
+): number => ((provider?.usageLimits?.windows.length ?? 0) > 0 ? Number.POSITIVE_INFINITY : capUsd);
+
 export const accountName = (provider: ServerProvider): string =>
   provider.displayName ?? provider.auth.label ?? provider.instanceId;
 

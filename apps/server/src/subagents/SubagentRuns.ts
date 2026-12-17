@@ -326,8 +326,9 @@ const make = Effect.gen(function* () {
         FROM orchestration_v2_projection_threads
         WHERE thread_id = ${input.threadId}
       `;
+      // DISTINCT: a retried delegate task adds a second row for the same child chat.
       const today = yield* sql<{ readonly child_thread_id: string; readonly model: string | null }>`
-        SELECT s.child_thread_id,
+        SELECT DISTINCT s.child_thread_id,
           COALESCE(
             json_extract(s.payload_json, '$.model'),
             json_extract(s.payload_json, '$.modelSelection.model'),

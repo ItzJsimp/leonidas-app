@@ -3768,7 +3768,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               <SettingsRow
                 serverScoped
                 {...searchableSetting("subagent-daily-cap")}
-                description="Agents that a chat starts stop when their cost today reaches this amount for one account. You get a warning at 80 percent."
+                description="For API-key accounts: agents that a chat starts stop when their cost today reaches this amount. You get a warning at 80 percent. Subscription accounts use the usage limit instead."
                 settingKeys={["subagentDailyCapUsd"]}
                 control={
                   <div className="flex items-center gap-2">
