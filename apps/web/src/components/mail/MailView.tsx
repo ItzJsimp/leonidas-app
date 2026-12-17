@@ -1,4 +1,5 @@
 import { MailIcon, MenuIcon, SearchIcon } from "lucide-react";
+import type { MailUserChangeAction } from "@t3tools/contracts";
 import { type FormEvent, type ReactElement, useEffect, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
@@ -10,13 +11,20 @@ import { cn } from "~/lib/utils";
 import { ListToolbar, MailRow } from "./MailList";
 import { MailSidebar } from "./MailSidebar";
 import { ThreadPane } from "./MailThread";
-import { MAIL_FOLDERS, type MailFolderKey, pagerText } from "./mail.logic";
-import { useMailboxes, useMailConnect, useMailPage } from "./useMail";
+import {
+  changeTargets,
+  groupByThread,
+  MAIL_FOLDERS,
+  type MailGroup,
+  pagerText,
+} from "./mail.logic";
+import { useMailboxes, useMailChange, useMailConnect, useMailLabels, useMailPage } from "./useMail";
 
 const OFFLINE = "Mail is not available now. Try again later.";
 /** A check with nothing new costs one small request. */
 const REFRESH_MS = 20_000;
 const FIRST_PAGE: ReadonlyArray<string | undefined> = [undefined];
+const NO_SELECTION: ReadonlySet<string> = new Set();
 
 function Notice({ text }: { readonly text: string }) {
   return (
@@ -33,7 +41,8 @@ export function MailView(): ReactElement {
   const [picked, setPicked] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
-  const [folder, setFolder] = useState<MailFolderKey>("inbox");
+  const [folder, setFolder] = useState("INBOX");
+  const [selected, setSelected] = useState(NO_SELECTION);
   // The page tokens seen so far: the last one is the page on screen.
   const [tokens, setTokens] = useState(FIRST_PAGE);
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -47,12 +56,20 @@ export function MailView(): ReactElement {
 
   const addresses = boxes.data?.mailboxes.map((b) => b.address) ?? [];
   const mailbox = picked !== null && addresses.includes(picked) ? picked : (addresses[0] ?? null);
-  const labelId = MAIL_FOLDERS.find((f) => f.key === folder)?.labelId ?? null;
+  const labelId = folder === "INBOX" ? null : folder;
   const pageIndex = tokens.length - 1;
   const page = useMailPage(mailbox, query, labelId, tokens[pageIndex]);
   const data = page.data;
-  const rows = data?.ok ? data.messages : [];
+  const rowsData = data?.ok ? data.messages : undefined;
+  const groups = groupByThread(rowsData ?? []);
   const { refresh } = page;
+  const labels = useMailLabels(mailbox);
+  const labelList = labels.data?.ok ? labels.data.labels : [];
+  const labelNames = new Map(
+    labelList.flatMap((l) => (l.kind === "user" ? [[l.id, l.name] as const] : [])),
+  );
+  const changeMail = useMailChange();
+  const refreshLabels = labels.refresh;
 
   useEffect(() => {
     if (pageIndex !== 0) return;
@@ -62,7 +79,8 @@ export function MailView(): ReactElement {
     return () => clearInterval(timer);
   }, [pageIndex, refresh]);
 
-  const show = (next: { folder?: MailFolderKey; query?: string }) => {
+  const show = (next: { folder?: string; query?: string }) => {
+    setSelected(NO_SELECTION);
     if (next.folder) setFolder(next.folder);
     setQuery(next.query ?? "");
     setDraft(next.query ?? "");
@@ -91,13 +109,33 @@ export function MailView(): ReactElement {
   };
 
   const position = (() => {
-    const index = rows.findIndex((m) => m.threadId === threadId);
-    return index < 0 ? null : { index, count: rows.length };
+    const index = groups.findIndex((g) => g.threadId === threadId);
+    return index < 0 ? null : { index, count: groups.length };
   })();
 
-  const emptyText = query.trim()
-    ? "No mail matches that search."
-    : `${MAIL_FOLDERS.find((f) => f.key === folder)?.name ?? "This folder"} is empty.`;
+  const folderName =
+    MAIL_FOLDERS.find((f) => f.id === folder)?.name ??
+    labelList.find((l) => l.id === folder)?.name ??
+    "This folder";
+  const emptyText = query.trim() ? "No mail matches that search." : `${folderName} is empty.`;
+  const total = query.trim() ? null : (labelList.find((l) => l.id === folder)?.total ?? null);
+
+  /** Runs one action on the chosen conversations, then reads the list and the counts again. */
+  const apply = async (chosen: ReadonlyArray<MailGroup>, action: MailUserChangeAction) => {
+    if (mailbox === null) return;
+    const ids = [...new Set(chosen.flatMap((g) => changeTargets(g, action)))];
+    if (ids.length === 0) return;
+    const result = await changeMail(mailbox, ids, action);
+    setNotice(result.ok ? "" : result.message);
+    setSelected(NO_SELECTION);
+    refresh();
+    refreshLabels();
+  };
+
+  const openGroup = (group: MailGroup) => {
+    setThreadId(group.threadId);
+    if (group.unreadIds.length > 0) void apply([group], "read");
+  };
 
   const list = !data ? (
     page.error ? (
@@ -107,16 +145,27 @@ export function MailView(): ReactElement {
     )
   ) : !data.ok ? (
     <Notice text={data.message} />
-  ) : rows.length === 0 ? (
+  ) : groups.length === 0 ? (
     <Notice text={emptyText} />
   ) : (
-    rows.map((mail) => (
+    groups.map((group) => (
       <MailRow
-        key={mail.id}
-        mail={mail}
+        key={group.threadId}
+        group={group}
         nowMs={nowMs}
-        selected={mail.threadId === threadId}
-        onOpen={() => setThreadId(mail.threadId)}
+        labelNames={labelNames}
+        selected={group.threadId === threadId}
+        checked={selected.has(group.threadId)}
+        onOpen={() => openGroup(group)}
+        onCheck={(on) =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(group.threadId);
+            else next.delete(group.threadId);
+            return next;
+          })
+        }
+        onAction={(action) => void apply([group], action)}
       />
     ))
   );
@@ -173,6 +222,7 @@ export function MailView(): ReactElement {
           addresses={addresses}
           mailbox={mailbox}
           folder={query.trim() ? null : folder}
+          labels={labelList}
           agentAccess={boxes.data.agentAccess}
           signingIn={signingIn}
           notice={notice}
@@ -181,7 +231,7 @@ export function MailView(): ReactElement {
             setPicked(address);
             show({});
           }}
-          onFolder={(key) => show({ folder: key })}
+          onFolder={(id) => show({ folder: id })}
           onAdd={() => void signIn()}
           onSettingsChanged={() => {
             setThreadId(null);
@@ -203,14 +253,30 @@ export function MailView(): ReactElement {
               position={position}
               onBack={() => setThreadId(null)}
               onStep={(by) => {
-                const next = rows[(position?.index ?? 0) + by];
-                if (next) setThreadId(next.threadId);
+                const next = groups[(position?.index ?? 0) + by];
+                if (next) openGroup(next);
+              }}
+              onAction={(action) => {
+                const open = groups.find((g) => g.threadId === threadId);
+                setThreadId(null);
+                if (open) void apply([open], action);
               }}
             />
           ) : (
             <>
               <ListToolbar
-                range={pagerText(pageIndex, rows.length)}
+                range={pagerText(pageIndex, rowsData?.length ?? 0, total)}
+                selectedCount={selected.size}
+                rowCount={groups.length}
+                onSelectAll={(all) =>
+                  setSelected(all ? new Set(groups.map((g) => g.threadId)) : NO_SELECTION)
+                }
+                onBulk={(action) =>
+                  void apply(
+                    groups.filter((g) => selected.has(g.threadId)),
+                    action,
+                  )
+                }
                 hasPrev={pageIndex > 0}
                 hasNext={nextToken !== null}
                 onRefresh={refresh}

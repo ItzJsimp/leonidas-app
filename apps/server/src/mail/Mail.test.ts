@@ -237,6 +237,20 @@ describe("Mail service", () => {
     ),
   );
 
+  it.effect(
+    "stars, unstars and reports spam for the person, in an unconnected mailbox it refuses",
+    () =>
+      Effect.forEach(["star", "unstar", "spam"] as const, (action) =>
+        withMail(
+          new Map([
+            ["mail-mailboxes", boxes],
+            ["calendar-google-client", client],
+          ]),
+          (mail) => mail.change({ mailbox: "other@example.test", messageId: "m1", action }),
+        ).pipe(Effect.map((got) => expect(got.message).toBe("That mailbox is not connected."))),
+      ),
+  );
+
   it.effect("has no call that sends mail (Draft only)", () =>
     withMail(new Map(), (mail) => Effect.succeed(Object.keys(mail))).pipe(
       Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual([])),

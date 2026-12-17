@@ -70,6 +70,20 @@ export interface MailDelta {
   readonly threadIds: ReadonlySet<string>;
 }
 
+/** One label with the counts Gmail keeps for it. `unread` counts conversations. */
+export interface LabelCounts {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "system" | "user";
+  readonly unread: number;
+  readonly total: number;
+}
+
+/** System labels that show a count in the folder column. */
+const COUNTED_SYSTEM = new Set(["INBOX", "STARRED", "SENT", "DRAFT", "SPAM", "TRASH"]);
+const MAX_LABELS = 60;
+const count = (value: unknown): number => (typeof value === "number" ? value : 0);
+
 /** The read side plus the two calls that keep a local copy of the inbox current. */
 export interface GmailReader extends MailReader {
   /** `known` rows are reused, so only unseen messages cost a request. */
@@ -78,6 +92,8 @@ export interface GmailReader extends MailReader {
     known?: ReadonlyMap<string, MailSummary>,
   ): ReturnType<MailReader["listMessages"]>;
   currentHistoryId(): Promise<string>;
+  /** User labels and the counted system folders, each with its counts. */
+  listLabels(): Promise<readonly LabelCounts[]>;
   /** Null when Gmail no longer holds that history, so the caller must read the inbox again. */
   changesSince(historyId: string): Promise<MailDelta | null>;
 }
@@ -89,6 +105,27 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
   return {
     async currentHistoryId() {
       return str(obj(await request("GET", `${ME}/profile`)).historyId);
+    },
+
+    async listLabels() {
+      const reply = obj(await request("GET", `${ME}/labels`));
+      const wanted = arr(reply.labels)
+        .map(obj)
+        .filter((l) => l.type === "user" || COUNTED_SYSTEM.has(String(l.id)))
+        .slice(0, MAX_LABELS);
+      return Promise.all(
+        wanted.map(async (l): Promise<LabelCounts> => {
+          const id = str(l.id);
+          const c = obj(await request("GET", `${ME}/labels/${encodeURIComponent(id)}`));
+          return {
+            id,
+            name: str(l.name),
+            kind: l.type === "user" ? "user" : "system",
+            unread: count(c.threadsUnread),
+            total: count(c.messagesTotal),
+          };
+        }),
+      );
     },
 
     async changesSince(historyId) {

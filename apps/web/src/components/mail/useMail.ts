@@ -2,8 +2,10 @@ import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
   MailCreateDraftResult,
   MailDiscardDraftResult,
+  MailChangeResult,
   MailGoogleConnectResult,
   MailSettingResult,
+  MailUserChangeAction,
 } from "@t3tools/contracts";
 
 import { usePrimaryEnvironmentId } from "~/state/environments";
@@ -140,5 +142,35 @@ export function useMailSettings() {
       environmentId === null
         ? failed
         : settle(await remove({ environmentId, input: { mailbox } }), failed),
+  };
+}
+
+/** Labels with counts for the folder column. */
+export function useMailLabels(mailbox: string | null) {
+  const environmentId = usePrimaryEnvironmentId();
+  return useEnvironmentQuery(
+    environmentId === null || mailbox === null
+      ? null
+      : serverEnvironment.mailLabels({ environmentId, input: { mailbox } }),
+  );
+}
+
+/** Applies one action to several messages. The first failure comes back as the answer. */
+export function useMailChange() {
+  const environmentId = usePrimaryEnvironmentId();
+  const change = useAtomCommand(serverEnvironment.mailChange, { reportFailure: false });
+  const failed: MailChangeResult = { ok: false, message: OFFLINE };
+  return async (
+    mailbox: string,
+    messageIds: ReadonlyArray<string>,
+    action: MailUserChangeAction,
+  ): Promise<MailChangeResult> => {
+    if (environmentId === null) return failed;
+    const results = await Promise.all(
+      messageIds.map(async (messageId) =>
+        settle(await change({ environmentId, input: { mailbox, messageId, action } }), failed),
+      ),
+    );
+    return results.find((r) => !r.ok) ?? { ok: true, message: "Done." };
   };
 }

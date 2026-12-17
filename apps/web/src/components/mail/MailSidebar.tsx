@@ -1,9 +1,11 @@
+import type { MailLabelView } from "@t3tools/contracts";
 import {
   FileIcon,
   InboxIcon,
   OctagonAlertIcon,
   PlusIcon,
   SendIcon,
+  TagIcon,
   StarIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -12,16 +14,16 @@ import type { ReactElement } from "react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
-import { MAIL_FOLDERS, type MailFolderKey } from "./mail.logic";
+import { MAIL_FOLDERS } from "./mail.logic";
 import { MailSettings } from "./MailSettings";
 
 const FOLDER_ICON = {
-  inbox: InboxIcon,
-  starred: StarIcon,
-  sent: SendIcon,
-  drafts: FileIcon,
-  spam: OctagonAlertIcon,
-  trash: Trash2Icon,
+  INBOX: InboxIcon,
+  STARRED: StarIcon,
+  SENT: SendIcon,
+  DRAFT: FileIcon,
+  SPAM: OctagonAlertIcon,
+  TRASH: Trash2Icon,
 } as const;
 
 const ROW =
@@ -31,16 +33,19 @@ const ROW =
 export function MailSidebar(props: {
   readonly addresses: ReadonlyArray<string>;
   readonly mailbox: string;
-  readonly folder: MailFolderKey | null;
+  /** The open folder or label id, or null while a search is showing. */
+  readonly folder: string | null;
+  readonly labels: ReadonlyArray<MailLabelView>;
   readonly agentAccess: boolean;
   readonly signingIn: boolean;
   readonly notice: string;
   readonly className: string;
   readonly onMailbox: (address: string) => void;
-  readonly onFolder: (key: MailFolderKey) => void;
+  readonly onFolder: (id: string) => void;
   readonly onAdd: () => void;
   readonly onSettingsChanged: () => void;
 }): ReactElement {
+  const userLabels = props.labels.filter((l) => l.kind === "user");
   return (
     <nav
       aria-label="Mail folders"
@@ -50,20 +55,45 @@ export function MailSidebar(props: {
       )}
     >
       {MAIL_FOLDERS.map((f) => {
-        const Icon = FOLDER_ICON[f.key];
+        const Icon = FOLDER_ICON[f.id];
+        const counts = props.labels.find((l) => l.id === f.id);
+        // Gmail shows unread mail for the inbox and spam, and the number of drafts.
+        const shown = f.id === "DRAFT" ? counts?.total : counts?.unread;
         return (
           <button
-            key={f.key}
+            key={f.id}
             type="button"
-            onClick={() => props.onFolder(f.key)}
-            aria-current={f.key === props.folder ? "true" : undefined}
-            className={cn(ROW, f.key === props.folder && "bg-sidebar-row-selected font-medium")}
+            onClick={() => props.onFolder(f.id)}
+            aria-current={f.id === props.folder ? "true" : undefined}
+            className={cn(ROW, f.id === props.folder && "bg-sidebar-row-selected font-medium")}
           >
             <Icon aria-hidden className="size-4 shrink-0" />
-            {f.name}
+            <span className="flex-1 truncate">{f.name}</span>
+            {shown ? <span className="text-xs tabular-nums">{shown}</span> : null}
           </button>
         );
       })}
+      {userLabels.length > 0 ? (
+        <>
+          <p className="mt-4 px-2.5 text-xs text-muted-foreground">Labels</p>
+          {userLabels.map((label) => (
+            <button
+              key={label.id}
+              type="button"
+              onClick={() => props.onFolder(label.id)}
+              aria-current={label.id === props.folder ? "true" : undefined}
+              className={cn(
+                ROW,
+                label.id === props.folder && "bg-sidebar-row-selected font-medium",
+              )}
+            >
+              <TagIcon aria-hidden className="size-4 shrink-0" />
+              <span className="flex-1 truncate">{label.name}</span>
+              {label.unread ? <span className="text-xs tabular-nums">{label.unread}</span> : null}
+            </button>
+          ))}
+        </>
+      ) : null}
       <p className="mt-4 px-2.5 text-xs text-muted-foreground">Mailboxes</p>
       {props.addresses.map((address) => (
         <button

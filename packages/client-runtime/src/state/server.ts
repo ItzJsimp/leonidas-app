@@ -1328,6 +1328,15 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.mailThread,
       staleTimeMs: 30_000,
     }),
+    mailLabels: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:labels",
+      tag: WS_METHODS.mailLabels,
+      staleTimeMs: 30_000,
+    }),
+    mailChange: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailChange",
+      tag: WS_METHODS.mailChange,
+    }),
     mailGoogleConnect: createEnvironmentRpcCommand(runtime, {
       label: "mail:mailGoogleConnect",
       tag: WS_METHODS.mailGoogleConnect,

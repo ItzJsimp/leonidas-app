@@ -5,8 +5,10 @@
  * that sends mail. Google tokens stay in the ServerSecretStore and never reach a client.
  */
 import type {
-  MailChangeInput,
   MailChangeResult,
+  MailLabelsInput,
+  MailLabelsResult,
+  MailUserChangeInput,
   MailCreateDraftInput,
   MailCreateDraftResult,
   MailDiscardDraftInput,
@@ -106,7 +108,9 @@ export class Mail extends Context.Service<
     /** Forgets one mailbox: its sign-in and its local index. Mail at Google stays. */
     readonly removeMailbox: (input: MailRemoveMailboxInput) => Effect.Effect<MailSettingResult>;
     /** Marks, archives, trashes or labels one message. It never deletes for good and never sends. */
-    readonly change: (input: MailChangeInput) => Effect.Effect<MailChangeResult>;
+    readonly change: (input: MailUserChangeInput) => Effect.Effect<MailChangeResult>;
+    /** Labels with their counts, for the folder column. */
+    readonly labels: (input: MailLabelsInput) => Effect.Effect<MailLabelsResult>;
   }
 >()("t3/mail/Mail") {}
 
@@ -135,7 +139,7 @@ const SYSTEM_LABEL = /^(inbox|sent|draft|trash|spam|unread|starred|important|cha
 
 /** The label changes for one action, or the plain-words reason it is refused. */
 const labelChangeFor = (
-  input: MailChangeInput,
+  input: MailUserChangeInput,
 ): { readonly add: readonly string[]; readonly remove: readonly string[] } | string => {
   switch (input.action) {
     case "read":
@@ -146,6 +150,12 @@ const labelChangeFor = (
       return { add: [], remove: ["INBOX"] };
     case "trash":
       return { add: ["TRASH"], remove: ["INBOX"] };
+    case "star":
+      return { add: ["STARRED"], remove: [] };
+    case "unstar":
+      return { add: [], remove: ["STARRED"] };
+    case "spam":
+      return { add: ["SPAM"], remove: ["INBOX"] };
     case "label":
     case "unlabel": {
       const label = input.label?.trim() ?? "";
@@ -463,6 +473,15 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const labels: Mail["Service"]["labels"] = (input) =>
+    withMailbox(input.mailbox, ({ reader }) => reader.listLabels()).pipe(
+      Effect.map((got) =>
+        got.ok
+          ? { ok: true, message: "", labels: got.value }
+          : { ok: false, message: got.message, labels: [] },
+      ),
+    );
+
   const googleConnect: Mail["Service"]["googleConnect"] = Effect.gen(function* () {
     const client = yield* googleClient;
     if (!client) return { ok: false, message: MESSAGES.googleNotReady } as const;
@@ -503,6 +522,7 @@ const make = Effect.gen(function* () {
     createDraft,
     discardDraft,
     change,
+    labels,
     setAgentAccess,
     removeMailbox,
   });

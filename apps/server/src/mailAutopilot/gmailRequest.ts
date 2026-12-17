@@ -17,6 +17,7 @@ export const ALLOWED_ROUTES: readonly RegExp[] = [
   new RegExp(`^POST ${ME}\\/messages\\/${ID}\\/modify$`),
   new RegExp(`^GET ${ME}\\/threads\\/${ID}$`),
   new RegExp(`^GET ${ME}\\/labels$`),
+  new RegExp(`^GET ${ME}\\/labels\\/${ID}$`),
   new RegExp(`^POST ${ME}\\/labels$`),
   new RegExp(`^GET ${ME}\\/history$`),
   new RegExp(`^POST ${ME}\\/drafts$`),
