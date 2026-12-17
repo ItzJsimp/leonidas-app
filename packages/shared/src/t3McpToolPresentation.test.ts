@@ -131,5 +131,7 @@ describe("resolveT3McpSummaryAction", () => {
       "schedule-update",
     );
     expect(resolveT3McpSummaryAction("delegate_task", { task: "x" })).toBe("delegate");
+    expect(resolveT3McpToolPresentation("leo_ask_user")?.displayName).toBe("Ask the user");
+    expect(resolveT3McpSummaryAction("leo_ask_user", {})).toBe("ask-user");
   });
 });

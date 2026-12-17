@@ -13,6 +13,7 @@ import {
   NodeId,
   TurnItemId,
   type OrchestrationV2Run,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
@@ -38,6 +39,8 @@ import {
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpDeleteScheduledTaskInput,
+  type OrchestratorMcpAskUserInput,
+  type OrchestratorMcpAskUserResult,
   type OrchestratorMcpRequestSecretInput,
   type OrchestratorMcpRequestSecretResult,
   type OrchestratorMcpDeleteScheduledTaskResult,
@@ -70,6 +73,7 @@ import {
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
   type RuntimeMode,
+  RuntimeRequestId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   type ServerProvider,
@@ -80,6 +84,11 @@ import {
   type TaskBoardWorkspaceSnapshot,
   ThreadId,
 } from "@t3tools/contracts";
+import {
+  activeAiLevel,
+  QUESTION_BUDGET_REPLY,
+  questionBudgetAllows,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 import { appendDraft } from "../events/eventsRpc.ts";
 import { confirmDelegatedSpawn, confirmPersonaSpawn } from "../subagents/confirmPersonaSpawn.ts";
 import {
@@ -280,6 +289,14 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpRequestSecretInput,
   ) => Effect.Effect<OrchestratorMcpRequestSecretResult, OrchestratorMcpFailure>;
+  /**
+   * Asks the user 1 to 4 structured questions in Leonidas's native question card
+   * and waits for the answer or cancellation.
+   */
+  readonly askUser: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpAskUserInput,
+  ) => Effect.Effect<OrchestratorMcpAskUserResult, OrchestratorMcpFailure>;
   readonly listThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadListInput,
@@ -1941,7 +1958,8 @@ const make = Effect.gen(function* () {
             (request) =>
               request.kind === "user_input" &&
               request.status === "pending" &&
-              request.responseCapability.type === "live",
+              (request.responseCapability.type === "live" ||
+                request.responseCapability.type === "mcp"),
           ),
         pendingApproval:
           isTerminalTaskStatus(status) || task.completionDelivery?.state === "disposed"
@@ -2614,6 +2632,191 @@ const make = Effect.gen(function* () {
         }
         return { status, secretRef: secretRef.value };
       }).pipe(Effect.withSpan("OrchestratorMcpService.requestSecret")),
+
+    askUser: Effect.fn("OrchestratorMcpService.askUser")(function* (
+      scope: McpInvocationScope,
+      input: OrchestratorMcpAskUserInput,
+    ) {
+      const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "leo_ask_user");
+      const threadId = threadScope.thread.threadId;
+      const run = ThreadManagementService.latestActiveRun(parent);
+      if (
+        run === undefined ||
+        run.rootNodeId === null ||
+        run.providerInstanceId !== threadScope.thread.providerInstanceId
+      ) {
+        return yield* failure(
+          "parent_not_active",
+          "Asking the user a question requires an active run owned by this MCP provider session.",
+        );
+      }
+      const seenIds = new Set<string>();
+      const questions = input.questions.map((question, index) => ({
+        id: question.id ?? `q${index + 1}`,
+        header: question.header,
+        question: question.question,
+        options: question.options.map((option) => ({
+          label: option.label,
+          description: option.description,
+        })),
+        ...(question.multiSelect === undefined ? {} : { multiSelect: question.multiSelect }),
+        ...(question.allowCustomAnswer === undefined
+          ? {}
+          : { allowCustomAnswer: question.allowCustomAnswer }),
+      }));
+      for (const question of questions) {
+        if (seenIds.has(question.id)) {
+          return yield* failure(
+            "invalid_request",
+            `Duplicate question id "${question.id}". Give each question a unique id.`,
+          );
+        }
+        seenIds.add(question.id);
+      }
+
+      const runId = run.id;
+      const nodeId = run.rootNodeId;
+      const key = yield* requestKey(input.clientRequestId);
+      const stableSuffix = `${stablePart(threadId)}:${stablePart(key)}`;
+      const requestId = RuntimeRequestId.make(`runtime-request:mcp-user-input:${stableSuffix}`);
+      const requestNodeId = NodeId.make(`node:mcp-user-input:${stableSuffix}`);
+      const turnItemId = TurnItemId.make(`turn-item:mcp-user-input:${stableSuffix}`);
+
+      const aiLevel = activeAiLevel();
+      if (!questionBudgetAllows(aiLevel, 1)) {
+        const existing = yield* threadManagement
+          .getThreadRecords(threadId, ["turnItems"], {
+            turnItemTypes: ["user_input_request"],
+            messageRoles: [],
+          })
+          .pipe(
+            Effect.mapError((error) =>
+              failure(
+                "orchestration_error",
+                `Unable to read thread questions: ${errorMessage(error)}`,
+              ),
+            ),
+          );
+        const askedThisRun = existing.turnItems.filter(
+          (item) =>
+            item.type === "user_input_request" && item.runId === runId && item.id !== turnItemId,
+        ).length;
+        if (!questionBudgetAllows(aiLevel, askedThisRun)) {
+          return {
+            status: "answered" as const,
+            requestId,
+            answers: Object.fromEntries(
+              questions.map((question) => [question.id, QUESTION_BUDGET_REPLY]),
+            ),
+          };
+        }
+      }
+
+      const record = (requestStatus: "pending" | "cancelled") =>
+        threadManagement
+          .dispatch({
+            type: "user_input_request.record",
+            commandId: stableCommandId({
+              scope,
+              requestKey: key,
+              operation: `ask-user-${requestStatus}`,
+            }),
+            threadId,
+            runId,
+            nodeId,
+            requestNodeId,
+            requestId,
+            turnItemId,
+            questions,
+            requestStatus,
+          })
+          .pipe(
+            Effect.mapError((error) =>
+              failure(
+                "orchestration_error",
+                `Could not record the user question: ${errorMessage(error)}`,
+              ),
+            ),
+          );
+      yield* record("pending");
+
+      const closeCard = record("cancelled").pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not close a user question card", { error: error.message }),
+        ),
+      );
+
+      const resolvedResult = (
+        request: OrchestrationV2RuntimeRequest | undefined,
+      ): OrchestratorMcpAskUserResult | undefined => {
+        if (request === undefined || request.status === "pending") return undefined;
+        if (request.status === "resolved") {
+          if (request.decision === "cancel" || request.decision === "decline") {
+            return { status: "cancelled", requestId };
+          }
+          return { status: "answered", requestId, answers: request.answers ?? {} };
+        }
+        return { status: "cancelled", requestId };
+      };
+
+      const outcome = yield* Effect.gen(function* () {
+        while (true) {
+          const projection = yield* threadManagement
+            .getThreadRecords(threadId, ["runs", "runtimeRequests"], {
+              turnItemTypes: [],
+              messageRoles: [],
+            })
+            .pipe(
+              Effect.mapError((error) =>
+                failure(
+                  "orchestration_error",
+                  `Unable to read the user question: ${errorMessage(error)}`,
+                ),
+              ),
+            );
+          const request = projection.runtimeRequests.find(
+            (candidate) => candidate.id === requestId,
+          );
+          const done = resolvedResult(request);
+          if (done !== undefined) return done;
+          const current = projection.runs.find((candidate) => candidate.id === runId);
+          if (
+            current === undefined ||
+            ThreadManagementService.isTerminalRunStatus(current.status)
+          ) {
+            yield* record("cancelled");
+            return { status: "cancelled" as const, requestId };
+          }
+          yield* Effect.sleep(Duration.millis(SECRET_REQUEST_POLL_INTERVAL_MS));
+        }
+      }).pipe(
+        Effect.timeoutOption(
+          Duration.millis(
+            Math.min(input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS, MAX_WAIT_TIMEOUT_MS),
+          ),
+        ),
+        Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : closeCard)),
+      );
+
+      if (Option.isSome(outcome)) return outcome.value;
+      yield* closeCard;
+      // An answer that raced the timeout still wins: the card is answered once.
+      return yield* threadManagement
+        .getThreadRecords(threadId, ["runtimeRequests"], {
+          turnItemTypes: [],
+          messageRoles: [],
+        })
+        .pipe(
+          Effect.map((records) => {
+            const request = records.runtimeRequests.find((candidate) => candidate.id === requestId);
+            if (request?.status === "resolved") {
+              return resolvedResult(request) ?? { status: "timed_out" as const, requestId };
+            }
+            return { status: "timed_out" as const, requestId };
+          }),
+          Effect.orElseSucceed(() => ({ status: "timed_out" as const, requestId })),
+        );
+    }),
 
     capabilities: (scope, input) =>
       Effect.gen(function* () {

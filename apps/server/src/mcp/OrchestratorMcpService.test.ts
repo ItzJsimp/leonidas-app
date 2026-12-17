@@ -24,6 +24,7 @@ import {
   ProviderInstanceId,
   type RuntimeMode,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
@@ -31,6 +32,8 @@ import {
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -67,6 +70,10 @@ import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.t
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { SpawnApprovals, type SpawnApprovalsShape } from "../subagents/SpawnApprovals.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import {
+  QUESTION_BUDGET_REPLY,
+  setAiLevelSetting,
+} from "@t3tools/provider-core/server/runtimeInstructions";
 
 /** A broker that allows every confirm-tier spawn, so delegate tests do not wait for a card. */
 const spawnApprovalsAnswering = (
@@ -3664,4 +3671,289 @@ describe("OrchestratorMcpService thread read defaults", () => {
     assert.equal(OrchestratorMcpService.threadReadDefaultLimit("messages"), 50);
     assert.equal(OrchestratorMcpService.threadReadDefaultLimit("activity"), 25);
   });
+});
+
+describe("OrchestratorMcpService askUser", () => {
+  const threadId = ThreadId.make("thread:mcp-ask-user");
+  const runId = RunId.make("run:mcp-ask-user");
+  const rootNodeId = NodeId.make("node:mcp-ask-user-root");
+  const providerInstanceId = ProviderInstanceId.make("antigravity");
+  const now = DateTime.makeUnsafe("2026-12-16T00:00:00.000Z");
+  const scope: McpInvocationScope = {
+    environmentId: EnvironmentId.make("environment:mcp-ask-user"),
+    requestNamespace: "provider-session:mcp-ask-user",
+    thread: {
+      threadId,
+      providerSessionId: "provider-session:mcp-ask-user",
+      providerInstanceId,
+    },
+    client: undefined,
+    capabilities: new Set(["orchestration"]),
+    issuedAt: 1,
+  };
+  const sampleQuestion = {
+    header: "Target",
+    question: "Which target should we update?",
+    options: [
+      {
+        label: "Server (Recommended)",
+        description: "Update server only. Why: smaller change. Flips if: UI changed.",
+      },
+      {
+        label: "Web and server",
+        description: "Update both layers. Wins when: UI needs a new control.",
+      },
+    ],
+  };
+
+  function makeAskLayer(options: {
+    readonly runStatus?: () => "running" | "completed";
+    readonly requestState?: () => {
+      readonly status: "pending" | "resolved" | "cancelled";
+      readonly decision?: "accept" | "cancel" | "decline";
+      readonly answers?: Record<string, string | ReadonlyArray<string>>;
+    };
+    readonly existingQuestionItems?: ReadonlyArray<{
+      readonly id: string;
+      readonly type: "user_input_request";
+      readonly runId: RunId;
+    }>;
+    readonly dispatched?: Array<Record<string, unknown>>;
+    readonly includeActiveRun?: boolean;
+  }) {
+    const dispatched = options.dispatched ?? [];
+    let recordedRequestId: RuntimeRequestId | null = null;
+    const shell = liveThreadShell(threadId);
+    const projection = () =>
+      ({
+        ...idleThreadProjection(shell),
+        runs:
+          options.includeActiveRun === false
+            ? []
+            : [
+                {
+                  id: runId,
+                  threadId,
+                  rootNodeId,
+                  providerInstanceId,
+                  status: options.runStatus?.() ?? "running",
+                  ordinal: 1,
+                  createdAt: now,
+                  updatedAt: now,
+                },
+              ],
+        runtimeRequests:
+          recordedRequestId === null
+            ? []
+            : [
+                {
+                  id: recordedRequestId,
+                  nodeId: NodeId.make("node:mcp-ask-user-child"),
+                  providerTurnId: null,
+                  nativeRequestRef: null,
+                  kind: "user_input" as const,
+                  status: options.requestState?.().status ?? "pending",
+                  responseCapability: { type: "mcp" as const },
+                  createdAt: now,
+                  resolvedAt: options.requestState?.().status === "pending" ? null : now,
+                  ...(options.requestState?.().decision === undefined
+                    ? {}
+                    : { decision: options.requestState?.().decision }),
+                  ...(options.requestState?.().answers === undefined
+                    ? {}
+                    : { answers: options.requestState?.().answers }),
+                },
+              ],
+        turnItems: options.existingQuestionItems ?? [],
+      }) as unknown as OrchestrationV2ThreadProjection;
+
+    const layerDependencies = Layer.mergeAll(
+      NodeServices.layer,
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: () => Effect.succeed(shell),
+        getThreadRecords: () => Effect.succeed(projection()),
+        dispatch: (command) =>
+          Effect.sync(() => {
+            dispatched.push(command as unknown as Record<string, unknown>);
+            if (command.type === "user_input_request.record") {
+              recordedRequestId = command.requestId;
+            }
+          }).pipe(Effect.as({} as never)),
+      }),
+      ServerSettings.layerTest(),
+      spawnGateServices,
+      Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+      Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+        list: () => Effect.succeed([]),
+      }),
+      noProjects,
+      Layer.mock(TaskBoardService.TaskBoardService)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+      Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+    );
+
+    return serviceLayerUnderTest.pipe(Layer.provide(layerDependencies));
+  }
+
+  it.effect("requires an active run owned by the caller session", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const error = yield* mcp.askUser(scope, { questions: [sampleQuestion] }).pipe(Effect.flip);
+      assert.equal(error.code, "parent_not_active");
+    }).pipe(Effect.provide(makeAskLayer({ includeActiveRun: false }))),
+  );
+
+  it.effect("rejects duplicate question ids", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const error = yield* mcp
+        .askUser(scope, {
+          questions: [
+            { ...sampleQuestion, id: "dup" },
+            { ...sampleQuestion, id: "dup" },
+          ],
+        })
+        .pipe(Effect.flip);
+      assert.equal(error.code, "invalid_request");
+    }).pipe(Effect.provide(makeAskLayer({}))),
+  );
+
+  it.effect("returns answers once the user resolves the card and cancels on decline", () =>
+    Effect.gen(function* () {
+      const dispatched: Array<Record<string, unknown>> = [];
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          makeAskLayer({
+            dispatched,
+            requestState: () => ({
+              status: "resolved",
+              answers: { q1: "Server (Recommended)" },
+            }),
+          }),
+        ),
+      );
+      const answered = yield* mcp.askUser(scope, {
+        questions: [sampleQuestion],
+        clientRequestId: "ask-answered",
+      });
+      assert.equal(answered.status, "answered");
+      if (answered.status === "answered") {
+        assert.deepEqual(answered.answers, { q1: "Server (Recommended)" });
+      }
+      assert.equal(dispatched[0]?.type, "user_input_request.record");
+      assert.equal(dispatched[0]?.requestStatus, "pending");
+
+      const declinedMcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          makeAskLayer({
+            requestState: () => ({
+              status: "resolved",
+              decision: "cancel",
+            }),
+          }),
+        ),
+      );
+      const cancelled = yield* declinedMcp.askUser(scope, {
+        questions: [sampleQuestion],
+        clientRequestId: "ask-cancelled",
+      });
+      assert.equal(cancelled.status, "cancelled");
+    }),
+  );
+
+  it.effect("cancels the card when the active run ends, times out, or is interrupted", () =>
+    Effect.gen(function* () {
+      const terminalDispatched: Array<Record<string, unknown>> = [];
+      let status: "running" | "completed" = "running";
+      const terminalMcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(
+          makeAskLayer({
+            dispatched: terminalDispatched,
+            runStatus: () => {
+              const current = status;
+              status = "completed";
+              return current;
+            },
+          }),
+        ),
+      );
+      const runEnded = yield* terminalMcp.askUser(scope, {
+        questions: [sampleQuestion],
+        clientRequestId: "ask-run-ended",
+      });
+      assert.equal(runEnded.status, "cancelled");
+      assert.deepEqual(
+        terminalDispatched.map((command) => command.requestStatus),
+        ["pending", "cancelled"],
+      );
+
+      const timedOutDispatched: Array<Record<string, unknown>> = [];
+      const timedOutMcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(makeAskLayer({ dispatched: timedOutDispatched })),
+      );
+      const timeoutFiber = yield* timedOutMcp
+        .askUser(scope, {
+          questions: [sampleQuestion],
+          timeoutMs: 1_000,
+          clientRequestId: "ask-timeout",
+        })
+        .pipe(Effect.forkChild);
+      yield* TestClock.adjust("1 second");
+      const timedOut = yield* Fiber.join(timeoutFiber);
+      assert.equal(timedOut.status, "timed_out");
+      assert.deepEqual(
+        timedOutDispatched.map((command) => command.requestStatus),
+        ["pending", "cancelled"],
+      );
+
+      const interruptedDispatched: Array<Record<string, unknown>> = [];
+      const interruptedMcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(makeAskLayer({ dispatched: interruptedDispatched })),
+      );
+      const fiber = yield* interruptedMcp
+        .askUser(scope, {
+          questions: [sampleQuestion],
+          timeoutMs: 60_000,
+          clientRequestId: "ask-interrupted",
+        })
+        .pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("10 millis");
+      yield* Fiber.interrupt(fiber);
+      assert.deepEqual(
+        interruptedDispatched.map((command) => command.requestStatus),
+        ["pending", "cancelled"],
+      );
+    }),
+  );
+
+  it.effect("enforces the per-turn question budget for new users", () =>
+    Effect.gen(function* () {
+      const dispatched: Array<Record<string, unknown>> = [];
+      setAiLevelSetting("new", "");
+      try {
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            makeAskLayer({
+              dispatched,
+              existingQuestionItems: [
+                { id: "turn-item:prior-question", type: "user_input_request", runId },
+              ],
+            }),
+          ),
+        );
+        const result = yield* mcp.askUser(scope, {
+          questions: [{ ...sampleQuestion, id: "second" }],
+          clientRequestId: "ask-over-budget",
+        });
+        assert.equal(result.status, "answered");
+        if (result.status === "answered") {
+          assert.deepEqual(result.answers, { second: QUESTION_BUDGET_REPLY });
+        }
+        assert.equal(dispatched.length, 0);
+      } finally {
+        setAiLevelSetting("builder", "");
+      }
+    }),
+  );
 });

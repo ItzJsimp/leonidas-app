@@ -23,7 +23,12 @@ import {
   ScheduledTaskSchedule,
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
-import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
+import {
+  ProviderInteractionMode,
+  ProviderRequestKind,
+  ProviderUserInputAnswers,
+  RuntimeMode,
+} from "./providerPolicy.ts";
 import { PullRequestState } from "./pullRequest.ts";
 import {
   TaskBoardDueDate,
@@ -777,6 +782,69 @@ export const OrchestratorMcpRequestSecretResult = Schema.Union([
   }),
 ]);
 export type OrchestratorMcpRequestSecretResult = typeof OrchestratorMcpRequestSecretResult.Type;
+
+const OrchestratorMcpAskUserOption = Schema.Struct({
+  label: TrimmedNonEmptyString.annotate({
+    description:
+      "Short option title (5 words max). Put the recommended option first and end its label with ' (Recommended)'.",
+  }),
+  description: TrimmedNonEmptyString.annotate({
+    description: "One sentence explaining this option (20 words max).",
+  }),
+});
+
+const OrchestratorMcpAskUserQuestion = Schema.Struct({
+  id: Schema.optional(TrimmedNonEmptyString).annotate({
+    description:
+      "Optional stable key for this question in the returned answers map. Defaults to q1, q2, ...",
+  }),
+  header: TrimmedNonEmptyString.annotate({
+    description: "Short title for the question (a few words).",
+  }),
+  question: TrimmedNonEmptyString.annotate({
+    description:
+      "Concise question and context in plain text. Put options in the options array, never here.",
+  }),
+  options: Schema.Array(OrchestratorMcpAskUserOption)
+    .check(Schema.isMinLength(2), Schema.isMaxLength(4))
+    .annotate({ description: "2 to 4 concrete options, recommended option first." }),
+  multiSelect: Schema.optional(Schema.Boolean).annotate({
+    description: "Set true to let the user select more than one option.",
+  }),
+  allowCustomAnswer: Schema.optional(Schema.Boolean).annotate({
+    description: "Set false to disable the custom answer input. Defaults to true.",
+  }),
+});
+export const OrchestratorMcpAskUserInput = Schema.Struct({
+  questions: Schema.Array(OrchestratorMcpAskUserQuestion)
+    .check(Schema.isMinLength(1), Schema.isMaxLength(4))
+    .annotate({ description: "1 to 4 independent questions to show in the card." }),
+  timeoutMs: Schema.optional(
+    Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60 * 60 * 1_000 })),
+  ).annotate({ description: "Default 10 min." }),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId).annotate({
+    description: "Retry key for this ask. New key after a timeout or cancel.",
+  }),
+});
+export type OrchestratorMcpAskUserInput = typeof OrchestratorMcpAskUserInput.Type;
+
+export const OrchestratorMcpAskUserResult = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("answered"),
+    requestId: RuntimeRequestId,
+    answers: ProviderUserInputAnswers.annotate({
+      description: "Answers keyed by question id.",
+    }),
+  }),
+  Schema.Struct({
+    status: Schema.Literals(["cancelled", "timed_out"]).annotate({
+      description:
+        "cancelled: user cancelled or run ended. timed_out: no answer in time. Ask again with a new `clientRequestId` if still needed.",
+    }),
+    requestId: RuntimeRequestId,
+  }),
+]);
+export type OrchestratorMcpAskUserResult = typeof OrchestratorMcpAskUserResult.Type;
 
 export const OrchestratorMcpDeleteScheduledTaskInput = Schema.Struct({
   scheduledTaskId: ScheduledTaskId,
