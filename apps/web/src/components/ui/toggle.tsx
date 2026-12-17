@@ -14,6 +14,8 @@ const toggleVariants = cva(
     },
     variants: {
       size: {
+        chip: "h-7 min-w-0 rounded-full px-3 text-xs",
+        "chip-tight": "h-7 min-w-0 rounded-full px-2.5 text-xs",
         compact:
           "h-7 min-w-7 rounded-md px-[calc(--spacing(1)-1px)] text-xs before:rounded-[calc(var(--radius-md)-1px)] [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-9 min-w-9 px-[calc(--spacing(2)-1px)] sm:h-8 sm:min-w-8",
@@ -27,6 +29,9 @@ const toggleVariants = cva(
         default: "border-transparent",
         filter:
           "border-transparent bg-surface-raised data-pressed:bg-state data-pressed:text-state-foreground",
+        chip: "border-input bg-transparent font-normal text-muted-foreground hover:bg-accent data-pressed:border-transparent data-pressed:bg-foreground data-pressed:text-background",
+        "library-filter":
+          "h-7 rounded-full border-input px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-pressed:border-foreground data-pressed:bg-foreground data-pressed:text-background sm:h-7",
         pill: "border-transparent rounded-full px-3 font-normal text-muted-foreground data-pressed:text-foreground",
         ghost:
           "border-transparent text-foreground shadow-none [:disabled,:active,[data-pressed]]:shadow-none before:shadow-none data-pressed:bg-accent data-pressed:text-accent-foreground disabled:opacity-100 disabled:text-muted-foreground disabled:[&_svg]:opacity-100",

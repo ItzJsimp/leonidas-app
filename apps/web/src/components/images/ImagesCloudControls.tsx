@@ -111,11 +111,31 @@ function CloudPanel({ api, cloud }: { readonly api: ImagesApi; readonly cloud: I
   );
 }
 
+const whole = (value: number) => (Number.isInteger(value) ? `$${String(value)}` : usd(value));
+
+/** The spend line in the header (Doop `oUT93hhegy`). It opens the key and limits panel. */
 export function ImagesCloudControls({ api }: { readonly api: ImagesApi }) {
   if (!api.setCloud || !api.cloud) return null;
+  const { month } = api.cloud;
+  const spend =
+    month.spentUsd === 0 && month.capUsd === null
+      ? "Cloud"
+      : month.capUsd === null
+        ? `${usd(month.spentUsd)} this month`
+        : `${usd(month.spentUsd)} of ${whole(month.capUsd)} this month`;
   return (
     <Popover>
-      <PopoverTrigger render={<Button size="sm" variant="outline" />}>Cloud</PopoverTrigger>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Cloud images: ${spend}`}
+            className="rounded-sm px-1 text-xs whitespace-nowrap text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
+          />
+        }
+      >
+        {spend}
+      </PopoverTrigger>
       <PopoverPopup className="w-96">
         <CloudPanel api={api} cloud={api.cloud} />
       </PopoverPopup>

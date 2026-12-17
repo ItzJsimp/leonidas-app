@@ -22,6 +22,7 @@ const badgeVariants = cva(
         lg: "h-6.5 min-w-6.5 px-[calc(--spacing(1.5)-1px)] text-base sm:h-5.5 sm:min-w-5.5 sm:text-sm",
         // leading-none: with the inherited fractional leading the rounded font metrics
         // leave the label sitting high in the fixed-height box, worse under renderer zoom.
+        chip: "h-5 min-w-5 rounded-sm px-1.75 text-2xs leading-none sm:text-2xs",
         sm: "h-5 min-w-5 rounded-[.25rem] px-[calc(--spacing(1)-1px)] text-xs leading-none sm:h-4 sm:min-w-4 sm:text-[.625rem]",
       },
       variant: {
@@ -34,6 +35,10 @@ const badgeVariants = cva(
         secondary: "bg-secondary text-secondary-foreground [button&,a&]:hover:bg-secondary/90",
         success: "bg-success/8 text-success-foreground dark:bg-success/16",
         warning: "bg-warning/8 text-warning-foreground dark:bg-warning/16",
+        "solid-success": "bg-success text-white",
+        "solid-warning": "bg-warning text-background",
+        "solid-info": "bg-state text-state-foreground",
+        "solid-kind": "bg-series-2 text-background",
         label:
           "bg-[color-mix(in_srgb,var(--label)_8%,transparent)] text-[color-mix(in_srgb,var(--label)_30%,var(--color-foreground))] dark:bg-[color-mix(in_srgb,var(--label)_12%,transparent)] dark:text-[color-mix(in_srgb,var(--label)_45%,var(--color-foreground))]",
       },
