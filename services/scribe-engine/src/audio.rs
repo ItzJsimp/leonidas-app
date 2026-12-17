@@ -7,6 +7,7 @@ use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -17,6 +18,8 @@ struct Capture {
     samples: Vec<f32>,
     first_buffer_at: Option<Instant>,
     error: Option<String>,
+    pcm_sink: Option<SyncSender<Vec<f32>>>,
+    resample_carry: Vec<f32>,
 }
 
 /// v1.2 `GET /v1/devices` item. cpal has no stable device id, so the id is the name.
@@ -60,6 +63,8 @@ pub struct CpalRecorder {
     first: Option<Instant>,
     /// Peak level since the HUD last read it, as `f32` bits.
     level: Arc<AtomicU32>,
+    /// Optional non-blocking 16 kHz mono sink for live streaming STT.
+    pcm_sink: Option<SyncSender<Vec<f32>>>,
     #[cfg(test)]
     timings: Option<StartTimings>,
 }
@@ -84,6 +89,7 @@ impl CpalRecorder {
             sample_rate: 0,
             first: None,
             level: Arc::default(),
+            pcm_sink: None,
             #[cfg(test)]
             timings: None,
         }
@@ -119,6 +125,10 @@ impl Recorder for CpalRecorder {
         self.set_config(cfg);
     }
 
+    fn set_pcm_sink(&mut self, sink: Option<SyncSender<Vec<f32>>>) {
+        self.pcm_sink = sink;
+    }
+
     fn start(&mut self) -> Result<(), String> {
         if self.stream.is_some() {
             return Err("Microphone is already recording".into());
@@ -146,6 +156,7 @@ impl Recorder for CpalRecorder {
             .map_err(|e| format!("Cannot allocate recording buffer: {e}"))?;
         let capture = Arc::new(Mutex::new(Capture {
             samples,
+            pcm_sink: self.pcm_sink.take(),
             ..Capture::default()
         }));
         #[cfg(test)]
@@ -187,6 +198,7 @@ impl Recorder for CpalRecorder {
         if let Some(error) = capture.error.take() {
             return Err(error);
         }
+        capture.pcm_sink = None;
         let samples = std::mem::take(&mut capture.samples);
         drop(capture);
         encode(&samples, self.sample_rate)
@@ -194,6 +206,7 @@ impl Recorder for CpalRecorder {
 
     fn cancel(&mut self) {
         drop(self.stream.take());
+        self.pcm_sink = None;
         self.capture = None;
         self.first = None;
     }
@@ -248,6 +261,7 @@ where
     f32: FromSample<T>,
 {
     let channels = usize::from(config.channels);
+    let rate = config.sample_rate;
     let data = Arc::clone(capture);
     let errors = Arc::clone(capture);
     let level = Arc::clone(level);
@@ -255,6 +269,7 @@ where
         config,
         move |input: &[T], _| {
             let arrived = Instant::now();
+            let mut outbound: Option<(SyncSender<Vec<f32>>, Vec<f32>)> = None;
             if let Ok(mut capture) = data.lock() {
                 if input.len() >= channels {
                     capture.first_buffer_at.get_or_insert(arrived);
@@ -268,7 +283,20 @@ where
                         .fold(0.0f32, |m, v| m.max(v.abs()));
                     // Non-negative f32 bits order like the numbers, so fetch_max keeps the peak.
                     level.fetch_max(peak.to_bits(), Ordering::Relaxed);
+                    if capture.pcm_sink.is_some() && start < capture.samples.len() {
+                        let mut carry = std::mem::take(&mut capture.resample_carry);
+                        let chunk = resample_chunk(&capture.samples[start..], rate, &mut carry);
+                        capture.resample_carry = carry;
+                        if !chunk.is_empty() {
+                            if let Some(sink) = capture.pcm_sink.as_ref() {
+                                outbound = Some((sink.clone(), chunk));
+                            }
+                        }
+                    }
                 }
+            }
+            if let Some((sink, chunk)) = outbound {
+                let _ = sink.try_send(chunk);
             }
         },
         move |error| {
@@ -296,6 +324,29 @@ where
     input
         .chunks_exact(channels)
         .map(move |frame| frame.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / channels as f32)
+}
+
+/// Incremental 16 kHz mono resampler for live streaming chunks. Preserves exact phase across
+/// callback boundaries for integer factors (16/32/48 kHz) via `carry`.
+fn resample_chunk(input: &[f32], rate: u32, carry: &mut Vec<f32>) -> Vec<f32> {
+    if rate == 0 || input.is_empty() {
+        return Vec::new();
+    }
+    if rate == OUTPUT_RATE {
+        return input.to_vec();
+    }
+    if matches!(rate, 48_000 | 32_000) {
+        let factor = (rate / OUTPUT_RATE) as usize;
+        carry.extend_from_slice(input);
+        let full = (carry.len() / factor) * factor;
+        let out: Vec<f32> = carry[..full]
+            .chunks_exact(factor)
+            .map(|c| c.iter().sum::<f32>() / factor as f32)
+            .collect();
+        carry.drain(..full);
+        return out;
+    }
+    resample(input, rate)
 }
 
 fn resample(input: &[f32], rate: u32) -> Vec<f32> {

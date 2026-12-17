@@ -340,3 +340,36 @@ Speech: Groq Whisper (`whisperModel`, then `whisperModelBackup` on a rate limit)
 - The manifest `source` becomes `{"kind":"device"|"app","app":<first app>,"apps":[...]}`.
 
 While a meeting records, the HUD pill shows a red dot and "Recording meeting", also with the Leonidas window closed. The app shows its own indicator from `GET /v1/meetings/live`.
+
+# v1.11 Composer capture & live dictation preview (additive)
+
+Leonidas Chat claims a composer capture lease so dictation streams live inline previews directly into the active chat composer without Win32 `Ctrl+V` pasting.
+
+### `PUT /v1/capture` (v1.11)
+
+Claim or clear composer capture for the next take.
+
+```json
+{ "eligible": true, "targetKey": "thread:abc", "keyterms": ["leonidas-app", "ChatComposer.tsx"] }
+```
+
+- When `eligible` is `true` with a non-empty `targetKey`, the engine holds a 15 s lease. `keyterms` is optional (trimmed and deduplicated, capped at 50; ignored in `privateMode`).
+- Send `{"eligible":false}` to clear immediately on window blur, hide, or unmount.
+- Reply: `204 No Content`.
+- On Windows global hotkeys, the engine claims composer capture only when the lease is active, `transcription.livePreviewInChat` is `true`, and the foreground process is Leonidas (`leonidas.exe` / `electron.exe`).
+
+### `POST /v1/start` additions (v1.11)
+
+Optional fields: `capture?: boolean`, `targetKey?: string`, `keyterms?: string[]`. When `capture` is `true` with a non-empty `targetKey`, the take is explicitly captured for that composer target even without a foreground hotkey check.
+
+### Event additions (v1.11)
+
+`state`, `partial`, and `transcript` events carry optional `"captureTarget": "<targetKey>"` when the take is captured for a composer target.
+
+- While listening on a captured take, the engine streams 16 kHz mono PCM16 over WebSocket to Deepgram `nova-3` (`interim_results=true&smart_format=true&punctuate=true&endpointing=300`) when Deepgram is available (or runs sliding-window local `whisper-rs` chunks in `privateMode` / offline when the local model is `ready`), applies the local dictionary to every `partial`, and retains full audio in RAM.
+- On stop, if the live stream dropped or was unavailable, the engine falls back transparently to its normal batch speech-to-text chain before running full-context polish once.
+- When `captureTarget` is present on `transcript`, Win32 `Ctrl+V` pasting is suppressed (`pasted: false`), and the HUD still counts words in its done indicator.
+
+### Settings addition (v1.11)
+
+`transcription.livePreviewInChat` (boolean, default `true`): toggles live composer capture and inline preview without restarting the engine.

@@ -135,7 +135,7 @@ import {
 } from "../taskBoard/cardCreateCheck.ts";
 import { taskMoveDraft } from "../taskBoard/TaskLedger.ts";
 import { delegatedTaskUsage } from "./delegatedTaskUsage.ts";
-import { peakPercent, spawnQuotaBlock } from "./spawnQuotaGuard.ts";
+import { peakPercent, spawnQuotaBlock, subagentCapFor } from "./spawnQuotaGuard.ts";
 import { readAiosModelTiersNear } from "../subagents/spawnTiers.ts";
 import {
   subagentResultForRun,
@@ -3169,7 +3169,7 @@ const make = Effect.gen(function* () {
           callerCanSpawn: spawnFacts.callerCanSpawn,
           runningChildren: spawnFacts.runningChildren,
           todaySpendUsd: spawnFacts.spendUsd,
-          dailyCapUsd: delegationSettings.subagentDailyCapUsd,
+          dailyCapUsd: subagentCapFor(targetProvider, delegationSettings.subagentDailyCapUsd),
           rate:
             usageService.rateFor === undefined
               ? null

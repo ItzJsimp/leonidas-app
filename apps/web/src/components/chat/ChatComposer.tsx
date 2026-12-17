@@ -14,6 +14,7 @@ import {
 } from "./CacheAwareness";
 import { ComposerRewriteBar, type RewriteSelection } from "../voice/ComposerRewriteBar";
 import { ComposerVoiceButton } from "../voice/ComposerVoiceButton";
+import { useComposerScribeCapture } from "../voice/useComposerScribeCapture";
 import { useVoiceHost, VoiceSlot } from "../voice/VoiceSlot";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
@@ -5155,6 +5156,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return inserted;
   };
 
+  const scribeCapture = useComposerScribeCapture({
+    environmentId,
+    composerDraftTarget,
+    paneActive: isPaneActive,
+    canOperateThread,
+    composerRootRef: composerFormRef,
+    prompt,
+    cursor: composerCursor,
+    gitCwd,
+    gitBranch: activeThread?.branch ?? activeThreadShell?.branch ?? null,
+    insertDictation,
+  });
+
   const readRewriteSelection = (): RewriteSelection | null => {
     const range = composerEditorRef.current?.readSelectionRange();
     if (!range || range.end <= range.start) return null;
@@ -6417,6 +6431,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     predictionCandidates={
                       composerSuggestionListVisible ? undefined : promptCandidates
                     }
+                    dictationPreview={scribeCapture.dictationPreview}
+                    dictationActive={scribeCapture.dictationActive}
                     richTextEnabled={settings.composerRichTextEnabled}
                     literalText={isLiteralPendingAnswer}
                     isPathQueryActive={() =>
@@ -6723,6 +6739,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onHoldChange={setIsDictationHeld}
           disabled={!canOperateThread}
           onText={insertDictation}
+          captureTargetKey={scribeCapture.targetKey}
+          captureKeyterms={scribeCapture.captureKeyterms}
         />,
         voiceHost,
       )}

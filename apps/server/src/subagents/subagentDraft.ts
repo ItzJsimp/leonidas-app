@@ -120,7 +120,8 @@ export interface DraftDeps {
   /** The account of the user's chat model, tried first. */
   readonly preferredInstanceId: Effect.Effect<ProviderInstanceId>;
   readonly appFreeModels: Effect.Effect<ReadonlyArray<string>>;
-  readonly dailyCapUsd: Effect.Effect<number>;
+  /** The daily cap for this account. Plan accounts have none. */
+  readonly dailyCapUsd: (account: ProviderInstanceId) => Effect.Effect<number>;
   readonly aiosTiers: Effect.Effect<AiosModelTiers | null>;
   /** Subagent run cost today for the account, in USD. */
   readonly spendToday: (account: ProviderInstanceId) => Effect.Effect<number, SubagentEditError>;
@@ -147,7 +148,7 @@ export const makeDraft = (deps: DraftDeps) =>
       return yield* fail(`No connected account offers ${creator}. Pick another model.`);
     }
     const todaySpendUsd = yield* deps.spendToday(instanceId);
-    const dailyCapUsd = yield* deps.dailyCapUsd;
+    const dailyCapUsd = yield* deps.dailyCapUsd(instanceId);
     // The user, not a chat, asks: depth 0, no running children.
     const decision = decideSpawn({
       model: creator,

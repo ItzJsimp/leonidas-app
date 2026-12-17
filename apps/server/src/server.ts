@@ -5,6 +5,7 @@ import * as ImageService from "./images/ImageService.ts";
 import * as LocalModelsService from "./localModels/LocalModelsService.ts";
 import * as AttachmentArchive from "./files/AttachmentArchive.ts";
 import * as NativeSpawnGateLive from "./subagents/nativeSpawnGateLive.ts";
+import { recordProviders } from "./subagents/providerSnapshots.ts";
 import * as SubagentRuns from "./subagents/SubagentRuns.ts";
 import * as TaskAutoLog from "./taskBoard/TaskAutoLog.ts";
 import * as AiosChangeLog from "./events/AiosChangeLog.ts";
@@ -657,6 +658,11 @@ const layerProviderInstallationRefresh = Layer.effectDiscard(
       ),
       Effect.forkScoped,
     );
+    // The native spawn gate reads providers from here (see subagents/providerSnapshots.ts).
+    recordProviders(yield* providers.getProviders);
+    yield* Stream.runForEach(providers.streamChanges, (next) =>
+      Effect.sync(() => recordProviders(next)),
+    ).pipe(Effect.forkScoped);
   }),
 );
 

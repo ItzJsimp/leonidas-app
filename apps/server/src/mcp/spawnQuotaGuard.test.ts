@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { ServerProvider } from "@t3tools/contracts";
 
-import { spawnQuotaBlock } from "./spawnQuotaGuard.ts";
+import { spawnQuotaBlock, subagentCapFor } from "./spawnQuotaGuard.ts";
 
 const NOW = Date.parse("2026-10-17T12:00:00.000Z");
 
@@ -65,5 +65,13 @@ describe("spawnQuotaBlock", () => {
     expect(check(codex, [codex])).toBe(
       "codex has reached its usage limit, so a child there would stop at the limit and lose its work. Do not spawn on this account. No other account has room. Do the work yourself or ask the user.",
     );
+  });
+});
+
+describe("subagentCapFor", () => {
+  it("drops the dollar cap only for an account with plan windows", () => {
+    expect(subagentCapFor(provider("plan", [{ usedPercent: 10 }]), 5)).toBe(Infinity);
+    expect(subagentCapFor(provider("api-key", []), 5)).toBe(5);
+    expect(subagentCapFor(undefined, 5)).toBe(5);
   });
 });

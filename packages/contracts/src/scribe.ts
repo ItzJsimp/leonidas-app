@@ -39,10 +39,20 @@ export const ScribeHistoryPage = Schema.Struct({
 });
 export type ScribeHistoryPage = typeof ScribeHistoryPage.Type;
 
-/** Events as the engine sends them on `GET /v1/events` (v1.1 plus the v1.2 `history` event). */
+/** Events as the engine sends them on `GET /v1/events` (v1.11 adds `captureTarget`). */
 export const ScribeEngineWireEvent = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("state"), state: ScribeEngineState, at: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("partial"), text: Schema.String, at: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("state"),
+    state: ScribeEngineState,
+    captureTarget: Schema.optional(Schema.String),
+    at: Schema.String,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("partial"),
+    text: Schema.String,
+    captureTarget: Schema.optional(Schema.String),
+    at: Schema.String,
+  }),
   Schema.Struct({
     type: Schema.Literal("transcript"),
     text: Schema.String,
@@ -50,6 +60,7 @@ export const ScribeEngineWireEvent = Schema.Union([
     durationMs: Schema.Number,
     pasted: Schema.Boolean,
     engine: Schema.optional(Schema.Literals(["groq", "local"])),
+    captureTarget: Schema.optional(Schema.String),
     at: Schema.String,
   }),
   Schema.Struct({
@@ -82,8 +93,28 @@ export const ScribeLiveEvent = Schema.Union([
 ]);
 export type ScribeLiveEvent = typeof ScribeLiveEvent.Type;
 
-export const ScribeStartInput = Schema.Struct({ mode: ScribeRecordMode });
+export const ScribeStartInput = Schema.Struct({
+  mode: ScribeRecordMode,
+  /** v1.11: explicitly claim or skip Composer capture for this take. */
+  capture: Schema.optional(Schema.Boolean),
+  /** v1.11: originating chat thread/draft key when captured. */
+  targetKey: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+  /** v1.11: extra context keyterms (project, git branch, @-files) for live STT hints. */
+  keyterms: Schema.optional(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(80))).check(Schema.isMaxLength(50)),
+  ),
+});
 export type ScribeStartInput = typeof ScribeStartInput.Type;
+
+/** v1.11 `PUT /v1/capture`: short-lived Composer capture focus lease held by Leonidas Chat. */
+export const ScribeCaptureInput = Schema.Struct({
+  eligible: Schema.Boolean,
+  targetKey: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+  keyterms: Schema.optional(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(80))).check(Schema.isMaxLength(50)),
+  ),
+});
+export type ScribeCaptureInput = typeof ScribeCaptureInput.Type;
 
 export const ScribeStopInput = Schema.Struct({ paste: Schema.Boolean });
 export type ScribeStopInput = typeof ScribeStopInput.Type;
@@ -274,6 +305,8 @@ export const ScribeSettings = Schema.Struct({
     }),
     transcription: Schema.Struct({
       privateMode: Schema.Boolean,
+      /** v1.11: stream live dictation previews into the chat composer. Missing means on. */
+      livePreviewInChat: Schema.optionalKey(Schema.Boolean),
       polishEnabled: Schema.Boolean,
       polishInstructions: Schema.NullOr(Schema.String),
       /** v1.8: Clarity rewrite after the polish. Missing means an engine from before this key. */

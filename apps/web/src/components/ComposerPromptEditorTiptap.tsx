@@ -1,3 +1,4 @@
+import { createDictationPreviewPlugin, dictationPreviewKey } from "./dictationPreviewPlugin";
 import { createPromptPredictionPlugin, promptPredictionKey } from "./promptPredictionPlugin";
 import type { PromptCandidate } from "@t3tools/shared/promptPrediction";
 import { basenameOfPath, documentIconColorForFileName } from "~/pierre-icons.helpers";
@@ -161,6 +162,10 @@ export interface ComposerPromptEditorProps {
   disabled: boolean;
   placeholder: string;
   predictionCandidates?: readonly PromptCandidate[] | undefined;
+  /** Live muted inline Dictation preview shown at the caret while Scribe streams. */
+  dictationPreview?: string | undefined;
+  /** True while a captured Scribe dictation take is listening or processing. */
+  dictationActive?: boolean | undefined;
   ariaLabel?: string | undefined;
   suggestionListId?: string | undefined;
   activeSuggestionId?: string | undefined;
@@ -1542,11 +1547,21 @@ function ComposerPromptEditorTiptapInner(
           !predictionRef.current.disabled &&
           !predictionRef.current.literalText &&
           !predictionRef.current.activeSuggestionId &&
+          !predictionRef.current.dictationActive &&
+          !predictionRef.current.dictationPreview &&
           editor.isFocused,
       }),
     );
     return () => {
       if (!editor.isDestroyed) editor.unregisterPlugin(promptPredictionKey);
+    };
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.registerPlugin(createDictationPreviewPlugin());
+    return () => {
+      if (!editor.isDestroyed) editor.unregisterPlugin(dictationPreviewKey);
     };
   }, [editor]);
 
@@ -1859,6 +1874,8 @@ function ComposerPromptEditorTiptapInner(
             disabled,
             literalText,
             activeSuggestionId,
+            dictationActive: props.dictationActive,
+            dictationPreview: props.dictationPreview,
           }),
         );
     };
@@ -1869,7 +1886,25 @@ function ComposerPromptEditorTiptapInner(
       editor.off("focus", refresh);
       editor.off("blur", refresh);
     };
-  }, [editor, props.predictionCandidates, disabled, literalText, activeSuggestionId]);
+  }, [
+    editor,
+    props.predictionCandidates,
+    disabled,
+    literalText,
+    activeSuggestionId,
+    props.dictationActive,
+    props.dictationPreview,
+  ]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(
+      editor.state.tr.setMeta(dictationPreviewKey, {
+        text: props.dictationPreview ?? "",
+        active: Boolean(props.dictationActive),
+      }),
+    );
+  }, [editor, props.dictationPreview, props.dictationActive]);
 
   const handleCopyCut = (event: React.ClipboardEvent, cut: boolean) => {
     const build = buildFragmentRef.current;
@@ -1952,7 +1987,11 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder && !hasPrediction ? (
+            {isEmpty &&
+            contextRecords.size === 0 &&
+            placeholder &&
+            !hasPrediction &&
+            !props.dictationPreview ? (
               <div
                 className={cn(
                   "pointer-events-none absolute inset-0 leading-relaxed text-placeholder",

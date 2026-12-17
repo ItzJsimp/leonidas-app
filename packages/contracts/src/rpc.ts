@@ -761,6 +761,7 @@ import {
   ScribeRejectSuggestionResult,
   ScribeSetGroqKeyInput,
   ScribeSettings,
+  ScribeCaptureInput,
   ScribeStartInput,
   ScribeStatsInput,
   ScribeStopInput,
@@ -787,6 +788,7 @@ export const WS_METHODS = {
   scribeGetStatus: "scribe.getStatus",
   scribeStart: "scribe.start",
   scribeStop: "scribe.stop",
+  scribeSetCapture: "scribe.setCapture",
   scribeRetry: "scribe.retry",
   voiceLogMemoryReview: "voiceLogMemory.review",
   voiceLogMemoryApprove: "voiceLogMemory.approve",
@@ -4085,6 +4087,14 @@ const WsScribeStopRpc = defineWsRpc(WS_METHODS.scribeStop, {
   error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
 });
 
+const WsScribeSetCaptureRpc = defineWsRpc(WS_METHODS.scribeSetCapture, {
+  scope: AuthOrchestrationOperateScope,
+  category: "scribe",
+  payload: ScribeCaptureInput,
+  success: Schema.Void,
+  error: Schema.Union([ScribeEngineError, EnvironmentAuthorizationError]),
+});
+
 /** Run the newest failed take again. `not_found` when no take is saved. */
 const WsScribeRetryRpc = defineWsRpc(WS_METHODS.scribeRetry, {
   scope: AuthOrchestrationOperateScope,
@@ -4897,6 +4907,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScribeGetStatusRpc,
   WsScribeStartRpc,
   WsScribeStopRpc,
+  WsScribeSetCaptureRpc,
   WsScribeRetryRpc,
   WsScribeListRewritePresetsRpc,
   WsScribeRewriteTextRpc,

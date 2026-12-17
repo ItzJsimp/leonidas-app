@@ -736,6 +736,7 @@ mod tests {
     fn state(state: State) -> Event {
         Event::State {
             state,
+            capture_target: None,
             at: String::new(),
         }
     }

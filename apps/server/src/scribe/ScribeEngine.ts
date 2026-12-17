@@ -21,6 +21,7 @@ import {
   ScribeSuggestionList,
   type ScribeListHistoryInput,
   type ScribeLiveEvent,
+  type ScribeCaptureInput,
   type ScribeStartInput,
   type ScribeStopInput,
 } from "@t3tools/contracts";
@@ -64,6 +65,7 @@ export class ScribeEngine extends Context.Service<
     readonly stop: (
       input: ScribeStopInput,
     ) => Effect.Effect<ScribeCommandResult, ScribeEngineError>;
+    readonly setCapture: (input: ScribeCaptureInput) => Effect.Effect<void, ScribeEngineError>;
     /** Run the newest failed take again. `not_found` when the engine saved none. */
     readonly retry: Effect.Effect<ScribeCommandResult, ScribeEngineError>;
     readonly listHistory: (
@@ -208,6 +210,20 @@ export const makeWith = (options: {
       call(
         HttpClientRequest.post(`${baseUrl}/v1/stop`).pipe(HttpClientRequest.bodyJsonUnsafe(input)),
         decodeCommand,
+      );
+
+    // Older engines (before v1.11) reply 404 on /v1/capture; ignore gracefully.
+    const setCapture = (input: ScribeCaptureInput) =>
+      call<void>(
+        HttpClientRequest.put(`${baseUrl}/v1/capture`).pipe(
+          HttpClientRequest.bodyJsonUnsafe(input),
+        ),
+        null,
+      ).pipe(
+        Effect.catchIf(
+          (error) => error.reason === "not_found",
+          () => Effect.void,
+        ),
       );
 
     const retry = call(HttpClientRequest.post(`${baseUrl}/v1/retry`), decodeCommand);
@@ -416,6 +432,7 @@ export const makeWith = (options: {
     return ScribeEngine.of({
       start,
       stop,
+      setCapture,
       retry,
       listHistory,
       listPublicHistory: (input) => listHistory(input, true),

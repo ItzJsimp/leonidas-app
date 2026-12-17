@@ -111,8 +111,13 @@ impl HudModel {
                     }
                 }
             },
-            Event::Transcript { text, pasted, .. } => {
-                let words = if *pasted {
+            Event::Transcript {
+                text,
+                pasted,
+                capture_target,
+                ..
+            } => {
+                let words = if *pasted || capture_target.is_some() {
                     text.split_whitespace().count() as u32
                 } else {
                     0
@@ -165,6 +170,7 @@ mod model {
     fn state(state: State) -> Event {
         Event::State {
             state,
+            capture_target: None,
             at: String::new(),
         }
     }
@@ -176,6 +182,7 @@ mod model {
             duration_ms: 900,
             pasted: true,
             engine: SttEngine::default(),
+            capture_target: None,
             at: String::new(),
         }
     }
