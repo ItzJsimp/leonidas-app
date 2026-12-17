@@ -95,9 +95,7 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
         >
           <LayoutDashboardIcon className="size-4" />
         </TooltipTrigger>
-        <TooltipPopup side="bottom">
-          Chat panes: split, layout, terminal and side panel
-        </TooltipPopup>
+        <TooltipPopup side="bottom">Chat panes</TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" sideOffset={6}>
         <MenuItem

@@ -86,10 +86,7 @@ export const MENUS: readonly MenuDefinition[] = [
   {
     id: "window",
     label: "Window",
-    entries: [
-      { label: "Swap layout", command: "layout.swap" },
-      { label: "Split layout", command: "layout.split" },
-    ],
+    entries: [{ label: "Swap layout", command: "layout.swap" }],
   },
   {
     id: "help",
