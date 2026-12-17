@@ -9,6 +9,7 @@ const GUIDES_FILE = "apps/web/src/teach/guides.ts";
 interface GuideLike {
   readonly id?: unknown;
   readonly line?: unknown;
+  readonly about?: unknown;
   readonly moves?: unknown;
 }
 
@@ -48,7 +49,10 @@ export function checkGuides(input: {
       reasons.push(`Guide "${id}" has no line`);
     }
     const moves = Array.isArray(guide.moves) ? guide.moves.length : 0;
-    if (moves < 1 || moves > 3) reasons.push(`Guide "${id}" needs 1 to 3 pro moves (has ${moves})`);
+    // A heading may explain its term instead of giving a tip.
+    const explains = id.startsWith("group-") && typeof guide.about === "string";
+    if ((moves < 1 && !explains) || moves > 3)
+      reasons.push(`Guide "${id}" needs 1 to 3 pro moves (has ${moves})`);
   }
   return { ok: reasons.length === 0, reasons };
 }

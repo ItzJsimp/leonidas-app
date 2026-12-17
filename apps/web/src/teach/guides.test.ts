@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { RAIL_GROUP_LABELS, railItems } from "../components/twoState/railItems";
-import { GUIDES, fillAi, guideFor, guideName, parseAiName, tabTooltip } from "./guides";
+import {
+  GUIDES,
+  fillAi,
+  guideFor,
+  guideName,
+  parseAiName,
+  resolveAiName,
+  tabTooltip,
+} from "./guides";
 
 const allTabs = [
   ...railItems({ business: true, builder: true, scribe: true }).main,
@@ -22,10 +30,11 @@ describe("guide records", () => {
     }
   });
 
-  it("gives each record a line and 1 to 3 pro moves", () => {
+  it("gives each record a line and 1 to 3 pro moves, or an explanation on a heading", () => {
     for (const entry of GUIDES) {
       expect(entry.line.length, entry.id).toBeGreaterThan(0);
-      expect(entry.moves.length, entry.id).toBeGreaterThanOrEqual(1);
+      const heading = entry.id.startsWith("group-") && entry.about !== undefined;
+      expect(entry.moves.length, entry.id).toBeGreaterThanOrEqual(heading ? 0 : 1);
       expect(entry.moves.length, entry.id).toBeLessThanOrEqual(3);
     }
   });
@@ -61,6 +70,13 @@ describe("guide text helpers", () => {
   it("reads the AI name from the identity file", () => {
     expect(parseAiName("# Me\nYour AI is called Atlas.\n")).toBe("Atlas");
     expect(parseAiName("nothing here")).toBeNull();
+  });
+
+  it("uses the workspace name when an older AIOS has no name line", () => {
+    expect(resolveAiName("Your AI is called Atlas.", "My folder")).toBe("Atlas");
+    expect(resolveAiName("# Older identity file", "Nova")).toBe("Nova");
+    expect(resolveAiName("", " ")).toBeNull();
+    expect(resolveAiName("", null)).toBeNull();
   });
 
   it("builds the old tooltip shape", () => {

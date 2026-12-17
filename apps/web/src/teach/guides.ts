@@ -18,9 +18,11 @@ export interface Guide {
   readonly nameWithoutAi?: string;
   /** One plain sentence. It shows first on hover. `{ai}` becomes the AI's name. */
   readonly line: string;
+  /** One or two plain sentences that explain a term on the card. It is not a tip. */
+  readonly about?: string;
   /** A small drawing made from app parts: one row each, the first row marked. */
   readonly picture?: readonly string[];
-  /** 1 to 3 tips for a user who already knows the basics. */
+  /** 1 to 3 tips for a user who already knows the basics. Only a heading may have none. */
   readonly moves: readonly string[];
   /** Questions for Help, each with an answer. Required for Automations in this release. */
   readonly questions?: readonly GuideQuestion[];
@@ -37,7 +39,9 @@ const guide = (
   name: string,
   line: string,
   moves: readonly string[],
-  extra: Partial<Pick<Guide, "picture" | "questions" | "introducedIn" | "nameWithoutAi">> = {},
+  extra: Partial<
+    Pick<Guide, "about" | "picture" | "questions" | "introducedIn" | "nameWithoutAi">
+  > = {},
 ): Guide => ({ id, page, name, line, moves, ...extra });
 
 export const GUIDES: readonly Guide[] = [
@@ -49,25 +53,25 @@ export const GUIDES: readonly Guide[] = [
     "Start your day here. It shows what is waiting before you open anything else.",
   ]),
   guide("today", "/today", "Today", "Your priorities, schedule and briefing.", [
-    "Tasks and Today share one list. Add a task once and it shows in both.",
+    "Give a task a due date. It shows here on that day.",
   ]),
   guide("inbox", "/inbox", "Notifications", "What needs you and what finished.", [
     "A number on this tab means a job stopped and waits for you.",
   ]),
   guide("mail", "/mail", "Mail", "Read and sort your email.", [
-    "Ask {ai} to sort your inbox. You choose what happens to each message.",
+    "Ask {ai} to draft a reply. You read it before you send it.",
   ]),
   guide("tasks", "/tasks", "Tasks", "What to do and what is in progress.", [
-    "Keep only a few tasks in progress at once. Finish one before you start the next.",
+    "Write how you will know the task is done. {ai} can then do more of it alone.",
   ]),
   guide("projects", "/projects", "Projects", "The projects you work on.", [
     "Open a project, then start a chat in it. {ai} then knows which files you mean.",
   ]),
   guide("memory", "/memory", "Memory", "What {ai} knows and remembers.", [
-    'Tell {ai} "remember this". It is saved here, and you can edit it.',
+    'Say "remember this" in a chat. Then search here to check what {ai} saved.',
   ]),
   guide("library", "/library", "Skills", "Skills, reply styles and instructions.", [
-    "A skill is a saved way of doing one job. Add one when you repeat the same request.",
+    "When a chat goes well, ask {ai} to save it as a skill. Type / in a chat to use it.",
   ]),
   guide("subagents", "/subagents", "Agents", "Your agent team, what it ran and starters.", [
     "An agent is a helper with one job. Start with a ready-made one.",
@@ -107,16 +111,16 @@ export const GUIDES: readonly Guide[] = [
     "Describe the picture in plain words. Add the style you want at the end.",
   ]),
   guide("files", "/files", "Attachments", "Every attachment, screenshot and upload.", [
-    "Find a file you sent before here. You do not need to upload it again.",
+    "Search by the chat name too. You do not need to remember the file name.",
   ]),
   guide("content", "/marketing", "Marketing", "Posts and campaigns.", [
     "Ask {ai} for three post ideas. Keep the one that sounds like you.",
   ]),
   guide("deals", "/content", "Content", "Deals, scripts and what to film.", [
-    "Write the script here first. Then you know what to film.",
+    "Open a deal to see its script, shot list and notes together.",
   ]),
   guide("team", "/team", "Team", "Members, roles and areas.", [
-    "Give each person only the areas they need.",
+    "Ask the business AI to add a person, or send them an invite.",
   ]),
   guide("developer", "/developer", "Developer", "Your Git work, pull requests and terminals.", [
     "Open a pull request from here when a change is ready for review.",
@@ -125,36 +129,36 @@ export const GUIDES: readonly Guide[] = [
     "Check this before a big job. It shows how much of your plan is left.",
   ]),
   guide("settings", "/settings", "Settings", "Change how {ai} works.", [
-    "Change one setting at a time. Then you know which one did what.",
+    "Use the search box. Type what you want to change.",
   ]),
   guide("trading-dashboard", "/trading/dashboard", "Dashboard", "Your trading at a glance.", [
     "Look here first, before you place a trade.",
   ]),
   guide("trading-journal", "/trading/journal", "Journal", "Log and review your trades.", [
-    "Write one line on why you took each trade. Review them on Friday.",
+    "Look for the same mistake on different days. Fix that one first.",
   ]),
   guide(
     "trading-accounts",
     "/trading/accounts",
     "Accounts",
     "Your Evaluations and Funded accounts.",
-    ["Check the account rules before you size a trade."],
+    ["Search by the last 4 digits to find one account fast."],
   ),
   guide("trading-risk", "/trading/risk", "Risk", "How much you can lose today.", [
-    "Set your daily limit here before the market opens.",
+    "Check this page before you choose how many contracts to trade.",
   ]),
   guide("trading-money", "/trading/money", "Money", "Firm fees, Payouts and Total cost.", [
     "Count fees as well as Payouts. Total cost shows both.",
   ]),
   guide("trading-crew", "/trading/crew", "Crew", "Your Crew board.", [
-    "Pin the one thing the crew must do this week.",
+    "You choose what the crew sees. Payouts and money stay private until you share them.",
   ]),
   guide(
     "trading-library",
     "/trading/library",
     "Library",
     "Your course, firm pages, cards and saved resources.",
-    ["Save a resource here when you read it, so you can find it again."],
+    ["One search box finds lessons, pages, cards and posts."],
   ),
 
   // Sidebar headings
@@ -162,21 +166,14 @@ export const GUIDES: readonly Guide[] = [
     "Chat is where you ask. Home shows what needs you.",
   ]),
   guide("group-work", "/today", "Work", "The things you use every day.", [
-    "Tasks and Today share one list.",
+    "A task with a due date also shows in Today.",
   ]),
-  guide(
-    "group-brain",
-    "/memory",
-    "{ai}'s Brain",
-    "Your AIOS's brain.",
-    [
+  guide("group-brain", "/memory", "{ai}'s Brain", "Your AIOS's brain.", [], {
+    about:
       "AIOS means AI operating system. It is the folder where {ai} keeps what it knows, what it can do and what it does alone.",
-    ],
-    {
-      nameWithoutAi: "AI Brain",
-      picture: ["What it knows", "What it can do", "What it does alone"],
-    },
-  ),
+    nameWithoutAi: "AI Brain",
+    picture: ["What it knows", "What it can do", "What it does alone"],
+  }),
   guide("group-create", "/scribe", "Create", "Make things with your voice and your words.", [
     "Scribe works in every app on your PC.",
   ]),
@@ -193,7 +190,7 @@ export const GUIDES: readonly Guide[] = [
     "Read one lesson, then write down one thing to try.",
   ]),
   guide("group-crew", "/trading/crew", "Crew", "Your crew and what it works on.", [
-    "Check the board once a day.",
+    "Compare results with people you trust. Your money stays private until you share it.",
   ]),
 ];
 
@@ -228,4 +225,12 @@ export function parseAiName(identityFile: string): string | null {
   const match = /^Your AI is called (.+?)\.\s*$/m.exec(identityFile);
   const name = match?.[1]?.trim();
   return name ? name : null;
+}
+
+/** The name setup wrote, or the name in workspace.json, or null. */
+export function resolveAiName(
+  identityFile: string,
+  workspaceName: string | null | undefined,
+): string | null {
+  return parseAiName(identityFile) ?? (workspaceName?.trim() || null);
 }

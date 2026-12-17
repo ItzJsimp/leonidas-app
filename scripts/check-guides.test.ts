@@ -50,6 +50,16 @@ describe("guide check", () => {
     ]);
   });
 
+  it("lets a heading explain its term instead of giving a pro move", () => {
+    const heading = guide("group-brain", { moves: [], about: "What AIOS means." });
+    const guides = [...ALL.slice(0, 3), heading];
+    expect(checkGuides({ railSource: RAIL, guides }).ok).toBe(true);
+    const tab = guide("memory", { moves: [], about: "What memory means." });
+    expect(checkGuides({ railSource: RAIL, guides: [ALL[0]!, tab, ...ALL.slice(2)] }).ok).toBe(
+      false,
+    );
+  });
+
   it("fails when the rail source cannot be read", () => {
     expect(checkGuides({ railSource: "", guides: ALL }).ok).toBe(false);
   });
