@@ -19,9 +19,13 @@ const makeLayer = (store: Map<string, string>) =>
         Layer.mock(ServerSecretStore)({
           getOrCreateRandom: (_name, bytes) => Effect.succeed(new Uint8Array(bytes)),
           get: (name) =>
-            Effect.succeed(
+            Effect.sync(() =>
               store.has(name) ? Option.some(encoder.encode(store.get(name)!)) : Option.none(),
             ),
+          remove: (name) =>
+            Effect.sync(() => {
+              store.delete(name);
+            }),
           set: (name, value) =>
             Effect.sync(() => {
               store.set(name, decoder.decode(value));
@@ -46,6 +50,36 @@ const client = JSON.stringify({ id: "x.apps.googleusercontent.com", secret: "s" 
 const boxes = JSON.stringify({ v: 1, mailboxes: ["jake@example.test"] });
 
 describe("Mail service", () => {
+  it.effect("keeps agents out of mail until the user allows them", () =>
+    withMail(new Map(), (mail) =>
+      Effect.gen(function* () {
+        const before = (yield* mail.mailboxes).agentAccess;
+        yield* mail.setAgentAccess({ allowed: true });
+        return [before, (yield* mail.mailboxes).agentAccess];
+      }),
+    ).pipe(Effect.map((got) => expect(got).toEqual([false, true]))),
+  );
+
+  it.effect("forgets a removed mailbox and its sign-in", () => {
+    const store = new Map([
+      ["mail-mailboxes", boxes],
+      ["calendar-google-client", client],
+      ["mail-autopilot-google-jake@example.test", '{"v":1,"refreshToken":"r","scope":"s"}'],
+    ]);
+    return withMail(store, (mail) =>
+      Effect.gen(function* () {
+        const got = yield* mail.removeMailbox({ mailbox: "jake@example.test" });
+        return { got, left: (yield* mail.mailboxes).mailboxes };
+      }),
+    ).pipe(
+      Effect.map(({ got, left }) => {
+        expect(got.ok).toBe(true);
+        expect(left).toEqual([]);
+        expect(store.has("mail-autopilot-google-jake@example.test")).toBe(false);
+      }),
+    );
+  });
+
   it.effect("lists the saved mailboxes", () =>
     withMail(new Map([["mail-mailboxes", boxes]]), (mail) => mail.mailboxes).pipe(
       Effect.map((got) => expect(got.mailboxes).toEqual([{ address: "jake@example.test" }])),

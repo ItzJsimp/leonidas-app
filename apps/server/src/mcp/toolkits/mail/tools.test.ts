@@ -42,7 +42,10 @@ const mcpClient = McpSchema.McpServerClient.of({
 /** A fake Mail service that records what the tools asked for. */
 const fakeMail = (addresses: ReadonlyArray<string>, seen: Ref.Ref<ReadonlyArray<string>>) =>
   Layer.mock(Mail.Mail)({
-    mailboxes: Effect.succeed({ mailboxes: addresses.map((address) => ({ address })) }),
+    mailboxes: Effect.succeed({
+      mailboxes: addresses.map((address) => ({ address })),
+      agentAccess: true,
+    }),
     list: (input) =>
       Ref.update(seen, (all) => [...all, `list:${input.mailbox}:${input.query ?? ""}`]).pipe(
         Effect.as({ ok: true, message: "", messages: [], nextPageToken: null }),

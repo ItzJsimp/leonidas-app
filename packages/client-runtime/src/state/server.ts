@@ -1340,6 +1340,14 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "mail:mailDiscardDraft",
       tag: WS_METHODS.mailDiscardDraft,
     }),
+    mailSetAgentAccess: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSetAgentAccess",
+      tag: WS_METHODS.mailSetAgentAccess,
+    }),
+    mailRemoveMailbox: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailRemoveMailbox",
+      tag: WS_METHODS.mailRemoveMailbox,
+    }),
     calendarTestLink: createEnvironmentRpcCommand(runtime, {
       label: "calendar:calendarTestLink",
       tag: WS_METHODS.calendarTestLink,

@@ -6,7 +6,11 @@ import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
 export const MailMailbox = Schema.Struct({ address: Schema.String });
 export type MailMailbox = typeof MailMailbox.Type;
 
-export const MailMailboxesResult = Schema.Struct({ mailboxes: Schema.Array(MailMailbox) });
+export const MailMailboxesResult = Schema.Struct({
+  mailboxes: Schema.Array(MailMailbox),
+  /** True only after the user let their agents read mail. */
+  agentAccess: Schema.Boolean,
+});
 export type MailMailboxesResult = typeof MailMailboxesResult.Type;
 
 export const MailSummaryView = Schema.Struct({
@@ -134,3 +138,12 @@ export const MailChangeResult = Schema.Struct({
   message: Schema.String,
 });
 export type MailChangeResult = typeof MailChangeResult.Type;
+
+export const MailSetAgentAccessInput = Schema.Struct({ allowed: Schema.Boolean });
+export type MailSetAgentAccessInput = typeof MailSetAgentAccessInput.Type;
+
+export const MailRemoveMailboxInput = Schema.Struct({ mailbox: TrimmedNonEmptyString });
+export type MailRemoveMailboxInput = typeof MailRemoveMailboxInput.Type;
+
+export const MailSettingResult = Schema.Struct({ ok: Schema.Boolean, message: Schema.String });
+export type MailSettingResult = typeof MailSettingResult.Type;
