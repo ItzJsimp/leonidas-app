@@ -8,7 +8,8 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import { memo, useMemo, type ReactNode } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   LAYOUT_PRESET_IDS,
@@ -19,6 +20,8 @@ import {
   matchPreset,
   type MoveDirection,
 } from "../../splitLayout";
+import { resolveShortcutCommand, shortcutLabelForCommand } from "../../keybindings";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useSplitLayoutStore } from "../../splitLayoutStore";
 import { startNewThreadFromContext } from "../../lib/chatThreadActions";
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
@@ -64,6 +67,23 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
   const canAddPane = paneCount < MAX_PANES && actions.routeTarget !== null;
   const activePreset = useMemo(() => matchPreset(root), [root]);
   const isSplit = root !== null && leafId !== null;
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const shortcut = shortcutLabelForCommand(keybindings, "chatPanes.toggle");
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // One menu per pane exists. Only the first on the page answers the shortcut.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (resolveShortcutCommand(event, keybindings) !== "chatPanes.toggle") return;
+      if (document.querySelector("[data-chat-panes-trigger]") !== triggerRef.current) return;
+      event.preventDefault();
+      setOpen((value) => !value);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [keybindings]);
 
   const replaceWithNewChat = () => {
     if (leafId) actions.focusPane(leafId);
@@ -76,7 +96,7 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
   };
 
   return (
-    <Menu>
+    <Menu open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -87,6 +107,8 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
                   size="icon-sm"
                   type="button"
                   aria-label="Chat panes"
+                  data-chat-panes-trigger=""
+                  ref={triggerRef}
                   className="shrink-0 [-webkit-app-region:no-drag]"
                 />
               }
@@ -95,7 +117,7 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu({
         >
           <LayoutDashboardIcon className="size-4" />
         </TooltipTrigger>
-        <TooltipPopup side="bottom">Chat panes</TooltipPopup>
+        <TooltipPopup side="bottom">Chat panes{shortcut ? ` (${shortcut})` : ""}</TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" sideOffset={6}>
         <MenuItem

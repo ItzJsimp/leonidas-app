@@ -1,7 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { BellIcon } from "lucide-react";
 import { useLayoutEffect } from "react";
 
+import { shortcutLabelForCommand } from "../../keybindings";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { badgeText } from "../twoState/AppRail";
 import { railLinkLabel } from "../twoState/railItems";
 import { PhoneNewChatButton } from "../twoState/PhoneDrawerExtras";
@@ -54,8 +57,12 @@ export function ShellCornerFallback() {
 function NotificationsBell() {
   const count = useTwoStateCounts().needsYou ?? 0;
   const label = railLinkLabel("Notifications", count);
+  const shortcut = shortcutLabelForCommand(
+    useAtomValue(primaryServerKeybindingsAtom),
+    "notifications.open",
+  );
   return (
-    <Tip text={label}>
+    <Tip text={shortcut ? `${label} (${shortcut})` : label}>
       {/* One size with or without a count: the count arrives after first paint, and a wider
           button would push the controls beside it. The badge sits on the corner instead. */}
       <Button

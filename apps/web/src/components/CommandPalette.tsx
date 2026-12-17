@@ -532,12 +532,23 @@ export function CommandPalette({ children }: { children: ReactNode }) {
         void navigate({ to: "/usage" });
         return;
       }
-      if (command === "settings.open" || command === "tasks.open") {
+      if (
+        command === "settings.open" ||
+        command === "tasks.open" ||
+        command === "notifications.open"
+      ) {
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
         setOpen(false);
-        void navigate({ to: command === "settings.open" ? "/settings" : "/tasks" });
+        void navigate({
+          to:
+            command === "settings.open"
+              ? "/settings"
+              : command === "tasks.open"
+                ? "/tasks"
+                : "/inbox",
+        });
         return;
       }
       const mode = overlayModeForCommand(command);
