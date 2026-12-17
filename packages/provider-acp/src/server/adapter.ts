@@ -206,6 +206,7 @@ export interface AcpAdapterV2ExtensionContext {
     {
       readonly acknowledgeNativeResponse: Effect.Effect<void, EffectAcpErrors.AcpError>;
       readonly answers: ProviderUserInputAnswers | null;
+      readonly additionalContext?: string;
     },
     EffectAcpErrors.AcpError
   >;
@@ -266,6 +267,7 @@ export interface AcpAdapterV2Flavor {
         readonly questions: ReadonlyArray<OrchestrationV2UserInputQuestion>;
         readonly respond: (
           answers: ProviderUserInputAnswers,
+          additionalContext?: string,
         ) => EffectAcpSchema.CreateElicitationResponse;
       }
     | undefined;
@@ -306,6 +308,7 @@ export interface AcpAdapterV2Flavor {
         readonly question: OrchestrationV2UserInputQuestion;
         readonly respond: (
           answers: ProviderUserInputAnswers,
+          additionalContext?: string,
         ) => EffectAcpSchema.RequestPermissionResponse | undefined;
       }
     | undefined;
@@ -1394,7 +1397,10 @@ type PendingRuntimeRequest = {
     }
   | {
       readonly type: "user_input";
-      readonly answers: Deferred.Deferred<ProviderUserInputAnswers | null>;
+      readonly answers: Deferred.Deferred<{
+        readonly answers: ProviderUserInputAnswers;
+        readonly additionalContext?: string;
+      } | null>;
     }
 );
 
@@ -5446,7 +5452,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             providerTurnId: context.providerTurnId,
             nativeRequestId: request.nativeRequestId,
           });
-          const answers = yield* Deferred.make<ProviderUserInputAnswers | null>();
+          const answers = yield* Deferred.make<{
+            readonly answers: ProviderUserInputAnswers;
+            readonly additionalContext?: string;
+          } | null>();
           const nativeResponseAcknowledgement = yield* Deferred.make<
             void,
             EffectAcpErrors.AcpError
@@ -5591,7 +5600,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                                 generation,
                                 transportRequestId,
                               ),
-                              answers: checked.value,
+                              answers: checked.value?.answers ?? null,
+                              ...(checked.value?.additionalContext === undefined
+                                ? {}
+                                : { additionalContext: checked.value.additionalContext }),
                             })
                           : Effect.never,
                       ),
@@ -6219,7 +6231,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 const response =
                   userInput.answers === null
                     ? undefined
-                    : permissionQuestion.respond(userInput.answers);
+                    : permissionQuestion.respond(userInput.answers, userInput.additionalContext);
                 yield* userInput.acknowledgeNativeResponse;
                 return response ?? ({ outcome: { outcome: "cancelled" } } as const);
               }
@@ -6476,7 +6488,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               const response =
                 userInput.answers === null
                   ? ({ action: "cancel" } as const)
-                  : (nativeForm?.respond(userInput.answers) ??
+                  : (nativeForm?.respond(userInput.answers, userInput.additionalContext) ??
                     ({
                       action: "accept",
                       content: elicitationContent(
@@ -8529,7 +8541,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   }
                   const settled =
                     pending.type === "user_input"
-                      ? yield* Deferred.succeed(pending.answers, requestInput.answers ?? null)
+                      ? yield* Deferred.succeed(
+                          pending.answers,
+                          requestInput.answers === undefined
+                            ? null
+                            : {
+                                answers: requestInput.answers,
+                                ...(requestInput.additionalContext?.trim()
+                                  ? { additionalContext: requestInput.additionalContext.trim() }
+                                  : {}),
+                              },
+                        )
                       : requestInput.decision === undefined
                         ? yield* new ProviderAdapter.ProviderAdapterProtocolError({
                             driver,

@@ -460,6 +460,7 @@ export interface ProviderAdapterV2RuntimeRequestResponseInput {
   readonly requestId: RuntimeRequestId;
   readonly decision?: ProviderApprovalDecision;
   readonly answers?: ProviderUserInputAnswers;
+  readonly additionalContext?: string;
   readonly response?: unknown;
 }
 

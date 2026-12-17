@@ -624,17 +624,34 @@ function answerValueToStrings(value: unknown): ReadonlyArray<string> {
   return [JSON.stringify(value)];
 }
 
-function toCodexUserInputAnswers(
+export function toCodexUserInputAnswers(
   answers: ProviderUserInputAnswers,
   allowedQuestionIds: ReadonlySet<string>,
+  additionalContext?: string,
 ): CodexSchema.ToolRequestUserInputResponse["answers"] {
-  return Object.fromEntries(
-    Object.entries(answers).flatMap(([questionId, value]) =>
+  const entries: Array<[string, { answers: string[] }]> = Object.entries(answers).flatMap(
+    ([questionId, value]) =>
       allowedQuestionIds.has(questionId)
         ? [[questionId, { answers: [...answerValueToStrings(value)] }]]
         : [],
-    ),
   );
+  const trimmedAdditionalContext = additionalContext?.trim();
+  if (trimmedAdditionalContext) {
+    const target =
+      entries.findLast(([, entry]) => entry.answers.length > 0) ?? entries[entries.length - 1];
+    if (target !== undefined) {
+      target[1].answers.push(`Additional context: ${trimmedAdditionalContext}`);
+    } else {
+      const lastAllowedId = [...allowedQuestionIds].at(-1);
+      if (lastAllowedId !== undefined) {
+        entries.push([
+          lastAllowedId,
+          { answers: [`Additional context: ${trimmedAdditionalContext}`] },
+        ]);
+      }
+    }
+  }
+  return Object.fromEntries(entries);
 }
 
 function compactStrings(values: ReadonlyArray<string | null | undefined>): ReadonlyArray<string> {
@@ -1314,7 +1331,10 @@ type PendingCodexRuntimeRequest =
   | {
       readonly type: "user_input";
       readonly requestId: RuntimeRequestId;
-      readonly answers: Deferred.Deferred<ProviderUserInputAnswers, never>;
+      readonly answers: Deferred.Deferred<
+        { readonly answers: ProviderUserInputAnswers; readonly additionalContext?: string },
+        never
+      >;
     };
 
 type CodexWebSearchItem = {
@@ -5695,7 +5715,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               nativeRequestId: payload.itemId,
               questions: payload.questions,
             });
-            const answers = yield* Deferred.make<ProviderUserInputAnswers, never>();
+            const answers = yield* Deferred.make<
+              { readonly answers: ProviderUserInputAnswers; readonly additionalContext?: string },
+              never
+            >();
             yield* Ref.update(pendingRuntimeRequests, (current) => {
               const updated = new Map(current);
               updated.set(String(artifacts.request.id), {
@@ -5732,11 +5755,21 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               ),
             );
             // A `$skill` typed in the answer box expands like it does in a message.
-            const expanded = yield* expandSkillsInAnswers(resolved, codexSkillBodies);
+            const expanded = yield* expandSkillsInAnswers(resolved.answers, codexSkillBodies);
+            const expandedAdditionalContext =
+              resolved.additionalContext === undefined
+                ? undefined
+                : String(
+                    (yield* expandSkillsInAnswers(
+                      { additionalContext: resolved.additionalContext },
+                      codexSkillBodies,
+                    )).additionalContext ?? resolved.additionalContext,
+                  );
             return {
               answers: toCodexUserInputAnswers(
                 expanded,
                 new Set(payload.questions.map((question) => question.id)),
+                expandedAdditionalContext,
               ),
             } satisfies CodexSchema.ToolRequestUserInputResponse;
           }).pipe(Effect.orDie),
@@ -7388,7 +7421,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     ),
                   });
                 }
-                yield* Deferred.succeed(pending.answers, requestInput.answers);
+                const trimmedAdditionalContext = requestInput.additionalContext?.trim();
+                yield* Deferred.succeed(pending.answers, {
+                  answers: requestInput.answers,
+                  ...(trimmedAdditionalContext
+                    ? { additionalContext: trimmedAdditionalContext }
+                    : {}),
+                });
                 return;
               }
               if (requestInput.decision === undefined) {

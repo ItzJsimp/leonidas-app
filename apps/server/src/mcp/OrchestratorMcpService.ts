@@ -2754,7 +2754,14 @@ const make = Effect.gen(function* () {
           if (request.decision === "cancel" || request.decision === "decline") {
             return { status: "cancelled", requestId };
           }
-          return { status: "answered", requestId, answers: request.answers ?? {} };
+          return {
+            status: "answered",
+            requestId,
+            answers: request.answers ?? {},
+            ...(request.additionalContext === undefined
+              ? {}
+              : { additionalContext: request.additionalContext }),
+          };
         }
         return { status: "cancelled", requestId };
       };

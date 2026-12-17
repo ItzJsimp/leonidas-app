@@ -471,6 +471,47 @@ describe("CodexAdapterV2 runtime policy", () => {
     }),
   );
 
+  it("filters unknown question keys and appends turn-wide additionalContext to the last answered question", () => {
+    const allowed = new Set(["q1", "q2"]);
+    assert.deepEqual(
+      CodexAdapterV2.toCodexUserInputAnswers(
+        {
+          q1: "Option A",
+          q2: ["Option B"],
+          unknown_key: "Should be dropped",
+          _additionalContext: "Should also be dropped",
+        },
+        allowed,
+        "  Keep it backwards compatible.  ",
+      ),
+      {
+        q1: { answers: ["Option A"] },
+        q2: { answers: ["Option B", "Additional context: Keep it backwards compatible."] },
+      },
+    );
+    assert.deepEqual(
+      CodexAdapterV2.toCodexUserInputAnswers(
+        { q1: "Option A", unknown_key: "Ignored" },
+        allowed,
+        "   ",
+      ),
+      {
+        q1: { answers: ["Option A"] },
+      },
+    );
+    assert.deepEqual(
+      CodexAdapterV2.toCodexUserInputAnswers(
+        { q1: "Option A", q2: null },
+        allowed,
+        "Applies to the whole card",
+      ),
+      {
+        q1: { answers: ["Option A", "Additional context: Applies to the whole card"] },
+        q2: { answers: [] },
+      },
+    );
+  });
+
   it.effect("preserves explicit Codex turn policy overrides", () =>
     Effect.gen(function* () {
       const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
