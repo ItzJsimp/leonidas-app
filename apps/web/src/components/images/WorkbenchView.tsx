@@ -1,20 +1,13 @@
-import {
-  DownloadIcon,
-  ImageIcon,
-  StarIcon,
-  PaintbrushIcon,
-  PenLineIcon,
-  RotateCcwIcon,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { DownloadIcon, PenLineIcon, RotateCcwIcon, StarIcon } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "../ui/button";
-import { Textarea } from "../ui/textarea";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { exportImage, type ImageExportFormat } from "./imageExport";
 import { toastManager } from "../ui/toast";
 import { ImagesSetup } from "./ImagesSetup";
-import { ProgressBar } from "../commandCenter/charts";
+import { EditInspector } from "./EditInspector";
+import { EditToolStrip, type EditTool } from "./EditToolStrip";
 import type { CreateMemory } from "./useCreateMemory";
 import type { ImagesApi, GenerateRequest } from "./useImagesCatalog";
 import { ImageMaskCanvas } from "./ImageMaskCanvas";
@@ -25,19 +18,25 @@ export function WorkbenchView({
   api,
   onChange,
   focusItemId,
+  notices,
 }: {
   readonly api: ImagesApi;
   readonly onChange: (patch: Partial<CreateMemory>) => void;
   /** A picture to select when the tab opens, from the Create results. Read once per visit. */
   readonly focusItemId?: string | null;
+  /** The project picker, setup card and queue bar from the page. */
+  readonly notices?: ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(focusItemId ?? null);
   const [pendingJobId, setPendingJobId] = useState<string | null>(null);
-  const [masking, setMasking] = useState(false);
+  const [tool, setTool] = useState<EditTool>("brush");
+  const [brushSize, setBrushSize] = useState(52);
+  const [erase, setErase] = useState(false);
+  const [clears, setClears] = useState(0);
   const [mask, setMask] = useState<{ readonly itemId: string; readonly png: string } | null>(null);
   const [maskBusy, setMaskBusy] = useState(false);
   const [editMode, setEditMode] = useState<"edit" | "variation">("edit");
-  const editRef = useRef<HTMLTextAreaElement>(null);
+  const [focusKey, setFocusKey] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportFormat, setExportFormat] = useState<ImageExportFormat>("png");
   const [editPrompt, setEditPrompt] = useState("");
@@ -67,7 +66,6 @@ export function WorkbenchView({
     setSelectedId(itemId);
     setPendingJobId(null);
     setMask(null);
-    setMasking(false);
     setMaskBusy(false);
   };
   const generate = async (request: GenerateRequest) => {
@@ -80,10 +78,59 @@ export function WorkbenchView({
     ) {
       setPendingJobId(result.jobId);
       setMask(null);
-      setMasking(false);
       setMaskBusy(false);
     }
     return result;
+  };
+  const brushReason = !selected
+    ? "Pick an image first"
+    : selected.width > 2048 || selected.height > 2048
+      ? "This picture is too large to paint on"
+      : null;
+  const activeTool: EditTool = tool === "brush" && brushReason ? "instruct" : tool;
+  const masking = activeTool === "brush";
+  const fluxModel = api.catalog.find((model) => model.id === "flux2klein");
+  const fluxReady = fluxModel?.state === "ready";
+  const modelReady = activeTool === "upscale" || fluxReady;
+  const maskPending = masking && mask?.itemId !== selected?.id;
+  const tooLarge = !selected || selected.width > 2048 || selected.height > 2048;
+  const canApply =
+    !running &&
+    !!selected &&
+    (activeTool === "upscale"
+      ? !tooLarge
+      : !!editPrompt.trim() && !maskBusy && !maskPending && fluxReady);
+  const pickTool = (next: EditTool) => {
+    setTool(next);
+    setMask(null);
+    setMaskBusy(false);
+    if (next === "instruct") setFocusKey((key) => key + 1);
+  };
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    if (!selected || !canApply) return;
+    const base = {
+      referenceItemId: selected.id,
+      width: generationWidth,
+      height: generationHeight,
+      count: 1,
+      steps: null,
+      guidance: null,
+      sampler: null,
+      negativePrompt: "",
+    };
+    void generate(
+      activeTool === "upscale"
+        ? { ...base, prompt: "Enlarge the image 2x", modelIds: ["upscale"], seed: selected.seed }
+        : {
+            ...base,
+            prompt: editPrompt.trim(),
+            modelIds: ["flux2klein"],
+            seed:
+              activeTool === "instruct" && editMode === "variation" ? randomSeed() : selected.seed,
+            ...(masking && mask?.itemId === selected.id ? { maskPng: mask.png } : {}),
+          },
+    );
   };
   const exportSelected = async () => {
     if (!selectedUrl) return;
@@ -100,67 +147,68 @@ export function WorkbenchView({
       setExporting(false);
     }
   };
+  const previous = selected
+    ? versions[versions.findIndex((item) => item.id === selected.id) + 1]
+    : undefined;
+  const importLabel = (className: string, text: string) =>
+    api.importReference ? (
+      <label
+        className={`inline-flex cursor-pointer items-center rounded-lg border font-medium focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring ${className}`}
+      >
+        {importing ? "Importing" : text}
+        <input
+          type="file"
+          accept="image/png"
+          className="sr-only"
+          aria-label="Import a PNG reference"
+          disabled={importing}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file || importing) return;
+            const controller = new AbortController();
+            importController.current = controller;
+            setImporting(true);
+            void api
+              .importReference?.(file, controller.signal)
+              .then((itemId) => {
+                if (itemId && !controller.signal.aborted) selectImage(itemId);
+              })
+              .finally(() => {
+                if (importController.current === controller) importController.current = null;
+                if (!controller.signal.aborted) setImporting(false);
+              });
+          }}
+        />
+      </label>
+    ) : null;
   return (
-    <div className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1fr)_8.25rem]">
-      <section aria-label="Selected image" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {api.importReference ? (
-            <label className="inline-flex min-h-8 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring">
-              {importing ? "Importing" : "Import PNG"}
-              <input
-                type="file"
-                accept="image/png"
-                className="sr-only"
-                aria-label="Import a PNG reference"
-                disabled={importing}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file || importing) return;
-                  const controller = new AbortController();
-                  importController.current = controller;
-                  setImporting(true);
-                  void api
-                    .importReference?.(file, controller.signal)
-                    .then((itemId) => {
-                      if (itemId && !controller.signal.aborted) selectImage(itemId);
-                    })
-                    .finally(() => {
-                      if (importController.current === controller) importController.current = null;
-                      if (!controller.signal.aborted) setImporting(false);
-                    });
-                }}
-              />
-            </label>
-          ) : null}
+    <div className="flex min-h-full flex-1 flex-col min-[728px]:flex-row">
+      <EditToolStrip tool={activeTool} onSelect={pickTool} brushReason={brushReason} />
+      <section
+        aria-label="Selected image"
+        className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-4 bg-muted p-4"
+      >
+        <div className="w-full empty:hidden">{notices}</div>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          {importLabel("min-h-8 px-2.5 text-xs", "Import PNG")}
           <Button
-            variant={!masking ? "secondary" : "outline"}
+            variant="ghost"
             size="sm"
-            disabled={!selected}
-            onClick={() => {
-              setMasking(false);
-              setMask(null);
-              setMaskBusy(false);
-              editRef.current?.focus();
-            }}
+            disabled={!previous}
+            onClick={() => previous && selectImage(previous.id)}
           >
-            <PenLineIcon />
-            Edit with words
+            <RotateCcwIcon />
+            Undo
           </Button>
           <Button
-            variant={masking ? "secondary" : "outline"}
+            variant="ghost"
             size="sm"
-            aria-pressed={masking}
-            disabled={!selected || selected.width > 2048 || selected.height > 2048}
-            onClick={() => {
-              setMasking(!masking);
-              setMask(null);
-              setMaskBusy(false);
-              setEditMode("edit");
-            }}
+            disabled={!selected}
+            onClick={() => selected && void api.keep(selected, !selected.kept)}
           >
-            <PaintbrushIcon />
-            Brush
+            <StarIcon />
+            {selected?.kept ? "Kept" : "Keep"}
           </Button>
           <Select
             value={exportFormat}
@@ -180,69 +228,45 @@ export function WorkbenchView({
           <Button
             variant="outline"
             size="sm"
-            disabled={!selected || selected.width > 2048 || selected.height > 2048}
-            onClick={() => {
-              if (!selected) return;
-              void generate({
-                prompt: "Enlarge the image 2x",
-                referenceItemId: selected.id,
-                modelIds: ["upscale"],
-                width: generationWidth,
-                height: generationHeight,
-                seed: selected.seed,
-                count: 1,
-                steps: null,
-                guidance: null,
-                sampler: null,
-                negativePrompt: "",
-              });
-            }}
-          >
-            Upscale 2x
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="View previous version"
-            disabled={
-              !selected || !versions[versions.findIndex((item) => item.id === selected.id) + 1]
-            }
-            onClick={() => {
-              const previous = versions[versions.findIndex((item) => item.id === selected?.id) + 1];
-              if (previous) selectImage(previous.id);
-            }}
-          >
-            <RotateCcwIcon />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!selected}
-            onClick={() => selected && void api.keep(selected, !selected.kept)}
-          >
-            <StarIcon />
-            {selected?.kept ? "Kept" : "Keep"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             disabled={!selectedUrl || exporting}
             onClick={() => void exportSelected()}
           >
             <DownloadIcon />
-            {exporting ? "Exporting" : "Export"}
+            {exporting ? "Exporting" : "Save copy"}
           </Button>
         </div>
-        <div className="flex min-h-80 flex-1 items-center justify-center overflow-hidden rounded-xl bg-muted p-3">
-          {api.setup && api.setupState && !api.setupState.installedModelIds?.length ? (
-            <ImagesSetup api={api} />
-          ) : selectedUrl && selected ? (
+        {failed.map((item) => (
+          <div
+            key={item.id}
+            role={item.status === "error" ? "alert" : "status"}
+            className="flex w-full max-w-md flex-col gap-1.5 rounded-lg border border-error/40 bg-error-surface p-3 text-sm"
+          >
+            <span className="wrap-anywhere">{item.error ?? "Stopped"}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={() => {
+                setPendingJobId(item.jobId);
+                void api.retry(item);
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        ))}
+        {api.setup && api.setupState && !api.setupState.installedModelIds?.length ? (
+          <ImagesSetup api={api} />
+        ) : selectedUrl && selected ? (
+          <div className="relative flex w-full flex-1 items-center justify-center">
             <ImageMaskCanvas
-              key={`${selected.id}:${masking}`}
+              key={`${selected.id}:${masking}:${clears}`}
               url={selectedUrl}
               width={selected.width}
               height={selected.height}
               enabled={masking}
+              brushSize={brushSize}
+              erase={erase}
               alt={selected.prompt}
               onMask={(png) => setMask(png ? { itemId: selected.id, png } : null)}
               onBusy={setMaskBusy}
@@ -254,173 +278,98 @@ export function WorkbenchView({
                 })
               }
             />
-          ) : (
-            <div className="flex flex-col items-center gap-3 p-6 text-center text-muted-foreground">
-              <ImageIcon className="size-8" />
-              <p className="text-sm">
-                {running ? "Your image is being generated." : "Describe an image to start."}
-              </p>
+            {running ? (
+              <div
+                role="status"
+                className="absolute inset-0 flex items-end justify-center bg-background/60 p-6"
+              >
+                <span className="rounded-lg bg-popover px-3 py-2 text-sm font-medium">
+                  {running.totalSteps
+                    ? `Working, step ${running.completedSteps ?? 0} of ${running.totalSteps}`
+                    : "Working"}
+                </span>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center">
+            <PenLineIcon className="size-7 text-muted-foreground" />
+            <p className="text-sm font-semibold">
+              {running ? "Your image is being generated" : "Nothing to edit yet"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Pick an image from your Library, or drop a PNG here.
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => onChange({ view: "gallery" })}>
+                Open Library
+              </Button>
+              {importLabel("min-h-7 border-input px-2.5 text-xs", "Upload")}
             </div>
-          )}
-        </div>
-        {selected ? (
-          <form
-            className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!editPrompt.trim() || maskBusy || (masking && mask?.itemId !== selected.id))
-                return;
-              void generate({
-                prompt: editPrompt.trim(),
-                referenceItemId: selected.id,
-                modelIds: ["flux2klein"],
-                width: generationWidth,
-                height: generationHeight,
-                seed: editMode === "variation" ? randomSeed() : selected.seed,
-                ...(masking && mask?.itemId === selected.id ? { maskPng: mask.png } : {}),
-                count: 1,
-                steps: null,
-                guidance: null,
-                sampler: null,
-                negativePrompt: "",
-              });
-            }}
+          </div>
+        )}
+        {versions.length ? (
+          <div
+            className="flex max-w-full items-center gap-2 overflow-x-auto"
+            role="group"
+            aria-label="Image versions"
           >
-            <Textarea
-              ref={editRef}
-              aria-label="Image edit instructions"
-              placeholder="Describe a change"
-              value={editPrompt}
-              maxLength={4000}
-              onChange={(event) => setEditPrompt(event.target.value)}
-              className="min-h-10 min-w-0 flex-1 basis-full lg:basis-48"
-            />
-            <div
-              role="group"
-              aria-label="Edit mode"
-              className="flex shrink-0 overflow-hidden rounded-md border"
-            >
-              <Button
-                type="button"
-                size="sm"
-                variant={editMode === "edit" ? "secondary" : "ghost"}
-                aria-pressed={editMode === "edit"}
-                onClick={() => setEditMode("edit")}
-              >
-                Edit this image
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={editMode === "variation" ? "secondary" : "ghost"}
-                aria-pressed={editMode === "variation"}
-                onClick={() => {
-                  setEditMode("variation");
-                  setMasking(false);
-                  setMask(null);
-                  setMaskBusy(false);
-                }}
-              >
-                New variation
-              </Button>
-            </div>
-            <Button
-              type="submit"
-              disabled={
-                !editPrompt.trim() ||
-                maskBusy ||
-                (masking && mask?.itemId !== selected.id) ||
-                !api.catalog.some((model) => model.id === "flux2klein" && model.state === "ready")
-              }
-            >
-              Apply
-            </Button>
-          </form>
+            {versions.map((item) => {
+              const url = api.imageUrl(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`View ${item.modelLabel}, seed ${item.seed}`}
+                  aria-pressed={selected?.id === item.id}
+                  onClick={() => selectImage(item.id)}
+                  className="size-12 shrink-0 overflow-hidden rounded-md border-2 border-transparent outline-hidden aria-pressed:border-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  {url ? (
+                    <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                  ) : null}
+                </button>
+              );
+            })}
+            <span className="ms-1 shrink-0 text-xs text-muted-foreground">
+              {versions.length} {versions.length === 1 ? "version" : "versions"}
+            </span>
+          </div>
         ) : null}
       </section>
-      <aside
-        aria-label="Image versions"
-        className="flex min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold">Versions</h2>
-        </div>
-        {running ? (
-          <div role="status" className="flex flex-col gap-2 rounded-lg border p-2 text-xs">
-            <span>Generating</span>
-            {running.totalSteps ? (
-              <>
-                <ProgressBar
-                  percent={Math.round(((running.completedSteps ?? 0) / running.totalSteps) * 100)}
-                  label="Image generation"
-                />
-                <span>
-                  Step {running.completedSteps ?? 0} of {running.totalSteps}
-                </span>
-              </>
-            ) : null}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void api.cancel(true, running.jobId)}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : null}
-        {failed.map((item) => (
-          <div
-            key={item.id}
-            role={item.status === "error" ? "alert" : "status"}
-            className="flex flex-col gap-2 rounded-lg border p-2 text-xs"
-          >
-            <span className="wrap-anywhere">{item.error ?? "Stopped"}</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setPendingJobId(item.jobId);
-                void api.retry(item);
-              }}
-            >
-              Retry
-            </Button>
-          </div>
-        ))}
-        <div className="grid grid-cols-4 gap-2 xl:grid-cols-1">
-          {versions.map((item) => {
-            const url = api.imageUrl(item);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-label={`View ${item.modelLabel}, seed ${item.seed}`}
-                aria-pressed={selected?.id === item.id}
-                onClick={() => selectImage(item.id)}
-                className="overflow-hidden rounded-lg border p-1 text-start outline-hidden aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                {url ? (
-                  <img
-                    src={url}
-                    alt={item.prompt}
-                    loading="lazy"
-                    className="aspect-square w-full rounded-sm object-cover"
-                  />
-                ) : null}
-                <span className="block truncate px-1 pt-1 text-2xs text-muted-foreground">
-                  {item.modelLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {!versions.length ? (
-          <p className="text-xs text-muted-foreground">Your images appear here.</p>
-        ) : null}
-        <Button variant="ghost" size="sm" onClick={() => onChange({ view: "gallery" })}>
-          Open Library
-        </Button>
-      </aside>
+      <EditInspector
+        tool={activeTool}
+        onSubmit={apply}
+        prompt={editPrompt}
+        onPrompt={setEditPrompt}
+        brushSize={brushSize}
+        onBrushSize={setBrushSize}
+        erase={erase}
+        onErase={setErase}
+        onClear={() => {
+          setClears((count) => count + 1);
+          setMask(null);
+          setMaskBusy(false);
+        }}
+        editMode={editMode}
+        onEditMode={setEditMode}
+        size={
+          selected
+            ? `${selected.width} x ${selected.height} to ${selected.width * 2} x ${selected.height * 2}`
+            : "No image"
+        }
+        modelLabel={
+          activeTool === "upscale"
+            ? (api.catalog.find((model) => model.id === "upscale")?.label ?? "Upscale")
+            : (fluxModel?.label ?? "FLUX.2 klein 4B")
+        }
+        modelReady={modelReady}
+        canApply={canApply}
+        running={running}
+        onCancel={() => running && void api.cancel(true, running.jobId)}
+        onSeeModels={() => onChange({ view: "models" })}
+        focusKey={focusKey}
+      />
     </div>
   );
 }

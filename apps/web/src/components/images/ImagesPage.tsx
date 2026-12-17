@@ -344,12 +344,12 @@ function ImagesPageBody({
             }}
             onReuse={reuse}
           />
+        ) : memory.view === "edit" ? (
+          <WorkbenchView api={api} onChange={patch} focusItemId={editItemId} notices={notices} />
         ) : (
           <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 p-4 sm:p-6">
             {notices}
-            {memory.view === "edit" ? (
-              <WorkbenchView api={api} onChange={patch} focusItemId={editItemId} />
-            ) : memory.view === "models" ? (
+            {memory.view === "models" ? (
               <ModelsView
                 catalog={catalog}
                 hardware={api.hardware}
