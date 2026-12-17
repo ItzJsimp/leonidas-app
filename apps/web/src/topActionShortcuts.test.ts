@@ -14,6 +14,8 @@ const TOP_ACTION_COMMANDS = [
   "thread.stop",
   "approval.accept",
   "tasks.open",
+  "notifications.open",
+  "chatPanes.toggle",
   "commandPalette.toggle",
   "settings.open",
 ] as const;

@@ -71,7 +71,10 @@ export const MENUS: readonly MenuDefinition[] = [
   {
     id: "tasks",
     label: "Tasks",
-    entries: [{ label: "Open tasks", route: "/tasks" }],
+    entries: [
+      { label: "Open tasks", command: "tasks.open" },
+      { label: "Notifications", command: "notifications.open" },
+    ],
   },
   {
     id: "tools",
