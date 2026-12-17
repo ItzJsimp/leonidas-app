@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "@effect/vitest";
 
 import {
   BLANK_SEARCH,
+  previewKind,
   applyRecipient,
   recipientSuggestions,
   changeTargets,
@@ -256,5 +257,14 @@ describe("recipient suggestions", () => {
       applyRecipient("ana@x.test, sa", "rivera@example.test"),
       "ana@x.test, rivera@example.test, ",
     );
+  });
+});
+
+describe("previewKind", () => {
+  it("opens PDFs and pictures, and saves everything else", () => {
+    assert.equal(previewKind("application/pdf", "a.bin"), "pdf");
+    assert.equal(previewKind("application/octet-stream", "Invoice.PDF"), "pdf");
+    assert.equal(previewKind("image/jpeg", "photo"), "image");
+    assert.equal(previewKind("application/zip", "files.zip"), null);
   });
 });

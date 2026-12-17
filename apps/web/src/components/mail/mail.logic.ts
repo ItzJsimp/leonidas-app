@@ -355,3 +355,13 @@ export function applyRecipient(field: string, address: string): string {
     .filter(Boolean);
   return `${[...done, address].join(", ")}, `;
 }
+
+const PICTURE = /^image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml)$/i;
+
+/** How the reader can show an attachment in the app, or null when it only saves. */
+export function previewKind(mimeType: string, name: string): "image" | "pdf" | null {
+  // Senders often label files application/octet-stream, so the name decides too.
+  if (/^application\/pdf$/i.test(mimeType) || /\.pdf$/i.test(name)) return "pdf";
+  if (PICTURE.test(mimeType) || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(name)) return "image";
+  return null;
+}

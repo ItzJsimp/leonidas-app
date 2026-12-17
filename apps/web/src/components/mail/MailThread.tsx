@@ -23,12 +23,14 @@ import { WindowLoading } from "~/components/twoState/RailWindow";
 
 import { IconAction, TriageButtons } from "./MailList";
 import { MailBody } from "./MailBody";
+import { MailAttachmentPreview, type OpenAttachment } from "./MailAttachmentPreview";
 import { download, MessageMenu } from "./MailMessageMenu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { htmlToText } from "./mailHtml";
 import {
   type ComposeFields,
   findCode,
+  previewKind,
   forwardFields,
   formatMailFull,
   recipientLabel,
@@ -126,13 +128,23 @@ function MessageCard(props: {
 }) {
   const { m } = props;
   const readAttachment = useMailAttachment();
-  const save = async (index: number) => {
+  const [opened, setOpened] = useState<OpenAttachment | null>(null);
+  // PDFs and pictures open in the app. Other files save, as before.
+  const open = async (index: number) => {
     const file = await readAttachment(props.mailbox, m.id, index);
     if (!file.ok) {
       props.onNotice(file.message);
       return;
     }
-    download(new Blob([fromBase64Url(file.data)], { type: file.mimeType }), file.name);
+    const kind = previewKind(file.mimeType, file.name);
+    const type = kind === "pdf" ? "application/pdf" : file.mimeType;
+    const blob = new Blob([fromBase64Url(file.data)], { type });
+    if (kind === null) download(blob, file.name);
+    else setOpened({ name: file.name, kind, blob, url: URL.createObjectURL(blob) });
+  };
+  const closePreview = () => {
+    if (opened) URL.revokeObjectURL(opened.url);
+    setOpened(null);
   };
   const name = senderLabel(m.fromName, m.fromAddress);
   const starred = m.labelIds.includes("STARRED");
@@ -194,8 +206,8 @@ function MessageCard(props: {
               <li key={`${at}:${file}`}>
                 <button
                   type="button"
-                  aria-label={`Download ${file}`}
-                  onClick={() => void save(at)}
+                  aria-label={`${previewKind("", file) ? "Open" : "Download"} ${file}`}
+                  onClick={() => void open(at)}
                   className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:min-h-11"
                 >
                   <PaperclipIcon aria-hidden className="size-3.5" />
@@ -205,6 +217,7 @@ function MessageCard(props: {
             ))}
           </ul>
         ) : null}
+        <MailAttachmentPreview file={opened} onClose={closePreview} />
       </div>
     </article>
   );

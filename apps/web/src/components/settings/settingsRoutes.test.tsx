@@ -44,7 +44,6 @@ vi.mock("./OpenSourceLicenses", () => ({
 }));
 vi.mock("./ProjectsSettings", () => ({ ProjectsSettings: marker("projects") }));
 vi.mock("./ProviderSettingsPanel", () => ({ ProviderSettingsPanel: marker("providers") }));
-vi.mock("./ScheduledTasksSettings", () => ({ ScheduledTasksSettings: marker("scheduled-tasks") }));
 vi.mock("./SnapShotSettings", () => ({ SnapShotSettings: marker("snap-shot") }));
 vi.mock("./SourceControlSettings", () => ({
   SourceControlSettingsPanel: marker("source-control"),

@@ -3718,6 +3718,7 @@ describe("OrchestratorMcpService askUser", () => {
     }>;
     readonly dispatched?: Array<Record<string, unknown>>;
     readonly includeActiveRun?: boolean;
+    readonly driver?: string;
   }) {
     const dispatched = options.dispatched ?? [];
     let recordedRequestId: RuntimeRequestId | null = null;
@@ -3783,7 +3784,13 @@ describe("OrchestratorMcpService askUser", () => {
       }),
       ServerSettings.layerTest(),
       spawnGateServices,
-      Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed(
+          options.driver === undefined
+            ? []
+            : ([{ instanceId: providerInstanceId, driver: options.driver }] as never),
+        ),
+      }),
       Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
         list: () => Effect.succeed([]),
       }),
@@ -3949,6 +3956,42 @@ describe("OrchestratorMcpService askUser", () => {
       );
     }),
   );
+
+  it.effect("keeps an Antigravity card open past the 3 minute client limit", () => {
+    let runStatus: "running" | "completed" = "running";
+    const dispatched: Array<Record<string, unknown>> = [];
+    return Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const fiber = yield* mcp
+        .askUser(scope, { questions: [sampleQuestion] })
+        .pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("170 seconds");
+      const early = fiber.pollUnsafe();
+      assert.isDefined(early, "the call must return before the client gives up at 180s");
+      assert.equal((yield* Fiber.join(fiber)).status, "timed_out");
+      const statuses = () => dispatched.map((command) => command.requestStatus);
+      assert.deepEqual(statuses(), ["pending"]);
+
+      // An identical call without a clientRequestId reattaches to the same card.
+      const again = yield* mcp
+        .askUser(scope, { questions: [sampleQuestion] })
+        .pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("170 seconds");
+      yield* Fiber.join(again);
+      assert.equal(new Set(dispatched.map((command) => command.requestId)).size, 1);
+
+      // A card nobody waits on closes when the run ends.
+      runStatus = "completed";
+      yield* TestClock.adjust("1 second");
+      assert.include(statuses(), "cancelled");
+    }).pipe(
+      Effect.provide(
+        makeAskLayer({ dispatched, driver: "antigravity", runStatus: () => runStatus }),
+      ),
+    );
+  });
 
   it.effect("allows multiple questions in one run for new and beginner users", () =>
     Effect.gen(function* () {

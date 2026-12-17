@@ -842,7 +842,7 @@ export const OrchestratorMcpAskUserResult = Schema.Union([
   Schema.Struct({
     status: Schema.Literals(["cancelled", "timed_out"]).annotate({
       description:
-        "cancelled: user cancelled or run ended. timed_out: no answer in time. Ask again with a new `clientRequestId` if still needed.",
+        "cancelled: user cancelled or run ended. timed_out: no answer yet. Antigravity: call again with the same arguments, because the card may still be open. Others: the card closed, so use a new `clientRequestId` to ask again.",
     }),
     requestId: RuntimeRequestId,
   }),
