@@ -17,7 +17,7 @@ import { ComposerVoiceButton } from "../voice/ComposerVoiceButton";
 import { useVoiceHost, VoiceSlot } from "../voice/VoiceSlot";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
-import { type ComposerSession, resolveSessionQuestionAttachmentTarget } from "./composerSession";
+import { type ComposerSession } from "./composerSession";
 import { useComposerHeldRequestIds } from "./composerTypingGuard";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 
@@ -559,6 +559,7 @@ export interface ChatComposerProps {
   activePendingIsResponding: boolean;
   activePendingDraftAnswers: Record<string, PendingUserInputDraftAnswer>;
   activePendingQuestionIndex: number;
+  activePendingAdditionalContext: string;
   respondingRequestIds: RuntimeRequestId[];
 
   // Plan
@@ -605,13 +606,12 @@ export interface ChatComposerProps {
   onAdvanceActivePendingUserInput: () => void;
   onDismissActivePendingUserInput: (requestId: RuntimeRequestId) => void;
   onPreviousActivePendingUserInputQuestion: () => void;
-  onChangeActivePendingUserInputCustomAnswer: (
-    questionId: string,
-    value: string,
-    nextCursor: number,
-    expandedCursor: number,
-    cursorAdjacentToMention: boolean,
-  ) => void;
+  onChangeActivePendingUserInputCustomAnswer: (questionId: string, value: string) => void;
+  onChangeActivePendingUserInputAdditionalContext: (value: string) => void;
+  onSelectActivePendingUserInputQuestionIndex: (index: number) => void;
+  onSkipActivePendingUserInputQuestion: (questionId: string, optionValue: string | null) => void;
+  onUseRecommendedActivePendingUserInput: () => void;
+  onSubmitActivePendingUserInput: (answersOverride?: Record<string, string | string[]>) => void;
 
   onProviderModelSelect: (
     instanceId: ProviderInstanceId,
@@ -666,6 +666,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingIsResponding: incomingPendingIsResponding,
     activePendingDraftAnswers,
     activePendingQuestionIndex,
+    activePendingAdditionalContext,
     respondingRequestIds,
     showPlanFollowUpPrompt,
     activeProposedPlan,
@@ -691,6 +692,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onDismissActivePendingUserInput,
     onPreviousActivePendingUserInputQuestion,
     onChangeActivePendingUserInputCustomAnswer,
+    onChangeActivePendingUserInputAdditionalContext,
+    onSelectActivePendingUserInputQuestionIndex,
+    onSkipActivePendingUserInputQuestion,
+    onUseRecommendedActivePendingUserInput,
+    onSubmitActivePendingUserInput,
     onProviderModelSelect: applyProviderModelSelect,
     onOpenProviderSetup,
     getModelDisabledReason,
@@ -783,7 +789,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const pendingUserInputs = holdingUserInput ? [] : incomingPendingUserInputs;
   const activePendingProgress = holdingUserInput ? null : incomingPendingProgress;
   const activePendingIsResponding = !holdingUserInput && incomingPendingIsResponding;
-  const isLiteralPendingAnswer = activePendingProgress?.activeQuestion?.initialAnswer !== undefined;
+  // Question answers live inline inside ComposerPendingUserInputPanel; the main composer stays normal.
+  const isLiteralPendingAnswer = false;
   // Opening a running thread resyncs for a few frames. Show the sync row, and
   // hide the tasks row for it, only when the sync lasts. Logic that depends on
   // the real phase keeps reading `props.threadSyncPhase`.
@@ -798,12 +805,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // happened while they awaited.
   const composerDraftTargetKeyRef = useRef("");
   composerDraftTargetKeyRef.current = composerDraftTargetKey;
-  const questionAttachmentTarget = resolveSessionQuestionAttachmentTarget({
-    environmentId,
-    activeThreadId,
-    pendingUserInput: pendingUserInputs[0] ?? null,
-    activePendingProgress,
-  });
+  const questionAttachmentTarget: DraftId | null = null;
   const attachmentDraftTarget = questionAttachmentTarget ?? composerDraftTarget;
   const attachmentDraft = useComposerThreadDraft(attachmentDraftTarget);
   const attachmentTargetKey = composerTargetKey(attachmentDraftTarget);
@@ -811,7 +813,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // the one captured in the closure that started it.
   const attachmentTargetKeyRef = useRef(attachmentTargetKey);
   attachmentTargetKeyRef.current = attachmentTargetKey;
-  const questionPreparations = useQuestionAttachmentPreparation((state) => state.counts);
   const prompt = composerDraft.prompt;
   const composerImages = attachmentDraft.images;
   const composerFiles = attachmentDraft.files;
@@ -1091,10 +1092,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? "Select at least one model." : null) ??
-    (activePendingProgress
-      ? attachmentBlockReason
-      : (attachmentBlockReason ??
-        (multipleModelSelections === null ? providerSendBlockReason : null)));
+    attachmentBlockReason ??
+    (multipleModelSelections === null ? providerSendBlockReason : null);
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = useMemo(
     () => selectedProviderEntry?.snapshot ?? null,
@@ -1345,7 +1344,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Composer-local state
   // ------------------------------------------------------------------
   const [composerCursor, setComposerCursor] = useState(() => {
-    const value = isLiteralPendingAnswer ? (activePendingProgress?.customAnswer ?? prompt) : prompt;
+    const value = prompt;
     return collapseExpandedComposerCursor(value, value.length, isLiteralPendingAnswer);
   });
   const {
@@ -1858,20 +1857,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerSuggestionsVisible = composerMenuOpen;
   const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
   const activePendingUserInput = pendingUserInputs[0] ?? null;
-  const isChoiceOnlyPendingQuestion =
-    activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
+  const isChoiceOnlyPendingQuestion = false;
   // The fork renders approvals in this drawer; upstream moved them to a timeline row we have not ported.
   const showComposerTopDrawer =
     activePendingApproval !== null ||
     pendingUserInputs.length > 0 ||
     (!isComposerCollapsedMobile && showPlanFollowUpPrompt && activeProposedPlan !== null);
-  const showCollapsedMobilePromptRow = isComposerCollapsedMobile && pendingUserInputs.length === 0;
-  const showComposerAttachAction =
-    fileStagingLimit !== null &&
-    (!activePendingProgress ||
-      (supportsQuestionAttachments &&
-        activePendingProgress.activeQuestion?.allowCustomAnswer !== false));
-  const composerFooterHasWideActions = showPlanFollowUpPrompt || activePendingProgress !== null;
+  const showCollapsedMobilePromptRow = isComposerCollapsedMobile;
+  const showComposerAttachAction = fileStagingLimit !== null;
+  const composerFooterHasWideActions = showPlanFollowUpPrompt;
   const isPaneActive = useSplitPane().active;
   const attachShortcutLabel = shortcutLabelForCommand(keybindings, "composer.attach");
   const runThreadAction = useEffectEvent((action: ThreadAction) => {
@@ -1892,9 +1886,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   useEffect(() => subscribeThreadAction(runThreadAction), []);
   const composerFooterActionLayoutKey = useMemo(() => {
-    if (activePendingProgress) {
-      return `pending:${activePendingProgress.questionIndex}:${activePendingProgress.isLastQuestion}:${activePendingIsResponding}`;
-    }
     if (phase === "running") {
       return "running";
     }
@@ -1903,8 +1894,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     return `idle:${composerSendState.hasSendableContent}:${isSendBusy}:${isConnecting}:${isPreparingWorktree}`;
   }, [
-    activePendingIsResponding,
-    activePendingProgress,
     composerSendState.hasSendableContent,
     isConnecting,
     isPreparingWorktree,
@@ -2009,29 +1998,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     controlsVisible: restingControlsVisible,
   } = useRestingComposerControlsLayout(restingControlsHost ?? inlineRestingControlsHost);
   const expandedControlsLayout = useRestingComposerControlsLayout(null, true);
-  const pendingPrimaryAction = useMemo(
-    () =>
-      activePendingProgress
-        ? {
-            questionIndex: activePendingProgress.questionIndex,
-            isLastQuestion: activePendingProgress.isLastQuestion,
-            canAdvance:
-              activePendingProgress.canAdvance &&
-              !attachmentBlockReason &&
-              !(questionPreparations[attachmentTargetKey] ?? 0),
-            isResponding: activePendingIsResponding,
-            isComplete: Boolean(activePendingResolvedAnswers),
-          }
-        : null,
-    [
-      activePendingIsResponding,
-      activePendingProgress,
-      activePendingResolvedAnswers,
-      attachmentBlockReason,
-      questionPreparations,
-      attachmentTargetKey,
-    ],
-  );
+  const pendingPrimaryAction = null;
   const showResumeAction =
     canResume && !composerDraftHasUserContent(composerDraft) && !isEditingQueuedMessage;
   const collapsedComposerPrimaryActionDisabled =
@@ -2489,58 +2456,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerMenuSearchKey,
   ]);
 
-  const lastSyncedPendingInputRef = useRef<{
-    requestId: string | null;
-    questionId: string | null;
-  } | null>(null);
-
-  useEffect(() => {
-    const nextCustomAnswer = activePendingProgress?.customAnswer;
-    if (typeof nextCustomAnswer !== "string") {
-      // The question is gone and the editor shows the thread draft again. The
-      // ref still holds the last answer text, and Send reads the ref. Place
-      // the caret at the end so the next keystroke appends.
-      if (lastSyncedPendingInputRef.current !== null) {
-        promptRef.current = prompt;
-        const { cursor, trigger } = composerStateAtPromptEnd(prompt);
-        setComposerCursor(cursor);
-        resetComposerTrigger(trigger);
-      }
-      lastSyncedPendingInputRef.current = null;
-      return;
-    }
-
-    const nextRequestId = activePendingUserInput?.requestId ?? null;
-    const nextQuestionId = activePendingProgress?.activeQuestion?.id ?? null;
-    const questionChanged =
-      lastSyncedPendingInputRef.current?.requestId !== nextRequestId ||
-      lastSyncedPendingInputRef.current?.questionId !== nextQuestionId;
-    const textChangedExternally = promptRef.current !== nextCustomAnswer;
-
-    lastSyncedPendingInputRef.current = {
-      requestId: nextRequestId,
-      questionId: nextQuestionId,
-    };
-
-    if (!questionChanged && !textChangedExternally) {
-      return;
-    }
-
-    promptRef.current = nextCustomAnswer;
-    const { cursor, trigger } = composerStateAtPromptEnd(nextCustomAnswer, isLiteralPendingAnswer);
-    setComposerCursor(cursor);
-    resetComposerTrigger(trigger);
-    setComposerHighlightedItemId(null);
-  }, [
-    activePendingProgress?.customAnswer,
-    activePendingProgress?.activeQuestion?.id,
-    isLiteralPendingAnswer,
-    activePendingUserInput?.requestId,
-    prompt,
-    promptRef,
-    resetComposerTrigger,
-  ]);
-
   // ------------------------------------------------------------------
   // Reset compositor state on thread/draft change
   // ------------------------------------------------------------------
@@ -2713,22 +2628,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       contextIds: string[],
     ) => {
       expandComposerForEditorChange();
-      if (activePendingProgress?.activeQuestion && pendingUserInputs.length > 0) {
-        if (activePendingProgress.activeQuestion.allowCustomAnswer === false) return;
-        setComposerCursor(nextCursor);
-        promptRef.current = nextPrompt;
-        setComposerTrigger(
-          cursorAdjacentToMention ? null : detectComposerTrigger(nextPrompt, expandedCursor),
-        );
-        onChangeActivePendingUserInputCustomAnswer(
-          activePendingProgress.activeQuestion.id,
-          nextPrompt,
-          nextCursor,
-          expandedCursor,
-          cursorAdjacentToMention,
-        );
-        return;
-      }
       onTypingGuardDraftChange();
       promptRef.current = nextPrompt;
       setPrompt(nextPrompt);
@@ -2834,11 +2733,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
     },
     [
-      activePendingProgress?.activeQuestion,
       expandComposerForEditorChange,
       onTypingGuardDraftChange,
-      pendingUserInputs.length,
-      onChangeActivePendingUserInputCustomAnswer,
       promptRef,
       setPrompt,
       setComposerTrigger,
@@ -2881,12 +2777,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         };
       },
     ): boolean => {
-      if (
-        activePendingUserInput &&
-        activePendingProgress?.activeQuestion?.allowCustomAnswer === false
-      ) {
-        return false;
-      }
       const currentText = promptRef.current;
       const safeStart = Math.max(0, Math.min(currentText.length, rangeStart));
       const safeEnd = Math.max(safeStart, Math.min(currentText.length, rangeEnd));
@@ -2917,19 +2807,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         });
       }
       promptRef.current = next.text;
-      const activePendingQuestion = activePendingProgress?.activeQuestion;
-      if (activePendingQuestion && activePendingUserInput) {
-        onChangeActivePendingUserInputCustomAnswer(
-          activePendingQuestion.id,
-          next.text,
-          nextCursor,
-          nextExpandedCursor,
-          isLiteralPendingAnswer,
-        );
-      } else {
-        setPrompt(next.text);
-        onTypingGuardDraftChange();
-      }
+      setPrompt(next.text);
+      onTypingGuardDraftChange();
       setComposerCursor(nextCursor);
       setComposerTrigger(
         isLiteralPendingAnswer ? null : detectComposerTrigger(next.text, nextExpandedCursor),
@@ -2946,16 +2825,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       return true;
     },
-    [
-      activePendingProgress?.activeQuestion,
-      activePendingUserInput,
-      isLiteralPendingAnswer,
-      onChangeActivePendingUserInputCustomAnswer,
-      onTypingGuardDraftChange,
-      promptRef,
-      setPrompt,
-      setComposerTrigger,
-    ],
+    [isLiteralPendingAnswer, onTypingGuardDraftChange, promptRef, setPrompt, setComposerTrigger],
   );
 
   const readComposerSnapshot = useCallback((): {
@@ -3250,13 +3120,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) {
       return false;
     }
-    if (activePendingProgress) {
-      return activePendingProgress.isLastQuestion && Boolean(activePendingResolvedAnswers);
-    }
+
     return showPlanFollowUpPrompt || composerSendState.hasSendableContent;
   }, [
-    activePendingProgress,
-    activePendingResolvedAnswers,
     composerSendState.hasSendableContent,
     environmentUnavailable,
     isConnecting,
@@ -3311,7 +3177,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       const submission = submitComposerDraft({
         prompt: promptRef.current,
-        submissionTarget: activePendingProgress ? "pending-user-input" : "provider-turn",
+        submissionTarget: "provider-turn",
         event,
         onSend: (sendEvent) => {
           // ChatView reports its final composed-input preflight through the
@@ -3339,7 +3205,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
     [
       activeThreadId,
-      activePendingProgress,
       attachmentTargetKey,
       onTypingGuardSend,
       blurMobileComposerAfterSend,
@@ -4281,11 +4146,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     timelineOverflows,
   });
   const promptDraftStats = useMemo(
-    () =>
-      isComposerResting || activePendingProgress || prompt.length === 0
-        ? null
-        : computePromptDraftStats(prompt),
-    [activePendingProgress, isComposerResting, prompt],
+    () => (isComposerResting || prompt.length === 0 ? null : computePromptDraftStats(prompt)),
+    [isComposerResting, prompt],
   );
   const expandedComposerImages = isComposerResting
     ? standaloneComposerImages.filter((image) => pendingSnapShotIdSet.has(image.id))
@@ -4874,18 +4736,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   ): Promise<boolean> => {
     if (!activeThreadId || files.length === 0 || isRevertingCheckpointRef.current) return false;
-    if (
-      pendingUserInputs.length > 0 &&
-      (!supportsQuestionAttachments ||
-        activePendingProgress?.activeQuestion?.allowCustomAnswer === false ||
-        activePendingIsResponding)
-    ) {
-      toastManager.add({
-        type: "error",
-        title: "This question cannot take files. Type your answer instead.",
-      });
-      return false;
-    }
+
     // Captured before the awaits below: the user may switch threads while a
     // large image is being compressed, and the attachments and errors belong
     // to the thread the paste happened in.
@@ -4899,10 +4750,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     // requests no inline image chip.
     const imageAttachmentsGetChips =
       !options?.skipImageInlineChip &&
-      (options?.selection !== undefined ||
-        isConnecting ||
-        pendingUserInputs.length > 0 ||
-        projectSelectionRequired);
+      (options?.selection !== undefined || isConnecting || projectSelectionRequired);
 
     // Validation happens synchronously so concurrent pastes see each other:
     // accepted files reserve their attachment slots (via the pending counter)
@@ -5258,7 +5106,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (
         text.length === 0 ||
         isConnecting ||
-        (pendingUserInputs.length > 0 && !options?.allowPendingAnswer) ||
         projectSelectionRequired ||
         (options?.citationCommentAnchor && !composerEditorRef.current)
       ) {
@@ -5294,7 +5141,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [
       applyPromptReplacement,
       isConnecting,
-      pendingUserInputs.length,
       projectSelectionRequired,
       promptRef,
       readComposerSnapshot,
@@ -5969,7 +5815,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       />
                     </ComposerBanner.Actions>
                   </ComposerBanner.Row>
-                ) : !isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
+                ) : pendingUserInputs.length > 0 ? (
                   <ComposerPendingUserInputPanel
                     cacheNote={pendingCacheNote}
                     pendingUserInputs={pendingUserInputs}
@@ -5981,7 +5827,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     }
                     answers={activePendingDraftAnswers}
                     questionIndex={activePendingQuestionIndex}
+                    additionalContext={activePendingAdditionalContext}
                     onToggleOption={onSelectActivePendingUserInputOption}
+                    onChangeCustomAnswer={onChangeActivePendingUserInputCustomAnswer}
+                    onChangeAdditionalContext={onChangeActivePendingUserInputAdditionalContext}
+                    onSelectQuestionIndex={onSelectActivePendingUserInputQuestionIndex}
+                    onSkipQuestion={onSkipActivePendingUserInputQuestion}
+                    onUseRecommended={onUseRecommendedActivePendingUserInput}
+                    onSubmit={onSubmitActivePendingUserInput}
                     onAdvance={onAdvanceActivePendingUserInput}
                     onDismiss={onDismissActivePendingUserInput}
                   />
@@ -5990,77 +5843,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     key={activeProposedPlan.id}
                     planTitle={proposedPlanTitle(activeProposedPlan.planMarkdown) ?? null}
                   />
-                ) : isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
-                  <div data-chat-composer-collapsed-controls="true">
-                    <ComposerPendingUserInputPanel
-                      cacheNote={pendingCacheNote}
-                      pendingUserInputs={pendingUserInputs}
-                      disabled={!canOperateThread}
-                      respondingRequestIds={
-                        activePendingIsResponding && activePendingUserInput
-                          ? [...respondingRequestIds, activePendingUserInput.requestId]
-                          : respondingRequestIds
-                      }
-                      answers={activePendingDraftAnswers}
-                      questionIndex={activePendingQuestionIndex}
-                      onToggleOption={onSelectActivePendingUserInputOption}
-                      onAdvance={onAdvanceActivePendingUserInput}
-                      onDismiss={onDismissActivePendingUserInput}
-                    />
-                    {/* Every phone question gets its Send here: the collapsed prompt row is hidden. */}
-                    {activePendingProgress ? (
-                      <ComposerBanner.Body>
-                        <div
-                          data-chat-composer-mobile-pending-compact="true"
-                          className={cn(
-                            "flex min-w-0 items-center gap-2 rounded-lg border border-border/55 bg-background/55 p-1.5 pl-3 transition-colors hover:bg-background/80",
-                            isChoiceOnlyPendingQuestion && "justify-end",
-                          )}
-                        >
-                          {!isChoiceOnlyPendingQuestion ? (
-                            <button
-                              type="button"
-                              className={cn(
-                                "min-w-0 flex-1 truncate bg-transparent py-1.5 text-left text-sm",
-                                activePendingProgress?.customAnswer
-                                  ? "text-foreground"
-                                  : "text-placeholder",
-                              )}
-                              onPointerDown={(event) => event.preventDefault()}
-                              onClick={expandMobileComposer}
-                              aria-label="Write your own answer"
-                            >
-                              {activePendingProgress?.customAnswer || "Write your own answer"}
-                            </button>
-                          ) : null}
-                          <VoiceSlot host={voiceHost} />
-                          <ComposerPrimaryActions
-                            compact
-                            canOperateThread={canOperateThread}
-                            pendingAction={pendingPrimaryAction}
-                            isRunning={false}
-                            canInterrupt={false}
-                            showPlanFollowUpPrompt={false}
-                            promptHasText={false}
-                            isSendBusy={isSendBusy}
-                            sendDisabledReason={sendDisabledReason}
-                            isConnecting={isConnecting}
-                            isEnvironmentUnavailable={
-                              environmentUnavailable !== null ||
-                              noProviderAvailable ||
-                              projectSelectionRequired
-                            }
-                            isPreparingWorktree={false}
-                            hasSendableContent={false}
-                            preserveComposerFocusOnPointerDown
-                            onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
-                            onInterrupt={handleInterruptPrimaryAction}
-                            onImplementPlanInNewThread={handleImplementPlanInNewThreadPrimaryAction}
-                          />
-                        </div>
-                      </ComposerBanner.Body>
-                    ) : null}
-                  </div>
                 ) : null}
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
@@ -6097,24 +5879,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-transition-prompt="true"
                   className={cn(
                     "relative touch-hit min-w-0 flex-1 bg-transparent p-0 text-left text-sm focus:outline-none",
-                    (activePendingProgress ? activePendingProgress.customAnswer : prompt.trim())
-                      ? "text-foreground"
-                      : "text-placeholder",
+                    prompt.trim() ? "text-foreground" : "text-placeholder",
                   )}
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={isChoiceOnlyPendingQuestion ? undefined : expandMobileComposer}
                   disabled={isChoiceOnlyPendingQuestion}
                 >
                   <span className="block truncate">
-                    {activePendingProgress
-                      ? isChoiceOnlyPendingQuestion
-                        ? "Choose one of the options above"
-                        : activePendingProgress.customAnswer ||
-                          "Type your own answer, or leave this empty to use the option you chose"
-                      : prompt.trim() ||
-                        (showProviderUnavailable
-                          ? "Add an AI account in Settings"
-                          : "Ask anything...")}
+                    {prompt.trim() ||
+                      (showProviderUnavailable
+                        ? "Add an AI account in Settings"
+                        : "Ask anything...")}
                   </span>
                 </button>
                 {collapsedComposerImagePreviews}
@@ -6643,16 +6418,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     }
                     editorRef={composerEditorRef}
                     predictionCandidates={
-                      activePendingProgress || composerSuggestionListVisible
-                        ? undefined
-                        : promptCandidates
+                      composerSuggestionListVisible ? undefined : promptCandidates
                     }
                     richTextEnabled={settings.composerRichTextEnabled}
                     literalText={isLiteralPendingAnswer}
                     isPathQueryActive={() =>
                       resolveActiveComposerTrigger().trigger?.kind === "path"
                     }
-                    value={activePendingProgress ? activePendingProgress.customAnswer : prompt}
+                    value={prompt}
                     cursor={composerCursor}
                     contextRecords={composerContextRecords}
                     buildContextClipboardFragment={buildContextClipboardFragment}
@@ -6682,24 +6455,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     placeholder={
                       activePendingApproval !== null
                         ? "Send a message to decline and redirect the agent"
-                        : activePendingProgress
-                          ? isChoiceOnlyPendingQuestion
-                            ? "Choose one of the options above"
-                            : "Type your own answer, or leave this empty to use the option you chose"
-                          : showPlanFollowUpPrompt && activeProposedPlan
-                            ? "Type changes to the plan, or leave this empty to build it"
-                            : projectSelectionRequired
-                              ? "Choose a project above to start a chat"
-                              : phase === "disconnected"
-                                ? DISCONNECTED_COMPOSER_PLACEHOLDER
-                                : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
+                        : showPlanFollowUpPrompt && activeProposedPlan
+                          ? "Type changes to the plan, or leave this empty to build it"
+                          : projectSelectionRequired
+                            ? "Choose a project above to start a chat"
+                            : phase === "disconnected"
+                              ? DISCONNECTED_COMPOSER_PLACEHOLDER
+                              : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
                     }
-                    disabled={
-                      isConnecting ||
-                      projectSelectionRequired ||
-                      isChoiceOnlyPendingQuestion ||
-                      activePendingIsResponding
-                    }
+                    disabled={isConnecting || projectSelectionRequired}
                   />
                 </ComposerContextActionsContext>
                 {promptDraftStats ? (
