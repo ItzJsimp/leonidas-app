@@ -70,10 +70,7 @@ import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.t
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { SpawnApprovals, type SpawnApprovalsShape } from "../subagents/SpawnApprovals.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import {
-  QUESTION_BUDGET_REPLY,
-  setAiLevelSetting,
-} from "@t3tools/provider-core/server/runtimeInstructions";
+import { setAiLevelSetting } from "@t3tools/provider-core/server/runtimeInstructions";
 
 /** A broker that allows every confirm-tier spawn, so delegate tests do not wait for a card. */
 const spawnApprovalsAnswering = (
@@ -3927,30 +3924,38 @@ describe("OrchestratorMcpService askUser", () => {
     }),
   );
 
-  it.effect("enforces the per-turn question budget for new users", () =>
+  it.effect("allows multiple questions in one run for new and beginner users", () =>
     Effect.gen(function* () {
-      const dispatched: Array<Record<string, unknown>> = [];
-      setAiLevelSetting("new", "");
       try {
-        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
-          Effect.provide(
-            makeAskLayer({
-              dispatched,
-              existingQuestionItems: [
-                { id: "turn-item:prior-question", type: "user_input_request", runId },
-              ],
-            }),
-          ),
-        );
-        const result = yield* mcp.askUser(scope, {
-          questions: [{ ...sampleQuestion, id: "second" }],
-          clientRequestId: "ask-over-budget",
-        });
-        assert.equal(result.status, "answered");
-        if (result.status === "answered") {
-          assert.deepEqual(result.answers, { second: QUESTION_BUDGET_REPLY });
+        for (const level of ["new", "beginner"] as const) {
+          setAiLevelSetting(level, "");
+          const dispatched: Array<Record<string, unknown>> = [];
+          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+            Effect.provide(
+              makeAskLayer({
+                dispatched,
+                existingQuestionItems: [
+                  { id: "turn-item:prior-question", type: "user_input_request", runId },
+                ],
+                requestState: () => ({
+                  status: "resolved",
+                  decision: "accept",
+                  answers: { second: "Server (Recommended)" },
+                }),
+              }),
+            ),
+          );
+          const result = yield* mcp.askUser(scope, {
+            questions: [{ ...sampleQuestion, id: "second" }],
+            clientRequestId: `ask-second-${level}`,
+          });
+          assert.equal(result.status, "answered");
+          if (result.status === "answered") {
+            assert.deepEqual(result.answers, { second: "Server (Recommended)" });
+          }
+          assert.equal(dispatched.length, 1);
+          assert.equal(dispatched[0]?.type, "user_input_request.record");
         }
-        assert.equal(dispatched.length, 0);
       } finally {
         setAiLevelSetting("builder", "");
       }

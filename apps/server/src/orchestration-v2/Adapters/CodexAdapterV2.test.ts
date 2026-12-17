@@ -1,6 +1,7 @@
 import * as NodeOS from "node:os";
 
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
+import { setAiLevelSetting } from "@t3tools/provider-core/server/runtimeInstructions";
 import {
   makeProviderTextDeltaCoalescer,
   type ProviderTextDeltaUpdate,
@@ -10354,6 +10355,147 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           harness.terminalEvents().map((event) => event.status),
           ["completed"],
         );
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),
+        ),
+      ),
+    );
+  });
+
+  describe("multi-question turns", () => {
+    it.effect("allows multiple requestUserInput calls in one turn for new and beginner users", () =>
+      Effect.gen(function* () {
+        const prompt = "Help me plan a weekend meal prep.";
+        const questionRequest = (input: {
+          readonly id: number;
+          readonly nativeThreadId: string;
+          readonly nativeTurnId: string;
+          readonly itemId: string;
+          readonly questionId: string;
+          readonly header: string;
+          readonly question: string;
+          readonly answer: string;
+        }): Array<CodexReplay.CodexAppServerReplayEntry> => [
+          {
+            type: "emit_inbound",
+            label: `question ${input.itemId}`,
+            frame: {
+              id: input.id,
+              method: "item/tool/requestUserInput",
+              params: {
+                threadId: input.nativeThreadId,
+                turnId: input.nativeTurnId,
+                itemId: input.itemId,
+                questions: [
+                  {
+                    id: input.questionId,
+                    header: input.header,
+                    question: input.question,
+                    options: [
+                      { label: input.answer, description: "A quick and simple default." },
+                      { label: "Other option", description: "Try a different style." },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+          {
+            type: "expect_outbound",
+            label: `answer ${input.itemId}`,
+            frame: {
+              id: input.id,
+              result: {
+                answers: {
+                  [input.questionId]: { answers: [input.answer] },
+                },
+              },
+            },
+          },
+        ];
+
+        try {
+          for (const level of ["new", "beginner"] as const) {
+            setAiLevelSetting(level, "");
+            const nativeThreadId = `native-thread-codex-multi-${level}`;
+            const nativeTurnId = `native-turn-codex-multi-${level}`;
+            const pending = yield* Queue.unbounded<OrchestrationV2RuntimeRequest>();
+            const harness = yield* makeCodexReplayHarness(
+              makeCodexReplayTranscript({
+                scenario: `codex-multi-question-${level}`,
+                entries: [
+                  ...codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt }),
+                  ...questionRequest({
+                    id: 201,
+                    nativeThreadId,
+                    nativeTurnId,
+                    itemId: `q-item-1-${level}`,
+                    questionId: "meal_style",
+                    header: "Meal style",
+                    question: "What kind of meals do you prefer?",
+                    answer: "Quick bowls (Recommended)",
+                  }),
+                  ...questionRequest({
+                    id: 202,
+                    nativeThreadId,
+                    nativeTurnId,
+                    itemId: `q-item-2-${level}`,
+                    questionId: "servings",
+                    header: "Servings",
+                    question: "How many days are you prepping for?",
+                    answer: "3 days (Recommended)",
+                  }),
+                  {
+                    type: "emit_inbound",
+                    label: "complete",
+                    frame: {
+                      method: "turn/completed",
+                      params: {
+                        threadId: nativeThreadId,
+                        turn: makeCodexReplayTurn({ id: nativeTurnId, status: "completed" }),
+                      },
+                    },
+                  },
+                ],
+              }),
+              (event) =>
+                event.type === "runtime_request.updated" &&
+                event.runtimeRequest.status === "pending"
+                  ? Queue.offer(pending, event.runtimeRequest)
+                  : Effect.void,
+            );
+            yield* harness.runtime.startTurn(
+              makeCodexTestTurnInput({
+                threadId: harness.threadId,
+                providerThread: harness.providerThread,
+                now: yield* DateTime.now,
+                attemptId: RunAttemptId.make(`codex-multi-question-${level}`),
+                text: prompt,
+              }),
+            );
+            const firstRequest = yield* Queue.take(pending);
+            assert.equal(firstRequest.kind, "user_input");
+            yield* harness.runtime.respondToRuntimeRequest({
+              requestId: firstRequest.id,
+              answers: { meal_style: "Quick bowls (Recommended)" },
+            });
+            const secondRequest = yield* Queue.take(pending);
+            assert.equal(secondRequest.kind, "user_input");
+            yield* harness.runtime.respondToRuntimeRequest({
+              requestId: secondRequest.id,
+              answers: { servings: "3 days (Recommended)" },
+            });
+            yield* harness.firstTerminal;
+            assert.deepEqual(
+              harness.terminalEvents().map((event) => event.status),
+              ["completed"],
+            );
+          }
+        } finally {
+          setAiLevelSetting("builder", "");
+        }
       }).pipe(
         Effect.scoped,
         Effect.provide(

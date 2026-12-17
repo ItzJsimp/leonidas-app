@@ -84,11 +84,6 @@ import {
   type TaskBoardWorkspaceSnapshot,
   ThreadId,
 } from "@t3tools/contracts";
-import {
-  activeAiLevel,
-  QUESTION_BUDGET_REPLY,
-  questionBudgetAllows,
-} from "@t3tools/provider-core/server/runtimeInstructions";
 import { appendDraft } from "../events/eventsRpc.ts";
 import { confirmDelegatedSpawn, confirmPersonaSpawn } from "../subagents/confirmPersonaSpawn.ts";
 import {
@@ -2681,36 +2676,6 @@ const make = Effect.gen(function* () {
       const requestId = RuntimeRequestId.make(`runtime-request:mcp-user-input:${stableSuffix}`);
       const requestNodeId = NodeId.make(`node:mcp-user-input:${stableSuffix}`);
       const turnItemId = TurnItemId.make(`turn-item:mcp-user-input:${stableSuffix}`);
-
-      const aiLevel = activeAiLevel();
-      if (!questionBudgetAllows(aiLevel, 1)) {
-        const existing = yield* threadManagement
-          .getThreadRecords(threadId, ["turnItems"], {
-            turnItemTypes: ["user_input_request"],
-            messageRoles: [],
-          })
-          .pipe(
-            Effect.mapError((error) =>
-              failure(
-                "orchestration_error",
-                `Unable to read thread questions: ${errorMessage(error)}`,
-              ),
-            ),
-          );
-        const askedThisRun = existing.turnItems.filter(
-          (item) =>
-            item.type === "user_input_request" && item.runId === runId && item.id !== turnItemId,
-        ).length;
-        if (!questionBudgetAllows(aiLevel, askedThisRun)) {
-          return {
-            status: "answered" as const,
-            requestId,
-            answers: Object.fromEntries(
-              questions.map((question) => [question.id, QUESTION_BUDGET_REPLY]),
-            ),
-          };
-        }
-      }
 
       const record = (requestStatus: "pending" | "cancelled") =>
         threadManagement
