@@ -29,7 +29,7 @@ import { AddressField, SetupCard } from "./SetupCard";
 import { useCreateMemory, type CreateMemory, type ImagesView } from "./useCreateMemory";
 import { useImagesCatalog, type ImagesApi, type PreviewSettings } from "./useImagesCatalog";
 import { useImagesLive } from "./useImagesLive";
-import { ImagesCloudControls } from "./ImagesCloudControls";
+import { ImagesSetupControls } from "./SetupPanel";
 import { ImagesStorageControls } from "./ImagesStorageControls";
 
 /** Finds the aspect and size presets that give these pixels. Null when no preset matches. */
@@ -312,7 +312,13 @@ function ImagesPageBody({
               </Button>
             ) : null}
             {memory.view === "gallery" ? <ImagesStorageControls api={api} /> : null}
-            <ImagesCloudControls api={api} />
+            <ImagesSetupControls
+              api={api}
+              onInstall={() => {
+                setEditItemId(null);
+                patch({ view: "create" });
+              }}
+            />
             {previewControls}
           </>
         }

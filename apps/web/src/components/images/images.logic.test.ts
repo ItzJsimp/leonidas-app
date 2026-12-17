@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   canRetry,
+  capLeft,
+  parseCap,
   clampVariations,
   commercialBadge,
   describeQueue,
@@ -159,5 +161,19 @@ describe("sourcePhase", () => {
     expect(sourcePhase({ online: false, message: "Checking..." })).toBe("checking");
     expect(sourcePhase({ online: true, message: null })).toBe("online");
     expect(sourcePhase({ online: false, message: "Cannot reach ComfyUI at x." })).toBe("offline");
+  });
+});
+
+describe("spend caps", () => {
+  it("parses cap text", () => {
+    expect(parseCap("")).toBeNull();
+    expect(parseCap("2.5")).toBe(2.5);
+    expect(parseCap("-1")).toBeUndefined();
+    expect(parseCap("abc")).toBeUndefined();
+  });
+  it("counts what is left and never goes below 0", () => {
+    expect(capLeft({ spentUsd: 1.84, capUsd: 5 })).toBeCloseTo(3.16);
+    expect(capLeft({ spentUsd: 6, capUsd: 5 })).toBe(0);
+    expect(capLeft({ spentUsd: 1, capUsd: null })).toBeNull();
   });
 });

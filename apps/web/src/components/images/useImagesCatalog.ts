@@ -323,6 +323,26 @@ export function useImagesCatalog() {
     step();
   }, []);
 
+  const [cloud, setCloudState] = useState<ImagesCloudState>({
+    openrouterConnected: true,
+    day: { spentUsd: 0.12, capUsd: null },
+    week: { spentUsd: 0.64, capUsd: null },
+    month: { spentUsd: 1.84, capUsd: 5 },
+  });
+  const setCloud = async (input: ImagesSetCloudInput) => {
+    const cap = (window: ImagesCloudState["day"], value: number | null | undefined) =>
+      value === undefined ? window : { ...window, capUsd: value };
+    setCloudState((current) => ({
+      openrouterConnected:
+        input.openrouterKey === undefined
+          ? current.openrouterConnected
+          : input.openrouterKey !== null,
+      day: cap(current.day, input.caps?.dayUsd),
+      week: cap(current.week, input.caps?.weekUsd),
+      month: cap(current.month, input.caps?.monthUsd),
+    }));
+    return true;
+  };
   const recheck = useCallback(async () => {
     setChecking(true);
     await new Promise((resolve) => window.setTimeout(resolve, 700));
@@ -365,6 +385,8 @@ export function useImagesCatalog() {
     install,
     recheck,
     setBaseUrl,
+    cloud,
+    setCloud,
   };
 }
 
