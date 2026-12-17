@@ -68,6 +68,8 @@ export interface AutomationsData {
   readonly refresh: () => void;
 }
 
+const SETTLING: ReadonlySet<string> = new Set(["connected", "connecting", "reconnecting"]);
+
 /** The live jobs of each computer in the key (ids joined by a newline), in one value. */
 const jobsAtom = Atom.family((key: string) =>
   Atom.make((get) =>
@@ -86,7 +88,8 @@ export function useAutomations(): AutomationsData {
     (entry) => entry.connection.phase === "connected" && entry.serverConfig !== null,
   );
   const disconnected = environments
-    .filter((entry) => !connected.includes(entry))
+    // A computer that is still connecting is not "not connected". Its jobs show in a moment.
+    .filter((entry) => !SETTLING.has(entry.connection.phase))
     .map((entry) => ({ environmentId: entry.environmentId, label: entry.label }));
   const connectedKey = connected.map((entry) => entry.environmentId).join("\n");
   const jobs = useAtomValue(jobsAtom(connectedKey));
