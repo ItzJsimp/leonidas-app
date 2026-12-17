@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  changeTargets,
   formatMailWhen,
+  groupByThread,
   pagerText,
   recipientLabel,
   replyDraftFor,
@@ -86,5 +88,38 @@ describe("recipientLabel", () => {
   it("says me for this mailbox", () => {
     expect(recipientLabel("Sam <SAM@example.test>", "sam@example.test")).toBe("me");
     expect(recipientLabel("a@b.test", "sam@example.test")).toBe("a@b.test");
+  });
+});
+
+const row = (id: string, threadId: string, labelIds: string[], unread = false) =>
+  ({
+    id,
+    threadId,
+    fromName: "",
+    fromAddress: "a@b.test",
+    subject: "s",
+    snippet: "",
+    date: "2026-01-01T00:00:00.000Z",
+    unread,
+    hasAttachment: false,
+    labelIds,
+  }) as const;
+
+describe("groupByThread", () => {
+  it("makes one row per conversation, newest message first", () => {
+    const groups = groupByThread([
+      row("m3", "t1", ["INBOX", "STARRED"], true),
+      row("m2", "t2", ["INBOX"]),
+      row("m1", "t1", ["INBOX", "STARRED"]),
+    ]);
+    expect(groups.map((g) => [g.threadId, g.latest.id, g.ids.length])).toEqual([
+      ["t1", "m3", 2],
+      ["t2", "m2", 1],
+    ]);
+    const [first] = groups;
+    expect(changeTargets(first!, "star")).toEqual(["m3"]);
+    expect(changeTargets(first!, "unstar")).toEqual(["m3", "m1"]);
+    expect(changeTargets(first!, "read")).toEqual(["m3"]);
+    expect(changeTargets(first!, "archive")).toEqual(["m3", "m1"]);
   });
 });

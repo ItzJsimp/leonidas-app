@@ -1,3 +1,5 @@
+import type { MailSummaryView, MailUserChangeAction } from "@t3tools/contracts";
+
 /** Time for today's mail, short weekday inside a week, date after that. Uses the browser zone. */
 export function formatMailWhen(iso: string, nowMs: number): string {
   const at = new Date(iso);
@@ -56,16 +58,15 @@ export function splitLinks(
   return parts;
 }
 
-/** The fixed folders. `labelId` is Gmail's id for the folder, and null is the plain inbox. */
+/** The fixed folders, by Gmail label id. The inbox is the plain list with no label filter. */
 export const MAIL_FOLDERS = [
-  { key: "inbox", name: "Inbox", labelId: null },
-  { key: "starred", name: "Starred", labelId: "STARRED" },
-  { key: "sent", name: "Sent", labelId: "SENT" },
-  { key: "drafts", name: "Drafts", labelId: "DRAFT" },
-  { key: "spam", name: "Spam", labelId: "SPAM" },
-  { key: "trash", name: "Trash", labelId: "TRASH" },
+  { id: "INBOX", name: "Inbox" },
+  { id: "STARRED", name: "Starred" },
+  { id: "SENT", name: "Sent" },
+  { id: "DRAFT", name: "Drafts" },
+  { id: "SPAM", name: "Spam" },
+  { id: "TRASH", name: "Trash" },
 ] as const;
-export type MailFolderKey = (typeof MAIL_FOLDERS)[number]["key"];
 
 export const MAIL_PAGE_SIZE = 50;
 
@@ -92,4 +93,55 @@ export function formatMailFull(iso: string): string {
 /** "me" when the mail went to this mailbox, otherwise the address line as written. */
 export function recipientLabel(to: string, mailbox: string): string {
   return to.toLowerCase().includes(mailbox.toLowerCase()) ? "me" : to || "undisclosed recipients";
+}
+
+export interface MailGroup {
+  readonly threadId: string;
+  /** The newest message in the group, which the row shows. */
+  readonly latest: MailSummaryView;
+  readonly ids: ReadonlyArray<string>;
+  readonly unreadIds: ReadonlyArray<string>;
+  readonly starredIds: ReadonlyArray<string>;
+  readonly labelIds: ReadonlyArray<string>;
+  readonly hasAttachment: boolean;
+}
+
+/**
+ * One row per conversation, as Gmail shows. Rows come newest first, so the first message of a
+ * thread is its latest. shortcut: only the messages on this page are grouped, so a thread that
+ * spans pages shows a smaller count. Upgrade to threads.list when that matters.
+ */
+export function groupByThread(rows: ReadonlyArray<MailSummaryView>): ReadonlyArray<MailGroup> {
+  const groups = new Map<string, MailSummaryView[]>();
+  for (const row of rows) {
+    const bucket = groups.get(row.threadId);
+    if (bucket) bucket.push(row);
+    else groups.set(row.threadId, [row]);
+  }
+  return Array.from(groups.entries(), ([threadId, members]) => ({
+    threadId,
+    latest: members[0]!,
+    ids: members.map((m) => m.id),
+    unreadIds: members.filter((m) => m.unread).map((m) => m.id),
+    starredIds: members.filter((m) => m.labelIds.includes("STARRED")).map((m) => m.id),
+    labelIds: [...new Set(members.flatMap((m) => m.labelIds))],
+    hasAttachment: members.some((m) => m.hasAttachment),
+  }));
+}
+
+/** The messages one action reaches. Star marks the newest message, as Gmail does. */
+export function changeTargets(
+  group: MailGroup,
+  action: MailUserChangeAction,
+): ReadonlyArray<string> {
+  switch (action) {
+    case "star":
+      return [group.latest.id];
+    case "unstar":
+      return group.starredIds;
+    case "read":
+      return group.unreadIds;
+    default:
+      return group.ids;
+  }
 }

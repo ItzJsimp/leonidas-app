@@ -139,6 +139,41 @@ export const MailChangeResult = Schema.Struct({
 });
 export type MailChangeResult = typeof MailChangeResult.Type;
 
+/** What the person using the Mail tab may do. Agents get only `MailChangeAction`. */
+export const MailUserChangeAction = Schema.Literals([
+  ...MailChangeAction.literals,
+  "star",
+  "unstar",
+  "spam",
+]);
+export type MailUserChangeAction = typeof MailUserChangeAction.Type;
+
+export const MailUserChangeInput = Schema.Struct({
+  ...MailChangeInput.fields,
+  action: MailUserChangeAction,
+});
+export type MailUserChangeInput = typeof MailUserChangeInput.Type;
+
+/** One label with its counts. `unread` counts conversations, `total` counts messages. */
+export const MailLabelView = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  kind: Schema.Literals(["system", "user"]),
+  unread: Schema.Number,
+  total: Schema.Number,
+});
+export type MailLabelView = typeof MailLabelView.Type;
+
+export const MailLabelsInput = Schema.Struct({ mailbox: TrimmedNonEmptyString });
+export type MailLabelsInput = typeof MailLabelsInput.Type;
+
+export const MailLabelsResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Schema.String,
+  labels: Schema.Array(MailLabelView),
+});
+export type MailLabelsResult = typeof MailLabelsResult.Type;
+
 export const MailSetAgentAccessInput = Schema.Struct({ allowed: Schema.Boolean });
 export type MailSetAgentAccessInput = typeof MailSetAgentAccessInput.Type;
 

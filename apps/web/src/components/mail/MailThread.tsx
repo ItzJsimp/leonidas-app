@@ -1,5 +1,14 @@
-import type { MailThreadMessageView } from "@t3tools/contracts";
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, PaperclipIcon } from "lucide-react";
+import type { MailThreadMessageView, MailUserChangeAction } from "@t3tools/contracts";
+import {
+  ArchiveIcon,
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MailIcon,
+  OctagonAlertIcon,
+  PaperclipIcon,
+  Trash2Icon,
+} from "lucide-react";
 import type { ReactElement } from "react";
 
 import { WindowLoading } from "~/components/twoState/RailWindow";
@@ -76,6 +85,8 @@ export function ThreadPane(props: {
   readonly position: { readonly index: number; readonly count: number } | null;
   readonly onBack: () => void;
   readonly onStep: (by: -1 | 1) => void;
+  /** Archive, report spam, delete or mark unread. The caller returns to the list afterwards. */
+  readonly onAction: (action: MailUserChangeAction) => void;
 }): ReactElement {
   const query = useMailThread(props.mailbox, props.threadId);
   const result = query.data;
@@ -86,6 +97,18 @@ export function ThreadPane(props: {
       <div className="flex items-center gap-1 border-b border-border px-2 py-1">
         <IconAction label="Back to list" onClick={props.onBack}>
           <ArrowLeftIcon aria-hidden className="size-4" />
+        </IconAction>
+        <IconAction label="Archive" onClick={() => props.onAction("archive")}>
+          <ArchiveIcon aria-hidden className="size-4" />
+        </IconAction>
+        <IconAction label="Report spam" onClick={() => props.onAction("spam")}>
+          <OctagonAlertIcon aria-hidden className="size-4" />
+        </IconAction>
+        <IconAction label="Delete" onClick={() => props.onAction("trash")}>
+          <Trash2Icon aria-hidden className="size-4" />
+        </IconAction>
+        <IconAction label="Mark as unread" onClick={() => props.onAction("unread")}>
+          <MailIcon aria-hidden className="size-4" />
         </IconAction>
         {position ? (
           <>
