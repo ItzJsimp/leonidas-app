@@ -629,6 +629,26 @@ import {
   MailCreateDraftResult,
   MailDiscardDraftInput,
   MailDiscardDraftResult,
+  MailRemoveMailboxInput,
+  MailCreateLabelInput,
+  MailCreateFilterInput,
+  MailAttachmentInput,
+  MailAttachmentResult,
+  MailContactsInput,
+  MailContactsResult,
+  MailAccountSettingsInput,
+  MailAccountSettingsResult,
+  MailSaveAccountSettingsInput,
+  MailOriginalInput,
+  MailOriginalResult,
+  MailLabelsInput,
+  MailSendInput,
+  MailSendResult,
+  MailLabelsResult,
+  MailUserChangeInput,
+  MailChangeResult,
+  MailSetAgentAccessInput,
+  MailSettingResult,
   MailGoogleConnectResult,
   MailListInput,
   MailListResult,
@@ -885,6 +905,18 @@ export const WS_METHODS = {
   mailGoogleConnect: "mail.googleConnect",
   mailCreateDraft: "mail.createDraft",
   mailDiscardDraft: "mail.discardDraft",
+  mailSetAgentAccess: "mail.setAgentAccess",
+  mailRemoveMailbox: "mail.removeMailbox",
+  mailLabels: "mail.labels",
+  mailChange: "mail.change",
+  mailSend: "mail.send",
+  mailCreateLabel: "mail.createLabel",
+  mailCreateFilter: "mail.createFilter",
+  mailOriginal: "mail.original",
+  mailAttachment: "mail.attachment",
+  mailContacts: "mail.contacts",
+  mailAccountSettings: "mail.accountSettings",
+  mailSaveAccountSettings: "mail.saveAccountSettings",
   ponytailCodexHooks: "ponytail.codexHooks",
   focusSubscribe: "focus.subscribe",
   eventsSubscribe: "events.subscribe",
@@ -3037,6 +3069,102 @@ const WsMailDiscardDraftRpc = defineWsRpc(WS_METHODS.mailDiscardDraft, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsMailSetAgentAccessRpc = defineWsRpc(WS_METHODS.mailSetAgentAccess, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailSetAgentAccessInput,
+  success: MailSettingResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailLabelsRpc = defineWsRpc(WS_METHODS.mailLabels, {
+  scope: AuthOrchestrationReadScope,
+  category: "server",
+  payload: MailLabelsInput,
+  success: MailLabelsResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailChangeRpc = defineWsRpc(WS_METHODS.mailChange, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailUserChangeInput,
+  success: MailChangeResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailSendRpc = defineWsRpc(WS_METHODS.mailSend, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailSendInput,
+  success: MailSendResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailCreateLabelRpc = defineWsRpc(WS_METHODS.mailCreateLabel, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailCreateLabelInput,
+  success: MailSettingResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailCreateFilterRpc = defineWsRpc(WS_METHODS.mailCreateFilter, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailCreateFilterInput,
+  success: MailSettingResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailAttachmentRpc = defineWsRpc(WS_METHODS.mailAttachment, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailAttachmentInput,
+  success: MailAttachmentResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailAccountSettingsRpc = defineWsRpc(WS_METHODS.mailAccountSettings, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailAccountSettingsInput,
+  success: MailAccountSettingsResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailSaveAccountSettingsRpc = defineWsRpc(WS_METHODS.mailSaveAccountSettings, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailSaveAccountSettingsInput,
+  success: MailSettingResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailContactsRpc = defineWsRpc(WS_METHODS.mailContacts, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailContactsInput,
+  success: MailContactsResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailOriginalRpc = defineWsRpc(WS_METHODS.mailOriginal, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailOriginalInput,
+  success: MailOriginalResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsMailRemoveMailboxRpc = defineWsRpc(WS_METHODS.mailRemoveMailbox, {
+  scope: AuthSettingsWriteScope,
+  category: "server",
+  payload: MailRemoveMailboxInput,
+  success: MailSettingResult,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsCalendarGoogleSelectRpc = defineWsRpc(WS_METHODS.calendarGoogleSelect, {
   scope: AuthSettingsWriteScope,
   category: "server",
@@ -5007,6 +5135,18 @@ export const WsRpcGroup = RpcGroup.make(
   WsMailGoogleConnectRpc,
   WsMailCreateDraftRpc,
   WsMailDiscardDraftRpc,
+  WsMailSetAgentAccessRpc,
+  WsMailRemoveMailboxRpc,
+  WsMailLabelsRpc,
+  WsMailChangeRpc,
+  WsMailSendRpc,
+  WsMailCreateLabelRpc,
+  WsMailCreateFilterRpc,
+  WsMailOriginalRpc,
+  WsMailAttachmentRpc,
+  WsMailContactsRpc,
+  WsMailAccountSettingsRpc,
+  WsMailSaveAccountSettingsRpc,
   WsPonytailCodexHooksRpc,
   WsHardwareGetInventoryRpc,
   WsHardwareGetHistoryRpc,

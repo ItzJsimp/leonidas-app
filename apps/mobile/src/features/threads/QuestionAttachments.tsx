@@ -7,7 +7,7 @@ import { useNativePaste } from "../../lib/useNativePaste";
 import { convertPastedImagesToAttachments } from "../../lib/composerImages";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { View } from "react-native";
+import { View, type ReturnKeyTypeOptions } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
@@ -38,6 +38,10 @@ export function QuestionAttachments(props: {
   value: string;
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
+  autoFocus?: boolean | undefined;
+  returnKeyType?: ReturnKeyTypeOptions | undefined;
+  onSubmitEditing?: (() => void) | undefined;
+  placeholder?: string | undefined;
 }) {
   const { selectedThread } = useThreadSelection();
   const navigation = useNavigation();
@@ -204,10 +208,17 @@ export function QuestionAttachments(props: {
       <TextInputWrapper onPaste={paste}>
         <TextInput
           value={props.value}
+          autoFocus={props.autoFocus}
           multiline={props.question.initialAnswer !== undefined}
-          submitBehavior={props.question.initialAnswer !== undefined ? "newline" : undefined}
+          returnKeyType={
+            props.question.initialAnswer !== undefined ? undefined : (props.returnKeyType ?? "done")
+          }
+          submitBehavior={props.question.initialAnswer !== undefined ? "newline" : "blurAndSubmit"}
           editable={!props.disabled}
           onChangeText={props.onChangeText}
+          onSubmitEditing={
+            props.question.initialAnswer !== undefined ? undefined : props.onSubmitEditing
+          }
           onFocus={() => {
             focusedRef.current = true;
             onInputFocusChange?.(true);
@@ -216,8 +227,8 @@ export function QuestionAttachments(props: {
             focusedRef.current = false;
             onInputFocusChange?.(false);
           }}
-          placeholder="Or type a custom answer"
-          className="min-h-[54px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
+          placeholder={props.placeholder ?? "Type your own answer"}
+          className="min-h-[48px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
         />
       </TextInputWrapper>
     </View>

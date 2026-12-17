@@ -1824,6 +1824,117 @@ describe("orchestrator MCP toolkit", () => {
               .pipe(Effect.flip);
             expect(reused.message).toContain("already used");
 
+            const askFiber = yield* invoke("leo_ask_user", {
+              questions: [
+                {
+                  id: "scope",
+                  header: "Scope",
+                  question: "How much of the fix should ship now?",
+                  options: [
+                    {
+                      label: "Minimal (Recommended)",
+                      description:
+                        "Fix the card path first. Why: ships fastest. Flips if: UI needs changes.",
+                    },
+                    {
+                      label: "Full redesign",
+                      description:
+                        "Rebuild the card layout too. Wins when: layout changes are required.",
+                    },
+                  ],
+                },
+              ],
+              clientRequestId: "ask-user-scope",
+            }).pipe(Effect.forkChild);
+            const askedUser = yield* Effect.gen(function* () {
+              while (true) {
+                const projection = yield* orchestrator.getThreadProjection(parentThreadId);
+                const pendingRequest = projection.runtimeRequests.find(
+                  (request) =>
+                    request.kind === "user_input" &&
+                    request.status === "pending" &&
+                    request.responseCapability.type === "mcp",
+                );
+                if (pendingRequest !== undefined) {
+                  return { projection, pendingRequest };
+                }
+                yield* Effect.sleep("5 millis");
+              }
+            });
+            const askRootNode = askedUser.projection.nodes.find(
+              (node) => node.kind === "root_turn" && node.status === "running",
+            );
+            const askChildNode = askedUser.projection.nodes.find(
+              (node) => node.id === askedUser.pendingRequest.nodeId,
+            );
+            expect(askRootNode).toBeDefined();
+            expect(askChildNode).toMatchObject({
+              kind: "user_input_request",
+              status: "waiting",
+              countsForRun: false,
+              parentNodeId: askRootNode!.id,
+              runtimeRequestId: askedUser.pendingRequest.id,
+            });
+            expect(
+              (yield* orchestrator.getThreadShell(parentThreadId))?.pendingRuntimeRequest,
+            ).toMatchObject({
+              id: askedUser.pendingRequest.id,
+              kind: "user_input",
+              blocking: true,
+            });
+            yield* orchestrator.dispatch({
+              type: "runtime-request.respond",
+              commandId: CommandId.make("command:test:ask-user-respond"),
+              threadId: parentThreadId,
+              requestId: askedUser.pendingRequest.id,
+              answers: { scope: "Minimal (Recommended)" },
+            });
+            const askCall = yield* Fiber.join(askFiber);
+            expect(askCall.isError).toBe(false);
+            expect(askCall.structuredContent).toEqual({
+              status: "answered",
+              requestId: askedUser.pendingRequest.id,
+              answers: { scope: "Minimal (Recommended)" },
+            });
+            const afterAsk = yield* orchestrator.getThreadProjection(parentThreadId);
+            expect(afterAsk.nodes.find((node) => node.id === askRootNode!.id)?.status).toBe(
+              "running",
+            );
+            expect(afterAsk.nodes.find((node) => node.id === askChildNode!.id)?.status).toBe(
+              "completed",
+            );
+            expect(
+              (yield* orchestrator.getThreadShell(parentThreadId))?.pendingRuntimeRequest ?? null,
+            ).toBeNull();
+            const retriedAsk = yield* invoke("leo_ask_user", {
+              questions: [
+                {
+                  id: "scope",
+                  header: "Scope",
+                  question: "How much of the fix should ship now?",
+                  options: [
+                    {
+                      label: "Minimal (Recommended)",
+                      description:
+                        "Fix the card path first. Why: ships fastest. Flips if: UI needs changes.",
+                    },
+                    {
+                      label: "Full redesign",
+                      description:
+                        "Rebuild the card layout too. Wins when: layout changes are required.",
+                    },
+                  ],
+                },
+              ],
+              clientRequestId: "ask-user-scope",
+            });
+            expect(retriedAsk.structuredContent).toEqual(askCall.structuredContent);
+            expect(
+              (yield* orchestrator.getThreadProjection(parentThreadId)).turnItems.filter(
+                (item) => item.type === "user_input_request",
+              ),
+            ).toHaveLength(1);
+
             const delegatedOptions = [
               { id: "effort", value: "max" },
               { id: "fastMode", value: true },

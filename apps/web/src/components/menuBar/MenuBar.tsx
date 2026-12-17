@@ -1,29 +1,52 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { isElectron } from "../../env";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../../keybindings";
 import { isMacPlatform } from "../../lib/utils";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { useMenuBarHidden } from "./useMenuBarHidden";
 import { keyboardInitForShortcut, MENUS, type MenuEntry } from "./menuBar.logic";
 
-const COLLAPSED_KEY = "leonidas:menu-bar-collapsed";
 const NO_DRAG = "[-webkit-app-region:no-drag]";
 
 export function MenuBar() {
   const navigate = useNavigate();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const [collapsed, setCollapsed] = useLocalStorage(COLLAPSED_KEY, false, Schema.Boolean);
+  const [hidden, setHidden] = useMenuBarHidden();
   const [openId, setOpenId] = useState<string | null>(null);
   const isMac = isMacPlatform(navigator.platform);
 
+  // A lone Alt press toggles the bar. Alt with another key (Alt+Tab, shortcuts) does not.
+  useEffect(() => {
+    let altAlone = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      altAlone = event.key === "Alt" && !event.repeat && !event.ctrlKey && !event.metaKey;
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Alt" && altAlone) setHidden((value) => !value);
+      altAlone = false;
+    };
+    const reset = () => {
+      altAlone = false;
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", reset);
+    window.addEventListener("pointerdown", reset);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("pointerdown", reset);
+    };
+  }, [setHidden]);
+
   const run = (entry: Exclude<MenuEntry, "separator">) => {
+    if ("toggleBar" in entry) return void setHidden(true);
     if ("route" in entry) return void navigate({ to: entry.route });
     if ("reload" in entry) return window.location.reload();
     if ("edit" in entry) return void document.execCommand(entry.edit);
@@ -34,25 +57,12 @@ export function MenuBar() {
     );
   };
 
-  if (collapsed) {
-    return (
-      <div className="flex h-3 shrink-0 items-start justify-center border-b bg-card/60">
-        <button
-          type="button"
-          aria-label="Show menu bar"
-          className="flex h-3 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
-          onClick={() => setCollapsed(false)}
-        >
-          <ChevronDownIcon className="size-3" />
-        </button>
-      </div>
-    );
-  }
+  if (hidden) return null;
 
   return (
     <nav
       aria-label="Menu bar"
-      className="flex h-8 shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm [-webkit-app-region:drag]"
+      className="flex h-[var(--menu-bar-height)] shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
       style={{
         // Leave room for the macOS traffic lights and the Windows caption buttons.
         paddingLeft: isElectron && isMac ? "var(--desktop-window-controls-inset, 90px)" : "0.5rem",
@@ -79,7 +89,11 @@ export function MenuBar() {
               // oxlint-disable-next-line react/no-array-index-key
               if (entry === "separator") return <MenuSeparator key={`${menu.id}-${index}`} />;
               const shortcut =
-                "command" in entry ? shortcutLabelForCommand(keybindings, entry.command) : null;
+                "command" in entry
+                  ? shortcutLabelForCommand(keybindings, entry.command)
+                  : "toggleBar" in entry
+                    ? "Alt"
+                    : null;
               return (
                 <MenuItem
                   key={entry.label}
@@ -94,14 +108,11 @@ export function MenuBar() {
           </MenuPopup>
         </Menu>
       ))}
-      <button
-        type="button"
-        aria-label="Hide menu bar"
-        className={`${NO_DRAG} ml-1 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground`}
-        onClick={() => setCollapsed(true)}
-      >
-        <ChevronUpIcon className="size-4" />
-      </button>
+      {/* Drag area ends short of the corner, so the top-right buttons stay clickable. */}
+      <div
+        className="h-full min-w-0 flex-1 [-webkit-app-region:drag]"
+        style={{ marginRight: "9rem" }}
+      />
     </nav>
   );
 }

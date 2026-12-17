@@ -97,6 +97,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
+import { setAiLevelSetting } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { ClaudeOrchestratorReplayHarness } from "./ClaudeAdapterV2.testkit.ts";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
@@ -356,6 +357,23 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       });
     assert.deepEqual(sdkAnswers, {
       "Which approach?": "Simple, Safe",
+      "Deploy now?": "Yes",
+    });
+    assert.deepEqual(
+      ClaudeAdapterV2.claudeSdkUserInputAnswers(
+        {
+          "Which approach?": "Simple",
+          "Deploy now?": "Yes",
+        },
+        "  Keep the diff minimal.  ",
+      ),
+      {
+        "Which approach?": "Simple",
+        "Deploy now?": "Yes",
+        _additionalContext: "Keep the diff minimal.",
+      },
+    );
+    assert.deepEqual(ClaudeAdapterV2.claudeSdkUserInputAnswers({ "Deploy now?": "Yes" }, "   "), {
       "Deploy now?": "Yes",
     });
     assert.isTrue(
@@ -2049,6 +2067,7 @@ describe("ClaudeAdapterV2 resume compaction", () => {
         yield* runtime.respondToRuntimeRequest({
           requestId: questionEvent.value.runtimeRequest.id,
           answers: { [longQuestion]: ["Production", "Staging"] },
+          additionalContext: "  Prefer zero-downtime rollout.  ",
         });
         assert.deepEqual(yield* Fiber.join(questionResult), {
           behavior: "allow",
@@ -2064,7 +2083,10 @@ describe("ClaudeAdapterV2 resume compaction", () => {
                 multiSelect: true,
               },
             ],
-            answers: { [longQuestion]: "Production, Staging" },
+            answers: {
+              [longQuestion]: "Production, Staging",
+              _additionalContext: "Prefer zero-downtime rollout.",
+            },
           },
           toolUseID: "tool-question-full-access",
         });
@@ -18521,5 +18543,156 @@ describe("ClaudeAdapterV2 query message stream", () => {
       yield* Scope.close(scope, Exit.void);
       assert.isTrue(closed);
     }),
+  );
+});
+
+describe("ClaudeAdapterV2 multi-question turns", () => {
+  it.effect("allows multiple AskUserQuestion calls in one turn for new and beginner users", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const attachmentsDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-claude-multi-question-",
+        });
+        const path = yield* Path.Path;
+        const crypto = yield* Crypto.Crypto;
+        try {
+          for (const level of ["new", "beginner"] as const) {
+            setAiLevelSetting(level, "");
+            let openedOptions: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions | undefined;
+            const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+              instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+              settings: DEFAULT_CLAUDE_SETTINGS,
+              environment: {},
+              attachmentsDir,
+              fileSystem,
+              path,
+              crypto,
+              idAllocator,
+              queryRunner: {
+                allocateSessionId: Effect.succeed(`native-thread-claude-multi-${level}`),
+                open: (input) =>
+                  Effect.sync(() => {
+                    openedOptions = input.options;
+                    return {
+                      messages: Stream.never,
+                      offer: () => Effect.void,
+                      setModel: () => Effect.void,
+                      applyFlagSettings: () => Effect.void,
+                      setPermissionMode: () => Effect.void,
+                      backgroundTasks: () => Effect.succeed(false),
+                      stopTask: () => Effect.void,
+                      interrupt: Effect.void,
+                      close: Effect.void,
+                    };
+                  }),
+                forkSession: () => Effect.die("unused"),
+                subagentLaunchToolUseId: () => Effect.succeed(null),
+                assertComplete: Effect.void,
+              },
+            });
+            const threadId = ThreadId.make(`thread-claude-multi-${level}`);
+            const runtime = yield* adapter.openSession({
+              threadId,
+              providerSessionId: ProviderSessionId.make(`provider-session-multi-${level}`),
+              modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+              runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+            });
+            const providerThread = yield* runtime.ensureThread({
+              threadId,
+              modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+              runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+            });
+            const now = yield* DateTime.now;
+            yield* runtime.startTurn(
+              makeClaudeTestTurnInput({
+                threadId,
+                providerThread,
+                now,
+                attemptId: RunAttemptId.make(`attempt-claude-multi-${level}`),
+                text: "help me plan a trip",
+                attachments: [],
+              }),
+            );
+            const canUseTool = openedOptions?.canUseTool;
+            assert.isFunction(canUseTool);
+
+            for (const [index, questionText, answerLabel] of [
+              [1, "What kind of trip do you want?", "Relaxing beach (Recommended)"],
+              [2, "How many days are you planning?", "Weekend getaway (Recommended)"],
+            ] as const) {
+              const requestEventFiber = yield* runtime.events.pipe(
+                Stream.filter(
+                  (event) =>
+                    event.type === "runtime_request.updated" &&
+                    event.runtimeRequest.status === "pending",
+                ),
+                Stream.runHead,
+                Effect.forkScoped,
+              );
+              const toolResultFiber = yield* Effect.promise(() =>
+                canUseTool!(
+                  "AskUserQuestion",
+                  {
+                    questions: [
+                      {
+                        header: `Round ${index}`,
+                        question: questionText,
+                        options: [
+                          { label: answerLabel, description: "A quick and easy default." },
+                          { label: "Something else", description: "Pick another style." },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    signal: new AbortController().signal,
+                    toolUseID: `tool-question-${level}-${index}`,
+                    requestId: `request-question-${level}-${index}`,
+                  },
+                ),
+              ).pipe(Effect.forkScoped);
+
+              const requestEvent = yield* Fiber.join(requestEventFiber);
+              assert.isTrue(Option.isSome(requestEvent));
+              if (
+                Option.isNone(requestEvent) ||
+                requestEvent.value.type !== "runtime_request.updated"
+              ) {
+                return;
+              }
+              yield* runtime.respondToRuntimeRequest({
+                requestId: requestEvent.value.runtimeRequest.id,
+                answers: { [questionText]: answerLabel },
+              });
+              assert.deepEqual(yield* Fiber.join(toolResultFiber), {
+                behavior: "allow",
+                updatedInput: {
+                  questions: [
+                    {
+                      header: `Round ${index}`,
+                      question: questionText,
+                      options: [
+                        { label: answerLabel, description: "A quick and easy default." },
+                        { label: "Something else", description: "Pick another style." },
+                      ],
+                    },
+                  ],
+                  answers: { [questionText]: answerLabel },
+                },
+                toolUseID: `tool-question-${level}-${index}`,
+              });
+            }
+          }
+        } finally {
+          setAiLevelSetting("builder", "");
+        }
+      }),
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),
+      ),
+    ),
   );
 });

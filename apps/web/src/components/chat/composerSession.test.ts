@@ -242,7 +242,7 @@ describe("readComposerSendSnapshot", () => {
     });
   });
 
-  it("routes custom answer text and question attachments when answering an unheld pending user input", () => {
+  it("keeps the thread draft and attachments un-hijacked when an unheld pending user input is open", () => {
     const requestId = RuntimeRequestId.make("req-q1");
     const questionId = "q-1";
     const questionTarget = questionAttachmentDraftId(ENV_ID, THREAD_ID, requestId, questionId);
@@ -282,10 +282,10 @@ describe("readComposerSendSnapshot", () => {
       },
     );
 
-    expect(snapshot.answeringPendingUserInput).toBe(true);
-    expect(snapshot.prompt).toBe("Use Hybrid Option A");
-    expect(snapshot.images).toEqual([questionImage]);
-    expect(snapshot.files).toEqual([questionFile]);
+    expect(snapshot.answeringPendingUserInput).toBe(false);
+    expect(snapshot.prompt).toBe("unfinished thread draft");
+    expect(snapshot.images).toEqual([threadImage]);
+    expect(snapshot.files).toEqual([]);
   });
 
   it("suppresses held approvals and held user input so the thread draft remains active", () => {

@@ -1328,6 +1328,19 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.mailThread,
       staleTimeMs: 30_000,
     }),
+    mailLabels: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:labels",
+      tag: WS_METHODS.mailLabels,
+      staleTimeMs: 30_000,
+    }),
+    mailChange: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailChange",
+      tag: WS_METHODS.mailChange,
+    }),
+    mailSend: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSend",
+      tag: WS_METHODS.mailSend,
+    }),
     mailGoogleConnect: createEnvironmentRpcCommand(runtime, {
       label: "mail:mailGoogleConnect",
       tag: WS_METHODS.mailGoogleConnect,
@@ -1339,6 +1352,44 @@ export function createServerEnvironmentAtoms<R, E>(
     mailDiscardDraft: createEnvironmentRpcCommand(runtime, {
       label: "mail:mailDiscardDraft",
       tag: WS_METHODS.mailDiscardDraft,
+    }),
+    mailSetAgentAccess: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSetAgentAccess",
+      tag: WS_METHODS.mailSetAgentAccess,
+    }),
+    mailRemoveMailbox: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailRemoveMailbox",
+      tag: WS_METHODS.mailRemoveMailbox,
+    }),
+    mailCreateLabel: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailCreateLabel",
+      tag: WS_METHODS.mailCreateLabel,
+    }),
+    mailCreateFilter: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailCreateFilter",
+      tag: WS_METHODS.mailCreateFilter,
+    }),
+    mailAttachment: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailAttachment",
+      tag: WS_METHODS.mailAttachment,
+    }),
+    mailContacts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:contacts",
+      tag: WS_METHODS.mailContacts,
+      staleTimeMs: 300_000,
+    }),
+    mailAccountSettings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:mail:accountSettings",
+      tag: WS_METHODS.mailAccountSettings,
+      staleTimeMs: 300_000,
+    }),
+    mailSaveAccountSettings: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailSaveAccountSettings",
+      tag: WS_METHODS.mailSaveAccountSettings,
+    }),
+    mailOriginal: createEnvironmentRpcCommand(runtime, {
+      label: "mail:mailOriginal",
+      tag: WS_METHODS.mailOriginal,
     }),
     calendarTestLink: createEnvironmentRpcCommand(runtime, {
       label: "calendar:calendarTestLink",

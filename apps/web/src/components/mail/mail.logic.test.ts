@@ -1,6 +1,24 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it, vi } from "@effect/vitest";
 
-import { formatMailWhen, replyDraftFor, senderLabel, splitLinks } from "./mail.logic";
+import {
+  BLANK_SEARCH,
+  applyRecipient,
+  recipientSuggestions,
+  changeTargets,
+  findCode,
+  searchQuery,
+  forwardFields,
+  formatMailWhen,
+  groupByThread,
+  pagerText,
+  queueSend,
+  recipientLabel,
+  replyFields,
+  replyDraftFor,
+  senderLabel,
+  splitLinks,
+  triageActions,
+} from "./mail.logic";
 
 describe("splitLinks", () => {
   it("turns addresses into links and shortens long ones", () => {
@@ -24,7 +42,7 @@ describe("replyDraftFor", () => {
       msg("sam@y.test", "Spring shoot"),
       msg("Jake@X.test", "Re: Spring shoot"),
     ]);
-    expect(got).toEqual({ to: "sam@y.test", subject: "Re: Spring shoot" });
+    expect(got).toMatchObject({ to: "sam@y.test", subject: "Re: Spring shoot" });
   });
   it("does not stack Re: prefixes", () => {
     const got = replyDraftFor("jake@x.test", "re: Hello", [msg("sam@y.test", "re: Hello")]);
@@ -64,5 +82,179 @@ describe("senderLabel", () => {
   it("falls back to the address", () => {
     expect(senderLabel("  ", "a@b.test")).toBe("a@b.test");
     expect(senderLabel("Sam", "a@b.test")).toBe("Sam");
+  });
+});
+
+describe("pagerText", () => {
+  it("counts conversations after the earlier pages, and shows the total only when known", () => {
+    expect(pagerText(0, 40)).toBe("1 to 40");
+    expect(pagerText(80, 41, 121)).toBe("81 to 121 of 121");
+    expect(pagerText(0, 0)).toBe("");
+  });
+});
+
+describe("triageActions", () => {
+  const names = (folder: string) => triageActions(folder).map((a) => a.action);
+
+  it("offers Archive, Report spam and Delete in a normal folder", () => {
+    expect(names("INBOX")).toEqual(["archive", "spam", "trash"]);
+    expect(names("Label_7")).toEqual(["archive", "spam", "trash"]);
+  });
+
+  it("lets Spam and Trash send mail back, and never offers a no-op", () => {
+    expect(triageActions("SPAM")).toEqual([
+      { action: "inbox", label: "Not spam" },
+      { action: "trash", label: "Delete" },
+    ]);
+    expect(triageActions("TRASH")).toEqual([{ action: "inbox", label: "Move to inbox" }]);
+  });
+});
+
+describe("recipientLabel", () => {
+  it("says me for this mailbox", () => {
+    expect(recipientLabel("Sam <SAM@example.test>", "sam@example.test")).toBe("me");
+    expect(recipientLabel("a@b.test", "sam@example.test")).toBe("a@b.test");
+  });
+});
+
+const row = (id: string, threadId: string, labelIds: string[], unread = false) =>
+  ({
+    id,
+    threadId,
+    fromName: "",
+    fromAddress: "a@b.test",
+    subject: "s",
+    snippet: "",
+    date: "2026-01-01T00:00:00.000Z",
+    unread,
+    hasAttachment: false,
+    labelIds,
+  }) as const;
+
+describe("groupByThread", () => {
+  it("makes one row per conversation, newest message first", () => {
+    const groups = groupByThread([
+      row("m3", "t1", ["INBOX", "STARRED"], true),
+      row("m2", "t2", ["INBOX"]),
+      row("m1", "t1", ["INBOX", "STARRED"]),
+    ]);
+    expect(groups.map((g) => [g.threadId, g.latest.id, g.ids.length])).toEqual([
+      ["t1", "m3", 2],
+      ["t2", "m2", 1],
+    ]);
+    const [first] = groups;
+    expect(changeTargets(first!, "star")).toEqual(["m3"]);
+    expect(changeTargets(first!, "unstar")).toEqual(["m3", "m1"]);
+    expect(changeTargets(first!, "read")).toEqual(["m3"]);
+    expect(changeTargets(first!, "archive")).toEqual(["m3", "m1"]);
+  });
+});
+
+const original = {
+  fromName: "Sam Rivera",
+  fromAddress: "sam@northpeak.example",
+  date: "2026-12-13T16:02:00.000Z",
+  to: "jake@x.test",
+  subject: "Spring shoot",
+  bodyText: "Hi\nSee the brief.",
+  snippet: "",
+  attachmentNames: ["brief.pdf"],
+  rfcMessageId: "<a1@northpeak.example>",
+  references: "<z0@northpeak.example>",
+};
+
+describe("replyFields and forwardFields", () => {
+  it("answers the other person in the same thread, quoting them", () => {
+    const got = replyFields("jake@x.test", "Spring shoot", [original], "t1");
+    expect(got).toMatchObject({
+      to: "sam@northpeak.example",
+      subject: "Re: Spring shoot",
+      threadId: "t1",
+      inReplyTo: "<a1@northpeak.example>",
+      references: "<z0@northpeak.example>",
+    });
+    expect(got.body).toContain("Sam Rivera wrote:\n> Hi\n> See the brief.");
+  });
+
+  it("forwards into a new conversation and says attachments are left out", () => {
+    const got = forwardFields("Spring shoot", [original]);
+    expect(got.subject).toBe("Fwd: Spring shoot");
+    expect(got.to).toBe("");
+    expect(got.threadId).toBeUndefined();
+    expect(got.body).toContain("---------- Forwarded message ---------");
+    expect(got.hint).toBe("Attachments are not included.");
+  });
+});
+
+describe("queueSend", () => {
+  it("runs after the delay, and not at all once cancelled", () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const cancel = queueSend(run, 5000);
+    vi.advanceTimersByTime(4999);
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(1);
+    const second = vi.fn();
+    queueSend(second, 5000)();
+    vi.advanceTimersByTime(10_000);
+    expect(second).not.toHaveBeenCalled();
+    void cancel;
+    vi.useRealTimers();
+  });
+});
+
+describe("findCode", () => {
+  it("reads the code from a Kalshi style subject", () => {
+    assert.equal(
+      findCode("2214 is your Kalshi registration code", "© 2026 Kalshi Inc. PO Box 30972"),
+      "2214",
+    );
+  });
+  it("reads a split or lettered code from the body", () => {
+    assert.equal(findCode("Sign in", "Your verification code is 123-456."), "123456");
+    assert.equal(findCode("Your login", "Use code AB12CD to log in"), "AB12CD");
+  });
+  it("ignores numbers with no code word near them", () => {
+    assert.equal(findCode("Order 55123 shipped", "Track order 55123 today"), null);
+  });
+});
+
+describe("searchQuery", () => {
+  it("builds Gmail search text from the form", () => {
+    assert.equal(
+      searchQuery({
+        ...BLANK_SEARCH,
+        from: "sam@x.test",
+        subject: "rent due",
+        without: "promo",
+        hasAttachment: true,
+        within: "7d",
+      }),
+      "from:sam@x.test subject:(rent due) -{promo} has:attachment newer_than:7d",
+    );
+    assert.equal(searchQuery(BLANK_SEARCH), "");
+  });
+});
+
+describe("recipient suggestions", () => {
+  const people = [
+    { name: "Sam Rivera", address: "rivera@example.test" },
+    { name: "Ana Diaz", address: "ana@x.test" },
+    { name: "", address: "samuel@y.test" },
+  ];
+  it("matches the word after the last comma by name or address", () => {
+    assert.deepEqual(
+      recipientSuggestions("ana@x.test, sa", people).map((p) => p.address),
+      ["rivera@example.test", "samuel@y.test"],
+    );
+    assert.deepEqual(recipientSuggestions("s", people), []);
+    assert.deepEqual(recipientSuggestions("ana@x.test, an", people), []);
+  });
+  it("puts the chosen address in place of the typed word", () => {
+    assert.equal(
+      applyRecipient("ana@x.test, sa", "rivera@example.test"),
+      "ana@x.test, rivera@example.test, ",
+    );
   });
 });

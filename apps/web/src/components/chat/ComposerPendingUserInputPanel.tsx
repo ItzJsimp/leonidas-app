@@ -1,15 +1,32 @@
+import { memo, useEffect, useRef, useState } from "react";
 import { type RuntimeRequestId } from "@t3tools/contracts";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/user-question-presentation";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import { type PendingUserInput } from "../../session-logic";
 import {
+  buildPendingUserInputAnswers,
+  buildRecommendedPendingUserInputDraftAnswer,
   derivePendingUserInputProgress,
+  findNextUnansweredPendingUserInputQuestionIndex,
+  resolvePendingUserInputAnswer,
+  resolveRecommendedPendingUserInputOptionValue,
+  togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "../../pendingUserInput";
-import { CheckIcon } from "lucide-react";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { rovingGroup } from "~/lib/rovingGroup";
 import { cn } from "~/lib/utils";
 import { ComposerBanner } from "./ComposerBanner";
+
+const AUTO_ADVANCE_DELAY_MS = 150;
 
 interface PendingUserInputPanelProps {
   cacheNote?: string | null;
@@ -18,7 +35,13 @@ interface PendingUserInputPanelProps {
   respondingRequestIds: RuntimeRequestId[];
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
+  additionalContext?: string | undefined;
   onToggleOption: (questionId: string, optionValue: string) => void;
+  onChangeCustomAnswer?: (questionId: string, value: string) => void;
+  onChangeAdditionalContext?: (value: string) => void;
+  onSelectQuestionIndex?: (index: number) => void;
+  onSkipQuestion?: (questionId: string, optionValue: string | null) => void;
+  onSubmit?: (answersOverride?: Record<string, string | string[]>) => void;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
 }
@@ -30,7 +53,13 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   respondingRequestIds,
   answers,
   questionIndex,
+  additionalContext,
   onToggleOption,
+  onChangeCustomAnswer,
+  onChangeAdditionalContext,
+  onSelectQuestionIndex,
+  onSkipQuestion,
+  onSubmit,
   onAdvance,
   onDismiss,
 }: PendingUserInputPanelProps) {
@@ -47,7 +76,13 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       isResponding={respondingRequestIds.includes(activePrompt.requestId)}
       answers={answers}
       questionIndex={questionIndex}
+      additionalContext={additionalContext}
       onToggleOption={onToggleOption}
+      onChangeCustomAnswer={onChangeCustomAnswer}
+      onChangeAdditionalContext={onChangeAdditionalContext}
+      onSelectQuestionIndex={onSelectQuestionIndex}
+      onSkipQuestion={onSkipQuestion}
+      onSubmit={onSubmit}
       onAdvance={onAdvance}
       onDismiss={onDismiss}
     />
@@ -61,7 +96,13 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   isResponding,
   answers,
   questionIndex,
+  additionalContext: controlledAdditionalContext,
   onToggleOption,
+  onChangeCustomAnswer,
+  onChangeAdditionalContext,
+  onSelectQuestionIndex,
+  onSkipQuestion,
+  onSubmit,
   onAdvance,
   onDismiss,
 }: {
@@ -71,7 +112,13 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   isResponding: boolean;
   answers: Record<string, PendingUserInputDraftAnswer>;
   questionIndex: number;
+  additionalContext: string | undefined;
   onToggleOption: (questionId: string, optionValue: string) => void;
+  onChangeCustomAnswer: ((questionId: string, value: string) => void) | undefined;
+  onChangeAdditionalContext: ((value: string) => void) | undefined;
+  onSelectQuestionIndex: ((index: number) => void) | undefined;
+  onSkipQuestion: ((questionId: string, optionValue: string | null) => void) | undefined;
+  onSubmit: ((answersOverride?: Record<string, string | string[]>) => void) | undefined;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
 }) {
@@ -80,87 +127,292 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const responseDisabled = disabled || isResponding || !canRespond;
   const progress = derivePendingUserInputProgress(prompt.questions, answers, questionIndex);
   const activeQuestion = progress.activeQuestion;
-  const presentation = useMemo(
-    () => (activeQuestion ? deriveUserQuestionPresentation(activeQuestion) : null),
-    [activeQuestion],
-  );
+  const presentation = activeQuestion ? deriveUserQuestionPresentation(activeQuestion) : null;
   const autoAdvanceTimerRef = useRef<number | null>(null);
+  const optionListRef = useRef<HTMLDivElement | null>(null);
+  const customInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const contextInputRef = useRef<HTMLInputElement | null>(null);
+
   const onAdvanceRef = useRef(onAdvance);
+  const onSelectQuestionIndexRef = useRef(onSelectQuestionIndex);
+  const onSubmitRef = useRef(onSubmit);
+
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
     optionValue: string;
   } | null>(null);
-  // Collapsing hides everything but the header so a tall prompt stops covering
-  // the thread the user is trying to read. Scoped to a single question: the card
-  // is keyed by request id so the next prompt starts expanded, and storing the
-  // collapsed question's id (rather than a bare flag) reopens the card when the
-  // prompt advances to its next question, which can happen without a click —
-  // sending from the composer advances the active question.
   const [collapsedQuestionId, setCollapsedQuestionId] = useState<string | null>(null);
   const isCollapsed = collapsedQuestionId !== null && collapsedQuestionId === activeQuestion?.id;
+
+  const [customInputOpenQuestionId, setCustomInputOpenQuestionId] = useState<string | null>(null);
+  const [isContextExpanded, setIsContextExpanded] = useState(false);
+  const [localAdditionalContext, setLocalAdditionalContext] = useState("");
+  const [revisitedWhileComplete, setRevisitedWhileComplete] = useState(false);
+
+  const effectiveAdditionalContext = controlledAdditionalContext ?? localAdditionalContext;
+  const hasAdditionalContext = effectiveAdditionalContext.trim().length > 0;
+
+  const isCustomInputOpen =
+    activeQuestion !== null &&
+    activeQuestion.allowCustomAnswer !== false &&
+    (customInputOpenQuestionId === activeQuestion.id ||
+      activeQuestion.options.length === 0 ||
+      activeQuestion.initialAnswer !== undefined ||
+      progress.usingCustomAnswer);
+
+  const isAutoSubmitPaused =
+    isCustomInputOpen ||
+    isContextExpanded ||
+    hasAdditionalContext ||
+    revisitedWhileComplete ||
+    progress.isComplete;
+
+  const otherQuestionsAllAnswered =
+    activeQuestion !== null &&
+    prompt.questions.every(
+      (question) =>
+        question.id === activeQuestion.id ||
+        resolvePendingUserInputAnswer(question, answers[question.id]) !== null,
+    );
 
   useEffect(() => {
     onAdvanceRef.current = onAdvance;
   }, [onAdvance]);
 
   useEffect(() => {
-    if (!activeQuestion || activeQuestion.multiSelect || !optimisticSingleSelect) {
-      return;
-    }
-    if (optimisticSingleSelect.questionId !== activeQuestion.id) {
-      setOptimisticSingleSelect(null);
-      return;
-    }
-    if (progress.selectedOptionValues.includes(optimisticSingleSelect.optionValue)) {
-      setOptimisticSingleSelect(null);
-    }
-  }, [activeQuestion, optimisticSingleSelect, progress.selectedOptionValues]);
+    onSelectQuestionIndexRef.current = onSelectQuestionIndex;
+  }, [onSelectQuestionIndex]);
 
-  // A delayed answer only advances its own question, while permission remains granted.
   useEffect(() => {
-    const clearAutoAdvance = () => {
+    onSubmitRef.current = onSubmit;
+  }, [onSubmit]);
+
+  const clearAutoAdvance = () => {
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  };
+
+  // A delayed answer only advances its own question while permission remains granted.
+  useEffect(() => {
+    const clear = () => {
       if (autoAdvanceTimerRef.current !== null) {
         window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
       }
     };
-    if (disabled || activeQuestion?.id === undefined) clearAutoAdvance();
-    return clearAutoAdvance;
-  }, [activeQuestion?.id, disabled]);
+    if (disabled || isResponding || isCollapsed || activeQuestion?.id === undefined) {
+      clear();
+    }
+    return clear;
+  }, [activeQuestion?.id, disabled, isCollapsed, isResponding]);
 
-  const handleOptionSelection = useCallback(
-    (questionId: string, optionValue: string) => {
-      if (disabled || isResponding) return;
-      if (activeQuestion?.multiSelect) {
-        onToggleOption(questionId, optionValue);
-        return;
+  useEffect(() => {
+    if (customInputOpenQuestionId !== null && customInputOpenQuestionId === activeQuestion?.id) {
+      customInputRef.current?.focus();
+    }
+  }, [activeQuestion?.id, customInputOpenQuestionId]);
+
+  useEffect(() => {
+    if (isContextExpanded) {
+      contextInputRef.current?.focus();
+    }
+  }, [isContextExpanded]);
+
+  const navigateToQuestionIndex = (nextIndex: number) => {
+    clearAutoAdvance();
+    setOptimisticSingleSelect(null);
+    if (progress.isComplete) {
+      setRevisitedWhileComplete(true);
+    }
+    if (onSelectQuestionIndex) {
+      onSelectQuestionIndex(nextIndex);
+    } else if (nextIndex > progress.questionIndex) {
+      onAdvance();
+    }
+  };
+
+  const handlePrimaryAdvanceOrSubmit = () => {
+    if (responseDisabled || !activeQuestion) return;
+    clearAutoAdvance();
+    if (progress.isComplete) {
+      const resolved = buildPendingUserInputAnswers(prompt.questions, answers);
+      if (onSubmit && resolved) {
+        onSubmit(resolved);
+      } else {
+        onAdvance();
       }
-      // A second click on the chosen option clears it.
-      if (progress.selectedOptionValues.includes(optionValue)) {
-        setOptimisticSingleSelect(null);
-        onToggleOption(questionId, optionValue);
-        return;
-      }
-      setOptimisticSingleSelect({ questionId, optionValue });
+      return;
+    }
+    if (!progress.canAdvance) return;
+    const nextUnansweredIndex = findNextUnansweredPendingUserInputQuestionIndex(
+      prompt.questions,
+      answers,
+      progress.questionIndex,
+    );
+    if (nextUnansweredIndex !== null && onSelectQuestionIndex) {
+      onSelectQuestionIndex(nextUnansweredIndex);
+      return;
+    }
+    onAdvance();
+  };
+
+  const handleOptionSelection = (questionId: string, optionValue: string) => {
+    if (responseDisabled || !activeQuestion) return;
+    clearAutoAdvance();
+    if (activeQuestion.multiSelect) {
       onToggleOption(questionId, optionValue);
-      // The user may still type a note to send with the option, so only
-      // choice-only questions submit on click. Others submit from the composer.
-      if (activeQuestion?.allowCustomAnswer !== false) return;
-      if (autoAdvanceTimerRef.current !== null) {
-        window.clearTimeout(autoAdvanceTimerRef.current);
-      }
+      return;
+    }
+    // A second click on the chosen option clears it.
+    if (progress.selectedOptionValues.includes(optionValue)) {
+      setOptimisticSingleSelect(null);
+      onToggleOption(questionId, optionValue);
+      return;
+    }
+
+    const nextDraft = togglePendingUserInputOptionSelection(
+      activeQuestion,
+      answers[questionId],
+      optionValue,
+    );
+    const nextDraftAnswers: Record<string, PendingUserInputDraftAnswer> = {
+      ...answers,
+      [questionId]: nextDraft,
+    };
+    const nextUnansweredIndex = findNextUnansweredPendingUserInputQuestionIndex(
+      prompt.questions,
+      nextDraftAnswers,
+      progress.questionIndex,
+    );
+
+    setOptimisticSingleSelect({ questionId, optionValue });
+    onToggleOption(questionId, optionValue);
+
+    if (nextUnansweredIndex !== null) {
+      if (isCustomInputOpen) return;
       autoAdvanceTimerRef.current = window.setTimeout(() => {
         autoAdvanceTimerRef.current = null;
-        onAdvanceRef.current();
-      }, 200);
-    },
-    [activeQuestion, disabled, isResponding, onToggleOption, progress.selectedOptionValues],
-  );
+        if (onSelectQuestionIndexRef.current) {
+          onSelectQuestionIndexRef.current(nextUnansweredIndex);
+        } else {
+          onAdvanceRef.current();
+        }
+      }, AUTO_ADVANCE_DELAY_MS);
+      return;
+    }
 
-  // Keyboard shortcut: number keys 1-9 select corresponding options when focus is
-  // outside editable fields. Multi-select prompts toggle options in place; single-
-  // select prompts keep the existing auto-advance behavior. Collapsed prompts opt
-  // out, since the numbers they refer to are not on screen.
+    if (isAutoSubmitPaused) {
+      return;
+    }
+
+    const completedAnswers = buildPendingUserInputAnswers(prompt.questions, nextDraftAnswers);
+    autoAdvanceTimerRef.current = window.setTimeout(() => {
+      autoAdvanceTimerRef.current = null;
+      if (onSubmitRef.current && completedAnswers) {
+        onSubmitRef.current(completedAnswers);
+      } else {
+        onAdvanceRef.current();
+      }
+    }, AUTO_ADVANCE_DELAY_MS);
+  };
+
+  const handleSkipActiveQuestion = () => {
+    if (isResponding || disabled || !activeQuestion) return;
+    clearAutoAdvance();
+    setOptimisticSingleSelect(null);
+
+    if (!canRespond) {
+      if (prompt.dismissible) {
+        onDismiss(prompt.requestId);
+      }
+      return;
+    }
+
+    const recommendedValue = resolveRecommendedPendingUserInputOptionValue(activeQuestion);
+    if (recommendedValue === null && prompt.questions.length === 1 && prompt.dismissible) {
+      onDismiss(prompt.requestId);
+      return;
+    }
+
+    const skippedDraft = buildRecommendedPendingUserInputDraftAnswer(activeQuestion);
+    const nextDraftAnswers: Record<string, PendingUserInputDraftAnswer> = {
+      ...answers,
+      [activeQuestion.id]: skippedDraft,
+    };
+
+    if (onSkipQuestion) {
+      onSkipQuestion(activeQuestion.id, recommendedValue);
+    } else if (recommendedValue !== null) {
+      if (!progress.selectedOptionValues.includes(recommendedValue)) {
+        onToggleOption(activeQuestion.id, recommendedValue);
+      }
+    } else {
+      onDismiss(prompt.requestId);
+      return;
+    }
+
+    const nextUnansweredIndex = findNextUnansweredPendingUserInputQuestionIndex(
+      prompt.questions,
+      nextDraftAnswers,
+      progress.questionIndex,
+    );
+    if (nextUnansweredIndex !== null) {
+      if (onSelectQuestionIndex) {
+        onSelectQuestionIndex(nextUnansweredIndex);
+      } else {
+        onAdvance();
+      }
+      return;
+    }
+
+    if (isAutoSubmitPaused) {
+      return;
+    }
+
+    const completedAnswers = buildPendingUserInputAnswers(prompt.questions, nextDraftAnswers);
+    if (onSubmit && completedAnswers) {
+      onSubmit(completedAnswers);
+    } else {
+      onAdvance();
+    }
+  };
+
+  const handleOpenCustomInput = () => {
+    if (responseDisabled || !activeQuestion || activeQuestion.allowCustomAnswer === false) return;
+    clearAutoAdvance();
+    setOptimisticSingleSelect(null);
+    setCustomInputOpenQuestionId(activeQuestion.id);
+  };
+
+  const handleCloseCustomInput = () => {
+    setCustomInputOpenQuestionId(null);
+  };
+
+  const handleCustomAnswerChange = (questionId: string, value: string) => {
+    clearAutoAdvance();
+    setCustomInputOpenQuestionId(questionId);
+    onChangeCustomAnswer?.(questionId, value);
+  };
+
+  const handleToggleContext = () => {
+    clearAutoAdvance();
+    setIsContextExpanded((open) => !open);
+  };
+
+  const handleAdditionalContextChange = (value: string) => {
+    clearAutoAdvance();
+    if (onChangeAdditionalContext) {
+      onChangeAdditionalContext(value);
+    } else {
+      setLocalAdditionalContext(value);
+    }
+  };
+
+  // Keyboard shortcuts:
+  // - Number keys 1-9 select corresponding options when focus is outside editable fields.
+  // - ArrowUp / ArrowDown move focus across option buttons inside the active question.
   useEffect(() => {
     if (!activeQuestion || responseDisabled || isCollapsed) return;
     const handler = (event: globalThis.KeyboardEvent) => {
@@ -175,6 +427,35 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       ) {
         return;
       }
+
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const optionButtons = Array.from(
+          optionListRef.current?.querySelectorAll<HTMLButtonElement>(
+            "button[data-pending-user-input-option], button[data-pending-user-input-custom-trigger]",
+          ) ?? [],
+        ).filter((button) => !button.disabled);
+        if (optionButtons.length === 0) return;
+        const activeElement = document.activeElement;
+        const currentIndex =
+          activeElement instanceof HTMLButtonElement ? optionButtons.indexOf(activeElement) : -1;
+        const focusInsideList = currentIndex !== -1;
+        const focusOnBody =
+          activeElement === null ||
+          activeElement === document.body ||
+          activeElement === document.documentElement;
+        if (!focusInsideList && !focusOnBody) return;
+        event.preventDefault();
+        const delta = event.key === "ArrowDown" ? 1 : -1;
+        const nextIndex =
+          currentIndex === -1
+            ? delta > 0
+              ? 0
+              : optionButtons.length - 1
+            : (currentIndex + delta + optionButtons.length) % optionButtons.length;
+        optionButtons[nextIndex]?.focus();
+        return;
+      }
+
       const digit = Number.parseInt(event.key, 10);
       if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
       const optionIndex = digit - 1;
@@ -186,11 +467,32 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, handleOptionSelection, isCollapsed, responseDisabled]);
+  }, [activeQuestion, handleOptionSelection, isCollapsed, optionListRef, responseDisabled]);
 
   if (!activeQuestion || !presentation) {
     return null;
   }
+
+  const showPrimaryAction =
+    canRespond &&
+    (activeQuestion.multiSelect ||
+      isCustomInputOpen ||
+      isContextExpanded ||
+      hasAdditionalContext ||
+      revisitedWhileComplete ||
+      progress.isComplete ||
+      progress.canAdvance);
+
+  const primaryActionWillSubmit = progress.isComplete || otherQuestionsAllAnswered;
+  const primaryActionLabel = isResponding
+    ? "Submitting..."
+    : primaryActionWillSubmit
+      ? prompt.questions.length > 1
+        ? "Submit answers"
+        : "Submit"
+      : "Next";
+  const primaryActionDisabled =
+    responseDisabled || (progress.isComplete ? false : !progress.canAdvance);
 
   return (
     <Collapsible
@@ -200,11 +502,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       }}
     >
       <ComposerBanner.Row>
-        <ComposerBanner.Icon />
         <ComposerBanner.Content>
           {/* Only the title is the disclosure, so Skip can be a real button beside it. */}
           <CollapsibleTrigger
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             title={
               isCollapsed
                 ? "Show the question and its options"
@@ -212,41 +513,80 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             }
             data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
           >
-            <span className="shrink-0 font-medium text-muted-foreground">
-              {activeQuestion.header}
-            </span>
-            {isCollapsed ? (
-              <span className="min-w-0 flex-1 truncate text-secondary-label">
-                {presentation.question}
-              </span>
+            {prompt.questions.length > 1 ? (
+              <>
+                <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+                  Question {progress.questionIndex + 1} of {prompt.questions.length}
+                </span>
+                {activeQuestion.header ? (
+                  <>
+                    <span aria-hidden="true" className="shrink-0 text-muted-foreground/45">
+                      ·
+                    </span>
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {activeQuestion.header}
+                    </span>
+                  </>
+                ) : null}
+              </>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                Waiting on your answer
-              </span>
+              <>
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  {activeQuestion.header}
+                </span>
+                {isCollapsed ? (
+                  <span className="min-w-0 flex-1 truncate text-secondary-label max-sm:hidden">
+                    {presentation.question}
+                  </span>
+                ) : null}
+              </>
             )}
             <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
           </CollapsibleTrigger>
           {cacheNote ? (
-            <span className="min-w-0 truncate text-3xs text-warning" title={cacheNote}>
-              {cacheNote}
-            </span>
+            <span className="min-w-0 truncate text-3xs text-warning">{cacheNote}</span>
           ) : null}
         </ComposerBanner.Content>
         <ComposerBanner.Actions>
           {prompt.questions.length > 1 ? (
-            <span className="text-3xs font-medium text-muted-foreground tabular-nums">
-              {questionIndex + 1}/{prompt.questions.length}
-            </span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                data-pending-user-input-back
+                aria-label="Previous question"
+                disabled={disabled || isResponding || progress.questionIndex === 0}
+                onClick={() => navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0))}
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-pending-user-input-forward
+                aria-label="Next question"
+                disabled={
+                  disabled || isResponding || progress.questionIndex >= prompt.questions.length - 1
+                }
+                onClick={() =>
+                  navigateToQuestionIndex(
+                    Math.min(progress.questionIndex + 1, prompt.questions.length - 1),
+                  )
+                }
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
           ) : null}
           {prompt.dismissible || canRespond ? (
-            // Skip releases the agent without choosing an option.
             <ComposerBanner.Dismiss
-              aria-label="Skip this question and let the agent decide"
-              title="Skip this question and let the agent decide"
-              className="w-auto px-1.5 text-xs"
-              disabled={isResponding}
+              size="xs"
+              aria-label="Skip this question with the recommended option"
+              title="Skip this question with the recommended option"
+              className="px-2 text-xs text-muted-foreground hover:text-foreground"
+              disabled={disabled || isResponding}
               data-pending-user-input-skip
-              onClick={() => onDismiss(prompt.requestId)}
+              onClick={handleSkipActiveQuestion}
             >
               Skip
             </ComposerBanner.Dismiss>
@@ -254,20 +594,64 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         </ComposerBanner.Actions>
       </ComposerBanner.Row>
       <CollapsiblePanel>
-        <ComposerBanner.Scroll>
-          <ComposerBanner.Body className="pe-1 pb-1 wrap-anywhere">
-            <p className="text-sm text-foreground/85">{presentation.question}</p>
-            {/* Above the options: the body scrolls on phones, so a line below them goes unseen.
-                With a note allowed, a click only marks the option, so Send is still needed. */}
-            {activeQuestion.allowCustomAnswer !== false ? (
-              <p className="mt-1 text-secondary-label text-sm">
-                {activeQuestion.multiSelect ? "Pick your options" : "Pick an option"}, then press
-                Submit. You can type a note to go with it.
-              </p>
-            ) : activeQuestion.multiSelect ? (
-              <p className="mt-1 text-secondary-label text-sm">Select one or more options.</p>
-            ) : null}
-            <div className="mt-2 space-y-1">
+        <ComposerBanner.Body className="ps-2 pe-2 pt-0.5 pb-1.5 wrap-anywhere sm:ps-1.5">
+          {prompt.questions.length > 1 ? (
+            <div
+              ref={rovingGroup}
+              role="tablist"
+              aria-label="Questions"
+              data-pending-user-input-steps
+              className="-ml-1 mb-1.5 flex items-center gap-0.5"
+            >
+              {prompt.questions.map((question, index) => {
+                const isActive = index === progress.questionIndex;
+                const isAnswered =
+                  resolvePendingUserInputAnswer(question, answers[question.id]) !== null;
+                const stepLabel = question.header
+                  ? `Question ${index + 1}: ${question.header}${isAnswered ? ", answered" : ""}`
+                  : `Question ${index + 1}${isAnswered ? ", answered" : ""}`;
+                return (
+                  <button
+                    key={question.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={stepLabel}
+                    data-pending-user-input-step={index}
+                    data-step-answered={isAnswered ? "true" : "false"}
+                    disabled={disabled || isResponding}
+                    onClick={() => navigateToQuestionIndex(index)}
+                    className={cn(
+                      "group/dot inline-flex h-4 items-center justify-center rounded-full px-1 outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring",
+                      (disabled || isResponding) && "cursor-not-allowed opacity-50",
+                      !disabled && !isResponding && "cursor-pointer",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 rounded-full transition-all duration-150",
+                        isActive
+                          ? "w-4 bg-foreground"
+                          : isAnswered
+                            ? "w-1.5 bg-state"
+                            : "w-1.5 bg-muted-foreground/30 group-hover/dot:bg-muted-foreground/60",
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          <p className="text-sm text-foreground/85">{presentation.question}</p>
+          {activeQuestion.multiSelect ? (
+            <p className="mt-0.5 text-secondary-label text-sm">Select one or more options.</p>
+          ) : null}
+        </ComposerBanner.Body>
+
+        <ComposerBanner.Scroll className="max-h-[min(16rem,30dvh)]">
+          <ComposerBanner.Body className="max-sm:ps-2 pe-2 py-0.5 wrap-anywhere">
+            <div ref={optionListRef} className="space-y-1">
               {presentation.options.map((option, index) => {
                 const optionValue = option.value;
                 const isOptimisticallySelected =
@@ -278,15 +662,26 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 const shortcutKey = index < 9 ? index + 1 : null;
                 const { label: optionLabel, recommended } = option;
                 const className = cn(
-                  "group flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                  "group flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   isSelected
                     ? "border-foreground/30 bg-muted/55 text-foreground"
                     : "border-border bg-transparent text-foreground/85 hover:bg-muted/30",
-                  (disabled || isResponding) && "opacity-50 cursor-not-allowed",
-                  !disabled && !isResponding && "cursor-pointer",
+                  responseDisabled && "opacity-50 cursor-not-allowed",
+                  !responseDisabled && "cursor-pointer",
                 );
-                const content = (
-                  <>
+                return (
+                  <button
+                    key={`${activeQuestion.id}:${optionValue}`}
+                    type="button"
+                    data-pending-user-input-option={optionValue}
+                    data-option-selected={isSelected ? "true" : "false"}
+                    aria-pressed={isSelected}
+                    disabled={responseDisabled}
+                    onClick={() => {
+                      handleOptionSelection(activeQuestion.id, optionValue);
+                    }}
+                    className={className}
+                  >
                     <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                       <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                         <span className="shrink-0 text-muted-foreground">{option.letter}</span>
@@ -294,7 +689,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                         {recommended ? (
                           <span
                             data-recommended-option
-                            className="rounded-full bg-primary/10 px-1.5 py-px text-3xs font-medium text-primary"
+                            className="rounded-full bg-state px-1.5 py-px text-3xs font-medium text-state-foreground"
                           >
                             Recommended
                           </span>
@@ -305,32 +700,228 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       ) : null}
                     </div>
                     {isSelected ? (
-                      <CheckIcon className="size-3.5 shrink-0 text-foreground" />
+                      <CheckIcon
+                        data-option-check
+                        className="size-3.5 shrink-0 text-foreground"
+                        aria-hidden="true"
+                      />
                     ) : shortcutKey !== null ? (
                       // Number keys pick an option; phones have none, so the hint hides there.
                       <kbd className="flex size-5 shrink-0 items-center justify-center rounded border border-border text-3xs font-medium text-muted-foreground tabular-nums max-sm:hidden">
                         {shortcutKey}
                       </kbd>
                     ) : null}
-                  </>
-                );
-                return (
-                  <button
-                    key={`${activeQuestion.id}:${optionValue}`}
-                    type="button"
-                    disabled={disabled || isResponding}
-                    onClick={() => {
-                      handleOptionSelection(activeQuestion.id, optionValue);
-                    }}
-                    className={className}
-                  >
-                    {content}
                   </button>
                 );
               })}
+
+              {activeQuestion.allowCustomAnswer !== false ? (
+                isCustomInputOpen ? (
+                  <div
+                    data-pending-user-input-custom-container
+                    className="rounded-md border border-border bg-muted/20 p-2"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                        <PencilIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                        Type your own
+                      </span>
+                      {activeQuestion.options.length > 0 &&
+                      activeQuestion.initialAnswer === undefined &&
+                      progress.customAnswer.trim().length === 0 ? (
+                        <button
+                          type="button"
+                          aria-label="Close custom answer input"
+                          onClick={handleCloseCustomInput}
+                          className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <XIcon className="size-3" />
+                        </button>
+                      ) : null}
+                    </div>
+                    {activeQuestion.initialAnswer !== undefined ? (
+                      <textarea
+                        ref={(node) => {
+                          customInputRef.current = node;
+                        }}
+                        rows={3}
+                        data-pending-user-input-custom-input
+                        aria-label={`Custom answer for ${activeQuestion.header}`}
+                        placeholder="Type your own answer..."
+                        disabled={responseDisabled}
+                        value={progress.customAnswer}
+                        onChange={(event) =>
+                          handleCustomAnswerChange(activeQuestion.id, event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                            event.preventDefault();
+                            handlePrimaryAdvanceOrSubmit();
+                          }
+                        }}
+                        className="w-full min-w-0 resize-y rounded-md border border-input-strong bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                    ) : (
+                      <input
+                        ref={(node) => {
+                          customInputRef.current = node;
+                        }}
+                        type="text"
+                        data-pending-user-input-custom-input
+                        aria-label={`Custom answer for ${activeQuestion.header}`}
+                        placeholder="Type your own answer..."
+                        disabled={responseDisabled}
+                        value={progress.customAnswer}
+                        onChange={(event) =>
+                          handleCustomAnswerChange(activeQuestion.id, event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            handlePrimaryAdvanceOrSubmit();
+                          } else if (
+                            event.key === "Escape" &&
+                            activeQuestion.options.length > 0 &&
+                            progress.customAnswer.trim().length === 0
+                          ) {
+                            event.preventDefault();
+                            handleCloseCustomInput();
+                          }
+                        }}
+                        className="w-full min-w-0 rounded-md border border-input-strong bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-pending-user-input-custom-trigger
+                    disabled={responseDisabled}
+                    onClick={handleOpenCustomInput}
+                    className={cn(
+                      "group flex w-full items-center gap-2 rounded-md border border-border bg-transparent px-2.5 py-2 text-left text-sm text-foreground/85 outline-none transition-colors duration-150 hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                      responseDisabled && "cursor-not-allowed opacity-50",
+                      !responseDisabled && "cursor-pointer",
+                    )}
+                  >
+                    <PencilIcon
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 font-medium">Type your own</span>
+                  </button>
+                )
+              ) : null}
             </div>
           </ComposerBanner.Body>
         </ComposerBanner.Scroll>
+
+        <ComposerBanner.Body className="max-sm:ps-2 pe-2 pb-1.5">
+          {isContextExpanded ? (
+            <div
+              data-pending-user-input-context-panel
+              className="mt-2 rounded-md border border-border bg-muted/20 p-2"
+            >
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`pending-context-${prompt.requestId}`}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Message for all questions (optional)
+                </label>
+                <button
+                  type="button"
+                  aria-label="Collapse message input"
+                  onClick={() => setIsContextExpanded(false)}
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+              <input
+                id={`pending-context-${prompt.requestId}`}
+                ref={contextInputRef}
+                type="text"
+                data-pending-user-input-context-input
+                placeholder="Add a message with your answers..."
+                disabled={responseDisabled}
+                value={effectiveAdditionalContext}
+                onChange={(event) => handleAdditionalContextChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && progress.isComplete) {
+                    event.preventDefault();
+                    handlePrimaryAdvanceOrSubmit();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    setIsContextExpanded(false);
+                  }
+                }}
+                className="w-full min-w-0 rounded-md border border-input-strong bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+          ) : null}
+
+          <div
+            data-pending-user-input-footer
+            className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {canRespond ? (
+                <button
+                  type="button"
+                  data-pending-user-input-context-toggle
+                  aria-expanded={isContextExpanded}
+                  disabled={responseDisabled}
+                  onClick={handleToggleContext}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/40 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    (isContextExpanded || hasAdditionalContext) && "text-foreground",
+                    responseDisabled && "cursor-not-allowed opacity-50",
+                    !responseDisabled && "cursor-pointer",
+                  )}
+                >
+                  {hasAdditionalContext ? (
+                    <>
+                      <MessageSquareTextIcon
+                        className="size-3 shrink-0 text-state-text"
+                        aria-hidden="true"
+                      />
+                      <span>Message added</span>
+                      <span
+                        data-pending-user-input-context-indicator
+                        className="size-1.5 shrink-0 rounded-full bg-state"
+                        aria-hidden="true"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <PlusIcon className="size-3 shrink-0" aria-hidden="true" />
+                      <span>Add message</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </div>
+
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+              {showPrimaryAction ? (
+                <button
+                  type="button"
+                  data-pending-user-input-primary-action
+                  disabled={primaryActionDisabled}
+                  onClick={handlePrimaryAdvanceOrSubmit}
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full bg-primary px-3.5 py-1 text-xs font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-foreground",
+                    primaryActionDisabled && "cursor-not-allowed opacity-50 shadow-none",
+                    !primaryActionDisabled && "cursor-pointer",
+                  )}
+                >
+                  {primaryActionLabel}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </ComposerBanner.Body>
       </CollapsiblePanel>
     </Collapsible>
   );

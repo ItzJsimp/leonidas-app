@@ -42,3 +42,27 @@ export function hasQuestionAnswer(answer: UserInputAttachmentAnswerPayload): boo
     Object.values(answer.attachmentsByQuestionId).some((attachments) => attachments.length > 0)
   );
 }
+
+/** The turn-wide note sent with the answers. Read safely: older payloads do not carry it. */
+export function getQuestionAdditionalContext(answer: UserInputAttachmentAnswerPayload): string {
+  const value = record(answer)?.additionalContext;
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * The replies of one response that stay visible around its questions: each
+ * reply before the last question, and the first reply after it. Later progress
+ * lines fold as usual.
+ */
+export function questionMilestoneReplyIds(
+  response: ReadonlyArray<{ readonly id: string; readonly kind: "reply" | "question" }>,
+): string[] {
+  const lastQuestion = response.findLastIndex((entry) => entry.kind === "question");
+  if (lastQuestion < 0) return [];
+  const replyAfter = response.findIndex(
+    (entry, index) => index > lastQuestion && entry.kind === "reply",
+  );
+  return response.flatMap((entry, index) =>
+    entry.kind === "reply" && (index < lastQuestion || index === replyAfter) ? [entry.id] : [],
+  );
+}

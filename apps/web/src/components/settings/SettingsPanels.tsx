@@ -185,6 +185,7 @@ import {
 } from "../ui/number-field";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { MenuBarSettingsRow } from "../menuBar/MenuBarSettingsRow";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -2606,6 +2607,9 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
     <SettingsPageContainer>
       {page === "general" ? (
         <>
+          <SettingsSection id="menu-bar" title="Menu bar">
+            <MenuBarSettingsRow />
+          </SettingsSection>
           <SettingsSection id="organization" title="Organization">
             <SettingsRow
               {...searchableSetting("project-grouping")}

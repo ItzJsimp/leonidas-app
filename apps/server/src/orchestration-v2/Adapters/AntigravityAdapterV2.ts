@@ -219,10 +219,15 @@ export function makeAntigravityAcpAdapterFlavor(
           options: question.options.map((option) => ({
             label: option.label,
             description: option.description,
+            ...(option.value === undefined ? {} : { value: option.value }),
           })),
           multiSelect: false,
+          ...(question.allowCustomAnswer === undefined
+            ? {}
+            : { allowCustomAnswer: question.allowCustomAnswer }),
         },
-        respond: (answers) => makeAntigravityUserInputResponse(request, answers),
+        respond: (answers, additionalContext) =>
+          makeAntigravityUserInputResponse(request, answers, additionalContext),
       };
     },
     normalizeToolCall: normalizeAntigravityToolCall,

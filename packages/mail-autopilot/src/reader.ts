@@ -21,6 +21,10 @@ export interface MailThreadMessage extends MailSummary {
   /** The sender's HTML with inline pictures filled in. Untrusted: render only in a sandbox. */
   readonly bodyHtml?: string;
   readonly attachmentNames: readonly string[];
+  /** The message's own `Message-ID` header, so a reply can point at it. */
+  readonly rfcMessageId?: string;
+  /** The `References` header, so a reply keeps the chain. */
+  readonly references?: string;
 }
 
 export interface MailThread {

@@ -82,6 +82,7 @@ import { useShortcutModifierState } from "../shortcutModifierState";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+import { rowsAfter, toggleGroupWithMotion } from "~/lib/collapseMotion";
 import { isMacPlatform } from "~/lib/utils";
 
 import { readLocalApi } from "../localApi";
@@ -557,22 +558,47 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     true,
     Schema.Boolean,
   );
-  const toggleDraftsShelf = useCallback(
-    () => setDraftsShelfExpanded((value) => !value),
-    [setDraftsShelfExpanded],
-  );
+  const toggleDraftsShelf = useCallback(() => {
+    const heading = document
+      .querySelector('[data-testid="sidebar-drafts-shelf-toggle"]')
+      ?.closest("li");
+    toggleGroupWithMotion({
+      key: "sidebar-drafts",
+      expanding: !draftsShelfExpanded,
+      rows: () =>
+        rowsAfter(
+          heading,
+          (row) => row.querySelector('[data-testid="sidebar-draft-row"]') !== null,
+        ),
+      // The open draft stays in the closed shelf.
+      stays: (row) => row.querySelector('[aria-current="page"]') !== null,
+      commit: () => setDraftsShelfExpanded((value) => !value),
+    });
+  }, [draftsShelfExpanded, setDraftsShelfExpanded]);
   const [collapsedGroupIds, setCollapsedGroupIds] = useLocalStorage(
     COLLAPSED_GROUP_IDS_KEY,
     {},
     Schema.Record(Schema.String, Schema.Boolean),
   );
   const toggleGroupCollapsed = useCallback(
-    (groupId: string) =>
-      setCollapsedGroupIds((current) => ({
-        ...current,
-        [groupId]: current[groupId] !== true,
-      })),
-    [setCollapsedGroupIds],
+    (groupId: string) => {
+      const heading = document
+        .querySelector(`[data-testid="sidebar-group-toggle-${CSS.escape(groupId)}"]`)
+        ?.closest("li");
+      toggleGroupWithMotion({
+        key: `sidebar-group:${groupId}`,
+        expanding: collapsedGroupIds[groupId] === true,
+        rows: () => rowsAfter(heading, (row) => row.hasAttribute("data-thread-item")),
+        // The open chat stays in a closed group, so it must not shrink.
+        stays: (row) => row.dataset.threadItem === routeThreadKeyRef.current,
+        commit: () =>
+          setCollapsedGroupIds((current) => ({
+            ...current,
+            [groupId]: current[groupId] !== true,
+          })),
+      });
+    },
+    [collapsedGroupIds, setCollapsedGroupIds],
   );
   const threadSortOrder = useClientSettings((s) => s.sidebarThreadSortOrder);
   const updateClientSettings = useUpdateClientSettings();

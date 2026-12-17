@@ -128,6 +128,73 @@ it.effect("forwards orchestrator-resolved runtime requests to the live adapter",
   }).pipe(Effect.provide(layerTest));
 });
 
+it.effect("forwards user-input answers and additionalContext to the live provider session", () => {
+  const threadId = ThreadId.make("thread-runtime-request-user-input-context");
+  const providerSessionId = ProviderSessionId.make("provider-session-user-input-context");
+  const requestId = RuntimeRequestId.make("request-user-input-context");
+  const respondToRuntimeRequest = vi.fn(
+    (_input: ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput) => Effect.void,
+  );
+  const getSession = vi.fn(() =>
+    Effect.succeed(
+      Option.some({
+        respondToRuntimeRequest,
+      } as never),
+    ),
+  );
+  const projection = {
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make("node-user-input-context"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "resolved",
+        responseCapability: {
+          type: "live",
+          providerSessionId,
+        },
+        createdAt: DateTime.makeUnsafe("2026-07-29T00:00:00.000Z"),
+        resolvedAt: DateTime.makeUnsafe("2026-07-29T00:00:01.000Z"),
+        answers: { q1: "Yes" },
+        additionalContext: "Keep it brief.",
+      },
+    ],
+  } as unknown as OrchestrationV2ThreadProjection;
+  const layerTest = RuntimeRequestService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          getRuntimeRequest: (_threadId, id) =>
+            Effect.succeed(projection.runtimeRequests.find((request) => request.id === id)),
+        }),
+        Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+          get: getSession,
+        }),
+      ),
+    ),
+  );
+
+  return Effect.gen(function* () {
+    const service = yield* RuntimeRequestService.RuntimeRequestServiceV2;
+    yield* service.respond({
+      threadId,
+      providerSessionId,
+      requestId,
+      answers: { q1: "Yes" },
+      additionalContext: "Keep it brief.",
+    });
+
+    assert.equal(respondToRuntimeRequest.mock.calls.length, 1);
+    assert.deepEqual(respondToRuntimeRequest.mock.calls[0]?.[0], {
+      requestId,
+      answers: { q1: "Yes" },
+      additionalContext: "Keep it brief.",
+    });
+  }).pipe(Effect.provide(layerTest));
+});
+
 it.effect("rejects expired runtime requests before invoking the live adapter", () => {
   const threadId = ThreadId.make("thread-runtime-request-expired");
   const providerSessionId = ProviderSessionId.make("provider-session-runtime-request-expired");

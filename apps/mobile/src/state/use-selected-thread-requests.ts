@@ -25,7 +25,7 @@ import {
   seedUserInputDraftAnswers,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import { threadEnvironment } from "../state/threads";
 import { scopedRequestKey } from "../lib/scopedEntities";
@@ -40,12 +40,84 @@ import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
 import { useAtomCommand } from "./use-atom-command";
 import { readEnvironmentScope } from "./session";
+import {
+  buildPendingUserInputSubmitPayload,
+  type UserInputSubmitOptions,
+} from "../features/threads/pendingUserInputStepper";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
+
+const MAX_CACHED_USER_INPUT_REQUEST_KEYS = 32;
 
 const userInputDraftsByRequestKeyAtom = Atom.make<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
+
+const userInputAdditionalContextByRequestKeyAtom = Atom.make<Record<string, string>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:user-input-additional-context"),
+);
+
+function capRecordEntries<T>(record: Record<string, T>): Record<string, T> {
+  const keys = Object.keys(record);
+  if (keys.length <= MAX_CACHED_USER_INPUT_REQUEST_KEYS) {
+    return record;
+  }
+  const trimmed = { ...record };
+  for (const key of keys.slice(0, keys.length - MAX_CACHED_USER_INPUT_REQUEST_KEYS)) {
+    delete trimmed[key];
+  }
+  return trimmed;
+}
+
+function setUserInputDraftsMap(
+  requestKey: string,
+  drafts: Record<string, PendingUserInputDraftAnswer>,
+): void {
+  const sanitized = Object.fromEntries(
+    Object.entries(drafts).map(([questionId, draft]) => [
+      questionId,
+      {
+        ...(draft.customAnswer !== undefined ? { customAnswer: draft.customAnswer } : {}),
+        ...(draft.selectedOptionValues && draft.selectedOptionValues.length > 0
+          ? { selectedOptionValues: draft.selectedOptionValues }
+          : {}),
+      },
+    ]),
+  );
+  const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
+  appAtomRegistry.set(
+    userInputDraftsByRequestKeyAtom,
+    capRecordEntries({
+      ...current,
+      [requestKey]: sanitized,
+    }),
+  );
+}
+
+function setUserInputAdditionalContext(requestKey: string, additionalContext: string): void {
+  const current = appAtomRegistry.get(userInputAdditionalContextByRequestKeyAtom);
+  if (additionalContext.length === 0) {
+    if (!(requestKey in current)) {
+      return;
+    }
+    const next = { ...current };
+    delete next[requestKey];
+    appAtomRegistry.set(userInputAdditionalContextByRequestKeyAtom, next);
+    return;
+  }
+  appAtomRegistry.set(
+    userInputAdditionalContextByRequestKeyAtom,
+    capRecordEntries({
+      ...current,
+      [requestKey]: additionalContext,
+    }),
+  );
+}
+
+function clearUserInputAdditionalContext(requestKey: string): void {
+  setUserInputAdditionalContext(requestKey, "");
+}
 
 function setUserInputDraftOption(
   requestKey: string,
@@ -101,6 +173,9 @@ export function useSelectedThreadRequests() {
   const { selectedThread: selectedThreadShell } = useThreadSelection();
   const pendingRequests = useSelectedThreadPendingRequests();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
+  const userInputAdditionalContextByRequestKey = useAtomValue(
+    userInputAdditionalContextByRequestKeyAtom,
+  );
   const userInputResponsesInFlight = useRef(new Set<string>());
   const [respondingApprovalId, setRespondingApprovalId] = useState<RuntimeRequestId | null>(null);
   const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
@@ -207,6 +282,12 @@ export function useSelectedThreadRequests() {
   const activePendingUserInputAnswers = activePendingUserInput
     ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingUserInputDrafts)
     : null;
+  const activePendingUserInputAdditionalContext =
+    activePendingUserInput && selectedThreadShell
+      ? (userInputAdditionalContextByRequestKey[
+          scopedRequestKey(selectedThreadShell.environmentId, activePendingUserInput.requestId)
+        ] ?? "")
+      : "";
 
   const onSelectUserInputOption = useCallback(
     (requestId: RuntimeRequestId, question: ThreadUserInputQuestion, value: string) => {
@@ -216,6 +297,30 @@ export function useSelectedThreadRequests() {
 
       const requestKey = scopedRequestKey(selectedThreadShell.environmentId, requestId);
       setUserInputDraftOption(requestKey, question, value);
+    },
+    [selectedThreadShell],
+  );
+
+  const onApplyUserInputDrafts = useCallback(
+    (requestId: RuntimeRequestId, nextDrafts: Record<string, PendingUserInputDraftAnswer>) => {
+      if (!selectedThreadShell) {
+        return;
+      }
+
+      const requestKey = scopedRequestKey(selectedThreadShell.environmentId, requestId);
+      setUserInputDraftsMap(requestKey, nextDrafts);
+    },
+    [selectedThreadShell],
+  );
+
+  const onChangeUserInputAdditionalContext = useCallback(
+    (requestId: RuntimeRequestId, additionalContext: string) => {
+      if (!selectedThreadShell) {
+        return;
+      }
+
+      const requestKey = scopedRequestKey(selectedThreadShell.environmentId, requestId);
+      setUserInputAdditionalContext(requestKey, additionalContext);
     },
     [selectedThreadShell],
   );
@@ -265,86 +370,100 @@ export function useSelectedThreadRequests() {
     [activePendingApprovals, respondToApproval, selectedThreadShell],
   );
 
-  const onSubmitUserInput = useCallback(async () => {
-    if (
-      !selectedThreadShell ||
-      !activePendingUserInput ||
-      activePendingUserInput.responseCapability === "not_resumable" ||
-      !activePendingUserInputAnswers ||
-      !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
-    ) {
-      return;
-    }
+  const onSubmitUserInput = useCallback(
+    async (options?: UserInputSubmitOptions) => {
+      const payload = buildPendingUserInputSubmitPayload(
+        options?.answers ?? activePendingUserInputAnswers,
+        options?.additionalContext ?? activePendingUserInputAdditionalContext,
+      );
+      if (
+        !selectedThreadShell ||
+        !activePendingUserInput ||
+        activePendingUserInput.responseCapability === "not_resumable" ||
+        !payload ||
+        !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
+      ) {
+        return;
+      }
 
-    const responseKey = questionAttachmentDraftKey(
-      selectedThreadShell.environmentId,
-      selectedThreadShell.id,
-      activePendingUserInput.requestId,
-      "",
-    );
-    if (userInputResponsesInFlight.current.has(responseKey)) return;
-    const attachmentsByQuestionId = new Map<
-      string,
-      import("@t3tools/contracts").UserInputAttachments[string]
-    >();
-    for (const question of activePendingUserInput.questions) {
-      const key = questionAttachmentDraftKey(
+      const responseKey = questionAttachmentDraftKey(
         selectedThreadShell.environmentId,
         selectedThreadShell.id,
         activePendingUserInput.requestId,
-        question.id,
+        "",
       );
-      if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) return;
-      const attachments = appAtomRegistry.get(composerDraftsAtom)[key]?.attachments ?? [];
-      if (attachments.length === 0) continue;
-      if (
-        attachments.some(
-          (attachment) =>
-            !attachment.uploadedAttachmentId ||
-            attachment.uploadEnvironmentId !== selectedThreadShell.environmentId,
-        )
-      ) {
-        Dialog.alert(
-          "Attachments are not ready",
-          "Wait for uploads to finish, or retry failed uploads.",
+      if (userInputResponsesInFlight.current.has(responseKey)) return;
+      const attachmentsByQuestionId = new Map<
+        string,
+        import("@t3tools/contracts").UserInputAttachments[string]
+      >();
+      for (const question of activePendingUserInput.questions) {
+        const key = questionAttachmentDraftKey(
+          selectedThreadShell.environmentId,
+          selectedThreadShell.id,
+          activePendingUserInput.requestId,
+          question.id,
         );
-        return;
+        if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) return;
+        const attachments = appAtomRegistry.get(composerDraftsAtom)[key]?.attachments ?? [];
+        if (attachments.length === 0) continue;
+        if (
+          attachments.some(
+            (attachment) =>
+              !attachment.uploadedAttachmentId ||
+              attachment.uploadEnvironmentId !== selectedThreadShell.environmentId,
+          )
+        ) {
+          Dialog.alert(
+            "Attachments are not ready",
+            "Wait for uploads to finish, or retry failed uploads.",
+          );
+          return;
+        }
+        attachmentsByQuestionId.set(
+          question.id,
+          attachments.map((attachment) => ({
+            type: attachment.type,
+            id: attachment.uploadedAttachmentId!,
+            name: attachment.name,
+            mimeType: attachment.mimeType,
+            sizeBytes: attachment.sizeBytes,
+          })),
+        );
       }
-      attachmentsByQuestionId.set(
-        question.id,
-        attachments.map((attachment) => ({
-          type: attachment.type,
-          id: attachment.uploadedAttachmentId!,
-          name: attachment.name,
-          mimeType: attachment.mimeType,
-          sizeBytes: attachment.sizeBytes,
-        })),
+      userInputResponsesInFlight.current.add(responseKey);
+      setRespondingUserInputId(activePendingUserInput.requestId);
+      const result = await respondToUserInput({
+        environmentId: selectedThreadShell.environmentId,
+        input: {
+          threadId: selectedThreadShell.id,
+          requestId: activePendingUserInput.requestId,
+          answers: payload.answers,
+          ...(attachmentsByQuestionId.size > 0
+            ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
+            : {}),
+          ...(payload.additionalContext ? { additionalContext: payload.additionalContext } : {}),
+        },
+      });
+      if (!result || !AsyncResult.isFailure(result)) {
+        clearUserInputAdditionalContext(
+          scopedRequestKey(selectedThreadShell.environmentId, activePendingUserInput.requestId),
+        );
+      }
+      userInputResponsesInFlight.current.delete(responseKey);
+      setRespondingUserInputId((current) =>
+        current === activePendingUserInput.requestId ? null : current,
       );
-    }
-    userInputResponsesInFlight.current.add(responseKey);
-    setRespondingUserInputId(activePendingUserInput.requestId);
-    const result = await respondToUserInput({
-      environmentId: selectedThreadShell.environmentId,
-      input: {
-        threadId: selectedThreadShell.id,
-        requestId: activePendingUserInput.requestId,
-        answers: activePendingUserInputAnswers,
-        ...(attachmentsByQuestionId.size > 0
-          ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
-          : {}),
-      },
-    });
-    userInputResponsesInFlight.current.delete(responseKey);
-    setRespondingUserInputId((current) =>
-      current === activePendingUserInput.requestId ? null : current,
-    );
-    return result;
-  }, [
-    activePendingUserInput,
-    activePendingUserInputAnswers,
-    respondToUserInput,
-    selectedThreadShell,
-  ]);
+      return result;
+    },
+    [
+      activePendingUserInput,
+      activePendingUserInputAdditionalContext,
+      activePendingUserInputAnswers,
+      respondToUserInput,
+      selectedThreadShell,
+    ],
+  );
 
   const onDismissUserInput = useCallback(async () => {
     if (
@@ -363,6 +482,11 @@ export function useSelectedThreadRequests() {
         requestId: activePendingUserInput.requestId,
       },
     });
+    if (!result || !AsyncResult.isFailure(result)) {
+      clearUserInputAdditionalContext(
+        scopedRequestKey(selectedThreadShell.environmentId, activePendingUserInput.requestId),
+      );
+    }
     setRespondingUserInputId((current) =>
       current === activePendingUserInput.requestId ? null : current,
     );
@@ -374,11 +498,14 @@ export function useSelectedThreadRequests() {
     activePendingUserInput,
     activePendingUserInputDrafts,
     activePendingUserInputAnswers,
+    activePendingUserInputAdditionalContext,
     respondingApprovalId,
     respondingUserInputId,
     onRespondToApproval,
     onSelectUserInputOption,
+    onApplyUserInputDrafts,
     onChangeUserInputCustomAnswer,
+    onChangeUserInputAdditionalContext,
     onSubmitUserInput,
     onDismissUserInput,
   };

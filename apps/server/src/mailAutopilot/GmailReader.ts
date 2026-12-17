@@ -37,6 +37,17 @@ const headerOf = (headers: unknown[], name: string): string => {
 
 const unescapeSnippet = (s: string): string => tidyText(s).replaceAll(/\s{2,}/g, " ");
 
+/** The parts that carry a file name, in the same order as `filenames`. */
+const fileParts = (part: Json, out: Json[] = []): Json[] => {
+  if (typeof part.filename === "string" && part.filename !== "") out.push(part);
+  for (const child of arr(part.parts)) fileParts(obj(child), out);
+  return out;
+};
+
+/** "A <a@x>, \"B, C\" <b@x>" into one header per person. Commas inside quotes stay. */
+const splitAddressList = (header: string): string[] =>
+  (header.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g) ?? []).map((s) => s.trim()).filter(Boolean);
+
 const filenames = (part: Json, out: string[] = []): string[] => {
   if (typeof part.filename === "string" && part.filename !== "") out.push(part.filename);
   for (const child of arr(part.parts)) filenames(obj(child), out);
@@ -70,6 +81,20 @@ export interface MailDelta {
   readonly threadIds: ReadonlySet<string>;
 }
 
+/** One label with the counts Gmail keeps for it. `unread` counts conversations. */
+export interface LabelCounts {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "system" | "user";
+  readonly unread: number;
+  readonly total: number;
+}
+
+/** System labels that show a count in the folder column. */
+const COUNTED_SYSTEM = new Set(["INBOX", "STARRED", "SENT", "DRAFT", "SPAM", "TRASH"]);
+const MAX_LABELS = 60;
+const count = (value: unknown): number => (typeof value === "number" ? value : 0);
+
 /** The read side plus the two calls that keep a local copy of the inbox current. */
 export interface GmailReader extends MailReader {
   /** `known` rows are reused, so only unseen messages cost a request. */
@@ -78,8 +103,19 @@ export interface GmailReader extends MailReader {
     known?: ReadonlyMap<string, MailSummary>,
   ): ReturnType<MailReader["listMessages"]>;
   currentHistoryId(): Promise<string>;
+  /** User labels and the counted system folders, each with its counts. */
+  listLabels(): Promise<readonly LabelCounts[]>;
   /** Null when Gmail no longer holds that history, so the caller must read the inbox again. */
   changesSince(historyId: string): Promise<MailDelta | null>;
+  /** The message as Gmail stores it (RFC 822 text), for Show original. */
+  rawMessage(id: string): Promise<string>;
+  /** The file at `index` among the message's attachments, in `attachmentNames` order. */
+  attachment(
+    id: string,
+    index: number,
+  ): Promise<{ readonly name: string; readonly mimeType: string; readonly data: string }>;
+  /** Everyone on the To and Cc lines of the last 50 sent messages. */
+  sentRecipients(): Promise<readonly { readonly name: string; readonly address: string }[]>;
 }
 
 /** Gmail read side. Every call is a GET, and the request fence already refuses anything else. */
@@ -89,6 +125,27 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
   return {
     async currentHistoryId() {
       return str(obj(await request("GET", `${ME}/profile`)).historyId);
+    },
+
+    async listLabels() {
+      const reply = obj(await request("GET", `${ME}/labels`));
+      const wanted = arr(reply.labels)
+        .map(obj)
+        .filter((l) => l.type === "user" || COUNTED_SYSTEM.has(String(l.id)))
+        .slice(0, MAX_LABELS);
+      return Promise.all(
+        wanted.map(async (l): Promise<LabelCounts> => {
+          const id = str(l.id);
+          const c = obj(await request("GET", `${ME}/labels/${encodeURIComponent(id)}`));
+          return {
+            id,
+            name: str(l.name),
+            kind: l.type === "user" ? "user" : "system",
+            unread: count(c.threadsUnread),
+            total: count(c.threadsTotal),
+          };
+        }),
+      );
     },
 
     async changesSince(historyId) {
@@ -152,6 +209,57 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
       };
     },
 
+    async rawMessage(id) {
+      const reply = obj(
+        await request("GET", `${ME}/messages/${encodeURIComponent(id)}?format=raw`),
+      );
+      return Buffer.from(str(reply.raw), "base64url").toString("utf8");
+    },
+
+    async attachment(id, index) {
+      const m = obj(await request("GET", `${ME}/messages/${encodeURIComponent(id)}?format=full`));
+      const part = fileParts(obj(m.payload))[index];
+      if (!part) throw new ProviderError("invalid", "no such attachment");
+      const body = obj(part.body);
+      const data =
+        typeof body.data === "string"
+          ? body.data
+          : str(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(str(body.attachmentId))}`,
+                ),
+              ).data,
+            );
+      return {
+        name: str(part.filename),
+        mimeType: typeof part.mimeType === "string" ? part.mimeType : "application/octet-stream",
+        data,
+      };
+    },
+
+    async sentRecipients() {
+      const page = obj(await request("GET", `${ME}/messages?maxResults=50&labelIds=SENT`));
+      const heads = await Promise.all(
+        arr(page.messages).map(async (m) =>
+          arr(
+            obj(
+              obj(
+                await request(
+                  "GET",
+                  `${ME}/messages/${encodeURIComponent(str(obj(m).id))}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`,
+                ),
+              ).payload,
+            ).headers,
+          ),
+        ),
+      );
+      return heads.flatMap((h) =>
+        [headerOf(h, "To"), headerOf(h, "Cc")].flatMap(splitAddressList).map(parseAddress),
+      );
+    },
+
     async getThread(threadId: string) {
       const thread = obj(
         await request("GET", `${ME}/threads/${encodeURIComponent(threadId)}?format=full`),
@@ -177,6 +285,12 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
             bodyText: body.text,
             ...(body.html === "" ? {} : { bodyHtml: body.html }),
             attachmentNames: filenames(payload),
+            ...(headerOf(arr(payload.headers), "Message-ID")
+              ? { rfcMessageId: headerOf(arr(payload.headers), "Message-ID") }
+              : {}),
+            ...(headerOf(arr(payload.headers), "References")
+              ? { references: headerOf(arr(payload.headers), "References") }
+              : {}),
           };
         }),
       );
