@@ -1,23 +1,21 @@
 import type { MailThreadMessageView, MailUserChangeAction } from "@t3tools/contracts";
 import {
-  ArchiveIcon,
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ForwardIcon,
   MailIcon,
-  OctagonAlertIcon,
   PaperclipIcon,
   ReplyIcon,
-  Trash2Icon,
 } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { Button } from "~/components/ui/button";
 import { WindowLoading } from "~/components/twoState/RailWindow";
 
-import { IconAction } from "./MailList";
+import { IconAction, TriageButtons } from "./MailList";
 import { MailBody } from "./MailBody";
+import { htmlToText } from "./mailHtml";
 import {
   type ComposeFields,
   forwardFields,
@@ -87,14 +85,22 @@ function MessageCard(props: { readonly m: MailThreadMessageView; readonly mailbo
 }
 
 /** The full-width open conversation: back, position in the list with its two arrows, then the mail. */
+/** Marketing mail keeps junk in its plain text part, so a reply quotes what the HTML shows. */
+const quotable = (messages: ReadonlyArray<MailThreadMessageView>) =>
+  messages.map((m) => ({
+    ...m,
+    bodyText: (m.bodyHtml && htmlToText(m.bodyHtml)) || m.bodyText,
+  }));
+
 export function ThreadPane(props: {
   readonly mailbox: string;
+  readonly folder: string;
   readonly threadId: string;
   /** Null when the thread is not in the loaded list, so there is nothing to step through. */
   readonly position: { readonly index: number; readonly count: number } | null;
   readonly onBack: () => void;
   readonly onStep: (by: -1 | 1) => void;
-  /** Archive, report spam, delete or mark unread. The caller returns to the list afterwards. */
+  /** A triage action for the folder, or mark unread. The caller returns to the list afterwards. */
   readonly onAction: (action: MailUserChangeAction) => void;
   /** Opens the compose window with a reply or a forward filled in. */
   readonly onCompose: (fields: ComposeFields) => void;
@@ -109,21 +115,13 @@ export function ThreadPane(props: {
         <IconAction label="Back to list" onClick={props.onBack}>
           <ArrowLeftIcon aria-hidden className="size-4" />
         </IconAction>
-        <IconAction label="Archive" onClick={() => props.onAction("archive")}>
-          <ArchiveIcon aria-hidden className="size-4" />
-        </IconAction>
-        <IconAction label="Report spam" onClick={() => props.onAction("spam")}>
-          <OctagonAlertIcon aria-hidden className="size-4" />
-        </IconAction>
-        <IconAction label="Delete" onClick={() => props.onAction("trash")}>
-          <Trash2Icon aria-hidden className="size-4" />
-        </IconAction>
+        <TriageButtons folder={props.folder} onAction={props.onAction} />
         <IconAction label="Mark as unread" onClick={() => props.onAction("unread")}>
           <MailIcon aria-hidden className="size-4" />
         </IconAction>
         {position ? (
           <>
-            <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+            <span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
               {position.index + 1} of {position.count}
             </span>
             <IconAction
@@ -163,7 +161,7 @@ export function ThreadPane(props: {
               className="max-md:h-11"
               onClick={() =>
                 props.onCompose(
-                  replyFields(props.mailbox, thread.subject, thread.messages, thread.id),
+                  replyFields(props.mailbox, thread.subject, quotable(thread.messages), thread.id),
                 )
               }
             >
@@ -172,7 +170,9 @@ export function ThreadPane(props: {
             <Button
               variant="outline"
               className="max-md:h-11"
-              onClick={() => props.onCompose(forwardFields(thread.subject, thread.messages))}
+              onClick={() =>
+                props.onCompose(forwardFields(thread.subject, quotable(thread.messages)))
+              }
             >
               <ForwardIcon aria-hidden /> Forward
             </Button>

@@ -122,7 +122,7 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
             name: str(l.name),
             kind: l.type === "user" ? "user" : "system",
             unread: count(c.threadsUnread),
-            total: count(c.messagesTotal),
+            total: count(c.threadsTotal),
           };
         }),
       );

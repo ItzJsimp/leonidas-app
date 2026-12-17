@@ -1,11 +1,12 @@
 import { MailIcon, MenuIcon, PencilIcon, SearchIcon } from "lucide-react";
 import type { MailUserChangeAction } from "@t3tools/contracts";
-import { type FormEvent, type ReactElement, useEffect, useState } from "react";
+import { type FormEvent, type ReactElement, useEffect, useRef, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 
 import { ComposeWindow } from "./ComposeWindow";
@@ -35,6 +36,7 @@ import {
 const OFFLINE = "Mail is not available now. Try again later.";
 /** A check with nothing new costs one small request. */
 const REFRESH_MS = 20_000;
+const REOPEN_STALE_MS = 3_000;
 const FIRST_PAGE: ReadonlyArray<string | undefined> = [undefined];
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
@@ -57,6 +59,8 @@ export function MailView(): ReactElement {
   const [selected, setSelected] = useState(NO_SELECTION);
   // The page tokens seen so far: the last one is the page on screen.
   const [tokens, setTokens] = useState(FIRST_PAGE);
+  // Conversations on each earlier page, so the range counts conversations like Gmail.
+  const [earlierRows, setEarlierRows] = useState<ReadonlyArray<number>>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [signingIn, setSigningIn] = useState(false);
@@ -92,6 +96,18 @@ export function MailView(): ReactElement {
   } | null>(null);
   const refreshLabels = labels.refresh;
 
+  // Mail moved from another folder may belong in this one, so a folder opened again with old
+  // data is read again.
+  const refreshIfOld = useStableCallback(() => {
+    if (page.updatedAt > 0 && Date.now() - page.updatedAt > REOPEN_STALE_MS) refresh();
+  });
+  const shownFolder = useRef(folder);
+  useEffect(() => {
+    if (shownFolder.current === folder) return;
+    shownFolder.current = folder;
+    refreshIfOld();
+  }, [folder, refreshIfOld]);
+
   useEffect(() => {
     if (pageIndex !== 0) return;
     const timer = setInterval(() => {
@@ -106,6 +122,7 @@ export function MailView(): ReactElement {
     setQuery(next.query ?? "");
     setDraft(next.query ?? "");
     setTokens(FIRST_PAGE);
+    setEarlierRows([]);
     setThreadId(null);
     setRailOpen(false);
   };
@@ -213,6 +230,7 @@ export function MailView(): ReactElement {
       <MailRow
         key={group.threadId}
         group={group}
+        folder={folder}
         nowMs={nowMs}
         labelNames={labelNames}
         selected={group.threadId === threadId}
@@ -314,6 +332,7 @@ export function MailView(): ReactElement {
             <ThreadPane
               key={`${mailbox}:${threadId}`}
               mailbox={mailbox}
+              folder={folder}
               threadId={threadId}
               position={position}
               onBack={() => setThreadId(null)}
@@ -331,7 +350,12 @@ export function MailView(): ReactElement {
           ) : (
             <>
               <ListToolbar
-                range={pagerText(pageIndex, rowsData?.length ?? 0, total)}
+                folder={folder}
+                range={pagerText(
+                  earlierRows.reduce((sum, rows) => sum + rows, 0),
+                  groups.length,
+                  total,
+                )}
                 selectedCount={selected.size}
                 rowCount={groups.length}
                 onSelectAll={(all) =>
@@ -346,8 +370,15 @@ export function MailView(): ReactElement {
                 hasPrev={pageIndex > 0}
                 hasNext={nextToken !== null}
                 onRefresh={refresh}
-                onPrev={() => setTokens(tokens.slice(0, -1))}
-                onNext={() => nextToken && setTokens([...tokens, nextToken])}
+                onPrev={() => {
+                  setTokens(tokens.slice(0, -1));
+                  setEarlierRows(earlierRows.slice(0, -1));
+                }}
+                onNext={() => {
+                  if (!nextToken) return;
+                  setTokens([...tokens, nextToken]);
+                  setEarlierRows([...earlierRows, groups.length]);
+                }}
               />
               <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
             </>

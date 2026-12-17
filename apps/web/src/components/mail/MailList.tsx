@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  InboxIcon,
   MailIcon,
   MailOpenIcon,
   OctagonAlertIcon,
@@ -18,7 +19,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
-import { formatMailWhen, type MailGroup, senderLabel } from "./mail.logic";
+import { formatMailWhen, type MailGroup, senderLabel, triageActions } from "./mail.logic";
 
 /** An icon-only button with a tooltip. Phones get a 44 px target. */
 export function IconAction(props: {
@@ -48,19 +49,35 @@ export function IconAction(props: {
   );
 }
 
-/** The row actions that need no extra input, in the order Gmail shows them. */
-const ACTIONS: ReadonlyArray<{
-  readonly action: MailUserChangeAction;
-  readonly label: string;
-  readonly Icon: typeof ArchiveIcon;
-}> = [
-  { action: "archive", label: "Archive", Icon: ArchiveIcon },
-  { action: "spam", label: "Report spam", Icon: OctagonAlertIcon },
-  { action: "trash", label: "Delete", Icon: Trash2Icon },
-];
+const ACTION_ICONS: Partial<Record<MailUserChangeAction, typeof ArchiveIcon>> = {
+  archive: ArchiveIcon,
+  spam: OctagonAlertIcon,
+  trash: Trash2Icon,
+  inbox: InboxIcon,
+};
+
+/** The folder's triage buttons, in the order Gmail shows them. */
+export function TriageButtons(props: {
+  readonly folder: string;
+  readonly onAction: (action: MailUserChangeAction) => void;
+}): ReactElement {
+  return (
+    <>
+      {triageActions(props.folder).map(({ action, label }) => {
+        const Icon = ACTION_ICONS[action] ?? ArchiveIcon;
+        return (
+          <IconAction key={action} label={label} onClick={() => props.onAction(action)}>
+            <Icon aria-hidden className="size-4" />
+          </IconAction>
+        );
+      })}
+    </>
+  );
+}
 
 export function MailRow(props: {
   readonly group: MailGroup;
+  readonly folder: string;
   readonly selected: boolean;
   readonly checked: boolean;
   readonly nowMs: number;
@@ -149,11 +166,7 @@ export function MailRow(props: {
       </button>
       {/* Phones reach the same actions through the checkbox and the bulk bar. */}
       <div className="absolute inset-y-0 right-2 hidden items-center gap-0.5 bg-surface-raised pl-2 md:group-focus-within:flex md:group-hover:flex">
-        {ACTIONS.map(({ action, label, Icon }) => (
-          <IconAction key={action} label={label} onClick={() => props.onAction(action)}>
-            <Icon aria-hidden className="size-4" />
-          </IconAction>
-        ))}
+        <TriageButtons folder={props.folder} onAction={props.onAction} />
         <IconAction
           label={unread ? "Mark as read" : "Mark as unread"}
           onClick={() => props.onAction(unread ? "read" : "unread")}
@@ -174,6 +187,7 @@ export function MailRow(props: {
  * buttons. With a selection: the count and the bulk actions.
  */
 export function ListToolbar(props: {
+  readonly folder: string;
   readonly range: string;
   readonly hasPrev: boolean;
   readonly hasNext: boolean;
@@ -200,11 +214,7 @@ export function ListToolbar(props: {
       {some ? (
         <>
           <span className="mr-1 text-xs text-muted-foreground">{props.selectedCount} selected</span>
-          {ACTIONS.map(({ action, label, Icon }) => (
-            <IconAction key={action} label={label} onClick={() => props.onBulk(action)}>
-              <Icon aria-hidden className="size-4" />
-            </IconAction>
-          ))}
+          <TriageButtons folder={props.folder} onAction={props.onBulk} />
           <IconAction label="Mark as read" onClick={() => props.onBulk("read")}>
             <MailOpenIcon aria-hidden className="size-4" />
           </IconAction>

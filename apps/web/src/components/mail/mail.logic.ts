@@ -74,14 +74,32 @@ export const MAIL_FOLDERS = [
   { id: "TRASH", name: "Trash" },
 ] as const;
 
-export const MAIL_PAGE_SIZE = 50;
-
-/** "1 to 50" or "51 to 100 of 141". The total shows only when it is known. */
-export function pagerText(pageIndex: number, rowCount: number, total?: number | null): string {
+/**
+ * "1 to 40" or "41 to 80 of 141", counted in conversations as Gmail does. `before` is the number
+ * of conversations on the earlier pages. The total shows only when it is known.
+ */
+export function pagerText(before: number, rowCount: number, total?: number | null): string {
   if (rowCount === 0) return "";
-  const from = pageIndex * MAIL_PAGE_SIZE + 1;
-  const range = `${from} to ${from + rowCount - 1}`;
+  const range = `${before + 1} to ${before + rowCount}`;
   return total == null ? range : `${range} of ${total}`;
+}
+
+/** The triage buttons for one folder. Spam and Trash can send mail back to the Inbox. */
+export function triageActions(
+  folder: string,
+): ReadonlyArray<{ readonly action: MailUserChangeAction; readonly label: string }> {
+  if (folder === "TRASH") return [{ action: "inbox", label: "Move to inbox" }];
+  if (folder === "SPAM") {
+    return [
+      { action: "inbox", label: "Not spam" },
+      { action: "trash", label: "Delete" },
+    ];
+  }
+  return [
+    { action: "archive", label: "Archive" },
+    { action: "spam", label: "Report spam" },
+    { action: "trash", label: "Delete" },
+  ];
 }
 
 /** "Dec 13, 9:02 AM" for the open message. */

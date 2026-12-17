@@ -238,9 +238,9 @@ describe("Mail service", () => {
   );
 
   it.effect(
-    "stars, unstars and reports spam for the person, in an unconnected mailbox it refuses",
+    "stars, unstars, reports spam and restores for the person, in an unconnected mailbox it refuses",
     () =>
-      Effect.forEach(["star", "unstar", "spam"] as const, (action) =>
+      Effect.forEach(["star", "unstar", "spam", "inbox"] as const, (action) =>
         withMail(
           new Map([
             ["mail-mailboxes", boxes],

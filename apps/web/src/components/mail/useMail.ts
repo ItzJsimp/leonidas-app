@@ -73,7 +73,12 @@ export function useMailPage(
   const first = pageToken === undefined && !searching && labelId === null;
   const local = useMailList(first ? mailbox : null, "", { cached: true });
   const data = fresh.data ?? (first && local.data?.messages.length ? local.data : undefined);
-  return { data, error: fresh.error, refresh: fresh.refresh };
+  return {
+    data,
+    error: fresh.error,
+    refresh: fresh.refresh,
+    updatedAt: fresh.dataUpdatedAt,
+  };
 }
 
 export function useMailThread(mailbox: string | null, threadId: string | null) {
