@@ -9,7 +9,8 @@ import { randomSeed, secondsPerImage } from "./catalog.logic";
 import { ImagesSetup } from "./ImagesSetup";
 import { formatSeconds } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
-import { EXAMPLE_PROMPT, MakeFields, priceLine, useMakeForm, type MakeForm } from "./MakePanel";
+import { MakeFields, priceLine } from "./MakePanel";
+import { EXAMPLE_PROMPT, useMakeForm, type MakeForm } from "./useMakeForm";
 import type { CreateMemory } from "./useCreateMemory";
 import type { GenerateRequest, ImagesApi } from "./useImagesCatalog";
 
