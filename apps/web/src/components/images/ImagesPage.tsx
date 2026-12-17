@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { FlaskConicalIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { useAllEnvironmentShellsBootstrapped } from "~/state/entities";
@@ -15,8 +16,9 @@ import { Skeleton } from "../ui/skeleton";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { WindowHeader } from "../twoState/WindowHeader";
 import { ASPECTS, SIZES, dimensionsFor } from "./catalog.logic";
+import { CreateView } from "./CreateView";
+import { ImagesHeader } from "./ImagesHeader";
 import { WorkbenchView } from "./WorkbenchView";
 import { GalleryView } from "./GalleryView";
 import { ImagesQueueBar } from "./ImagesQueueBar";
@@ -138,8 +140,42 @@ function ConnectionBadge(props: { readonly api: ImagesApi }) {
   );
 }
 
+/** The setup card. While the check runs it keeps the height it had, so nothing below it jumps. */
+function SetupSlot(props: {
+  readonly api: ImagesApi;
+  readonly show: boolean;
+  readonly offline: boolean;
+  readonly checking: boolean;
+}) {
+  const slot = useRememberedHeight("images-setup", props.checking);
+  if (!props.show) return null;
+  const { api } = props;
+  return (
+    <div
+      ref={slot.ref}
+      style={slot.minHeight === undefined ? undefined : { minHeight: slot.minHeight }}
+    >
+      {props.offline ? (
+        <SetupCard
+          source={api.source}
+          checking={api.checking}
+          onRecheck={api.recheck}
+          onSaveAddress={api.setBaseUrl}
+        />
+      ) : (
+        <Skeleton
+          shape="card"
+          className="h-40"
+          style={slot.minHeight === undefined ? undefined : { height: slot.minHeight }}
+        />
+      )}
+    </div>
+  );
+}
+
 const VIEWS: ReadonlyArray<{ id: ImagesView; label: string }> = [
   { id: "create", label: "Create" },
+  { id: "edit", label: "Edit" },
   { id: "gallery", label: "Library" },
   { id: "models", label: "Models" },
 ];
@@ -176,9 +212,18 @@ function ImagesPageBody({
   useEffect(() => {
     if (!checkingSource) setWasOffline(offline);
   }, [checkingSource, offline, setWasOffline]);
-  const setupSlot = useRememberedHeight("images-setup", checkingSource);
   const queue = useMemo(() => describeQueue(items), [items]);
-  const doneCount = useMemo(() => items.filter((item) => item.status === "done").length, [items]);
+  const [editItemId, setEditItemId] = useState<string | null>(null);
+  // The Create tab shows its own run. The bar there appears only when other runs wait too.
+  const otherRuns = useMemo(
+    () =>
+      new Set(
+        items
+          .filter((item) => item.status === "running" || item.status === "waiting")
+          .map((item) => item.jobId),
+      ).size > 1,
+    [items],
+  );
 
   const reuse = useCallback(
     (item: GalleryItem) => {
@@ -216,10 +261,47 @@ function ImagesPageBody({
     onLockSeed: lockSeed,
   };
 
-  const tabs = VIEWS.map((view) =>
-    view.id === "gallery" && doneCount > 0
-      ? { ...view, label: `${view.label} ${doneCount}` }
-      : view,
+  const notices = (
+    <>
+      {showPicker || (!shellsReady && hadPicker) ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          {!showPicker && !shellsReady && hadPicker ? (
+            <Skeleton className="h-9 w-48 sm:h-8" />
+          ) : null}
+          {showPicker ? (
+            <Select
+              value={api.projectId ?? ""}
+              onValueChange={(value) => value && api.setProjectId(value)}
+            >
+              <SelectTrigger aria-label="Project" className="w-48">
+                <SelectValue>
+                  {api.projects.find((project) => project.id === api.projectId)?.title ??
+                    "Choose a project"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                {api.projects.map((project) => (
+                  <SelectItem key={project.id} value={project.id}>
+                    {project.title}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
+        </div>
+      ) : null}
+
+      <SetupSlot
+        api={api}
+        show={offline || (checkingSource && wasOffline)}
+        offline={offline}
+        checking={checkingSource}
+      />
+
+      {memory.view !== "create" || otherRuns ? (
+        <ImagesQueueBar queue={queue} clockSkew={api.clockSkew} onCancel={api.cancel} />
+      ) : null}
+    </>
   );
 
   return (
@@ -261,116 +343,80 @@ function ImagesPageBody({
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-      <WindowHeader
-        title="Images"
+      <ImagesHeader
         actions={
           <>
-            <Badge variant="outline" size="lg">
-              Beta
-            </Badge>
             {sample ? (
               <Badge variant="outline" size="lg">
                 Sample data
               </Badge>
             ) : null}
-            <ConnectionBadge api={api} />
+            {api.source.online || api.setupState?.phase === "ready" ? null : (
+              <ConnectionBadge api={api} />
+            )}
             {api.setupState?.phase === "downloading" || api.setupState?.phase === "extracting" ? (
               <Button size="sm" variant="outline" onClick={() => void api.cancel(true)}>
                 Cancel setup
               </Button>
             ) : null}
-            <ImagesCloudControls api={api} />
             {memory.view === "gallery" ? <ImagesStorageControls api={api} /> : null}
+            <ImagesCloudControls api={api} />
             {previewControls}
           </>
         }
-        tabs={tabs}
+        tabs={VIEWS}
         active={memory.view}
-        onSelect={(view) => patch({ view: view as ImagesView })}
-        idBase="images"
+        onSelect={(view) => {
+          setEditItemId(null);
+          patch({ view: view as ImagesView });
+        }}
       />
       <div
         role="tabpanel"
         id="images-panel"
         aria-labelledby={`images-tab-${memory.view}`}
-        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background scrollbar-gutter-both"
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col bg-background scrollbar-gutter-both",
+          memory.view !== "create" && "overflow-y-auto",
+        )}
       >
-        <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            {!showPicker && !shellsReady && hadPicker ? (
-              <Skeleton className="h-9 w-48 sm:h-8" />
-            ) : null}
-            {showPicker ? (
-              <Select
-                value={api.projectId ?? ""}
-                onValueChange={(value) => value && api.setProjectId(value)}
-              >
-                <SelectTrigger aria-label="Project" className="w-48">
-                  <SelectValue>
-                    {api.projects.find((project) => project.id === api.projectId)?.title ??
-                      "Choose a project"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup alignItemWithTrigger={false}>
-                  {api.projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.title}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            ) : null}
+        {memory.view === "create" ? (
+          <CreateView
+            api={api}
+            memory={memory}
+            onChange={patch}
+            notices={notices}
+            onEdit={(item) => {
+              setEditItemId(item.id);
+              patch({ view: "edit" });
+            }}
+            onReuse={reuse}
+          />
+        ) : (
+          <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 p-4 sm:p-6">
+            {notices}
+            {memory.view === "edit" ? (
+              <WorkbenchView api={api} onChange={patch} focusItemId={editItemId} />
+            ) : memory.view === "models" ? (
+              <ModelsView
+                catalog={catalog}
+                hardware={api.hardware}
+                items={items}
+                selectedIds={memory.modelIds}
+                online={api.source.online}
+                onSelect={(modelIds) => patch({ modelIds })}
+                onInstall={api.install}
+                onBenchmark={(ids) => {
+                  api.runBenchmark(ids);
+                  patch({ view: "gallery" });
+                }}
+                onDone={() => patch({ view: "create" })}
+              />
+            ) : (
+              <GalleryView items={items} {...galleryActions} />
+            )}
           </div>
-
-          {offline || (checkingSource && wasOffline) ? (
-            <div
-              ref={setupSlot.ref}
-              style={
-                setupSlot.minHeight === undefined ? undefined : { minHeight: setupSlot.minHeight }
-              }
-            >
-              {offline ? (
-                <SetupCard
-                  source={api.source}
-                  checking={api.checking}
-                  onRecheck={api.recheck}
-                  onSaveAddress={api.setBaseUrl}
-                />
-              ) : (
-                <Skeleton
-                  shape="card"
-                  className="h-40"
-                  style={
-                    setupSlot.minHeight === undefined ? undefined : { height: setupSlot.minHeight }
-                  }
-                />
-              )}
-            </div>
-          ) : null}
-
-          <ImagesQueueBar queue={queue} clockSkew={api.clockSkew} onCancel={api.cancel} />
-
-          {memory.view === "create" ? (
-            <WorkbenchView api={api} memory={memory} onChange={patch} />
-          ) : memory.view === "models" ? (
-            <ModelsView
-              catalog={catalog}
-              hardware={api.hardware}
-              items={items}
-              selectedIds={memory.modelIds}
-              online={api.source.online}
-              onSelect={(modelIds) => patch({ modelIds })}
-              onInstall={api.install}
-              onBenchmark={(ids) => {
-                api.runBenchmark(ids);
-                patch({ view: "gallery" });
-              }}
-              onDone={() => patch({ view: "create" })}
-            />
-          ) : (
-            <GalleryView items={items} {...galleryActions} />
-          )}
-        </div>
+        )}
       </div>
     </SidebarInset>
   );

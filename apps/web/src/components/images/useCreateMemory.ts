@@ -10,7 +10,7 @@ const CreateMemory = Schema.Struct({
   ),
   promptHelper: Schema.optional(Schema.Boolean),
   helperText: Schema.optional(Schema.String),
-  view: Schema.Literals(["create", "models", "gallery"]),
+  view: Schema.Literals(["create", "edit", "models", "gallery"]),
   prompt: Schema.String,
   modelIds: Schema.Array(Schema.String),
   count: Schema.Number,

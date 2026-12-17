@@ -6,23 +6,13 @@ import {
   PenLineIcon,
   RotateCcwIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
-import {
-  AlertDialog,
-  AlertDialogPopup,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogClose,
-} from "../ui/alert-dialog";
 import { Textarea } from "../ui/textarea";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { exportImage, type ImageExportFormat } from "./imageExport";
 import { toastManager } from "../ui/toast";
-import { MakePanel } from "./MakePanel";
 import { ImagesSetup } from "./ImagesSetup";
 import { ProgressBar } from "../commandCenter/charts";
 import type { CreateMemory } from "./useCreateMemory";
@@ -33,14 +23,15 @@ import { randomSeed } from "./catalog.logic";
 /** Keep generation controls, the selected picture, and recent versions visible together. */
 export function WorkbenchView({
   api,
-  memory,
   onChange,
+  focusItemId,
 }: {
   readonly api: ImagesApi;
-  readonly memory: CreateMemory;
   readonly onChange: (patch: Partial<CreateMemory>) => void;
+  /** A picture to select when the tab opens, from the Create results. Read once per visit. */
+  readonly focusItemId?: string | null;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(focusItemId ?? null);
   const [pendingJobId, setPendingJobId] = useState<string | null>(null);
   const [masking, setMasking] = useState(false);
   const [mask, setMask] = useState<{ readonly itemId: string; readonly png: string } | null>(null);
@@ -50,11 +41,9 @@ export function WorkbenchView({
   const [exporting, setExporting] = useState(false);
   const [exportFormat, setExportFormat] = useState<ImageExportFormat>("png");
   const [editPrompt, setEditPrompt] = useState("");
-  const [backgroundSetup, setBackgroundSetup] = useState(false);
   const [importing, setImporting] = useState(false);
   const importController = useRef<AbortController | null>(null);
   useEffect(() => () => importController.current?.abort(), []);
-  const backgroundReady = api.setupState?.installedModelIds?.includes("birefnet") ?? false;
   const versions = api.items.filter((item) => item.status === "done").slice(0, 20);
   const selected =
     versions.find((item) => item.jobId === pendingJobId) ??
@@ -112,10 +101,7 @@ export function WorkbenchView({
     }
   };
   return (
-    <div className="grid min-h-0 gap-4 xl:grid-cols-[18.75rem_minmax(0,1fr)_8.25rem] lg:grid-cols-[18.75rem_minmax(0,1fr)]">
-      <aside aria-label="Make an image" className="min-w-0">
-        <MakePanel api={{ ...api, generate }} memory={memory} onChange={onChange} />
-      </aside>
+    <div className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1fr)_8.25rem]">
       <section aria-label="Selected image" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-end gap-2">
           {api.importReference ? (
@@ -194,33 +180,6 @@ export function WorkbenchView({
           <Button
             variant="outline"
             size="sm"
-            disabled={!selected || !api.setupState?.folder || !api.setup}
-            onClick={() => {
-              if (!backgroundReady) {
-                setBackgroundSetup(true);
-                return;
-              }
-              if (!selected) return;
-              void generate({
-                prompt: "Remove the background",
-                referenceItemId: selected.id,
-                modelIds: ["birefnet"],
-                width: generationWidth,
-                height: generationHeight,
-                seed: selected.seed,
-                count: 1,
-                steps: null,
-                guidance: null,
-                sampler: null,
-                negativePrompt: "",
-              });
-            }}
-          >
-            Remove background
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             disabled={!selected || selected.width > 2048 || selected.height > 2048}
             onClick={() => {
               if (!selected) return;
@@ -241,34 +200,6 @@ export function WorkbenchView({
           >
             Upscale 2x
           </Button>
-          <AlertDialog open={backgroundSetup} onOpenChange={setBackgroundSetup}>
-            <AlertDialogPopup>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Set up background removal</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Download 424 MB for local background removal. The tool works offline after setup.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
-                <AlertDialogClose
-                  render={
-                    <Button
-                      disabled={api.items.some(
-                        (item) => item.status === "running" || item.status === "waiting",
-                      )}
-                      onClick={() => {
-                        if (api.setupState?.folder)
-                          void api.setup?.({ folder: api.setupState.folder, modelId: "birefnet" });
-                      }}
-                    />
-                  }
-                >
-                  Download
-                </AlertDialogClose>
-              </AlertDialogFooter>
-            </AlertDialogPopup>
-          </AlertDialog>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -409,7 +340,7 @@ export function WorkbenchView({
       </section>
       <aside
         aria-label="Image versions"
-        className="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+        className="flex min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold">Versions</h2>
