@@ -22,6 +22,21 @@ const isTracker = (img: Element): boolean =>
 // A picture or font in a style rule loads from the sender too.
 const STYLE_URL = /url\(\s*['"]?(https?:)?\/\//i;
 
+/** The words a reader sees in a mail's HTML, one line per block. For quoting in a reply. */
+export function htmlToText(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  for (const hidden of doc.querySelectorAll("script, style, head, title")) hidden.remove();
+  for (const cell of doc.querySelectorAll("td, th")) cell.after(" ");
+  for (const block of doc.querySelectorAll("br, p, div, tr, li, h1, h2, h3, h4, h5, h6")) {
+    block.after("\n");
+  }
+  return (doc.body.textContent ?? "")
+    .replaceAll(/[ \t\u00a0]+/g, " ")
+    .replaceAll(/ ?\n ?/g, "\n")
+    .replaceAll(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /**
  * Untrusted mail HTML in, one self-contained document for a sandboxed frame out. Remote pictures
  * stay blocked unless `showPictures` is set, and `hasRemote` says whether the sender sent any.

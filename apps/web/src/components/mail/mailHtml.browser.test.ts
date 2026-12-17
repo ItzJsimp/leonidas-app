@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { toMailDocument } from "./mailHtml";
+import { htmlToText, toMailDocument } from "./mailHtml";
 
 describe("toMailDocument", () => {
   it("removes scripts, handlers, forms, redirects and tracking pictures", () => {
@@ -49,5 +49,14 @@ describe("toMailDocument", () => {
     const out = toMailDocument('<div style="background:url(https://cdn.test/bg.png)">Hi</div>');
     expect(out.hasRemote).toBe(true);
     expect(out.document).toContain("img-src data:;");
+  });
+});
+
+describe("htmlToText", () => {
+  it("keeps the words and the line breaks a reader sees, and drops styles and scripts", () => {
+    const text = htmlToText(
+      `<head><title>T</title><style>.a{color:red}</style></head><body><h1>40% off</h1><p>Shop the sale</p><table><tr><td>Shop</td><td>now</td></tr></table><script>x()</script><div>Bye<br>for now</div></body>`,
+    );
+    expect(text).toBe("40% off\nShop the sale\nShop now\nBye\nfor now");
   });
 });

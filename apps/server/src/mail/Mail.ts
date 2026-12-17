@@ -168,6 +168,8 @@ const labelChangeFor = (
       return { add: [], remove: ["STARRED"] };
     case "spam":
       return { add: ["SPAM"], remove: ["INBOX"] };
+    case "inbox":
+      return { add: ["INBOX"], remove: ["SPAM", "TRASH"] };
     case "label":
     case "unlabel": {
       const label = input.label?.trim() ?? "";

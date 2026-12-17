@@ -127,7 +127,7 @@ describe("GmailReader", () => {
                 { id: "Label_1", name: "Needs reply", type: "user" },
               ],
             }
-          : { threadsUnread: 3, messagesTotal: 9 };
+          : { threadsUnread: 3, threadsTotal: 9 };
         return { status: 200, text: async () => JSON.stringify(reply) };
       },
     });

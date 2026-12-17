@@ -12,6 +12,7 @@ import {
   replyDraftFor,
   senderLabel,
   splitLinks,
+  triageActions,
 } from "./mail.logic";
 
 describe("splitLinks", () => {
@@ -80,10 +81,27 @@ describe("senderLabel", () => {
 });
 
 describe("pagerText", () => {
-  it("counts from the page and shows the total only when known", () => {
-    expect(pagerText(0, 50)).toBe("1 to 50");
-    expect(pagerText(2, 41, 141)).toBe("101 to 141 of 141");
+  it("counts conversations after the earlier pages, and shows the total only when known", () => {
+    expect(pagerText(0, 40)).toBe("1 to 40");
+    expect(pagerText(80, 41, 121)).toBe("81 to 121 of 121");
     expect(pagerText(0, 0)).toBe("");
+  });
+});
+
+describe("triageActions", () => {
+  const names = (folder: string) => triageActions(folder).map((a) => a.action);
+
+  it("offers Archive, Report spam and Delete in a normal folder", () => {
+    expect(names("INBOX")).toEqual(["archive", "spam", "trash"]);
+    expect(names("Label_7")).toEqual(["archive", "spam", "trash"]);
+  });
+
+  it("lets Spam and Trash send mail back, and never offers a no-op", () => {
+    expect(triageActions("SPAM")).toEqual([
+      { action: "inbox", label: "Not spam" },
+      { action: "trash", label: "Delete" },
+    ]);
+    expect(triageActions("TRASH")).toEqual([{ action: "inbox", label: "Move to inbox" }]);
   });
 });
 

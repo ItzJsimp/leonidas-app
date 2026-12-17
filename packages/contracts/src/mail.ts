@@ -147,6 +147,8 @@ export const MailUserChangeAction = Schema.Literals([
   "star",
   "unstar",
   "spam",
+  // Moves mail out of Spam or Trash back to the Inbox. Agents cannot restore.
+  "inbox",
 ]);
 export type MailUserChangeAction = typeof MailUserChangeAction.Type;
 
@@ -156,7 +158,7 @@ export const MailUserChangeInput = Schema.Struct({
 });
 export type MailUserChangeInput = typeof MailUserChangeInput.Type;
 
-/** One label with its counts. `unread` counts conversations, `total` counts messages. */
+/** One label with its counts. Both counts are conversations. */
 export const MailLabelView = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
