@@ -4,6 +4,7 @@ import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/us
 import {
   CheckIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
   MessageSquareTextIcon,
   PencilIcon,
   PlusIcon,
@@ -12,7 +13,6 @@ import {
 import { type PendingUserInput } from "../../session-logic";
 import {
   buildPendingUserInputAnswers,
-  buildRecommendedPendingUserInputAnswers,
   buildRecommendedPendingUserInputDraftAnswer,
   derivePendingUserInputProgress,
   findNextUnansweredPendingUserInputQuestionIndex,
@@ -41,7 +41,6 @@ interface PendingUserInputPanelProps {
   onChangeAdditionalContext?: (value: string) => void;
   onSelectQuestionIndex?: (index: number) => void;
   onSkipQuestion?: (questionId: string, optionValue: string | null) => void;
-  onUseRecommended?: () => void;
   onSubmit?: (answersOverride?: Record<string, string | string[]>) => void;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
@@ -60,7 +59,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onChangeAdditionalContext,
   onSelectQuestionIndex,
   onSkipQuestion,
-  onUseRecommended,
   onSubmit,
   onAdvance,
   onDismiss,
@@ -84,7 +82,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onChangeAdditionalContext={onChangeAdditionalContext}
       onSelectQuestionIndex={onSelectQuestionIndex}
       onSkipQuestion={onSkipQuestion}
-      onUseRecommended={onUseRecommended}
       onSubmit={onSubmit}
       onAdvance={onAdvance}
       onDismiss={onDismiss}
@@ -105,7 +102,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onChangeAdditionalContext,
   onSelectQuestionIndex,
   onSkipQuestion,
-  onUseRecommended,
   onSubmit,
   onAdvance,
   onDismiss,
@@ -122,7 +118,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onChangeAdditionalContext: ((value: string) => void) | undefined;
   onSelectQuestionIndex: ((index: number) => void) | undefined;
   onSkipQuestion: ((questionId: string, optionValue: string | null) => void) | undefined;
-  onUseRecommended: (() => void) | undefined;
   onSubmit: ((answersOverride?: Record<string, string | string[]>) => void) | undefined;
   onAdvance: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
@@ -179,8 +174,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         question.id === activeQuestion.id ||
         resolvePendingUserInputAnswer(question, answers[question.id]) !== null,
     );
-
-  const hasAnyRecommendedOptions = prompt.questions.some((question) => question.options.length > 0);
 
   useEffect(() => {
     onAdvanceRef.current = onAdvance;
@@ -386,22 +379,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     }
   };
 
-  const handleUseRecommended = () => {
-    if (responseDisabled) return;
-    clearAutoAdvance();
-    setOptimisticSingleSelect(null);
-    if (onUseRecommended) {
-      onUseRecommended();
-      return;
-    }
-    const completedAnswers = buildRecommendedPendingUserInputAnswers(prompt.questions, answers);
-    if (onSubmit && completedAnswers) {
-      onSubmit(completedAnswers);
-    } else {
-      onAdvance();
-    }
-  };
-
   const handleOpenCustomInput = () => {
     if (responseDisabled || !activeQuestion || activeQuestion.allowCustomAnswer === false) return;
     clearAutoAdvance();
@@ -517,8 +494,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const primaryActionDisabled =
     responseDisabled || (progress.isComplete ? false : !progress.canAdvance);
 
-  const showUseRecommended = canRespond && !progress.isComplete && hasAnyRecommendedOptions;
-
   return (
     <Collapsible
       open={!isCollapsed}
@@ -527,11 +502,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       }}
     >
       <ComposerBanner.Row>
-        <ComposerBanner.Icon />
         <ComposerBanner.Content>
           {/* Only the title is the disclosure, so Skip can be a real button beside it. */}
           <CollapsibleTrigger
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             title={
               isCollapsed
                 ? "Show the question and its options"
@@ -539,17 +513,33 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             }
             data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
           >
-            <span className="min-w-0 truncate font-medium text-muted-foreground max-sm:flex-1 sm:shrink-0">
-              {activeQuestion.header}
-            </span>
-            {isCollapsed ? (
-              <span className="min-w-0 flex-1 truncate text-secondary-label max-sm:hidden">
-                {presentation.question}
-              </span>
+            {prompt.questions.length > 1 ? (
+              <>
+                <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+                  Question {progress.questionIndex + 1} of {prompt.questions.length}
+                </span>
+                {activeQuestion.header ? (
+                  <>
+                    <span aria-hidden="true" className="shrink-0 text-muted-foreground/45">
+                      ·
+                    </span>
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {activeQuestion.header}
+                    </span>
+                  </>
+                ) : null}
+              </>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground max-sm:hidden">
-                Waiting on your answer
-              </span>
+              <>
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  {activeQuestion.header}
+                </span>
+                {isCollapsed ? (
+                  <span className="min-w-0 flex-1 truncate text-secondary-label max-sm:hidden">
+                    {presentation.question}
+                  </span>
+                ) : null}
+              </>
             )}
             <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
           </CollapsibleTrigger>
@@ -559,9 +549,34 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         </ComposerBanner.Content>
         <ComposerBanner.Actions>
           {prompt.questions.length > 1 ? (
-            <span className="text-3xs font-medium text-muted-foreground tabular-nums">
-              {progress.questionIndex + 1}/{prompt.questions.length}
-            </span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                data-pending-user-input-back
+                aria-label="Previous question"
+                disabled={disabled || isResponding || progress.questionIndex === 0}
+                onClick={() => navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0))}
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-pending-user-input-forward
+                aria-label="Next question"
+                disabled={
+                  disabled || isResponding || progress.questionIndex >= prompt.questions.length - 1
+                }
+                onClick={() =>
+                  navigateToQuestionIndex(
+                    Math.min(progress.questionIndex + 1, prompt.questions.length - 1),
+                  )
+                }
+                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35"
+              >
+                <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
           ) : null}
           {prompt.dismissible || canRespond ? (
             <ComposerBanner.Dismiss
@@ -579,57 +594,50 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         </ComposerBanner.Actions>
       </ComposerBanner.Row>
       <CollapsiblePanel>
-        <ComposerBanner.Body className="max-sm:ps-2 pe-2 pb-1.5 pt-0.5 wrap-anywhere">
+        <ComposerBanner.Body className="ps-2 pe-2 pt-0.5 pb-1.5 wrap-anywhere sm:ps-1.5">
           {prompt.questions.length > 1 ? (
             <div
               ref={rovingGroup}
               role="tablist"
               aria-label="Questions"
               data-pending-user-input-steps
-              className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5"
+              className="-ml-1 mb-1.5 flex items-center gap-0.5"
             >
               {prompt.questions.map((question, index) => {
                 const isActive = index === progress.questionIndex;
                 const isAnswered =
                   resolvePendingUserInputAnswer(question, answers[question.id]) !== null;
+                const stepLabel = question.header
+                  ? `Question ${index + 1}: ${question.header}${isAnswered ? ", answered" : ""}`
+                  : `Question ${index + 1}${isAnswered ? ", answered" : ""}`;
                 return (
                   <button
                     key={question.id}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-label={stepLabel}
                     data-pending-user-input-step={index}
                     data-step-answered={isAnswered ? "true" : "false"}
                     disabled={disabled || isResponding}
                     onClick={() => navigateToQuestionIndex(index)}
                     className={cn(
-                      "inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      isActive
-                        ? "border-primary bg-muted/60 font-medium text-foreground"
-                        : isAnswered
-                          ? "border-border bg-muted/30 text-foreground/85 hover:bg-muted/45"
-                          : "border-border bg-transparent text-muted-foreground hover:bg-muted/30 hover:text-foreground",
+                      "group/dot inline-flex h-4 items-center justify-center rounded-full px-1 outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring",
                       (disabled || isResponding) && "cursor-not-allowed opacity-50",
                       !disabled && !isResponding && "cursor-pointer",
                     )}
                   >
-                    <span className="shrink-0 tabular-nums">Q{index + 1}</span>
-                    {question.header ? (
-                      <span
-                        className={cn(
-                          "max-w-28 truncate",
-                          isActive ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {question.header}
-                      </span>
-                    ) : null}
-                    {isAnswered ? (
-                      <>
-                        <CheckIcon className="size-3 shrink-0 text-state-text" aria-hidden="true" />
-                        <span className="sr-only">Answered</span>
-                      </>
-                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 rounded-full transition-all duration-150",
+                        isActive
+                          ? "w-4 bg-foreground"
+                          : isAnswered
+                            ? "w-1.5 bg-state"
+                            : "w-1.5 bg-muted-foreground/30 group-hover/dot:bg-muted-foreground/60",
+                      )}
+                    />
                   </button>
                 );
               })}
@@ -819,11 +827,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   htmlFor={`pending-context-${prompt.requestId}`}
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  Context for all questions (optional)
+                  Message for all questions (optional)
                 </label>
                 <button
                   type="button"
-                  aria-label="Collapse additional context"
+                  aria-label="Collapse message input"
                   onClick={() => setIsContextExpanded(false)}
                   className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
@@ -835,7 +843,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 ref={contextInputRef}
                 type="text"
                 data-pending-user-input-context-input
-                placeholder="Add extra context or constraints for your answers..."
+                placeholder="Add a message with your answers..."
                 disabled={responseDisabled}
                 value={effectiveAdditionalContext}
                 onChange={(event) => handleAdditionalContextChange(event.target.value)}
@@ -858,23 +866,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2"
           >
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {progress.questionIndex > 0 ? (
-                <button
-                  type="button"
-                  data-pending-user-input-back
-                  disabled={disabled || isResponding}
-                  onClick={() => navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0))}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md border border-border bg-transparent px-2 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    (disabled || isResponding) && "cursor-not-allowed opacity-50",
-                    !disabled && !isResponding && "cursor-pointer",
-                  )}
-                >
-                  <ChevronLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                  Back
-                </button>
-              ) : null}
-
               {canRespond ? (
                 <button
                   type="button"
@@ -895,7 +886,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                         className="size-3 shrink-0 text-state-text"
                         aria-hidden="true"
                       />
-                      <span>Context added</span>
+                      <span>Message added</span>
                       <span
                         data-pending-user-input-context-indicator
                         className="size-1.5 shrink-0 rounded-full bg-state"
@@ -905,7 +896,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   ) : (
                     <>
                       <PlusIcon className="size-3 shrink-0" aria-hidden="true" />
-                      <span>Add context</span>
+                      <span>Add message</span>
                     </>
                   )}
                 </button>
@@ -913,22 +904,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </div>
 
             <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-              {showUseRecommended ? (
-                <button
-                  type="button"
-                  data-pending-user-input-use-recommended
-                  disabled={responseDisabled}
-                  onClick={handleUseRecommended}
-                  className={cn(
-                    "inline-flex items-center rounded-md border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    responseDisabled && "cursor-not-allowed opacity-50",
-                    !responseDisabled && "cursor-pointer",
-                  )}
-                >
-                  Use recommended
-                </button>
-              ) : null}
-
               {showPrimaryAction ? (
                 <button
                   type="button"

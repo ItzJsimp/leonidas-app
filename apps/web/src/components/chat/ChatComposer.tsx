@@ -610,7 +610,6 @@ export interface ChatComposerProps {
   onChangeActivePendingUserInputAdditionalContext: (value: string) => void;
   onSelectActivePendingUserInputQuestionIndex: (index: number) => void;
   onSkipActivePendingUserInputQuestion: (questionId: string, optionValue: string | null) => void;
-  onUseRecommendedActivePendingUserInput: () => void;
   onSubmitActivePendingUserInput: (answersOverride?: Record<string, string | string[]>) => void;
 
   onProviderModelSelect: (
@@ -695,7 +694,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onChangeActivePendingUserInputAdditionalContext,
     onSelectActivePendingUserInputQuestionIndex,
     onSkipActivePendingUserInputQuestion,
-    onUseRecommendedActivePendingUserInput,
     onSubmitActivePendingUserInput,
     onProviderModelSelect: applyProviderModelSelect,
     onOpenProviderSetup,
@@ -5833,7 +5831,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onChangeAdditionalContext={onChangeActivePendingUserInputAdditionalContext}
                     onSelectQuestionIndex={onSelectActivePendingUserInputQuestionIndex}
                     onSkipQuestion={onSkipActivePendingUserInputQuestion}
-                    onUseRecommended={onUseRecommendedActivePendingUserInput}
                     onSubmit={onSubmitActivePendingUserInput}
                     onAdvance={onAdvanceActivePendingUserInput}
                     onDismiss={onDismissActivePendingUserInput}

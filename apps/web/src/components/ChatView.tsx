@@ -235,7 +235,6 @@ import {
   type TimelineScrollMode,
 } from "./chat/timelineScrollAnchoring";
 import {
-  applyRecommendedToUnansweredPendingUserInputDrafts,
   buildPendingUserInputAnswers,
   buildRecommendedPendingUserInputDraftAnswer,
   buildSkippedPendingUserInputAnswers,
@@ -9879,42 +9878,6 @@ export default function ChatView(props: ChatViewProps) {
     ],
   );
 
-  const onUseRecommendedActivePendingUserInput = useCallback(() => {
-    if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
-      return;
-    }
-    const completedDrafts = applyRecommendedToUnansweredPendingUserInputDrafts(
-      activePendingUserInput.questions,
-      activePendingDraftAnswers,
-    );
-    setPendingUserInputAnswersByRequestId((existing) => ({
-      ...existing,
-      [activePendingRequestKey]: completedDrafts,
-    }));
-    const completedAnswers = buildPendingUserInputAnswers(
-      activePendingUserInput.questions,
-      completedDrafts,
-    );
-    if (!completedAnswers) {
-      return;
-    }
-    const latestAdditionalContext =
-      usePendingUserInputDraftStore.getState().additionalContextByRequestKey[
-        activePendingRequestKey
-      ];
-    void onRespondToUserInput(
-      activePendingUserInput.requestId,
-      completedAnswers,
-      latestAdditionalContext,
-    );
-  }, [
-    activePendingDraftAnswers,
-    activePendingRequestKey,
-    activePendingUserInput,
-    onRespondToUserInput,
-    setPendingUserInputAnswersByRequestId,
-  ]);
-
   const onAdvanceActivePendingUserInput = useCallback(() => {
     if (
       !activePendingUserInput ||
@@ -11521,9 +11484,6 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               onSkipActivePendingUserInputQuestion={
                                 onSkipActivePendingUserInputQuestion
-                              }
-                              onUseRecommendedActivePendingUserInput={
-                                onUseRecommendedActivePendingUserInput
                               }
                               onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}

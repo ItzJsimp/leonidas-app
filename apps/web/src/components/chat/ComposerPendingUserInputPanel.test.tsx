@@ -126,9 +126,10 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(markup).toMatch(/<button[^>]*data-pending-user-input-skip/);
   });
 
-  it("renders wrapping step tabs with answered indicators for multi-question prompts and inline Back when past Q1", () => {
+  it("renders subtle progress dots and top-right step arrows for multi-question prompts", () => {
     expect(renderPanel()).not.toContain("data-pending-user-input-steps");
     expect(renderPanel()).not.toContain("data-pending-user-input-back");
+    expect(renderPanel()).not.toContain("data-pending-user-input-forward");
 
     const markup = renderPanel(multiQuestionPrompt, {
       questionIndex: 1,
@@ -136,15 +137,16 @@ describe("ComposerPendingUserInputPanel", () => {
         "question-1": { selectedOptionValues: ["Incremental"] },
       },
     });
+    expect(markup).toContain("Question 2 of 2");
+    expect(markup).toContain("Rollout");
+    expect(markup).not.toContain("Waiting on your answer");
     expect(markup).toContain("data-pending-user-input-steps");
     expect(markup).toContain('role="tablist"');
-    expect(markup).toContain("flex-wrap");
     expect(markup).toContain('data-pending-user-input-step="0" data-step-answered="true"');
     expect(markup).toContain('data-pending-user-input-step="1" data-step-answered="false"');
-    expect(markup).toContain("Q1");
-    expect(markup).toContain("Q2");
+    expect(markup).not.toContain("border-primary");
     expect(markup).toContain("data-pending-user-input-back");
-    expect(markup).toContain("Back");
+    expect(markup).toContain("data-pending-user-input-forward");
   });
 
   it("uses solid-fill state badge tokens for Recommended and keeps at most one filled primary button", () => {
@@ -182,16 +184,16 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(filledPrimaryButtons).toHaveLength(1);
   });
 
-  it("renders the footer Add context pill and Use recommended shortcut", () => {
+  it("renders the footer Add message pill and omits Use recommended", () => {
     const markup = renderPanel();
     expect(markup).toContain("data-pending-user-input-context-toggle");
-    expect(markup).toContain("Add context");
+    expect(markup).toContain("Add message");
     expect(markup).not.toContain("data-pending-user-input-context-indicator");
-    expect(markup).toContain("data-pending-user-input-use-recommended");
-    expect(markup).toContain("Use recommended");
+    expect(markup).not.toContain("data-pending-user-input-use-recommended");
+    expect(markup).not.toContain("Use recommended");
 
     const withContext = renderPanel(prompt, { additionalContext: "Keep migrations reversible" });
-    expect(withContext).toContain("Context added");
+    expect(withContext).toContain("Message added");
     expect(withContext).toContain("data-pending-user-input-context-indicator");
   });
 

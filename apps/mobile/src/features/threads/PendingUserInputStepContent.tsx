@@ -2,7 +2,7 @@ import type { RuntimeRequestId } from "@t3tools/contracts";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/user-question-presentation";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
@@ -27,13 +27,7 @@ export function PendingUserInputStepPills(props: {
   }
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      className="shrink-0"
-      contentContainerClassName="flex-row items-center gap-1.5"
-    >
+    <View className="flex-row flex-wrap items-center gap-1.5">
       {props.questions.map((question, index) => {
         const isActive = index === props.activeIndex;
         const isAnswered = isPendingUserInputQuestionAnswered(question, props.drafts[question.id]);
@@ -42,45 +36,28 @@ export function PendingUserInputStepPills(props: {
             key={question.id}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`Question ${index + 1}: ${question.header}${
+            accessibilityLabel={`Question ${index + 1}${question.header ? `: ${question.header}` : ""}${
               isAnswered ? ", answered" : ""
             }`}
             disabled={props.disabled}
-            hitSlop={4}
+            hitSlop={8}
             onPress={() => props.onSelectStep(index)}
-            className={cn(
-              "min-h-9 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 active:opacity-70",
-              isActive
-                ? "border-prominent-action bg-prominent-action"
-                : isAnswered
-                  ? "border-border bg-card"
-                  : "border-border bg-subtle",
-            )}
+            className="h-5 items-center justify-center px-0.5 active:opacity-70"
           >
-            {isAnswered ? (
-              <SymbolView
-                name="checkmark"
-                size={11}
-                tintColorClassName={isActive ? "accent-prominent-action-foreground" : "accent-icon"}
-                type="monochrome"
-              />
-            ) : null}
-            <Text
+            <View
               className={cn(
-                "text-xs tabular-nums",
+                "h-1.5 rounded-full",
                 isActive
-                  ? "font-t3-bold text-prominent-action-foreground"
+                  ? "w-4 bg-foreground"
                   : isAnswered
-                    ? "font-t3-medium text-foreground"
-                    : "font-t3-medium text-foreground-muted",
+                    ? "w-1.5 bg-prominent-action"
+                    : "w-1.5 bg-border",
               )}
-            >
-              Q{index + 1}
-            </Text>
+            />
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -109,9 +86,6 @@ export function PendingUserInputQuestionBody(props: {
 
   return (
     <View className="gap-2 pt-0.5">
-      <Text className="font-t3-bold text-xs uppercase tracking-[1px] text-foreground-muted">
-        {props.question.header}
-      </Text>
       <Text className="font-sans text-base leading-snug text-foreground">
         {presentation.question}
       </Text>
@@ -272,7 +246,7 @@ function AdditionalContextInput(props: {
         focusedRef.current = false;
         onInputFocusChange?.(false);
       }}
-      placeholder="Add context for all questions (optional)"
+      placeholder="Add a message with your answers (optional)"
       className="max-h-24 min-h-[44px] rounded-xl border border-input-border bg-input px-3 py-2.5 font-sans text-sm text-foreground"
     />
   );
@@ -287,8 +261,6 @@ export function PendingUserInputFooter(props: {
   readonly hasAdditionalContext: boolean;
   readonly contextExpanded: boolean;
   readonly contextAutoFocus: boolean;
-  readonly canSkipQuestion: boolean;
-  readonly canUseRecommended: boolean;
   readonly primaryAction: {
     readonly kind: "next" | "submit";
     readonly label: string;
@@ -296,8 +268,6 @@ export function PendingUserInputFooter(props: {
   } | null;
   readonly onToggleAdditionalContext: () => void;
   readonly onChangeAdditionalContext: (value: string) => void;
-  readonly onSkipQuestion: () => void;
-  readonly onUseRecommended: () => void;
   readonly onPressPrimary: () => void;
   readonly onDismiss: () => void;
   readonly onInputFocusChange?: ((focused: boolean) => void) | undefined;
@@ -319,10 +289,10 @@ export function PendingUserInputFooter(props: {
           accessibilityRole="button"
           accessibilityLabel={
             props.contextExpanded
-              ? "Hide additional context"
+              ? "Hide message input"
               : props.hasAdditionalContext
-                ? "Edit additional context"
-                : "Add context for all questions"
+                ? "Edit message"
+                : "Add a message for all questions"
           }
           accessibilityState={{ expanded: props.contextExpanded }}
           disabled={props.disabled}
@@ -359,39 +329,12 @@ export function PendingUserInputFooter(props: {
             )}
           >
             {props.contextExpanded
-              ? "Hide context"
+              ? "Hide message"
               : props.hasAdditionalContext
-                ? "Context added"
-                : "Add context"}
+                ? "Message added"
+                : "Add message"}
           </Text>
         </Pressable>
-
-        {props.canSkipQuestion ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Skip question using recommended option"
-            disabled={props.disabled}
-            onPress={props.onSkipQuestion}
-            className="min-h-11 flex-row items-center justify-center rounded-full border border-border bg-subtle px-3.5 py-2 active:opacity-70"
-          >
-            <Text className="font-t3-medium text-xs text-foreground-secondary">Skip</Text>
-          </Pressable>
-        ) : null}
-
-        {props.canUseRecommended ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Use recommended answers for remaining questions and submit"
-            disabled={!props.canOperateThread || props.disabled}
-            onPress={props.onUseRecommended}
-            className={cn(
-              "min-h-11 flex-row items-center justify-center rounded-full border border-border bg-subtle px-3.5 py-2 active:opacity-70",
-              (!props.canOperateThread || props.disabled) && "opacity-50",
-            )}
-          >
-            <Text className="font-t3-medium text-xs text-foreground">Use recommended</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       {props.primaryAction ? (

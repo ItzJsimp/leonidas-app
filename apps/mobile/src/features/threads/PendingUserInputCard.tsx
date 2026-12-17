@@ -23,6 +23,7 @@ import Animated, {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
+import { cn } from "../../lib/cn";
 import type { PendingUserInput, PendingUserInputDraftAnswer } from "../../lib/threadActivity";
 import {
   PendingUserInputFooter,
@@ -44,7 +45,6 @@ import {
   normalizePendingUserInputAdditionalContext,
   resolveOptionSelectionTransition,
   resolveSkipQuestionTransition,
-  resolveUseRecommendedAnswers,
   type PendingUserInputStepTransition,
   type UserInputSubmitOptions,
 } from "./pendingUserInputStepper";
@@ -182,7 +182,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const recommendedOptionForActive = activeQuestion
     ? getRecommendedOptionValue(activeQuestion)
     : null;
-  const useRecommendedResult = resolveUseRecommendedAnswers(questions, props.drafts);
 
   const navigateToStep = useCallback(
     (nextIndex: number) => {
@@ -276,22 +275,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       autoFocusQuestionId: null,
     }));
     applyStepperTransition(activeQuestion, transition);
-  };
-
-  const handleUseRecommended = () => {
-    if (responseDisabled || !useRecommendedResult) {
-      return;
-    }
-    cancelPendingAutoSubmit();
-    Keyboard.dismiss();
-    props.onApplyDrafts(requestId, useRecommendedResult.nextDrafts);
-    if (!props.canOperateThread) {
-      return;
-    }
-    void props.onSubmit({
-      answers: useRecommendedResult.answers,
-      additionalContext: props.additionalContext,
-    });
   };
 
   const handleOpenCustomAnswer = () => {
@@ -501,46 +484,87 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           : { maxHeight: props.maxHeight }
       }
     >
-      <View className="flex-row items-center gap-2">
-        {activeIndex > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Previous question"
-            disabled={isResponding}
-            hitSlop={6}
-            onPress={() => navigateToStep(activeIndex - 1)}
-            className="min-h-9 flex-row items-center gap-1 rounded-full border border-border bg-subtle px-3 py-1.5 active:opacity-70"
-          >
-            <SymbolView
-              name="chevron.left"
-              size={12}
-              tintColorClassName="accent-icon"
-              type="monochrome"
-            />
-            <Text className="font-t3-medium text-xs text-foreground">Back</Text>
-          </Pressable>
-        ) : null}
-        <View className="min-w-0 flex-1">
-          <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] tabular-nums text-foreground-secondary">
-            {questionCount > 1
-              ? `Question ${activeIndex + 1} of ${questionCount}`
-              : "User input needed"}
-          </Text>
-        </View>
+      <View className="flex-row items-center gap-1.5">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Collapse user input"
           hitSlop={6}
           onPress={handleToggleCollapsed}
-          className="h-9 w-9 items-center justify-center rounded-full bg-subtle-strong active:opacity-70"
+          className="min-h-8 min-w-0 flex-1 flex-row items-center gap-1.5 active:opacity-70"
         >
+          <Text
+            numberOfLines={1}
+            className="min-w-0 shrink font-t3-medium text-xs tabular-nums text-foreground-secondary"
+          >
+            {questionCount > 1
+              ? `Question ${activeIndex + 1} of ${questionCount}${activeQuestion?.header ? ` · ${activeQuestion.header}` : ""}`
+              : activeQuestion?.header || "Question"}
+          </Text>
           <SymbolView
             name="chevron.down"
-            size={13}
+            size={12}
             tintColorClassName="accent-icon-subtle"
             type="monochrome"
           />
         </Pressable>
+
+        <View className="shrink-0 flex-row items-center gap-0.5">
+          {questionCount > 1 ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous question"
+                disabled={isResponding || activeIndex <= 0}
+                hitSlop={6}
+                onPress={() => navigateToStep(activeIndex - 1)}
+                className={cn(
+                  "h-8 w-8 items-center justify-center rounded-md active:opacity-70",
+                  (isResponding || activeIndex <= 0) && "opacity-35",
+                )}
+              >
+                <SymbolView
+                  name="chevron.left"
+                  size={13}
+                  tintColorClassName="accent-icon-subtle"
+                  type="monochrome"
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next question"
+                disabled={isResponding || activeIndex >= questionCount - 1}
+                hitSlop={6}
+                onPress={() => navigateToStep(activeIndex + 1)}
+                className={cn(
+                  "h-8 w-8 items-center justify-center rounded-md active:opacity-70",
+                  (isResponding || activeIndex >= questionCount - 1) && "opacity-35",
+                )}
+              >
+                <SymbolView
+                  name="chevron.right"
+                  size={13}
+                  tintColorClassName="accent-icon-subtle"
+                  type="monochrome"
+                />
+              </Pressable>
+            </>
+          ) : null}
+          {recommendedOptionForActive !== null && canRespond ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Skip question using recommended option"
+              disabled={responseDisabled || isAutoSubmitting}
+              hitSlop={6}
+              onPress={handleSkipQuestion}
+              className={cn(
+                "min-h-8 items-center justify-center rounded-md px-2 py-1 active:opacity-70",
+                (responseDisabled || isAutoSubmitting) && "opacity-40",
+              )}
+            >
+              <Text className="font-t3-medium text-xs text-foreground-secondary">Skip</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <PendingUserInputStepPills
@@ -605,16 +629,12 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         hasAdditionalContext={hasAdditionalContext}
         contextExpanded={contextExpanded}
         contextAutoFocus={contextAutoFocus}
-        canSkipQuestion={recommendedOptionForActive !== null}
-        canUseRecommended={useRecommendedResult !== null}
         primaryAction={primaryAction}
         onToggleAdditionalContext={handleToggleAdditionalContext}
         onChangeAdditionalContext={(value) => {
           cancelPendingAutoSubmit();
           props.onChangeAdditionalContext(requestId, value);
         }}
-        onSkipQuestion={handleSkipQuestion}
-        onUseRecommended={handleUseRecommended}
         onPressPrimary={() => {
           if (primaryAction?.kind === "next") {
             navigateToStep(nextUnansweredIndex);

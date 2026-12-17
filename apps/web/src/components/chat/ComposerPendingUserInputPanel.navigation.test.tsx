@@ -4,7 +4,6 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import {
-  buildRecommendedPendingUserInputAnswers,
   setPendingUserInputInlineCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
@@ -98,15 +97,6 @@ function Questions({
             ...existing,
             [questionId]: { selectedOptionValues: [optionValue] },
           }));
-        }}
-        onUseRecommended={() => {
-          const completed = buildRecommendedPendingUserInputAnswers(
-            activePrompt.questions,
-            answers,
-          );
-          if (completed) {
-            onSubmit(completed, additionalContext);
-          }
         }}
         onToggleOption={(questionId, value) => {
           const question = activePrompt.questions.find((entry) => entry.id === questionId)!;
@@ -500,28 +490,29 @@ it("skips only the active question with its recommended option and advances or s
   );
 });
 
-it("fills only remaining unanswered questions with recommended options on Use recommended", async () => {
+it("browses forward and back with header arrows without modifying answers and disables at bounds", async () => {
   const onSubmit = vi.fn();
   await act(async () => {
-    renderer = create(
-      <Questions
-        initialIndex={1}
-        initialAnswers={{
-          "question-0": { selectedOptionValues: ["Incremental"] },
-        }}
-        onSubmit={onSubmit}
-      />,
-    );
+    renderer = create(<Questions onSubmit={onSubmit} />);
   });
 
-  await clickButtonByAttr("data-pending-user-input-use-recommended");
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  expect(onSubmit).toHaveBeenCalledWith(
-    {
-      "question-0": "Incremental",
-      "question-1": "Rewrite (Recommended)",
-      "question-2": "Rewrite (Recommended)",
-    },
-    "",
-  );
+  const getNavButton = (attr: string) =>
+    renderer!.root.findAllByType("button").find((button) => button.props[attr] !== undefined)!;
+
+  expect(activeIndex()).toBe("0");
+  expect(getNavButton("data-pending-user-input-back").props.disabled).toBe(true);
+  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(false);
+
+  await clickButtonByAttr("data-pending-user-input-forward");
+  expect(activeIndex()).toBe("1");
+  expect(getNavButton("data-pending-user-input-back").props.disabled).toBe(false);
+  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(false);
+
+  await clickButtonByAttr("data-pending-user-input-forward");
+  expect(activeIndex()).toBe("2");
+  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(true);
+
+  await clickButtonByAttr("data-pending-user-input-back");
+  expect(activeIndex()).toBe("1");
+  expect(onSubmit).not.toHaveBeenCalled();
 });
