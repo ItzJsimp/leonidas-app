@@ -20,7 +20,6 @@ import {
   NotificationQuietHoursSettings,
   NotificationSettings,
   NotificationVolumeSettings,
-  UsageWarningSettings,
 } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { ArchiveIcon, ArchiveX, CheckIcon, ChevronRightIcon, SettingsIcon } from "lucide-react";
@@ -2925,7 +2924,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   "notificationQuietHoursStart",
                   "notificationQuietHoursEnd",
                   "notificationVolume",
-                  "usageWarningPercent",
                 ]}
               />
             }
@@ -2933,7 +2931,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <NotificationSettings />
             <NotificationQuietHoursSettings />
             <NotificationVolumeSettings />
-            <UsageWarningSettings />
             <SettingsRow
               {...searchableSetting("in-app-notifications")}
               description="Show a small notice when another chat finishes, fails, or needs permission while this app is in front."

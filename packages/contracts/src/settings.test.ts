@@ -353,12 +353,11 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
   });
 
-  it("patches quiet hours, usage warning, volume and default reasoning effort", () => {
+  it("patches quiet hours, volume and default reasoning effort", () => {
     const patch = {
       notificationQuietHoursEnabled: true,
       notificationQuietHoursStart: "23:30",
       notificationQuietHoursEnd: "06:15",
-      usageWarningPercent: null,
       notificationVolume: 40,
       defaultReasoningEffort: "high",
     };

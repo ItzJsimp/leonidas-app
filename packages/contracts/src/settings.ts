@@ -397,8 +397,6 @@ export type AutoRoutePreference = typeof AutoRoutePreference.Type;
 export const TimeOfDay = Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/));
 export type TimeOfDay = typeof TimeOfDay.Type;
 
-export const UsageWarningPercent = Schema.Int.check(Schema.isBetween({ minimum: 50, maximum: 99 }));
-
 export const NotificationVolume = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 
 export const ComposerToolbarCustomButton = Schema.Struct({
@@ -440,11 +438,6 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   notificationQuietHoursStart: TimeOfDay.pipe(Schema.withDecodingDefault(Effect.succeed("22:00"))),
   notificationQuietHoursEnd: TimeOfDay.pipe(Schema.withDecodingDefault(Effect.succeed("07:00"))),
-  // Warn in the composer when the active account's busiest usage window reaches this percent.
-  // Null turns the warning off.
-  usageWarningPercent: Schema.NullOr(UsageWarningPercent).pipe(
-    Schema.withDecodingDefault(Effect.succeed(80)),
-  ),
   // Reasoning effort a composer starts with when the user has not picked one. Null leaves each
   // model on its own default. Applied only where the model offers that level.
   defaultReasoningEffort: Schema.NullOr(Schema.Literals(["low", "medium", "high"])).pipe(
@@ -2068,7 +2061,6 @@ export const ClientSettingsPatch = Schema.Struct({
   notificationQuietHoursEnabled: Schema.optionalKey(Schema.Boolean),
   notificationQuietHoursStart: Schema.optionalKey(TimeOfDay),
   notificationQuietHoursEnd: Schema.optionalKey(TimeOfDay),
-  usageWarningPercent: Schema.optionalKey(Schema.NullOr(UsageWarningPercent)),
   defaultReasoningEffort: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(["low", "medium", "high"])),
   ),

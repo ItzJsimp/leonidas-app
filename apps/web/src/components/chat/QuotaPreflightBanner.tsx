@@ -4,30 +4,37 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ProviderFailoverTarget } from "./providerFailover";
-import type { QuotaPreflightAdvice } from "./quotaPreflight";
+import type { QuotaPreflightAdvice, UsageWarning } from "./quotaPreflight";
 
 export function usageWarningBannerItem(input: {
   readonly instanceId: string;
   readonly label: string;
-  readonly usedPercent: number;
+  readonly warning: UsageWarning;
   readonly onDismiss: () => void;
 }): ComposerBannerStackItem {
+  // One banner names every window that warns, so two alerts never stack.
+  const parts = [
+    input.warning.session === null ? null : `5-hour usage at ${Math.round(input.warning.session)}%`,
+    input.warning.weekly === null ? null : `weekly usage at ${Math.round(input.warning.weekly)}%`,
+  ].filter((part) => part !== null);
   return {
     id: `usage-warning:${input.instanceId}`,
     variant: "warning",
     priority: "notice",
     icon: <GaugeIcon />,
-    title: `${input.label}: ${Math.round(input.usedPercent)}% of your usage limit used`,
+    title: `${input.label}: ${parts.join(", ")}`,
     actions: (
       <Popover>
         <PopoverTrigger
           openOnHover
-          render={<Button size="icon-xs" variant="ghost-muted" aria-label="Change usage warning" />}
+          render={
+            <Button size="icon-xs" variant="ghost-muted" aria-label="About this usage warning" />
+          }
         >
           <EyeIcon />
         </PopoverTrigger>
-        <PopoverPopup aria-label="Change usage warning" tooltipStyle side="top">
-          To change or turn off this warning, open Settings and then General.
+        <PopoverPopup aria-label="About this usage warning" tooltipStyle side="top">
+          Warns at 75% of the 5-hour limit and 90% of the weekly limit.
         </PopoverPopup>
       </Popover>
     ),
