@@ -58,6 +58,7 @@ import {
   workLogEntryIsToolLike,
 } from "../../session-logic";
 import {
+  getQuestionAdditionalContext,
   getQuestionTextPreview,
   hasQuestionAnswer,
   getQuestionAnswerPreview,
@@ -511,6 +512,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     workEntry.questionAnswer && hasQuestionAnswer(workEntry.questionAnswer)
       ? getQuestionAnswerPreview(workEntry.questionAnswer)
       : null;
+  const answerNote = workEntry.questionAnswer
+    ? getQuestionAdditionalContext(workEntry.questionAnswer)
+    : "";
   const viewedImagePath = workEntryViewedImagePath(workEntry);
   const lineStats = workEntryLineStats(workEntry);
   const payload = workEntry.structuredPayload;
@@ -755,6 +759,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           />
         </WorkLogDetails>
       ) : null}
+      {!expanded && answerNote ? (
+        <p className="ms-7 truncate text-sm text-muted-foreground">Note: {answerNote}</p>
+      ) : null}
       {expanded && workEntry.questionAnswer ? (
         <QuestionAnswerHistory answer={workEntry.questionAnswer} />
       ) : null}
@@ -814,6 +821,7 @@ function QuestionAnswerHistory({
     [attachments],
   );
   const urls = useAssetUrls(activeThreadEnvironmentId, resources);
+  const note = getQuestionAdditionalContext(answer);
   return (
     <div className="ms-7 mt-2 space-y-2" onClick={stopRowToggle}>
       {[
@@ -860,6 +868,9 @@ function QuestionAnswerHistory({
           </div>
         </div>
       ))}
+      {note ? (
+        <p className="whitespace-pre-wrap text-sm text-muted-foreground">Note: {note}</p>
+      ) : null}
     </div>
   );
 }
