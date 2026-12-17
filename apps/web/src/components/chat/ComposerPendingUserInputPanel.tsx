@@ -539,15 +539,15 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             }
             data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
           >
-            <span className="shrink-0 font-medium text-muted-foreground">
+            <span className="min-w-0 truncate font-medium text-muted-foreground max-sm:flex-1 sm:shrink-0">
               {activeQuestion.header}
             </span>
             {isCollapsed ? (
-              <span className="min-w-0 flex-1 truncate text-secondary-label">
+              <span className="min-w-0 flex-1 truncate text-secondary-label max-sm:hidden">
                 {presentation.question}
               </span>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground max-sm:hidden">
                 Waiting on your answer
               </span>
             )}
@@ -565,9 +565,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           ) : null}
           {prompt.dismissible || canRespond ? (
             <ComposerBanner.Dismiss
+              size="xs"
               aria-label="Skip this question with the recommended option"
               title="Skip this question with the recommended option"
-              className="w-auto px-1.5 text-xs"
+              className="px-2 text-xs text-muted-foreground hover:text-foreground"
               disabled={disabled || isResponding}
               data-pending-user-input-skip
               onClick={handleSkipActiveQuestion}
@@ -578,73 +579,71 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         </ComposerBanner.Actions>
       </ComposerBanner.Row>
       <CollapsiblePanel>
-        <ComposerBanner.Scroll>
-          <ComposerBanner.Body className="pe-1 pb-1.5 wrap-anywhere">
-            {prompt.questions.length > 1 ? (
-              <div
-                ref={rovingGroup}
-                role="tablist"
-                aria-label="Questions"
-                data-pending-user-input-steps
-                className="mb-2 flex min-w-0 flex-wrap items-center gap-1.5"
-              >
-                {prompt.questions.map((question, index) => {
-                  const isActive = index === progress.questionIndex;
-                  const isAnswered =
-                    resolvePendingUserInputAnswer(question, answers[question.id]) !== null;
-                  return (
-                    <button
-                      key={question.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      data-pending-user-input-step={index}
-                      data-step-answered={isAnswered ? "true" : "false"}
-                      disabled={disabled || isResponding}
-                      onClick={() => navigateToQuestionIndex(index)}
-                      className={cn(
-                        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                        isActive
-                          ? "border-primary bg-muted/60 font-medium text-foreground"
-                          : isAnswered
-                            ? "border-border bg-muted/30 text-foreground/85 hover:bg-muted/45"
-                            : "border-border bg-transparent text-muted-foreground hover:bg-muted/30 hover:text-foreground",
-                        (disabled || isResponding) && "cursor-not-allowed opacity-50",
-                        !disabled && !isResponding && "cursor-pointer",
-                      )}
-                    >
-                      <span className="shrink-0 tabular-nums">Q{index + 1}</span>
-                      {question.header ? (
-                        <span
-                          className={cn(
-                            "max-w-28 truncate",
-                            isActive ? "text-foreground" : "text-muted-foreground",
-                          )}
-                        >
-                          {question.header}
-                        </span>
-                      ) : null}
-                      {isAnswered ? (
-                        <>
-                          <CheckIcon
-                            className="size-3 shrink-0 text-state-text"
-                            aria-hidden="true"
-                          />
-                          <span className="sr-only">Answered</span>
-                        </>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
+        <ComposerBanner.Body className="max-sm:ps-2 pe-2 pb-1.5 pt-0.5 wrap-anywhere">
+          {prompt.questions.length > 1 ? (
+            <div
+              ref={rovingGroup}
+              role="tablist"
+              aria-label="Questions"
+              data-pending-user-input-steps
+              className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5"
+            >
+              {prompt.questions.map((question, index) => {
+                const isActive = index === progress.questionIndex;
+                const isAnswered =
+                  resolvePendingUserInputAnswer(question, answers[question.id]) !== null;
+                return (
+                  <button
+                    key={question.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-pending-user-input-step={index}
+                    data-step-answered={isAnswered ? "true" : "false"}
+                    disabled={disabled || isResponding}
+                    onClick={() => navigateToQuestionIndex(index)}
+                    className={cn(
+                      "inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                      isActive
+                        ? "border-primary bg-muted/60 font-medium text-foreground"
+                        : isAnswered
+                          ? "border-border bg-muted/30 text-foreground/85 hover:bg-muted/45"
+                          : "border-border bg-transparent text-muted-foreground hover:bg-muted/30 hover:text-foreground",
+                      (disabled || isResponding) && "cursor-not-allowed opacity-50",
+                      !disabled && !isResponding && "cursor-pointer",
+                    )}
+                  >
+                    <span className="shrink-0 tabular-nums">Q{index + 1}</span>
+                    {question.header ? (
+                      <span
+                        className={cn(
+                          "max-w-28 truncate",
+                          isActive ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {question.header}
+                      </span>
+                    ) : null}
+                    {isAnswered ? (
+                      <>
+                        <CheckIcon className="size-3 shrink-0 text-state-text" aria-hidden="true" />
+                        <span className="sr-only">Answered</span>
+                      </>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          <p className="text-sm text-foreground/85">{presentation.question}</p>
+          {activeQuestion.multiSelect ? (
+            <p className="mt-0.5 text-secondary-label text-sm">Select one or more options.</p>
+          ) : null}
+        </ComposerBanner.Body>
 
-            <p className="text-sm text-foreground/85">{presentation.question}</p>
-            {activeQuestion.multiSelect ? (
-              <p className="mt-1 text-secondary-label text-sm">Select one or more options.</p>
-            ) : null}
-
-            <div ref={optionListRef} className="mt-2 space-y-1">
+        <ComposerBanner.Scroll className="max-h-[min(16rem,30dvh)]">
+          <ComposerBanner.Body className="max-sm:ps-2 pe-2 py-0.5 wrap-anywhere">
+            <div ref={optionListRef} className="space-y-1">
               {presentation.options.map((option, index) => {
                 const optionValue = option.value;
                 const isOptimisticallySelected =
@@ -806,146 +805,148 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 )
               ) : null}
             </div>
-
-            {isContextExpanded ? (
-              <div
-                data-pending-user-input-context-panel
-                className="mt-2 rounded-md border border-border bg-muted/20 p-2"
-              >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor={`pending-context-${prompt.requestId}`}
-                    className="text-xs font-medium text-muted-foreground"
-                  >
-                    Context for all questions (optional)
-                  </label>
-                  <button
-                    type="button"
-                    aria-label="Collapse additional context"
-                    onClick={() => setIsContextExpanded(false)}
-                    className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                </div>
-                <input
-                  id={`pending-context-${prompt.requestId}`}
-                  ref={contextInputRef}
-                  type="text"
-                  data-pending-user-input-context-input
-                  placeholder="Add extra context or constraints for your answers..."
-                  disabled={responseDisabled}
-                  value={effectiveAdditionalContext}
-                  onChange={(event) => handleAdditionalContextChange(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && progress.isComplete) {
-                      event.preventDefault();
-                      handlePrimaryAdvanceOrSubmit();
-                    } else if (event.key === "Escape") {
-                      event.preventDefault();
-                      setIsContextExpanded(false);
-                    }
-                  }}
-                  className="w-full min-w-0 rounded-md border border-input-strong bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
-            ) : null}
-
-            <div
-              data-pending-user-input-footer
-              className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {progress.questionIndex > 0 ? (
-                  <button
-                    type="button"
-                    data-pending-user-input-back
-                    disabled={disabled || isResponding}
-                    onClick={() => navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0))}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md border border-border bg-transparent px-2 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      (disabled || isResponding) && "cursor-not-allowed opacity-50",
-                      !disabled && !isResponding && "cursor-pointer",
-                    )}
-                  >
-                    <ChevronLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    Back
-                  </button>
-                ) : null}
-
-                {canRespond ? (
-                  <button
-                    type="button"
-                    data-pending-user-input-context-toggle
-                    aria-expanded={isContextExpanded}
-                    disabled={responseDisabled}
-                    onClick={handleToggleContext}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/40 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      (isContextExpanded || hasAdditionalContext) && "text-foreground",
-                      responseDisabled && "cursor-not-allowed opacity-50",
-                      !responseDisabled && "cursor-pointer",
-                    )}
-                  >
-                    {hasAdditionalContext ? (
-                      <>
-                        <MessageSquareTextIcon
-                          className="size-3 shrink-0 text-state-text"
-                          aria-hidden="true"
-                        />
-                        <span>Context added</span>
-                        <span
-                          data-pending-user-input-context-indicator
-                          className="size-1.5 shrink-0 rounded-full bg-state"
-                          aria-hidden="true"
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <PlusIcon className="size-3 shrink-0" aria-hidden="true" />
-                        <span>Add context</span>
-                      </>
-                    )}
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-                {showUseRecommended ? (
-                  <button
-                    type="button"
-                    data-pending-user-input-use-recommended
-                    disabled={responseDisabled}
-                    onClick={handleUseRecommended}
-                    className={cn(
-                      "inline-flex items-center rounded-md border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      responseDisabled && "cursor-not-allowed opacity-50",
-                      !responseDisabled && "cursor-pointer",
-                    )}
-                  >
-                    Use recommended
-                  </button>
-                ) : null}
-
-                {showPrimaryAction ? (
-                  <button
-                    type="button"
-                    data-pending-user-input-primary-action
-                    disabled={primaryActionDisabled}
-                    onClick={handlePrimaryAdvanceOrSubmit}
-                    className={cn(
-                      "inline-flex items-center justify-center rounded-full bg-primary px-3.5 py-1 text-xs font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-foreground",
-                      primaryActionDisabled && "cursor-not-allowed opacity-50 shadow-none",
-                      !primaryActionDisabled && "cursor-pointer",
-                    )}
-                  >
-                    {primaryActionLabel}
-                  </button>
-                ) : null}
-              </div>
-            </div>
           </ComposerBanner.Body>
         </ComposerBanner.Scroll>
+
+        <ComposerBanner.Body className="max-sm:ps-2 pe-2 pb-1.5">
+          {isContextExpanded ? (
+            <div
+              data-pending-user-input-context-panel
+              className="mt-2 rounded-md border border-border bg-muted/20 p-2"
+            >
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`pending-context-${prompt.requestId}`}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Context for all questions (optional)
+                </label>
+                <button
+                  type="button"
+                  aria-label="Collapse additional context"
+                  onClick={() => setIsContextExpanded(false)}
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </div>
+              <input
+                id={`pending-context-${prompt.requestId}`}
+                ref={contextInputRef}
+                type="text"
+                data-pending-user-input-context-input
+                placeholder="Add extra context or constraints for your answers..."
+                disabled={responseDisabled}
+                value={effectiveAdditionalContext}
+                onChange={(event) => handleAdditionalContextChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && progress.isComplete) {
+                    event.preventDefault();
+                    handlePrimaryAdvanceOrSubmit();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    setIsContextExpanded(false);
+                  }
+                }}
+                className="w-full min-w-0 rounded-md border border-input-strong bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+          ) : null}
+
+          <div
+            data-pending-user-input-footer
+            className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              {progress.questionIndex > 0 ? (
+                <button
+                  type="button"
+                  data-pending-user-input-back
+                  disabled={disabled || isResponding}
+                  onClick={() => navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0))}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border border-border bg-transparent px-2 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    (disabled || isResponding) && "cursor-not-allowed opacity-50",
+                    !disabled && !isResponding && "cursor-pointer",
+                  )}
+                >
+                  <ChevronLeftIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  Back
+                </button>
+              ) : null}
+
+              {canRespond ? (
+                <button
+                  type="button"
+                  data-pending-user-input-context-toggle
+                  aria-expanded={isContextExpanded}
+                  disabled={responseDisabled}
+                  onClick={handleToggleContext}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/40 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    (isContextExpanded || hasAdditionalContext) && "text-foreground",
+                    responseDisabled && "cursor-not-allowed opacity-50",
+                    !responseDisabled && "cursor-pointer",
+                  )}
+                >
+                  {hasAdditionalContext ? (
+                    <>
+                      <MessageSquareTextIcon
+                        className="size-3 shrink-0 text-state-text"
+                        aria-hidden="true"
+                      />
+                      <span>Context added</span>
+                      <span
+                        data-pending-user-input-context-indicator
+                        className="size-1.5 shrink-0 rounded-full bg-state"
+                        aria-hidden="true"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <PlusIcon className="size-3 shrink-0" aria-hidden="true" />
+                      <span>Add context</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </div>
+
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+              {showUseRecommended ? (
+                <button
+                  type="button"
+                  data-pending-user-input-use-recommended
+                  disabled={responseDisabled}
+                  onClick={handleUseRecommended}
+                  className={cn(
+                    "inline-flex items-center rounded-md border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    responseDisabled && "cursor-not-allowed opacity-50",
+                    !responseDisabled && "cursor-pointer",
+                  )}
+                >
+                  Use recommended
+                </button>
+              ) : null}
+
+              {showPrimaryAction ? (
+                <button
+                  type="button"
+                  data-pending-user-input-primary-action
+                  disabled={primaryActionDisabled}
+                  onClick={handlePrimaryAdvanceOrSubmit}
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full bg-primary px-3.5 py-1 text-xs font-medium text-primary-foreground shadow-xs transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-foreground",
+                    primaryActionDisabled && "cursor-not-allowed opacity-50 shadow-none",
+                    !primaryActionDisabled && "cursor-pointer",
+                  )}
+                >
+                  {primaryActionLabel}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </ComposerBanner.Body>
       </CollapsiblePanel>
     </Collapsible>
   );
