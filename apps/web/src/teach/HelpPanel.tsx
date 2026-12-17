@@ -41,8 +41,6 @@ interface Message {
 const RING_MS = 3000;
 const MAX_MESSAGES = 30;
 
-const showNewest = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
-
 export default function HelpPanel({
   mode,
   onModeChange,
@@ -64,10 +62,15 @@ export default function HelpPanel({
   const messages = allMessages.filter((message) => message.page === page);
   const nextId = useRef(0);
   const input = useRef<HTMLInputElement>(null);
+  const newest = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     input.current?.focus();
   }, []);
+  // Keep the newest message in view when it appears and again when its answer arrives.
+  useEffect(() => {
+    newest.current?.scrollIntoView({ block: "nearest" });
+  }, [allMessages]);
   const add = (question: string, reply: Reply | null) => {
     const id = nextId.current++;
     // The cap keeps a window that stays open all day small.
@@ -190,8 +193,7 @@ export default function HelpPanel({
         {messages.map(({ id, question, reply }) => (
           <div
             key={id}
-            // Keep the newest answer in view as it arrives.
-            ref={id === messages.at(-1)!.id ? showNewest : undefined}
+            ref={id === messages.at(-1)!.id ? newest : undefined}
             className="flex flex-col items-start gap-1.5"
           >
             <p className="max-w-[85%] self-end rounded-lg bg-secondary px-2.5 py-1.5 text-secondary-foreground wrap-anywhere">

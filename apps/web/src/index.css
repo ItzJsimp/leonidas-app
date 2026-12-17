@@ -2915,14 +2915,20 @@ footer[aria-label="System status"] {
 .leo-help {
   position: fixed;
   right: 14px;
-  bottom: calc(
-    max(
-        anchor(--leo-composer top, 0px),
-        anchor(--leo-tabbar top, 0px),
-        anchor(--leo-statusbar top, 0px)
-      ) +
-      14px
-  );
+  /* A browser with no anchor positioning: high enough to clear the composer and the tab bar. */
+  bottom: 220px;
+}
+@supports (bottom: anchor(top)) {
+  .leo-help {
+    bottom: calc(
+      max(
+          anchor(--leo-composer top, 0px),
+          anchor(--leo-tabbar top, 0px),
+          anchor(--leo-statusbar top, 0px)
+        ) +
+        14px
+    );
+  }
 }
 .leo-help-panel {
   top: 8px;
