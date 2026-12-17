@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { isElectron } from "../../env";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../../keybindings";
@@ -8,6 +8,7 @@ import { isMacPlatform } from "../../lib/utils";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { setMenuBarSlot } from "./InMenuBar";
 import { useMenuBarHidden } from "./useMenuBarHidden";
 import { keyboardInitForShortcut, MENUS, type MenuEntry } from "./menuBar.logic";
 
@@ -57,16 +58,24 @@ export function MenuBar() {
     );
   };
 
+  useLayoutEffect(() => {
+    if (hidden) return;
+    document.documentElement.dataset.menuBar = "";
+    return () => {
+      delete document.documentElement.dataset.menuBar;
+    };
+  }, [hidden]);
+
   if (hidden) return null;
 
   return (
     <nav
       aria-label="Menu bar"
-      className="flex h-[var(--menu-bar-height)] shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
+      // pointer-events-none: page headers share this row, so only the menus catch clicks.
+      className="pointer-events-none flex h-[var(--menu-bar-height)] shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
       style={{
         // Leave room for the macOS traffic lights and the Windows caption buttons.
         paddingLeft: isElectron && isMac ? "var(--desktop-window-controls-inset, 90px)" : "0.5rem",
-        paddingRight: isElectron && !isMac ? "9rem" : "0.5rem",
       }}
     >
       {MENUS.map((menu) => (
@@ -77,7 +86,9 @@ export function MenuBar() {
           onOpenChange={(open) => setOpenId(open ? menu.id : null)}
         >
           <MenuTrigger
-            render={<Button variant="ghost" size="compact" className={NO_DRAG} />}
+            render={
+              <Button variant="ghost" size="compact" className={`${NO_DRAG} pointer-events-auto`} />
+            }
             // Once one menu is open, hovering a neighbour switches to it, like a native bar.
             onMouseEnter={() => openId !== null && setOpenId(menu.id)}
           >
@@ -108,10 +119,10 @@ export function MenuBar() {
           </MenuPopup>
         </Menu>
       ))}
-      {/* Drag area ends short of the corner, so the top-right buttons stay clickable. */}
+      {/* Page headers (chat title, tabs) render here through InMenuBar. */}
       <div
-        className="h-full min-w-0 flex-1 [-webkit-app-region:drag]"
-        style={{ marginRight: "9rem" }}
+        ref={setMenuBarSlot}
+        className="pointer-events-auto flex h-full min-w-0 flex-1 items-center"
       />
     </nav>
   );

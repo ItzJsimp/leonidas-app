@@ -2901,3 +2901,8 @@ html[data-theme-id]:not([data-theme-id=""])[data-wallpaper] {
     font-size: 0.75rem;
   }
 }
+
+/* With the menu bar shown, page headers share its row, so the top row is one bar tall. */
+:root[data-menu-bar] {
+  --workspace-topbar-height: var(--menu-bar-height);
+}
