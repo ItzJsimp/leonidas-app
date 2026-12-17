@@ -11,8 +11,14 @@ export interface ScribeLiveSnapshot {
   readonly connected: boolean | null;
   readonly state: ScribeEngineState | null;
   readonly partial: string;
+  /** Active composer capture target while listening or processing. */
+  readonly captureTarget: string | null;
   /** Text of the last finished dictation; cleared when the next one starts. */
   readonly lastTranscript: string;
+  /** Originating composer capture target of `lastTranscript`, if captured by Leonidas Chat. */
+  readonly lastCaptureTarget: string | null;
+  /** Monotonic counter incremented on every transcript event so identical takes still commit. */
+  readonly transcriptSeq: number;
   /** Dictations saved since the page opened, newest first. */
   readonly saved: readonly ScribeHistoryItem[];
   readonly lastError: {
@@ -29,7 +35,10 @@ export const INITIAL_SCRIBE_LIVE: ScribeLiveSnapshot = {
   connected: null,
   state: null,
   partial: "",
+  captureTarget: null,
   lastTranscript: "",
+  lastCaptureTarget: null,
+  transcriptSeq: 0,
   saved: [],
   lastError: null,
   process: null,
@@ -43,13 +52,23 @@ export function reduceScribeLive(
     case "connection":
       return event.connected
         ? { ...snapshot, connected: true }
-        : { ...snapshot, connected: false, state: null, partial: "" };
-    case "state":
+        : { ...snapshot, connected: false, state: null, partial: "", captureTarget: null };
+    case "state": {
+      const activeTake = event.state === "listening" || event.state === "processing";
       return {
         ...snapshot,
         state: event.state,
-        partial: event.state === "listening" ? snapshot.partial : "",
+        // Keep the live preview steady while Scribe polishes in `processing` (zero blink);
+        // clear on a fresh `listening` start or return to `ready`/`mic_error`.
+        partial:
+          event.state === "processing"
+            ? snapshot.partial
+            : event.state === "listening" && snapshot.state === "listening"
+              ? snapshot.partial
+              : "",
+        captureTarget: activeTake ? (event.captureTarget ?? snapshot.captureTarget) : null,
         lastTranscript: event.state === "listening" ? "" : snapshot.lastTranscript,
+        lastCaptureTarget: event.state === "listening" ? null : snapshot.lastCaptureTarget,
         // A failed take returns the engine to ready. Keep its error, with the retry offer,
         // until the next take starts.
         lastError:
@@ -58,8 +77,13 @@ export function reduceScribeLive(
             ? snapshot.lastError
             : null,
       };
+    }
     case "partial":
-      return { ...snapshot, partial: event.text };
+      return {
+        ...snapshot,
+        partial: event.text,
+        captureTarget: event.captureTarget ?? snapshot.captureTarget,
+      };
     case "error":
       return { ...snapshot, lastError: { code: event.code, message: event.message, at: event.at } };
     case "history":
@@ -73,7 +97,14 @@ export function reduceScribeLive(
     case "process":
       return { ...snapshot, process: event.process };
     case "transcript":
-      return { ...snapshot, lastTranscript: event.text };
+      return {
+        ...snapshot,
+        partial: "",
+        captureTarget: null,
+        lastTranscript: event.text,
+        lastCaptureTarget: event.captureTarget ?? null,
+        transcriptSeq: snapshot.transcriptSeq + 1,
+      };
   }
 }
 

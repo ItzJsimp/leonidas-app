@@ -17,6 +17,8 @@ pub struct Config {
     pub polish: PolishConfig,
     /// Audio never leaves the device (local model only).
     pub private_mode: bool,
+    /// v1.11: stream live dictation previews into the Leonidas Chat composer.
+    pub live_preview_in_chat: bool,
     pub hud: HudConfig,
     /// v1.2 settings the Leonidas UI owns. The engine stores them and never reads them.
     pub presets: serde_json::Map<String, serde_json::Value>,
@@ -34,6 +36,7 @@ impl Default for Config {
             backup: BackupConfig::default(),
             polish: PolishConfig::default(),
             private_mode: false,
+            live_preview_in_chat: true,
             hud: HudConfig::default(),
             presets: Default::default(),
             features: Default::default(),
@@ -320,6 +323,9 @@ mod tests {
         assert_eq!(c.bindings.save_buffer, vec!["Ctrl + Alt + B"]);
         assert_eq!(c.groq.hedge_ms, 800);
         assert_eq!(c.backup.speech_hedge_ms, 800);
+        assert!(c.live_preview_in_chat);
+        let off: Config = serde_json::from_str(r#"{"livePreviewInChat":false}"#).unwrap();
+        assert!(!off.live_preview_in_chat);
     }
 
     #[test]

@@ -1,12 +1,18 @@
 //! The dictation state machine: ready -> listening -> processing -> ready.
 //! Audio, speech-to-text, polish and paste are seams, so tests run with fakes.
 
-use crate::contract::{now_iso, Event, HistoryMetrics, Mode, State, SttEngine};
+use crate::contract::{
+    now_iso, CaptureLeaseRequest, Event, HistoryMetrics, Mode, State, SttEngine,
+};
 use crate::history::{History, NewItem};
+use crate::stream_stt::{LiveSession, LiveStart, LiveStreamer};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// Short-lived focus lease held by Leonidas Chat while the chat route owns focus.
+const CAPTURE_LEASE_TTL: Duration = Duration::from_secs(15);
 
 /// Encoded audio ready for upload.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +38,8 @@ pub trait Recorder: Send {
     fn first_buffer_at(&self) -> Option<Instant>;
     /// v1.2: new audio settings for the next recording. The current one keeps its device.
     fn configure(&mut self, _cfg: &crate::config::AudioConfig) {}
+    /// v1.11: optional non-blocking 16 kHz mono PCM tap for live streaming previews.
+    fn set_pcm_sink(&mut self, _sink: Option<SyncSender<Vec<f32>>>) {}
 }
 
 /// The result of a successful transcription.
@@ -128,6 +136,19 @@ pub enum EngineError {
     InvalidState(State),
 }
 
+#[derive(Debug, Clone)]
+struct CaptureLease {
+    target_key: String,
+    keyterms: Vec<String>,
+    expires_at: Instant,
+}
+
+#[derive(Debug, Clone)]
+struct ActiveCapture {
+    target_key: String,
+    keyterms: Vec<String>,
+}
+
 struct Inner {
     state: State,
     mode: Option<Mode>,
@@ -137,6 +158,14 @@ struct Inner {
     /// v1.2: the app in front when this recording started.
     app: String,
     private: bool,
+    /// v1.11: active Composer capture focus lease from Leonidas Chat.
+    capture_lease: Option<CaptureLease>,
+    /// v1.11: Composer capture binding for the currently active take.
+    active_capture: Option<ActiveCapture>,
+    /// v1.11: live streaming STT session for the current take, if active.
+    live_session: Option<Box<dyn LiveSession>>,
+    /// Monotonic take id so stale partial callbacks never leak after stop/cancel.
+    take_gen: u64,
 }
 
 struct Shared {
@@ -156,6 +185,10 @@ struct Shared {
     rewrite_gen: AtomicU64,
     /// Audio of takes that every provider failed, for a retry. `None` keeps nothing.
     failed: Option<crate::failed::FailedStore>,
+    /// v1.11: optional live STT streamer for Composer capture takes.
+    live_streamer: Option<Arc<dyn LiveStreamer>>,
+    /// v1.11: user setting toggling live preview in chat (default true).
+    live_preview_in_chat: AtomicBool,
 }
 
 /// Cheap to clone; all clones drive the same engine.
@@ -180,6 +213,10 @@ impl Engine {
                 hotkey_latency: None,
                 app: String::new(),
                 private: true,
+                capture_lease: None,
+                active_capture: None,
+                live_session: None,
+                take_gen: 0,
             }),
             subscribers: Mutex::new(Vec::new()),
             transcriber,
@@ -191,7 +228,54 @@ impl Engine {
             rewriting: AtomicBool::new(false),
             rewrite_gen: AtomicU64::new(0),
             failed: None,
+            live_streamer: None,
+            live_preview_in_chat: AtomicBool::new(true),
         }))
+    }
+
+    /// v1.11: attach a live streaming STT backend for Composer capture takes.
+    pub fn with_live_streamer(mut self, streamer: Arc<dyn LiveStreamer>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("with_live_streamer runs before the engine is shared")
+            .live_streamer = Some(streamer);
+        self
+    }
+
+    /// v1.11: set the initial `livePreviewInChat` setting before sharing.
+    pub fn with_live_preview_in_chat(self, enabled: bool) -> Self {
+        self.0
+            .live_preview_in_chat
+            .store(enabled, Ordering::Relaxed);
+        self
+    }
+
+    /// v1.11: apply the `livePreviewInChat` setting live to the next take.
+    pub fn set_live_preview_in_chat(&self, enabled: bool) {
+        self.0
+            .live_preview_in_chat
+            .store(enabled, Ordering::Relaxed);
+    }
+
+    /// v1.11: update or clear the short-lived Composer capture lease (`PUT /v1/capture`).
+    pub fn set_capture_lease(&self, req: CaptureLeaseRequest) {
+        let mut inner = self.0.inner.lock().unwrap();
+        let target_key = req
+            .target_key
+            .map(|k| k.trim().to_owned())
+            .filter(|k| !k.is_empty());
+        if !req.eligible {
+            inner.capture_lease = None;
+            return;
+        }
+        let Some(target_key) = target_key else {
+            inner.capture_lease = None;
+            return;
+        };
+        inner.capture_lease = Some(CaptureLease {
+            target_key,
+            keyterms: req.keyterms,
+            expires_at: Instant::now() + CAPTURE_LEASE_TTL,
+        });
     }
 
     /// Keep the audio of failed takes for `retry`. Call it before the first clone.
@@ -228,6 +312,8 @@ impl Engine {
                     String::new(),
                     private,
                     Some(path),
+                    None,
+                    None,
                 )
             })
             .expect("spawn scribe-retry thread");
@@ -297,10 +383,17 @@ impl Engine {
     fn set_state(shared: &Shared, inner: &mut Inner, state: State) {
         if inner.state != state {
             inner.state = state;
+            let capture_target = match state {
+                State::Listening | State::Processing => {
+                    inner.active_capture.as_ref().map(|c| c.target_key.clone())
+                }
+                State::Ready | State::MicError => None,
+            };
             Self::emit(
                 shared,
                 Event::State {
                     state,
+                    capture_target,
                     at: now_iso(),
                 },
             );
@@ -376,6 +469,7 @@ impl Engine {
                                 duration_ms: 0,
                                 pasted: true,
                                 engine: SttEngine::default(),
+                                capture_target: None,
                                 at,
                             },
                         );
@@ -512,6 +606,18 @@ impl Engine {
     /// Start recording. Allowed in `ready` and `mic_error`.
     /// `trigger_at` is the hotkey time, used for the latency budget.
     pub fn start(&self, mode: Mode, trigger_at: Option<Instant>) -> Result<State, EngineError> {
+        self.start_with_capture(mode, trigger_at, None, None, None)
+    }
+
+    /// v1.11: start recording with optional explicit Composer capture metadata.
+    pub fn start_with_capture(
+        &self,
+        mode: Mode,
+        trigger_at: Option<Instant>,
+        capture: Option<bool>,
+        target_key: Option<String>,
+        keyterms: Option<Vec<String>>,
+    ) -> Result<State, EngineError> {
         let shared = &*self.0;
         let mut inner = shared.inner.lock().unwrap();
         if !matches!(inner.state, State::Ready | State::MicError) {
@@ -520,15 +626,109 @@ impl Engine {
         inner.private = shared.transcriber.private_mode();
         inner.trigger_at = trigger_at;
         inner.hotkey_latency = None;
+
+        let now = Instant::now();
+        if inner
+            .capture_lease
+            .as_ref()
+            .is_some_and(|l| l.expires_at <= now)
+        {
+            inner.capture_lease = None;
+        }
+        let maybe_captured = match capture {
+            Some(true) => true,
+            Some(false) => false,
+            None => inner.capture_lease.is_some(),
+        };
+        let want_stream = maybe_captured
+            && shared.live_preview_in_chat.load(Ordering::Relaxed)
+            && shared.live_streamer.is_some();
+        let pcm_channel = if want_stream {
+            let (tx, rx) = sync_channel::<Vec<f32>>(64);
+            inner.recorder.set_pcm_sink(Some(tx));
+            Some(rx)
+        } else {
+            inner.recorder.set_pcm_sink(None);
+            None
+        };
+
         match inner.recorder.start() {
             Ok(()) => {
                 inner.mode = Some(mode);
+                inner.take_gen = inner.take_gen.wrapping_add(1);
+                let take_gen = inner.take_gen;
                 // After the mic opens, so the read never delays capture.
-                inner.app = (shared.foreground)();
+                let app = (shared.foreground)();
+                inner.app = app.clone();
+
+                let active_capture = match capture {
+                    Some(false) => None,
+                    Some(true) => target_key
+                        .map(|k| k.trim().to_owned())
+                        .filter(|k| !k.is_empty())
+                        .or_else(|| inner.capture_lease.as_ref().map(|l| l.target_key.clone()))
+                        .map(|target_key| ActiveCapture {
+                            target_key,
+                            keyterms: keyterms
+                                .or_else(|| {
+                                    inner.capture_lease.as_ref().map(|l| l.keyterms.clone())
+                                })
+                                .unwrap_or_default(),
+                        }),
+                    None => inner
+                        .capture_lease
+                        .as_ref()
+                        .filter(|_| is_leonidas_foreground(&app))
+                        .map(|lease| ActiveCapture {
+                            target_key: lease.target_key.clone(),
+                            keyterms: lease.keyterms.clone(),
+                        }),
+                };
+                inner.active_capture = active_capture.clone();
+                inner.live_session = None;
+                let private = inner.private;
                 Self::set_state(shared, &mut inner, State::Listening);
+                let result_state = inner.state;
+                drop(inner);
+
+                // Start live streaming outside the engine mutex so callbacks never deadlock and
+                // State::Listening always precedes any Event::Partial.
+                if let (Some(cap), Some(rx), Some(streamer)) =
+                    (active_capture, pcm_channel, shared.live_streamer.as_ref())
+                {
+                    let engine_for_cb = self.clone();
+                    let target_for_cb = cap.target_key.clone();
+                    let session = streamer.start(
+                        rx,
+                        LiveStart {
+                            private,
+                            keyterms: if private { Vec::new() } else { cap.keyterms },
+                            on_partial: Box::new(move |text| {
+                                engine_for_cb.emit_partial_if_current(
+                                    take_gen,
+                                    text,
+                                    target_for_cb.clone(),
+                                );
+                            }),
+                        },
+                    );
+                    if let Some(session) = session {
+                        let mut inner = shared.inner.lock().unwrap();
+                        if inner.state == State::Listening && inner.take_gen == take_gen {
+                            inner.live_session = Some(session);
+                        } else {
+                            drop(inner);
+                            session.cancel();
+                        }
+                    }
+                }
+                return Ok(result_state);
             }
             Err(message) => {
+                inner.recorder.set_pcm_sink(None);
                 inner.mode = None;
+                inner.active_capture = None;
+                inner.live_session = None;
                 Self::set_state(shared, &mut inner, State::MicError);
                 Self::emit(
                     shared,
@@ -543,14 +743,41 @@ impl Engine {
         Ok(inner.state)
     }
 
+    fn emit_partial_if_current(&self, take_gen: u64, text: String, capture_target: String) {
+        let shared = &*self.0;
+        let active = {
+            let inner = shared.inner.lock().unwrap();
+            inner.state == State::Listening && inner.take_gen == take_gen
+        };
+        if active {
+            Self::emit(
+                shared,
+                Event::Partial {
+                    text,
+                    capture_target: Some(capture_target),
+                    at: now_iso(),
+                },
+            );
+        }
+    }
+
     /// Discard the current recording. No-op outside `listening`.
     pub fn cancel(&self) {
         let shared = &*self.0;
-        let mut inner = shared.inner.lock().unwrap();
-        if inner.state == State::Listening {
+        let session = {
+            let mut inner = shared.inner.lock().unwrap();
+            if inner.state != State::Listening {
+                return;
+            }
             inner.recorder.cancel();
             inner.mode = None;
+            inner.active_capture = None;
+            let session = inner.live_session.take();
             Self::set_state(shared, &mut inner, State::Ready);
+            session
+        };
+        if let Some(session) = session {
+            session.cancel();
         }
     }
 
@@ -564,12 +791,17 @@ impl Engine {
         let mode = inner.mode.take().unwrap_or(Mode::Hold);
         let app = std::mem::take(&mut inner.app);
         let private = inner.private || shared.transcriber.private_mode();
+        let active_capture = inner.active_capture.clone();
+        let live_session = inner.live_session.take();
+        // Suppress Win32 Ctrl+V whenever Leonidas Chat owns this take via Composer capture.
+        let effective_paste = paste && active_capture.is_none();
         if let (Some(t), Some(first)) = (inner.trigger_at, inner.recorder.first_buffer_at()) {
             inner.hotkey_latency = first.checked_duration_since(t);
         }
         let audio = match inner.recorder.stop() {
             Ok(audio) => audio,
             Err(message) => {
+                inner.active_capture = None;
                 Self::set_state(shared, &mut inner, State::MicError);
                 Self::emit(
                     shared,
@@ -579,24 +811,46 @@ impl Engine {
                         at: now_iso(),
                     },
                 );
-                return Ok(inner.state);
+                drop(inner);
+                if let Some(session) = live_session {
+                    session.cancel();
+                }
+                return Ok(State::MicError);
             }
         };
         if audio.duration_ms < shared.min_record_ms.load(Ordering::Relaxed) {
+            inner.active_capture = None;
             Self::set_state(shared, &mut inner, State::Ready);
-            return Ok(inner.state);
+            drop(inner);
+            if let Some(session) = live_session {
+                session.cancel();
+            }
+            return Ok(State::Ready);
         }
         Self::set_state(shared, &mut inner, State::Processing);
         drop(inner);
+        let capture_target = active_capture.map(|c| c.target_key);
         let engine = self.clone();
         std::thread::Builder::new()
             .name("scribe-process".into())
-            .spawn(move || engine.process(audio, paste, mode, app, private, None))
+            .spawn(move || {
+                engine.process(
+                    audio,
+                    effective_paste,
+                    mode,
+                    app,
+                    private,
+                    None,
+                    capture_target,
+                    live_session,
+                )
+            })
             .expect("spawn scribe-process thread");
         Ok(State::Processing)
     }
 
     /// `retry_of`: the saved file this take came from. It is removed once the take succeeds.
+    #[allow(clippy::too_many_arguments)]
     fn process(
         &self,
         audio: EncodedAudio,
@@ -605,6 +859,8 @@ impl Engine {
         app: String,
         private: bool,
         retry_of: Option<std::path::PathBuf>,
+        capture_target: Option<String>,
+        live_session: Option<Box<dyn LiveSession>>,
     ) {
         let shared = &*self.0;
         let started = Instant::now();
@@ -616,7 +872,14 @@ impl Engine {
                 store.remove(path);
             }
         };
-        match shared.transcriber.transcribe(&audio) {
+        let streamed = live_session
+            .and_then(|session| session.finish())
+            .filter(|t| !t.text.trim().is_empty());
+        let stt_result = match streamed {
+            Some(t) => Ok(t),
+            None => shared.transcriber.transcribe(&audio),
+        };
+        match stt_result {
             Ok(t) if t.text.trim().is_empty() => done(None),
             Ok(t) => {
                 let transcribed = Instant::now();
@@ -641,7 +904,7 @@ impl Engine {
                             polish_ms: millis(polished - transcribed),
                             total_ms: millis(started.elapsed()),
                         },
-                        pasted,
+                        pasted: pasted || capture_target.is_some(),
                         private: private || t.private || shared.transcriber.private_mode(),
                         at_ms,
                     })
@@ -655,6 +918,7 @@ impl Engine {
                         duration_ms: audio.duration_ms,
                         pasted,
                         engine: t.engine,
+                        capture_target,
                         at: at.clone(),
                     },
                 );
@@ -694,8 +958,19 @@ impl Engine {
             }
         }
         let mut inner = shared.inner.lock().unwrap();
+        inner.active_capture = None;
         Self::set_state(shared, &mut inner, State::Ready);
     }
+}
+
+/// True when `app` is empty (non-Windows / unreadable / tests) or matches Leonidas / Electron.
+/// Prevents a stale focus lease from hijacking a paste aimed at another desktop app.
+fn is_leonidas_foreground(app: &str) -> bool {
+    if app.is_empty() {
+        return true;
+    }
+    let lower = app.to_ascii_lowercase();
+    lower.contains("leonidas") || lower.contains("electron")
 }
 
 fn mode_name(mode: Mode) -> &'static str {
@@ -1387,5 +1662,253 @@ mod tests {
             Event::Transcript { pasted: false, .. }
         ));
         assert!(paster.0.lock().unwrap().is_empty());
+    }
+
+    struct FakeLiveStreamer {
+        partials: Vec<String>,
+        final_result: Option<String>,
+        cancelled: Arc<AtomicBool>,
+    }
+
+    struct FakeLiveSession {
+        final_result: Option<String>,
+        cancelled: Arc<AtomicBool>,
+    }
+
+    impl LiveSession for FakeLiveSession {
+        fn finish(self: Box<Self>) -> Option<Transcription> {
+            self.final_result.map(|text| Transcription {
+                text,
+                engine: SttEngine::Groq,
+                private: false,
+                source: "deepgram/nova-3".into(),
+            })
+        }
+        fn cancel(self: Box<Self>) {
+            self.cancelled.store(true, Ordering::Release);
+        }
+    }
+
+    impl LiveStreamer for FakeLiveStreamer {
+        fn start(&self, _rx: Receiver<Vec<f32>>, opts: LiveStart) -> Option<Box<dyn LiveSession>> {
+            for p in &self.partials {
+                (opts.on_partial)(p.clone());
+            }
+            Some(Box::new(FakeLiveSession {
+                final_result: self.final_result.clone(),
+                cancelled: self.cancelled.clone(),
+            }))
+        }
+    }
+
+    #[test]
+    fn composer_capture_lease_streams_partials_and_suppresses_os_paste() {
+        let paster = Arc::new(FakePaster::default());
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let streamer = Arc::new(FakeLiveStreamer {
+            partials: vec!["hello live".into()],
+            final_result: Some("hello live world".into()),
+            cancelled,
+        });
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(FakeStt(Ok("batch fallback should not run".into()))),
+            Box::new(UpperPolish),
+            Box::new(paster.clone()),
+            250,
+            None,
+        )
+        .with_foreground(|| "Leonidas.exe".into())
+        .with_live_streamer(streamer);
+
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: true,
+            target_key: Some("env:thread-42".into()),
+            keyterms: vec!["leonidas-app".into()],
+        });
+
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+
+        // Must emit Partial with capture_target while listening.
+        let mut saw_partial = false;
+        let mut saw_listening = false;
+        for _ in 0..4 {
+            let ev = rx.recv_timeout(Duration::from_secs(1)).unwrap();
+            match ev {
+                Event::Partial {
+                    text,
+                    capture_target,
+                    ..
+                } => {
+                    assert_eq!(text, "hello live");
+                    assert_eq!(capture_target.as_deref(), Some("env:thread-42"));
+                    saw_partial = true;
+                }
+                Event::State {
+                    state: State::Listening,
+                    capture_target,
+                    ..
+                } => {
+                    assert_eq!(capture_target.as_deref(), Some("env:thread-42"));
+                    saw_listening = true;
+                }
+                _ => {}
+            }
+            if saw_partial && saw_listening {
+                break;
+            }
+        }
+        assert!(saw_partial && saw_listening);
+
+        // Stopping with paste=true must suppress Win32 Ctrl+V and emit polished streamed text.
+        engine.stop(true).unwrap();
+        let ev = next_transcript_or_error(&rx);
+        match ev {
+            Event::Transcript {
+                text,
+                pasted,
+                capture_target,
+                ..
+            } => {
+                assert_eq!(text, "HELLO LIVE WORLD");
+                assert!(!pasted);
+                assert_eq!(capture_target.as_deref(), Some("env:thread-42"));
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+        assert!(paster.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn live_stream_drop_falls_back_to_batch_transcriber() {
+        let paster = Arc::new(FakePaster::default());
+        let streamer = Arc::new(FakeLiveStreamer {
+            partials: vec!["partial before drop".into()],
+            final_result: None,
+            cancelled: Arc::new(AtomicBool::new(false)),
+        });
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(FakeStt(Ok("recovered from full audio".into()))),
+            Box::new(UpperPolish),
+            Box::new(paster.clone()),
+            250,
+            None,
+        )
+        .with_live_streamer(streamer);
+
+        let rx = engine.subscribe();
+        engine
+            .start_with_capture(Mode::Toggle, None, Some(true), Some("env:t9".into()), None)
+            .unwrap();
+        engine.stop(true).unwrap();
+        match next_transcript_or_error(&rx) {
+            Event::Transcript {
+                text,
+                capture_target,
+                pasted,
+                ..
+            } => {
+                assert_eq!(text, "RECOVERED FROM FULL AUDIO");
+                assert_eq!(capture_target.as_deref(), Some("env:t9"));
+                assert!(!pasted);
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn non_leonidas_foreground_ignores_stale_lease_and_pastes_normally() {
+        let paster = Arc::new(FakePaster::default());
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(FakeStt(Ok("for chrome".into()))),
+            Box::new(UpperPolish),
+            Box::new(paster.clone()),
+            250,
+            None,
+        )
+        .with_foreground(|| "chrome.exe".into());
+
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: true,
+            target_key: Some("env:thread-1".into()),
+            keyterms: Vec::new(),
+        });
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.stop(true).unwrap();
+        match next_transcript_or_error(&rx) {
+            Event::Transcript {
+                pasted,
+                capture_target,
+                ..
+            } => {
+                assert!(pasted);
+                assert!(capture_target.is_none());
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+        assert_eq!(paster.0.lock().unwrap().as_slice(), ["FOR CHROME"]);
+    }
+
+    #[test]
+    fn cancel_aborts_live_session_and_blur_clears_lease() {
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let streamer = Arc::new(FakeLiveStreamer {
+            partials: Vec::new(),
+            final_result: Some("unused".into()),
+            cancelled: cancelled.clone(),
+        });
+        let paster = Arc::new(FakePaster::default());
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(FakeStt(Ok("after blur".into()))),
+            Box::new(UpperPolish),
+            Box::new(paster.clone()),
+            250,
+            None,
+        )
+        .with_live_streamer(streamer);
+
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: true,
+            target_key: Some("env:t1".into()),
+            keyterms: Vec::new(),
+        });
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.cancel();
+        assert!(cancelled.load(Ordering::Acquire));
+
+        // Window blur clears the lease immediately so the next hotkey pastes normally.
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: false,
+            target_key: None,
+            keyterms: Vec::new(),
+        });
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        engine.stop(true).unwrap();
+        assert!(matches!(
+            next_transcript_or_error(&rx),
+            Event::Transcript {
+                pasted: true,
+                capture_target: None,
+                ..
+            }
+        ));
     }
 }

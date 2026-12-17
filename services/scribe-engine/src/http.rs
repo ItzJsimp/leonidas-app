@@ -2,8 +2,8 @@
 
 use crate::audio::InputDevice;
 use crate::contract::{
-    now_iso, CredentialRequest, DictionaryBody, ErrorBody, StartRequest, StateReply, Status,
-    StopRequest, API_VERSION, SERVICE,
+    now_iso, CaptureLeaseRequest, CredentialRequest, DictionaryBody, ErrorBody, StartRequest,
+    StateReply, Status, StopRequest, API_VERSION, SERVICE,
 };
 use crate::credentials::KeyStore;
 use crate::dictionary::{SharedDictionary, VOCABULARY_CAP};
@@ -223,11 +223,27 @@ fn route(mut request: Request, engine: &Engine, services: &Services) {
             json(request, 200, &status);
         }
         ("/v1/start", Method::Post) => match body::<StartRequest>(&mut request) {
-            Ok(command) => state_reply(request, engine.start(command.mode, None)),
+            Ok(command) => state_reply(
+                request,
+                engine.start_with_capture(
+                    command.mode,
+                    None,
+                    command.capture,
+                    command.target_key,
+                    command.keyterms,
+                ),
+            ),
             Err(()) => error(request, 400, "bad_request"),
         },
         ("/v1/stop", Method::Post) => match body::<StopRequest>(&mut request) {
             Ok(command) => state_reply(request, engine.stop(command.paste)),
+            Err(()) => error(request, 400, "bad_request"),
+        },
+        ("/v1/capture", Method::Put) => match body::<CaptureLeaseRequest>(&mut request) {
+            Ok(command) => {
+                engine.set_capture_lease(command);
+                empty(request);
+            }
             Err(()) => error(request, 400, "bad_request"),
         },
         ("/v1/retry", Method::Post) => match engine.retry() {
@@ -259,6 +275,7 @@ fn route(mut request: Request, engine: &Engine, services: &Services) {
             "/v1/status"
             | "/v1/start"
             | "/v1/stop"
+            | "/v1/capture"
             | "/v1/retry"
             | "/v1/events"
             | "/v1/credentials/groq",

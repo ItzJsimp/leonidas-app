@@ -301,3 +301,14 @@ it("only lets meetings paths through, and Discord writes only with the settings 
   expect(ok("GET", "a/b/c/d", false)).toBe(false);
   expect(ok("GET", "live", true)).toBe(false);
 });
+
+it.effect("ignores 404 on PUT /v1/capture for engines before v1.11", () =>
+  Effect.gen(function* () {
+    const engine = yield* withMock();
+    yield* engine.setCapture({
+      eligible: true,
+      targetKey: "env:thread-1",
+      keyterms: ["leonidas-app"],
+    });
+  }),
+);

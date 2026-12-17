@@ -43,6 +43,8 @@ export function ComposerVoiceButton({
   onText,
   globalTrigger = false,
   onHoldChange,
+  captureTargetKey,
+  captureKeyterms,
 }: {
   environmentId: EnvironmentId;
   disabled: boolean;
@@ -51,6 +53,10 @@ export function ComposerVoiceButton({
   globalTrigger?: boolean;
   /** True while a take, its audio or a message needs this button to stay mounted. */
   onHoldChange?: (held: boolean) => void;
+  /** Originating chat composer target key for Composer capture streaming. */
+  captureTargetKey?: string | undefined;
+  /** Context keyterms (project, git branch, @-files) passed to live STT. */
+  captureKeyterms?: readonly string[] | undefined;
 }) {
   const [state, setState] = useState<"idle" | "starting" | "listening" | "writing" | "done">(
     "idle",
@@ -93,16 +99,32 @@ export function ComposerVoiceButton({
     if (!viaEngine) return;
     const step = stepEngineTake(engineTake.current, live.state, live.lastTranscript);
     engineTake.current = step.take;
-    if (step.insert !== null && !insert.current(`${step.insert} `)) setRetainedText(step.insert);
-  }, [viaEngine, live.state, live.lastTranscript]);
+    // Captured takes are committed persistently by `useComposerScribeCapture` (surviving
+    // thread switches). Keep this path only for engines before v1.11 or non-captured mics.
+    if (step.insert !== null && !live.lastCaptureTarget) {
+      if (!insert.current(`${step.insert} `)) setRetainedText(step.insert);
+    }
+  }, [viaEngine, live.state, live.lastTranscript, live.lastCaptureTarget]);
   const pressEngine = async () => {
     if (engineButton.action === "none") return;
     setError("");
-    // A take the composer did not start (a hotkey) is pasted by the engine; ours goes to onText.
     const result =
       engineButton.action === "start"
-        ? await runStart({ environmentId, input: { mode: "toggle" } })
-        : await runStop({ environmentId, input: { paste: engineTake.current === "idle" } });
+        ? await runStart({
+            environmentId,
+            input: captureTargetKey
+              ? {
+                  mode: "toggle",
+                  capture: true,
+                  targetKey: captureTargetKey,
+                  keyterms: captureKeyterms ? [...captureKeyterms] : undefined,
+                }
+              : { mode: "toggle" },
+          })
+        : await runStop({
+            environmentId,
+            input: { paste: engineTake.current === "idle" && !live.captureTarget },
+          });
     if (engineButton.action === "start" && result._tag === "Success")
       engineTake.current = "started";
     if (result._tag !== "Success" && !isAtomCommandInterrupted(result)) {

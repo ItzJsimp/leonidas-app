@@ -269,3 +269,13 @@ An entry in the app or AIOS automation register (such as a watcher, digest gener
 **Saved item**:
 A reusable `prompt` or `note` stored in the saved items library that can be launched into a thread, scheduled, or promoted to a board task.
 _Avoid_: snippet, Scribe notes
+
+### Scribe dictation
+
+**Dictation preview**:
+Muted inline streaming text shown inside the chat composer at the caret during an active Scribe take before final polish commits editable text into the draft.
+_Avoid_: ghost text, live transcript, interim preview
+
+**Composer capture**:
+The short-lived focus lease held by Leonidas Chat when the chat route is in focus and no other editable control owns the cursor, claiming a Scribe dictation take so it streams into the composer and suppresses OS paste.
+_Avoid_: focus lock, dictation hijack
