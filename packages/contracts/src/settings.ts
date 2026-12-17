@@ -433,6 +433,8 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // A desktop card for each new inbox message. Off until the person turns it on in Mail.
+  mailNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Quiet hours silence sounds and system alerts between two local times (24-hour "HH:MM").
   // The window may cross midnight; in-app toasts are never silenced.
   notificationQuietHoursEnabled: Schema.Boolean.pipe(
@@ -2064,6 +2066,7 @@ export function requiredScopesForProjectMutation(
 
 export const ClientSettingsPatch = Schema.Struct({
   notificationMode: Schema.optionalKey(NotificationMode),
+  mailNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   notificationQuietHoursEnabled: Schema.optionalKey(Schema.Boolean),
   notificationQuietHoursStart: Schema.optionalKey(TimeOfDay),

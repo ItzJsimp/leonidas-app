@@ -12,6 +12,8 @@ import {
 import { Button } from "~/components/ui/button";
 import { Switch } from "~/components/ui/switch";
 
+import { useClientSettings, useUpdateClientSettings } from "~/hooks/useSettings";
+
 import { MailAccountDialog } from "./MailAccountDialog";
 import { useMailSettings } from "./useMail";
 
@@ -28,6 +30,8 @@ export function MailSettings(props: {
   const [asking, setAsking] = useState<"access" | "remove" | null>(null);
   const [notice, setNotice] = useState("");
   const [account, setAccount] = useState(false);
+  const notify = useClientSettings((s) => s.mailNotificationsEnabled);
+  const updateClientSettings = useUpdateClientSettings();
 
   const run = async (change: Promise<{ readonly ok: boolean; readonly message: string }>) => {
     setAsking(null);
@@ -45,6 +49,18 @@ export function MailSettings(props: {
           onCheckedChange={(on) =>
             on ? setAsking("access") : void run(settings.setAgentAccess(false))
           }
+        />
+      </label>
+      <label className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm text-sidebar-foreground max-md:min-h-11">
+        New mail alerts
+        <Switch
+          checked={notify}
+          onCheckedChange={(on) => {
+            // The browser asks once. The desktop app allows alerts already.
+            if (on && typeof Notification !== "undefined" && Notification.permission === "default")
+              void Notification.requestPermission();
+            void updateClientSettings({ mailNotificationsEnabled: on });
+          }}
         />
       </label>
       <Button
