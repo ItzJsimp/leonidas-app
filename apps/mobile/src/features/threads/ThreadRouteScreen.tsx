@@ -926,6 +926,7 @@ function ThreadRouteContent(
           activePendingUserInput={requests.activePendingUserInput}
           activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
           activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
+          activePendingUserInputAdditionalContext={requests.activePendingUserInputAdditionalContext}
           respondingUserInputId={requests.respondingUserInputId}
           connectionStateLabel={routeConnectionState}
           threadSyncStatus={selectedThreadDetailState.status}
@@ -964,8 +965,9 @@ function ThreadRouteContent(
           onUpdateThreadRuntimeMode={composer.onUpdateRuntimeMode}
           onUpdateThreadInteractionMode={composer.onUpdateInteractionMode}
           onRespondToApproval={requests.onRespondToApproval}
-          onSelectUserInputOption={requests.onSelectUserInputOption}
+          onApplyUserInputDrafts={requests.onApplyUserInputDrafts}
           onChangeUserInputCustomAnswer={requests.onChangeUserInputCustomAnswer}
+          onChangeUserInputAdditionalContext={requests.onChangeUserInputAdditionalContext}
           onSubmitUserInput={requests.onSubmitUserInput}
           onDismissUserInput={requests.onDismissUserInput}
         />
