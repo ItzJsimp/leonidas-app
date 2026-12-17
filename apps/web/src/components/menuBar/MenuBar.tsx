@@ -62,7 +62,7 @@ export function MenuBar() {
   return (
     <nav
       aria-label="Menu bar"
-      className="flex h-8 shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
+      className="flex h-[var(--menu-bar-height)] shrink-0 items-center gap-0.5 border-b bg-card/60 text-sm"
       style={{
         // Leave room for the macOS traffic lights and the Windows caption buttons.
         paddingLeft: isElectron && isMac ? "var(--desktop-window-controls-inset, 90px)" : "0.5rem",
