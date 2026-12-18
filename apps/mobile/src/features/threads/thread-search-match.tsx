@@ -70,7 +70,7 @@ function ThreadSearchMatchLine(
   );
 }
 
-/** The best snippet, a second one when the chat has it, and a count of the rest. */
+/** The best snippet, a second and third when the chat has them, and a count of the rest. */
 export function ThreadSearchMatchExcerpt(props: {
   readonly match: EnvironmentThreadSearchMatch;
   readonly query: string;
@@ -84,6 +84,7 @@ export function ThreadSearchMatchExcerpt(props: {
     <View>
       <ThreadSearchMatchLine {...style} source={match.source} snippet={match.snippet} />
       {match.secondMatch ? <ThreadSearchMatchLine {...style} {...match.secondMatch} /> : null}
+      {match.thirdMatch ? <ThreadSearchMatchLine {...style} {...match.thirdMatch} /> : null}
       {more > 0 ? (
         <Text
           className={cn(
