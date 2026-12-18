@@ -141,7 +141,7 @@ export function Spotlight({
             <button
               type="button"
               onClick={close}
-              className="self-end rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="self-end rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               Later
             </button>
