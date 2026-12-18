@@ -125,7 +125,7 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 // status, so its rows only drag out as chat context, never between sidebar
 // sections.
 
-export type SidebarSection = "pinned" | "active" | "working" | "snoozed" | "settled";
+export type SidebarSection = "pinned" | "active" | "working" | "subagents" | "snoozed" | "settled";
 
 export function resolveSidebarThreadSection(input: {
   readonly snoozed: boolean;
@@ -146,6 +146,7 @@ export type SidebarListMarker =
   | "settled-placeholder"
   | "pinned-divider"
   | "working-header"
+  | "subagents-header"
   | "snoozed-header"
   | "settled-header";
 
@@ -175,6 +176,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
+    else if (item.marker === "subagents-header") section = "subagents";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -198,7 +200,7 @@ export function resolveSidebarDropTarget(
   const moved = items.filter((_, index) => index !== activeIndex);
   moved.splice(overIndex, 0, items[activeIndex]!);
   const section = sectionAtSidebarSlot(moved, overIndex);
-  if (section === "working" || section === "snoozed") return null;
+  if (section === "working" || section === "subagents" || section === "snoozed") return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
   let currentSection: SidebarSection = "pinned";
@@ -208,6 +210,7 @@ export function resolveSidebarDropTarget(
       if (item.marker === "pinned-divider") currentSection = "active";
       else if (
         item.marker === "working-header" ||
+        item.marker === "subagents-header" ||
         item.marker === "snoozed-header" ||
         item.marker === "settled-header"
       )
@@ -1571,6 +1574,25 @@ export function sidebarThreadNeedsAttention(
   const status = resolveSidebarThreadStatus(thread);
   if (sidebarThreadNeedsUser(status)) return true;
   return isSidebarThreadUnreadOrWoke(thread, opts).isUnreadOrWoke;
+}
+
+/**
+ * A helper chat sits on the Subagents shelf while it works, waits on someone, or has
+ * finished unseen. Opening it clears the unseen mark, so the shelf empties by itself.
+ */
+export function isSidebarSubagentShelfThread(
+  thread: Parameters<typeof sidebarThreadNeedsAttention>[0] &
+    Pick<SidebarThreadSummary, "archivedAt" | "lineage">,
+  opts: Parameters<typeof sidebarThreadNeedsAttention>[1],
+): boolean {
+  if (thread.archivedAt !== null || !isSidebarSubagentThread(thread)) return false;
+  // A helper nobody opened still counts as unseen once it finished.
+  const finishedUnopened =
+    thread.latestRun?.completedAt != null && opts.lastVisitedAt === undefined;
+  const status = resolveSidebarThreadStatus(thread);
+  // An idle runtime also reads as "waiting", but it only means the helper is done.
+  const busy = status === "working" || (status === "waiting" && thread.runtime?.status !== "idle");
+  return finishedUnopened || busy || sidebarThreadNeedsAttention(thread, opts);
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   isSidebarThreadUnreadOrWoke,
   sidebarThreadNeedsAttention,
   isContextMenuPointerDown,
+  isSidebarSubagentShelfThread,
   isSidebarSubagentThread,
   resolveSidebarRowThreadId,
   isSidebarThreadWorking,
@@ -467,6 +468,50 @@ describe("sidebar thread lineage helpers", () => {
 
     expect(isSidebarSubagentThread(subagent)).toBe(true);
     expect(isSidebarSubagentThread(makeThreadFixture())).toBe(false);
+  });
+
+  it("shelves a subagent only while it works, waits or finished unseen", () => {
+    const parentId = ThreadId.make("thread-parent");
+    const lineage = {
+      rootThreadId: parentId,
+      parentThreadId: parentId,
+      relationshipToParent: "subagent" as const,
+    };
+    const opts = { now: "2026-03-09T12:00:00.000Z", lastVisitedAt: undefined };
+    const running = {
+      status: "running" as const,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      providerName: "Claude",
+      lastError: null,
+      updatedAt: "2026-03-09T10:00:00.000Z",
+    };
+    const working = makeThreadFixture({ lineage, runtime: running });
+    const seenDone = makeThreadFixture({
+      lineage,
+      lastVisitedAt: "2099-01-01T00:00:00.000Z",
+    });
+
+    expect(isSidebarSubagentShelfThread(working, opts)).toBe(true);
+    expect(
+      isSidebarSubagentShelfThread({ ...working, archivedAt: "2026-03-09T11:00:00.000Z" }, opts),
+    ).toBe(false);
+    expect(
+      isSidebarSubagentShelfThread(seenDone, {
+        ...opts,
+        lastVisitedAt: "2099-01-01T00:00:00.000Z",
+      }),
+    ).toBe(false);
+    expect(isSidebarSubagentShelfThread(makeThreadFixture({ runtime: running }), opts)).toBe(false);
+
+    const finished = makeThreadFixture({ lineage, latestRun: makeLatestRun() });
+    expect(isSidebarSubagentShelfThread(finished, opts)).toBe(true);
+    expect(
+      isSidebarSubagentShelfThread(finished, {
+        ...opts,
+        lastVisitedAt: "2026-03-09T11:00:00.000Z",
+      }),
+    ).toBe(false);
   });
 
   it("maps an open subagent to its nearest visible ancestor's sidebar row", () => {

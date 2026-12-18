@@ -153,6 +153,8 @@ import {
   firstValidTimestampMs,
   hasUnseenCompletion,
   isSidebarNestedLinkClick,
+  isSidebarSubagentShelfThread,
+  isSidebarSubagentThread,
   isSidebarThreadCacheExpired,
   isSidebarThreadUnreadOrWoke,
   isSidebarThreadWorking,
@@ -266,6 +268,8 @@ const SETTLED_TAIL_PAGE_COUNT = 25;
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+// Open by default: the shelf only exists while a helper needs a look.
+const SUBAGENTS_SHELF_EXPANDED_KEY = "t3code:sidebar:subagents-expanded";
 const NEEDS_ATTENTION_ONLY_KEY = "t3code:sidebar:needs-attention-only";
 const STARRED_ONLY_KEY = "t3code:sidebar:starred-only";
 const RECENT_SEARCHES_KEY = "t3code:sidebar:recent-searches";
@@ -790,6 +794,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     activeReorderableThreadKeys,
     activeThreads,
     workingThreads,
+    subagentThreads,
     snoozedThreads,
     settledThreads,
     snoozeNow,
@@ -824,6 +829,22 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       ? attentionVisible.filter((thread) => thread.starredAt != null)
       : attentionVisible;
     inboxReturns.observe(workingShelfEnabled ? threads : null);
+    // Helper chats that work, wait or finished unseen get their own shelf.
+    const subagents = threads.filter((thread) => {
+      if (
+        !isSidebarSubagentThread(thread) ||
+        thread.settledOverride === "settled" ||
+        (scopedProjectKeys !== null &&
+          !scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`))
+      ) {
+        return false;
+      }
+      const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+      return isSidebarSubagentShelfThread(thread, {
+        now: preciseNow,
+        lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, lastVisitedAtById[key]),
+      });
+    });
     const pinned: EnvironmentThreadShell[] = [];
     const active: EnvironmentThreadShell[] = [];
     const working: EnvironmentThreadShell[] = [];
@@ -923,6 +944,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             }),
       // Newest send first; finishing and waking again do not move a row.
       workingThreads: sortWorkingThreadsBySend(working),
+      subagentThreads: floatThreadsNeedingUser(subagents),
       // Soonest wake first: "what comes back next" is the shelf's question.
       snoozedThreads: snoozed.toSorted(
         (left, right) =>
@@ -1142,6 +1164,26 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     return routeThread === undefined ? EMPTY_THREADS : [routeThread];
   }, [routeThreadKey, snoozedShelfExpanded, snoozedThreads]);
 
+  // The Subagents shelf is open by default and collapses with the same route exception.
+  const [subagentsShelfExpanded, setSubagentsShelfExpanded] = useLocalStorage(
+    SUBAGENTS_SHELF_EXPANDED_KEY,
+    true,
+    Schema.Boolean,
+  );
+  const toggleSubagentsShelf = useCallback(
+    () => setSubagentsShelfExpanded((value) => !value),
+    [setSubagentsShelfExpanded],
+  );
+  const visibleSubagentThreads = useMemo(() => {
+    if (subagentsShelfExpanded) return subagentThreads;
+    if (routeThreadKey === null) return EMPTY_THREADS;
+    const routeThread = subagentThreads.find(
+      (thread) =>
+        scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === routeThreadKey,
+    );
+    return routeThread === undefined ? EMPTY_THREADS : [routeThread];
+  }, [routeThreadKey, subagentThreads, subagentsShelfExpanded]);
+
   // The Working shelf (beta) collapses the same way, with the same route
   // exception: sending a message folds the open thread into the shelf, and
   // its row must stay visible there.
@@ -1279,6 +1321,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     (pinnedThreads.length > 0 && collapsedGroupIds["pinned"] !== true) ||
     (groupedSidebar && activeGroups.some((group) => collapsedGroupIds[group.id] !== true)) ||
     (workingThreads.length > 0 && workingShelfExpanded) ||
+    (subagentThreads.length > 0 && subagentsShelfExpanded) ||
     (snoozedThreads.length > 0 && snoozedShelfExpanded) ||
     (settledThreads.length > 0 && settledShelfExpanded);
 
@@ -1286,6 +1329,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     if (anySectionExpanded) {
       if (visibleDraftSessionCount > 0) setDraftsShelfExpanded(false);
       if (workingThreads.length > 0) setWorkingShelfExpanded(false);
+      if (subagentThreads.length > 0) setSubagentsShelfExpanded(false);
       if (snoozedThreads.length > 0) setSnoozedShelfExpanded(false);
       if (settledThreads.length > 0) setSettledShelfExpanded(false);
       setCollapsedGroupIds((current) => {
@@ -1299,6 +1343,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     } else {
       setDraftsShelfExpanded(true);
       if (workingThreads.length > 0) setWorkingShelfExpanded(true);
+      if (subagentThreads.length > 0) setSubagentsShelfExpanded(true);
       if (snoozedThreads.length > 0) setSnoozedShelfExpanded(true);
       if (settledThreads.length > 0) setSettledShelfExpanded(true);
       setCollapsedGroupIds({});
@@ -1311,9 +1356,12 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     setDraftsShelfExpanded,
     setSettledShelfExpanded,
     setSnoozedShelfExpanded,
+    setSubagentsShelfExpanded,
     setWorkingShelfExpanded,
     settledThreads.length,
     snoozedThreads.length,
+    subagentThreads.length,
+    subagentsShelfExpanded,
     visibleDraftSessionCount,
     workingThreads.length,
   ]);
@@ -1323,6 +1371,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       ...visiblePinnedThreads,
       ...visibleActiveThreads,
       ...visibleWorkingThreads,
+      ...visibleSubagentThreads,
       ...visibleSnoozedThreads,
       ...renderedSettledThreads,
     ],
@@ -1330,6 +1379,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       visiblePinnedThreads,
       visibleActiveThreads,
       visibleWorkingThreads,
+      visibleSubagentThreads,
       visibleSnoozedThreads,
       renderedSettledThreads,
     ],
@@ -1813,10 +1863,18 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     add(pinnedThreads, "pinned");
     add(activeThreads, "active");
     add(workingThreads, "working");
+    add(subagentThreads, "subagents");
     add(snoozedThreads, "snoozed");
     add(settledThreads, "settled");
     return map;
-  }, [activeThreads, pinnedThreads, settledThreads, snoozedThreads, workingThreads]);
+  }, [
+    activeThreads,
+    pinnedThreads,
+    settledThreads,
+    snoozedThreads,
+    subagentThreads,
+    workingThreads,
+  ]);
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
   sectionByThreadKeyRef.current = sectionByThreadKey;
   // Drag a row action to apply it to the armed rows in the same section.
@@ -2063,6 +2121,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       pinnedThreads.length +
         activeThreads.length +
         workingThreads.length +
+        subagentThreads.length +
         snoozedThreads.length +
         settledThreads.length ===
       0
@@ -2106,6 +2165,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
+    if (subagentThreads.length > 0) {
+      items.push({ kind: "marker", marker: "subagents-header" });
+      items.push(...rowsOf(visibleSubagentThreads, "subagents"));
+    }
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
@@ -2125,8 +2188,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     routeThreadKey,
     settledThreads.length,
     snoozedThreads.length,
+    subagentThreads.length,
     visiblePinnedThreads,
     visibleSnoozedThreads,
+    visibleSubagentThreads,
     visibleWorkingThreads,
     workingThreads.length,
   ]);
@@ -3721,7 +3786,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                             // not from the sidebar second-guessing what still matters.
                             // Working rows stay cards so their live status shows.
                             const isCard =
-                              section === "active" || section === "pinned" || section === "working";
+                              section === "active" ||
+                              section === "pinned" ||
+                              section === "working" ||
+                              section === "subagents";
                             const rowVariant =
                               isCard && sidebarView.density === "comfortable" ? "card" : "slim";
                             return (
@@ -3867,7 +3935,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                                     estimatedHeight={
                                       section === "active" ||
                                       section === "pinned" ||
-                                      section === "working"
+                                      section === "working" ||
+                                      section === "subagents"
                                         ? 92
                                         : 40
                                     }
@@ -3902,6 +3971,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                               !bottomSpacerAdded &&
                               item.kind === "marker" &&
                               (item.marker === "working-header" ||
+                                item.marker === "subagents-header" ||
                                 item.marker === "snoozed-header" ||
                                 item.marker === "settled-header")
                             ) {
@@ -3997,6 +4067,20 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                                   />,
                                 );
                                 break;
+                              case "subagents-header":
+                                items.push(
+                                  <SidebarSectionHeader
+                                    key="subagents-shelf-header"
+                                    marker="subagents-header"
+                                    label="Subagents"
+                                    count={subagentThreads.length}
+                                    toggle={{
+                                      expanded: subagentsShelfExpanded,
+                                      onToggle: toggleSubagentsShelf,
+                                    }}
+                                  />,
+                                );
+                                break;
                               case "snoozed-header":
                                 items.push(
                                   <SidebarSectionHeader
@@ -4071,6 +4155,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
               pinnedThreads.length +
                 activeThreads.length +
                 workingThreads.length +
+                subagentThreads.length +
                 snoozedThreads.length +
                 settledThreads.length ===
                 0 &&
