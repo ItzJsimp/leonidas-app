@@ -685,6 +685,8 @@ export const OrchestrationV2ExecutionNode = Schema.Struct({
   checkpointScopeId: Schema.NullOr(CheckpointScopeId),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
+  /** Tokens a provider-native helper has used so far, as its provider reports them. */
+  totalTokens: Schema.optional(NonNegativeInt),
 });
 export type OrchestrationV2ExecutionNode = typeof OrchestrationV2ExecutionNode.Type;
 

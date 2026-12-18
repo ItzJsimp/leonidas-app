@@ -428,6 +428,29 @@ describe("deriveProviderSubagentStatus", () => {
     expect(formatProviderSubagentStatus(null, 0)).toBe("Starting");
   });
 
+  it("shows the tokens a subagent has used when its provider reports them", () => {
+    const startedAt = "2026-07-28T10:00:00.000Z";
+    const at = Date.parse("2026-07-28T10:01:05.400Z");
+    expect(
+      deriveProviderSubagentStatus({
+        ...child("provider"),
+        nodes: [{ ...root, totalTokens: 12_400 }],
+      })?.totalTokens,
+    ).toBe(12_400);
+    expect(
+      formatProviderSubagentStatus(
+        { status: "running", startedAt, completedAt: null, totalTokens: 12_400 },
+        at,
+      ),
+    ).toBe("Working 1m 5s · 12k tokens");
+    expect(
+      formatProviderSubagentStatus(
+        { status: "running", startedAt, completedAt: null, totalTokens: 0 },
+        at,
+      ),
+    ).toBe("Working 1m 5s");
+  });
+
   it("leaves T3 delegated tasks and ordinary threads alone", () => {
     expect(deriveProviderSubagentStatus(child("mcp"))).toBeNull();
     expect(deriveProviderSubagentStatus({ ...v2Projection, nodes: [root] })).toBeNull();

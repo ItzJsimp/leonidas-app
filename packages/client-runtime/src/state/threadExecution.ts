@@ -123,6 +123,8 @@ export interface ProviderSubagentStatus {
   readonly status: OrchestrationV2ExecutionNode["status"];
   readonly startedAt: string | null;
   readonly completedAt: string | null;
+  /** Tokens the helper has used so far, when its provider reports them. */
+  readonly totalTokens?: number;
 }
 
 export function deriveProviderSubagentStatus(
@@ -137,6 +139,7 @@ export function deriveProviderSubagentStatus(
     status: node.status,
     startedAt: node.startedAt === null ? null : DateTime.formatIso(node.startedAt),
     completedAt: node.completedAt === null ? null : DateTime.formatIso(node.completedAt),
+    ...(node.totalTokens === undefined ? {} : { totalTokens: node.totalTokens }),
   };
 }
 
@@ -203,15 +206,19 @@ export function formatProviderSubagentStatus(
   const label = SUBAGENT_STATUS_LABELS[status.status];
   const live = isOrchestrationV2WorkActive(status.status);
   if (!live && status.status !== "completed") return label;
+  const tokens =
+    status.totalTokens !== undefined && status.totalTokens > 0
+      ? ` · ${formatGoalTokens(status.totalTokens)} tokens`
+      : "";
   const start = status.startedAt === null ? Number.NaN : Date.parse(status.startedAt);
   const end = live
     ? nowMs
     : status.completedAt === null
       ? Number.NaN
       : Date.parse(status.completedAt);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return label;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return `${label}${tokens}`;
   const elapsed = formatDuration(Math.max(1_000, Math.floor((end - start) / 1_000) * 1_000));
-  return live ? `${label} ${elapsed}` : `${label} in ${elapsed}`;
+  return `${live ? `${label} ${elapsed}` : `${label} in ${elapsed}`}${tokens}`;
 }
 
 export function deriveThreadRuntime(

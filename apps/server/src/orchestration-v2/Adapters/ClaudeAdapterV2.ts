@@ -4621,6 +4621,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         });
         const requestedContinuations = yield* Ref.make(new Set<string>());
         const heldProposedPlansByToolUseId = new Map<string, string>();
+        // Latest token total per running helper; cleared when the helper ends.
+        const subagentTokensByTaskId = new Map<string, number>();
         const runtimeContext = yield* Effect.context<never>();
         const runPromise = Effect.runPromiseWith(runtimeContext);
 
@@ -5874,6 +5876,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           readonly owner?: ActiveClaudeSubagent;
           readonly nativeTaskType?: string;
           readonly progress?: string;
+          readonly totalTokens?: number;
           readonly workflowFrame?: unknown;
           readonly workflowName?: string;
           readonly workflowRunHandles?: OrchestrationV2WorkflowRunHandles;
@@ -5940,6 +5943,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             existingSubagent === undefined ||
             existingSubagent.task.status !== input.status ||
             (input.reopen === true && input.status === "running");
+          const tokensChanged =
+            input.totalTokens !== undefined &&
+            input.totalTokens !== subagentTokensByTaskId.get(input.taskId);
+          if (input.totalTokens !== undefined) {
+            subagentTokensByTaskId.set(input.taskId, input.totalTokens);
+          }
+          const totalTokens = subagentTokensByTaskId.get(input.taskId);
 
           const now = yield* DateTime.now;
           const nativeItemId = `task:${input.taskId}`;
@@ -6170,7 +6180,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             driver: CLAUDE_PROVIDER,
             subagent: task,
           });
-          if (lifecycleChanged) {
+          if (lifecycleChanged || tokensChanged) {
             yield* emitProviderEvent({
               type: "node.updated",
               driver: CLAUDE_PROVIDER,
@@ -6190,9 +6200,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 checkpointScopeId: null,
                 startedAt: task.startedAt,
                 completedAt: task.completedAt,
+                ...(totalTokens === undefined ? {} : { totalTokens }),
               },
             });
           }
+          if (input.status !== "running") subagentTokensByTaskId.delete(input.taskId);
           const promptNativeItemId =
             existingSubagent === undefined
               ? `${nativeItemId}:prompt`
@@ -8701,6 +8713,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
 
           if (message.type === "system" && message.subtype === "task_progress") {
             const progress = message.description.trim();
+            // The helper's own running total reaches its chat through its root node.
+            // An older CLI may omit the usage block.
+            const reportedTokens: unknown = message.usage?.total_tokens;
+            const helperTokens =
+              typeof reportedTokens === "number" && Number.isFinite(reportedTokens)
+                ? Math.max(0, Math.trunc(reportedTokens))
+                : undefined;
             const isBackgroundTask = yield* hasPendingBackgroundTaskOnNativeThread(
               liveQuery.nativeThreadId,
               message.task_id,
@@ -8719,6 +8738,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 taskId: message.task_id,
                 ...(message.tool_use_id === undefined ? {} : { toolUseId: message.tool_use_id }),
                 ...(progress.length === 0 ? {} : { progress }),
+                ...(helperTokens === undefined ? {} : { totalTokens: helperTokens }),
                 workflowFrame: message,
                 status: "running",
               });
