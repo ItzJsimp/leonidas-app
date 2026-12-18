@@ -3,14 +3,16 @@ import type { ServerProviderSkill } from "@t3tools/contracts";
 /** The four ways the skills menu can list skills. The default is `job`. */
 export type SkillMenuView = "job" | "flow" | "used" | "az";
 
+/** `label` names the view in the picker; `short` fits the small control that shows the current view. */
 export const SKILL_MENU_VIEWS: ReadonlyArray<{
   readonly id: SkillMenuView;
   readonly label: string;
+  readonly short: string;
 }> = [
-  { id: "job", label: "By job" },
-  { id: "flow", label: "By build flow" },
-  { id: "used", label: "Most used and recent" },
-  { id: "az", label: "A to Z" },
+  { id: "job", label: "By job", short: "By job" },
+  { id: "flow", label: "By build flow", short: "By flow" },
+  { id: "used", label: "Most used and recent", short: "Recent" },
+  { id: "az", label: "A to Z", short: "A to Z" },
 ];
 
 export const DEFAULT_SKILL_MENU_VIEW: SkillMenuView = "job";
