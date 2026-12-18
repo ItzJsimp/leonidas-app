@@ -62,6 +62,13 @@ if ($DryRun) {
 }
 if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Log "slot $Sha already staged"; exit 0 }
 
+# One build checkout, so one stage at a time. A lock older than 1 hour is from a crashed run.
+$lock = Join-Path $root 'stage.lock'
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalHours -lt 1) {
+    # shortcut: a landing during a stage is skipped, the next landing stages the newer main.
+    Log "skip $Sha`: another stage is running"; exit 0
+}
+Set-Content -LiteralPath $lock -Value $Sha
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
@@ -71,6 +78,10 @@ try {
     if (-not (Test-Path -LiteralPath $build)) { git -C $repo worktree add --detach $build $Sha 2>&1 | Out-Null }
     else { git -C $build checkout -q --detach $Sha }
     if ($LASTEXITCODE) { throw 'checkout failed' }
+    # The build reads Google, relay and Clerk values from the main checkout's .env, as a release does.
+    $mainCheckout = Split-Path -Parent (git -C $repo rev-parse --path-format=absolute --git-common-dir)
+    $envFile = Join-Path $mainCheckout '.env'
+    if (Test-Path -LiteralPath $envFile) { Copy-Item -LiteralPath $envFile -Destination (Join-Path $build '.env') -Force }
     Push-Location $build
     try {
         & $vp i --frozen-lockfile 2>&1 | Out-Null
@@ -110,7 +121,8 @@ export async function resolve(s, c, next) {
     New-Item -ItemType Directory -Force -Path (Split-Path $slot) | Out-Null
     Move-Item -LiteralPath $tmp -Destination $slot
 
-    # Flip: new junction, then rename it over the old one (a rename, so readers never see a gap).
+    # Flip: Windows cannot rename over a directory, so delete then move. The gap is milliseconds, and
+    # the app reads current only at backend start.
     $next = Join-Path $root "current.$PID"
     New-Item -ItemType Junction -Path $next -Target $slot | Out-Null
     $current = Join-Path $root 'current'
@@ -125,4 +137,6 @@ export async function resolve(s, c, next) {
 } catch {
     Log "stage failed for ${Sha}: $_"
     exit 1
+} finally {
+    Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
 }
