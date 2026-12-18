@@ -112,16 +112,16 @@ describe("subagents.logic", () => {
 });
 
 describe("daily cap (decision 4)", () => {
-  it("decision 4: the default cap is $2 a day and the Runs tiles show spend against it", () => {
-    expect(DEFAULT_SUBAGENT_DAILY_CAP_USD).toBe(2);
+  it("decision 4: the default cap is $5 a day and the Runs tiles show spend against it", () => {
+    expect(DEFAULT_SUBAGENT_DAILY_CAP_USD).toBe(5);
     const now = Date.parse("2026-10-23T12:00:00.000Z");
     const spent = run({
       status: "done",
-      costUsd: 1.6,
+      costUsd: 4,
       startedAt: new Date(now - 60_000).toISOString(),
     });
     const stats = runsStats([spent], now, DEFAULT_SUBAGENT_DAILY_CAP_USD);
-    expect(stats.spendTodayUsd).toBeCloseTo(1.6);
+    expect(stats.spendTodayUsd).toBeCloseTo(4);
     expect(spendPercent(stats)).toBe(80);
   });
 });

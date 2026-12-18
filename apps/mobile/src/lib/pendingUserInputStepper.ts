@@ -5,7 +5,7 @@ import {
   buildPendingUserInputAnswers,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
-} from "../../lib/threadActivity";
+} from "./threadActivity";
 
 export interface UserInputSubmitOptions {
   readonly answers?: Record<string, string | ReadonlyArray<string>>;
