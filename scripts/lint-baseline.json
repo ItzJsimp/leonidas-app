@@ -308,7 +308,6 @@
   "apps/web/src/components/onboarding/ClaudeInstallPill.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/onboarding/ClaudeSignInCard.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/onboarding/ClaudeSignInCard.tsx\tt3code(no-manual-memo)": 6,
-  "apps/web/src/components/onboarding/firstOpenTip.test.ts\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/onboarding/GuidanceCoach.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/onboarding/GuidanceCoach.test.tsx\tt3code(require-disposable-render)": 3,
   "apps/web/src/components/onboarding/ImportCandidateList.tsx\tt3code(no-manual-memo)": 1,
