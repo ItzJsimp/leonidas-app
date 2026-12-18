@@ -13,10 +13,12 @@ import { observeResize } from "~/lib/observeResize";
 import { useProjects, useThreadShells } from "~/state/entities";
 
 import { changedLabel } from "../../twoState/areaRows";
-import { RailWindow, WindowError } from "../../twoState/RailWindow";
+import { useDetachedTab } from "../../twoState/detachedTab";
+import { RailWindow, resolveWindowTab, WindowError } from "../../twoState/RailWindow";
 import { Tip } from "../../twoState/Tip";
 import { actionLabel, eventIds, isEventRead, type MergedFeedEvent } from "../../twoState/railFeed";
 import { useFeedStatus } from "../../twoState/useTwoStateData";
+import { ApprovalQueueView } from "./ApprovalQueueView";
 import { InboxDetail } from "./InboxDetail";
 import { InboxList } from "./InboxList";
 import { NotificationRules } from "./NotificationRules";
@@ -40,7 +42,8 @@ import { useInboxFeed } from "./useInboxFeed";
 const NARROW_PANE = 640;
 
 const TABS = [
-  { id: "inbox", label: "All" },
+  { id: "queue", label: "Approval queue" },
+  { id: "inbox", label: "Stream" },
   { id: "rules", label: "Alert rules" },
 ] as const;
 
@@ -60,7 +63,12 @@ export function InboxWindow() {
   const allEvents = useFeedStatus().all;
   const threads = useThreadShells();
   const projects = useProjects();
-  const onRules = (useSearch({ strict: false }) as { readonly tab?: unknown }).tab === "rules";
+  const searchTab = (useSearch({ strict: false }) as { readonly tab?: unknown }).tab;
+  const detached = useDetachedTab();
+  // Same resolution RailWindow uses, so a detached window and the header actions agree.
+  const activeTab = resolveWindowTab(TABS, detached ? detached.tab : searchTab);
+  const onRules = activeTab === "rules";
+  const onQueue = activeTab === "queue";
   const navigate = useNavigate();
   const minute = useNowMinute();
   const now = Date.parse(`${minute}Z`);
@@ -87,7 +95,7 @@ export function InboxWindow() {
   }, [frame]);
 
   useEffect(() => {
-    if (onRules) return;
+    if (onRules || onQueue) return;
     const onGlobalKeyDown = (event: KeyboardEvent) => {
       if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
         if (isEditableElement(event.target)) return;
@@ -97,7 +105,7 @@ export function InboxWindow() {
     };
     window.addEventListener("keydown", onGlobalKeyDown);
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
-  }, [onRules]);
+  }, [onRules, onQueue]);
 
   const projectById = new Map<string, string>();
   for (const project of projects) projectById.set(project.id, project.title);
@@ -269,9 +277,15 @@ export function InboxWindow() {
   const empty = inboxEmptyText(feed.bad);
 
   return (
-    <RailWindow title="Notifications" actions={onRules ? undefined : actions} tabs={TABS}>
+    <RailWindow
+      title="Notifications"
+      actions={onRules || onQueue ? undefined : actions}
+      tabs={TABS}
+    >
       {(tab) =>
-        tab === "rules" ? (
+        tab === "queue" ? (
+          <ApprovalQueueView />
+        ) : tab === "rules" ? (
           <NotificationRules events={allEvents} now={now} />
         ) : feed.loading ? (
           // The loaded list's frame: flush to the edges, its filter bar, then rows. Rows drawn in
