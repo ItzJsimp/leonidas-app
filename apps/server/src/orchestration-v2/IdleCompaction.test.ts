@@ -23,7 +23,12 @@ import { TestClock } from "effect/testing";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { idleCompactionWindow, type IdleCompactionRecords } from "./IdleCompaction.ts";
+import {
+  idleCompactionWindow,
+  RETRO_COMMAND,
+  RETRO_WINDOW,
+  type IdleCompactionRecords,
+} from "./IdleCompaction.ts";
 import * as IdleCompactionService from "./IdleCompactionService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -258,6 +263,80 @@ it.effect("sends /compact as T3 Code once the cache is about to expire", () =>
         type: "message.dispatch",
         threadId,
         text: "/compact",
+        createdBy: "agent",
+        creationSource: "server",
+      });
+    }).pipe(Effect.provide(dependencies));
+  }).pipe(
+    Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+    Effect.scoped,
+  ),
+);
+
+describe("idleCompactionWindow for a retro", () => {
+  it("starts ten minutes before a long cache expires", () => {
+    expect(
+      idleCompactionWindow(records({ cacheExpiresInMs: 55 * MINUTE_MS }), NOW_MS, RETRO_WINDOW),
+    ).toEqual({ runId, startMs: NOW_MS + 45 * MINUTE_MS, endMs: NOW_MS + 55 * MINUTE_MS });
+  });
+
+  it("skips small contexts, short caches, and a thread that just ran a retro", () => {
+    const cache = { cacheExpiresInMs: 55 * MINUTE_MS };
+    expect(
+      idleCompactionWindow(records({ ...cache, usedTokens: 199_999 }), NOW_MS, RETRO_WINDOW),
+    ).toBeNull();
+    expect(
+      idleCompactionWindow(records({ cacheExpiresInMs: 5 * MINUTE_MS }), NOW_MS, RETRO_WINDOW),
+    ).toBeNull();
+    const retroed = records(cache);
+    retroed.messages = [{ ...retroed.messages[0]!, text: RETRO_COMMAND }];
+    expect(idleCompactionWindow(retroed, NOW_MS, RETRO_WINDOW)).toBeNull();
+  });
+});
+
+it.effect("sends the retro turn once, ten minutes before the cache expires", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    const value = records({ cacheExpiresInMs: 55 * MINUTE_MS });
+    yield* seed(value);
+    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
+    const reads = yield* Queue.unbounded<void>();
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const dependencies = Layer.mergeAll(
+      Layer.succeed(ProjectionStore.ProjectionStoreV2, {
+        ...store,
+        getThreadRecords: (...args) =>
+          store.getThreadRecords(...args).pipe(Effect.tap(() => Queue.offer(reads, undefined))),
+      }),
+      Layer.mock(ServerSettings.ServerSettingsService)({
+        getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, retroIdleThreads: true }),
+      }),
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        streamDomainEvents: Stream.fromQueue(events),
+        dispatch: (command) =>
+          Queue.offer(commands, command).pipe(Effect.as({ sequence: 1, storedEvents: [] })),
+      }),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* IdleCompactionService.make;
+      yield* service.start();
+      yield* Queue.offer(events, {
+        id: EventId.make("completed"),
+        type: "run.updated",
+        threadId,
+        occurredAt: at(),
+        payload: value.runs[0]!,
+      });
+      yield* Queue.take(reads);
+      yield* TestClock.adjust("44 minutes");
+      expect(yield* Queue.size(commands)).toBe(0);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Queue.take(commands)).toMatchObject({
+        type: "message.dispatch",
+        commandId: `server:idle-retro:${threadId}`,
+        threadId,
+        text: RETRO_COMMAND,
         createdBy: "agent",
         creationSource: "server",
       });
