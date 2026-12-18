@@ -376,6 +376,9 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       sendBatchToAgent: (tasks) => void sendBatchToAgent(tasks),
       organize: (changes) => void (changes.length > 0 && organize(changes)),
       addNote: (task, note) => void patchAction(task, { note }, "Could not add the note"),
+      editGates: (task, gates) => void patchAction(task, { gates }, "Could not change the items"),
+      tickGate: (task, item, done) =>
+        void patchAction(task, { check: [{ item, done }] }, "Could not change the item"),
       isBusy: (taskId) => busy.has(taskId),
       canShare: (task) => {
         const project = sections.find((item) => item.slug === task.section);

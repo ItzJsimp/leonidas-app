@@ -136,6 +136,9 @@ export function usePracticeActions(): PracticeState {
         });
       },
       addNote: (task, note) => patch([task.id], { note }),
+      // Practice tasks have no Done when items to edit.
+      editGates: () => {},
+      tickGate: () => {},
       isBusy: () => false,
       canShare: () => false,
       canSendToAgent: () => true,
