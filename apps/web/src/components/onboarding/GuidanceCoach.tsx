@@ -14,7 +14,6 @@ import {
   decodeAiLevel,
   dueWeeklyCheck,
   completeWeeklyCheck,
-  guidanceDay,
   resetGuidance,
   WEEKLY_QUESTIONS,
 } from "../../onboarding/guidance.logic";
@@ -73,7 +72,6 @@ function ConnectedGuidanceCoach({ environmentId }: { environmentId: EnvironmentI
   const [answers, setAnswers] = useState<number[]>([]);
   const now = useGuidanceClock(profile?.active === true && !profile.paused);
   if (!profile) return null;
-  const day = guidanceDay(profile, now);
   const week = dueWeeklyCheck(profile, now);
   return (
     <>

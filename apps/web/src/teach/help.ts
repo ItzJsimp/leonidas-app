@@ -6,9 +6,10 @@ const TABS = GUIDES.filter((entry) => !entry.id.startsWith("group-"));
 /** The guide of the page on screen. A chat route is Chat. An unknown page has none. */
 export function pageGuide(pathname: string, onChat: boolean): Guide | undefined {
   if (onChat || pathname === "/") return guideFor("chat");
-  return TABS.filter(
-    (entry) => pathname === entry.page || pathname.startsWith(`${entry.page}/`),
-  ).toSorted((a, b) => b.page.length - a.page.length)[0];
+  const on = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  return TABS.filter((entry) => on(entry.page) || (entry.alsoOn ?? []).some(on)).toSorted(
+    (a, b) => b.page.length - a.page.length,
+  )[0];
 }
 
 /** The questions Help suggests on a page. */
