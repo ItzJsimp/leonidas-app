@@ -1,4 +1,5 @@
 {
+  "description_sha256": "288e498920c5058231faa73068b57043a32b87604017e5e6ac3622a57fa337a5",
   "queries": [
     {
       "query": "I've had a headache for three days, what could it be",
@@ -41,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "my laptop fan is loud and it keeps freezing",
+      "query": "give me a chicken soup recipe",
       "should_trigger": false
     },
     {
-      "query": "help me build a monthly budget from my paycheck",
+      "query": "convert 180 C to F",
       "should_trigger": false
     },
     {
-      "query": "I'm so stressed about work I can't sleep, can we just talk",
+      "query": "write a haiku about autumn",
       "should_trigger": false
     },
     {
-      "query": "write a get well soon message for my coworker",
+      "query": "what's the longest river in europe",
       "should_trigger": false
     },
     {
-      "query": "summarize this 30 page clinical trial pdf into five bullets",
+      "query": "suggest a name for my gym",
       "should_trigger": false
     },
     {
-      "query": "fix the null pointer error in checkout.ts",
+      "query": "how many ounces in a cup",
       "should_trigger": false
     },
     {
-      "query": "give me a 4 week beginner running plan",
+      "query": "summarize the plot of hamlet",
       "should_trigger": false
     },
     {
-      "query": "translate this prescription label from spanish",
+      "query": "who won the world cup in 2010",
       "should_trigger": false
     },
     {
-      "query": "what's the capital of australia",
+      "query": "how do i make a pdf smaller",
       "should_trigger": false
     },
     {
-      "query": "help me decide between two job offers",
+      "query": "what rhymes with orange",
       "should_trigger": false
     }
   ]

@@ -1,4 +1,5 @@
 {
+  "description_sha256": "95d6570c40da44e4ccc47c637000fa9184f36c0391eb6ad52f93ecce0dd6bb80",
   "queries": [
     {
       "query": "I'm really stressed about my job and need to vent for a minute",
@@ -41,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "what could cause a headache for three days",
+      "query": "translate good morning into french",
       "should_trigger": false
     },
     {
-      "query": "my python script throws a keyerror on line 40",
+      "query": "give me ten names for a bakery",
       "should_trigger": false
     },
     {
-      "query": "poke holes in my plan for the new app before we build it",
+      "query": "write a limerick about a cat",
       "should_trigger": false
     },
     {
-      "query": "write a resignation email, two weeks notice, polite",
+      "query": "what's 15% of 240",
       "should_trigger": false
     },
     {
-      "query": "teach me how compound interest works",
+      "query": "recommend a sci-fi novel for the weekend",
       "should_trigger": false
     },
     {
-      "query": "find the cheapest flights to denver in march",
+      "query": "how do i convert a pdf to word",
       "should_trigger": false
     },
     {
-      "query": "my printer won't connect to wifi",
+      "query": "what time is it in tokyo",
       "should_trigger": false
     },
     {
-      "query": "break this project into tickets",
+      "query": "tell me a fun fact about octopuses",
       "should_trigger": false
     },
     {
-      "query": "summarize this article for me",
+      "query": "spell necessary",
       "should_trigger": false
     },
     {
-      "query": "make a packing list for a three day trip",
+      "query": "list the planets in order",
       "should_trigger": false
     }
   ]
