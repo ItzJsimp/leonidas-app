@@ -39,7 +39,7 @@ export function checkGuides(input: {
   railSource: string;
   guides: ReadonlyArray<GuideLike>;
   /** Guide ids on `origin/main`. A guide not in this list is new and needs `introducedIn` and `news`. */
-  baseIds?: ReadonlyArray<string>;
+  baseIds?: ReadonlyArray<string> | undefined;
 }): GuideCheck {
   const reasons: string[] = [];
   const byId = new Map(input.guides.map((g) => [String(g.id), g]));
