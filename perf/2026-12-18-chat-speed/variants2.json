@@ -1,0 +1,8 @@
+[
+  { "name": "none", "re": null },
+  { "name": "all-has", "re": ":has\\(" },
+  { "name": "composer-banner", "re": "composer-banner-surface" },
+  { "name": "group-has-all", "re": "group-(not-)?has" },
+  { "name": "nonsubject-star", "re": ":has\\([^{]*\\) \\*\\)" },
+  { "name": "none-2", "re": null }
+]

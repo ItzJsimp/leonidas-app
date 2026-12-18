@@ -1,0 +1,12 @@
+[
+  { "name": "none", "re": null },
+  { "name": "all-has", "re": ":has\\(" },
+  { "name": "group-has", "re": "group-(not-)?has" },
+  { "name": "star-has", "re": "(has|in)-[^ ]*\\\\:\\*" },
+  { "name": "in-has", "re": "^:where\\(\\[data-slot" },
+  { "name": "body-has", "re": "body:has" },
+  { "name": "not-has", "re": "^\\.(dark\\\\:|sm\\\\:)?not-has" },
+  { "name": "subject-has-class", "re": "^\\.(dark\\\\:|sm\\\\:)?has-" },
+  { "name": "tiptap-ol", "re": "composer-tiptap ol:has" },
+  { "name": "markdown", "re": "chat-markdown.*:has" }
+]
