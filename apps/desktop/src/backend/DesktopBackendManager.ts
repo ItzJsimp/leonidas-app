@@ -1,5 +1,6 @@
 import * as Brand from "effect/Brand";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -40,6 +41,8 @@ const DEFAULT_BACKEND_READINESS_REQUEST_TIMEOUT = Duration.seconds(1);
 // Same as the service launcher. A killed backend leaves its agents running,
 // and a busy one needs a few seconds to stop every provider session.
 const DEFAULT_BACKEND_TERMINATE_GRACE = Duration.seconds(5);
+// A slot backend that exits this soon after starting is treated as a bad slot.
+const SLOT_STARTUP_GRACE_MS = 30_000;
 const DEFAULT_BACKEND_OUTPUT_DRAIN_TIMEOUT = Duration.seconds(5);
 const BACKEND_READINESS_PATH = "/.well-known/t3/environment";
 const { logWarning: logBackendProcessWarning } =
@@ -74,6 +77,8 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly preflightFailure: Option.Option<PreflightFailure>;
   readonly runningDistro?: string;
   readonly wslRuntimeId?: string;
+  // Set when the backend runs from a staged local runtime slot (hot apply).
+  readonly localRuntimeSlot?: { readonly sha: string; readonly markUnhealthy: () => void };
 }
 
 export interface PreflightFailure {
@@ -794,6 +799,23 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
           },
         ]);
 
+        // Mark the slot bad so the next start (the normal restart path) uses server.asar.
+        const rollbackSlot = (why: string) => {
+          const slot = config.value.localRuntimeSlot;
+          return slot === undefined
+            ? Effect.void
+            : Effect.try(slot.markUnhealthy).pipe(
+                Effect.andThen(
+                  logInstanceWarning("local runtime slot failed; falling back to server.asar", {
+                    sha: slot.sha,
+                    why,
+                  }),
+                ),
+                Effect.ignore,
+              );
+        };
+        const startedAt = yield* Clock.currentTimeMillis;
+
         const finalizeRun = Effect.fn("desktop.backendInstance.finalizeRun")(function* (
           reason: string,
           exitCode?: number,
@@ -851,6 +873,13 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                   },
                 );
 
+              if (
+                isCurrentRun &&
+                !stopRequested &&
+                (!wasReady || (yield* Clock.currentTimeMillis) - startedAt < SLOT_STARTUP_GRACE_MS)
+              ) {
+                yield* rollbackSlot(reason);
+              }
               if (isCurrentRun) {
                 yield* desktopTelemetryPublisher.removeControlSource(spec.id);
                 if (Option.isSome(pid)) {
@@ -936,6 +965,11 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
               yield* logInstanceWarning("backend readiness check failed during bootstrap", {
                 error: error.message,
               });
+              if (config.value.localRuntimeSlot !== undefined) {
+                // Killing the child sends the run through finalizeRun, which restarts it.
+                yield* rollbackSlot(error.message);
+                yield* Effect.forkIn(Scope.close(runScope, Exit.void), parentScope);
+              }
               yield* backendOutputLog.persistFailureSnapshot({
                 details: error.message,
               });

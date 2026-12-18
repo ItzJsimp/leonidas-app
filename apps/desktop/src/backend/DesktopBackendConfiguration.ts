@@ -22,6 +22,7 @@ import { CORE_SKILLS_BUNDLE_FILE, unpackCoreSkillsBundle } from "./coreSkillsBun
 import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopServerExposure from "./DesktopServerExposure.ts";
+import * as LocalRuntimeSlot from "../app/DesktopLocalRuntimeSlot.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
@@ -587,6 +588,17 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       ...buildObservabilityFragment(input.observabilitySettings),
     };
 
+    // Read again on every start, so a rollback that marks the slot unhealthy takes effect.
+    const slotSha = LocalRuntimeSlot.readLocalRuntimeSlotSha(environment);
+    yield* Effect.logInfo(`backend start: ${slotSha ?? "packaged"}`);
+    const entryPath =
+      slotSha !== null
+        ? environment.path.join(
+            LocalRuntimeSlot.localRuntimeSlotDir(environment.stateDir),
+            "apps/server/dist/bin.mjs",
+          )
+        : environment.backendEntryPath;
+
     return {
       executablePath: process.execPath,
       // Packaged builds only, so a dev instance never shares the cache with the
@@ -595,15 +607,35 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       // the backend starts.
       args: [
         ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
-        environment.backendEntryPath,
+        ...(slotSha !== null
+          ? ["--import", LocalRuntimeSlot.slotResolveHookImportUrl(environment.resourcesPath)]
+          : []),
+        entryPath,
         "--bootstrap-fd",
         "3",
       ],
-      entryPath: environment.backendEntryPath,
+      entryPath,
+      ...(slotSha !== null
+        ? {
+            localRuntimeSlot: {
+              sha: slotSha,
+              markUnhealthy: () =>
+                LocalRuntimeSlot.markLocalRuntimeSlotUnhealthy(environment.stateDir),
+            },
+          }
+        : {}),
       cwd: environment.backendCwd,
       env: {
         ...backendChildEnvPatch(),
         ELECTRON_RUN_AS_NODE: "1",
+        ...(slotSha !== null
+          ? {
+              NODE_PATH: environment.path.join(
+                environment.resourcesPath,
+                "server.asar/node_modules",
+              ),
+            }
+          : {}),
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         ...Option.match(input.scribeEnginePath, {
           onNone: () => ({}),
