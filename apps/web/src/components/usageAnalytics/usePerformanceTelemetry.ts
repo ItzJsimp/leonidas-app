@@ -58,7 +58,7 @@ export function usePerformanceTelemetry(enabled: boolean): void {
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
-      else visibleSince ??= Date.now();
+      else visibleSince = visibleSince ?? Date.now();
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", flush);

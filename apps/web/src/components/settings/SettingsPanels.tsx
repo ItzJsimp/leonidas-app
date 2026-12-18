@@ -328,10 +328,17 @@ function backgroundActivityProfileSettings(profile: BackgroundActivityProfile) {
 }
 
 function AboutVersionTitle() {
+  // Set only when the desktop app runs a staged local build (hot apply).
+  const runningLocalSha = useDesktopUpdateState()?.runningLocalSha;
   return (
     <span className="inline-flex items-baseline gap-2">
       <span>Version</span>
       <code className="text-2xs font-medium text-muted-foreground">{APP_VERSION_LABEL}</code>
+      {runningLocalSha ? (
+        <code className="text-2xs font-medium text-muted-foreground">
+          local build {runningLocalSha.slice(0, 7)}
+        </code>
+      ) : null}
     </span>
   );
 }

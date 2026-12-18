@@ -272,18 +272,30 @@ function parseAppUpdateYml(raw: string): Effect.Effect<Option.Option<AppUpdateYm
   );
 }
 
+// The staged local build this app runs (hot apply), so Settings can show it beside the version.
+const withRunningLocalBuild = (
+  state: DesktopUpdateState,
+  environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "localRuntimeSlotSha">,
+): DesktopUpdateState =>
+  environment.localRuntimeSlotSha === null
+    ? state
+    : { ...state, runningLocalSha: environment.localRuntimeSlotSha };
+
 function createBaseUpdateState(
   channel: DesktopUpdateChannel,
   disabledReason: Option.Option<string>,
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
 ): DesktopUpdateState {
   const enabled = Option.isNone(disabledReason);
-  return {
-    ...createInitialDesktopUpdateState(environment.appVersion, environment.runtimeInfo, channel),
-    enabled,
-    status: enabled ? "idle" : "disabled",
-    message: Option.getOrNull(disabledReason),
-  };
+  return withRunningLocalBuild(
+    {
+      ...createInitialDesktopUpdateState(environment.appVersion, environment.runtimeInfo, channel),
+      enabled,
+      status: enabled ? "idle" : "disabled",
+      message: Option.getOrNull(disabledReason),
+    },
+    environment,
+  );
 }
 
 function getCanRetryFromState(state: DesktopUpdateState): boolean {
@@ -375,10 +387,13 @@ export const make = Effect.gen(function* () {
   const lastLoggedDownloadMilestoneRef = yield* Ref.make(-1);
   const notAppliedVersionRef = yield* Ref.make(Option.none<string>());
   const updateStateRef = yield* Ref.make<DesktopUpdateState>(
-    createInitialDesktopUpdateState(
-      environment.appVersion,
-      environment.runtimeInfo,
-      environment.defaultDesktopSettings.updateChannel,
+    withRunningLocalBuild(
+      createInitialDesktopUpdateState(
+        environment.appVersion,
+        environment.runtimeInfo,
+        environment.defaultDesktopSettings.updateChannel,
+      ),
+      environment,
     ),
   );
 

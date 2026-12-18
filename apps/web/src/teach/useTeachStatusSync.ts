@@ -23,7 +23,6 @@ export function useTeachStatusSync(): void {
       });
       return result._tag === "Success" ? result.value : null;
     });
-    // `run` is a stable callback; the sync restarts only when the server or the folder changes.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [environmentId, aiosFolder]);
+    // `run` is a stable callback, so the sync restarts only when the server or the folder changes.
+  }, [environmentId, aiosFolder, run]);
 }
