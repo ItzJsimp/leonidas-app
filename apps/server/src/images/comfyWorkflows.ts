@@ -203,7 +203,7 @@ export function zimageWorkflow({ prompt, seed, width, height }: WorkflowInput): 
   };
 }
 
-export function hidreamWorkflow({ prompt, seed, width, height }: WorkflowInput): ComfyWorkflow {
+function hidreamWorkflow({ prompt, seed, width, height }: WorkflowInput): ComfyWorkflow {
   return {
     "1": {
       class_type: "CheckpointLoaderSimple",
@@ -237,7 +237,7 @@ export function hidreamWorkflow({ prompt, seed, width, height }: WorkflowInput):
   };
 }
 
-export function backgroundWorkflow({ referenceImageName }: WorkflowInput): ComfyWorkflow {
+function backgroundWorkflow({ referenceImageName }: WorkflowInput): ComfyWorkflow {
   if (!referenceImageName) throw new Error("Choose an image before removing its background.");
   return {
     "1": { class_type: "LoadImage", inputs: { image: referenceImageName } },

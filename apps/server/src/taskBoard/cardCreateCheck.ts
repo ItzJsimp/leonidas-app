@@ -6,8 +6,8 @@
  * Pure and fast: no file access, so the check works for a user with no AIOS.
  */
 
-export const CREATE_CHECK_MIN_CLAIMS = 2;
-export const CREATE_CHECK_MAX_CLAIMS = 6;
+const CREATE_CHECK_MIN_CLAIMS = 2;
+const CREATE_CHECK_MAX_CLAIMS = 6;
 /** The agent gets this many tries. The card is saved, with its errors, on the last failed try. */
 export const CREATE_CHECK_MAX_TRIES = 3;
 

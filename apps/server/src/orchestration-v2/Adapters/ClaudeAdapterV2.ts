@@ -1597,7 +1597,7 @@ export function makeClaudeQueryOptions(input: {
 
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__leonidas__*";
 /** App tools that start agents. A native subagent may not call them (spawn depth rule). */
-export const CLAUDE_APP_SPAWN_TOOL_MATCHER =
+const CLAUDE_APP_SPAWN_TOOL_MATCHER =
   "mcp__leonidas__leo_delegate_task|mcp__leonidas__leo_thread_launch|mcp__leonidas__leo_create_threads";
 /**
  * Checks the append launch arguments the way the Claude CLI would and reads

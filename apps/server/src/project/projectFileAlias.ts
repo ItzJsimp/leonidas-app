@@ -12,7 +12,7 @@ const exists = (filePath: string) =>
   );
 
 /** True when git tracks the file. A folder that is not a repo, or no git, reads as untracked. */
-export const isTrackedByGit = (root: string, name: string): Promise<boolean> =>
+const isTrackedByGit = (root: string, name: string): Promise<boolean> =>
   new Promise((resolve) => {
     NodeChildProcess.execFile(
       "git",

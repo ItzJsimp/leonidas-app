@@ -7,7 +7,7 @@ import {
   type ImageSpendWindow,
 } from "@t3tools/contracts";
 
-export const MAX_VARIATIONS = 12;
+const MAX_VARIATIONS = 12;
 
 /** Reads the seed field. Empty text means a random seed. */
 export function parseSeedInput(text: string): number | null | "invalid" {

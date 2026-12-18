@@ -22,7 +22,7 @@ async function localStep(fetcher: typeof fetch): Promise<FreeStep | null> {
   }
 }
 
-export function helpPrompt(input: HelpAskInput): string {
+function helpPrompt(input: HelpAskInput): string {
   return [
     "You answer one question about a page of the Leonidas app.",
     "Use the guide text. If it does not answer the question, say that in one sentence.",

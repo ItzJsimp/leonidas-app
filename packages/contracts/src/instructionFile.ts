@@ -8,7 +8,7 @@ export const InstructionFileKind = Schema.Literals(["shared", "local", "personal
 export type InstructionFileKind = typeof InstructionFileKind.Type;
 
 /** Longest instruction file the editor reads or writes, in characters. */
-export const INSTRUCTION_FILE_MAX_LENGTH = 200_000;
+const INSTRUCTION_FILE_MAX_LENGTH = 200_000;
 
 export const InstructionFileReadInput = Schema.Struct({
   projectId: ProjectId,

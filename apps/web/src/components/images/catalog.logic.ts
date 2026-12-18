@@ -83,12 +83,6 @@ export function modelTimeLabel(model: TimeFields): string {
   return measured ? `${rounded} on your PC` : `about ${rounded}, estimate`;
 }
 
-/** Short time text for a chip, for example "12 s" or "~20 s". The "~" marks an estimate. */
-export function modelTimeShort(model: TimeFields): string {
-  const { seconds, measured } = secondsPerImage(model);
-  return `${measured ? "" : "~"}${formatSeconds(Math.round(seconds))}`;
-}
-
 export interface TimeRange {
   readonly low: number;
   readonly high: number;

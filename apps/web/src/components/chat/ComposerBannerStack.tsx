@@ -52,7 +52,7 @@ interface ComposerBannerStackProps {
 }
 
 /** The tray shows this many rows. Notices past the limit fold into one "N more" row. */
-export const TRAY_VISIBLE_ROWS = 3;
+const TRAY_VISIBLE_ROWS = 3;
 
 /** How many notices show, given the live activity rows that always show. At least one. */
 export function visibleNoticeCount(noticeCount: number, activityCount: number, expanded: boolean) {

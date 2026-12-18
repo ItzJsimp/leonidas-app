@@ -13,7 +13,7 @@ import {
   type PendingUserInputDraftAnswer,
 } from "../../lib/threadActivity";
 import { QuestionAttachments } from "./QuestionAttachments";
-import { isPendingUserInputQuestionAnswered } from "./pendingUserInputStepper";
+import { isPendingUserInputQuestionAnswered } from "../../lib/pendingUserInputStepper";
 
 export function PendingUserInputStepPills(props: {
   readonly questions: ReadonlyArray<ThreadUserInputQuestion>;

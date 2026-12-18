@@ -130,7 +130,7 @@ import { ComposerFeedback } from "./ComposerFeedback";
 import { UsageGlanceCard } from "./UsageGlanceCard";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
-import type { UserInputSubmitOptions } from "./pendingUserInputStepper";
+import type { UserInputSubmitOptions } from "../../lib/pendingUserInputStepper";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {

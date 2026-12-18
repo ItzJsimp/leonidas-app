@@ -28,7 +28,7 @@ function prefixedSubject(prefix: "Re" | "Fwd", subject: string): string {
   return new RegExp(`^${prefix}:`, "i").test(line) ? line : `${prefix}: ${line}`;
 }
 
-export const replySubject = (subject: string): string => prefixedSubject("Re", subject);
+const replySubject = (subject: string): string => prefixedSubject("Re", subject);
 
 /** Who to answer and under what subject: the last message not from this mailbox, or the first. */
 export function replyDraftFor<M extends { readonly fromAddress: string }>(

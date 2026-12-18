@@ -47,7 +47,7 @@ import {
   resolveSkipQuestionTransition,
   type PendingUserInputStepTransition,
   type UserInputSubmitOptions,
-} from "./pendingUserInputStepper";
+} from "../../lib/pendingUserInputStepper";
 
 export interface PendingUserInputCardProps {
   readonly canOperateThread: boolean;

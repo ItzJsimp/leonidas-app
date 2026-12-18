@@ -645,7 +645,7 @@ export function buildCatalog(
 }
 
 /** Same as buildCatalog for any PC. `sampleMeasured` adds the sample times of the 12 GB test PC. */
-export function buildCatalogFor(
+function buildCatalogFor(
   specs: ReadonlyArray<ModelSpec>,
   hardware: ImageHardwareFit,
   sampleMeasured: boolean,
@@ -831,8 +831,3 @@ export const BENCHMARK_PROMPTS: ReadonlyArray<string> = [
 ];
 
 export const BENCHMARK_SEED = 1234;
-
-/** Public arena page for model rankings. We do not check its numbers. */
-export const ARENA_URL = "https://artificialanalysis.ai/text-to-image/arena";
-export const COMFY_INSTALL_URL = "https://www.comfy.org/download";
-export const COMFY_START_COMMAND = "python main.py --listen 127.0.0.1 --port 8188";

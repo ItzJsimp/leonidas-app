@@ -187,7 +187,7 @@ export function agentRows(
   );
 }
 
-export function fromScheduledTask(
+function fromScheduledTask(
   task: ScheduledTask,
   environmentId: EnvironmentId,
   options: {

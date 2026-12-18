@@ -9,7 +9,7 @@ import { ProviderError } from "@t3tools/mail-autopilot";
 
 import { type GmailRequestDeps, makeGmailRequest } from "../mailAutopilot/gmailRequest.ts";
 
-export const FILTER_ROUTE = /^POST \/gmail\/v1\/users\/me\/settings\/filters$/;
+const FILTER_ROUTE = /^POST \/gmail\/v1\/users\/me\/settings\/filters$/;
 const SETTINGS_ROUTES = [
   FILTER_ROUTE,
   /^(GET|PUT) \/gmail\/v1\/users\/me\/settings\/vacation$/,
@@ -21,7 +21,7 @@ const PATH = "/gmail/v1/users/me/settings/filters";
 const SENDER = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 /** The label changes a filter makes on new mail. */
-export const filterActionFor = (
+const filterActionFor = (
   action: MailFilterAction,
 ): { readonly addLabelIds: string[]; readonly removeLabelIds: string[] } => {
   switch (action) {
@@ -39,7 +39,7 @@ export const filterActionFor = (
 };
 
 /** Signature text as Gmail HTML: escaped, with line breaks kept. */
-export const signatureHtml = (text: string): string =>
+const signatureHtml = (text: string): string =>
   text
     .trim()
     .replaceAll("&", "&amp;")

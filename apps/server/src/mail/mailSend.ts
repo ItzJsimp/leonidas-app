@@ -10,7 +10,7 @@ import { type GmailRequestDeps, makeGmailRequest } from "../mailAutopilot/gmailR
 import { encodeWord } from "../mailAutopilot/gmailMime.ts";
 
 /** The only call this module makes. */
-export const DELIVERY_ROUTE = /^POST \/gmail\/v1\/users\/me\/messages\/send$/;
+const DELIVERY_ROUTE = /^POST \/gmail\/v1\/users\/me\/messages\/send$/;
 const PATH = "/gmail/v1/users/me/messages/send";
 
 export interface OutgoingMessage {

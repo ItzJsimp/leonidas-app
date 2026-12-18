@@ -14,7 +14,7 @@ const SCRIPTS: Record<string, string> = {
 };
 
 /** The per-user folder the server writes the Game Mode scripts and state to. No AIOS needed. */
-export const defaultGameModeDir = (): string =>
+const defaultGameModeDir = (): string =>
   NodePath.join(
     process.env.LOCALAPPDATA ?? NodePath.join(NodeOS.homedir(), "AppData", "Local"),
     "Leonidas",

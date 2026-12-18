@@ -27,7 +27,7 @@ import { PRESETS, type PresetId } from "./taskPresets.logic";
 import { TASK_COLUMNS, toggleColumn, type TaskColumn } from "./taskColumns.logic";
 import type { TasksView } from "./tasksPage.logic";
 
-export const VIEW_OPTIONS: ReadonlyArray<{
+const VIEW_OPTIONS: ReadonlyArray<{
   readonly view: TasksView;
   readonly label: string;
   readonly icon: typeof ListIcon;

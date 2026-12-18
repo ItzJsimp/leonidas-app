@@ -39,7 +39,7 @@ const RING_RADIUS = 9.75;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /** The context ring: blue under 40%, yellow to 69%, red from 70%. A label shows inside it. */
-export function ContextRing({
+function ContextRing({
   usedPercentage,
   className,
   label,

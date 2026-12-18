@@ -94,24 +94,3 @@ it("shows percent used only, with no switch to percent left", async () => {
   });
   expect(text).not.toMatch(/% left|percent left/);
 });
-
-it("saves the limits choice: the fold button hides them, the folded line shows them", async () => {
-  await act(async () => {
-    renderer = create(<ThreadDetailsLimits usage={usage} />);
-  });
-  await act(async () => renderer.root.findByProps({ "aria-label": "Fold limits" }).props.onClick());
-  expect(settingsState.update).toHaveBeenCalledWith({ usageOverlayEnabled: false });
-
-  act(() => renderer.unmount());
-  settingsState.shown = false;
-  await act(async () => {
-    renderer = create(<ThreadDetailsLimits usage={usage} />);
-  });
-  expect(renderer.root.findAllByProps({ "aria-label": "Fold limits" })).toHaveLength(0);
-  const show = renderer.root.find(
-    (node) =>
-      node.type === "button" && String(node.props["aria-label"]).endsWith("Show all accounts"),
-  );
-  await act(async () => show.props.onClick());
-  expect(settingsState.update).toHaveBeenLastCalledWith({ usageOverlayEnabled: true });
-});

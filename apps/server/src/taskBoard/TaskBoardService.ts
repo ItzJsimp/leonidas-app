@@ -272,7 +272,7 @@ function parseGateLane(stdout: string): (typeof CARD_LANES)[number] | null {
   }
 }
 
-export function aiosSlugFor(project: Project): string {
+function aiosSlugFor(project: Project): string {
   const root = project.workspaceRoot.replace(/\\/g, "/").replace(/\/+$/, "");
   const inProjects = NodePath.posix.basename(NodePath.posix.dirname(root)) === "projects";
   return inProjects ? NodePath.posix.basename(root).toLowerCase() : slugify(project.title);
