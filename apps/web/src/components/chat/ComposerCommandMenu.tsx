@@ -7,7 +7,13 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import {
+  nextSkillMenuView,
+  SKILL_MENU_VIEWS,
+  type SkillMenuView,
+} from "@t3tools/client-runtime/skillMenu";
+import {
   BotIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FolderIcon,
@@ -20,6 +26,8 @@ import { cn } from "~/lib/utils";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import { Button } from "../ui/button";
+import { SkillMenuHints } from "./SkillMenuHints";
 import { SkillRowContent } from "./SkillRowContent";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
@@ -107,6 +115,15 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
+  /** Turns on the skill footer (view button, key hints) and the star on each skill row. */
+  skillFooter?: {
+    view: SkillMenuView;
+    onViewChange: (view: SkillMenuView) => void;
+    /** True while the user types: results are one ranked list, so the view button hides. */
+    searching: boolean;
+    starred: ReadonlyArray<string>;
+    onToggleStar: (skillName: string) => void;
+  };
 }) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -166,6 +183,12 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                       isActive={props.activeItemId === item.id}
                       onHighlight={props.onHighlightedItemChange}
                       onSelect={props.onSelect}
+                      starred={
+                        item.type === "skill" && props.skillFooter
+                          ? props.skillFooter.starred.includes(item.skill.name)
+                          : undefined
+                      }
+                      onToggleStar={props.skillFooter?.onToggleStar}
                     />
                   </Fragment>
                 );
@@ -190,6 +213,33 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             </p>
           </div>
         )}
+        {props.skillFooter && props.items.some((item) => item.type === "skill") ? (
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2 border-t px-3 py-1.5 text-secondary-label text-xs",
+              props.skillFooter.searching && "max-sm:hidden",
+            )}
+          >
+            {props.skillFooter.searching ? (
+              <span />
+            ) : (
+              <Button
+                size="compact"
+                variant="ghost-muted"
+                aria-label={`Skill view: ${skillViewLabel(props.skillFooter.view)}. Click for the next view.`}
+                // The editor keeps focus, so the menu stays open.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  props.skillFooter?.onViewChange(nextSkillMenuView(props.skillFooter.view))
+                }
+              >
+                {skillViewLabel(props.skillFooter.view)}
+                <ChevronDownIcon aria-hidden="true" />
+              </Button>
+            )}
+            <SkillMenuHints />
+          </div>
+        ) : null}
       </ComposerBanner.Surface>
     </Command>
   );
@@ -203,6 +253,8 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   isActive: boolean;
   onHighlight: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
+  starred?: boolean | undefined;
+  onToggleStar?: ((skillName: string) => void) | undefined;
 }) {
   const pullRequestPresentation =
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest) : null;
@@ -255,6 +307,14 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           skill={props.item.skill}
           description={props.item.description}
           {...(props.triggerKind === "slash-command" ? { namePrefix: "/skill:" } : {})}
+          {...(props.onToggleStar
+            ? {
+                starred: props.starred === true,
+                onToggleStar: () => {
+                  if (props.item.type === "skill") props.onToggleStar?.(props.item.skill.name);
+                },
+              }
+            : {})}
         />
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -287,3 +347,7 @@ const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string> = {
   "slash-command": "Commands",
   skill: "Skills",
 };
+
+function skillViewLabel(view: SkillMenuView): string {
+  return SKILL_MENU_VIEWS.find((entry) => entry.id === view)?.short ?? "";
+}

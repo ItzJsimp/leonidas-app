@@ -1,7 +1,12 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildSkillMenuSections, groupSkillsForMenu, pickLeadSkills } from "./skillMenu.ts";
+import {
+  buildSkillMenuSections,
+  groupSkillsForMenu,
+  nextSkillMenuView,
+  pickLeadSkills,
+} from "./skillMenu.ts";
 
 const skill = (name: string, extra: Partial<ServerProviderSkill> = {}): ServerProviderSkill => ({
   name,
@@ -59,6 +64,15 @@ describe("groupSkillsForMenu", () => {
       "technical-writing",
       "to-spec",
     ]);
+  });
+});
+
+describe("nextSkillMenuView", () => {
+  it("steps through the views and wraps back to the first", () => {
+    expect(nextSkillMenuView("job")).toBe("flow");
+    expect(nextSkillMenuView("flow")).toBe("used");
+    expect(nextSkillMenuView("used")).toBe("az");
+    expect(nextSkillMenuView("az")).toBe("job");
   });
 });
 

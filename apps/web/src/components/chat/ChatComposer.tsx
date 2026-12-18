@@ -3467,6 +3467,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         nudgeComposerMenuHighlight("ArrowUp");
         return true;
       }
+      if (event.altKey && event.code === "KeyS" && selectedItem?.type === "skill") {
+        skillPrefs.toggleStar(selectedItem.skill.name);
+        return true;
+      }
       if ((key === "Enter" || key === "Tab") && selectedItem) {
         onSelectComposerItem(selectedItem);
         return true;
@@ -6108,6 +6112,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         activeItemId={activeComposerMenuItem?.id ?? null}
                         onHighlightedItemChange={onComposerMenuItemHighlighted}
                         onSelect={onSelectComposerItem}
+                        skillFooter={{
+                          view: skillPrefs.view,
+                          onViewChange: skillPrefs.setView,
+                          searching: Boolean(composerTrigger?.query.trim()),
+                          starred: skillPrefs.starred,
+                          onToggleStar: skillPrefs.toggleStar,
+                        }}
                       />
                     </ComposerCommandMenuLayer>
                   )}

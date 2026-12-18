@@ -155,4 +155,57 @@ describe("ComposerCommandMenu", () => {
     expect(markup).not.toContain('data-slot="badge"');
     expect(markup).toContain("Find the right skill or workflow");
   });
+
+  describe("skill footer", () => {
+    const skillItem = {
+      id: "skill:codex:to-spec",
+      type: "skill" as const,
+      provider: ProviderDriverKind.make("codex"),
+      skill: { name: "to-spec", path: "/s/to-spec/SKILL.md", scope: "system", enabled: true },
+      label: "to-spec",
+      description: "Write the spec",
+    };
+    const render = (skillFooter?: { searching: boolean; starred: string[] }) =>
+      renderToStaticMarkup(
+        <ComposerCommandMenu
+          listId="test-suggestions"
+          items={[skillItem]}
+          resolvedTheme="dark"
+          isLoading={false}
+          triggerKind="skill"
+          activeItemId={skillItem.id}
+          onHighlightedItemChange={() => {}}
+          onSelect={() => {}}
+          {...(skillFooter
+            ? {
+                skillFooter: {
+                  view: "flow" as const,
+                  onViewChange: () => {},
+                  onToggleStar: () => {},
+                  ...skillFooter,
+                },
+              }
+            : {})}
+        />,
+      );
+
+    it("shows the view button, key hints and a star on each skill row", () => {
+      const markup = render({ searching: false, starred: ["to-spec"] });
+      expect(markup).toContain("By flow");
+      expect(markup).toContain("Alt S Star");
+      expect(markup).toContain('aria-label="Unstar to-spec"');
+    });
+
+    it("hides the view button while the user types", () => {
+      const markup = render({ searching: true, starred: [] });
+      expect(markup).not.toContain("By flow");
+      expect(markup).toContain("Alt S Star");
+    });
+
+    it("adds nothing when the footer is not turned on", () => {
+      const markup = render();
+      expect(markup).not.toContain("Alt S Star");
+      expect(markup).not.toContain('aria-label="Star to-spec"');
+    });
+  });
 });
