@@ -39,6 +39,9 @@ const SearchRequest = Schema.Struct({
   before: Schema.NullOr(Schema.String),
   includeArchived: Schema.Boolean,
   limit: Schema.Int,
+  newest: Schema.Boolean,
+  // LIKE patterns for a term standing alone as a word; empty means no whole-word boost.
+  wordPatterns: Schema.Array(Schema.String),
 });
 const SearchRow = Schema.Struct({
   threadId: ThreadId,
@@ -49,6 +52,9 @@ const SearchRow = Schema.Struct({
   matchCount: Schema.Int,
   secondSource: Schema.NullOr(OrchestrationThreadSearchSource),
   secondText: Schema.NullOr(Schema.String),
+  thirdSource: Schema.NullOr(OrchestrationThreadSearchSource),
+  thirdText: Schema.NullOr(Schema.String),
+  totalCount: Schema.Int,
 });
 
 function escapeLikePattern(value: string): string {
@@ -134,6 +140,24 @@ export const make = Effect.gen(function* () {
               )
               WHERE ${sql.and(likeFilters)}
             `;
+      // Punctuation becomes a space so "SKILL.md" and "skill-creator" still hold the word "skill".
+      const wordLikes = request.wordPatterns.map(
+        (pattern) => sql`
+          (' ' || replace(replace(replace(replace(replace(replace(replace(replace(
+            hits.match_text, '.', ' '), ',', ' '), '-', ' '), '_', ' '), '/', ' '), '(', ' '), ')', ' '), ':', ' ')
+          || ' ') LIKE ${pattern} ESCAPE '!'`,
+      );
+      // bm25 is lower for a better match, so a whole-word hit gets a big head start.
+      const wordBoost =
+        wordLikes.length === 0
+          ? sql`0.0`
+          : sql`CASE WHEN ${sql.and(wordLikes)} THEN -100.0 ELSE 0.0 END`;
+      const threadOrder = request.newest
+        ? sql`newest_at DESC, best_score ASC, thread_id ASC`
+        : sql`best_score ASC, thread_updated_at DESC, thread_id ASC`;
+      const messageOrder = request.newest
+        ? sql`candidate.message_created_at DESC, candidate.score ASC, candidate.message_id ASC`
+        : sql`candidate.score ASC, candidate.message_created_at DESC, candidate.message_id ASC`;
       return sql`
         -- MATERIALIZED keeps bm25() in the context of its own MATCH query.
         WITH hits AS MATERIALIZED (${hits}),
@@ -143,7 +167,7 @@ export const make = Effect.gen(function* () {
             threads.project_id,
             messages.role,
             hits.match_text,
-            hits.score,
+            hits.score + ${wordBoost} AS score,
             messages.created_at AS message_created_at,
             messages.message_id,
             threads.updated_at AS thread_updated_at
@@ -171,15 +195,20 @@ export const make = Effect.gen(function* () {
         ),
         -- Pick the page of threads first, then rank messages only inside those threads.
         -- Windowing every candidate message made the query about 3x slower.
-        top AS (
+        grouped AS (
           SELECT
             thread_id,
             MIN(score) AS best_score,
             MAX(thread_updated_at) AS thread_updated_at,
+            MAX(message_created_at) AS newest_at,
             COUNT(*) AS match_count
           FROM candidate
           GROUP BY thread_id
-          ORDER BY best_score ASC, thread_updated_at DESC, thread_id ASC
+        ),
+        top AS (
+          SELECT *, (SELECT COUNT(*) FROM grouped) AS total_count
+          FROM grouped
+          ORDER BY ${threadOrder}
           LIMIT ${request.limit}
         ),
         ranked AS (
@@ -191,18 +220,19 @@ export const make = Effect.gen(function* () {
             candidate.message_created_at,
             top.best_score,
             top.thread_updated_at,
+            top.newest_at,
             top.match_count,
+            top.total_count,
             ROW_NUMBER() OVER thread_matches AS thread_match_rank,
             LEAD(candidate.role) OVER thread_matches AS second_source,
-            LEAD(candidate.match_text) OVER thread_matches AS second_text
+            LEAD(candidate.match_text) OVER thread_matches AS second_text,
+            LEAD(candidate.role, 2) OVER thread_matches AS third_source,
+            LEAD(candidate.match_text, 2) OVER thread_matches AS third_text
           FROM candidate
           INNER JOIN top ON top.thread_id = candidate.thread_id
           WINDOW thread_matches AS (
             PARTITION BY candidate.thread_id
-            ORDER BY
-              candidate.score ASC,
-              candidate.message_created_at DESC,
-              candidate.message_id ASC
+            ORDER BY ${messageOrder}
           )
         )
         SELECT
@@ -213,10 +243,13 @@ export const make = Effect.gen(function* () {
           message_created_at AS "messageCreatedAt",
           match_count AS "matchCount",
           second_source AS "secondSource",
-          second_text AS "secondText"
+          second_text AS "secondText",
+          third_source AS "thirdSource",
+          third_text AS "thirdText",
+          total_count AS "totalCount"
         FROM ranked
         WHERE thread_match_rank = 1
-        ORDER BY best_score ASC, thread_updated_at DESC, thread_id ASC
+        ORDER BY ${threadOrder}
       `;
     },
   });
@@ -242,6 +275,14 @@ export const make = Effect.gen(function* () {
             before: input.before ?? null,
             includeArchived: input.includeArchived ?? false,
             limit: input.limit ?? 50,
+            newest: input.sort === "newest",
+            // Only the relevance order uses the boost, so newest skips the per-row work.
+            wordPatterns:
+              input.sort === "newest"
+                ? []
+                : terms
+                    .filter((term) => !term.negated)
+                    .map((term) => `% ${escapeLikePattern(term.text)} %`),
           }),
         )
         .pipe(
@@ -256,6 +297,7 @@ export const make = Effect.gen(function* () {
         );
       const wanted = terms.filter((term) => !term.negated).map((term) => term.text);
       return {
+        totalCount: rows[0]?.totalCount ?? 0,
         matches: rows.map((row) => ({
           threadId: row.threadId,
           projectId: row.projectId,
@@ -263,6 +305,14 @@ export const make = Effect.gen(function* () {
           snippet: buildSearchSnippet(row.matchText, wanted),
           messageCreatedAt: row.messageCreatedAt,
           matchCount: row.matchCount,
+          ...(row.thirdSource !== null && row.thirdText !== null
+            ? {
+                thirdMatch: {
+                  source: row.thirdSource,
+                  snippet: buildSearchSnippet(row.thirdText, wanted),
+                },
+              }
+            : {}),
           ...(row.secondSource !== null && row.secondText !== null
             ? {
                 secondMatch: {

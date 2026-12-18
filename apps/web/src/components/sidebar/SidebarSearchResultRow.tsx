@@ -25,7 +25,13 @@ import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { ReplyStatusMark, threadTimeLabel, SidebarThreadTooltip } from "./LeoSidebarThreadRow";
+import {
+  compactSidebarTimeLabel,
+  ReplyStatusMark,
+  threadTimeLabel,
+  SidebarThreadTooltip,
+} from "./LeoSidebarThreadRow";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 
 export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
@@ -184,8 +190,17 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                   settled={props.isSettled}
                 />
               </span>
-              <span className="w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
-                {threadTimeLabel(thread)}
+              {!props.isSettled ? null : (
+                <span className="shrink-0 rounded-sm bg-foreground/10 px-1 text-xs text-muted-foreground">
+                  Archived
+                </span>
+              )}
+              <span className="min-w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
+                {props.searchMatch?.messageCreatedAt
+                  ? compactSidebarTimeLabel(
+                      formatRelativeTimeLabel(props.searchMatch.messageCreatedAt),
+                    )
+                  : threadTimeLabel(thread)}
               </span>
             </span>
             {props.searchMatch ? (
@@ -196,6 +211,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                   query: props.searchQuery,
                   matchCount: props.searchMatch.matchCount,
                   secondMatch: props.searchMatch.secondMatch,
+                  thirdMatch: props.searchMatch.thirdMatch,
                 }}
               />
             ) : null}
