@@ -18,7 +18,7 @@ import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ASPECTS, SIZES, dimensionsFor } from "./catalog.logic";
 import { CreateView } from "./CreateView";
-import { ImagesHeader } from "./ImagesHeader";
+import { WindowHeader } from "../twoState/WindowHeader";
 import { WorkbenchView } from "./WorkbenchView";
 import { GalleryView } from "./GalleryView";
 import { ImagesQueueBar } from "./ImagesQueueBar";
@@ -295,7 +295,9 @@ function ImagesPageBody({
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none isolate">
-      <ImagesHeader
+      <WindowHeader
+        title="Images"
+        idBase="images"
         actions={
           <>
             {sample ? (
