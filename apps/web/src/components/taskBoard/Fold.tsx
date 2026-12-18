@@ -6,10 +6,12 @@ export function Fold(props: {
   readonly title: string;
   readonly children: ReactNode;
   readonly onToggle?: (open: boolean) => void;
+  readonly defaultOpen?: boolean;
 }) {
   return (
     <details
       className="group/fold rounded-lg border border-border"
+      open={props.defaultOpen}
       onToggle={(event) => props.onToggle?.(event.currentTarget.open)}
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
