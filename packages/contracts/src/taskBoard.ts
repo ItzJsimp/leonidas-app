@@ -374,13 +374,20 @@ export const TaskBoardRequestAnswerInput = Schema.Struct({
 });
 export type TaskBoardRequestAnswerInput = typeof TaskBoardRequestAnswerInput.Type;
 
-// A bulk change: set status, priority or project on many cards at once. `dryRun` previews the
+// A bulk change: set status, priority, project, due, milestone, assignee, effort or labels on many cards at once. `dryRun` previews the
 // per-card diff, `apply` writes it and a ledger, `undo` restores the cards of one ledger.
 export const TaskBoardChange = Schema.Struct({
   taskId: TrimmedNonEmptyString,
   status: Schema.optional(TaskBoardTaskStatus),
   priority: Schema.optional(TaskBoardTaskPriority),
   projectSlug: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  due: Schema.optional(Schema.NullOr(TaskBoardDueDate)),
+  milestone: Schema.optional(Schema.NullOr(TaskBoardMilestoneVersion)),
+  // `null` makes the card available to anyone.
+  assignee: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(100)))),
+  effort: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  // Replaces each card's tags.
+  labels: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
 });
 export type TaskBoardChange = typeof TaskBoardChange.Type;
 
@@ -398,6 +405,11 @@ const TaskBoardChangeFields = Schema.Struct({
   status: TaskBoardTaskStatus,
   priority: TaskBoardTaskPriority,
   projectSlug: Schema.NullOr(Schema.String),
+  due: Schema.optional(Schema.NullOr(Schema.String)),
+  milestone: Schema.optional(Schema.NullOr(Schema.String)),
+  assignee: Schema.optional(Schema.NullOr(Schema.String)),
+  effort: Schema.optional(Schema.NullOr(Schema.String)),
+  labels: Schema.optional(Schema.Array(Schema.String)),
 });
 
 export const TaskBoardChangeRow = Schema.Struct({

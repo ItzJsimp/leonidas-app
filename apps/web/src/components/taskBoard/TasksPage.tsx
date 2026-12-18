@@ -632,6 +632,8 @@ export function TasksPage() {
                   member={board.member}
                   checked={checked}
                   entries={rail}
+                  team={board.team}
+                  now={board.now}
                   onClear={() => setChecked(new Set())}
                   onChanged={board.refresh}
                 />
