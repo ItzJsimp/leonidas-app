@@ -493,6 +493,11 @@ function cardPatchFor(input: TaskBoardCardUpdateInput, card: TaskBoardTask): Aio
     agentLabel: agentLabel(input.agent),
     threadId: input.agent?.threadId,
     check: input.check,
+    gates: input.gates,
+    energy: input.energy,
+    verify: input.verify,
+    startFiles: input.startFiles,
+    blockedBy: input.blockedBy,
   };
 }
 
