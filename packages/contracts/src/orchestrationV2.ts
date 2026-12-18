@@ -1010,6 +1010,15 @@ export const OrchestrationV2HistoricalMessage = Schema.Struct({
 });
 export type OrchestrationV2HistoricalMessage = typeof OrchestrationV2HistoricalMessage.Type;
 
+/** Facts about a handoff brief. The brief text itself is the handoff `summary`. */
+export const OrchestrationV2HandoffBrief = Schema.Struct({
+  author: Schema.Literals(["agent", "digest"]),
+  tokensBefore: NonNegativeInt,
+  briefTokens: NonNegativeInt,
+  turnCount: NonNegativeInt,
+});
+export type OrchestrationV2HandoffBrief = typeof OrchestrationV2HandoffBrief.Type;
+
 export const OrchestrationV2ContextHandoff = Schema.Struct({
   id: ContextHandoffId,
   transferId: Schema.optional(Schema.NullOr(ContextTransferId)),
@@ -1027,6 +1036,7 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
     "full_thread_summary",
     "checkpoint_summary",
     "manual_context",
+    "agent_brief",
   ]),
   status: Schema.Literals(["pending", "ready", "failed", "superseded"]),
   summaryMessageId: Schema.NullOr(MessageId),
@@ -1587,8 +1597,11 @@ export const OrchestrationV2TurnItem = Schema.Union([
       "full_thread_summary",
       "checkpoint_summary",
       "manual_context",
+      "agent_brief",
     ]),
     summary: Schema.optional(Schema.String),
+    /** Set on a user handoff (`agent_brief`): who wrote the brief and what it saved. */
+    brief: Schema.optional(OrchestrationV2HandoffBrief),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2401,8 +2414,11 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
       "full_thread_summary",
       "checkpoint_summary",
       "manual_context",
+      "agent_brief",
     ]),
     summary: Schema.optional(Schema.String),
+    /** Set on a user handoff (`agent_brief`): who wrote the brief and what it saved. */
+    brief: Schema.optional(OrchestrationV2HandoffBrief),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
@@ -3119,6 +3135,16 @@ export const OrchestrationV2Command = Schema.Union([
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
     title: Schema.optional(TrimmedNonEmptyString),
     light: Schema.optional(Schema.Boolean),
+    createdAt: Schema.optional(Schema.DateTimeUtc),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.handoff"),
+    ...OrchestrationV2CreationFields,
+    commandId: CommandId,
+    threadId: ThreadId,
+    trigger: Schema.Literals(["manual", "auto"]),
+    /** Model for the next session. Omitted: keep the current model. */
+    modelSelection: Schema.optional(ModelSelection),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({
