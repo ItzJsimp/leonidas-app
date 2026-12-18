@@ -71,6 +71,7 @@ export interface SpawnGateContext extends Pick<
   | "agentStartsAllowed"
   | "maxRunningChildren"
   | "userRequested"
+  | "bannedModels"
 > {
   readonly rate: TokenRates | null;
   /** Reads the running-child count again just before the start. Absent: `runningChildren`. */

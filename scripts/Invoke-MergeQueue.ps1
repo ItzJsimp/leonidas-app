@@ -83,6 +83,10 @@ function Invoke-Gate([string]$base) {
     Push-Location $LandWorktree
     try { $notesOut = node scripts/check-release-notes.ts "$base..HEAD" auto 2>&1 | Out-String; $notesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
     if (-not $notesOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('release-notes'); Notes = @($notesOut.Trim().Split("`n") | Select-Object -First 8) } }
+    # An agent-authored commit lands only with a Reviewer pass, or when its card is Stop at review.
+    Push-Location $LandWorktree
+    try { $revOut = node scripts/check-reviewer-pass.ts "$base..HEAD" 2>&1 | Out-String; $revOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+    if (-not $revOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('reviewer-pass'); Notes = @($revOut.Trim().Split("`n") | Select-Object -First 8) } }
     # Every main tab and sidebar heading needs a guide record. The check is cheap, so it runs on every landing.
     Push-Location $LandWorktree
     try { $guidesOut = node scripts/check-guides.ts 2>&1 | Out-String; $guidesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }

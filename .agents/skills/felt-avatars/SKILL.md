@@ -4,6 +4,7 @@ description: "Make, add or review the Leonidas felt avatar library: the locked s
 category: design
 scope: structural
 distribution: private
+license: MIT
 ---
 
 # Felt avatars

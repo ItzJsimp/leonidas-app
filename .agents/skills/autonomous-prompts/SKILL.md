@@ -4,6 +4,7 @@ description: "Generate ten paste-ready prompts for independent work, composed an
 category: "flow"
 scope: structural
 distribution: core
+license: MIT
 ---
 
 # Autonomous Prompts

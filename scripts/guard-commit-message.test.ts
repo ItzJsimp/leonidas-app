@@ -21,10 +21,15 @@ describe("messageProblems", () => {
 
   it("lets internal work, a none note, a merge and comment lines through", () => {
     expect(messageProblems("docs(guardrails): fix a count", ".")).toEqual([]);
-    expect(messageProblems("fix(chat): x\n\nRelease-Note: none", ".")).toEqual([]);
+    expect(messageProblems("fix(ci): x\n\nRelease-Note: none", ".")).toEqual([]);
     expect(messageProblems("Merge branch 'a' into main", ".")).toEqual([]);
     expect(messageProblems("# only a comment", ".")).toEqual([]);
   });
+});
+
+it("fails a none note on a visible subject, as the merge queue would", () => {
+  const problems = messageProblems("fix(chat): x\n\nRelease-Note: none", ".");
+  expect(problems.join(" ")).toContain("internal subject scope");
 });
 
 describe("unprovenPhoneUi", () => {

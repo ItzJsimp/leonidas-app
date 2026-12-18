@@ -23,6 +23,13 @@ describe("spawn gate", () => {
     expect(decideSpawn({ ...base, forceConfirm: true }).kind).toBe("card");
   });
 
+  it("a banned model is rejected, from Settings or from the AIOS file", () => {
+    expect(decideSpawn({ ...base, bannedModels: ["claude-haiku-5-5"] }).kind).toBe("reject");
+    const aios = { banned: ["claude-haiku-5-5"], pinned: [] } as unknown as SpawnGateInput["aios"];
+    expect(decideSpawn({ ...base, aios }).kind).toBe("reject");
+    expect(decideSpawn({ ...base, bannedModels: ["other"] }).kind).toBe("start");
+  });
+
   it("decision 2: only a top-level chat or an orchestrator may spawn, depth stays 1", () => {
     expect(decideSpawn({ ...base, callerDepth: 1, callerCanSpawn: true }).kind).toBe("start");
     expect(decideSpawn({ ...base, callerDepth: 1 }).kind).toBe("reject");

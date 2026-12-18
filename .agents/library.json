@@ -228,15 +228,6 @@
       "credit": "mattpocock/skills"
     },
     {
-      "name": "quick-question",
-      "kind": "skill",
-      "pack": "extras",
-      "needs": [],
-      "version": "1.0.0",
-      "license": "MIT",
-      "credit": "Leonidas"
-    },
-    {
       "name": "research",
       "kind": "skill",
       "pack": "core",
@@ -950,7 +941,7 @@
       "credit": "Leonidas"
     },
     {
-      "name": "pc-systems-engineer",
+      "name": "pc-profile",
       "kind": "skill",
       "pack": "windows-pc",
       "needs": [],
@@ -1096,6 +1087,213 @@
       "version": "1.0.0",
       "license": "MIT",
       "credit": "mattpocock/skills"
+    },
+    {
+      "name": "animate",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "animation-performance",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "animation-vocabulary",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "apple-design",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "choreograph",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "emil-design-eng",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "find-animation-opportunities",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "gestures",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "improve-animations",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "remove-animations",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "review-animations",
+      "kind": "skill",
+      "pack": "motion",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "break-ui",
+      "kind": "skill",
+      "pack": "design",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "fix-layout-shift",
+      "kind": "skill",
+      "pack": "design",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "learn-taste",
+      "kind": "skill",
+      "pack": "design",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "mobile-native",
+      "kind": "skill",
+      "pack": "mobile",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "emilkowalski/skills"
+    },
+    {
+      "name": "output-style-builder",
+      "kind": "skill",
+      "pack": "builder",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "autonomous-prompts",
+      "kind": "skill",
+      "pack": "extras",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "clarify-request",
+      "kind": "skill",
+      "pack": "extras",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "test-leonidas-app",
+      "kind": "skill",
+      "pack": "app-dev",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "test-t3-mobile",
+      "kind": "skill",
+      "pack": "app-dev",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "leonidas-release",
+      "kind": "skill",
+      "pack": "app-dev",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "feedback-triage",
+      "kind": "skill",
+      "pack": "app-dev",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "felt-avatars",
+      "kind": "skill",
+      "pack": "app-dev",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
     }
   ]
 }

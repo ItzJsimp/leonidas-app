@@ -11,6 +11,38 @@ const MIN_CONTEXT_TOKENS = COMPACTION_SUGGESTION_MIN_TOKENS;
 // and send the compaction while the cache is still warm.
 const LEAD_MS = 2 * 60_000;
 
+/** A retro needs a rich context to read, so it starts at 200K, above compaction's floor. */
+const RETRO_MIN_TOKENS = 200_000;
+/** The retro turn sent into the chat. Never retro a retro. */
+export const RETRO_COMMAND = "/auto-retro";
+// A retro runs for minutes, so it starts well before the cache expires.
+const RETRO_LEAD_MS = 10 * 60_000;
+// A 5-minute cache would fire the retro right after every run, so require a long cache.
+const RETRO_MIN_TTL_MS = 30 * 60_000;
+
+export interface IdleWindowOptions {
+  readonly minTokens: number;
+  /** The server's own turn: a thread whose latest message is this gets no second one. */
+  readonly skipText: string;
+  readonly leadMs: number;
+  /** Shortest cache lifetime, from the last run's end, that makes the window worth using. */
+  readonly minTtlMs: number;
+}
+
+const COMPACTION_WINDOW: IdleWindowOptions = {
+  minTokens: MIN_CONTEXT_TOKENS,
+  skipText: "/compact",
+  leadMs: LEAD_MS,
+  minTtlMs: 0,
+};
+
+export const RETRO_WINDOW: IdleWindowOptions = {
+  minTokens: RETRO_MIN_TOKENS,
+  skipText: RETRO_COMMAND,
+  leadMs: RETRO_LEAD_MS,
+  minTtlMs: RETRO_MIN_TTL_MS,
+};
+
 export type IdleCompactionRecords = Pick<
   OrchestrationV2ThreadProjection,
   | "thread"
@@ -24,7 +56,8 @@ export type IdleCompactionRecords = Pick<
 >;
 
 /**
- * When an idle Claude thread should compact, or null when it should not. The
+ * When an idle Claude thread should compact (or, with `RETRO_WINDOW`, run a
+ * retro), or null when it should not. The
  * window ends when the prompt cache of Claude's last request expires (1h on
  * subscriptions, 5m on API keys); compacting after that pays a full uncached
  * read.
@@ -41,6 +74,7 @@ export function idleCompactionWindow(
     contextTransfers,
   }: IdleCompactionRecords,
   nowMs: number,
+  { minTokens, skipText, leadMs, minTtlMs }: IdleWindowOptions = COMPACTION_WINDOW,
 ): {
   readonly runId: (typeof runs)[number]["id"];
   readonly startMs: number;
@@ -60,8 +94,8 @@ export function idleCompactionWindow(
   );
   if (latestRun?.status !== "completed" || latestRun.completedAt === null) return null;
   const message = messages.find((candidate) => candidate.id === latestRun.userMessageId);
-  // Never compact a compaction, so one idle spell compacts at most once.
-  if (message === undefined || message.text.trim().toLowerCase() === "/compact") return null;
+  // Never repeat the server's own turn, so one idle spell acts at most once.
+  if (message === undefined || message.text.trim().toLowerCase() === skipText) return null;
   if (
     runtimeRequests.some((request) => request.status === "pending") ||
     // A pending merge-back belongs to the user's next message.
@@ -96,11 +130,12 @@ export function idleCompactionWindow(
     .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
     .map((turn) => turn.tokenUsage!)
     .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
-  if ((usages[0]?.usedTokens ?? 0) < MIN_CONTEXT_TOKENS) return null;
+  if ((usages[0]?.usedTokens ?? 0) < minTokens) return null;
   // A request served fully from cache creates no cache entry and reports no
   // TTL, but it still refreshes the cache. Treat it as unknown and skip.
   const expiresAt = usages[0]?.promptCacheExpiresAt;
   const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
   if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
-  return { runId: latestRun.id, startMs: endMs - LEAD_MS, endMs };
+  if (endMs - DateTime.toEpochMillis(latestRun.completedAt) < minTtlMs) return null;
+  return { runId: latestRun.id, startMs: endMs - leadMs, endMs };
 }

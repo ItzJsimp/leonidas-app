@@ -7,10 +7,13 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
+import { UsageDataViewer } from "./UsageDataViewer";
 
 export function UsageAnalyticsSettings() {
   const consent = useUsageAnalyticsStore((state) => state.consent);
   const friendLabel = useUsageAnalyticsStore((state) => state.friendLabel);
+  const performanceConsent = useUsageAnalyticsStore((state) => state.performanceConsent);
+  const setPerformanceConsent = useUsageAnalyticsStore((state) => state.setPerformanceConsent);
   const installId = useUsageAnalyticsStore((state) => state.installId);
   const setConsent = useUsageAnalyticsStore((state) => state.setConsent);
   const setFriendLabel = useUsageAnalyticsStore((state) => state.setFriendLabel);
@@ -28,8 +31,19 @@ export function UsageAnalyticsSettings() {
         }
       />
       <SettingsRow
+        title="Share crash and speed data"
+        description="Crash reports, error types and timings with rough groups for build, system and screen. Separate from usage. Never your messages, code or paths."
+        control={
+          <Switch
+            aria-label="Share crash and speed data"
+            checked={performanceConsent === "granted"}
+            onCheckedChange={(checked) => setPerformanceConsent(checked ? "granted" : "declined")}
+          />
+        }
+      />
+      <SettingsRow
         title="Your install ID and privacy notice"
-        description={`Random ID: ${installId}. To delete your numbers, send this ID with Send feedback.`}
+        description={`Random ID: ${installId}. Use Delete my data below to start fresh.`}
         control={
           <div className="flex gap-2">
             <Button
@@ -49,6 +63,7 @@ export function UsageAnalyticsSettings() {
           </div>
         }
       />
+      <UsageDataViewer />
       {consent === "granted" ? (
         <SettingsRow
           title="Tester name (optional)"

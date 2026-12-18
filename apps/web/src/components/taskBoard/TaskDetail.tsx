@@ -30,6 +30,8 @@ import { TaskChats } from "./TaskChats";
 import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
+import { useDutyRuns } from "./dutyRuns";
+import { LiveRunSteps } from "./LiveRun";
 import { TaskHistory } from "./TaskHistory";
 import { PresenceChips } from "./TaskPresence";
 import {
@@ -78,7 +80,9 @@ function TaskDetailBody(props: {
   const { task, context, actions, onClose, layout } = props;
   const [note, setNote] = useState("");
   const [pressed, setPressed] = useState<ActionKey | null>(null);
-  const [showRuns, setShowRuns] = useState(false);
+  const liveRun = useDutyRuns().get(task.id);
+  // A running card opens its run log; a person can still fold it.
+  const [showRuns, setShowRuns] = useState(liveRun !== undefined);
 
   const busy = actions.isBusy(task.id);
   const closed = task.status === "done" || task.status === "parked" || task.status === "retired";
@@ -374,7 +378,8 @@ function TaskDetailBody(props: {
 
         <TaskMoreDetails task={task} context={context} actions={actions} busy={busy} />
         <ActivityFold history={history} now={context.now} />
-        <Fold title="Runs" onToggle={setShowRuns}>
+        <Fold title="Runs" onToggle={setShowRuns} defaultOpen={liveRun !== undefined}>
+          {liveRun ? <LiveRunSteps run={liveRun} /> : null}
           {showRuns ? <TaskHistory taskId={task.id} /> : null}
         </Fold>
       </div>

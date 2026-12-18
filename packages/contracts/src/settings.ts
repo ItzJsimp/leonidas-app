@@ -1535,6 +1535,8 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
   compactIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Beta: send a retro turn to an idle Claude chat over 200K tokens, before its prompt cache expires. */
+  retroIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
   threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
@@ -1935,6 +1937,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpServers: Schema.optionalKey(UserMcpServerConfigs),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(Schema.Boolean),
+  retroIdleThreads: Schema.optionalKey(Schema.Boolean),
   threadDigestMode: Schema.optionalKey(Schema.Literals(["off", "extract", "free"])),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),

@@ -7,7 +7,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
-import { checkReleaseNotes } from "./check-release-notes.ts";
+import { checkReleaseNotes, isUserVisible } from "./check-release-notes.ts";
 
 const SKIPPED_SUBJECT = /^(?:Merge |Revert |fixup! |squash! )/;
 const NONE_NOTE = /^Release-Note:\s*none\s*$/im;
@@ -21,7 +21,15 @@ export function messageProblems(message: string, root: string): string[] {
     .trim();
   const [subject = "", ...rest] = clean.split("\n");
   const body = rest.join("\n");
-  if (!subject || SKIPPED_SUBJECT.test(subject) || NONE_NOTE.test(body)) return [];
+  if (!subject || SKIPPED_SUBJECT.test(subject)) return [];
+  // Same rule as the merge queue: `none` only covers an internal subject.
+  if (NONE_NOTE.test(body)) {
+    return isUserVisible(subject)
+      ? [
+          "`Release-Note: none` needs an internal subject scope (ci, dev, docs, scripts, test). Use one, or write a real note",
+        ]
+      : [];
+  }
   return checkReleaseNotes({ commits: [{ subject, body }], kind: "patch", root }).reasons;
 }
 

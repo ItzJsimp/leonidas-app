@@ -73,11 +73,14 @@ export function stageCoreSkillsPlugin(input: {
   }
   NodeFS.rmSync(input.outDir, { recursive: true, force: true });
   for (const name of names) {
-    NodeFS.cpSync(
-      NodePath.join(input.repoRoot, ".agents/skills", name),
-      NodePath.join(input.outDir, "skills", name),
-      { recursive: true, filter: (source) => !/__pycache__|\.pyc$/.test(source) },
-    );
+    const skillDir = NodePath.join(input.repoRoot, ".agents/skills", name);
+    NodeFS.cpSync(skillDir, NodePath.join(input.outDir, "skills", name), {
+      recursive: true,
+      // Routing-quiz fixtures help no user. Only the skill's own evals folder is left out.
+      filter: (source) =>
+        !/__pycache__|\.pyc$/.test(source) &&
+        !/^evals([\\/]|$)/.test(NodePath.relative(skillDir, source)),
+    });
   }
   NodeFS.mkdirSync(NodePath.join(input.outDir, ".claude-plugin"), { recursive: true });
   NodeFS.writeFileSync(

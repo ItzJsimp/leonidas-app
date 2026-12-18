@@ -33,6 +33,7 @@ import {
   ContentDecideDealResult,
   ContentDealWriteResult,
 } from "./content.ts";
+import { DutiesStatusInput, DutiesStatusResult } from "./duties.ts";
 import { PushError, PushKeyResult, PushSubscriptionInput } from "./push.ts";
 import { EventsAppendInput, EventsSubscribeInput, FeedEventError, FeedUpdate } from "./events.ts";
 import {
@@ -136,6 +137,7 @@ import {
   AreaSyncStatusResult,
   AreaSyncSyncResult,
 } from "./areaSync.ts";
+import { TeachStatus, TeachStatusSyncInput } from "./teachStatus.ts";
 import {
   HardwareAcknowledgeAlertInput,
   HardwareAlert,
@@ -860,6 +862,7 @@ export const WS_METHODS = {
   aiosWorkspacesList: "aiosWorkspaces.list",
   aiosWorkspacesInit: "aiosWorkspaces.init",
   aiosProjectsScaffold: "aiosProjects.scaffold",
+  teachStatusSync: "teachStatus.sync",
   aiosWorkspacePicturesList: "aiosWorkspaces.picturesList",
   aiosWorkspacePictureSet: "aiosWorkspaces.pictureSet",
   aiosWorkspacePictureRemove: "aiosWorkspaces.pictureRemove",
@@ -929,6 +932,7 @@ export const WS_METHODS = {
   pushKey: "push.key",
   pushSubscribe: "push.subscribe",
   automationsList: "automations.list",
+  dutiesStatus: "duties.status",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -2715,6 +2719,14 @@ const WsAiosWorkspaceHiddenProjectsSetRpc = defineWsRpc(WS_METHODS.aiosWorkspace
   error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
 });
 
+const WsTeachStatusSyncRpc = defineWsRpc(WS_METHODS.teachStatusSync, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: TeachStatusSyncInput,
+  success: TeachStatus,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsAiosWorkspacePicturesListRpc = defineWsRpc(WS_METHODS.aiosWorkspacePicturesList, {
   scope: AuthOrchestrationReadScope,
   category: "workspace",
@@ -3262,6 +3274,15 @@ const WsPushSubscribeRpc = defineWsRpc(WS_METHODS.pushSubscribe, {
   payload: PushSubscriptionInput,
   success: Schema.Struct({}),
   error: Schema.Union([PushError, EnvironmentAuthorizationError]),
+});
+
+/** The Duty runner: running cards with their live steps, and why each idle agent is idle. */
+const WsDutiesStatusRpc = defineWsRpc(WS_METHODS.dutiesStatus, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: DutiesStatusInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
 });
 
 /** Everything that runs by itself: app watchers plus the AIOS automation register. */
@@ -5087,6 +5108,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPushKeyRpc,
   WsPushSubscribeRpc,
   WsAutomationsListRpc,
+  WsDutiesStatusRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,
@@ -5124,6 +5146,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAiosWorkspacesListRpc,
   WsAiosWorkspacesInitRpc,
   WsAiosProjectsScaffoldRpc,
+  WsTeachStatusSyncRpc,
   WsAiosWorkspacePicturesListRpc,
   WsAiosWorkspacePictureSetRpc,
   WsAiosWorkspacePictureRemoveRpc,

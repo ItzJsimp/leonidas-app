@@ -40,7 +40,7 @@ const JARGON = [
   /\b(?:contract|projection|provider-core|refactor|typecheck|schema)\b/i,
 ];
 
-function isUserVisible(subject: string): boolean {
+export function isUserVisible(subject: string): boolean {
   if (/^Build:/i.test(subject)) return true;
   const match = /^(feat|fix)(?:\(([^)]*)\))?!?:/i.exec(subject);
   return !!match && !INTERNAL_SCOPES.has((match[2] ?? "").toLowerCase());

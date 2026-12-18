@@ -44,6 +44,7 @@ export const make = (options: {
         );
       }),
       aiosTiers: options.aiosTiers,
+      bannedModels: settings.pipe(Effect.map((value) => value.subagentBannedModels)),
       spendToday: (account) =>
         Effect.gen(function* () {
           const dayStart = DateTime.startOf(

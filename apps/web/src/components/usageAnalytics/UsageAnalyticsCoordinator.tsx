@@ -5,27 +5,27 @@ import { useClientSettings, useClientSettingsHydrationStatus } from "../../hooks
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
 import { useUsageAnalyticsStore } from "../../lib/usageAnalytics/usageAnalyticsStore";
 import { daysSince, featureIdFromPathname } from "../../lib/usageAnalytics/usageEvents";
+import { cohortDue, createRageDetector } from "../../lib/usageAnalytics/usageSignals";
 import { APP_VERSION } from "../../branding";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { aiosUsageShapeQuery } from "../../state/taskBoard";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { UsageAnalyticsConsentDialog } from "./UsageAnalyticsConsentDialog";
+import { useTeachStatusStore } from "../../teach/teachStatus";
+import { useTipHoldStore } from "../../teach/tipHold";
+import { useTourStore } from "../../teach/tourStore";
+import { usePerformanceTelemetry } from "./usePerformanceTelemetry";
+import { PerformanceConsentDialog } from "./PerformanceConsentDialog";
 import { shouldAskUsageConsent } from "./usageConsentGate";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
-import {
-  EMPTY_SETUP_STATE,
-  SETUP_STATE_STORAGE_KEY,
-  SetupStateSchema,
-} from "../../onboarding/setupState.logic";
 
 /** Sends the five core usage events once the user has said Yes. */
 export function UsageAnalyticsCoordinator() {
   const consent = useUsageAnalyticsStore((state) => state.consent);
+  const performanceConsent = useUsageAnalyticsStore((state) => state.performanceConsent);
   const pathname = useLocation({ select: (location) => location.pathname });
   const hydrated = useClientSettingsHydrationStatus() === "ready";
   const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
-  const [setup] = useLocalStorage(SETUP_STATE_STORAGE_KEY, EMPTY_SETUP_STATE, SetupStateSchema);
   const lastFeature = useRef<string | null>(null);
   const environmentId = usePrimaryEnvironmentId();
   const { scope, scopeReady } = useActiveAiosWorkspace();
@@ -51,7 +51,11 @@ export function UsageAnalyticsCoordinator() {
   // ui_element_clicked: only elements tagged data-usage-id and listed in the allowlist.
   useEffect(() => {
     if (consent !== "granted") return;
+    const isRage = createRageDetector();
     const onClick = (event: MouseEvent) => {
+      if (isRage(event.timeStamp, event.clientX, event.clientY) && lastFeature.current) {
+        sendUsageEvent("rage_click", { feature: lastFeature.current });
+      }
       const tagged = (event.target as Element | null)?.closest?.("[data-usage-id]");
       const element = tagged?.getAttribute("data-usage-id");
       if (element) sendUsageEvent("ui_element_clicked", { element });
@@ -72,11 +76,14 @@ export function UsageAnalyticsCoordinator() {
     });
   }, [consent, aiosShape]);
 
-  // install_first_run and app_opened: once per consented launch.
+  // install_first_run and app_opened: once per consented launch. The crash check also runs
+  // for a user who allows only Performance; sendUsageEvent drops each event the user did not allow.
+  usePerformanceTelemetry(performanceConsent === "granted");
+  const anyConsent = consent === "granted" || performanceConsent === "granted";
   useEffect(() => {
-    if (consent !== "granted") return;
+    if (!anyConsent) return;
     const state = useUsageAnalyticsStore.getState();
-    if (!state.firstRunSent) {
+    if (state.consent === "granted" && !state.firstRunSent) {
       sendUsageEvent("install_first_run");
       state.markFirstRunSent();
     }
@@ -89,12 +96,19 @@ export function UsageAnalyticsCoordinator() {
     state.setSessionOpen(true);
     const closeSession = () => useUsageAnalyticsStore.getState().setSessionOpen(false);
     window.addEventListener("pagehide", closeSession);
+    const daysOld = daysSince(state.installedAt, Date.now());
     sendUsageEvent("app_opened", {
-      days_since_install: daysSince(state.installedAt, Date.now()),
+      days_since_install: daysOld,
       launch_count: state.countLaunch(),
     });
+    // Only a Yes to Usage may use up a cohort, so a later Yes still counts.
+    const cohort = state.consent === "granted" ? cohortDue(daysOld, state.cohortsSent) : null;
+    if (cohort !== null) {
+      state.markCohortSent(cohort);
+      sendUsageEvent("cohort_return", { day: cohort });
+    }
     return () => window.removeEventListener("pagehide", closeSession);
-  }, [consent]);
+  }, [anyConsent]);
 
   // session_duration: visible seconds, sent each time the window is hidden or closed.
   useEffect(() => {
@@ -139,14 +153,32 @@ export function UsageAnalyticsCoordinator() {
     if (feature === null || feature === lastFeature.current) return;
     lastFeature.current = feature;
     sendUsageEvent("feature_used", { feature });
+    if (useUsageAnalyticsStore.getState().markFeatureSeen(feature)) {
+      sendUsageEvent("feature_first_use", { feature });
+    }
   }, [consent, pathname]);
 
+  const teachReady = useTeachStatusStore((state) => state.ready);
+  const tourStatus = useTourStore((state) => state.status);
+  const tourRunning = useTourStore((state) => state.running);
+  const holds = useTipHoldStore((state) => state.holds);
   const ask = shouldAskUsageConsent({
     consent,
     hydrated,
     onboardingCompletedAt: onboardingCompletedAt === null ? null : String(onboardingCompletedAt),
-    setupStarted: setup.startedAt !== null,
-    tourSeen: setup.tourSeen,
+    tourEnded: teachReady && tourStatus === "done" && !tourRunning,
+    teachingOpen: holds > 0,
   });
-  return ask ? <UsageAnalyticsConsentDialog /> : null;
+  if (ask) return <UsageAnalyticsConsentDialog />;
+  // The Performance question follows the Usage question, never beside it.
+  const askPerformance =
+    consent !== "unknown" &&
+    shouldAskUsageConsent({
+      consent: performanceConsent,
+      hydrated,
+      onboardingCompletedAt: onboardingCompletedAt === null ? null : String(onboardingCompletedAt),
+      tourEnded: teachReady && tourStatus === "done" && !tourRunning,
+      teachingOpen: holds > 0,
+    });
+  return askPerformance ? <PerformanceConsentDialog /> : null;
 }

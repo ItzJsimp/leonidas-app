@@ -25,20 +25,29 @@ export function tourStopsFor(items: readonly RailItem[]): readonly TourStop[] {
   ];
 }
 
-/**
- * Whether the armed tour starts now. Only a profile that finished setup after this version is armed.
- * The saved setup state must also show that setup ran and the old tour was never taken.
- */
+/** Whether the armed tour starts now. It waits until the saved record is loaded, so a user who is done never sees it. */
 export function tourIsDue(input: {
   readonly status: "idle" | "armed" | "done";
-  readonly setupStartedAt: string | null;
-  readonly tourSeen: boolean;
+  readonly ready: boolean;
   readonly pathname: string;
 }): boolean {
+  return input.status === "armed" && input.ready && input.pathname !== "/welcome";
+}
+
+/**
+ * Whether a profile that finished setup before the tour existed gets it once. The record has no tour
+ * mark and this device never armed it. The old setup `tourSeen` is the old folder tour: it is ignored.
+ */
+export function tourShouldArm(input: {
+  readonly status: "idle" | "armed" | "done";
+  readonly ready: boolean;
+  readonly tourRecorded: boolean;
+  readonly onboardingCompletedAt: string | null;
+}): boolean {
   return (
-    input.status === "armed" &&
-    input.setupStartedAt !== null &&
-    !input.tourSeen &&
-    input.pathname !== "/welcome"
+    input.ready &&
+    input.status === "idle" &&
+    !input.tourRecorded &&
+    input.onboardingCompletedAt !== null
   );
 }

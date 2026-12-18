@@ -33,6 +33,8 @@ export interface SpawnGateInput {
   readonly maxRunningChildren?: number;
   /** The agent says the user asked for this helper in the chat. It passes the switch and raises the cap. */
   readonly userRequested?: boolean;
+  /** Settings bans. The AIOS file bans in `aios` count too. A banned model never starts. */
+  readonly bannedModels?: ReadonlyArray<string>;
 }
 
 /** Children that may run at once for this spawn. */
@@ -52,6 +54,12 @@ export function decideSpawn(input: SpawnGateInput): SpawnGateDecision {
     return {
       kind: "reject",
       reason: "This agent cannot start subagents. Only a top-level chat or an orchestrator can.",
+    };
+  }
+  if (input.bannedModels?.includes(input.model) || input.aios?.banned.includes(input.model)) {
+    return {
+      kind: "reject",
+      reason: `${input.model} is banned for subagents. Pick another model.`,
     };
   }
   if (input.agentStartsAllowed === false && input.userRequested !== true) {

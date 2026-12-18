@@ -1,4 +1,4 @@
-import type { TaskBoardTeamMember, TaskBoardTaskStatus } from "@t3tools/contracts";
+import type { DutyRun, TaskBoardTeamMember, TaskBoardTaskStatus } from "@t3tools/contracts";
 import { BotIcon, EllipsisIcon, KanbanIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
@@ -13,11 +13,18 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { subagentsCatalogQuery } from "~/state/subagents";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { useDutyRuns } from "./dutyRuns";
+import { LiveRunStrip } from "./LiveRun";
 import { ChecklistBar, DueChip, PriorityBadge, SharedBadge, TaskFlagChips } from "./TaskBadges";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { PresenceChips } from "./TaskPresence";
+import { assignableAgents, type AssignableAgent } from "./owner.logic";
 import { OwnerCell, ProjectChip, useLatest } from "./TaskRowParts";
 import { groupByStatus, statusLabel, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
@@ -33,32 +40,38 @@ import {
 
 type KanbanCardProps = {
   readonly task: TaskView;
+  readonly run: DutyRun | undefined;
   readonly selected: boolean;
   readonly busy: boolean;
   readonly dragging: boolean;
   readonly now: number;
   readonly projectName: string | null;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly agents: ReadonlyArray<AssignableAgent>;
   readonly canSend: boolean;
   readonly onSelect: (task: TaskView) => void;
   readonly onMove: (task: TaskView, status: TaskBoardTaskStatus) => void;
   readonly onSend: (task: TaskView) => void;
+  readonly onAssign: (task: TaskView, agent: string) => void;
   readonly onDragStart: (event: DragEvent<HTMLElement>, task: TaskView) => void;
   readonly onDragEnd: () => void;
 };
 
 const KanbanCard = memo(function KanbanCard({
   task,
+  run,
   selected,
   busy,
   dragging,
   now,
   projectName,
   team,
+  agents,
   canSend,
   onSelect,
   onMove,
   onSend,
+  onAssign,
   onDragStart,
   onDragEnd,
 }: KanbanCardProps) {
@@ -133,10 +146,21 @@ const KanbanCard = memo(function KanbanCard({
                   </MenuItem>
                 ))}
               </MenuGroup>
+              {agents.length > 0 ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Assign to</MenuGroupLabel>
+                  {agents.map((agent) => (
+                    <MenuItem key={agent.name} onClick={() => onAssign(task, agent.value)}>
+                      {agent.name}
+                    </MenuItem>
+                  ))}
+                </MenuGroup>
+              ) : null}
             </MenuPopup>
           </Menu>
         </div>
       </div>
+      {run ? <LiveRunStrip run={run} /> : null}
       {/* A done card keeps only its title, so the narrow Done column stays light. */}
       {closed ? null : (
         <>
@@ -167,7 +191,9 @@ type ColumnProps = {
   readonly draggingId: string | null;
   readonly now: number;
   readonly projectNames: ReadonlyMap<string, string>;
+  readonly runs: ReadonlyMap<string, DutyRun>;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly agents: ReadonlyArray<AssignableAgent>;
   readonly isBusy: (taskId: string) => boolean;
   readonly canSend: (task: TaskView) => boolean;
   readonly onShowMore: (status: TaskBoardTaskStatus) => void;
@@ -176,7 +202,7 @@ type ColumnProps = {
   readonly onColumnDrop: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
   readonly card: Pick<
     KanbanCardProps,
-    "onSelect" | "onMove" | "onSend" | "onDragStart" | "onDragEnd"
+    "onSelect" | "onMove" | "onSend" | "onAssign" | "onDragStart" | "onDragEnd"
   >;
 };
 
@@ -190,7 +216,9 @@ function KanbanColumn({
   draggingId,
   now,
   projectNames,
+  runs,
   team,
+  agents,
   isBusy,
   canSend,
   onShowMore,
@@ -236,8 +264,10 @@ function KanbanColumn({
               now={now}
               projectName={projectNameFor(task, projectNames)}
               team={team}
+              agents={agents}
               selected={selectedId === task.id}
               task={task}
+              run={runs.get(task.id)}
               {...card}
             />
           ))
@@ -282,7 +312,14 @@ export function TaskKanbanView(props: {
       }),
     [tasks, extra],
   );
+  const environmentId = usePrimaryEnvironmentId();
+  const { scope, scopeReady } = useActiveAiosWorkspace();
+  const catalog = useEnvironmentQuery(
+    environmentId && scopeReady ? subagentsCatalogQuery({ environmentId, input: scope }) : null,
+  );
+  const agents = assignableAgents(context.team, catalog.data?.entries ?? []);
   const projectNames = useMemo(() => projectNameIndex(context.projects), [context.projects]);
+  const runs = useDutyRuns();
 
   const select = useCallback((task: TaskView) => onSelectRef.current(task), [onSelectRef]);
   const move = useCallback(
@@ -352,11 +389,12 @@ export function TaskKanbanView(props: {
     () => ({
       onSelect: select,
       onMove: move,
+      onAssign: (task: TaskView, agent: string) => actionsRef.current.setAssignee(task, agent),
       onSend: send,
       onDragStart: dragStart,
       onDragEnd: clearDrag,
     }),
-    [select, move, send, dragStart, clearDrag],
+    [select, move, send, dragStart, clearDrag, actionsRef],
   );
 
   // Columns cut at an edge fade out there, so a narrow window shows that the Board scrolls.
@@ -408,7 +446,9 @@ export function TaskKanbanView(props: {
           onShowMore={showMore}
           page={column.page}
           projectNames={projectNames}
+          runs={runs}
           team={context.team}
+          agents={agents}
           selectedId={selectedId}
           status={column.status}
           tasks={column.tasks}

@@ -1,101 +1,77 @@
 ---
-name: windows-debloat
-description: "Inventory, audit, and clean Windows packages, background services, startup bloat, and telemetry."
-category: pc
-scope: personal
-distribution: private
-disable-model-invocation: true
+name: "windows-debloat"
+description: "List installed apps, startup items and services on Windows, sort each one, and remove the safe ones in small batches. Use to slim down a PC, cut startup load or clean up a new PC."
+metadata:
+  scope: structural
+  category: pc
+  reach: aios
+  distribution: portable
 license: MIT
 ---
 
-<!-- package: skip (code-only) -->
+# Windows Debloat
 
-**Last updated:** 2026-08-15
+Know what is installed before you remove anything. Remove few things at a time, so you can tell what caused a problem.
 
-# Windows software stack & debloat manager
+Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: [`risk-gates`](../pc-profile/references/risk-gates.md).
 
-Everything about _what is installed_: package management, updates, startup load, background services, debloat. Package manager of record is winget.
+## Steps
 
-Read `[skills/_shared/pc-machines.md](../_shared/pc-machines.md)` first.
+1. **Inventory (read only).** Save the files in `pc/baselines/` with the machine name and date:
+   - `winget export -o <file> --include-versions --accept-source-agreements`
+   - `winget list --disable-interactivity`
+   - `Get-AppxPackage | Select-Object Name, PackageFullName, NonRemovable`
+   - `Get-CimInstance Win32_StartupCommand`
+   - `Get-Service | Where-Object StartType -eq 'Automatic'`
+   Never propose a removal from memory or from an old list.
+2. **Sort every entry.** Use the buckets below. Show the count of each bucket before any advice.
+3. **Find the startup cost.** Take the top 5 startup items by measured impact. Read boot time from Event 100 in the Diagnostics-Performance log. Do not guess.
+4. **Propose, as a table.** At most 8 removals in one pass. Columns: item, bucket, risk label, why, undo.
+5. **Apply.** Make a restore point first if any item is yellow or red. Apply the batch. Restart once.
+6. **Check.** Measure boot time and startup count again. Save a new `winget export`. Add a line to the PC profile Log.
 
-**Route away:** driver/GPU/chipset installs → `pc-systems-engineer`. Per-game settings → `game-optimization`. Ollama/local models → _(not yet ported)_. Crash diagnosis after removing something → `pc-incident-forensics`.
+## Buckets
 
-## Inputs
+| Bucket | Meaning | Default |
+| --- | --- | --- |
+| Core | Used every week, or load-bearing | Keep and update |
+| Utility | Used sometimes, and useful | Keep |
+| Vendor extra | A maker's helper app with a background service | Propose removal (yellow) |
+| Stale | Not opened in 90 days, nothing depends on it | Propose removal (yellow) |
+| Unknown | Publisher or purpose not clear | Investigate. Never remove. |
+| Protected | Windows or winget needs it | Never remove |
 
-Which machine, a current inventory (fresh `winget export` or the last saved one in `Baselines\`), and the goal, inventory, sync, update, slim down, or reproduce. If no fresh inventory exists, run Phase 1 first. **Never propose removals from memory.**
+Protected names: `Microsoft.DesktopAppInstaller` (this is winget), `Microsoft.WindowsStore`, `Microsoft.VCLibs.*`, `Microsoft.UI.Xaml.*`, `Microsoft.NET.*`, `Microsoft.SecHealthUI`, `Microsoft.WindowsTerminal`, and any graphics, audio or chipset driver package.
 
-## Procedure
+## Risk
 
-# ## Phase 1 : Inventory (read-only, 🟢)
+- Remove an app with winget or Settings: yellow.
+- Remove a provisioned app package (it affects new user accounts): red.
+- Anything that installs or removes a driver or a kernel service: red.
 
-```powershell
-$stamp = Get-Date -Format 'yyyy-MM-dd'
-$out   = "D:\2-Life\Ongoing Areas\PC Audit\Baselines"
-New-Item -ItemType Directory -Force -Path $out | Out-Null
+## Monthly update routine
 
-winget export -o "$out\winget-$env:COMPUTERNAME-$stamp.json" --include-versions --accept-source-agreements
-winget list --disable-interactivity | Out-File "$out\applist-$env:COMPUTERNAME-$stamp.txt"
-Get-AppxPackage | Select-Object Name, PackageFullName, NonRemovable | Export-Csv "$out\appx-$env:COMPUTERNAME-$stamp.csv" -NoTypeInformation
-Get-CimInstance Win32_StartupCommand | Select-Object Name, Command, Location, User | Export-Csv "$out\startup-$env:COMPUTERNAME-$stamp.csv" -NoTypeInformation
-Get-Service | Where-Object StartType -eq 'Automatic' | Select-Object Name, DisplayName, Status | Export-Csv "$out\services-auto-$env:COMPUTERNAME-$stamp.csv" -NoTypeInformation
-```
+`winget upgrade --include-unknown` lists updates. Run `winget upgrade --all` only after the user reads the list. Pin an app that must not change: `winget pin add --id <Id>`.
 
-# ## Phase 2 : Classify every entry
+## Copy a setup to a second PC
 
-| Bucket       | Meaning                                                     | Default action                 |
-| ------------ | ----------------------------------------------------------- | ------------------------------ |
-| Core         | Weekly use, load-bearing                                    | Keep, keep updated             |
-| Utility      | Occasional but genuinely useful                             | Keep, update quarterly         |
-| Vendor cruft | OEM/GPU/motherboard companion apps with background services | Propose removal 🟡             |
-| Stale        | Not launched in 90+ days, no dependency                     | Propose removal 🟡             |
-| Unknown      | Cannot identify publisher or purpose                        | Investigate, never auto-remove |
-| Protected    | Removing it breaks Windows or winget itself                 | Never remove                   |
+Review the saved export first and strip entries that belong to one machine. Then run `winget import --ignore-versions` on the other PC.
 
-**Protected, never propose removing:** `Microsoft.DesktopAppInstaller` (this is winget), `Microsoft.WindowsStore`, `Microsoft.VCLibs.*`, `Microsoft.UI.Xaml.*`, `Microsoft.NET.*`, `Microsoft.SecHealthUI`, `Microsoft.WindowsTerminal`, and anything with `NonRemovable = True`.
+## Never
 
-Report bucket counts before any recommendation.
+- Use a third-party debloat script or one-click tweaker.
+- Remove an app that the user has not seen in the list with its label.
+- State an install date or last-used date that is not in the inventory.
+- Remove an app only because it is Unknown.
 
-# ## Phase 3 : Startup and background impact
+## Hand off
 
-Cross-reference `Win32_StartupCommand` against Task Manager's startup impact rating and check scheduled tasks that behave like startup items. Measure boot cost from Event ID 100, don't assume it. Report the **top five** offenders by measured cost, not the whole list.
+- Slow PC with no clear app cause: `fix-my-computer`.
+- A crash after a removal: `pc-incident-forensics`.
+- GPU or chipset driver work: `fix-my-computer`.
 
-# ## Phase 4 : Debloat proposal
+## Done when
 
-A table, never a wall of commands. Maximum **8 removals per pass**: more than that and a regression becomes impossible to attribute.
-
-- Anything installing a driver, filter driver, or kernel service is 🔴.
-- Appx removals are 🟡; provisioned-package removals are 🔴 (they affect new user profiles too).
-- Never recommend a third-party "debloat script" or one-click tweaker, they bundle unattributable changes.
-
-# ## Phase 5 : Apply and record
-
-Restore point first if anything is 🔴 or touches services. Apply in one batch, reboot once, re-measure boot time. Write a fresh `winget export` to `Baselines\` so the post-state is reproducible. Update the hub's software section and its Approved Changes Log.
-
-## Update routine (monthly)
-
-```powershell
-winget upgrade --include-unknown
-winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements
-```
-
-Pin anything that must not move: `winget pin add --id <Id>`.
-
-## Machine-sync routine
-
-To make the laptop match the desktop's Core + Utility set: `winget import` from the desktop's saved export, `--ignore-versions`. Always review the export first and strip desktop-only entries before importing.
-
-## Output
-
-1. **Headline**: one line: what the inventory found, the biggest win.
-2. **Bucket counts**: Core / Utility / Vendor cruft / Stale / Unknown / Protected.
-3. **Top five startup offenders** with measured boot cost.
-4. **Removal table** (max 8 rows) with risk labels.
-5. **What to watch after**: the one measurement that proves it worked.
-
-## Quality rules
-
-1. Never remove something Jake hasn't seen listed and labelled first.
-2. If an app can't be identified, it stays, "Unknown" is never a removal reason.
-3. Don't touch anything Premiere Pro depends on without flagging it 🔴, video work is income-adjacent.
-4. Never assert install or last-used dates from memory, read them from the inventory.
-5. One pass, one reboot, one measurement.
+- The inventory files are in `pc/baselines/`.
+- Every removal appeared in the table first, with a label and an undo.
+- Boot time and startup count are measured before and after.

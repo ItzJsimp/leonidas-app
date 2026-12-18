@@ -1,107 +1,69 @@
 ---
-name: pc-incident-forensics
-description: "Investigate PC crashes, BSODs, freezes, and app faults via Event Viewer, minidumps, and system logs."
-category: pc
-scope: personal
-distribution: private
-disable-model-invocation: true
+name: "pc-incident-forensics"
+description: "Find the cause of a Windows crash, blue screen, freeze or unexpected restart from event logs and minidumps, and rank the causes with confidence. Use when a PC crashes, restarts alone or hangs."
+metadata:
+  scope: structural
+  category: pc
+  reach: aios
+  distribution: portable
 license: MIT
 ---
 
-<!-- package: skip (code-only) -->
+# PC Incident Forensics
 
-**Last updated:** 2026-08-15
+Read the evidence before you form an opinion. Give a confidence level with every cause.
 
-# PC incident & crash forensics
+Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: [`risk-gates`](../pc-profile/references/risk-gates.md).
 
-Evidence-first. Read logs and dumps before forming an opinion. Report a confidence level with every conclusion.
+## Steps
 
-Read [`skills/_shared/pc-machines.md`](../_shared/pc-machines.md) first.
+1. **Fix the timeline.** Ask for the time and what was running. If the user does not know the time, find Event 41 in the System log and read its properties, not only that it exists. Check Standing issues in the profile: a new crash may share a cause with an old one.
+2. **Pull the evidence (read only).** Read these around the incident time:
+   - Critical and error events in the System log.
+   - Application faults: Events 1000, 1001 and 1002.
+   - WHEA-Logger events.
+   - Minidumps in the `Minidump` folder inside the Windows folder.
+   - `Get-StorageReliabilityCounter` for each disk.
+   - Free space on the system drive, read live.
+3. **Read the signals in this order.**
 
-**Route away:** routine health scoring → [`pc-systems-engineer`](../pc-systems-engineer/SKILL.md). Low FPS or stutter with no crash → [`game-optimization`](../game-optimization/SKILL.md). Stream-only glitches → [`remote-streaming-sync`](../remote-streaming-sync/SKILL.md).
+   | Evidence | Meaning | Confidence |
+   | --- | --- | --- |
+   | WHEA-Logger error | A real hardware fault. It names the part. | Very high |
+   | Minidump naming a driver | That driver, or what it talks to | High |
+   | Rising read errors or wear on a disk | A failing disk | High |
+   | Event 1000 naming a module | A fault inside one app | Medium |
+   | Event 41 with bugcheck 0 | Power loss, heat, or a hang with no dump | Medium, cause unknown |
+   | Nothing in any log | Usually power, heat or a hard hang | Low. Set up live monitoring. |
 
-**Open incidents are live state, never cached here.** Read the hub's Pending Review and Known Standing Issues before starting, a new crash may share a root cause with something already open. A previous version of this exact skill hardcoded "C: at ~4% free" as a standing cause; it went stale the moment the real number changed and nobody updated the skill file. Don't repeat that, always re-read live.
+4. **Rank at most 3 causes.** Each has the evidence line, a level (likely, possible, unlikely) and the cheapest test that would confirm or remove it. Say "certain" only for a WHEA error or a repeated dump with the same driver.
+5. **Give one next test.** Pick the cheapest test that tells the top 2 causes apart.
+6. **Write the report** to `pc/incidents/<YYYY-MM-DD>-<slug>.md`. Use [`references/incident-template.md`](references/incident-template.md). Status stays Open until the symptom does not return over a set period.
 
-## Procedure
+## Traps
 
-# ## Phase 1 : Fix the timeline
+- Event 41 only says Windows did not shut down cleanly. It is not a cause.
+- A graphics driver in a dump is often the victim, not the cause.
+- Do not start with a memory test. It takes hours. Run it when WHEA or the bugcheck points at memory.
+- A nearly full system drive causes strange faults. Rule it in or out early.
+- Change one thing at a time.
 
-Get the approximate incident time and what was running. Without a timestamp you are reading noise. An unexpected shutdown always leaves an Event 41, pull it if Jake doesn't know the time, and **read its properties, not just that it fired**: a non-zero `BugcheckCode` means a blue screen with a dump to read; zero code with `PowerButton = False` points at power, thermal, or a hard hang, a different investigation entirely.
+## Never
 
-# ## Phase 2 : Pull the evidence (read-only, 🟢)
+- Name a cause without quoting its evidence.
+- Mark an incident resolved because a change was made. Mark it resolved when the symptom stops.
+- Advise a reinstall, a BIOS flash or a part purchase as a first step.
+- Batch changes while testing.
+- Fake certainty. "Unknown, and here is how we catch it next time" is a valid answer.
 
-Critical/error events either side of the incident window, application faults (Event 1000/1001/1002), storage reliability counters, minidumps in `C:\Windows\Minidump`, and WHEA-Logger hardware errors. Exact commands live in the Toolkit.
+## Hand off
 
-# ## Phase 3 : Read the signal, in priority order
+- A routine health check: `fix-my-computer`.
+- Low FPS or stutter with no crash: `game-optimization`.
+- A crash only during a stream: `remote-streaming-sync`.
 
-| Evidence                     | Meaning                                            | Confidence                 |
-| ---------------------------- | -------------------------------------------------- | -------------------------- |
-| WHEA-Logger error            | Genuine hardware fault, names the component        | Very high                  |
-| Minidump with a driver name  | That driver, or what it talks to                   | High                       |
-| Event 41, bugcheck 0         | Hard power event, PSU, thermal, or a dumpless hang | Medium, cause unknown      |
-| Climbing wear or read errors | Failing storage                                    | High                       |
-| Event 1000 naming a module   | App-level fault                                    | Medium                     |
-| Nothing in any log           | Almost always power, thermal, or a hard hang       | Low, needs live monitoring |
+## Done when
 
-# ## Phase 4 : Rank causes honestly
-
-At most three candidates, each with the specific evidence line, a confidence level (Likely / Possible / Unlikely), and the single cheapest test that would confirm or eliminate it. Never present one cause as certain unless a WHEA error or a clean minidump names it. "The logs do not tell us" is a valid conclusion.
-
-# ## Phase 5 : Write the incident report
-
-One file per incident: `D:\2-Life\Ongoing Areas\PC Audit\Incidents\<YYYY-MM-DD>-<slug>.md`
-
-```markdown
-# Incident: <what happened> : <date>
-
-**Machine:** <hostname>
-**Time:** <timestamp>
-**Running at the time:** <apps/games>
-**Symptom:** <what Jake observed>
-
-## Evidence
-
-- <event id / dump / counter, with the actual value>
-
-## Candidate causes
-
-| Cause | Confidence | Supporting evidence | Test to confirm |
-
-## Verdict
-
-<one paragraph>
-
-## Action taken
-
-<what changed, or "none, monitoring">
-
-## Status
-
-Open / Monitoring / Resolved <date>
-```
-
-Stays **Open** until a repeat is observed or ruled out over a defined period. Never mark resolved because a change was made, only because the symptom stopped.
-
-## The common traps
-
-- Event 41 is not a cause, it only means Windows was not shut down cleanly.
-- Correlation is not attribution, a driver in a dump is often the victim, especially graphics drivers.
-- Do not run a memory test first, it takes hours and is usually negative. Run it when WHEA or a bugcheck pattern points at memory, and note the desktop's mixed RAM kit is a legitimate above-baseline suspect.
-- A nearly-full `C:` causes weird failures, rule it in or out early, checking the live figure, never a remembered one.
-- One change at a time, or you learn nothing from the outcome.
-
-## Output
-
-1. **What happened**: one line, plain language.
-2. **What the evidence says**: the two or three log lines that matter, quoted with real values.
-3. **Ranked causes**: max three, each with a confidence level.
-4. **Next test**: exactly one, the cheapest that discriminates between the top two.
-5. **Report path**: where the incident file was written.
-
-## Quality rules
-
-1. Never name a cause without quoting the evidence for it.
-2. Never say "resolved" without a clean observation period.
-3. Never recommend a reinstall, BIOS flash, or hardware purchase as a first response.
-4. Never batch diagnostic changes.
-5. If the logs are silent, say so, an honest "unknown, here's how we catch it next time" beats a confident wrong answer.
+- The report file exists, with real values from the logs.
+- The reply names at most 3 causes, each with a confidence level, and one next test.
+- The profile Standing issues list shows the incident as Open or Resolved.

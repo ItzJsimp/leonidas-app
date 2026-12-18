@@ -4,6 +4,7 @@ description: "Write plain-language patch notes, illustrated update stories, and 
 category: code
 scope: structural
 distribution: private
+license: MIT
 ---
 
 # Leonidas releases

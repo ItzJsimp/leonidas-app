@@ -258,6 +258,40 @@ Models with an output price under $5 per million tokens at low or medium effort.
 **Model ranking**:
 The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_rank_models`. The user bans or pins models in Settings or in the AIOS `model-tiers.json`.
 
+### Agents & board
+
+**Agent**:
+A named definition with a model, tools, skills and limits. A chat can call it, and a Duty can run it in the background.
+_Avoid_: subagent (in UI text), worker, bot
+
+**Duty**:
+The standing job of an agent: which cards it takes, when it wakes and its autonomy level.
+_Avoid_: lane, job, cron, shift
+
+**On duty**:
+The state of an agent whose Duty is switched on. It takes cards in the background while Leonidas runs, also with the window closed.
+_Avoid_: always-on, active, enabled
+
+**Assignee**:
+The one agent or person named on a card as its owner. An on-duty agent also takes unassigned cards that match its Duty.
+_Avoid_: owner, claimer
+
+**Autonomy level**:
+Stop at review or Full finish. Set per agent; a card can force Stop at review.
+_Avoid_: autopilot, trust mode, permission mode
+
+**Reviewer**:
+An agent whose Duty owns the Review stage. It checks one card's work before the card lands.
+_Avoid_: checker, verifier, QA
+
+**Steward**:
+The 24/7 board supervisor. Free script checks find duplicates, card loops, stuck runs and bad routing; an agent wakes only for a judgment call.
+_Avoid_: reviewer, dispatcher, lead, board keeper
+
+**Stage**:
+One board column that a Duty can own, such as To do, Review or Land. A card moves stage to stage.
+_Avoid_: lane, step, phase
+
 ### Automations and saved items
 
 **Scheduled task**:
