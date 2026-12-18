@@ -201,6 +201,23 @@ it.layer(NodeServices.layer)("PairingGrantStore.layer", (it) => {
     ),
   );
 
+  it.effect("locks pairing for a minute after 10 wrong codes", () =>
+    Effect.gen(function* () {
+      const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
+      const issued = yield* bootstrapCredentials.issueOneTimeToken();
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        yield* Effect.flip(bootstrapCredentials.consume(`WRONGCODE${attempt}`));
+      }
+      const locked = yield* Effect.flip(bootstrapCredentials.consume(issued.credential));
+      expect(locked._tag).toBe("UnknownBootstrapCredentialError");
+
+      yield* TestClock.adjust(Duration.seconds(61));
+      const granted = yield* bootstrapCredentials.consume(issued.credential);
+      expect(granted.method).toBe("one-time-token");
+    }).pipe(Effect.provide(Layer.merge(layerPairingGrantStore(), TestClock.layer()))),
+  );
+
   it.effect("accepts rotating desktop bootstrap tokens derived from the desktop secret", () =>
     Effect.gen(function* () {
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;

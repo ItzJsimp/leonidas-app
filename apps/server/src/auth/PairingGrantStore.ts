@@ -250,6 +250,8 @@ type ConsumeResult =
 const DEFAULT_ONE_TIME_TOKEN_TTL_MINUTES = Duration.minutes(5);
 const DESKTOP_BOOTSTRAP_TTL_HOURS = Duration.hours(24);
 const DEV_STARTUP_TTL_HOURS = Duration.hours(24);
+const PAIRING_MAX_FAILURES = 10;
+const PAIRING_LOCKOUT_MS = 60_000;
 const PAIRING_TOKEN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PAIRING_TOKEN_LENGTH = 12;
 const PAIRING_TOKEN_REJECTION_LIMIT =
@@ -605,6 +607,30 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  // shortcut: one counter for the whole server, not one per remote address. A remote guesser can
+  // lock pairing for PAIRING_LOCKOUT_MS; upgrade to a per-address key when the HTTP layer passes one in.
+  const failuresRef = yield* Ref.make({ count: 0, lockedUntil: 0 });
+  const limitedConsume: PairingGrantStore["Service"]["consume"] = Effect.fn(
+    "PairingGrantStore.limitedConsume",
+  )(function* (credential, input) {
+    const nowMs = (yield* DateTime.now).epochMilliseconds;
+    if ((yield* Ref.get(failuresRef)).lockedUntil > nowMs) {
+      return yield* new UnknownBootstrapCredentialError({});
+    }
+    return yield* consume(credential, input).pipe(
+      Effect.tap(() => Ref.set(failuresRef, { count: 0, lockedUntil: 0 })),
+      Effect.tapError((error) =>
+        error._tag === "UnknownBootstrapCredentialError"
+          ? Ref.update(failuresRef, ({ count }) =>
+              count + 1 >= PAIRING_MAX_FAILURES
+                ? { count: 0, lockedUntil: nowMs + PAIRING_LOCKOUT_MS }
+                : { count: count + 1, lockedUntil: 0 },
+            )
+          : Effect.void,
+      ),
+    );
+  });
+
   return PairingGrantStore.of({
     issueOneTimeToken,
     listActive,
@@ -612,7 +638,7 @@ export const make = Effect.gen(function* () {
       return Stream.fromPubSub(changesPubSub);
     },
     revoke,
-    consume,
+    consume: limitedConsume,
   });
 });
 
