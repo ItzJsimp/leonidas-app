@@ -3,8 +3,19 @@ import * as DateTime from "effect/DateTime";
 
 export type TurnPerfProjection = Pick<
   OrchestrationV2ThreadProjection,
-  "runs" | "attempts" | "nodes" | "providerTurns"
->;
+  "runs" | "attempts" | "nodes" | "providerTurns" | "providerThreads"
+> & { readonly thread?: Pick<OrchestrationV2ThreadProjection["thread"], "activeProviderThreadId"> };
+
+/** The numbers the chat's context meter shows. Null fields were not reported. */
+export interface TurnContext {
+  readonly usedTokens: number;
+  readonly maxTokens: number | null;
+  readonly percentUsed: number | null;
+  readonly inputTokens: number | null;
+  readonly cachedInputTokens: number | null;
+  readonly cacheExpiresAt: string | null;
+  readonly reportedAt: string | null;
+}
 
 export interface TurnPerf {
   readonly ordinal: number;
@@ -19,6 +30,7 @@ export interface TurnPerf {
   readonly toolCalls: number;
   readonly inputTokens: number | null;
   readonly outputTokens: number | null;
+  readonly cachedInputTokens: number | null;
 }
 
 export interface TurnPerfChange {
@@ -55,6 +67,7 @@ export function turnPerf(projection: TurnPerfProjection, limit: number): Readonl
         .map((turn) => ({
           input: turn.turnTokenUsage?.inputTokens ?? turn.tokenUsage?.inputTokens,
           output: turn.turnTokenUsage?.outputTokens ?? turn.tokenUsage?.outputTokens,
+          cached: turn.turnTokenUsage?.cachedInputTokens ?? turn.tokenUsage?.cachedInputTokens,
         }));
       const total = (pick: (usage: (typeof usages)[number]) => number | undefined) => {
         const known = usages.map(pick).filter((value): value is number => value !== undefined);
@@ -70,8 +83,39 @@ export function turnPerf(projection: TurnPerfProjection, limit: number): Readonl
         toolCalls: tools.length,
         inputTokens: total((usage) => usage.input),
         outputTokens: total((usage) => usage.output),
+        cachedInputTokens: total((usage) => usage.cached),
       };
     });
+}
+
+/** The newest model-call report, as the meter shows it. The provider thread snapshot fills in when no turn reported. */
+export function turnContext(projection: TurnPerfProjection): TurnContext | null {
+  let live: (typeof projection.providerTurns)[number]["tokenUsage"];
+  for (const { tokenUsage } of projection.providerTurns) {
+    if (tokenUsage === undefined) continue;
+    if (live === undefined || Date.parse(tokenUsage.updatedAt) >= Date.parse(live.updatedAt))
+      live = tokenUsage;
+  }
+  const snapshot = projection.providerThreads.find(
+    (thread) => thread.id === projection.thread?.activeProviderThreadId,
+  )?.contextUsage;
+  const usedTokens = live?.usedTokens ?? snapshot?.usedTokens;
+  if (usedTokens === undefined) return null;
+  const maxTokens = live?.maxTokens || snapshot?.maxTokens || null;
+  const anchor = live?.promptCacheAnchorAt;
+  return {
+    usedTokens,
+    maxTokens,
+    percentUsed: maxTokens === null ? null : Math.round((usedTokens / maxTokens) * 1000) / 10,
+    inputTokens: live?.inputTokens ?? null,
+    cachedInputTokens: live?.cachedInputTokens ?? null,
+    cacheExpiresAt:
+      live?.promptCacheExpiresAt ??
+      (anchor !== undefined && live?.promptCacheTtlMs !== undefined
+        ? new Date(Date.parse(anchor) + live.promptCacheTtlMs).toISOString()
+        : null),
+    reportedAt: live?.updatedAt ?? null,
+  };
 }
 
 /** The change from the run before the newest finished run to the newest finished run, or null. */

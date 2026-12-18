@@ -229,12 +229,23 @@ const PerfTurnReportTool = Tool.make("leo_perf_turn_report", {
     ThreadManagementService.ThreadManagementService,
   ],
   description:
-    "Read timing and token counts for a thread's newest runs (default: this thread), newest first. `change` is the newest finished run minus the one before it. No message text. Use it for performance-gate numbers.",
+    "Read context size, timing and token counts for a thread (default: this thread). `context` is the meter: used, window, percent, cache. `runs` are the newest runs, newest first. `change` is the newest finished run minus the one before it. No message text. Use it for performance-gate numbers.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))),
   }),
   success: Schema.Struct({
+    context: Schema.NullOr(
+      Schema.Struct({
+        usedTokens: Schema.Number,
+        maxTokens: NullableNumber,
+        percentUsed: NullableNumber,
+        inputTokens: NullableNumber,
+        cachedInputTokens: NullableNumber,
+        cacheExpiresAt: Schema.NullOr(Schema.String),
+        reportedAt: Schema.NullOr(Schema.String),
+      }),
+    ),
     runs: Schema.Array(
       Schema.Struct({
         ordinal: Schema.Number,
@@ -246,6 +257,7 @@ const PerfTurnReportTool = Tool.make("leo_perf_turn_report", {
         toolCalls: Schema.Number,
         inputTokens: NullableNumber,
         outputTokens: NullableNumber,
+        cachedInputTokens: NullableNumber,
       }),
     ),
     change: Schema.NullOr(

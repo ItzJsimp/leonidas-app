@@ -7,7 +7,7 @@ import * as Clock from "effect/Clock";
 import { readMemory, searchMemory } from "#server/aiosMemory/aiosMemory.ts";
 import * as Calendar from "#server/calendar/Calendar.ts";
 import { calendarEvents, rangeError } from "#server/calendar/calendarEvents.ts";
-import { compareTurns, turnPerf } from "#server/diagnostics/turnPerfReport.ts";
+import { compareTurns, turnContext, turnPerf } from "#server/diagnostics/turnPerfReport.ts";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
 import { pickModel } from "#server/localModels/modelPick.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
@@ -210,9 +210,10 @@ export const layer = McpToolAccess.toLayer(InsightToolkit, {
         "attempts",
         "nodes",
         "providerTurns",
+        "providerThreads",
       ]);
       const runs = turnPerf(projection, limit ?? 5);
-      return { runs, change: compareTurns(runs) };
+      return { context: turnContext(projection), runs, change: compareTurns(runs) };
     }),
   ),
   leo_calendar_events: McpToolAccess.reads(({ from, to }) =>
