@@ -34,6 +34,7 @@ import {
   type TaskDashboard,
   type TaskView,
 } from "./taskBoard.logic";
+import { Starts } from "~/teach/Starts";
 import { FocusSection } from "./FocusSection";
 import type { FocusList } from "./tasksPage.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
@@ -611,24 +612,27 @@ export function TaskDashboardView(props: TaskDashboardViewProps) {
 
   if (tasks.length === 0) {
     return (
-      <Empty size="compact">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ListChecksIcon />
-          </EmptyMedia>
-          <EmptyTitle>No tasks yet</EmptyTitle>
-          <EmptyDescription>
-            Tasks come from the files in your AIOS task folder. Add a file there, or create a task
-            here. It shows on this page.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button onClick={onCreate}>
-            <PlusIcon />
-            New task
-          </Button>
-        </EmptyContent>
-      </Empty>
+      <div className="grid gap-4">
+        <Empty size="compact">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ListChecksIcon />
+            </EmptyMedia>
+            <EmptyTitle>No tasks yet</EmptyTitle>
+            <EmptyDescription>
+              Tasks come from the files in your AIOS task folder. Add a file there, or create a task
+              here. It shows on this page.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={onCreate}>
+              <PlusIcon />
+              New task
+            </Button>
+          </EmptyContent>
+        </Empty>
+        <Starts page="tasks" className="pb-16" />
+      </div>
     );
   }
 

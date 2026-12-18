@@ -20,7 +20,7 @@ import { createContext, type ReactNode, useContext } from "react";
 
 import { useClientSettings, useUpdateClientSettings } from "../../hooks/useSettings";
 
-export const DETAILS_SECTION_IDS = [
+const DETAILS_SECTION_IDS = [
   "project",
   "context",
   "limits",

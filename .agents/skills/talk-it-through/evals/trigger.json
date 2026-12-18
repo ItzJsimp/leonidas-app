@@ -1,0 +1,85 @@
+{
+  "description_sha256": "95d6570c40da44e4ccc47c637000fa9184f36c0391eb6ad52f93ecce0dd6bb80",
+  "queries": [
+    {
+      "query": "I'm really stressed about my job and need to vent for a minute",
+      "should_trigger": true
+    },
+    {
+      "query": "can we talk through something, me and my sister had a huge fight",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i tell my best friend i'm upset with her without ruining it",
+      "should_trigger": true
+    },
+    {
+      "query": "i can't decide whether to move to another city for a job, help me think",
+      "should_trigger": true
+    },
+    {
+      "query": "feeling overwhelmed lately and i dont know where to start",
+      "should_trigger": true
+    },
+    {
+      "query": "should i lease or buy a car? i keep going back and forth",
+      "should_trigger": true
+    },
+    {
+      "query": "my boss criticized me in front of everyone and i'm still shaking",
+      "should_trigger": true
+    },
+    {
+      "query": "help me prepare for a hard talk with my dad about money",
+      "should_trigger": true
+    },
+    {
+      "query": "i just need someone to listen right now",
+      "should_trigger": true
+    },
+    {
+      "query": "weighing two job offers, one pays more, one feels better, ugh",
+      "should_trigger": true
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    }
+  ]
+}

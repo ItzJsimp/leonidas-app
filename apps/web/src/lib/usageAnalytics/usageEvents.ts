@@ -1,5 +1,7 @@
 import { ClientSettingsSchema, PROVIDER_DISPLAY_NAMES, ServerSettings } from "@t3tools/contracts";
 
+import { START_PAGES } from "../../teach/startPages";
+
 /**
  * Usage events: the only data Leonidas can send about how the app is used.
  * Every event has a fixed name and a fixed list of numeric or enum fields, so a
@@ -25,6 +27,18 @@ export const USAGE_EVENT_NAMES = [
   "update_downloaded",
   "update_installed",
   "feedback_sent",
+  "job_turned_on",
+  "start_pressed",
+  "tip_accepted",
+  "tip_refused",
+  "tour_finished",
+  "tour_skipped",
+  "app_startup",
+  "ui_smoothness",
+  "resource_sample",
+  "feature_first_use",
+  "rage_click",
+  "cohort_return",
 ] as const;
 export type UsageEventName = (typeof USAGE_EVENT_NAMES)[number];
 
@@ -64,8 +78,12 @@ export const USAGE_UI_ELEMENT_IDS = [
   "open_usage",
   "add_provider",
   "send_feedback",
+  "thread_sweep",
 ] as const;
 export type UsageUiElementId = (typeof USAGE_UI_ELEMENT_IDS)[number];
+
+/** Days after install that a return is counted for (day 1, 7 and 30 retention). */
+export const USAGE_COHORT_DAYS = [1, 7, 30] as const;
 
 export const USAGE_ERROR_KINDS = ["chunk_load", "server_unreachable", "other"] as const;
 export type UsageErrorKind = (typeof USAGE_ERROR_KINDS)[number];
@@ -101,6 +119,21 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   update_downloaded: [],
   update_installed: [],
   feedback_sent: [],
+  job_turned_on: [],
+  start_pressed: [],
+  tip_accepted: [],
+  tip_refused: [],
+  // How many stops the user saw. The tour is the same for everyone, so this holds no personal data.
+  tour_finished: ["stops_seen"],
+  tour_skipped: ["stops_seen"],
+  // Performance switch. Whole milliseconds, counts and rounded sizes only.
+  app_startup: ["ms", "ms_dom_ready", "ms_first_paint"],
+  ui_smoothness: ["seconds", "long_tasks", "ms", "longest_task_ms"],
+  resource_sample: ["heap_mb", "dom_nodes"],
+  // Usage switch. The feature is always a fixed id; the cohort day is 1, 7 or 30.
+  feature_first_use: [],
+  rage_click: [],
+  cohort_return: ["day"],
   aios_shape: ["aios_detected", "skills_count", "task_cards_count", "memory_files_present"],
 };
 
@@ -118,7 +151,7 @@ export function sanitizeUsageProperties(
       clean[key] = Math.round(value);
     }
   }
-  if (name === "feature_used") {
+  if (name === "feature_used" || name === "feature_first_use" || name === "rage_click") {
     const feature = properties.feature;
     if ((USAGE_FEATURE_IDS as readonly unknown[]).includes(feature)) {
       clean.feature = feature as string;
@@ -144,6 +177,16 @@ export function sanitizeUsageProperties(
       clean.element = element as string;
     }
   }
+  if (name === "start_pressed") {
+    // The page is from a fixed list. The start is a short id that only the start data makes, and
+    // the pattern keeps any typed sentence out.
+    const page = properties.page;
+    const start = properties.start;
+    if ((START_PAGES as readonly unknown[]).includes(page)) {
+      clean.page = page as string;
+      if (typeof start === "string" && /^[a-z]+(?:-[a-z]+){0,4}$/.test(start)) clean.start = start;
+    }
+  }
   if (name === "setup_step_completed" || name === "setup_abandoned_at_step") {
     const step = properties.step;
     if ((USAGE_SETUP_STEP_IDS as readonly unknown[]).includes(step)) {
@@ -155,15 +198,23 @@ export function sanitizeUsageProperties(
 
 /** True when the event has everything it needs to be worth sending. */
 export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProperties): boolean {
-  if (name === "feature_used") return typeof props.feature === "string";
+  if (name === "feature_used" || name === "feature_first_use" || name === "rage_click") {
+    return typeof props.feature === "string";
+  }
+  if (name === "cohort_return")
+    return (USAGE_COHORT_DAYS as readonly unknown[]).includes(props.day);
   if (name === "setup_step_completed" || name === "setup_abandoned_at_step") {
     return typeof props.step === "string";
   }
   if (name === "settings_changed") return typeof props.key === "string";
   if (name === "error_shown") return typeof props.kind === "string";
   if (name === "ui_element_clicked") return typeof props.element === "string";
+  if (name === "start_pressed") return typeof props.page === "string";
   if (name === "messages_sent") return typeof props.count === "number" && props.count >= 1;
   if (name === "time_to_first_message") return typeof props.seconds === "number";
+  if (name === "app_startup") return typeof props.ms === "number";
+  if (name === "ui_smoothness") return typeof props.seconds === "number" && props.seconds >= 1;
+  if (name === "resource_sample") return typeof props.heap_mb === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "setup_completed") return typeof props.seconds_to_setup === "number";
   return true;

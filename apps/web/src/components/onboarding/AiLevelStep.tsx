@@ -48,8 +48,7 @@ export function AiLevelStep({
         ))}
       </RadioGroup>
       <p className="text-sm text-muted-foreground">
-        For thirty days, your guide gives written tips, daily practice, and weekly checks. AI
-        explanations run only when you request them.
+        For thirty days, your guide offers short weekly checks. They use no AI credits.
       </p>
       <div className="flex justify-between gap-2">
         <Button type="button" variant="ghost" onClick={onBack}>

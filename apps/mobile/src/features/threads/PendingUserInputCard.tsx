@@ -24,30 +24,31 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
-import type { PendingUserInput, PendingUserInputDraftAnswer } from "../../lib/threadActivity";
+import {
+  isPendingUserInputDraftSkipped,
+  type PendingUserInput,
+  type PendingUserInputDraftAnswer,
+} from "../../lib/threadActivity";
 import {
   PendingUserInputFooter,
   PendingUserInputQuestionBody,
+  PendingUserInputReviewDrawer,
   PendingUserInputStepPills,
 } from "./PendingUserInputStepContent";
-import {
-  USER_INPUT_AUTO_SUBMIT_DELAY_MS,
-  USER_INPUT_TOGGLE_DURATION_MS,
-} from "./pendingUserInputLayout";
+import { USER_INPUT_TOGGLE_DURATION_MS } from "./pendingUserInputLayout";
 import {
   clampPendingUserInputStepIndex,
-  countAnsweredPendingUserInputQuestions,
+  countPendingUserInputAnswerBreakdown,
   derivePendingUserInputPrimaryAction,
   findNextUnansweredQuestionIndex,
-  getRecommendedOptionValue,
-  isCustomAnswerInputVisible,
   isPendingUserInputQuestionAnswered,
-  normalizePendingUserInputAdditionalContext,
   resolveOptionSelectionTransition,
   resolveSkipQuestionTransition,
+  USER_INPUT_AUTO_ADVANCE_DELAY_MS,
+  USER_INPUT_STEP_CHANGE_GUARD_MS,
   type PendingUserInputStepTransition,
   type UserInputSubmitOptions,
-} from "./pendingUserInputStepper";
+} from "../../lib/pendingUserInputStepper";
 
 export interface PendingUserInputCardProps {
   readonly canOperateThread: boolean;
@@ -89,270 +90,209 @@ const EXPANDED_CARD_IS_OVERLAY = Platform.OS === "ios";
 
 const CARD_LAYOUT_TRANSITION = LinearTransition.duration(200);
 
+function isWithinStepChangeGuard(lastStepChangeAt: number): boolean {
+  return lastStepChangeAt > 0 && Date.now() - lastStepChangeAt < USER_INPUT_STEP_CHANGE_GUARD_MS;
+}
+
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const requestId = props.pendingUserInput.requestId;
   const questions = props.pendingUserInput.questions;
   const questionCount = questions.length;
+  const isMultiQuestion = questionCount > 1;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === requestId;
   const responseDisabled = !canRespond || isResponding;
-  const canAutoSubmit = props.canOperateThread && !responseDisabled;
 
   const [stepState, setStepState] = useState<{
     readonly requestId: RuntimeRequestId;
     readonly index: number;
   }>({ requestId, index: 0 });
-  const [customOpenState, setCustomOpenState] = useState<{
+  const [reviewOpenState, setReviewOpenState] = useState<{
     readonly requestId: RuntimeRequestId;
-    readonly byQuestionId: Record<string, boolean>;
-    readonly autoFocusQuestionId: string | null;
-  }>({ requestId, byQuestionId: {}, autoFocusQuestionId: null });
-  const [contextState, setContextState] = useState<{
-    readonly requestId: RuntimeRequestId;
-    readonly expanded: boolean;
-    readonly autoFocus: boolean;
-  }>({ requestId, expanded: false, autoFocus: false });
-  const [autoSubmitConfirm, setAutoSubmitConfirm] = useState<{
+    readonly open: boolean;
+  }>({ requestId, open: false });
+  const [optimisticSelect, setOptimisticSelect] = useState<{
     readonly requestId: RuntimeRequestId;
     readonly questionId: string;
     readonly optionValue: string;
   } | null>(null);
 
-  const autoSubmitTimerRef = useRef<{
+  const autoAdvanceTimerRef = useRef<{
     readonly requestId: RuntimeRequestId;
     readonly timer: ReturnType<typeof setTimeout>;
   } | null>(null);
+  const lastStepChangeAtRef = useRef<number>(0);
   const bodyScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const clearAutoSubmitTimer = useCallback(() => {
-    if (autoSubmitTimerRef.current !== null) {
-      clearTimeout(autoSubmitTimerRef.current.timer);
-      autoSubmitTimerRef.current = null;
+  const clearAutoAdvanceTimer = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      clearTimeout(autoAdvanceTimerRef.current.timer);
+      autoAdvanceTimerRef.current = null;
     }
   }, []);
 
-  const cancelPendingAutoSubmit = useCallback(() => {
-    clearAutoSubmitTimer();
-    setAutoSubmitConfirm(null);
-  }, [clearAutoSubmitTimer]);
+  const cancelPendingAutoAdvance = useCallback(() => {
+    clearAutoAdvanceTimer();
+    setOptimisticSelect(null);
+  }, [clearAutoAdvanceTimer]);
 
   useEffect(() => {
-    const pending = autoSubmitTimerRef.current;
+    const pending = autoAdvanceTimerRef.current;
     if (pending && (props.collapsed || pending.requestId !== requestId)) {
-      clearAutoSubmitTimer();
+      clearAutoAdvanceTimer();
     }
     return () => {
-      clearAutoSubmitTimer();
+      clearAutoAdvanceTimer();
     };
-  }, [clearAutoSubmitTimer, props.collapsed, requestId]);
+  }, [clearAutoAdvanceTimer, props.collapsed, requestId]);
 
   const rawIndex = stepState.requestId === requestId ? stepState.index : 0;
   const activeIndex = clampPendingUserInputStepIndex(rawIndex, questionCount);
   const activeQuestion = questions[activeIndex];
   const activeDraft = activeQuestion ? props.drafts[activeQuestion.id] : undefined;
+  const isLastStep = questionCount <= 1 || activeIndex >= questionCount - 1;
+  const reviewOpen = reviewOpenState.requestId === requestId && reviewOpenState.open;
 
-  const customOpenByQuestionId =
-    customOpenState.requestId === requestId ? customOpenState.byQuestionId : {};
-  const autoFocusQuestionId =
-    customOpenState.requestId === requestId ? customOpenState.autoFocusQuestionId : null;
-  const customInputVisible = activeQuestion
-    ? isCustomAnswerInputVisible({
-        question: activeQuestion,
-        draft: activeDraft,
-        explicitlyOpen: Boolean(customOpenByQuestionId[activeQuestion.id]),
-      })
-    : false;
-
-  const contextExpanded = contextState.requestId === requestId ? contextState.expanded : false;
-  const contextAutoFocus = contextState.requestId === requestId ? contextState.autoFocus : false;
-  const hasAdditionalContext =
-    normalizePendingUserInputAdditionalContext(props.additionalContext) !== undefined;
-
-  const activeAutoSubmitConfirm =
-    !props.collapsed && autoSubmitConfirm !== null && autoSubmitConfirm.requestId === requestId
-      ? autoSubmitConfirm
-      : null;
-  const isAutoSubmitting = activeAutoSubmitConfirm !== null;
-
-  const answeredCount = countAnsweredPendingUserInputQuestions(questions, props.drafts);
+  const breakdown = countPendingUserInputAnswerBreakdown(questions, props.drafts);
   const activeQuestionAnswered = activeQuestion
     ? isPendingUserInputQuestionAnswered(activeQuestion, activeDraft)
     : false;
+  const activeQuestionSkipped = isPendingUserInputDraftSkipped(activeDraft);
   const nextUnansweredIndex = findNextUnansweredQuestionIndex(questions, props.drafts, activeIndex);
-  const recommendedOptionForActive = activeQuestion
-    ? getRecommendedOptionValue(activeQuestion)
-    : null;
+
+  const isNoteMode =
+    activeQuestion !== undefined &&
+    (activeQuestion.allowCustomAnswer === false ||
+      (isLastStep &&
+        !activeQuestion.multiSelect &&
+        activeQuestion.initialAnswer === undefined &&
+        activeQuestion.options.length > 0 &&
+        (activeDraft?.selectedOptionValues?.length ?? 0) > 0));
 
   const navigateToStep = useCallback(
     (nextIndex: number) => {
-      cancelPendingAutoSubmit();
+      cancelPendingAutoAdvance();
       const clamped = clampPendingUserInputStepIndex(nextIndex, questionCount);
+      lastStepChangeAtRef.current = Date.now();
       setStepState({ requestId, index: clamped });
-      setCustomOpenState((current) =>
-        current.requestId === requestId
-          ? { ...current, autoFocusQuestionId: null }
-          : { requestId, byQuestionId: {}, autoFocusQuestionId: null },
-      );
+      setReviewOpenState({ requestId, open: false });
       bodyScrollRef.current?.scrollTo({ y: 0, animated: false });
     },
-    [cancelPendingAutoSubmit, questionCount, requestId],
+    [cancelPendingAutoAdvance, questionCount, requestId],
   );
 
   const applyStepperTransition = useCallback(
-    (question: ThreadUserInputQuestion, transition: PendingUserInputStepTransition) => {
+    (
+      question: ThreadUserInputQuestion,
+      transition: PendingUserInputStepTransition,
+      selectedOptionValue?: string,
+    ) => {
       props.onApplyDrafts(requestId, transition.nextDrafts);
       if (transition.kind === "advance") {
-        navigateToStep(transition.nextIndex);
-        return;
-      }
-      if (transition.kind === "auto-submit") {
-        Keyboard.dismiss();
-        setAutoSubmitConfirm({
-          requestId,
-          questionId: question.id,
-          optionValue: transition.selectedOptionValue,
-        });
-        const answersToSubmit = transition.answers;
-        const additionalContext = props.additionalContext;
-        clearAutoSubmitTimer();
-        const timer = setTimeout(() => {
-          autoSubmitTimerRef.current = null;
-          setAutoSubmitConfirm(null);
-          void props.onSubmit({
-            answers: answersToSubmit,
-            additionalContext,
+        if (selectedOptionValue) {
+          setOptimisticSelect({
+            requestId,
+            questionId: question.id,
+            optionValue: selectedOptionValue,
           });
-        }, USER_INPUT_AUTO_SUBMIT_DELAY_MS);
-        autoSubmitTimerRef.current = { requestId, timer };
+          clearAutoAdvanceTimer();
+          const timer = setTimeout(() => {
+            autoAdvanceTimerRef.current = null;
+            navigateToStep(transition.nextIndex);
+          }, USER_INPUT_AUTO_ADVANCE_DELAY_MS);
+          autoAdvanceTimerRef.current = { requestId, timer };
+        } else {
+          navigateToStep(transition.nextIndex);
+        }
       }
     },
-    [clearAutoSubmitTimer, navigateToStep, props, requestId],
+    [clearAutoAdvanceTimer, navigateToStep, props, requestId],
   );
 
   const handleSelectOption = (optionValue: string) => {
-    if (!activeQuestion || responseDisabled) {
+    if (
+      !activeQuestion ||
+      responseDisabled ||
+      isWithinStepChangeGuard(lastStepChangeAtRef.current)
+    ) {
       return;
     }
-    cancelPendingAutoSubmit();
-    applyStepperTransition(
-      activeQuestion,
-      resolveOptionSelectionTransition({
-        questions,
-        drafts: props.drafts,
-        activeIndex,
-        optionValue,
-        customInputOpen: customInputVisible,
-        contextExpanded,
-        additionalContext: props.additionalContext,
-        canAutoSubmit,
-      }),
-    );
+    cancelPendingAutoAdvance();
+    const transition = resolveOptionSelectionTransition({
+      questions,
+      drafts: props.drafts,
+      activeIndex,
+      optionValue,
+      customInputOpen: false,
+      contextExpanded: false,
+      additionalContext: props.additionalContext,
+      canAutoSubmit: false,
+    });
+    applyStepperTransition(activeQuestion, transition, optionValue);
   };
 
   const handleSkipQuestion = () => {
-    if (!activeQuestion || responseDisabled) {
+    if (
+      !activeQuestion ||
+      responseDisabled ||
+      isWithinStepChangeGuard(lastStepChangeAtRef.current)
+    ) {
       return;
     }
-    cancelPendingAutoSubmit();
+    cancelPendingAutoAdvance();
     const transition = resolveSkipQuestionTransition({
       questions,
       drafts: props.drafts,
       activeIndex,
-      customInputOpen: customInputVisible,
-      contextExpanded,
+      customInputOpen: false,
+      contextExpanded: false,
       additionalContext: props.additionalContext,
-      canAutoSubmit,
+      canAutoSubmit: false,
     });
     if (!transition) {
       return;
     }
-    setCustomOpenState((current) => ({
-      requestId,
-      byQuestionId: {
-        ...(current.requestId === requestId ? current.byQuestionId : {}),
-        [activeQuestion.id]: false,
-      },
-      autoFocusQuestionId: null,
-    }));
     applyStepperTransition(activeQuestion, transition);
   };
 
-  const handleOpenCustomAnswer = () => {
-    if (!activeQuestion || responseDisabled) {
-      return;
-    }
-    cancelPendingAutoSubmit();
-    setCustomOpenState((current) => ({
-      requestId,
-      byQuestionId: {
-        ...(current.requestId === requestId ? current.byQuestionId : {}),
-        [activeQuestion.id]: true,
-      },
-      autoFocusQuestionId: activeQuestion.id,
-    }));
-  };
-
-  const handleCloseCustomAnswer = () => {
-    if (!activeQuestion) {
-      return;
-    }
-    cancelPendingAutoSubmit();
-    Keyboard.dismiss();
-    if ((activeDraft?.customAnswer ?? "").length > 0) {
-      props.onChangeCustomAnswer(requestId, activeQuestion.id, "");
-    }
-    setCustomOpenState((current) => ({
-      requestId,
-      byQuestionId: {
-        ...(current.requestId === requestId ? current.byQuestionId : {}),
-        [activeQuestion.id]: false,
-      },
-      autoFocusQuestionId: null,
-    }));
-  };
-
-  const handleToggleAdditionalContext = () => {
-    cancelPendingAutoSubmit();
-    setContextState((current) => {
-      const nextExpanded = current.requestId === requestId ? !current.expanded : true;
-      if (!nextExpanded) {
-        Keyboard.dismiss();
-      }
-      return { requestId, expanded: nextExpanded, autoFocus: nextExpanded };
-    });
-  };
-
   const handleManualSubmit = () => {
-    cancelPendingAutoSubmit();
+    cancelPendingAutoAdvance();
     Keyboard.dismiss();
+    if (breakdown.firstUnansweredIndex !== -1) {
+      navigateToStep(breakdown.firstUnansweredIndex);
+      return;
+    }
     void props.onSubmit({
       ...(props.answers ? { answers: props.answers } : {}),
       additionalContext: props.additionalContext,
     });
   };
 
-  const handleCustomInputSubmitEditing = () => {
-    if (responseDisabled || isAutoSubmitting) {
+  const handleInputSubmitEditing = () => {
+    if (responseDisabled) {
       return;
     }
-    if (activeQuestionAnswered && nextUnansweredIndex !== -1) {
-      navigateToStep(nextUnansweredIndex);
+    if (isNoteMode) {
+      handleManualSubmit();
       return;
     }
-    if (props.canOperateThread && props.answers !== null && !contextExpanded) {
+    if (!isLastStep && activeQuestionAnswered) {
+      const targetIndex =
+        nextUnansweredIndex !== -1
+          ? nextUnansweredIndex
+          : Math.min(activeIndex + 1, questionCount - 1);
+      navigateToStep(targetIndex);
+      return;
+    }
+    if (props.canOperateThread && props.answers !== null) {
       handleManualSubmit();
     }
   };
 
   const handleToggleCollapsed = () => {
-    cancelPendingAutoSubmit();
+    cancelPendingAutoAdvance();
+    setReviewOpenState({ requestId, open: false });
     props.onToggleCollapsed();
-  };
-
-  const handleDismiss = () => {
-    cancelPendingAutoSubmit();
-    Keyboard.dismiss();
-    void props.onDismiss();
   };
 
   const cardCoverage = props.cardCoverage;
@@ -400,21 +340,30 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   });
 
   const primaryAction = derivePendingUserInputPrimaryAction({
+    questions,
+    drafts: props.drafts,
+    activeIndex,
     activeQuestion,
     questionCount,
     activeQuestionAnswered,
     nextUnansweredIndex,
-    customInputVisible,
+    customInputVisible: true,
     hasCompleteAnswers: props.answers !== null,
     canOperateThread: props.canOperateThread,
     responseDisabled,
-    isAutoSubmitting,
+    isAutoSubmitting: false,
   });
 
-  // On iOS the card stays MOUNTED while collapsed (hidden via the animated
-  // style): expanding animates existing views on the UI thread the same
-  // frame the host starts the progress timing, instead of paying a React
-  // mount + layout before anything moves.
+  const statusLabel = isMultiQuestion
+    ? `${breakdown.answered} of ${questionCount} answered${
+        breakdown.skipped > 0 ? ` · ${breakdown.skipped} skipped` : ""
+      }`
+    : activeQuestionSkipped
+      ? "Skipped"
+      : activeQuestionAnswered
+        ? "Ready to send"
+        : "Pick an option or type your own";
+
   const renderCard = EXPANDED_CARD_IS_OVERLAY || !props.collapsed;
   const showBar = props.collapsed || EXPANDED_CARD_IS_OVERLAY;
   const bar = showBar ? (
@@ -427,25 +376,21 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Expand user input, ${questionCount} question${
-          questionCount === 1 ? "" : "s"
-        }`}
+        accessibilityLabel={`Resume ${questionCount} ${questionCount === 1 ? "question" : "questions"}`}
         onPress={handleToggleCollapsed}
         className="min-h-10 flex-1 flex-row items-center gap-2 active:opacity-70"
       >
-        <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-          User input needed
+        <View className="h-2 w-2 rounded-full bg-prominent-action" />
+        <Text numberOfLines={1} className="shrink font-t3-medium text-xs text-foreground">
+          {isMultiQuestion ? `Leonidas has ${questionCount} questions` : "Leonidas has a question"}
         </Text>
         <Text className="font-sans text-xs tabular-nums text-foreground-muted">
-          {questionCount > 1 ? `${answeredCount}/${questionCount} answered` : "1 question"}
+          {breakdown.answered}/{questionCount} answered
         </Text>
         <View className="flex-1" />
-        <SymbolView
-          name="chevron.up"
-          size={12}
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
+        <View className="rounded-lg bg-foreground px-2.5 py-1">
+          <Text className="font-t3-bold text-xs text-background">Resume</Text>
+        </View>
       </Pressable>
       {props.onStopThread ? (
         <ControlPill
@@ -477,39 +422,45 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           : FadeOutDown.duration(USER_INPUT_TOGGLE_DURATION_MS).easing(Easing.out(Easing.cubic))
       }
       layout={CARD_LAYOUT_TRANSITION}
-      className="gap-2.5 overflow-hidden rounded-[20px] border border-border bg-card-alt p-4"
+      className="overflow-hidden rounded-[20px] border border-border bg-card-alt"
       style={
         EXPANDED_CARD_IS_OVERLAY
           ? [{ maxHeight: props.maxHeight }, cardAnimatedStyle]
           : { maxHeight: props.maxHeight }
       }
     >
-      <View className="flex-row items-center gap-1.5">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Collapse user input"
-          hitSlop={6}
-          onPress={handleToggleCollapsed}
-          className="min-h-8 min-w-0 flex-1 flex-row items-center gap-1.5 active:opacity-70"
-        >
+      <PendingUserInputStepPills
+        questions={questions}
+        drafts={props.drafts}
+        activeIndex={activeIndex}
+        disabled={isResponding}
+        onSelectStep={navigateToStep}
+      />
+
+      <View
+        className={cn(
+          "flex-row items-center justify-between gap-2 px-3.5 pb-2",
+          isMultiQuestion ? "pt-2.5" : "pt-3",
+        )}
+      >
+        <View className="min-w-0 flex-1 flex-row items-center gap-2">
           <Text
             numberOfLines={1}
-            className="min-w-0 shrink font-t3-medium text-xs tabular-nums text-foreground-secondary"
+            className="min-w-0 shrink font-t3-bold text-[13px] text-foreground"
           >
-            {questionCount > 1
-              ? `Question ${activeIndex + 1} of ${questionCount}${activeQuestion?.header ? ` · ${activeQuestion.header}` : ""}`
-              : activeQuestion?.header || "Question"}
+            {activeQuestion?.header || "Question"}
           </Text>
-          <SymbolView
-            name="chevron.down"
-            size={12}
-            tintColorClassName="accent-icon-subtle"
-            type="monochrome"
-          />
-        </Pressable>
+          {isMultiQuestion ? (
+            <View className="shrink-0 rounded-md border border-border bg-subtle px-1.5 py-0.5">
+              <Text className="font-mono text-[11px] font-medium tabular-nums text-foreground-muted">
+                {activeIndex + 1}/{questionCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
 
         <View className="shrink-0 flex-row items-center gap-0.5">
-          {questionCount > 1 ? (
+          {isMultiQuestion ? (
             <>
               <Pressable
                 accessibilityRole="button"
@@ -518,7 +469,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 hitSlop={6}
                 onPress={() => navigateToStep(activeIndex - 1)}
                 className={cn(
-                  "h-8 w-8 items-center justify-center rounded-md active:opacity-70",
+                  "h-9 w-9 items-center justify-center rounded-md active:opacity-70",
                   (isResponding || activeIndex <= 0) && "opacity-35",
                 )}
               >
@@ -536,7 +487,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                 hitSlop={6}
                 onPress={() => navigateToStep(activeIndex + 1)}
                 className={cn(
-                  "h-8 w-8 items-center justify-center rounded-md active:opacity-70",
+                  "h-9 w-9 items-center justify-center rounded-md active:opacity-70",
                   (isResponding || activeIndex >= questionCount - 1) && "opacity-35",
                 )}
               >
@@ -547,39 +498,48 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   type="monochrome"
                 />
               </Pressable>
+              <View className="mx-0.5 h-3.5 w-px bg-border" />
             </>
           ) : null}
-          {recommendedOptionForActive !== null && canRespond ? (
+
+          {canRespond ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Skip question using recommended option"
-              disabled={responseDisabled || isAutoSubmitting}
+              accessibilityLabel="Skip this question"
+              disabled={responseDisabled}
               hitSlop={6}
               onPress={handleSkipQuestion}
               className={cn(
-                "min-h-8 items-center justify-center rounded-md px-2 py-1 active:opacity-70",
-                (responseDisabled || isAutoSubmitting) && "opacity-40",
+                "min-h-9 items-center justify-center rounded-md px-2 py-1 active:opacity-70",
+                responseDisabled && "opacity-40",
               )}
             >
               <Text className="font-t3-medium text-xs text-foreground-secondary">Skip</Text>
             </Pressable>
           ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Collapse question card"
+            hitSlop={6}
+            onPress={handleToggleCollapsed}
+            className="h-9 w-9 items-center justify-center rounded-md active:opacity-70"
+          >
+            <SymbolView
+              name="chevron.down"
+              size={13}
+              tintColorClassName="accent-icon-subtle"
+              type="monochrome"
+            />
+          </Pressable>
         </View>
       </View>
-
-      <PendingUserInputStepPills
-        questions={questions}
-        drafts={props.drafts}
-        activeIndex={activeIndex}
-        disabled={isResponding}
-        onSelectStep={navigateToStep}
-      />
 
       <ScrollView
         ref={bodyScrollRef}
         bounces={false}
         className="min-h-0"
-        contentContainerClassName="gap-2.5 pb-1"
+        contentContainerClassName="gap-2.5 px-3.5 pb-3"
         keyboardShouldPersistTaps="handled"
         nestedScrollEnabled
         showsVerticalScrollIndicator
@@ -598,55 +558,78 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             question={activeQuestion}
             questions={questions}
             draft={activeDraft}
-            disabled={responseDisabled || isAutoSubmitting}
+            disabled={responseDisabled}
             confirmedOptionValue={
-              activeAutoSubmitConfirm?.questionId === activeQuestion.id
-                ? activeAutoSubmitConfirm.optionValue
+              optimisticSelect?.requestId === requestId &&
+              optimisticSelect.questionId === activeQuestion.id
+                ? optimisticSelect.optionValue
                 : null
             }
-            customInputVisible={customInputVisible}
-            autoFocusCustom={autoFocusQuestionId === activeQuestion.id}
-            hasNextUnanswered={nextUnansweredIndex !== -1}
             onSelectOption={handleSelectOption}
-            onOpenCustomAnswer={handleOpenCustomAnswer}
-            onCloseCustomAnswer={handleCloseCustomAnswer}
-            onChangeCustomAnswer={(value) => {
-              cancelPendingAutoSubmit();
-              props.onChangeCustomAnswer(requestId, activeQuestion.id, value);
-            }}
-            onSubmitEditingCustom={handleCustomInputSubmitEditing}
-            onInputFocusChange={props.onInputFocusChange}
           />
         ) : null}
       </ScrollView>
 
-      <PendingUserInputFooter
-        canOperateThread={props.canOperateThread}
-        disabled={responseDisabled || isAutoSubmitting}
-        dismissDisabled={isResponding || isAutoSubmitting}
-        dismissible={props.pendingUserInput.dismissible}
-        additionalContext={props.additionalContext}
-        hasAdditionalContext={hasAdditionalContext}
-        contextExpanded={contextExpanded}
-        contextAutoFocus={contextAutoFocus}
-        primaryAction={primaryAction}
-        onToggleAdditionalContext={handleToggleAdditionalContext}
-        onChangeAdditionalContext={(value) => {
-          cancelPendingAutoSubmit();
-          props.onChangeAdditionalContext(requestId, value);
-        }}
-        onPressPrimary={() => {
-          if (primaryAction?.kind === "next") {
-            navigateToStep(nextUnansweredIndex);
-          } else {
-            handleManualSubmit();
+      {reviewOpen && isMultiQuestion ? (
+        <PendingUserInputReviewDrawer
+          questions={questions}
+          drafts={props.drafts}
+          onSelectStep={navigateToStep}
+        />
+      ) : null}
+
+      {activeQuestion ? (
+        <PendingUserInputFooter
+          requestId={requestId}
+          question={activeQuestion}
+          questions={questions}
+          draft={activeDraft}
+          canOperateThread={props.canOperateThread}
+          disabled={responseDisabled}
+          isNoteMode={isNoteMode}
+          additionalContext={props.additionalContext}
+          statusLabel={statusLabel}
+          showReviewToggle={isMultiQuestion && breakdown.answered + breakdown.skipped > 0}
+          reviewOpen={reviewOpen}
+          hasNextUnanswered={nextUnansweredIndex !== -1}
+          primaryAction={primaryAction}
+          onToggleReview={() =>
+            setReviewOpenState((cur) => ({
+              requestId,
+              open: cur.requestId === requestId ? !cur.open : true,
+            }))
           }
-        }}
-        onDismiss={handleDismiss}
-        onInputFocusChange={props.onInputFocusChange}
-      />
+          onChangeCustomAnswer={(value) => {
+            cancelPendingAutoAdvance();
+            props.onChangeCustomAnswer(requestId, activeQuestion.id, value);
+          }}
+          onChangeAdditionalContext={(value) => {
+            cancelPendingAutoAdvance();
+            props.onChangeAdditionalContext(requestId, value);
+          }}
+          onSubmitEditing={handleInputSubmitEditing}
+          onPressPrimary={() => {
+            if (primaryAction?.kind === "next") {
+              const targetIndex =
+                nextUnansweredIndex !== -1
+                  ? nextUnansweredIndex
+                  : Math.min(activeIndex + 1, questionCount - 1);
+              navigateToStep(targetIndex);
+            } else if (
+              primaryAction?.kind === "review-missing" &&
+              primaryAction.targetIndex !== undefined
+            ) {
+              navigateToStep(primaryAction.targetIndex);
+            } else {
+              handleManualSubmit();
+            }
+          }}
+          onInputFocusChange={props.onInputFocusChange}
+        />
+      ) : null}
     </Animated.View>
   ) : null;
+
   return (
     <View className="relative">
       {bar}

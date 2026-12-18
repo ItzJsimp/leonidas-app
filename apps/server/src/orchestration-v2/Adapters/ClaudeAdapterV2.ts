@@ -1596,8 +1596,14 @@ export function makeClaudeQueryOptions(input: {
 }
 
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__leonidas__*";
+/**
+ * Native tools that start a subagent. Claude Code renamed `Task` to `Agent`, and an older runtime
+ * still calls it `Task`. A teammate also starts through this tool (its `name` input), so one
+ * matcher gates subagents and teammates.
+ */
+const CLAUDE_NATIVE_SPAWN_TOOL_MATCHER = "Agent|Task";
 /** App tools that start agents. A native subagent may not call them (spawn depth rule). */
-export const CLAUDE_APP_SPAWN_TOOL_MATCHER =
+const CLAUDE_APP_SPAWN_TOOL_MATCHER =
   "mcp__leonidas__leo_delegate_task|mcp__leonidas__leo_thread_launch|mcp__leonidas__leo_create_threads";
 /**
  * Checks the append launch arguments the way the Claude CLI would and reads
@@ -9728,7 +9734,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ? undefined
             : {
                 PreToolUse: [
-                  { matcher: "Agent", hooks: [spawnGateHook], timeout: 20 * 60 },
+                  {
+                    matcher: CLAUDE_NATIVE_SPAWN_TOOL_MATCHER,
+                    hooks: [spawnGateHook],
+                    timeout: 20 * 60,
+                  },
                   { matcher: CLAUDE_APP_SPAWN_TOOL_MATCHER, hooks: [subagentAppSpawnHook] },
                 ],
               };

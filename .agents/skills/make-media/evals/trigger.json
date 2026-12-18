@@ -1,0 +1,85 @@
+{
+  "description_sha256": "fb48a9b382ec5fac69a2aa1e2a0afdcb7d2a9ad278c1ebd3c8e53dc5bb51aee8",
+  "queries": [
+    {
+      "query": "make me a logo for my coffee shop",
+      "should_trigger": true
+    },
+    {
+      "query": "generate an image of a castle on a cliff at sunset",
+      "should_trigger": true
+    },
+    {
+      "query": "write a prompt for an ai image of a cozy cabin",
+      "should_trigger": true
+    },
+    {
+      "query": "i need a youtube thumbnail for my cooking video",
+      "should_trigger": true
+    },
+    {
+      "query": "write a video script and shot list for a 30 second product ad",
+      "should_trigger": true
+    },
+    {
+      "query": "create a voiceover script for a short explainer",
+      "should_trigger": true
+    },
+    {
+      "query": "design an app icon of a green leaf",
+      "should_trigger": true
+    },
+    {
+      "query": "give me four variations of this poster idea",
+      "should_trigger": true
+    },
+    {
+      "query": "remove the background from this photo",
+      "should_trigger": true
+    },
+    {
+      "query": "make a ten second sound effect of rain",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "pick a random number between 1 and 100",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "translate this paragraph into spanish",
+      "should_trigger": false
+    }
+  ]
+}

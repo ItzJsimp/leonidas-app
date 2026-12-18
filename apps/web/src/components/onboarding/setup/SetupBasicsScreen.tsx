@@ -26,6 +26,7 @@ export function SetupBasicsScreen({
   editorIds,
   initial,
   onContinue,
+  onChange,
   onReturning,
   pickFolder,
   resolveFolder,
@@ -33,6 +34,7 @@ export function SetupBasicsScreen({
   readonly editorIds: readonly string[];
   readonly initial?: Partial<SetupBasics> | undefined;
   readonly onContinue: (basics: SetupBasics) => void;
+  readonly onChange?: (basics: SetupBasics) => void;
   /** Shows the "already use Leonidas" link; absent where that path is not offered. */
   readonly onReturning?: (() => void) | undefined;
   /** The system folder picker; absent in a plain browser, where the path is typed instead. */
@@ -46,6 +48,18 @@ export function SetupBasicsScreen({
   const [shownFolder, setShownFolder] = useState(folder);
   const [typingFolder, setTypingFolder] = useState(false);
   const canContinue = aiName.trim() !== "";
+  const updateBasics = (changes: Partial<SetupBasics>) => {
+    const next = {
+      aiName: changes.aiName ?? aiName,
+      userName: changes.userName ?? userName,
+      folder: changes.folder ?? folder,
+      coder: initial?.coder ?? coderPreselect(editorIds),
+    };
+    setAiName(next.aiName);
+    setUserName(next.userName);
+    setFolder(next.folder);
+    onChange?.(next);
+  };
 
   useEffect(() => {
     setShownFolder(folder);
@@ -65,7 +79,9 @@ export function SetupBasicsScreen({
       return;
     }
     const picked = await pickFolder().catch(() => null);
-    if (picked) setFolder(aiosFolderFromPick(picked));
+    if (picked) {
+      updateBasics({ folder: aiosFolderFromPick(picked) });
+    }
   };
 
   return (
@@ -97,7 +113,7 @@ export function SetupBasicsScreen({
             maxLength={60}
             placeholder="Your first name"
             value={userName}
-            onChange={(event) => setUserName(event.currentTarget.value)}
+            onChange={(event) => updateBasics({ userName: event.currentTarget.value })}
           />
         </label>
         <label className="block space-y-1.5">
@@ -106,7 +122,7 @@ export function SetupBasicsScreen({
             required
             maxLength={40}
             value={aiName}
-            onChange={(event) => setAiName(event.currentTarget.value)}
+            onChange={(event) => updateBasics({ aiName: event.currentTarget.value })}
           />
         </label>
       </div>
@@ -122,7 +138,7 @@ export function SetupBasicsScreen({
                 ? "bg-primary/10 text-primary ring-primary/40"
                 : "bg-card text-muted-foreground ring-black/10 hover:text-foreground dark:ring-white/10",
             )}
-            onClick={() => setAiName(idea)}
+            onClick={() => updateBasics({ aiName: idea })}
           >
             {idea}
           </button>
@@ -133,7 +149,7 @@ export function SetupBasicsScreen({
             CHIP,
             "text-muted-foreground ring-dashed ring-black/10 hover:text-foreground dark:ring-white/10",
           )}
-          onClick={() => setAiName(surpriseName(aiName))}
+          onClick={() => updateBasics({ aiName: surpriseName(aiName) })}
         >
           Surprise me
         </button>
@@ -145,7 +161,7 @@ export function SetupBasicsScreen({
             spellCheck={false}
             aria-label={BASICS_COPY.folderLabel}
             value={folder}
-            onChange={(event) => setFolder(event.currentTarget.value)}
+            onChange={(event) => updateBasics({ folder: event.currentTarget.value })}
           />
         ) : (
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5">

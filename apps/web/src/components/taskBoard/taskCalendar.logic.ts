@@ -10,7 +10,7 @@ export type CalendarDay = {
 const DAY_MS = 86_400_000;
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function isoOf(date: Date): string {
+function isoOf(date: Date): string {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 

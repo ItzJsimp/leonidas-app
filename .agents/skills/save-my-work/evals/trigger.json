@@ -1,0 +1,85 @@
+{
+  "description_sha256": "222207ca9c8fec302894153ac1a3172cc67edd019ac0de5bfc6db4f8f94184c1",
+  "queries": [
+    {
+      "query": "save my work",
+      "should_trigger": true
+    },
+    {
+      "query": "commit my changes",
+      "should_trigger": true
+    },
+    {
+      "query": "undo my last change, i broke something",
+      "should_trigger": true
+    },
+    {
+      "query": "go back to the version from yesterday",
+      "should_trigger": true
+    },
+    {
+      "query": "push my changes to github",
+      "should_trigger": true
+    },
+    {
+      "query": "what did i change since my last save",
+      "should_trigger": true
+    },
+    {
+      "query": "make a new branch for this experiment",
+      "should_trigger": true
+    },
+    {
+      "query": "i accidentally deleted a file, can i get it back",
+      "should_trigger": true
+    },
+    {
+      "query": "combine my branch with main",
+      "should_trigger": true
+    },
+    {
+      "query": "start tracking this folder with git",
+      "should_trigger": true
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "write a song about summer rain",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    }
+  ]
+}

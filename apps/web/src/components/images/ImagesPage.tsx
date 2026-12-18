@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { FlaskConicalIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -24,6 +24,7 @@ import { GalleryView } from "./GalleryView";
 import { ImagesQueueBar } from "./ImagesQueueBar";
 import { describeQueue, sourcePhase } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
+import { Starts } from "~/teach/Starts";
 import { ModelsView } from "./ModelsView";
 import { AddressField, SetupCard } from "./SetupCard";
 import { useCreateMemory, type CreateMemory, type ImagesView } from "./useCreateMemory";
@@ -199,46 +200,35 @@ function ImagesPageBody({
   useEffect(() => {
     if (!checkingSource) setWasOffline(offline);
   }, [checkingSource, offline, setWasOffline]);
-  const queue = useMemo(() => describeQueue(items), [items]);
+  const queue = describeQueue(items);
   const [editItemId, setEditItemId] = useState<string | null>(null);
   // The Create tab shows its own run. The bar there appears only when other runs wait too.
-  const otherRuns = useMemo(
-    () =>
-      new Set(
-        items
-          .filter((item) => item.status === "running" || item.status === "waiting")
-          .map((item) => item.jobId),
-      ).size > 1,
-    [items],
-  );
+  const otherRuns =
+    new Set(
+      items
+        .filter((item) => item.status === "running" || item.status === "waiting")
+        .map((item) => item.jobId),
+    ).size > 1;
 
-  const reuse = useCallback(
-    (item: GalleryItem) => {
-      const runModels = [
-        ...new Set(
-          items.filter((entry) => entry.jobId === item.jobId).map((entry) => entry.modelId),
-        ),
-      ];
-      patch({
-        view: "create",
-        prompt: item.prompt,
-        modelIds: runModels,
-        seedMode: "fixed",
-        seed: String(item.seed),
-        steps: item.steps,
-        guidance: item.guidance,
-        sampler: item.sampler,
-        negativePrompt: item.negativePrompt,
-        ...presetsFor(item.width, item.height),
-      });
-    },
-    [items, patch],
-  );
-  const lockSeed = useCallback(
-    (item: GalleryItem) =>
-      patch({ view: "create", seedMode: "fixed", seed: String(item.seed), seedLocked: true }),
-    [patch],
-  );
+  const reuse = (item: GalleryItem) => {
+    const runModels = [
+      ...new Set(items.filter((entry) => entry.jobId === item.jobId).map((entry) => entry.modelId)),
+    ];
+    patch({
+      view: "create",
+      prompt: item.prompt,
+      modelIds: runModels,
+      seedMode: "fixed",
+      seed: String(item.seed),
+      steps: item.steps,
+      guidance: item.guidance,
+      sampler: item.sampler,
+      negativePrompt: item.negativePrompt,
+      ...presetsFor(item.width, item.height),
+    });
+  };
+  const lockSeed = (item: GalleryItem) =>
+    patch({ view: "create", seedMode: "fixed", seed: String(item.seed), seedLocked: true });
   const galleryActions = {
     imageUrl: api.imageUrl,
     onKeep: api.keep,
@@ -371,7 +361,10 @@ function ImagesPageBody({
                 onDone={() => patch({ view: "create" })}
               />
             ) : (
-              <GalleryView items={items} {...galleryActions} />
+              <>
+                <GalleryView items={items} {...galleryActions} />
+                {items.length === 0 ? <Starts page="images" className="pb-16" /> : null}
+              </>
             )}
           </div>
         )}

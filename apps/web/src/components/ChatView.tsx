@@ -1,5 +1,6 @@
 import { ThreadSpawnApprovals } from "./subagents/SpawnApprovalCoordinator";
 import { BackgroundCommandRows, commandTasks } from "./chat/BackgroundCommandRows";
+import { HelperModel } from "./chat/HelperModel";
 import { resolveThreadDetailsModelSelection } from "./chat/threadDetailsModelSelection";
 import { useComposerOutputActions } from "./chat/useComposerOutputActions";
 import { deriveAgentActivity } from "../agentActivity";
@@ -237,8 +238,8 @@ import {
 } from "./chat/timelineScrollAnchoring";
 import {
   buildPendingUserInputAnswers,
-  buildRecommendedPendingUserInputDraftAnswer,
   buildSkippedPendingUserInputAnswers,
+  buildSkippedPendingUserInputDraftAnswer,
   derivePendingUserInputProgress,
   setPendingUserInputInlineCustomAnswer,
   togglePendingUserInputOptionSelection,
@@ -531,6 +532,8 @@ import type {
   ComposerBannerStackContent,
   ComposerBannerStackItem,
 } from "./chat/ComposerBannerStack";
+import { useRepeatTipStore } from "../teach/repeatTipStore";
+import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
@@ -1184,6 +1187,10 @@ export default function ChatView(props: ChatViewProps) {
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
+  const [pendingUserInputSubmitError, setPendingUserInputSubmitError] = useState<{
+    requestId: RuntimeRequestId;
+    message: string;
+  } | null>(null);
   // Kept in a module store, not useState: ChatView remounts when you open another
   // chat and come back, and that used to wipe the question progress.
   const pendingUserInputAnswersByRequestId = usePendingUserInputDraftStore(
@@ -7317,13 +7324,16 @@ export default function ChatView(props: ChatViewProps) {
                   {childThreadId === undefined ? (
                     item.label
                   ) : (
-                    <InlineButton
-                      tone="muted"
-                      aria-label={`Open helper ${item.label}`}
-                      onClick={() => onOpenRelatedThread(childThreadId)}
-                    >
-                      {item.label}
-                    </InlineButton>
+                    <>
+                      <InlineButton
+                        tone="muted"
+                        aria-label={`Open helper ${item.label}`}
+                        onClick={() => onOpenRelatedThread(childThreadId)}
+                      >
+                        {item.label}
+                      </InlineButton>
+                      <HelperModel environmentId={environmentId} childThreadId={childThreadId} />
+                    </>
                   )}
                 </Fragment>
               );
@@ -7726,6 +7736,13 @@ export default function ChatView(props: ChatViewProps) {
     disabled: !canOperateThread || isWorking || isSendBusy || activeEnvironmentUnavailable,
     onHandoff: handleTurnHandoff,
   });
+  const repeatTipBanner = useRepeatTipBanner({
+    threadKey: activeThreadKey,
+    draftTarget: composerDraftTarget,
+    environmentId,
+    projectId: activeProject?.id ?? null,
+    modelSelection: activeThread?.modelSelection ?? null,
+  });
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
@@ -7734,6 +7751,7 @@ export default function ChatView(props: ChatViewProps) {
       limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
+      repeatTipBanner,
       turnHandoffBanner,
       childInputBannerItem,
       goalBannerItem,
@@ -7803,6 +7821,7 @@ export default function ChatView(props: ChatViewProps) {
       },
     ];
   }, [
+    repeatTipBanner,
     turnHandoffBanner,
     activeBranchMismatchKey,
     activeThreadShell,
@@ -9571,6 +9590,12 @@ export default function ChatView(props: ChatViewProps) {
     }
     sendInFlightRef.current = false;
     setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
+    // The same plain question on 3 days offers a scheduled job (teaching spec, surface 5).
+    if (turnStartSucceeded && composerAttachmentsSnapshot.length === 0) {
+      useRepeatTipStore
+        .getState()
+        .asked(scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)), trimmed);
+    }
     if (!turnStartSucceeded) {
       setDockedDraftHeroThreadKey((currentThreadKey) =>
         currentThreadKey === activeThreadKey ? null : currentThreadKey,
@@ -9669,6 +9694,9 @@ export default function ChatView(props: ChatViewProps) {
       }
       userInputResponsesInFlight.current.add(responseKey);
 
+      setPendingUserInputSubmitError((existing) =>
+        existing?.requestId === requestId ? null : existing,
+      );
       setRespondingUserInputRequestIds((existing) =>
         existing.includes(requestId) ? existing : [...existing, requestId],
       );
@@ -9687,16 +9715,26 @@ export default function ChatView(props: ChatViewProps) {
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThreadId,
-          error instanceof Error ? error.message : "Could not submit user input.",
+        const message = error instanceof Error ? error.message : "Could not submit user input.";
+        setPendingUserInputSubmitError({ requestId, message });
+        setThreadError(activeThreadId, message);
+      } else {
+        setPendingUserInputSubmitError((existing) =>
+          existing?.requestId === requestId ? null : existing,
         );
       }
       userInputResponsesInFlight.current.delete(responseKey);
       setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
       return result;
     },
-    [activeThreadId, environmentId, pendingUserInputs, respondToThreadUserInput, setThreadError],
+    [
+      activeThreadId,
+      environmentId,
+      pendingUserInputs,
+      respondToThreadUserInput,
+      setPendingUserInputSubmitError,
+      setThreadError,
+    ],
   );
 
   // Closes an async question without messaging the agent. The server records
@@ -9846,7 +9884,7 @@ export default function ChatView(props: ChatViewProps) {
       const skippedDraft =
         optionValue !== null
           ? { selectedOptionValues: [optionValue], customAnswer: "" }
-          : buildRecommendedPendingUserInputDraftAnswer(question);
+          : buildSkippedPendingUserInputDraftAnswer();
       setPendingUserInputAnswersByRequestId((existing) => ({
         ...existing,
         [activePendingRequestKey]: {
@@ -11451,6 +11489,16 @@ export default function ChatView(props: ChatViewProps) {
                               activePendingDraftAnswers={activePendingDraftAnswers}
                               activePendingQuestionIndex={activePendingQuestionIndex}
                               activePendingAdditionalContext={activePendingAdditionalContext}
+                              activePendingSubmitError={
+                                activePendingUserInput &&
+                                pendingUserInputSubmitError?.requestId ===
+                                  activePendingUserInput.requestId
+                                  ? pendingUserInputSubmitError.message
+                                  : null
+                              }
+                              onClearActivePendingSubmitError={() =>
+                                setPendingUserInputSubmitError(null)
+                              }
                               respondingRequestIds={respondingRequestIds}
                               showPlanFollowUpPrompt={showPlanFollowUpPrompt}
                               activeProposedPlan={activeProposedPlan}

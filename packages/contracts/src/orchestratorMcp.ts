@@ -176,6 +176,12 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   target: Schema.optional(OrchestratorMcpTarget),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
+  userRequested: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "True only when the user asked for a helper in this chat. It passes the Settings switch that stops agent-started helpers and allows more helpers at once. Never set it on your own.",
+    }),
+  ),
   subagent: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(64)).annotate({
       description:

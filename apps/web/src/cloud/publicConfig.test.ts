@@ -4,6 +4,7 @@ import {
   CloudPublicConfigMissingError,
   hasCloudPublicConfig,
   resolveRelayClerkTokenOptions,
+  resolveRelayTracingConfig,
 } from "./publicConfig.ts";
 
 afterEach(() => {
@@ -116,5 +117,17 @@ describe("hasCloudPublicConfig", () => {
     expect(() => resolveRelayClerkTokenOptions()).toThrowError(
       new CloudPublicConfigMissingError({ key: "T3CODE_CLERK_JWT_TEMPLATE" }),
     );
+  });
+});
+
+describe("resolveRelayTracingConfig", () => {
+  it("sends spans to the local server proxy and holds no relay credentials", () => {
+    vi.stubEnv("VITE_RELAY_OTLP_TRACES_URL", "https://telemetry.example.test/v1/traces");
+    vi.stubGlobal("window", { location: new URL("http://localhost:3773") });
+
+    const config = resolveRelayTracingConfig();
+
+    expect(config?.tracesUrl).toContain("/api/observability/relay/v1/traces");
+    expect(config).not.toHaveProperty("tracesToken");
   });
 });

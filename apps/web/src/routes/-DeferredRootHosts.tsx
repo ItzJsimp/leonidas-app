@@ -30,6 +30,7 @@ import { UsageAnalyticsCoordinator } from "../components/usageAnalytics/UsageAna
 import { LimitsFocusRefresh } from "../components/usage/LimitsFocusRefresh";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { isElectron } from "../env";
+import { FirstLaunchTour } from "../teach/FirstLaunchTour";
 import { HelpButton } from "../teach/HelpButton";
 
 export function WelcomeDeferredHosts() {
@@ -85,6 +86,7 @@ export function DeferredRootHosts({
           editor has to survive navigation away from settings. */}
       <ThemeEditorHost />
       <HelpButton />
+      <FirstLaunchTour />
     </>
   );
 }

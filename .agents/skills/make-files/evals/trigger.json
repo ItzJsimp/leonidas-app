@@ -1,0 +1,85 @@
+{
+  "description_sha256": "879b6cda10e40e9bcf6a54bd0ae1316b497acdbfcd8f5550325d56d4b687c0a8",
+  "queries": [
+    {
+      "query": "make me a spreadsheet to track my monthly expenses",
+      "should_trigger": true
+    },
+    {
+      "query": "write a one page resume as a word document",
+      "should_trigger": true
+    },
+    {
+      "query": "build a slide deck for my team meeting on q3 results",
+      "should_trigger": true
+    },
+    {
+      "query": "turn this csv into a bar chart",
+      "should_trigger": true
+    },
+    {
+      "query": "which month had the highest sales in this spreadsheet",
+      "should_trigger": true
+    },
+    {
+      "query": "make a printable weekly chore chart as a pdf",
+      "should_trigger": true
+    },
+    {
+      "query": "sum up the totals by category in this csv",
+      "should_trigger": true
+    },
+    {
+      "query": "create an excel template for tracking my workout sets",
+      "should_trigger": true
+    },
+    {
+      "query": "make a powerpoint about the solar system for my kid's class",
+      "should_trigger": true
+    },
+    {
+      "query": "find the average and any outliers in this column of numbers",
+      "should_trigger": true
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    }
+  ]
+}

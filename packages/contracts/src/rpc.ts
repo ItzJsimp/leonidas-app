@@ -136,6 +136,7 @@ import {
   AreaSyncStatusResult,
   AreaSyncSyncResult,
 } from "./areaSync.ts";
+import { TeachStatus, TeachStatusSyncInput } from "./teachStatus.ts";
 import {
   HardwareAcknowledgeAlertInput,
   HardwareAlert,
@@ -860,6 +861,7 @@ export const WS_METHODS = {
   aiosWorkspacesList: "aiosWorkspaces.list",
   aiosWorkspacesInit: "aiosWorkspaces.init",
   aiosProjectsScaffold: "aiosProjects.scaffold",
+  teachStatusSync: "teachStatus.sync",
   aiosWorkspacePicturesList: "aiosWorkspaces.picturesList",
   aiosWorkspacePictureSet: "aiosWorkspaces.pictureSet",
   aiosWorkspacePictureRemove: "aiosWorkspaces.pictureRemove",
@@ -2713,6 +2715,14 @@ const WsAiosWorkspaceHiddenProjectsSetRpc = defineWsRpc(WS_METHODS.aiosWorkspace
   payload: AiosWorkspaceHiddenProjectsInput,
   success: Schema.Void,
   error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsTeachStatusSyncRpc = defineWsRpc(WS_METHODS.teachStatusSync, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: TeachStatusSyncInput,
+  success: TeachStatus,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsAiosWorkspacePicturesListRpc = defineWsRpc(WS_METHODS.aiosWorkspacePicturesList, {
@@ -5124,6 +5134,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAiosWorkspacesListRpc,
   WsAiosWorkspacesInitRpc,
   WsAiosProjectsScaffoldRpc,
+  WsTeachStatusSyncRpc,
   WsAiosWorkspacePicturesListRpc,
   WsAiosWorkspacePictureSetRpc,
   WsAiosWorkspacePictureRemoveRpc,

@@ -41,6 +41,22 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it.each([
+    '"text"',
+    "[]",
+    '{"state":{"byThreadKey":[1],"threadPanelVisibilityByThreadKey":"x"},"version":16}',
+    '{"state":{"byThreadKey":{"env-1:thread-A":7}},"version":16}',
+  ])("ignores a bad stored value on load: %s", async (stored) => {
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    await storage!.setItem(name!, JSON.parse(stored));
+    await useRightPanelStore.persist.rehydrate();
+    const state = useRightPanelStore.getState();
+    expect(selectThreadRightPanelState(state.byThreadKey, refA).surfaces).toEqual([]);
+    expect(selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, refA, "inline")).toBe(
+      true,
+    );
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     const pr = pullRequestSurface({

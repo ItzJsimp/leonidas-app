@@ -3,6 +3,7 @@ name: test-leonidas-app
 description: Test Leonidas's web and desktop UI through its built-in Browser panel against isolated development state. Use for browser verification, browser pairing recovery, and test fixtures. Use test-t3-mobile for native mobile verification.
 category: code
 scope: structural
+license: MIT
 ---
 
 # Test Leonidas web and desktop

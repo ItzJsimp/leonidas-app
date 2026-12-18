@@ -23,6 +23,7 @@ import {
   journalErrorText,
   screenshotParts,
 } from "../components/trading/journal.logic";
+import { Starts } from "../teach/Starts";
 import { RailWindow } from "../components/twoState/RailWindow";
 import { Spinner } from "../components/ui/spinner";
 import { useActiveAiosWorkspace } from "../components/workspace/useActiveAiosWorkspace";
@@ -150,6 +151,13 @@ function TradingJournal() {
           onSaveNote={onSaveNote}
           renderShot={renderShot}
         />
+        {trades.length === 0 ? (
+          <Starts
+            page="journal"
+            actions={data.state.accounts.length > 0 ? { "new-trade": () => setDialog("add") } : {}}
+            className="pb-16"
+          />
+        ) : null}
         {dialog === "add" ? (
           <AddTradeDialog
             environmentId={environmentId}

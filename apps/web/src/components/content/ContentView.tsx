@@ -30,6 +30,8 @@ import { cn } from "~/lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { Board, refOf } from "./Board";
+import { Starts } from "~/teach/Starts";
+
 import { type CreateDealFn, NewDealButton } from "./NewDealDialog";
 import { type PairingAcceptFn, type PairingStartFn, PairComputer } from "./PairComputer";
 import { type DecideDealFn, ProposedDeals } from "./ProposedDeals";
@@ -198,6 +200,7 @@ export function ContentScreen(props: {
   const { list, error } = props;
   const [deal, setDeal] = useState(props.initialDeal ?? ALL_DEALS);
   const [selected, setSelected] = useState<string | null>(null);
+  const [dealOpen, setDealOpen] = useState(false);
   const rows = useMemo(() => (list ? boardRows(list, deal) : []), [list, deal]);
   const next = filmNext(rows);
   const [busy, setBusy] = useState(false);
@@ -336,6 +339,8 @@ export function ContentScreen(props: {
                 <>
                   <SyncButton busy={busy} onSync={() => void runSync()} />
                   <NewDealButton
+                    open={dealOpen}
+                    onOpenChange={setDealOpen}
                     create={props.createDeal}
                     onCreated={(brand) => {
                       setNotice(`Started ${brand}.`);
@@ -418,6 +423,15 @@ export function ContentScreen(props: {
             />
           ) : null}
           {body}
+          {props.noWorkspace || list?.deals.length === 0 ? (
+            <Starts
+              page="content"
+              actions={
+                showActions && !props.noWorkspace ? { "new-deal": () => setDealOpen(true) } : {}
+              }
+              className="pb-16"
+            />
+          ) : null}
           {props.canAct && list ? (
             <PairComputer start={props.pairingStart} accept={props.pairingAccept} />
           ) : null}

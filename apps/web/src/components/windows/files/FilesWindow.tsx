@@ -13,6 +13,8 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { observeResize } from "~/lib/observeResize";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { Starts } from "~/teach/Starts";
+
 import { RailWindow, WindowEmpty, WindowError } from "../../twoState/RailWindow";
 import { Tip } from "../../twoState/Tip";
 import { DeleteFileDialog } from "./DeleteFileDialog";
@@ -192,6 +194,7 @@ export function FilesWindow() {
               {list.loadingMore ? "Searching" : "Search older files"}
             </Button>
           ) : null}
+          {searching ? null : <Starts page="files" className="w-full pb-16" />}
         </div>
       ) : (
         // The window body pads its content; the two panes sit flush against its edges.

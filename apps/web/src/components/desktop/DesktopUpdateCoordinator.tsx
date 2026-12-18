@@ -52,6 +52,8 @@ export function DesktopUpdateCoordinator() {
 
   const downloadedVersion =
     state?.status === "downloaded" ? getDesktopUpdateDownloadedVersion(state) : null;
+  // A staged local build applies through the same install call and timer as a download.
+  const readyKey = downloadedVersion ?? state?.localUpdateSha ?? null;
   const reportedVersionRef = useRef<string | null>(null);
   useEffect(() => {
     if (!downloadedVersion || reportedVersionRef.current === downloadedVersion) return;
@@ -74,9 +76,9 @@ export function DesktopUpdateCoordinator() {
 
   const installedVersionRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!downloadedVersion || !autoUpdateWhenSafe) return;
+    if (!readyKey || !autoUpdateWhenSafe) return;
     const timer = window.setInterval(() => {
-      if (installedVersionRef.current === downloadedVersion) return;
+      if (installedVersionRef.current === readyKey) return;
       if (
         !shouldInstallAutomatically({
           enabled: true,
@@ -88,11 +90,11 @@ export function DesktopUpdateCoordinator() {
         return;
       }
       // One try per version. A failure turns the pill amber, and a click tries again.
-      installedVersionRef.current = downloadedVersion;
+      installedVersionRef.current = readyKey;
       void installDesktopUpdate();
     }, AUTO_INSTALL_CHECK_MS);
     return () => window.clearInterval(timer);
-  }, [downloadedVersion, autoUpdateWhenSafe]);
+  }, [readyKey, autoUpdateWhenSafe]);
 
   return (
     <>

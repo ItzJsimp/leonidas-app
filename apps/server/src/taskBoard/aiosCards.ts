@@ -11,6 +11,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import { editDoneWhen, type GateEdit } from "./doneWhenEdit.ts";
+
 type FrontmatterFields = Record<string, string | ReadonlyArray<string>>;
 
 export type AiosCardCache = Map<
@@ -44,6 +46,13 @@ export interface AiosCardPatch {
   readonly threadId?: string | null | undefined;
   /** Ticks (`done: true`) or clears `## Done when` items, numbered from 1 in file order. */
   readonly check?: ReadonlyArray<{ readonly item: number; readonly done: boolean }> | undefined;
+  /** Edits to the `## Done when` list, applied before `check`. */
+  readonly gates?: ReadonlyArray<GateEdit> | undefined;
+  readonly energy?: string | null | undefined;
+  readonly verify?: string | null | undefined;
+  /** Replace the `start_files` and `blocked_by` lists. */
+  readonly startFiles?: ReadonlyArray<string> | undefined;
+  readonly blockedBy?: ReadonlyArray<string> | undefined;
   /** `null` removes the `request` key: a human answered it. */
   readonly request?: null | undefined;
   /** Adds 1 to `bounces` (set to 1 when missing): a review was sent back. */
@@ -621,6 +630,7 @@ export function cardToTask(input: {
     startFiles: listField(fields, "start_files"),
     blockedBy: listField(fields, game ? "depends" : "blocked_by"),
     ...(checklist ? { checklist } : {}),
+    ...(items.length > 0 ? { gates: items } : {}),
     shared,
     ...(sharedBy ? { sharedBy } : {}),
     ...(sharedSync === "pending" || sharedSync === "failed" ? { sharedSync } : {}),
@@ -1182,7 +1192,34 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
   if (laneChanged) setKey("lane", quote(patch.lane!));
   const quietChanged = syncChanged || laneChanged;
 
+  const scalar = (key: string, now: string | null | undefined, label: string) => {
+    if (now === undefined || (now ?? "") === field(fields, key)) return;
+    setKey(key, now === null ? null : quote(oneLine(now)));
+    other.push(now === null ? `removed ${label}` : `${label} → ${oneLine(now)}`);
+    changed = true;
+  };
+  scalar("energy_type", patch.energy, "energy");
+  scalar("verify", patch.verify, "verify");
+  const list = (key: string, next: ReadonlyArray<string> | undefined, label: string) => {
+    if (next === undefined) return;
+    const items = [...new Set(next.map(oneLine).filter(Boolean))];
+    if (items.join("|") === listField(fields, key).join("|")) return;
+    setKey(key, items.length === 0 ? null : `[${items.map(quote).join(", ")}]`);
+    other.push(`${label} → ${items.join(", ") || "none"}`);
+    changed = true;
+  };
+  list("start_files", patch.startFiles, "start files");
+  if (!game) list("blocked_by", patch.blockedBy, "blocked by");
+
   let body = text.slice(span.bodyStart);
+  if (patch.gates !== undefined && patch.gates.length > 0) {
+    const edited = editDoneWhen(body, patch.gates, eol);
+    if (edited.summary.length > 0) {
+      body = edited.body;
+      other.push(...edited.summary);
+      changed = true;
+    }
+  }
   if (patch.check !== undefined && patch.check.length > 0) {
     const ticked = tickDoneWhen(body, patch.check);
     if (ticked.summary.length > 0) {

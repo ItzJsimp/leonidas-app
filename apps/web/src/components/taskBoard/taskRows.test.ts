@@ -5,6 +5,7 @@ import { groupBySection, type TaskView } from "./taskBoard.logic";
 import {
   buildListGroups,
   capByRecency,
+  ALL_GROUPS,
   COLUMN_PAGE,
   pageColumn,
   flattenGroups,
@@ -174,6 +175,48 @@ describe("buildListGroups", () => {
   it("returns one headerless group for a flat list and none when empty", () => {
     expect(buildListGroups({ tasks, sections: [], groupBy: "none" })[0]?.label).toBeNull();
     expect(buildListGroups({ tasks: [], sections: [], groupBy: "none" })).toEqual([]);
+  });
+
+  it("collapses or expands every group at once, and one group can still differ", () => {
+    const groups = buildListGroups({ tasks, sections: [], groupBy: "status" });
+    const shown = (overrides: Record<string, boolean>) =>
+      flattenGroups(groups, overrides).filter((item) => item.kind === "task").length;
+    expect(shown({ [ALL_GROUPS]: false })).toBe(0);
+    expect(visibleTaskIds(groups, { [ALL_GROUPS]: true })).toEqual(["a", "d", "b", "c"]);
+    expect(visibleTaskIds(groups, { [ALL_GROUPS]: false, "status:todo": true })).toEqual(["a"]);
+  });
+
+  it("groups by priority, most urgent first, empty groups dropped", () => {
+    const list = [
+      view("a", { priority: "low" }),
+      view("b", { priority: "critical" }),
+      view("c", { priority: "low" }),
+    ];
+    const groups = buildListGroups({ tasks: list, sections: [], groupBy: "priority" });
+    expect(groups.map((group) => [group.key, group.label, group.count])).toEqual([
+      ["priority:critical", "Critical", 1],
+      ["priority:low", "Low", 2],
+    ]);
+  });
+
+  it("groups by due week: past due, this week to Sunday, next week, later, no date", () => {
+    const thursday = new Date(2026, 10, 5, 12).getTime();
+    const list = [
+      view("none"),
+      view("later", { due: "2026-11-16" }),
+      view("next", { due: "2026-11-09" }),
+      view("sunday", { due: "2026-11-08" }),
+      view("today", { due: "2026-11-05" }),
+      view("late", { due: "2026-11-01" }),
+    ];
+    const groups = buildListGroups({ tasks: list, sections: [], groupBy: "due", now: thursday });
+    expect(groups.map((group) => [group.label, group.tasks.map((task) => task.id)])).toEqual([
+      ["Past due", ["late"]],
+      ["This week", ["sunday", "today"]],
+      ["Next week", ["next"]],
+      ["Later", ["later"]],
+      ["No due date", ["none"]],
+    ]);
   });
 
   it("leaves collapsed groups out of keyboard navigation", () => {

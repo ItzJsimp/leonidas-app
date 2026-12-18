@@ -250,3 +250,48 @@ export const syncProviderCoreSkills = Effect.fn("syncProviderCoreSkills")(functi
     );
   }
 });
+
+/**
+ * Refreshes the core skill copies that an AIOS template holds (ADR-0110). A folder counts only when
+ * `<root>/.agents/skills` has the manifest the template export writes, so an AIOS with links or
+ * hand-made skills is never written to. It follows the same rules as a provider folder: an
+ * untouched copy updates, an edited copy stays. The first run waits like a repeat provider sync,
+ * because it hashes every skill file.
+ */
+export const syncAiosCoreSkills = Effect.fn("syncAiosCoreSkills")(function* (input: {
+  readonly roots: ReadonlyArray<string>;
+}) {
+  const path = yield* Path.Path;
+  const pluginDir = (yield* HostProcess.Environment).LEONIDAS_CORE_SKILLS_PLUGIN_DIR?.trim();
+  if (!pluginDir) return;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const targets: string[] = [];
+  for (const root of new Set(input.roots.map((r) => r.trim()).filter((r) => r !== ""))) {
+    const targetDir = path.join(root, ".agents", "skills");
+    const installed = yield* fileSystem
+      .exists(path.join(targetDir, CORE_SKILLS_MANIFEST_FILE))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (installed) targets.push(targetDir);
+  }
+  if (targets.length === 0) return;
+  yield* Effect.sleep(CORE_SKILLS_RESYNC_DELAY);
+  for (const targetDir of targets) {
+    const report = yield* syncCoreSkillLinks({
+      sourceDir: path.join(pluginDir, "skills"),
+      targetDir,
+    }).pipe(
+      syncLock.withPermit,
+      Effect.tapError((cause) =>
+        Effect.logWarning(`Could not refresh the core skills in ${targetDir}`, cause),
+      ),
+      Effect.option,
+    );
+    if (report._tag === "None") continue;
+    const kept = report.value.outcomes.filter((o) => o.action === "kept-edited");
+    if (kept.length > 0) {
+      yield* Effect.logInfo(
+        `AIOS core skills left as you edited them: ${kept.map((o) => o.name).join(", ")}`,
+      );
+    }
+  }
+});

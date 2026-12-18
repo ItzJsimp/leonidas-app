@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cacheStatusLabel, useCacheAwareness, useCacheActionWarning } from "./CacheAwareness";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -39,7 +39,7 @@ const RING_RADIUS = 9.75;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /** The context ring: blue under 40%, yellow to 69%, red from 70%. A label shows inside it. */
-export function ContextRing({
+function ContextRing({
   usedPercentage,
   className,
   label,
@@ -189,6 +189,14 @@ export function ContextWindowMeter(props: {
 }) {
   const { modelDisplayName, onCompact, compactDisabled, compactDisabledReason } = props;
   const { onLightCopy, lightCopyDisabled } = props;
+  const [open, setOpen] = useState(false);
+  // The copy opens another chat, so close the card instead of leaving it over that chat.
+  const startLightCopy = onLightCopy
+    ? () => {
+        setOpen(false);
+        onLightCopy();
+      }
+    : undefined;
   const { usage, velocity } = props;
   const cache = useCacheAwareness({
     usage,
@@ -239,7 +247,7 @@ export function ContextWindowMeter(props: {
   return (
     <>
       {cacheWarning.dialog}
-      <PreviewCard>
+      <PreviewCard open={open} onOpenChange={setOpen}>
         <PreviewCardTrigger
           delay={150}
           closeDelay={onCompact ? 150 : 0}
@@ -313,7 +321,7 @@ export function ContextWindowMeter(props: {
                   size="sm"
                   className="w-full justify-center"
                   disabled={lightCopyDisabled}
-                  onClick={onLightCopy}
+                  onClick={startLightCopy}
                 >
                   <FeatherIcon aria-hidden="true" />
                   Continue in a light copy
@@ -386,7 +394,7 @@ export function ContextWindowMeter(props: {
                         : "Open a linked chat with a summary and your newest messages."
                     }
                     disabled={lightCopyDisabled}
-                    onClick={onLightCopy}
+                    onClick={startLightCopy}
                   />
                 ) : null}
               </div>

@@ -28,21 +28,29 @@ describe("resolveCodexLaunchArgs", () => {
   });
 });
 
+const NATIVE_SPAWN_OFF = [
+  "-c",
+  "features.multi_agent=false",
+  "-c",
+  "features.multi_agent_v2=false",
+];
+
 describe("codexAppServerArgs", () => {
   it("preserves escaped TOML quotes in config values", () => {
     NodeAssert.deepStrictEqual(
       codexAppServerArgs(String.raw`--config model=\"gpt-6.1-sol\" --strict-config`),
-      ["app-server", "--config", 'model="gpt-6.1-sol"', "--strict-config"],
+      ["app-server", ...NATIVE_SPAWN_OFF, "--config", 'model="gpt-6.1-sol"', "--strict-config"],
     );
   });
 
   it("returns the app-server command for empty launch args", () => {
-    NodeAssert.deepStrictEqual(codexAppServerArgs(""), ["app-server"]);
+    NodeAssert.deepStrictEqual(codexAppServerArgs(""), ["app-server", ...NATIVE_SPAWN_OFF]);
   });
 
   it("appends parsed launch args after app-server", () => {
     NodeAssert.deepStrictEqual(codexAppServerArgs("--strict-config --enable foo"), [
       "app-server",
+      ...NATIVE_SPAWN_OFF,
       "--strict-config",
       "--enable",
       "foo",

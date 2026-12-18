@@ -85,7 +85,11 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { appendDraft } from "../events/eventsRpc.ts";
-import { confirmDelegatedSpawn, confirmPersonaSpawn } from "../subagents/confirmPersonaSpawn.ts";
+import {
+  confirmDelegatedSpawn,
+  confirmPersonaSpawn,
+  spawnCallWaitForDriver,
+} from "../subagents/confirmPersonaSpawn.ts";
 import {
   describeAccountUsage,
   modelSelectionEffort,
@@ -3181,11 +3185,22 @@ const make = Effect.gen(function* () {
           runningChildren: spawnFacts.runningChildren,
           todaySpendUsd: spawnFacts.spendUsd,
           dailyCapUsd: subagentCapFor(targetProvider, delegationSettings.subagentDailyCapUsd),
+          agentStartsAllowed: delegationSettings.subagentAgentStartsEnabled,
+          maxRunningChildren: delegationSettings.subagentMaxRunningChildren,
+          bannedModels: delegationSettings.subagentBannedModels,
+          ...(input.userRequested === undefined ? {} : { userRequested: input.userRequested }),
           rate:
             usageService.rateFor === undefined
               ? null
               : yield* usageService.rateFor(target.modelSelection.model),
         };
+        const parentProvider = providers.find(
+          (provider) => provider.instanceId === parentRun.providerInstanceId,
+        );
+        const spawnWaitFor = spawnCallWaitForDriver(
+          parentProvider?.driver,
+          yield* AskUserClientCapMillis,
+        );
         // The child slot stays taken until the dispatch stores the child, then it is released.
         const releaseChildSlot =
           persona === undefined
@@ -3200,6 +3215,7 @@ const make = Effect.gen(function* () {
                 appFreeModels: delegationSettings.subagentFreeTierModels,
                 approvalId,
                 gate,
+                waitFor: spawnWaitFor,
                 details: cardDetails,
               })
             : yield* confirmPersonaSpawn({
@@ -3216,6 +3232,7 @@ const make = Effect.gen(function* () {
                 appFreeModels: delegationSettings.subagentFreeTierModels,
                 approvalId,
                 gate,
+                waitFor: spawnWaitFor,
                 details: cardDetails,
               });
         const key = yield* requestKey(input.clientRequestId);

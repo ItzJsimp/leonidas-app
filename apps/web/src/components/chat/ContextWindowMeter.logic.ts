@@ -137,7 +137,7 @@ export function contextHeadline(usedPercent: number | null): string {
 }
 
 /** A light copy only helps a big chat whose prompt cache has ended. */
-export const LIGHT_COPY_SUGGESTION_MIN_TOKENS = 100_000;
+const LIGHT_COPY_SUGGESTION_MIN_TOKENS = 100_000;
 
 export function shouldSuggestLightCopy(input: {
   readonly usedTokens: number | null | undefined;

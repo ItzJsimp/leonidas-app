@@ -108,6 +108,10 @@ export const TaskBoardTask = Schema.Struct({
   startFiles: Schema.optional(Schema.Array(Schema.String)),
   blockedBy: Schema.optional(Schema.Array(Schema.String)),
   checklist: Schema.optional(Schema.Struct({ done: Schema.Number, total: Schema.Number })),
+  // The `## Done when` items in file order; `item` counts from 1.
+  gates: Schema.optional(
+    Schema.Array(Schema.Struct({ item: Schema.Number, text: Schema.String, done: Schema.Boolean })),
+  ),
   // True when the card is published to the project's shared board so collaborators see it.
   shared: Schema.optional(Schema.Boolean),
   sharedBy: Schema.optional(Schema.NullOr(Schema.String)),
@@ -319,6 +323,17 @@ export const TaskBoardChecklistTick = Schema.Struct({
 });
 export type TaskBoardChecklistTick = typeof TaskBoardChecklistTick.Type;
 
+// One edit to a card's `## Done when` list. Items count from 1 in file order.
+const gateItem = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }));
+const gateText = TrimmedNonEmptyString.check(Schema.isMaxLength(500));
+export const TaskBoardGateEdit = Schema.Union([
+  Schema.Struct({ op: Schema.Literal("add"), text: gateText }),
+  Schema.Struct({ op: Schema.Literal("edit"), item: gateItem, text: gateText }),
+  Schema.Struct({ op: Schema.Literal("remove"), item: gateItem }),
+  Schema.Struct({ op: Schema.Literal("move"), item: gateItem, to: gateItem }),
+]);
+export type TaskBoardGateEdit = typeof TaskBoardGateEdit.Type;
+
 export const TaskBoardCardUpdateInput = Schema.Struct({
   ...workspaceScope,
   taskId: TrimmedNonEmptyString,
@@ -347,6 +362,13 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
   note: Schema.optional(Schema.String.check(Schema.isMaxLength(4_000))),
   // Ticks (`done: true`) or clears `## Done when` items, numbered from 1 in file order.
   check: Schema.optional(Schema.Array(TaskBoardChecklistTick).check(Schema.isMaxLength(50))),
+  // Adds, rewrites, removes or reorders `## Done when` items, applied before `check`.
+  gates: Schema.optional(Schema.Array(TaskBoardGateEdit).check(Schema.isMaxLength(50))),
+  energy: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(100)))),
+  verify: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)))),
+  // Replace the card's `start_files` and `blocked_by` lists.
+  startFiles: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50))),
+  blockedBy: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50))),
 });
 export type TaskBoardCardUpdateInput = typeof TaskBoardCardUpdateInput.Type;
 
@@ -374,13 +396,20 @@ export const TaskBoardRequestAnswerInput = Schema.Struct({
 });
 export type TaskBoardRequestAnswerInput = typeof TaskBoardRequestAnswerInput.Type;
 
-// A bulk change: set status, priority or project on many cards at once. `dryRun` previews the
+// A bulk change: set status, priority, project, due, milestone, assignee, effort or labels on many cards at once. `dryRun` previews the
 // per-card diff, `apply` writes it and a ledger, `undo` restores the cards of one ledger.
 export const TaskBoardChange = Schema.Struct({
   taskId: TrimmedNonEmptyString,
   status: Schema.optional(TaskBoardTaskStatus),
   priority: Schema.optional(TaskBoardTaskPriority),
   projectSlug: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  due: Schema.optional(Schema.NullOr(TaskBoardDueDate)),
+  milestone: Schema.optional(Schema.NullOr(TaskBoardMilestoneVersion)),
+  // `null` makes the card available to anyone.
+  assignee: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(100)))),
+  effort: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  // Replaces each card's tags.
+  labels: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
 });
 export type TaskBoardChange = typeof TaskBoardChange.Type;
 
@@ -398,6 +427,11 @@ const TaskBoardChangeFields = Schema.Struct({
   status: TaskBoardTaskStatus,
   priority: TaskBoardTaskPriority,
   projectSlug: Schema.NullOr(Schema.String),
+  due: Schema.optional(Schema.NullOr(Schema.String)),
+  milestone: Schema.optional(Schema.NullOr(Schema.String)),
+  assignee: Schema.optional(Schema.NullOr(Schema.String)),
+  effort: Schema.optional(Schema.NullOr(Schema.String)),
+  labels: Schema.optional(Schema.Array(Schema.String)),
 });
 
 export const TaskBoardChangeRow = Schema.Struct({

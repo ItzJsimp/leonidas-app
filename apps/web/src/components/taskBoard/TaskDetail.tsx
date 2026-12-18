@@ -26,6 +26,8 @@ import { Spinner } from "~/components/ui/spinner";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
+import { TaskChats } from "./TaskChats";
+import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
 import { TaskHistory } from "./TaskHistory";
@@ -326,13 +328,17 @@ function TaskDetailBody(props: {
         {body.gates || task.checklist?.total ? (
           <Section title="Done when">
             <ChecklistBar checklist={task.checklist} />
-            {body.gates ? (
+            {task.gates && task.gates.length > 0 ? (
+              <TaskGates task={task} actions={actions} busy={busy} />
+            ) : body.gates ? (
               <Suspense fallback={<PlainText text={body.gates} />}>
                 <ChatMarkdown text={body.gates} cwd={undefined} className="text-sm" />
               </Suspense>
             ) : null}
           </Section>
         ) : null}
+
+        <TaskChats task={task} actions={actions} />
 
         <Section title="Note">
           <div className="flex flex-col gap-2">

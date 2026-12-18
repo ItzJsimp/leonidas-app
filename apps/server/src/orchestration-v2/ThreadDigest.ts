@@ -46,7 +46,7 @@ export function renderTurns(messages: ReadonlyArray<DigestMessage>): string {
     .join("\n\n");
 }
 
-export const DIGEST_MAX_WORDS = 1_500;
+const DIGEST_MAX_WORDS = 1_500;
 
 export function buildDigestPrompt(input: {
   readonly previous: string | null;
@@ -126,7 +126,7 @@ export function buildDigestState(input: {
 }
 
 /** About 20K tokens of text at 4 characters each. */
-export const TAIL_MAX_CHARS = 80_000;
+const TAIL_MAX_CHARS = 80_000;
 
 /** The newest turns word for word, whole messages only, up to the character budget. */
 export function tailTurns(

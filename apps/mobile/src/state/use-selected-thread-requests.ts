@@ -43,7 +43,7 @@ import { readEnvironmentScope } from "./session";
 import {
   buildPendingUserInputSubmitPayload,
   type UserInputSubmitOptions,
-} from "../features/threads/pendingUserInputStepper";
+} from "../lib/pendingUserInputStepper";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 

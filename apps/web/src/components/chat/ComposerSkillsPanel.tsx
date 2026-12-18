@@ -1,7 +1,6 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import {
-  groupSkillsForMenu,
-  pickLeadSkills,
+  buildSkillMenuSections,
   SKILL_MENU_VIEWS,
   type SkillMenuGroup,
 } from "@t3tools/client-runtime/skillMenu";
@@ -14,6 +13,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
+import { SkillMenuHints } from "./SkillMenuHints";
 import { SkillRowContent } from "./SkillRowContent";
 import { useSkillMenuPrefs } from "./useSkillMenuPrefs";
 
@@ -51,15 +51,10 @@ export const ComposerSkillsPanel = memo(function ComposerSkillsPanel(props: {
           ]
         : [];
     }
-    const usage = { starred: prefs.starred, recent: prefs.recent };
-    const groups = groupSkillsForMenu(props.skills, prefs.view, usage);
-    if (prefs.view === "used") return groups;
-    const lead = pickLeadSkills(props.skills, prefs.starred, prefs.recent);
-    return [
-      { id: "starred", label: "Starred", skills: lead.starred },
-      { id: "recent", label: "Recent", skills: lead.recent },
-      ...groups,
-    ].filter((group) => group.skills.length > 0);
+    return buildSkillMenuSections(props.skills, prefs.view, {
+      starred: prefs.starred,
+      recent: prefs.recent,
+    });
   })();
 
   const rows: PanelRow[] = sections.flatMap((section) =>
@@ -188,12 +183,7 @@ export const ComposerSkillsPanel = memo(function ComposerSkillsPanel(props: {
             </MenuPopup>
           </Menu>
         )}
-        <span className="flex items-center gap-3 whitespace-nowrap max-sm:hidden">
-          <span>↑↓ Move</span>
-          <span>Enter Start</span>
-          <span>Alt S Star</span>
-          <span>Esc Close</span>
-        </span>
+        <SkillMenuHints />
       </div>
     </div>
   );

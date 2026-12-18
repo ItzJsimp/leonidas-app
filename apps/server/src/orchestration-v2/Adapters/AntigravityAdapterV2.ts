@@ -38,6 +38,7 @@ import {
   makeAntigravityUserInputResponse,
   normalizeAntigravityToolCall,
 } from "../../provider/acp/AntigravityProtocol.ts";
+import { acpPermissionDisposition } from "@t3tools/provider-acp/server/clientPolicy";
 import {
   AcpProviderCapabilitiesV2,
   makeAcpAdapterV2,
@@ -232,6 +233,17 @@ export function makeAntigravityAcpAdapterFlavor(
     },
     normalizeToolCall: normalizeAntigravityToolCall,
     extractSubagentUpdate: extractAntigravitySubagentUpdate,
+    // The native `start_subagent` tool has no spawn gate, so its permission request is declined.
+    // The agent then starts helpers through `leo_delegate_task`, which meets the gate.
+    permissionDisposition: (policy, request) =>
+      classifyAntigravitySubagentToolCall({
+        toolCallId: request.toolCall.toolCallId,
+        ...(request.toolCall.kind == null ? {} : { kind: request.toolCall.kind }),
+        ...(request.toolCall.title == null ? {} : { title: request.toolCall.title }),
+        data: { meta: request.toolCall._meta },
+      }) === "subagent"
+        ? "deny"
+        : acpPermissionDisposition(policy, request),
     resolveTurnTokenUsage: (input) =>
       Effect.gen(function* () {
         // The database is named for the agent's own session id. `sessionId` is the app's

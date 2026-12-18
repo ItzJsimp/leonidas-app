@@ -127,6 +127,18 @@ export class ElectronWindow extends Context.Service<
   }
 >()("@t3tools/desktop/electron/ElectronWindow") {}
 
+/** Tell the page it is closing, then flush its local storage to disk. Never rejects. */
+export async function signalCleanClose(window: Electron.BrowserWindow): Promise<void> {
+  try {
+    const contents = window.webContents;
+    if (!contents || window.isDestroyed()) return;
+    await contents.executeJavaScript("window.dispatchEvent(new Event('pagehide'))");
+    await contents.session.flushStorageData();
+  } catch {
+    // Best effort: a failed signal must never block quitting.
+  }
+}
+
 /** @public Service construction is part of the canonical Effect module API. */
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
@@ -347,6 +359,11 @@ export const make = Effect.gen(function* () {
     destroyAll: Effect.gen(function* () {
       let firstFailure: Cause.Cause<never> | undefined;
       for (const window of yield* listWindows) {
+        // destroy() fires no pagehide, so the web app would count every quit and update restart as a crash.
+        yield* Effect.promise(() => signalCleanClose(window)).pipe(
+          Effect.timeout("500 millis"),
+          Effect.ignore,
+        );
         const exit = yield* Effect.exit(
           Effect.try({
             try: () => window.destroy(),

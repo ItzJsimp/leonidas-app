@@ -1,6 +1,6 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, TableIcon } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
@@ -9,6 +9,7 @@ import { useElementWidth } from "./useElementWidth";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { type TaskSectionGroup, type TaskSort, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
+import type { TaskListGroupBy } from "./tasksPage.logic";
 import {
   gridTemplate,
   rowLayoutFor,
@@ -25,6 +26,7 @@ import {
   projectNameIndex,
   sameMember,
   visibleTaskIds,
+  type GroupOverrides,
   type ListGroup,
   type ListItem,
   type ListNavigationKey,
@@ -141,7 +143,10 @@ function HeaderRow(props: {
 export function TaskDataGrid(props: {
   tasks: ReadonlyArray<TaskView>;
   sections: ReadonlyArray<TaskSectionGroup>;
-  groupBy: "state" | "owner" | "project" | "status" | "none";
+  groupBy: TaskListGroupBy;
+  /** Folded and opened groups. The page keeps them so "Collapse all" reaches every view. */
+  overrides: GroupOverrides;
+  onOverridesChange: Dispatch<SetStateAction<GroupOverrides>>;
   columns: ReadonlyArray<TaskColumn>;
   sort: TaskSort;
   onSort: (sort: TaskSort) => void;
@@ -162,7 +167,7 @@ export function TaskDataGrid(props: {
   const template = gridTemplate(columns);
   const listRef = useRef<HTMLDivElement>(null);
   const virtualRef = useRef<LegendListRef | null>(null);
-  const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const { overrides, onOverridesChange: setOverrides } = props;
 
   const groups = buildListGroups({
     tasks,

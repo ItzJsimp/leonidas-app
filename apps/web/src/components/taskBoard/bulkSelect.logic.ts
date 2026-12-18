@@ -1,3 +1,4 @@
+import { todayIso } from "./taskCalendar.logic";
 import type {
   TaskBoardChange,
   TaskBoardChangeRow,
@@ -8,7 +9,26 @@ import type {
 export type BulkAction =
   | { readonly kind: "status"; readonly status: TaskBoardTaskStatus }
   | { readonly kind: "priority"; readonly priority: TaskBoardTaskPriority }
-  | { readonly kind: "project"; readonly slug: string | null };
+  | { readonly kind: "project"; readonly slug: string | null }
+  | { readonly kind: "due"; readonly due: string | null }
+  | { readonly kind: "assignee"; readonly assignee: string | null };
+
+const DAY_MS = 86_400_000;
+
+/** The due choices of the bulk bar: a day offset from today, or `null` to clear the date. */
+export const BULK_DUE_PRESETS: ReadonlyArray<{
+  readonly label: string;
+  readonly days: number | null;
+}> = [
+  { label: "Today", days: 0 },
+  { label: "Tomorrow", days: 1 },
+  { label: "Next week", days: 7 },
+  { label: "No due date", days: null },
+];
+
+export function bulkDueFor(days: number | null, now: number): string | null {
+  return days === null ? null : todayIso(now + days * DAY_MS);
+}
 
 export function toggleChecked(checked: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(checked);
@@ -25,6 +45,10 @@ export function bulkChanges(ids: ReadonlyArray<string>, action: BulkAction): Tas
         return { taskId, priority: action.priority };
       case "project":
         return { taskId, projectSlug: action.slug };
+      case "due":
+        return { taskId, due: action.due };
+      case "assignee":
+        return { taskId, assignee: action.assignee };
     }
   });
 }

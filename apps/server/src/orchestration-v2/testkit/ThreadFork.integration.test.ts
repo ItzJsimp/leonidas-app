@@ -460,6 +460,106 @@ describe("orchestration V2 thread fork", () => {
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("marks a light fork on its transfer and does not resolve it as a native fork", () =>
+    Effect.gen(function* () {
+      const rawTranscript = yield* readTranscript(CLAUDE_TRANSCRIPT_PATH);
+      const fullTranscript = yield* ClaudeOrchestratorReplayHarness.decodeTranscript(rawTranscript);
+      // The light fork never dispatches the target turn, so drop its 11 recorded entries.
+      const transcript = {
+        ...fullTranscript,
+        entries: fullTranscript.entries.slice(0, -11),
+      };
+      const cwd = yield* Effect.acquireRelease(makeCheckpointWorkspace, (directory) =>
+        Effect.service(FileSystem.FileSystem).pipe(
+          Effect.flatMap((fs) => fs.remove(directory, { recursive: true, force: true })),
+          Effect.orDie,
+        ),
+      );
+      const materialized = yield* Effect.gen(function* () {
+        const ids = yield* IdAllocator.IdAllocatorV2;
+        const projectId = yield* ids.allocate.project({ fixtureName: "thread-fork-light" });
+        const sourceThreadId = yield* ids.allocate.thread({
+          fixtureName: "thread-fork-light-source",
+          projectId,
+        });
+        const targetThreadId = ThreadId.make("thread-fork-light-target");
+        const commands = [
+          {
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: yield* ids.allocate.command({
+              fixtureName: "thread-fork-light",
+              commandName: "thread-create-source",
+            }),
+            threadId: sourceThreadId,
+            projectId,
+            title: "Source thread",
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+          },
+          {
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: yield* ids.allocate.command({
+              fixtureName: "thread-fork-light",
+              commandName: "source-message",
+            }),
+            threadId: sourceThreadId,
+            messageId: MessageId.make("message-thread-fork-light-source"),
+            text: THREAD_FORK_NATIVE_SOURCE_PROMPT,
+            attachments: [],
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            dispatchMode: { type: "start_immediately" },
+          },
+          {
+            type: "thread.fork",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("command-thread-fork-light"),
+            sourceThreadId,
+            targetThreadId,
+            sourcePoint: { type: "latest_stable" },
+            title: "Light copy",
+            light: true,
+          },
+        ] satisfies ReadonlyArray<OrchestrationV2Command>;
+        return { sourceThreadId, targetThreadId, commands };
+      }).pipe(Effect.provide(IdAllocator.layer), provideDeterministicTestRuntime);
+
+      const result = yield* runOrchestratorV2ProviderReplayScenario(
+        {
+          name: "thread_fork_native/claude",
+          transcript,
+          commands: materialized.commands,
+          steps: [
+            { type: "dispatch", command: materialized.commands[0]!, await: true },
+            { type: "advance_clock", duration: "1 millis" },
+            { type: "dispatch", command: materialized.commands[1]!, await: true },
+            { type: "await_thread_idle", threadId: materialized.sourceThreadId },
+            { type: "dispatch", command: materialized.commands[2]!, await: true },
+          ],
+          projectionThreadIds: [materialized.targetThreadId],
+          runtimePolicyOverride: { cwd },
+        },
+        ClaudeOrchestratorReplayHarness,
+      ).pipe(provideDeterministicTestRuntime);
+
+      const target = result.projections.get(materialized.targetThreadId);
+      assert.isDefined(target);
+      const transfers = target.contextTransfers.filter(
+        (transfer) => transfer.targetThreadId === materialized.targetThreadId,
+      );
+      assert.lengthOf(transfers, 1);
+      assert.isTrue(transfers[0]?.light);
+      assert.notEqual(transfers[0]?.resolution?.strategy, "native_fork");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("forks a Codex native thread at the selected native turn boundary", () =>
     Effect.gen(function* () {
       const rawTranscript = yield* readTranscript(PRIOR_TURN_TRANSCRIPT_PATH);

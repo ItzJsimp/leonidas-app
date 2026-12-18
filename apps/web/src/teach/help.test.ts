@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { findAnswer, guideText, pageGuide, suggestions } from "./help";
-import { guideFor } from "./guides";
+import { GUIDES, guideFor } from "./guides";
 
 const automations = guideFor("automations");
 
@@ -14,9 +14,25 @@ describe("Help", () => {
     expect(pageGuide("/nowhere", false)).toBeUndefined();
   });
 
+  it("uses the Developer and Memory guides on their other pages", () => {
+    expect(pageGuide("/git", false)?.id).toBe("developer");
+    expect(pageGuide("/pull-requests/12", false)?.id).toBe("developer");
+    expect(pageGuide("/brain", false)?.id).toBe("memory");
+  });
+
+  it("gives every main tab 3 or more Help questions and a pro move", () => {
+    for (const entry of GUIDES.filter((item) => !item.id.startsWith("group-"))) {
+      expect(entry.questions?.length ?? 0, entry.id).toBeGreaterThanOrEqual(3);
+      expect(entry.moves.length, entry.id).toBeGreaterThanOrEqual(1);
+      for (const item of entry.questions ?? []) {
+        expect(item.answer.length, `${entry.id}: ${item.question}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("suggests the page's own questions, else general ones", () => {
     expect(suggestions(automations).map((item) => item.question)).toContain("How do I make one?");
-    expect(suggestions(guideFor("mail")).map((item) => item.question)).toEqual([
+    expect(suggestions(guideFor("group-work")).map((item) => item.question)).toEqual([
       "What is this page for?",
       "What is a good tip?",
       "What can I ask here?",

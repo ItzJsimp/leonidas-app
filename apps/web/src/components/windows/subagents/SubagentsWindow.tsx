@@ -23,6 +23,8 @@ import { useServerConfigs } from "~/state/entities";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { threadEnvironment } from "~/state/threads";
 
+import { Starts } from "~/teach/Starts";
+
 import { RailWindow, WindowError } from "../../twoState/RailWindow";
 import { Tip } from "../../twoState/Tip";
 import { SubagentDetail } from "./SubagentDetail";
@@ -342,7 +344,10 @@ function RunsTab() {
             action={{ label: "Clear filters", onPress: clearFilters }}
           />
         ) : (
-          <EmptyBlock {...EMPTY_RUNS} />
+          <div className="grid gap-4">
+            <EmptyBlock {...EMPTY_RUNS} />
+            <Starts page="agents" className="pb-16" />
+          </div>
         )
       ) : (
         <div

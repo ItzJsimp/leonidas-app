@@ -7,6 +7,8 @@ import {
   sanitizeUsageProperties,
   type UsageEventName,
 } from "./usageEvents";
+import { environmentBuckets, readHardware } from "./performanceMetrics";
+import { tierOf, withinDailyCap } from "./usageTiers";
 
 const CAPTURE_URL = "https://eu.i.posthog.com/capture/";
 
@@ -22,15 +24,23 @@ function readApiKey(): string {
 export function sendUsageEvent(name: UsageEventName, properties?: Record<string, unknown>): void {
   const state = useUsageAnalyticsStore.getState();
   const apiKey = readApiKey();
-  if (state.consent !== "granted" || apiKey.length === 0) return;
+  const consent = tierOf(name) === "performance" ? state.performanceConsent : state.consent;
+  if (consent !== "granted" || apiKey.length === 0) return;
   const clean = sanitizeUsageProperties(name, properties);
   if (!isCompleteUsageEvent(name, clean)) return;
+  // Every Performance event carries coarse hardware and display groups (ADR-0108).
+  const payload =
+    tierOf(name) === "performance" ? { ...clean, ...environmentBuckets(readHardware()) } : clean;
+  const day = new Date().toISOString().slice(0, 10);
+  const sentToday = state.dailyEvents.day === day ? state.dailyEvents.count : 0;
+  if (!withinDailyCap(sentToday, name, payload)) return;
+  state.setDailyEvents({ day, count: sentToday + 1 });
   const body = buildPostHogPayload({
     apiKey,
     installId: state.installId,
     friendLabel: state.friendLabel,
     event: name,
-    properties: clean,
+    properties: payload,
     appVersion: APP_VERSION,
     os: osFromUserAgent(globalThis.navigator?.userAgent ?? ""),
     timestamp: new Date(),

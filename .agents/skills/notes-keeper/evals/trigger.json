@@ -1,0 +1,85 @@
+{
+  "description_sha256": "e8aac4b4885f5571dc366361ce84fc7684a9c0470217679efe3e0ecebc8f2e06",
+  "queries": [
+    {
+      "query": "save these meeting notes: we decided to launch in march and sara owns the budget",
+      "should_trigger": true
+    },
+    {
+      "query": "find my notes about the kitchen remodel",
+      "should_trigger": true
+    },
+    {
+      "query": "organize my notes folder, it's a mess",
+      "should_trigger": true
+    },
+    {
+      "query": "link my related notes together in my obsidian vault",
+      "should_trigger": true
+    },
+    {
+      "query": "add this idea to my notes: a podcast about local history",
+      "should_trigger": true
+    },
+    {
+      "query": "what did i write down about the project kickoff last month",
+      "should_trigger": true
+    },
+    {
+      "query": "turn my rough notes into a clean note with tags",
+      "should_trigger": true
+    },
+    {
+      "query": "set up a simple notes system for my reading",
+      "should_trigger": true
+    },
+    {
+      "query": "merge my two notes about the budget into one",
+      "should_trigger": true
+    },
+    {
+      "query": "which of my notes mention the word insurance",
+      "should_trigger": true
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    }
+  ]
+}

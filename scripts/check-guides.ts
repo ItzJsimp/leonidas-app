@@ -5,12 +5,14 @@ import * as NodeURL from "node:url";
 
 const RAIL_FILE = "apps/web/src/components/twoState/railItems.ts";
 const GUIDES_FILE = "apps/web/src/teach/guides.ts";
+const MIN_QUESTIONS = 3;
 
 interface GuideLike {
   readonly id?: unknown;
   readonly line?: unknown;
   readonly about?: unknown;
   readonly moves?: unknown;
+  readonly questions?: unknown;
 }
 
 export interface GuideCheck {
@@ -53,6 +55,14 @@ export function checkGuides(input: {
     const explains = id.startsWith("group-") && typeof guide.about === "string";
     if ((moves < 1 && !explains) || moves > 3)
       reasons.push(`Guide "${id}" needs 1 to 3 pro moves (has ${moves})`);
+    // A main tab also needs Help questions. A group heading does not.
+    if (!id.startsWith("group-")) {
+      const questions = Array.isArray(guide.questions) ? guide.questions.length : 0;
+      if (questions < MIN_QUESTIONS)
+        reasons.push(
+          `Guide "${id}" needs ${MIN_QUESTIONS} or more Help questions (has ${questions})`,
+        );
+    }
   }
   return { ok: reasons.length === 0, reasons };
 }
@@ -70,7 +80,7 @@ async function main() {
   }
   console.log(
     `FAIL: guides\n${result.reasons.map((r) => `- ${r}`).join("\n")}\n` +
-      `Fix: add a record for each one to ${GUIDES_FILE} (name, line, 1 to 3 pro moves).`,
+      `Fix: add a record for each one to ${GUIDES_FILE} (name, line, 1 to 3 pro moves, 3 or more Help questions).`,
   );
   process.exitCode = 1;
 }

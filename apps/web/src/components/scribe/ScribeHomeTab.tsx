@@ -19,6 +19,7 @@ import {
   scribeStart,
   scribeStop,
 } from "~/state/scribe";
+import { Starts } from "~/teach/Starts";
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Badge } from "../ui/badge";
@@ -52,6 +53,8 @@ export function ScribeHomeTab({ environmentId, live }: ScribeTabProps) {
     () => mergeRecent(live.saved, loaded ?? []).slice(0, RECENT_ON_HOME),
     [live.saved, loaded],
   );
+  const runStart = useAtomCommand(scribeStart, { reportFailure: false });
+  const canStart = useAtomValue(scribeStart.permissionAtom(environmentId));
   const previousConnected = useRef(live.connected);
   const historyFailed = history.error !== null;
   const { refresh } = history;
@@ -83,6 +86,20 @@ export function ScribeHomeTab({ environmentId, live }: ScribeTabProps) {
             failed={history.error !== null && items.length === 0}
             onRetry={history.refresh}
           />
+          {items.length === 0 && history.data !== null && history.error === null ? (
+            <Starts
+              page="scribe"
+              actions={
+                dictateButton(live.connected, live.state).action === "start" && canStart
+                  ? {
+                      "scribe-try": () =>
+                        void runStart({ environmentId, input: { mode: "toggle" } }),
+                    }
+                  : {}
+              }
+              className="pb-16"
+            />
+          ) : null}
         </section>
       )}
     </div>

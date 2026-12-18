@@ -318,6 +318,10 @@ export interface DesktopUpdateState {
   errorContext: "check" | "download" | "install" | null;
   canRetry: boolean;
   notAppliedVersion?: string;
+  /** Sha of a staged local runtime slot that a relaunch would apply (opt-in dev feature). */
+  localUpdateSha?: string;
+  /** Sha of the staged local runtime slot this app runs now (opt-in dev feature). */
+  runningLocalSha?: string;
 }
 
 export const DesktopUpdateStateSchema = Schema.Struct({
@@ -339,6 +343,8 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   errorContext: Schema.NullOr(Schema.Literals(["check", "download", "install"])),
   canRetry: Schema.Boolean,
   notAppliedVersion: Schema.optionalKey(Schema.String),
+  localUpdateSha: Schema.optionalKey(Schema.String),
+  runningLocalSha: Schema.optionalKey(Schema.String),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({

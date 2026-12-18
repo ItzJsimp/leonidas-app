@@ -13,6 +13,23 @@ import {
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
 
+// Marks <html> while a details panel is mounted, for the Help button CSS in index.css.
+// A :has() rule on <body> did this before, and it made
+// every DOM change restyle the whole page (chat switch 302 -> 128 ms without it).
+const mountedPanels = { inline: 0, popover: 0 };
+function DetailsPanelMark({ kind }: { kind: "inline" | "popover" }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    mountedPanels[kind] += 1;
+    root.setAttribute(`data-thread-details-${kind}`, "");
+    return () => {
+      mountedPanels[kind] -= 1;
+      if (mountedPanels[kind] === 0) root.removeAttribute(`data-thread-details-${kind}`);
+    };
+  }, [kind]);
+  return null;
+}
+
 export function ThreadDetailsCard({
   threadRef,
   anchor,
@@ -174,6 +191,7 @@ export function ThreadDetailsCard({
             data-density={density}
             data-thread-details-panel="inline"
           >
+            <DetailsPanelMark kind="inline" />
             {card}
           </aside>
         ) : null
@@ -190,6 +208,7 @@ export function ThreadDetailsCard({
           padding="none"
         >
           <div data-density={density} data-thread-details-panel="popover">
+            <DetailsPanelMark kind="popover" />
             {card}
           </div>
         </PopoverPopup>

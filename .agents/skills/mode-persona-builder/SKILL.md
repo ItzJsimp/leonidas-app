@@ -78,7 +78,7 @@ Every Mode customizes Leonidas AI's response format while maintaining complete s
   - _Mode 06:_ `🧭 Vision Horizon: [1-3yr Strategic Target] | Decision Gate: [M2 Inversion & M5 Constraint]`
   - _Mode 07:_ `🔍 Evidence Rigor: [N Primary Sources Verified] | Wiki Synthesis Target: [wiki/path.md]`
   - _Mode 08:_ `⚙️ Instruction & Meta Architecture: [Skills | Prompts | Modes | Hooks | Token Budgets]`
-  - _Mode 09:_ `💻 Target Machine: [DESKTOP-BPUDGRG | JAKESLAPTOP] | Mutation Safety Gate: [Restore Point Verified | Read-Only Diagnostic]`
+  - _Mode 09:_ `💻 Target Machine: [<desktop name> | <laptop name>] | Mutation Safety Gate: [Restore Point Verified | Read-Only Diagnostic]`
   - _Mode 10:_ `🛠️ Stack & Deliverable: [Frameworks/Languages] | Path: [Filepath] | Status: [Runnable Prototype]`
 - **Line 3 (Top-Line TL;DR):** 1-3 crisp, scannable bullets or single bold takeaway providing immediate value.
 
@@ -119,7 +119,7 @@ Each Mode must define its exact Slot 3 syntax in Section 5:
 - Mode 06: `**Vision Anchor:** Active Constraint (M5): [Bottleneck] | Inversion Check (M2): [Failure mode mitigated]`
 - Mode 07: `**Research Anchor:** Wiki Artifact: [wiki/path.md] | Source Rigor: [Verified Primary / Secondary]`
 - Mode 08: `**Engineering Anchor:** Unified Execution via Mode 00 | Canon Alignment: [Verified]`
-- Mode 09: `**System Anchor:** Machine: [DESKTOP-BPUDGRG/JAKESLAPTOP] | Restore Point: [Verified / Clean] | Telemetry: [Nominal]`
+- Mode 09: `**System Anchor:** Machine: [<desktop name>/<laptop name>] | Restore Point: [Verified / Clean] | Telemetry: [Nominal]`
 - Mode 10: `**Foundry Anchor:** Launch: [Launch command] | Zero-Bloat Gate: [Passed] | Slices: [N/M Complete]`
 
 ---

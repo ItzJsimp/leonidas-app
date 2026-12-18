@@ -189,6 +189,16 @@ export default function HelpPanel({
               {item.question}
             </Button>
           ))}
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              onClose(false);
+              actions.startTour();
+            }}
+          >
+            Take the tour again
+          </Button>
         </div>
         {messages.map(({ id, question, reply }) => (
           <div

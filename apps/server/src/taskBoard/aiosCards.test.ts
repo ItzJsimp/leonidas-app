@@ -1148,3 +1148,39 @@ describe("Done when checklist", () => {
     expect(next).toContain("- [x] Review pops a notice\r\n");
   });
 });
+
+describe("editable gates and body fields", () => {
+  const card = `---\nname: Demo\nstatus: todo\n---\n\n## Done when\n- [ ] one\n- [x] two\n\n## Activity\n- 2026-12-01 10:00 a: made it\n`;
+
+  it("reads gates, then edits them and the start files in one patch", () => {
+    const read = cardToTask({ fileName: "demo.md", raw: card, mtimeMs: 1, now: 2 });
+    expect(read?.gates).toEqual([
+      { item: 1, text: "one", done: false },
+      { item: 2, text: "two", done: true },
+    ]);
+    const next = applyCardPatch(
+      card,
+      {
+        actor: "me",
+        gates: [
+          { op: "add", text: "three" },
+          { op: "move", item: 3, to: 1 },
+        ],
+        energy: "deep",
+        verify: "run the tests",
+        startFiles: ["a.ts", "b.ts"],
+        blockedBy: ["task-x"],
+      },
+      Date.UTC(2026, 11, 18),
+    );
+    const after = cardToTask({ fileName: "demo.md", raw: next, mtimeMs: 1, now: 2 });
+    expect(after?.gates?.map((g) => g.text)).toEqual(["three", "one", "two"]);
+    expect(after).toMatchObject({
+      energy: "deep",
+      verify: "run the tests",
+      startFiles: ["a.ts", "b.ts"],
+      blockedBy: ["task-x"],
+    });
+    expect(next).toContain("added gate 3, moved gate 3 to 1");
+  });
+});

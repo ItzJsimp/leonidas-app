@@ -7,13 +7,7 @@
  * and accounts near their limit are skipped.
  */
 
-export const SPAWN_TRIGGERS = [
-  "search",
-  "slices",
-  "review",
-  "longRun",
-  "plannedExecution",
-] as const;
+const SPAWN_TRIGGERS = ["search", "slices", "review", "longRun", "plannedExecution"] as const;
 export type SpawnTrigger = (typeof SPAWN_TRIGGERS)[number];
 
 /** Score metrics per trigger, best match first. Each model is compared on one metric only: sources keep their own scales. */
@@ -25,11 +19,11 @@ const SCORE_KEYS: Record<SpawnTrigger, ReadonlyArray<string>> = {
   plannedExecution: ["benchLm:category:coding", "aa:coding", "benchLm:overall"],
 };
 
-export const CHEAP_OUTPUT_USD_PER_MILLION = 5;
+const CHEAP_OUTPUT_USD_PER_MILLION = 5;
 /** shortcut: one flat per-run limit for every trigger, replace with a per-trigger limit once run data shows real spreads. */
-export const CHEAP_MEASURED_USD_PER_RUN = 0.1;
-export const MEASURED_RUNS_REQUIRED = 20;
-export const NEAR_LIMIT_QUOTA_PERCENT = 10;
+const CHEAP_MEASURED_USD_PER_RUN = 0.1;
+const MEASURED_RUNS_REQUIRED = 20;
+const NEAR_LIMIT_QUOTA_PERCENT = 10;
 const FIT_SHARE = 0.85;
 const CHEAP_EFFORTS = new Set(["low", "medium"]);
 

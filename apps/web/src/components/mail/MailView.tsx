@@ -36,6 +36,7 @@ import {
   useMailSend,
   useMailTools,
 } from "./useMail";
+import { Starts } from "~/teach/Starts";
 import { useMailKeys } from "./useMailKeys";
 import { onMailOpenRequest, takeMailOpenRequest } from "./mailOpenRequest";
 import { htmlToText } from "./mailHtml";
@@ -358,6 +359,12 @@ export function MailView(): ReactElement {
         </Button>
       </div>
       {notice ? <Notice text={notice} /> : null}
+      <Starts
+        page="mail"
+        actions={{ "connect-mail": () => void signIn() }}
+        connected={{ mail: false }}
+        className="mt-4 pb-16"
+      />
     </div>
   ) : (
     <div className="flex min-h-0 flex-1 flex-col">

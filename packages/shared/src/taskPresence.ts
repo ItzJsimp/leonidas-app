@@ -9,6 +9,11 @@ export interface TaskPresenceChat {
   readonly status: "running" | "waiting";
 }
 
+/** A chat linked to a card, working or not. */
+export interface TaskChat extends Omit<TaskPresenceChat, "status"> {
+  readonly status: TaskPresenceChat["status"] | "idle";
+}
+
 /** The server shell carries `activityRunStatus`; the app's shell carries it as `runtime.status`. */
 type PresenceShell = Pick<OrchestrationV2ThreadShell, "id" | "title" | "modelSelection"> &
   (
@@ -23,6 +28,34 @@ export const linkedThreadIds = (task: Pick<TaskBoardTask, "threadIds" | "claimed
     ...(task.claimedAgent?.threadId ? [task.claimedAgent.threadId] : []),
   ]),
 ];
+
+const STATUS_ORDER = { running: 0, waiting: 1, idle: 2 } as const;
+
+/**
+ * Every linked chat this device knows, working chats first. A chat with no live run is `idle`; a
+ * thread id with no shell (another device, or deleted) is left out, as it has no title to show.
+ */
+export function taskChats(
+  task: Pick<TaskBoardTask, "threadIds" | "claimedAgent">,
+  shells: ReadonlyMap<string, PresenceShell>,
+): ReadonlyArray<TaskChat> {
+  return linkedThreadIds(task)
+    .flatMap((threadId): TaskChat[] => {
+      const shell = shells.get(threadId);
+      if (shell === undefined) return [];
+      const run = "runtime" in shell ? shell.runtime?.status : shell.activityRunStatus;
+      return [
+        {
+          threadId,
+          title: shell.title,
+          agent: shell.modelSelection.instanceId,
+          model: shell.modelSelection.model,
+          status: run === "running" || run === "waiting" ? run : "idle",
+        },
+      ];
+    })
+    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+}
 
 /**
  * The linked chats whose run is running or waiting (ADR-0090). It reads live run state, so a

@@ -1,20 +1,11 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
+import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
-vi.mock("../ui/collapsible", () => {
-  const Children = ({ children }: { children: ReactNode }) => <>{children}</>;
-  return {
-    Collapsible: Children,
-    CollapsiblePanel: Children,
-    CollapsibleTrigger: Children,
-  };
-});
-
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
-it("cancels an answer's pending auto-submit on revocation and resumes after a new grant", async () => {
+it("cancels an earlier step's pending auto-advance on revocation and resumes after a new grant", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {
@@ -23,6 +14,7 @@ it("cancels an answer's pending auto-submit on revocation and resumes after a ne
   });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
   const onToggleOption = vi.fn();
+  const onSelectQuestionIndex = vi.fn();
   const onAdvance = vi.fn();
   const onDismiss = vi.fn();
   const prompt = {
@@ -39,6 +31,14 @@ it("cancels an answer's pending auto-submit on revocation and resumes after a ne
         allowCustomAnswer: false,
         multiSelect: false,
       },
+      {
+        id: "rollout",
+        header: "Rollout",
+        question: "Which rollout?",
+        options: [{ label: "Canary", description: "10% first" }],
+        allowCustomAnswer: false,
+        multiSelect: false,
+      },
     ],
   };
   const panel = (disabled: boolean) => (
@@ -49,6 +49,7 @@ it("cancels an answer's pending auto-submit on revocation and resumes after a ne
       answers={{}}
       questionIndex={0}
       onToggleOption={onToggleOption}
+      onSelectQuestionIndex={onSelectQuestionIndex}
       onAdvance={onAdvance}
       onDismiss={onDismiss}
     />
@@ -57,11 +58,9 @@ it("cancels an answer's pending auto-submit on revocation and resumes after a ne
   const chooseOption = () => {
     const option = renderer!.root
       .findAllByType("button")
-      .find((button) =>
-        button.findAllByType("span").some((span) => span.children.includes("Incremental")),
-      );
+      .find((button) => button.props["data-pending-user-input-option"] === "Incremental");
     expect(option).toBeDefined();
-    option!.props.onClick();
+    option!.props.onClick({ detail: 1 });
   };
   try {
     await act(async () => {
@@ -69,23 +68,25 @@ it("cancels an answer's pending auto-submit on revocation and resumes after a ne
     });
     await act(async () => chooseOption());
     expect(onToggleOption).toHaveBeenCalledWith("approach", "Incremental");
-    expect(onAdvance).not.toHaveBeenCalled();
+    expect(onSelectQuestionIndex).not.toHaveBeenCalled();
 
+    // Revoke permission before the 150ms auto-advance fires.
     await act(async () => renderer!.update(panel(true)));
     await act(async () => {
       chooseOption();
-      vi.runAllTimers();
+      vi.advanceTimersByTime(500);
     });
     expect(onToggleOption).toHaveBeenCalledTimes(1);
-    expect(onAdvance).not.toHaveBeenCalled();
+    expect(onSelectQuestionIndex).not.toHaveBeenCalled();
 
+    // Re-grant permission and select again; auto-advance now fires cleanly.
     await act(async () => renderer!.update(panel(false)));
     await act(async () => {
       chooseOption();
-      vi.runAllTimers();
+      vi.advanceTimersByTime(200);
     });
     expect(onToggleOption).toHaveBeenCalledTimes(2);
-    expect(onAdvance).toHaveBeenCalledTimes(1);
+    expect(onSelectQuestionIndex).toHaveBeenCalledWith(1);
   } finally {
     await act(async () => renderer?.unmount());
     vi.unstubAllGlobals();

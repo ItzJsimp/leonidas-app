@@ -1,17 +1,18 @@
 /**
- * The usage question comes after setup and its tour, so a new user's first screen is setup
- * itself. Users from the old setup get no tour, so they are asked once setup is done.
+ * The usage question comes after the tour, for a new profile and for one that had Leonidas before.
+ * It also waits while another teaching window (the tour or a spotlight) is open.
  */
 export function shouldAskUsageConsent(input: {
   readonly consent: "unknown" | "granted" | "declined";
   readonly hydrated: boolean;
   readonly onboardingCompletedAt: string | null;
-  /** True when the new 3-screen setup ran on this browser. */
-  readonly setupStarted: boolean;
-  readonly tourSeen: boolean;
+  /** True when the saved record is loaded and the tour has ended. */
+  readonly tourEnded: boolean;
+  /** True while a teaching window is open. */
+  readonly teachingOpen: boolean;
 }): boolean {
   if (input.consent !== "unknown" || !input.hydrated || input.onboardingCompletedAt === null) {
     return false;
   }
-  return !input.setupStarted || input.tourSeen;
+  return input.tourEnded && !input.teachingOpen;
 }

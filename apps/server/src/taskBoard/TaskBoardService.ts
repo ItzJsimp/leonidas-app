@@ -272,7 +272,7 @@ function parseGateLane(stdout: string): (typeof CARD_LANES)[number] | null {
   }
 }
 
-export function aiosSlugFor(project: Project): string {
+function aiosSlugFor(project: Project): string {
   const root = project.workspaceRoot.replace(/\\/g, "/").replace(/\/+$/, "");
   const inProjects = NodePath.posix.basename(NodePath.posix.dirname(root)) === "projects";
   return inProjects ? NodePath.posix.basename(root).toLowerCase() : slugify(project.title);
@@ -493,6 +493,11 @@ function cardPatchFor(input: TaskBoardCardUpdateInput, card: TaskBoardTask): Aio
     agentLabel: agentLabel(input.agent),
     threadId: input.agent?.threadId,
     check: input.check,
+    gates: input.gates,
+    energy: input.energy,
+    verify: input.verify,
+    startFiles: input.startFiles,
+    blockedBy: input.blockedBy,
   };
 }
 
@@ -2254,6 +2259,19 @@ const make = Effect.gen(function* () {
               ...(row.after.projectSlug === row.before.projectSlug
                 ? {}
                 : { projectSlug: row.after.projectSlug }),
+              ...(row.after.due === row.before.due ? {} : { due: row.after.due ?? null }),
+              ...(row.after.milestone === row.before.milestone
+                ? {}
+                : { milestone: row.after.milestone ?? null }),
+              ...(row.after.assignee === row.before.assignee
+                ? {}
+                : { assignee: row.after.assignee ?? null }),
+              ...(row.after.effort === row.before.effort
+                ? {}
+                : { effort: row.after.effort ?? null }),
+              ...(JSON.stringify(row.after.labels) === JSON.stringify(row.before.labels)
+                ? {}
+                : { labels: row.after.labels ?? [] }),
             },
             projects,
           ).pipe(

@@ -533,6 +533,34 @@ describe("ElectronWindow", () => {
       assert.equal(vi.mocked(laterWindow.destroy).mock.calls.length, 1);
     }).pipe(Effect.provide(layerTest)),
   );
+  it.effect("destroyAll signals pagehide and flushes storage before destroying", () =>
+    Effect.gen(function* () {
+      const calls: string[] = [];
+      const window = {
+        id: 45,
+        isDestroyed: () => false,
+        webContents: {
+          executeJavaScript: vi.fn(async (code: string) => void calls.push(code)),
+          session: { flushStorageData: vi.fn(() => void calls.push("flush")) },
+        },
+        destroy: vi.fn(() => void calls.push("destroy")),
+      } as unknown as Electron.BrowserWindow;
+      getAllWindowsMock.mockReturnValueOnce([window]);
+
+      yield* (yield* ElectronWindow.ElectronWindow).destroyAll;
+
+      assert.deepEqual(calls, ["window.dispatchEvent(new Event('pagehide'))", "flush", "destroy"]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it("signalCleanClose never rejects when the page is gone", async () => {
+    const window = {
+      isDestroyed: () => false,
+      webContents: { executeJavaScript: vi.fn().mockRejectedValue(new Error("gone")) },
+    } as unknown as Electron.BrowserWindow;
+    await ElectronWindow.signalCleanClose(window);
+  });
+
   it.effect("an ordinary reveal on Windows does not touch the Win32 foreground helpers", () =>
     Effect.gen(function* () {
       const window = makeWindowsRevealWindow();

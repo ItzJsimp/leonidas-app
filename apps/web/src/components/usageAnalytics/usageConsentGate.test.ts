@@ -6,8 +6,8 @@ const base = {
   consent: "unknown" as const,
   hydrated: true,
   onboardingCompletedAt: "2026-10-24T09:00:00Z",
-  setupStarted: true,
-  tourSeen: true,
+  tourEnded: true,
+  teachingOpen: false,
 };
 
 describe("shouldAskUsageConsent", () => {
@@ -16,13 +16,13 @@ describe("shouldAskUsageConsent", () => {
     expect(shouldAskUsageConsent({ ...base, hydrated: false })).toBe(false);
   });
 
-  it("waits for the tour when the new setup ran", () => {
-    expect(shouldAskUsageConsent({ ...base, tourSeen: false })).toBe(false);
+  it("waits for the tour, for a new profile and for one that had Leonidas before", () => {
+    expect(shouldAskUsageConsent({ ...base, tourEnded: false })).toBe(false);
     expect(shouldAskUsageConsent(base)).toBe(true);
   });
 
-  it("asks users from the old setup, who get no tour", () => {
-    expect(shouldAskUsageConsent({ ...base, setupStarted: false, tourSeen: false })).toBe(true);
+  it("does not stack with an open tour card or spotlight", () => {
+    expect(shouldAskUsageConsent({ ...base, teachingOpen: true })).toBe(false);
   });
 
   it("never asks twice", () => {

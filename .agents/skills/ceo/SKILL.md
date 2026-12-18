@@ -15,6 +15,8 @@ related:
   ["skills-index", "implement", "codebase-design", "efficiency-standard", "ai-build-protocol"]
 generated: false
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Tiered Orchestration: Plan, Delegate, Review
@@ -50,3 +52,8 @@ Keep focused fixes, direct questions, tightly coupled sequences, and tasks with 
 Inspect each child's exact diff and files. Check scope, contracts, edge cases, errors, and project rules. Run only the focused verification allowed by the user and repository. Correct omissions and report checks that could not be run.
 
 For comparisons, record worker and orchestrator requests, actual provider/model, token usage, elapsed time, accepted diff, correction rounds, and human review time. A free model can have request caps and can increase total effort through retries or review.
+
+## Done when
+
+- Each child result was checked against its brief before you reply.
+- The reply lists every task, its status, and each check that could not run.

@@ -185,6 +185,8 @@ export class DesktopUpdates extends Context.Service<
     ) => Effect.Effect<DesktopUpdateState, DesktopUpdateSetChannelError>;
     /** Install a downloaded update when the app quits. */
     readonly setAutoInstall: (enabled: boolean) => Effect.Effect<void>;
+    /** Publish (or clear) a staged local runtime build that a relaunch would apply. */
+    readonly setLocalUpdate: (sha: string | null) => Effect.Effect<void>;
     readonly check: (reason: string) => Effect.Effect<DesktopUpdateCheckResult>;
     readonly download: Effect.Effect<DesktopUpdateActionResult>;
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
@@ -270,18 +272,30 @@ function parseAppUpdateYml(raw: string): Effect.Effect<Option.Option<AppUpdateYm
   );
 }
 
+// The staged local build this app runs (hot apply), so Settings can show it beside the version.
+const withRunningLocalBuild = (
+  state: DesktopUpdateState,
+  environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "localRuntimeSlotSha">,
+): DesktopUpdateState =>
+  environment.localRuntimeSlotSha === null
+    ? state
+    : { ...state, runningLocalSha: environment.localRuntimeSlotSha };
+
 function createBaseUpdateState(
   channel: DesktopUpdateChannel,
   disabledReason: Option.Option<string>,
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
 ): DesktopUpdateState {
   const enabled = Option.isNone(disabledReason);
-  return {
-    ...createInitialDesktopUpdateState(environment.appVersion, environment.runtimeInfo, channel),
-    enabled,
-    status: enabled ? "idle" : "disabled",
-    message: Option.getOrNull(disabledReason),
-  };
+  return withRunningLocalBuild(
+    {
+      ...createInitialDesktopUpdateState(environment.appVersion, environment.runtimeInfo, channel),
+      enabled,
+      status: enabled ? "idle" : "disabled",
+      message: Option.getOrNull(disabledReason),
+    },
+    environment,
+  );
 }
 
 function getCanRetryFromState(state: DesktopUpdateState): boolean {
@@ -373,10 +387,13 @@ export const make = Effect.gen(function* () {
   const lastLoggedDownloadMilestoneRef = yield* Ref.make(-1);
   const notAppliedVersionRef = yield* Ref.make(Option.none<string>());
   const updateStateRef = yield* Ref.make<DesktopUpdateState>(
-    createInitialDesktopUpdateState(
-      environment.appVersion,
-      environment.runtimeInfo,
-      environment.defaultDesktopSettings.updateChannel,
+    withRunningLocalBuild(
+      createInitialDesktopUpdateState(
+        environment.appVersion,
+        environment.runtimeInfo,
+        environment.defaultDesktopSettings.updateChannel,
+      ),
+      environment,
     ),
   );
 
@@ -1068,6 +1085,14 @@ export const make = Effect.gen(function* () {
       }),
     ),
     emitState,
+    setLocalUpdate: (sha) =>
+      Ref.get(updateStateRef).pipe(
+        Effect.flatMap((state) => {
+          if (state.localUpdateSha === (sha ?? undefined)) return Effect.void;
+          const { localUpdateSha: _previous, ...rest } = state;
+          return setState(sha === null ? rest : { ...rest, localUpdateSha: sha });
+        }),
+      ),
     disabledReason: resolveDisabledReason,
     configure: Effect.gen(function* () {
       const context = yield* Effect.context<never>();

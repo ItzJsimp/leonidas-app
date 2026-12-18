@@ -17,8 +17,14 @@ export const SKILL_MENU_VIEWS: ReadonlyArray<{
 
 export const DEFAULT_SKILL_MENU_VIEW: SkillMenuView = "job";
 
+/** The view after this one, wrapping around: what a click on the view button switches to. */
+export function nextSkillMenuView(view: SkillMenuView): SkillMenuView {
+  const index = SKILL_MENU_VIEWS.findIndex((entry) => entry.id === view);
+  return SKILL_MENU_VIEWS[(index + 1) % SKILL_MENU_VIEWS.length]?.id ?? DEFAULT_SKILL_MENU_VIEW;
+}
+
 /** At most this many starred and recent skills show before the user types. */
-export const SKILL_MENU_LEAD_LIMIT = 6;
+const SKILL_MENU_LEAD_LIMIT = 6;
 
 /** `metadata.job` ids in menu order, with their group names. Build leads: it is the main flow. */
 const JOB_GROUPS: ReadonlyArray<readonly [id: string, label: string]> = [
@@ -137,4 +143,29 @@ export function groupSkillsForMenu(
     case "az":
       return [{ id: "all", label: "A to Z", skills: [...skills].sort(byName) }];
   }
+}
+
+/**
+ * What the menus list before the user types: starred and recent skills first (the `used` view
+ * already holds them), then the view's groups. `dedupe` drops a skill from its group when it
+ * already leads, for a menu whose rows need unique ids.
+ */
+export function buildSkillMenuSections(
+  skills: ReadonlyArray<ServerProviderSkill>,
+  view: SkillMenuView,
+  usage: { readonly starred: ReadonlyArray<string>; readonly recent: ReadonlyArray<string> },
+  dedupe = false,
+): SkillMenuGroup[] {
+  const groups = groupSkillsForMenu(skills, view, usage);
+  if (view === "used") return groups;
+  const lead = pickLeadSkills(skills, usage.starred, usage.recent);
+  const led = new Set([...lead.starred, ...lead.recent].map((skill) => skill.name));
+  const rest = dedupe
+    ? groups.map((group) => ({ ...group, skills: group.skills.filter((s) => !led.has(s.name)) }))
+    : groups;
+  return [
+    { id: "starred", label: "Starred", skills: lead.starred },
+    { id: "recent", label: "Recent", skills: lead.recent },
+    ...rest,
+  ].filter((group) => group.skills.length > 0);
 }

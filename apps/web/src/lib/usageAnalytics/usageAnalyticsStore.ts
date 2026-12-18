@@ -10,8 +10,10 @@ import { resolveStorage } from "../storage";
  * migration below then turns older "granted" answers back into "unknown", so the
  * user is asked again. Version 2: setup steps, AIOS counts, providers, errors.
  * Version 3: "I'm stuck" reports, the fixed-for-you lookup and the friends leaderboard.
+ * Version 4: the separate Performance switch (ADR-0108).
+ * Version 5: rage clicks, first use of a feature and day 1, 7 and 30 returns.
  */
-export const USAGE_CONSENT_VERSION = 3;
+export const USAGE_CONSENT_VERSION = 5;
 
 export const USAGE_PRIVACY_URL = PRIVACY_POLICY_URL;
 
@@ -22,6 +24,14 @@ interface UsageAnalyticsState {
   installId: string;
   installedAt: number;
   consent: UsageConsent;
+  /** Own consent for raw timings and resource counts. Asked apart from `consent`. */
+  performanceConsent: UsageConsent;
+  /** Features this install used at least once, for the first-use event. */
+  featuresSeen: string[];
+  /** Return cohorts (day 1, 7, 30) already sent. */
+  cohortsSent: number[];
+  /** Events sent on this UTC day, for the daily cap. */
+  dailyEvents: { day: string; count: number };
   /** Optional name a tester types so the owner can tell friends apart. */
   friendLabel: string;
   /** Own consent for the friends leaderboard. A new version turns "granted" back into "unknown". */
@@ -50,6 +60,11 @@ interface UsageAnalyticsState {
   sessionOpen: boolean;
   launchCount: number;
   setConsent: (consent: UsageConsent) => void;
+  setPerformanceConsent: (consent: UsageConsent) => void;
+  setDailyEvents: (dailyEvents: { day: string; count: number }) => void;
+  /** True the first time a feature is marked. */
+  markFeatureSeen: (feature: string) => boolean;
+  markCohortSent: (day: number) => void;
   setFriendLabel: (label: string) => void;
   setLeaderboardConsent: (consent: UsageConsent) => void;
   setBoardProfile: (nickname: string, isPublic: boolean) => void;
@@ -85,6 +100,10 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
       installId: makeInstallId(),
       installedAt: Date.now(),
       consent: "unknown",
+      performanceConsent: "unknown",
+      dailyEvents: { day: "", count: 0 },
+      featuresSeen: [],
+      cohortsSent: [],
       friendLabel: "",
       leaderboardConsent: "unknown",
       boardId: makeHexId(),
@@ -102,6 +121,14 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
       sessionOpen: false,
       launchCount: 0,
       setConsent: (consent) => set({ consent }),
+      setPerformanceConsent: (performanceConsent) => set({ performanceConsent }),
+      setDailyEvents: (dailyEvents) => set({ dailyEvents }),
+      markFeatureSeen: (feature) => {
+        if (get().featuresSeen.includes(feature)) return false;
+        set({ featuresSeen: [...get().featuresSeen, feature] });
+        return true;
+      },
+      markCohortSent: (day) => set({ cohortsSent: [...new Set([...get().cohortsSent, day])] }),
       setFriendLabel: (friendLabel) => set({ friendLabel: friendLabel.slice(0, 40) }),
       setLeaderboardConsent: (leaderboardConsent) => set({ leaderboardConsent }),
       setBoardProfile: (nickname, isPublic) =>
@@ -136,6 +163,7 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
         return {
           ...state,
           ...(state?.consent === "granted" ? { consent: "unknown" } : {}),
+          ...(state?.performanceConsent === "granted" ? { performanceConsent: "unknown" } : {}),
           ...(state?.leaderboardConsent === "granted" ? { leaderboardConsent: "unknown" } : {}),
         } as UsageAnalyticsState;
       },

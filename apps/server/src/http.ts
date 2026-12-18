@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import { cast } from "effect/Function";
 import {
   HttpClient,
+  HttpClientRequest,
   HttpClientResponse,
   HttpMiddleware,
   HttpRouter,
@@ -47,6 +48,7 @@ import {
   failEnvironmentAuthInvalid,
   failEnvironmentInternal,
 } from "./auth/http.ts";
+import { resolveRelayClientTracingConfig } from "./cloud/publicConfig.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import { WEBHOOK_ROUTE_PREFIX } from "./scheduledTasks/ScheduledTaskService.ts";
 import {
@@ -389,7 +391,58 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
   ),
 );
 
-const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([OTLP_TRACES_PROXY_PATH]);
+const RELAY_TRACES_PROXY_PATH = "/api/observability/relay/v1/traces";
+
+type RelayTracesTarget = NonNullable<ReturnType<typeof resolveRelayClientTracingConfig>>;
+
+// The web app holds no relay credentials: it posts spans here and the token is added server side.
+export const forwardRelayTraces = (
+  httpClient: HttpClient.HttpClient,
+  target: RelayTracesTarget,
+  body: string,
+) =>
+  httpClient
+    .execute(
+      HttpClientRequest.post(target.tracesUrl).pipe(
+        HttpClientRequest.setHeaders({
+          Authorization: `Bearer ${target.tracesToken}`,
+          "X-Axiom-Dataset": target.tracesDataset,
+        }),
+        HttpClientRequest.bodyText(body, "application/json"),
+      ),
+    )
+    .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
+
+export const layerRelayTracesProxyRoute = HttpRouter.add(
+  "POST",
+  RELAY_TRACES_PROXY_PATH,
+  Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const target = resolveRelayClientTracingConfig();
+    if (target === null) {
+      return HttpServerResponse.empty({ status: 204 });
+    }
+    const body = yield* request.text;
+    const httpClient = yield* HttpClient.HttpClient;
+    return yield* forwardRelayTraces(httpClient, target, body).pipe(
+      Effect.as(HttpServerResponse.empty({ status: 204 })),
+      Effect.orElseSucceed(() => HttpServerResponse.text("Trace export failed.", { status: 502 })),
+    );
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+    Effect.withTracerEnabled(false),
+  ),
+);
+
+const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([
+  OTLP_TRACES_PROXY_PATH,
+  RELAY_TRACES_PROXY_PATH,
+]);
 
 // TracerDisabledWhen is one predicate for the whole server, and
 // HttpRouter.serve builds its routes privately, so it is provided to the served

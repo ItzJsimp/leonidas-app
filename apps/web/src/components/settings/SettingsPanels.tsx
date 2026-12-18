@@ -328,10 +328,17 @@ function backgroundActivityProfileSettings(profile: BackgroundActivityProfile) {
 }
 
 function AboutVersionTitle() {
+  // Set only when the desktop app runs a staged local build (hot apply).
+  const runningLocalSha = useDesktopUpdateState()?.runningLocalSha;
   return (
     <span className="inline-flex items-baseline gap-2">
       <span>Version</span>
       <code className="text-2xs font-medium text-muted-foreground">{APP_VERSION_LABEL}</code>
+      {runningLocalSha ? (
+        <code className="text-2xs font-medium text-muted-foreground">
+          local build {runningLocalSha.slice(0, 7)}
+        </code>
+      ) : null}
     </span>
   );
 }
@@ -3717,6 +3724,8 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <AdvancedSettings
               targetIds={[
                 searchableSetting("subagent-free-tier-models").id,
+                searchableSetting("subagent-agent-starts").id,
+                searchableSetting("subagent-max-running").id,
                 searchableSetting("subagent-banned-models").id,
                 searchableSetting("subagent-pinned-models").id,
                 searchableSetting("subagent-daily-cap").id,
@@ -3735,6 +3744,47 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
                     aria-label="Helper models that start without asking"
                   />
+                }
+              />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-agent-starts")}
+                description="Off stops agents from starting helpers on their own. A helper you ask for in the chat still runs."
+                settingKeys={["subagentAgentStartsEnabled"]}
+                control={
+                  <Switch
+                    checked={settings.subagentAgentStartsEnabled}
+                    onCheckedChange={(checked) =>
+                      updateSettings({ subagentAgentStartsEnabled: Boolean(checked) })
+                    }
+                    aria-label="Let agents start helpers on their own"
+                  />
+                }
+              />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-max-running")}
+                description="Most helpers one chat runs at once. When you ask for more in the chat, that chat may run more."
+                settingKeys={["subagentMaxRunningChildren"]}
+                control={
+                  <NumberField
+                    value={settings.subagentMaxRunningChildren}
+                    min={1}
+                    max={8}
+                    step={1}
+                    size="sm"
+                    className="w-32"
+                    onValueChange={(value) => {
+                      if (value !== null && value >= 1 && value <= 8)
+                        updateSettings({ subagentMaxRunningChildren: Math.round(value) });
+                    }}
+                  >
+                    <NumberFieldGroup>
+                      <NumberFieldDecrement aria-label="Fewer helpers at once" />
+                      <NumberFieldInput aria-label="Helpers at once" />
+                      <NumberFieldIncrement aria-label="More helpers at once" />
+                    </NumberFieldGroup>
+                  </NumberField>
                 }
               />
               <SettingsRow

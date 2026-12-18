@@ -15,6 +15,7 @@ import {
   resolveDesktopUpdateButtonAction,
   AUTO_INSTALL_IDLE_MS,
   groupReleaseNotes,
+  localBuildLabel,
   resolveUpdatePill,
   shouldInstallAutomatically,
   summarizeUpdate,
@@ -304,6 +305,12 @@ describe("resolveUpdatePill", () => {
     availableVersion: "1.1.0",
   };
 
+  it("shows Ready for a staged local build, even under notable only", () => {
+    const local = { ...baseState, localUpdateSha: "abc1234def" };
+    expect(resolveUpdatePill(local, "notable")).toBe("ready");
+    expect(resolveUpdatePill(local, "never")).toBeNull();
+    expect(localBuildLabel("abc1234def")).toBe("Local build abc1234");
+  });
   it("shows Ready for a notable downloaded update", () => {
     expect(resolveUpdatePill({ ...downloaded, releaseNotes: notable }, "notable")).toBe("ready");
   });

@@ -87,6 +87,9 @@ export const make = Effect.gen(function* () {
         runningChildren: facts.runningChildren,
         todaySpendUsd: facts.spendUsd,
         dailyCapUsd: subagentCapFor(target, settings.subagentDailyCapUsd),
+        agentStartsAllowed: settings.subagentAgentStartsEnabled,
+        maxRunningChildren: settings.subagentMaxRunningChildren,
+        bannedModels: settings.subagentBannedModels,
         rate,
       },
     });

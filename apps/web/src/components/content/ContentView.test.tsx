@@ -11,6 +11,8 @@ vi.mock("@t3tools/client-runtime/state/runtime", () => ({
   createEnvironmentRpcCommand: () => ({}),
   squashAtomCommandFailure: () => null,
 }));
+// The ready-made starts reach the whole app state. These tests only check the page.
+vi.mock("~/teach/Starts", () => ({ Starts: () => null }));
 vi.mock("../../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("../../state/environments", () => ({ usePrimaryEnvironmentId: () => "env-1" }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));

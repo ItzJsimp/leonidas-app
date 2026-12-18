@@ -11,6 +11,8 @@ import { SettingsRow } from "./settingsLayout";
 export function UsageAnalyticsSettings() {
   const consent = useUsageAnalyticsStore((state) => state.consent);
   const friendLabel = useUsageAnalyticsStore((state) => state.friendLabel);
+  const performanceConsent = useUsageAnalyticsStore((state) => state.performanceConsent);
+  const setPerformanceConsent = useUsageAnalyticsStore((state) => state.setPerformanceConsent);
   const installId = useUsageAnalyticsStore((state) => state.installId);
   const setConsent = useUsageAnalyticsStore((state) => state.setConsent);
   const setFriendLabel = useUsageAnalyticsStore((state) => state.setFriendLabel);
@@ -24,6 +26,17 @@ export function UsageAnalyticsSettings() {
             aria-label="Share anonymous usage"
             checked={consent === "granted"}
             onCheckedChange={(checked) => setConsent(checked ? "granted" : "declined")}
+          />
+        }
+      />
+      <SettingsRow
+        title="Share crash and speed data"
+        description="Crash reports, error types and timings with rough groups for build, system and screen. Separate from usage. Never your messages, code or paths."
+        control={
+          <Switch
+            aria-label="Share crash and speed data"
+            checked={performanceConsent === "granted"}
+            onCheckedChange={(checked) => setPerformanceConsent(checked ? "granted" : "declined")}
           />
         }
       />

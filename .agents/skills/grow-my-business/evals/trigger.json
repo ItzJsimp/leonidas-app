@@ -1,0 +1,85 @@
+{
+  "description_sha256": "ddbae2df02ea86de9cd55289849eac5295277f1b2c2a8e912c836cbae3b3a47e",
+  "queries": [
+    {
+      "query": "write a facebook ad for my landscaping business",
+      "should_trigger": true
+    },
+    {
+      "query": "help me price my dog grooming services",
+      "should_trigger": true
+    },
+    {
+      "query": "draft an invoice for a client who owes me 450 for logo design",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i get more customers for my bakery",
+      "should_trigger": true
+    },
+    {
+      "query": "write a follow up email to a lead who went quiet",
+      "should_trigger": true
+    },
+    {
+      "query": "make a simple contract for a freelance photography job",
+      "should_trigger": true
+    },
+    {
+      "query": "create a two week instagram posting plan for my gym",
+      "should_trigger": true
+    },
+    {
+      "query": "what should i charge for house cleaning",
+      "should_trigger": true
+    },
+    {
+      "query": "write a sop for how my team onboards a new client",
+      "should_trigger": true
+    },
+    {
+      "query": "my small shop needs a better offer for the holidays",
+      "should_trigger": true
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "write a song about summer rain",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    }
+  ]
+}

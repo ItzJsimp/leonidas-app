@@ -21,7 +21,11 @@ const EDGE_SWIPE_ZONE_PX = 32;
 /** True where a sideways swipe means something else: text fields, sliders, sheets and sideways scrollers. */
 function ownsHorizontalSwipe(target: EventTarget | null): boolean {
   for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
-    if (node.matches('input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"]'))
+    if (
+      node.matches(
+        'input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"]',
+      )
+    )
       return true;
     if (node.scrollWidth > node.clientWidth + 1) {
       const overflowX = getComputedStyle(node).overflowX;

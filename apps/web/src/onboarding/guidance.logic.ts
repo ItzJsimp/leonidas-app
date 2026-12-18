@@ -17,14 +17,7 @@ export const AI_LEVELS = [
 export const AiLevelSchema = Schema.Literals(["new", "beginner", "comfortable", "builder"]);
 export type AiLevel = typeof AiLevelSchema.Type;
 export const decodeAiLevel = Schema.decodeUnknownSync(AiLevelSchema);
-export const GuidanceActionSchema = Schema.Literals([
-  "prompt_sent",
-  "reply_stopped",
-  "thread_created",
-  "browser_opened",
-  "approval_answered",
-]);
-export type GuidanceAction = typeof GuidanceActionSchema.Type;
+// `counts` and `completedDays` belonged to the old daily tips. They stay so saved profiles load.
 const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 }));
 export const GuidanceProfileSchema = Schema.Struct({
   level: AiLevelSchema,
@@ -49,58 +42,6 @@ export const GuidanceProfileSchema = Schema.Struct({
   ).check(Schema.isMaxLength(4)),
 });
 export type GuidanceProfile = typeof GuidanceProfileSchema.Type;
-export type GuidanceScreen = "chat" | "tasks" | "settings";
-export interface GuidanceTip {
-  id: string;
-  action: GuidanceAction;
-  screen: GuidanceScreen;
-  title: string;
-  text: string;
-  advanced: boolean;
-  introducedOn?: string;
-}
-export const GUIDANCE_TIPS: readonly GuidanceTip[] = [
-  {
-    id: "prompt",
-    action: "prompt_sent",
-    screen: "chat",
-    title: "Ask for one result",
-    text: "Say what you need, give useful details, and describe the result you want. Review the reply before using it.",
-    advanced: false,
-  },
-  {
-    id: "stop",
-    action: "reply_stopped",
-    screen: "chat",
-    title: "You can stop a reply",
-    text: "Press Stop when a reply takes the wrong direction. Then explain what the AI should change.",
-    advanced: false,
-  },
-  {
-    id: "thread",
-    action: "thread_created",
-    screen: "chat",
-    title: "Keep topics in separate chats",
-    text: "Start a new chat for a different task. Return to an existing chat when you want to continue its work.",
-    advanced: false,
-  },
-  {
-    id: "approval",
-    action: "approval_answered",
-    screen: "chat",
-    title: "Read requests for permission",
-    text: "Check the proposed action before you approve it. You can reject it and ask for a different approach.",
-    advanced: false,
-  },
-  {
-    id: "browser",
-    action: "browser_opened",
-    screen: "chat",
-    title: "Check the result in Browser",
-    text: "Open your work in the built-in Browser. Test the result and give the AI specific corrections.",
-    advanced: true,
-  },
-];
 export const WEEKLY_QUESTIONS = [
   {
     question: "What makes a useful request?",
@@ -183,44 +124,6 @@ export function newGuidanceProfile(level: AiLevel, now: Date): GuidanceProfile {
 }
 export function guidanceDay(profile: GuidanceProfile, now: Date): number {
   return Math.max(0, dayNumber(localDay(now)) - dayNumber(profile.startedDay));
-}
-export function availableTips(
-  profile: GuidanceProfile,
-  screen: GuidanceScreen,
-  now: Date,
-): readonly GuidanceTip[] {
-  if (!profile.active || profile.paused) return [];
-  const day = guidanceDay(profile, now);
-  return GUIDANCE_TIPS.filter(
-    (tip) =>
-      tip.screen === screen &&
-      (!tip.advanced || profile.level === "builder") &&
-      profile.counts[tip.action] < 3 &&
-      (day < 30 || (tip.introducedOn !== undefined && tip.introducedOn > profile.startedDay)),
-  );
-}
-export function dailyChallenge(profile: GuidanceProfile, now: Date): GuidanceTip | null {
-  if (!profile.active || profile.paused || guidanceDay(profile, now) >= 30) return null;
-  // Daily basics stay stable when the user changes level.
-  const tips = GUIDANCE_TIPS.filter((tip) => !tip.advanced);
-  return tips[guidanceDay(profile, now) % tips.length] ?? null;
-}
-export function recordGuidanceAction(
-  profile: GuidanceProfile,
-  action: GuidanceAction,
-  now: Date,
-): GuidanceProfile {
-  if (!profile.active || profile.paused) return profile;
-  const day = guidanceDay(profile, now);
-  const challenge = dailyChallenge(profile, now);
-  return {
-    ...profile,
-    counts: { ...profile.counts, [action]: Math.min(3, profile.counts[action] + 1) },
-    completedDays:
-      challenge?.action === action && !profile.completedDays.includes(day)
-        ? [...profile.completedDays, day]
-        : profile.completedDays,
-  };
 }
 export function dueWeeklyCheck(profile: GuidanceProfile, now: Date): number | null {
   const day = guidanceDay(profile, now);

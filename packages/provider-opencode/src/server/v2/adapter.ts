@@ -461,7 +461,7 @@ const formQuestions = (
       question: text(field.description, header),
       options,
       multiSelect: field.type === "multiselect",
-      allowCustomAnswer: field.custom === true || options.length === 0,
+      allowCustomAnswer: field.custom !== false || options.length === 0,
     });
   }
   return { questions };

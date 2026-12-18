@@ -4,7 +4,12 @@ import { formatInlineContextReference } from "./lib/composerContextReferences";
 import { threadContextRecord, threadContextReference } from "./lib/composerContextRecords";
 
 import {
+  SKIPPED_ANSWER,
   applyRecommendedToUnansweredPendingUserInputDrafts,
+  buildSkippedPendingUserInputDraftAnswer,
+  countPendingUserInputAnswerBreakdown,
+  isPendingUserInputDraftSkipped,
+  resolveExplicitRecommendedPendingUserInputOptionValue,
   buildPendingUserInputAnswers,
   buildRecommendedPendingUserInputAnswers,
   buildSkippedPendingUserInputAnswers,
@@ -595,5 +600,67 @@ describe("stepper helpers", () => {
         "Plus CLI",
       ),
     ).toEqual({ selectedOptionValues: ["Server"], customAnswer: "Plus CLI" });
+  });
+});
+
+describe("honest skip and explicit recommended helpers", () => {
+  it("resolves skipped drafts to SKIPPED_ANSWER even when allowCustomAnswer is false", () => {
+    const skippedDraft = buildSkippedPendingUserInputDraftAnswer();
+    expect(isPendingUserInputDraftSkipped(skippedDraft)).toBe(true);
+    expect(isPendingUserInputDraftSkipped({ selectedOptionValues: ["A"] })).toBe(false);
+    expect(
+      buildPendingUserInputAnswers([nativeChoiceQuestion], {
+        result: skippedDraft,
+      }),
+    ).toEqual({
+      result: SKIPPED_ANSWER,
+    });
+  });
+
+  it("separates answered, skipped, and unanswered counts in breakdown", () => {
+    const questions = [
+      { ...singleSelectQuestion, id: "q1" },
+      { ...singleSelectQuestion, id: "q2" },
+      { ...singleSelectQuestion, id: "q3" },
+    ];
+    expect(
+      countPendingUserInputAnswerBreakdown(questions, {
+        q1: { selectedOptionValues: ["Orchestration-first"] },
+        q2: buildSkippedPendingUserInputDraftAnswer(),
+      }),
+    ).toEqual({
+      answered: 1,
+      skipped: 1,
+      unanswered: 1,
+      firstUnansweredIndex: 2,
+    });
+  });
+
+  it("returns null from resolveExplicitRecommendedPendingUserInputOptionValue when no option is explicitly marked", () => {
+    expect(
+      resolveExplicitRecommendedPendingUserInputOptionValue({
+        id: "q-plain",
+        header: "Plain",
+        question: "Pick one",
+        options: [
+          { label: "First", description: "One" },
+          { label: "Second", description: "Two" },
+        ],
+        multiSelect: false,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveExplicitRecommendedPendingUserInputOptionValue({
+        id: "q-explicit",
+        header: "Explicit",
+        question: "Pick one",
+        options: [
+          { label: "First", description: "One" },
+          { label: "Second (Recommended)", description: "Two", value: "two" },
+        ],
+        multiSelect: false,
+      }),
+    ).toBe("two");
   });
 });

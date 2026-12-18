@@ -45,7 +45,7 @@ export function getQuotaPreflightAdvice(input: {
 }
 
 /** Percent at which the 5-hour and weekly usage warnings start. */
-export const USAGE_WARNING_THRESHOLDS = { session: 75, weekly: 90 } as const;
+const USAGE_WARNING_THRESHOLDS = { session: 75, weekly: 90 } as const;
 
 export interface UsageWarning {
   readonly session: number | null;

@@ -13,18 +13,30 @@ import {
   type CapRule,
 } from "./capRules.ts";
 
-/** The three fields a bulk change can set on a card. */
+/** The fields a bulk change can set on a card. The last five are optional so old ledgers still parse. */
 export interface ChangeFields {
   readonly status: TaskBoardTask["status"];
   readonly priority: TaskBoardTask["priority"];
   readonly projectSlug: string | null;
+  readonly due?: string | null | undefined;
+  readonly milestone?: string | null | undefined;
+  readonly assignee?: string | null | undefined;
+  readonly effort?: string | null | undefined;
+  readonly labels?: ReadonlyArray<string> | undefined;
 }
+
+const EXTRA_KEYS = ["due", "milestone", "assignee", "effort", "labels"] as const;
 
 export interface ChangeRequest {
   readonly taskId: string;
   readonly status?: TaskBoardTask["status"] | undefined;
   readonly priority?: TaskBoardTask["priority"] | undefined;
   readonly projectSlug?: string | null | undefined;
+  readonly due?: string | null | undefined;
+  readonly milestone?: string | null | undefined;
+  readonly assignee?: string | null | undefined;
+  readonly effort?: string | null | undefined;
+  readonly labels?: ReadonlyArray<string> | undefined;
 }
 
 export interface ChangeRow {
@@ -40,7 +52,31 @@ const fieldsOf = (card: TaskBoardTask): ChangeFields => ({
   status: card.status,
   priority: card.priority,
   projectSlug: card.projectSlug ?? null,
+  due: card.due ?? null,
+  milestone: card.milestone ?? null,
+  assignee: card.assignee ?? null,
+  effort: card.effort ?? null,
+  labels: card.labels,
 });
+
+const sameLabels = (a: ReadonlyArray<string> = [], b: ReadonlyArray<string> = []) =>
+  a.length === b.length && a.every((label, i) => label === b[i]);
+
+const sameFields = (a: ChangeFields, b: ChangeFields) =>
+  a.status === b.status &&
+  a.priority === b.priority &&
+  a.projectSlug === b.projectSlug &&
+  a.due === b.due &&
+  a.milestone === b.milestone &&
+  a.assignee === b.assignee &&
+  a.effort === b.effort &&
+  sameLabels(a.labels, b.labels);
+
+const pick = <K extends (typeof EXTRA_KEYS)[number]>(
+  change: ChangeRequest,
+  before: ChangeFields,
+  key: K,
+) => (change[key] === undefined ? before[key] : change[key]);
 
 /**
  * The per-card diff for a change set. Cap checks run in order against a working copy, so an
@@ -84,19 +120,25 @@ export function planChangeSet(
       status: change.status ?? before.status,
       priority: change.priority ?? before.priority,
       projectSlug: change.projectSlug === undefined ? before.projectSlug : change.projectSlug,
+      due: pick(change, before, "due"),
+      milestone: pick(change, before, "milestone"),
+      assignee: pick(change, before, "assignee"),
+      effort: pick(change, before, "effort"),
+      labels: pick(change, before, "labels"),
     };
     const row = { taskId: card.id, title: card.title, before, after };
-    if (
-      after.status === before.status &&
-      after.priority === before.priority &&
-      after.projectSlug === before.projectSlug
-    ) {
+    if (sameFields(after, before)) {
       return { ...row, outcome: "unchanged" };
     }
     const takesASlot =
       isOpenStatus(after.status) &&
       !(isOpenStatus(before.status) && sameBucket(card, after.projectSlug));
-    const next = { ...card, ...after };
+    const next = {
+      ...card,
+      status: after.status,
+      priority: after.priority,
+      projectSlug: after.projectSlug,
+    };
     if (takesASlot) {
       const everyone = [...working.values()];
       const level = capLevel(everyone, after.projectSlug, ruleOf(after.projectSlug));
@@ -140,7 +182,24 @@ const HEADER = [
   "project_after",
   "before_sha",
   "after_sha",
+  "extra_before",
+  "extra_after",
 ];
+
+// The five optional fields as JSON, or an empty cell when none is set.
+const extraOf = (fields: ChangeFields) => {
+  const out: Record<string, unknown> = {};
+  for (const key of EXTRA_KEYS) if (fields[key] !== undefined) out[key] = fields[key];
+  return Object.keys(out).length === 0 ? "" : JSON.stringify(out);
+};
+const extraFrom = (cell: string | undefined): Partial<ChangeFields> => {
+  if (!cell) return {};
+  try {
+    return JSON.parse(cell) as Partial<ChangeFields>;
+  } catch {
+    return {};
+  }
+};
 
 const quote = (value: string) =>
   /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
@@ -159,6 +218,8 @@ export function serializeLedger(rows: ReadonlyArray<LedgerRow>): string {
       row.after.projectSlug ?? "",
       row.beforeSha,
       row.afterSha,
+      extraOf(row.before),
+      extraOf(row.after),
     ]
       .map(quote)
       .join(","),
@@ -205,11 +266,13 @@ export function parseLedger(csv: string): LedgerRow[] {
         status: c[3] as ChangeFields["status"],
         priority: c[5] as ChangeFields["priority"],
         projectSlug: c[7] || null,
+        ...extraFrom(c[11]),
       },
       after: {
         status: c[4] as ChangeFields["status"],
         priority: c[6] as ChangeFields["priority"],
         projectSlug: c[8] || null,
+        ...extraFrom(c[12]),
       },
       beforeSha: c[9]!,
       afterSha: c[10]!,

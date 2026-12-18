@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
-import { compareTurns, turnPerf, type TurnPerfProjection } from "./turnPerfReport.ts";
+import { compareTurns, turnContext, turnPerf, type TurnPerfProjection } from "./turnPerfReport.ts";
 
 const at = (seconds: number) => DateTime.makeUnsafe(Date.UTC(2026, 10, 8, 12, 0, seconds));
 const run = (ordinal: number, start: number, end: number | null, status = "completed") => ({
@@ -66,5 +66,44 @@ describe("compareTurns", () => {
 
   it("returns null with fewer than two finished runs", () => {
     expect(compareTurns(turnPerf(projection, 5).slice(0, 2))).toBeNull();
+  });
+});
+
+describe("turnContext", () => {
+  const withTurns = (providerTurns: unknown[], providerThreads: unknown[] = []) =>
+    ({
+      ...projection,
+      providerTurns,
+      providerThreads,
+      thread: { activeProviderThreadId: "p1" },
+    }) as unknown as TurnPerfProjection;
+
+  it("reports the newest model-call figures and the percent used", () => {
+    const usage = (updatedAt: string, usedTokens: number) => ({
+      id: updatedAt,
+      tokenUsage: {
+        usedTokens,
+        maxTokens: 1_000_000,
+        cachedInputTokens: 50,
+        inputTokens: 7,
+        updatedAt,
+      },
+    });
+    const context = turnContext(
+      withTurns([usage("2026-12-18T01:00:00Z", 427_200), usage("2026-12-18T02:00:00Z", 57_400)]),
+    );
+    expect(context).toMatchObject({
+      usedTokens: 57_400,
+      maxTokens: 1_000_000,
+      percentUsed: 5.7,
+      cachedInputTokens: 50,
+      inputTokens: 7,
+    });
+  });
+
+  it("falls back to the provider thread snapshot, then to null", () => {
+    const snapshot = [{ id: "p1", contextUsage: { usedTokens: 9, maxTokens: 100 } }];
+    expect(turnContext(withTurns([], snapshot))).toMatchObject({ usedTokens: 9, percentUsed: 9 });
+    expect(turnContext(withTurns([]))).toBeNull();
   });
 });

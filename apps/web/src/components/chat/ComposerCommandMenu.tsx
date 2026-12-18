@@ -7,19 +7,27 @@ import {
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import {
+  nextSkillMenuView,
+  SKILL_MENU_VIEWS,
+  type SkillMenuView,
+} from "@t3tools/client-runtime/skillMenu";
+import {
   BotIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   FolderIcon,
   MessagesSquareIcon,
 } from "lucide-react";
-import { memo, useLayoutEffect, useRef } from "react";
+import { Fragment, memo, useLayoutEffect, useRef } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
 import { cn } from "~/lib/utils";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import { Button } from "../ui/button";
+import { SkillMenuHints } from "./SkillMenuHints";
 import { SkillRowContent } from "./SkillRowContent";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
@@ -59,6 +67,8 @@ export type ComposerCommandItem =
       type: "skill";
       provider: ProviderDriverKind;
       skill: ServerProviderSkill;
+      /** Header the skill sits under in the menu ("Starred", "Build"...); a header prints when it changes. */
+      group?: string;
       label: string;
       description: string;
     }
@@ -105,6 +115,15 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
+  /** Turns on the skill footer (view button, key hints) and the star on each skill row. */
+  skillFooter?: {
+    view: SkillMenuView;
+    onViewChange: (view: SkillMenuView) => void;
+    /** True while the user types: results are one ranked list, so the view button hides. */
+    searching: boolean;
+    starred: ReadonlyArray<string>;
+    onToggleStar: (skillName: string) => void;
+  };
 }) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -138,18 +157,42 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="max-h-72 min-h-0 scroll-pb-6"
           >
             <CommandGroup>
-              {props.items.map((item) => (
-                <ComposerCommandMenuItem
-                  key={item.id}
-                  optionId={composerSuggestionOptionId(props.listId, item.id)}
-                  item={item}
-                  triggerKind={props.triggerKind}
-                  resolvedTheme={props.resolvedTheme}
-                  isActive={props.activeItemId === item.id}
-                  onHighlight={props.onHighlightedItemChange}
-                  onSelect={props.onSelect}
-                />
-              ))}
+              {props.items.map((item, index) => {
+                const before = props.items[index - 1];
+                const groupHeader =
+                  item.type === "skill" &&
+                  item.group &&
+                  (before?.type !== "skill" || before.group !== item.group)
+                    ? item.group
+                    : null;
+                return (
+                  <Fragment key={item.id}>
+                    {groupHeader ? (
+                      <div
+                        role="presentation"
+                        className="px-2 pt-2 pb-1 text-secondary-label text-xs first:pt-0"
+                      >
+                        {groupHeader}
+                      </div>
+                    ) : null}
+                    <ComposerCommandMenuItem
+                      optionId={composerSuggestionOptionId(props.listId, item.id)}
+                      item={item}
+                      triggerKind={props.triggerKind}
+                      resolvedTheme={props.resolvedTheme}
+                      isActive={props.activeItemId === item.id}
+                      onHighlight={props.onHighlightedItemChange}
+                      onSelect={props.onSelect}
+                      starred={
+                        item.type === "skill" && props.skillFooter
+                          ? props.skillFooter.starred.includes(item.skill.name)
+                          : undefined
+                      }
+                      onToggleStar={props.skillFooter?.onToggleStar}
+                    />
+                  </Fragment>
+                );
+              })}
             </CommandGroup>
           </CommandList>
         ) : (
@@ -170,6 +213,33 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             </p>
           </div>
         )}
+        {props.skillFooter && props.items.some((item) => item.type === "skill") ? (
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2 border-t px-3 py-1.5 text-secondary-label text-xs",
+              props.skillFooter.searching && "max-sm:hidden",
+            )}
+          >
+            {props.skillFooter.searching ? (
+              <span />
+            ) : (
+              <Button
+                size="compact"
+                variant="ghost-muted"
+                aria-label={`Skill view: ${skillViewLabel(props.skillFooter.view)}. Click for the next view.`}
+                // The editor keeps focus, so the menu stays open.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  props.skillFooter?.onViewChange(nextSkillMenuView(props.skillFooter.view))
+                }
+              >
+                {skillViewLabel(props.skillFooter.view)}
+                <ChevronDownIcon aria-hidden="true" />
+              </Button>
+            )}
+            <SkillMenuHints />
+          </div>
+        ) : null}
       </ComposerBanner.Surface>
     </Command>
   );
@@ -183,6 +253,8 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   isActive: boolean;
   onHighlight: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
+  starred?: boolean | undefined;
+  onToggleStar?: ((skillName: string) => void) | undefined;
 }) {
   const pullRequestPresentation =
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest) : null;
@@ -235,6 +307,14 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           skill={props.item.skill}
           description={props.item.description}
           {...(props.triggerKind === "slash-command" ? { namePrefix: "/skill:" } : {})}
+          {...(props.onToggleStar
+            ? {
+                starred: props.starred === true,
+                onToggleStar: () => {
+                  if (props.item.type === "skill") props.onToggleStar?.(props.item.skill.name);
+                },
+              }
+            : {})}
         />
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -267,3 +347,7 @@ const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string> = {
   "slash-command": "Commands",
   skill: "Skills",
 };
+
+function skillViewLabel(view: SkillMenuView): string {
+  return SKILL_MENU_VIEWS.find((entry) => entry.id === view)?.short ?? "";
+}

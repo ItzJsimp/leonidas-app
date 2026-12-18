@@ -1,4 +1,5 @@
 import type {
+  TaskBoardGateEdit,
   TaskBoardRequestAnswer,
   TaskBoardTaskPriority,
   TaskBoardTaskStatus,
@@ -6,6 +7,7 @@ import type {
   TaskBoardWorkspaceProject,
 } from "@t3tools/contracts";
 
+import type { TaskConflict } from "./taskConflict.logic";
 import type { AreaOption } from "./privateArea.logic";
 import type { TaskView, TriageSuggestion } from "./taskBoard.logic";
 
@@ -54,6 +56,16 @@ export type TaskActions = {
     changes: ReadonlyArray<{ task: TaskView; suggestion: TriageSuggestion }>,
   ) => void;
   readonly addNote: (task: TaskView, note: string) => void;
+  /** The last edit the server refused as out of date; null when there is none. */
+  readonly conflict: TaskConflict | null;
+  /** Saves the refused change over the newer card (`true`) or drops it (`false`). */
+  readonly resolveConflict: (apply: boolean) => void;
+  /** Opens a chat that is linked to the task. */
+  readonly openChat: (threadId: string) => void;
+  /** Adds, rewrites, removes or reorders the card's Done when items. */
+  readonly editGates: (task: TaskView, edits: ReadonlyArray<TaskBoardGateEdit>) => void;
+  /** Ticks or clears one Done when item, numbered from 1. */
+  readonly tickGate: (task: TaskView, item: number, done: boolean) => void;
   /** True while a mutation for this task is in flight. */
   readonly isBusy: (taskId: string) => boolean;
   /** Whether the task's project has a GitHub repository to share through. */

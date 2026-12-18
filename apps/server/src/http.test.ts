@@ -14,7 +14,13 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Tracer from "effect/Tracer";
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
+import {
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+  HttpRouter,
+  HttpServerResponse,
+} from "effect/http";
 import { ASSET_ROUTE_PREFIX } from "./assets/AssetAccess.ts";
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "./assets/AttachmentUpload.ts";
 import { openMediaFile } from "./assets/MediaFile.ts";
@@ -1077,4 +1083,31 @@ describe("downloadContentDisposition", () => {
       `attachment; filename="bad_name.pdf"; filename*=UTF-8''bad%EF%BF%BDname.pdf`,
     );
   });
+});
+
+describe("forwardRelayTraces", () => {
+  it.effect("adds the relay token server side", () =>
+    Effect.gen(function* () {
+      const seen: Array<HttpClientRequest.HttpClientRequest> = [];
+      const client = HttpClient.make((request) => {
+        seen.push(request);
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(request, new Response(null, { status: 202 })),
+        );
+      });
+
+      yield* ServerHttp.forwardRelayTraces(
+        client,
+        {
+          tracesUrl: "https://telemetry.example.test/v1/traces",
+          tracesDataset: "ds",
+          tracesToken: "secret",
+        },
+        "{}",
+      );
+
+      expect(seen[0]?.headers["authorization"]).toBe("Bearer secret");
+      expect(seen[0]?.headers["x-axiom-dataset"]).toBe("ds");
+    }),
+  );
 });

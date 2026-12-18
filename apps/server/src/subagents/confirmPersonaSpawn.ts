@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect";
 import type { TokenRates } from "../usage/usagePricing.ts";
 import { SpawnApprovals } from "./SpawnApprovals.ts";
 import { estimateSpawnCostUsd, formatRoughCost } from "./spawnCost.ts";
-import { decideSpawn, MAX_RUNNING_CHILDREN, type SpawnGateInput } from "./spawnGate.ts";
+import { decideSpawn, runningChildrenLimit, type SpawnGateInput } from "./spawnGate.ts";
 import {
   type AiosModelTiers,
   estimatePersonaStartTokens,
@@ -30,10 +30,26 @@ const denied = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 
 /**
- * How long one tool call waits for the card. An agent's tool client gives up at about 60 s, so
- * the call answers first. The card stays open and a retry with the same id joins it.
+ * How long one tool call waits for the card before returning `approval_pending`.
+ * Matches the caller's MCP tool timeout so the user gets time to answer without
+ * the client dropping the call first.
  */
-const SPAWN_CALL_WAIT = Duration.seconds(45);
+export const SPAWN_CALL_WAIT = Duration.seconds(45);
+export const CLAUDE_SPAWN_CALL_WAIT = Duration.minutes(14);
+
+export function spawnCallWaitForDriver(
+  driver: string | undefined,
+  antigravityCapMs: number,
+): Duration.Duration {
+  switch (driver) {
+    case "claudeAgent":
+      return CLAUDE_SPAWN_CALL_WAIT;
+    case "antigravity":
+      return Duration.millis(Math.max(1, antigravityCapMs));
+    default:
+      return SPAWN_CALL_WAIT;
+  }
+}
 
 /**
  * How long a child slot counts before the child shows in the stored runs. App children release
@@ -47,7 +63,15 @@ const CHILD_SLOT_TTL_MS = 30_000;
  */
 export interface SpawnGateContext extends Pick<
   SpawnGateInput,
-  "callerDepth" | "callerCanSpawn" | "runningChildren" | "todaySpendUsd" | "dailyCapUsd"
+  | "callerDepth"
+  | "callerCanSpawn"
+  | "runningChildren"
+  | "todaySpendUsd"
+  | "dailyCapUsd"
+  | "agentStartsAllowed"
+  | "maxRunningChildren"
+  | "userRequested"
+  | "bannedModels"
 > {
   readonly rate: TokenRates | null;
   /** Reads the running-child count again just before the start. Absent: `runningChildren`. */
@@ -124,6 +148,8 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
   readonly capWarning: boolean;
   /** Wait for the user with no call timeout. For a caller that can block, such as the SDK. */
   readonly untilAnswered?: boolean;
+  /** Override how long this call waits before returning `approval_pending`. */
+  readonly waitFor?: Duration.Duration;
   readonly engineNote?: string;
   readonly details?: SpawnCardDetails;
   /** Runs once when the spawn may start. */
@@ -138,12 +164,12 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
     const release = yield* approvals.tryReserveChild({
       threadId: parent.thread.id,
       running,
-      max: MAX_RUNNING_CHILDREN,
+      max: runningChildrenLimit(input.gate),
       ttlMs: CHILD_SLOT_TTL_MS,
     });
     if (release === null) {
       return yield* denied(
-        `${MAX_RUNNING_CHILDREN} subagents already run for this parent. Wait for one to finish.`,
+        `${runningChildrenLimit(input.gate)} subagents already run for this parent. Wait for one to finish.`,
       );
     }
     yield* started;
@@ -176,7 +202,7 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
       ...cardDetails(input.details),
       requestedAt: DateTime.formatIso(yield* DateTime.now),
     },
-    input.untilAnswered === true ? undefined : { waitFor: SPAWN_CALL_WAIT },
+    input.untilAnswered === true ? undefined : { waitFor: input.waitFor ?? SPAWN_CALL_WAIT },
   );
   switch (outcome.kind) {
     case "still_waiting":
@@ -223,6 +249,7 @@ export const confirmPersonaSpawn = Effect.fn("confirmPersonaSpawn")(function* (i
   readonly appFreeModels: ReadonlyArray<string>;
   readonly approvalId: string;
   readonly gate: SpawnGateContext;
+  readonly waitFor?: Duration.Duration;
   readonly engineNote?: string;
   readonly details?: SpawnCardDetails;
 }) {
@@ -266,6 +293,7 @@ export const confirmPersonaSpawn = Effect.fn("confirmPersonaSpawn")(function* (i
     filesInScope: persona.spec.context.map((entry) => entry.path),
     toolCount: personaTools(persona.spec).length,
     estimatedStartTokens,
+    ...(input.waitFor === undefined ? {} : { waitFor: input.waitFor }),
     ...(input.engineNote === undefined ? {} : { engineNote: input.engineNote }),
     ...(input.details === undefined ? {} : { details: input.details }),
     started: approvals.recordSpawn(estimatedStartTokens),
@@ -295,6 +323,7 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
   readonly label?: string;
   /** Wait for the user with no call timeout. For a caller that can block, such as the SDK. */
   readonly untilAnswered?: boolean;
+  readonly waitFor?: Duration.Duration;
   readonly details?: SpawnCardDetails;
 }) {
   const approvals = yield* SpawnApprovals;
@@ -325,6 +354,7 @@ export const confirmDelegatedSpawn = Effect.fn("confirmDelegatedSpawn")(function
     toolCount: 0,
     estimatedStartTokens,
     ...(input.untilAnswered === undefined ? {} : { untilAnswered: input.untilAnswered }),
+    ...(input.waitFor === undefined ? {} : { waitFor: input.waitFor }),
     ...(input.details === undefined ? {} : { details: input.details }),
     started: approvals.recordSpawn(estimatedStartTokens),
   });

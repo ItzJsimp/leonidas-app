@@ -85,7 +85,7 @@ const spawnApprovalsAnswering = (
       requested?.push({ subagent: approval.subagent, model: approval.model });
       return { kind: answer };
     }),
-  respond: () => Effect.void,
+  respond: () => Effect.die("unused in test stub"),
   recordSpawn: () => Effect.void,
   stats: Effect.succeed({ spawnsToday: 0, waitedToday: 0, meanStartTokensToday: null }),
   keepStatsIn: () => Effect.void,

@@ -1,86 +1,104 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
-import { act, useState, type ReactNode } from "react";
+import { act, useState } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import {
+  buildSkippedPendingUserInputDraftAnswer,
+  SKIPPED_ANSWER,
   setPendingUserInputInlineCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
-
-vi.mock("../ui/collapsible", () => {
-  const Children = ({ children }: { children: ReactNode }) => <>{children}</>;
-  return {
-    Collapsible: Children,
-    CollapsiblePanel: Children,
-    CollapsibleTrigger: Children,
-  };
-});
-
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
-const prompt: PendingUserInput = {
-  requestId: RuntimeRequestId.make("question-navigation"),
-  createdAt: "2026-10-09T00:00:00.000Z",
-  dismissible: false,
-  responseCapability: "live" as const,
-  questions: [0, 1, 2].map((index) => ({
-    id: `question-${index}`,
-    header: `Question ${index + 1}`,
-    question: `Choose for question ${index + 1}`,
-    options: [
-      { label: "Incremental", description: "One module at a time" },
-      { label: "Rewrite (Recommended)", description: "Start from scratch" },
-    ],
-    allowCustomAnswer: true,
-    multiSelect: false,
-  })),
-};
+function createPrompt(count: number): PendingUserInput {
+  return {
+    requestId: RuntimeRequestId.make(`nav-${count}`),
+    createdAt: "2026-09-05T00:00:00.000Z",
+    dismissible: false,
+    responseCapability: "live",
+    questions: Array.from({ length: count }, (_, index) => ({
+      id: `question-${index}`,
+      header: `Topic ${index + 1}`,
+      question: `Pick answer ${index + 1}?`,
+      options: [
+        { label: "Incremental", description: "One module at a time" },
+        { label: "Big bang", description: "Everything at once" },
+      ],
+      multiSelect: false,
+    })),
+  };
+}
 
-const EMPTY_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
-const NOOP_SUBMIT = () => {};
+let renderer: ReactTestRenderer | undefined;
 
-function Questions({
-  activePrompt = prompt,
-  initialIndex = 0,
-  initialAnswers = EMPTY_ANSWERS,
-  initialContext = "",
-  onSubmit = NOOP_SUBMIT,
-}: {
-  activePrompt?: PendingUserInput;
-  initialIndex?: number;
-  initialAnswers?: Record<string, PendingUserInputDraftAnswer>;
-  initialContext?: string;
-  onSubmit?: (answers?: Record<string, string | string[]>, context?: string) => void;
-}) {
-  const [questionIndex, setQuestionIndex] = useState(initialIndex);
-  const [answers, setAnswers] =
-    useState<Record<string, PendingUserInputDraftAnswer>>(initialAnswers);
-  const [additionalContext, setAdditionalContext] = useState(initialContext);
-  const advance = () =>
-    setQuestionIndex((current) => Math.min(current + 1, activePrompt.questions.length - 1));
-  return (
-    <>
-      <output data-testid="active-index">{questionIndex}</output>
-      <output data-testid="additional-context">{additionalContext}</output>
-      <button onClick={advance}>ExternalNext</button>
-      <button onClick={() => setQuestionIndex((current) => Math.max(current - 1, 0))}>
-        ExternalPrevious
-      </button>
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-09-05T00:00:00.000Z"));
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("window", {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+  });
+  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+});
+
+afterEach(async () => {
+  await act(async () => renderer?.unmount());
+  renderer = undefined;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function createHarness(
+  prompt: PendingUserInput,
+  options?: {
+    onSubmit?: (answers: Record<string, string | string[]>, additionalContext: string) => void;
+    initialAnswers?: Record<string, PendingUserInputDraftAnswer>;
+    initialQuestionIndex?: number;
+    submitError?: string | null;
+  },
+) {
+  const onSubmit = options?.onSubmit ?? vi.fn();
+  function Harness() {
+    const [questionIndex, setQuestionIndex] = useState(options?.initialQuestionIndex ?? 0);
+    const [answers, setAnswers] = useState<Record<string, PendingUserInputDraftAnswer>>(
+      options?.initialAnswers ?? {},
+    );
+    const [additionalContext, setAdditionalContext] = useState("");
+    const [submitError, setSubmitError] = useState<string | null>(options?.submitError ?? null);
+    return (
       <ComposerPendingUserInputPanel
-        pendingUserInputs={[activePrompt]}
-        disabled={false}
+        pendingUserInputs={[prompt]}
         respondingRequestIds={[]}
         answers={answers}
-        additionalContext={additionalContext}
         questionIndex={questionIndex}
-        onSelectQuestionIndex={setQuestionIndex}
-        onAdvance={advance}
-        onSubmit={(submittedAnswers) => onSubmit(submittedAnswers, additionalContext)}
+        additionalContext={additionalContext}
+        submitError={submitError}
+        onClearSubmitError={() => setSubmitError(null)}
+        onToggleOption={(questionId, optionValue) => {
+          const question = prompt.questions.find((entry) => entry.id === questionId);
+          if (!question) return;
+          setAnswers((existing) => {
+            const next = togglePendingUserInputOptionSelection(
+              question,
+              existing[questionId],
+              optionValue,
+            );
+            const normalized =
+              !question.multiSelect &&
+              question.initialAnswer === undefined &&
+              (next.selectedOptionValues?.length ?? 0) > 0
+                ? { ...next, customAnswer: "" }
+                : next;
+            return { ...existing, [questionId]: normalized };
+          });
+        }}
         onChangeCustomAnswer={(questionId, value) => {
-          const question = activePrompt.questions.find((entry) => entry.id === questionId)!;
+          const question = prompt.questions.find((entry) => entry.id === questionId);
+          if (!question) return;
           setAnswers((existing) => ({
             ...existing,
             [questionId]: setPendingUserInputInlineCustomAnswer(
@@ -91,428 +109,372 @@ function Questions({
           }));
         }}
         onChangeAdditionalContext={setAdditionalContext}
+        onSelectQuestionIndex={setQuestionIndex}
         onSkipQuestion={(questionId, optionValue) => {
-          if (optionValue === null) return;
           setAnswers((existing) => ({
             ...existing,
-            [questionId]: { selectedOptionValues: [optionValue] },
+            [questionId]:
+              optionValue !== null
+                ? { selectedOptionValues: [optionValue], customAnswer: "" }
+                : buildSkippedPendingUserInputDraftAnswer(),
           }));
         }}
-        onToggleOption={(questionId, value) => {
-          const question = activePrompt.questions.find((entry) => entry.id === questionId)!;
-          setAnswers((existing) => ({
-            ...existing,
-            [questionId]: togglePendingUserInputOptionSelection(
-              question,
-              existing[questionId],
-              value,
-            ),
-          }));
+        onSubmit={(submittedAnswers) => {
+          if (submittedAnswers) {
+            onSubmit(submittedAnswers, additionalContext);
+          }
         }}
-        onDismiss={() => {}}
+        onAdvance={() =>
+          setQuestionIndex((current) => Math.min(current + 1, prompt.questions.length - 1))
+        }
+        onDismiss={vi.fn()}
       />
-    </>
-  );
-}
-
-let renderer: ReactTestRenderer | undefined;
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("window", {
-    setTimeout: globalThis.setTimeout,
-    clearTimeout: globalThis.clearTimeout,
-  });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
-});
-afterEach(async () => {
-  await act(async () => renderer?.unmount());
-  renderer = undefined;
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-async function chooseOption(label = "Incremental") {
-  await act(async () => {
-    renderer!.root
-      .findAllByType("button")
-      .find((button) => button.props["data-pending-user-input-option"] === label)!
-      .props.onClick();
-  });
-}
-
-async function clickButtonByAttr(attr: string, value?: string | number) {
-  await act(async () => {
-    renderer!.root
-      .findAllByType("button")
-      .find((button) =>
-        value === undefined ? button.props[attr] !== undefined : button.props[attr] === value,
-      )!
-      .props.onClick();
-  });
-}
-
-async function navigate(label: string) {
-  await act(async () => {
-    renderer!.root
-      .findAllByType("button")
-      .find((button) => button.children.includes(label))!
-      .props.onClick();
-  });
-}
-
-function activeIndex() {
-  return renderer!.root
-    .findAllByType("output")
-    .find((node) => node.props["data-testid"] === "active-index")!
-    .children.join("");
-}
-
-it("does not skip the next unanswered question after manual advance", async () => {
-  await act(async () => {
-    renderer = create(<Questions />);
-  });
-  await chooseOption();
-  await navigate("ExternalNext");
-  expect(activeIndex()).toBe("1");
-  await act(async () => vi.advanceTimersByTime(200));
-  expect(activeIndex()).toBe("1");
-
-  await chooseOption();
-  await act(async () => vi.advanceTimersByTime(200));
-  expect(activeIndex()).toBe("2");
-});
-
-it("does not undo previous-question navigation with a stale timer", async () => {
-  await act(async () => {
-    renderer = create(<Questions initialIndex={1} />);
-  });
-  await chooseOption();
-  await navigate("ExternalPrevious");
-  await act(async () => vi.advanceTimersByTime(200));
-  expect(activeIndex()).toBe("0");
-});
-
-it("still auto-advances once after the answer draft rerenders the same question", async () => {
-  await act(async () => {
-    renderer = create(<Questions />);
-  });
-  await chooseOption();
-  await act(async () => vi.advanceTimersByTime(200));
-  expect(activeIndex()).toBe("1");
-  await act(async () => vi.advanceTimersByTime(200));
-  expect(activeIndex()).toBe("1");
-});
-
-it("renders repaired explanations inside clickable choices and submits the exact answer", async () => {
-  const onToggleOption = vi.fn();
-  const onSubmit = vi.fn();
-  await act(async () => {
-    renderer = create(
-      <ComposerPendingUserInputPanel
-        pendingUserInputs={[
-          {
-            ...prompt,
-            questions: [
-              {
-                id: "repair",
-                header: "Approach",
-                allowCustomAnswer: false,
-                multiSelect: false,
-                question:
-                  "Choose a path - **A) Native:** Reuse existing tools. - **B) Custom:** Build new tools. ➡️ **Recommended: A** - Smaller change.",
-                options: [
-                  {
-                    label: "Native (Recommended)",
-                    description: "Native (Recommended)",
-                    value: "native-id",
-                  },
-                  { label: "Custom", description: "Custom" },
-                ],
-              },
-            ],
-          },
-        ]}
-        respondingRequestIds={[]}
-        answers={{}}
-        questionIndex={0}
-        onToggleOption={onToggleOption}
-        onSubmit={onSubmit}
-        onAdvance={() => {}}
-        onDismiss={() => {}}
-      />,
     );
-  });
-  const choice = renderer!.root
-    .findAllByType("button")
-    .find((button) =>
-      button
-        .findAllByType("span")
-        .some((span) => span.children.includes("Reuse existing tools. Smaller change.")),
-    )!;
-  expect(choice).toBeDefined();
-  expect(choice.findAllByType("span").some((span) => span.children.includes("A"))).toBe(true);
-  expect(choice.findAllByType("span").some((span) => span.children.includes("Recommended"))).toBe(
-    true,
-  );
-  expect(renderer!.root.findAllByType("p")[0]?.children).toEqual(["Choose a path"]);
-  await act(async () => choice.props.onClick());
-  expect(onToggleOption).toHaveBeenCalledWith("repair", "native-id");
-  await act(async () => vi.advanceTimersByTime(149));
-  expect(onSubmit).not.toHaveBeenCalled();
-  await act(async () => vi.advanceTimersByTime(1));
-  expect(onSubmit).toHaveBeenCalledWith({ repair: "native-id" });
-});
+  }
+  return { Harness, onSubmit };
+}
 
-it("auto-advances across single-select questions and auto-submits after 150ms on the final step", async () => {
-  const onSubmit = vi.fn();
+const activeIndex = () => {
+  const card = renderer!.root
+    .findAllByType("div")
+    .find((node) => node.props["data-pending-user-input-active-index"] !== undefined);
+  return Number(card?.props["data-pending-user-input-active-index"]);
+};
+
+const waitPastGuard = async () => {
   await act(async () => {
-    renderer = create(<Questions onSubmit={onSubmit} />);
+    vi.advanceTimersByTime(350);
+  });
+};
+
+const pickOption = async (label: string, detail = 1) => {
+  const button = renderer!.root
+    .findAllByType("button")
+    .find((btn) => btn.props["data-pending-user-input-option"] === label);
+  expect(button).toBeDefined();
+  await act(async () => {
+    button!.props.onClick({ detail });
+  });
+};
+
+const clickAttr = async (attr: string, value?: string | number) => {
+  const button = renderer!.root.findAllByType("button").find((btn) => {
+    if (value === undefined) return btn.props[attr] !== undefined;
+    return btn.props[attr] === value;
+  });
+  expect(button).toBeDefined();
+  await act(async () => {
+    button!.props.onClick({ detail: 1 });
+  });
+};
+
+it("auto-advances Q1..Q(N-1) after 150ms, stays on final step in reversible Note mode, and submits on Send", async () => {
+  const { Harness, onSubmit } = createHarness(createPrompt(3));
+  await act(async () => {
+    renderer = create(<Harness />);
   });
 
-  await chooseOption("Incremental");
-  await act(async () => vi.advanceTimersByTime(150));
-  expect(activeIndex()).toBe("1");
+  // Q1 -> auto-advances to Q2
+  await pickOption("Incremental");
+  expect(activeIndex()).toBe(0);
+  await act(async () => {
+    vi.advanceTimersByTime(150);
+  });
+  expect(activeIndex()).toBe(1);
 
-  await chooseOption("Rewrite (Recommended)");
-  await act(async () => vi.advanceTimersByTime(150));
-  expect(activeIndex()).toBe("2");
+  // Past 300ms step-change guard, pick Q2 -> auto-advances to Q3
+  await waitPastGuard();
+  await pickOption("Big bang");
+  await act(async () => {
+    vi.advanceTimersByTime(150);
+  });
+  expect(activeIndex()).toBe(2);
 
-  await chooseOption("Incremental");
-  // Visual confirmation tick is shown during the ~150ms delay before submit fires.
-  const selectedChoice = renderer!.root
-    .findAllByType("button")
-    .find((button) => button.props["data-pending-user-input-option"] === "Incremental")!;
-  expect(selectedChoice.props["data-option-selected"]).toBe("true");
+  // On final step Q3, picking selects in place (NEVER auto-submits!) and enables Note mode
+  await waitPastGuard();
+  await pickOption("Incremental");
+  await act(async () => {
+    vi.advanceTimersByTime(500);
+  });
   expect(onSubmit).not.toHaveBeenCalled();
 
-  await act(async () => vi.advanceTimersByTime(150));
+  const mergedComposer = renderer!.root
+    .findAllByType("div")
+    .find((node) => node.props["data-pending-user-input-merged-composer"] !== undefined);
+  expect(mergedComposer?.props["data-note-mode"]).toBe("true");
+
+  // Toggle-deselect on Q3 exits Note mode so user is never trapped
+  await pickOption("Incremental");
+  const afterDeselect = renderer!.root
+    .findAllByType("div")
+    .find((node) => node.props["data-pending-user-input-merged-composer"] !== undefined);
+  expect(afterDeselect?.props["data-note-mode"]).toBe("false");
+
+  // Re-select Q3, add an optional note, and click Send
+  await pickOption("Incremental");
+  const textarea = renderer!.root
+    .findAllByType("textarea")
+    .find((el) => el.props["data-pending-user-input-custom-input"] !== undefined)!;
+  await act(async () => {
+    textarea.props.onChange({ target: { value: "Keep rollback ready" } });
+  });
+  await clickAttr("data-pending-user-input-primary-action");
   expect(onSubmit).toHaveBeenCalledTimes(1);
   expect(onSubmit).toHaveBeenCalledWith(
     {
       "question-0": "Incremental",
-      "question-1": "Rewrite (Recommended)",
+      "question-1": "Big bang",
       "question-2": "Incremental",
     },
-    "",
+    "Keep rollback ready",
   );
 });
 
-it("supports step tab jumping, answered indicators, and inline Back navigation", async () => {
+it("guards against accidental clicks within 300ms of step change and ignores double clicks", async () => {
+  const { Harness } = createHarness(createPrompt(3));
   await act(async () => {
-    renderer = create(<Questions />);
+    renderer = create(<Harness />);
   });
 
-  await clickButtonByAttr("data-pending-user-input-step", 2);
-  expect(activeIndex()).toBe("2");
+  // Double-click (detail: 2) on Q1 is ignored
+  await pickOption("Incremental", 2);
+  await act(async () => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(activeIndex()).toBe(0);
 
-  // Inline Back moves back one step inside the card.
-  await clickButtonByAttr("data-pending-user-input-back");
-  expect(activeIndex()).toBe("1");
+  // Single click advances to Q2
+  await pickOption("Incremental", 1);
+  await act(async () => {
+    vi.advanceTimersByTime(150);
+  });
+  expect(activeIndex()).toBe(1);
 
-  // Selecting an option on Q2 marks step 1 answered and advances to the next unanswered step (Q3).
-  await chooseOption("Incremental");
-  await act(async () => vi.advanceTimersByTime(150));
-  expect(activeIndex()).toBe("2");
+  // Immediate click within 300ms after arriving on Q2 is ignored by misclick guard
+  await pickOption("Big bang", 1);
+  await act(async () => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(activeIndex()).toBe(1);
 
-  // Selecting an option on Q3 wraps around to the remaining unanswered step (Q1).
-  await chooseOption("Incremental");
-  await act(async () => vi.advanceTimersByTime(150));
-  expect(activeIndex()).toBe("0");
+  // After 300ms guard expires, click works normally
+  await act(async () => {
+    vi.advanceTimersByTime(150);
+  });
+  await pickOption("Big bang", 1);
+  await act(async () => {
+    vi.advanceTimersByTime(150);
+  });
+  expect(activeIndex()).toBe(2);
+});
 
-  const step1 = renderer!.root
+it("marks skipped questions honestly with SKIPPED_ANSWER and dashed rail state instead of picking option 0", async () => {
+  const { Harness, onSubmit } = createHarness(createPrompt(2));
+  await act(async () => {
+    renderer = create(<Harness />);
+  });
+
+  await clickAttr("data-pending-user-input-skip");
+  expect(activeIndex()).toBe(1);
+
+  const step0 = renderer!.root
     .findAllByType("button")
-    .find((button) => button.props["data-pending-user-input-step"] === 1)!;
-  expect(step1.props["data-step-answered"]).toBe("true");
-});
+    .find((btn) => btn.props["data-pending-user-input-step"] === 0);
+  expect(step0?.props["data-step-state"]).toBe("skipped");
 
-it("pauses auto-submit when Type your own is open and submits custom text inline on Enter", async () => {
-  const onSubmit = vi.fn();
-  const singleQuestionPrompt: PendingUserInput = {
-    ...prompt,
-    questions: [prompt.questions[0]!],
-  };
-  await act(async () => {
-    renderer = create(<Questions activePrompt={singleQuestionPrompt} onSubmit={onSubmit} />);
-  });
-
-  await clickButtonByAttr("data-pending-user-input-custom-trigger");
-  const customInput = renderer!.root
-    .findAllByType("input")
-    .find((input) => input.props["data-pending-user-input-custom-input"] !== undefined)!;
-  expect(customInput).toBeDefined();
-
-  // Picking a preset while custom input is open must NOT auto-submit.
-  await chooseOption("Incremental");
-  await act(async () => vi.advanceTimersByTime(300));
-  expect(onSubmit).not.toHaveBeenCalled();
-
-  // Typing a custom answer clears the preset and submits explicitly on Enter.
-  await act(async () => {
-    customInput.props.onChange({ target: { value: "Hybrid migration" } });
-  });
-  await act(async () => {
-    const updatedInput = renderer!.root
-      .findAllByType("input")
-      .find((input) => input.props["data-pending-user-input-custom-input"] !== undefined)!;
-    updatedInput.props.onKeyDown({ key: "Enter", preventDefault: vi.fn() });
-  });
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  expect(onSubmit).toHaveBeenCalledWith({ "question-0": "Hybrid migration" }, "");
-});
-
-it("pauses auto-submit when Add context is expanded or filled and submits with additionalContext", async () => {
-  const onSubmit = vi.fn();
-  const singleQuestionPrompt: PendingUserInput = {
-    ...prompt,
-    questions: [prompt.questions[0]!],
-  };
-  await act(async () => {
-    renderer = create(<Questions activePrompt={singleQuestionPrompt} onSubmit={onSubmit} />);
-  });
-
-  // Expand "+ Add context" pill and type a note.
-  await clickButtonByAttr("data-pending-user-input-context-toggle");
-  const contextInput = renderer!.root
-    .findAllByType("input")
-    .find((input) => input.props["data-pending-user-input-context-input"] !== undefined)!;
-  await act(async () => {
-    contextInput.props.onChange({ target: { value: "Preserve existing migrations" } });
-  });
-
-  // Collapse the context panel - non-empty text should still pause auto-submit.
-  await clickButtonByAttr("data-pending-user-input-context-toggle");
-  await chooseOption("Incremental");
-  await act(async () => vi.advanceTimersByTime(300));
-  expect(onSubmit).not.toHaveBeenCalled();
-
-  // Explicit Submit button sends both the selected answer and additionalContext.
-  await clickButtonByAttr("data-pending-user-input-primary-action");
-  expect(onSubmit).toHaveBeenCalledTimes(1);
-  expect(onSubmit).toHaveBeenCalledWith(
-    { "question-0": "Incremental" },
-    "Preserve existing migrations",
-  );
-});
-
-it("pauses auto-submit when revisiting an already-answered question on a completed card", async () => {
-  const onSubmit = vi.fn();
-  const twoQuestionPrompt: PendingUserInput = {
-    ...prompt,
-    questions: prompt.questions.slice(0, 2),
-  };
-  await act(async () => {
-    renderer = create(
-      <Questions
-        activePrompt={twoQuestionPrompt}
-        initialIndex={1}
-        initialAnswers={{
-          "question-0": { selectedOptionValues: ["Incremental"] },
-          "question-1": { selectedOptionValues: ["Incremental"] },
-        }}
-        onSubmit={onSubmit}
-      />,
-    );
-  });
-
-  // Jump back to Q1 via step pill and change the answer.
-  await clickButtonByAttr("data-pending-user-input-step", 0);
-  expect(activeIndex()).toBe("0");
-  await chooseOption("Rewrite (Recommended)");
-  await act(async () => vi.advanceTimersByTime(300));
-  expect(onSubmit).not.toHaveBeenCalled();
-
-  await clickButtonByAttr("data-pending-user-input-primary-action");
-  expect(onSubmit).toHaveBeenCalledTimes(1);
+  await waitPastGuard();
+  await pickOption("Big bang");
+  await clickAttr("data-pending-user-input-primary-action");
   expect(onSubmit).toHaveBeenCalledWith(
     {
-      "question-0": "Rewrite (Recommended)",
-      "question-1": "Incremental",
+      "question-0": SKIPPED_ANSWER,
+      "question-1": "Big bang",
     },
     "",
   );
 });
 
-it("keeps multi-select questions explicit with Next and Submit", async () => {
-  const onSubmit = vi.fn();
-  const multiSelectPrompt: PendingUserInput = {
-    ...prompt,
+it("shows Review N unanswered on the final step when earlier questions are blank and jumps there", async () => {
+  const { Harness, onSubmit } = createHarness(createPrompt(3), {
+    initialQuestionIndex: 2,
+  });
+  await act(async () => {
+    renderer = create(<Harness />);
+  });
+
+  await pickOption("Incremental");
+  const primary = renderer!.root
+    .findAllByType("button")
+    .find((btn) => btn.props["data-pending-user-input-primary-action"] !== undefined)!;
+  expect(primary.children.join("")).toContain("Review 2 unanswered");
+
+  await act(async () => {
+    primary.props.onClick({ detail: 1 });
+  });
+  expect(activeIndex()).toBe(0);
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+it("toggles the on-demand Review drawer and jumps to a selected step", async () => {
+  const { Harness } = createHarness(createPrompt(3), {
+    initialQuestionIndex: 1,
+    initialAnswers: {
+      "question-0": { selectedOptionValues: ["Incremental"] },
+    },
+  });
+  await act(async () => {
+    renderer = create(<Harness />);
+  });
+
+  await clickAttr("data-pending-user-input-review-toggle");
+  const drawer = renderer!.root
+    .findAllByType("div")
+    .find((node) => node.props["data-pending-user-input-review-drawer"] !== undefined);
+  expect(drawer).toBeDefined();
+
+  await clickAttr("data-pending-user-input-review-row", 0);
+  expect(activeIndex()).toBe(0);
+});
+
+it("advances custom typed answers with Enter/Next on earlier steps and submits on the final step", async () => {
+  const { Harness, onSubmit } = createHarness(createPrompt(2));
+  await act(async () => {
+    renderer = create(<Harness />);
+  });
+
+  const input1 = renderer!.root
+    .findAllByType("textarea")
+    .find((el) => el.props["data-pending-user-input-custom-input"] !== undefined)!;
+  await act(async () => {
+    input1.props.onChange({ target: { value: "Hybrid path" } });
+  });
+  await clickAttr("data-pending-user-input-primary-action");
+  expect(activeIndex()).toBe(1);
+
+  const input2 = renderer!.root
+    .findAllByType("textarea")
+    .find((el) => el.props["data-pending-user-input-custom-input"] !== undefined)!;
+  await act(async () => {
+    input2.props.onChange({ target: { value: "Gradual rollout" } });
+  });
+  await act(async () => {
+    const refreshed = renderer!.root
+      .findAllByType("textarea")
+      .find((el) => el.props["data-pending-user-input-custom-input"] !== undefined)!;
+    refreshed.props.onKeyDown({
+      key: "Enter",
+      shiftKey: false,
+      preventDefault: vi.fn(),
+    });
+  });
+  expect(onSubmit).toHaveBeenCalledWith(
+    {
+      "question-0": "Hybrid path",
+      "question-1": "Gradual rollout",
+    },
+    "",
+  );
+});
+
+it("keeps multi-select explicit with Next and Send, and supports browsing with header arrows", async () => {
+  const multiPrompt: PendingUserInput = {
+    requestId: RuntimeRequestId.make("multi-select-1"),
+    createdAt: "2026-09-05T00:00:00.000Z",
+    dismissible: false,
+    responseCapability: "live",
     questions: [
       {
         id: "targets",
         header: "Targets",
-        question: "Which environments should be updated?",
+        question: "Which environments?",
+        multiSelect: true,
         options: [
-          { label: "Staging", description: "Pre-production" },
+          { label: "Staging", description: "Pre-prod" },
           { label: "Production", description: "Live users" },
         ],
-        multiSelect: true,
+      },
+      {
+        id: "window",
+        header: "Window",
+        question: "Which deploy window?",
+        options: [{ label: "Off-peak", description: "Overnight" }],
+        multiSelect: false,
       },
     ],
   };
+  const { Harness, onSubmit } = createHarness(multiPrompt);
   await act(async () => {
-    renderer = create(<Questions activePrompt={multiSelectPrompt} onSubmit={onSubmit} />);
+    renderer = create(<Harness />);
   });
 
-  await chooseOption("Staging");
-  await chooseOption("Production");
-  await act(async () => vi.advanceTimersByTime(300));
-  expect(onSubmit).not.toHaveBeenCalled();
+  const backBtn = renderer!.root
+    .findAllByType("button")
+    .find((btn) => btn.props["data-pending-user-input-back"] !== undefined)!;
+  const fwdBtn = renderer!.root
+    .findAllByType("button")
+    .find((btn) => btn.props["data-pending-user-input-forward"] !== undefined)!;
+  expect(backBtn.props.disabled).toBe(true);
+  expect(fwdBtn.props.disabled).toBe(false);
 
-  await clickButtonByAttr("data-pending-user-input-primary-action");
-  expect(onSubmit).toHaveBeenCalledWith({ targets: ["Staging", "Production"] }, "");
-});
-
-it("skips only the active question with its recommended option and advances or submits", async () => {
-  const onSubmit = vi.fn();
-  const twoQuestionPrompt: PendingUserInput = {
-    ...prompt,
-    questions: prompt.questions.slice(0, 2),
-  };
+  await pickOption("Staging");
+  await pickOption("Production");
   await act(async () => {
-    renderer = create(<Questions activePrompt={twoQuestionPrompt} onSubmit={onSubmit} />);
+    vi.advanceTimersByTime(300);
   });
+  expect(activeIndex()).toBe(0);
 
-  // Skip Q1 -> selects Q1 recommended option and advances to Q2 without submitting.
-  await clickButtonByAttr("data-pending-user-input-skip");
-  expect(activeIndex()).toBe("1");
-  expect(onSubmit).not.toHaveBeenCalled();
+  await clickAttr("data-pending-user-input-primary-action");
+  expect(activeIndex()).toBe(1);
 
-  // Skip Q2 (final unanswered question) -> selects Q2 recommended option and submits.
-  await clickButtonByAttr("data-pending-user-input-skip");
-  expect(onSubmit).toHaveBeenCalledTimes(1);
+  await waitPastGuard();
+  await pickOption("Off-peak");
+  await clickAttr("data-pending-user-input-primary-action");
   expect(onSubmit).toHaveBeenCalledWith(
     {
-      "question-0": "Rewrite (Recommended)",
-      "question-1": "Rewrite (Recommended)",
+      targets: ["Staging", "Production"],
+      window: "Off-peak",
     },
     "",
   );
 });
 
-it("browses forward and back with header arrows without modifying answers and disables at bounds", async () => {
-  const onSubmit = vi.fn();
+it("collapses into a compact pill, preserves answers on Resume, and retries non-destructively on error", async () => {
+  const { Harness, onSubmit } = createHarness(createPrompt(1), {
+    initialAnswers: {
+      "question-0": { selectedOptionValues: ["Incremental"] },
+    },
+    submitError: "Gateway timeout",
+  });
   await act(async () => {
-    renderer = create(<Questions onSubmit={onSubmit} />);
+    renderer = create(<Harness />);
   });
 
-  const getNavButton = (attr: string) =>
-    renderer!.root.findAllByType("button").find((button) => button.props[attr] !== undefined)!;
+  await clickAttr("data-pending-user-input-collapse");
+  expect(
+    renderer!.root
+      .findAllByType("button")
+      .find((btn) => btn.props["data-pending-user-input-resume"] !== undefined),
+  ).toBeDefined();
 
-  expect(activeIndex()).toBe("0");
-  expect(getNavButton("data-pending-user-input-back").props.disabled).toBe(true);
-  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(false);
+  await clickAttr("data-pending-user-input-resume");
+  await clickAttr("data-pending-user-input-retry");
+  expect(onSubmit).toHaveBeenCalledWith({ "question-0": "Incremental" }, "");
+});
 
-  await clickButtonByAttr("data-pending-user-input-forward");
-  expect(activeIndex()).toBe("1");
-  expect(getNavButton("data-pending-user-input-back").props.disabled).toBe(false);
-  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(false);
+it("does not undo manual back navigation with a stale auto-advance timer", async () => {
+  const { Harness } = createHarness(createPrompt(3));
+  await act(async () => {
+    renderer = create(<Harness />);
+  });
 
-  await clickButtonByAttr("data-pending-user-input-forward");
-  expect(activeIndex()).toBe("2");
-  expect(getNavButton("data-pending-user-input-forward").props.disabled).toBe(true);
+  await pickOption("Incremental");
+  await clickAttr("data-pending-user-input-forward");
+  expect(activeIndex()).toBe(1);
+  await clickAttr("data-pending-user-input-back");
+  expect(activeIndex()).toBe(0);
 
-  await clickButtonByAttr("data-pending-user-input-back");
-  expect(activeIndex()).toBe("1");
-  expect(onSubmit).not.toHaveBeenCalled();
+  await act(async () => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(activeIndex()).toBe(0);
 });

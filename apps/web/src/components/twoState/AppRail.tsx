@@ -59,6 +59,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { GuideTip } from "~/teach/GuideTip";
 import { guideFor, guideName } from "~/teach/guides";
+import { NewDot } from "~/teach/Spotlight";
 import { useAiName } from "~/teach/useAiName";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 
@@ -385,6 +386,8 @@ function RailLink({
   const label = railLinkLabel(item.label, badge);
   const common = {
     "aria-label": label,
+    // The first-launch tour lights up this tab.
+    "data-rail-item": item.id,
     "aria-current": current ? ("page" as const) : undefined,
     onContextMenu: pin ? (event: ReactMouseEvent) => showPinMenu(event, pin) : undefined,
     className: cn(TARGET_CLASS, current && ACTIVE_CLASS),
@@ -393,6 +396,7 @@ function RailLink({
     <>
       <Icon aria-hidden className="size-5 shrink-0" />
       <span className="truncate text-sm">{item.label}</span>
+      <NewDot featureId={item.id} />
       {badge > 0 ? (
         <span
           aria-hidden

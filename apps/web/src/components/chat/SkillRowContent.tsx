@@ -12,7 +12,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
  * shortcut: no core name list on the web, so the job tag stands in for it; move to a list when
  * non-core skills get job tags.
  */
-export function replacesCoreSkill(skill: ServerProviderSkill): boolean {
+function replacesCoreSkill(skill: ServerProviderSkill): boolean {
   if (!skill.job) return false;
   const kind = resolveProviderSkillSourceKind(skill);
   return kind === "project" || kind === "personal" || kind === "repo";

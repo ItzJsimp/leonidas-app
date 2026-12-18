@@ -10,6 +10,7 @@ const app = vi.hoisted(() => ({
   askPlan: vi.fn(async () => ({ ok: false, noAi: true, message: "Connect an AI first." }) as const),
   openChat: vi.fn(),
   openSettings: vi.fn(),
+  startTour: vi.fn(),
 }));
 vi.mock(import("./helpActions"), () => ({
   useHelpActions: () => app,

@@ -54,7 +54,11 @@ export function scheduleWords(schedule: ScheduledTaskSchedule): string {
     case "fixed_time": {
       const days = schedule.weekdays ?? [];
       const when =
-        days.length === 0 || days.length === 7 ? "Daily" : days.map((day) => DAYS[day]).join(", ");
+        days.length === 0 || days.length === 7
+          ? "Daily"
+          : days.length === 5 && days.every((day) => day >= 1 && day <= 5)
+            ? "Weekdays"
+            : days.map((day) => DAYS[day]).join(", ");
       return `${when} at ${clock(schedule.timeOfDay)}`;
     }
     case "once":
@@ -187,7 +191,7 @@ export function agentRows(
   );
 }
 
-export function fromScheduledTask(
+function fromScheduledTask(
   task: ScheduledTask,
   environmentId: EnvironmentId,
   options: {

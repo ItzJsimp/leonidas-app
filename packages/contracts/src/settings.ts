@@ -1553,6 +1553,12 @@ export const ServerSettings = Schema.Struct({
   subagentFreeTierModels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([...DEFAULT_SUBAGENT_FREE_TIER_MODELS])),
   ),
+  /** False stops helpers that an agent starts on its own. A helper the user asks for still runs. */
+  subagentAgentStartsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Helpers that may run at once in one chat. A user request in the chat raises it for that chat. */
+  subagentMaxRunningChildren: Schema.Number.check(
+    Schema.isBetween({ minimum: 1, maximum: 8 }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(2))),
   /** Models `leo_rank_models` never ranks. An AIOS `model-tiers.json` adds to this list. */
   subagentBannedModels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
@@ -1935,6 +1941,10 @@ export const ServerSettingsPatch = Schema.Struct({
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   subagentFreeTierModels: Schema.optionalKey(Schema.Array(Schema.String)),
+  subagentAgentStartsEnabled: Schema.optionalKey(Schema.Boolean),
+  subagentMaxRunningChildren: Schema.optionalKey(
+    Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
+  ),
   subagentBannedModels: Schema.optionalKey(Schema.Array(Schema.String)),
   subagentPinnedModels: Schema.optionalKey(Schema.Array(Schema.String)),
   subagentDailyCapUsd: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),

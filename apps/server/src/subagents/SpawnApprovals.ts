@@ -42,6 +42,12 @@ export type SpawnApprovalOutcome =
   | { readonly kind: "timed_out" }
   | { readonly kind: "still_waiting" };
 
+interface SpawnApprovalRespondResult {
+  readonly approval: SubagentSpawnApproval;
+  /** True when at least one active tool call was waiting on this card when answered. */
+  readonly hadWaiter: boolean;
+}
+
 export interface SpawnApprovalsShape {
   /** Open cards: the current list on subscribe, then a new list after each change. */
   readonly pending: Stream.Stream<SubagentSpawnApprovals>;
@@ -75,7 +81,7 @@ export interface SpawnApprovalsShape {
   ) => Effect.Effect<SpawnApprovalOutcome>;
   readonly respond: (
     input: SubagentSpawnRespondInput,
-  ) => Effect.Effect<void, SubagentSpawnApprovalError>;
+  ) => Effect.Effect<SpawnApprovalRespondResult, SubagentSpawnApprovalError>;
   /** Counts one subagent start with its estimated start tokens. */
   readonly recordSpawn: (estimatedStartTokens: number) => Effect.Effect<void>;
   /** Today's counts for the Studio KPI strip. */
@@ -135,11 +141,21 @@ export const makeSpawnApprovals = Effect.gen(function* () {
     {
       readonly approval: SubagentSpawnApproval;
       readonly answer: Deferred.Deferred<SpawnApprovalOutcome>;
+      waiters: number;
     }
   >();
   // Answers that arrived while no call was waiting, kept until the retry takes them.
   const settled = new Map<string, SubagentSpawnDecision>();
   const allowances = new Set<string>();
+  const rememberThreadAllowance = (approval: SubagentSpawnApproval) => {
+    allowances.add(
+      allowanceKey(approval.threadId, approval.subagent, approval.model, approval.instanceId),
+    );
+    // Oldest grant goes first; a Set keeps insertion order.
+    if (allowances.size > MAX_THREAD_ALLOWANCES) {
+      allowances.delete(allowances.values().next().value!);
+    }
+  };
   // Child slots per parent chat. `total` is the running count the slot was taken against, plus
   // one. Once the child is stored, the stored count catches up, so the slot does not count twice.
   const childSlots = new Map<string, Array<{ readonly total: number; readonly until: number }>>();
@@ -201,7 +217,11 @@ export const makeSpawnApprovals = Effect.gen(function* () {
         if (early === undefined && entry === undefined) {
           (yield* forToday).waited += 1;
           saveCounts();
-          const created = { approval, answer: yield* Deferred.make<SpawnApprovalOutcome>() };
+          const created = {
+            approval,
+            answer: yield* Deferred.make<SpawnApprovalOutcome>(),
+            waiters: 0,
+          };
           entry = created;
           waiting.set(approval.id, created);
           yield* publish;
@@ -225,15 +245,27 @@ export const makeSpawnApprovals = Effect.gen(function* () {
           outcome = early ?? { kind: "timed_out" };
         } else {
           const joined = entry;
+          let counted = true;
+          const leaveWait = () => {
+            if (!counted) return;
+            counted = false;
+            joined.waiters = Math.max(0, joined.waiters - 1);
+          };
+          joined.waiters += 1;
           const waited = yield* Deferred.await(joined.answer).pipe(
             Effect.timeoutOption(options?.waitFor ?? SPAWN_APPROVAL_TIMEOUT),
             Effect.onInterrupt(() =>
               Effect.suspend(() => {
+                leaveWait();
+                // Short-wait MCP calls leave the card open for retries and late answers.
+                // Only drop a card on interrupt when a single un-scoped caller owned it.
+                if (options?.waitFor !== undefined || joined.waiters > 0) return Effect.void;
                 if (waiting.get(approval.id) !== joined) return Effect.void;
                 waiting.delete(approval.id);
                 return publish;
               }),
             ),
+            Effect.ensuring(Effect.sync(leaveWait)),
           );
           if (Option.isNone(waited)) {
             return options?.waitFor === undefined
@@ -244,13 +276,7 @@ export const makeSpawnApprovals = Effect.gen(function* () {
         }
         settled.delete(approval.id);
         if (outcome.kind === "allow_thread") {
-          allowances.add(
-            allowanceKey(approval.threadId, approval.subagent, approval.model, approval.instanceId),
-          );
-          // Oldest grant goes first; a Set keeps insertion order.
-          if (allowances.size > MAX_THREAD_ALLOWANCES) {
-            allowances.delete(allowances.values().next().value!);
-          }
+          rememberThreadAllowance(approval);
         }
         return outcome;
       }),
@@ -262,12 +288,17 @@ export const makeSpawnApprovals = Effect.gen(function* () {
             message: "This spawn request is no longer waiting.",
           });
         }
+        const hadWaiter = entry.waiters > 0;
         waiting.delete(id);
+        if (decision.kind === "allow_thread") {
+          rememberThreadAllowance(entry.approval);
+        }
         // A call that already gave up finds this answer when it retries.
         settled.set(id, decision);
         if (settled.size > MAX_THREAD_ALLOWANCES) settled.delete(settled.keys().next().value!);
         yield* publish;
         yield* Deferred.succeed(entry.answer, decision);
+        return { approval: entry.approval, hadWaiter };
       }),
     recordSpawn: (estimatedStartTokens) =>
       Effect.map(forToday, (counts) => {

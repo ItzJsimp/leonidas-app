@@ -1,0 +1,85 @@
+{
+  "description_sha256": "b3a80e3f568be9ebe86e058b73d93faabfe5381b86548b0d218793c26db0cd96",
+  "queries": [
+    {
+      "query": "my laptop is really slow lately, what can i do",
+      "should_trigger": true
+    },
+    {
+      "query": "wifi keeps dropping every few minutes",
+      "should_trigger": true
+    },
+    {
+      "query": "my printer says offline but it's plugged in",
+      "should_trigger": true
+    },
+    {
+      "query": "computer freezes when i open chrome",
+      "should_trigger": true
+    },
+    {
+      "query": "windows update failed with an error and now it won't boot normally",
+      "should_trigger": true
+    },
+    {
+      "query": "my mac fan is loud all the time",
+      "should_trigger": true
+    },
+    {
+      "query": "a popup says my pc has a virus and to call a number",
+      "should_trigger": true
+    },
+    {
+      "query": "bluetooth headphones won't connect to my pc anymore",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i free up disk space, c drive is almost full",
+      "should_trigger": true
+    },
+    {
+      "query": "my monitor flickers after the driver update",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}
