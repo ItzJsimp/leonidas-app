@@ -17,6 +17,8 @@ export interface ScribeLiveSnapshot {
   readonly lastTranscript: string;
   /** Originating composer capture target of `lastTranscript`, if captured by Leonidas Chat. */
   readonly lastCaptureTarget: string | null;
+  /** Engine timestamp of `lastTranscript`, used to deduplicate commits across stream resubscribes. */
+  readonly lastTranscriptAt: string | null;
   /** Monotonic counter incremented on every transcript event so identical takes still commit. */
   readonly transcriptSeq: number;
   /** Dictations saved since the page opened, newest first. */
@@ -38,6 +40,7 @@ export const INITIAL_SCRIBE_LIVE: ScribeLiveSnapshot = {
   captureTarget: null,
   lastTranscript: "",
   lastCaptureTarget: null,
+  lastTranscriptAt: null,
   transcriptSeq: 0,
   saved: [],
   lastError: null,
@@ -69,6 +72,7 @@ export function reduceScribeLive(
         captureTarget: activeTake ? (event.captureTarget ?? snapshot.captureTarget) : null,
         lastTranscript: event.state === "listening" ? "" : snapshot.lastTranscript,
         lastCaptureTarget: event.state === "listening" ? null : snapshot.lastCaptureTarget,
+        lastTranscriptAt: event.state === "listening" ? null : snapshot.lastTranscriptAt,
         // A failed take returns the engine to ready. Keep its error, with the retry offer,
         // until the next take starts.
         lastError:
@@ -103,6 +107,7 @@ export function reduceScribeLive(
         captureTarget: null,
         lastTranscript: event.text,
         lastCaptureTarget: event.captureTarget ?? null,
+        lastTranscriptAt: event.at,
         transcriptSeq: snapshot.transcriptSeq + 1,
       };
   }

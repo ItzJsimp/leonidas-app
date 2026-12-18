@@ -354,8 +354,11 @@ export const DataRow = memo(function DataRow(props: RowProps) {
             <span className="min-w-0 max-w-40 overflow-hidden">{project}</span>
           ) : null}
           {has("owner") ? <span className="min-w-0 max-w-28 overflow-hidden">{owner}</span> : null}
-          {has("due") ? due : null}
-          {has("gates") ? gates : null}
+          {has("due") ? <span className="shrink-0 whitespace-nowrap">{due}</span> : null}
+          {/* The "No gates" placeholder adds no information on a narrow row, so it is dropped. */}
+          {has("gates") && task.checklist?.total ? (
+            <span className="shrink-0 whitespace-nowrap">{gates}</span>
+          ) : null}
         </div>
       </div>
     );

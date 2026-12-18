@@ -122,12 +122,36 @@ impl WsClient {
         connect_timeout: Duration,
     ) -> Result<Self, WsError> {
         let parsed = parse_ws_url(url)?;
-        let addr = (parsed.host.as_str(), parsed.port)
+        let mut addrs: Vec<_> = (parsed.host.as_str(), parsed.port)
             .to_socket_addrs()
             .map_err(WsError::Io)?
-            .next()
-            .ok_or_else(|| WsError::Protocol("could not resolve host".into()))?;
-        let tcp = TcpStream::connect_timeout(&addr, connect_timeout).map_err(WsError::Io)?;
+            .collect();
+        if addrs.is_empty() {
+            return Err(WsError::Protocol("could not resolve host".into()));
+        }
+        // Prefer IPv4 addresses first so broken IPv6 routes cannot burn the connect budget.
+        addrs.sort_by_key(|a| !a.is_ipv4());
+        let connect_deadline = Instant::now() + connect_timeout;
+        let mut last_err = None;
+        let mut tcp_opt = None;
+        for addr in addrs {
+            let remaining = connect_deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            match TcpStream::connect_timeout(&addr, remaining) {
+                Ok(stream) => {
+                    tcp_opt = Some(stream);
+                    break;
+                }
+                Err(err) => last_err = Some(err),
+            }
+        }
+        let tcp = tcp_opt.ok_or_else(|| {
+            WsError::Io(last_err.unwrap_or_else(|| {
+                io::Error::new(io::ErrorKind::TimedOut, "websocket connect timed out")
+            }))
+        })?;
         let _ = tcp.set_nodelay(true);
         let _ = tcp.set_read_timeout(Some(connect_timeout));
         let _ = tcp.set_write_timeout(Some(connect_timeout));

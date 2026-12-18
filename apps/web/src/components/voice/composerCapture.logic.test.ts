@@ -3,6 +3,7 @@ import {
   basenameOfPath,
   extractComposerKeyterms,
   isComposerCaptureEligible,
+  shouldCommitCapturedTranscript,
   spliceDraftText,
   type FocusElementLike,
 } from "./composerCapture.logic";
@@ -96,5 +97,62 @@ describe("spliceDraftText", () => {
     expect(spliceDraftText("Hello world", 5, "beautiful")).toBe("Hello beautiful world");
     expect(spliceDraftText("", 0, "hello")).toBe("hello ");
     expect(spliceDraftText("Start", null, "finish.")).toBe("Start finish. ");
+  });
+});
+
+describe("shouldCommitCapturedTranscript", () => {
+  it("commits new takes after a stream resubscribe resets transcriptSeq back to 1", () => {
+    const prev = { seq: 5, at: "2026-12-18T01:00:05.000Z" };
+    expect(
+      shouldCommitCapturedTranscript(prev, {
+        seq: 1,
+        at: "2026-12-18T01:05:00.000Z",
+        captureTarget: "env:t1",
+        transcript: "After reconnect",
+      }),
+    ).toBe(true);
+  });
+
+  it("blocks duplicate commit for the same take across split panes or remounts", () => {
+    const prev = { seq: 1, at: "2026-12-18T01:05:00.000Z" };
+    expect(
+      shouldCommitCapturedTranscript(prev, {
+        seq: 1,
+        at: "2026-12-18T01:05:00.000Z",
+        captureTarget: "env:t1",
+        transcript: "After reconnect",
+      }),
+    ).toBe(false);
+  });
+
+  it("commits consecutive takes even if identical text or timestamp has higher seq", () => {
+    const prev = { seq: 1, at: "t" };
+    expect(
+      shouldCommitCapturedTranscript(prev, {
+        seq: 2,
+        at: "t",
+        captureTarget: "env:t1",
+        transcript: "Repeat me",
+      }),
+    ).toBe(true);
+  });
+
+  it("ignores empty or uncaptured transcripts", () => {
+    expect(
+      shouldCommitCapturedTranscript(undefined, {
+        seq: 1,
+        at: "t",
+        captureTarget: null,
+        transcript: "hello",
+      }),
+    ).toBe(false);
+    expect(
+      shouldCommitCapturedTranscript(undefined, {
+        seq: 0,
+        at: "t",
+        captureTarget: "env:t1",
+        transcript: "hello",
+      }),
+    ).toBe(false);
   });
 });

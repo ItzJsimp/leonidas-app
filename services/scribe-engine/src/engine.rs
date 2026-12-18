@@ -804,7 +804,8 @@ impl Engine {
         }
         let mode = inner.mode.take().unwrap_or(Mode::Hold);
         let app = std::mem::take(&mut inner.app);
-        let private = inner.private || shared.transcriber.private_mode();
+        let started_private = inner.private;
+        let private = started_private || shared.transcriber.private_mode();
         let active_capture = inner.active_capture.clone();
         let live_session = inner.live_session.take();
         // Suppress Win32 Ctrl+V whenever Leonidas Chat owns this take via Composer capture.
@@ -843,6 +844,16 @@ impl Engine {
         }
         Self::set_state(shared, &mut inner, State::Processing);
         drop(inner);
+        // If Private Mode was turned on mid-take, cancel any live cloud session so
+        // its streamed result is never used and local transcription runs instead.
+        let live_session = if !started_private && private {
+            if let Some(session) = live_session {
+                session.cancel();
+            }
+            None
+        } else {
+            live_session
+        };
         let capture_target = active_capture.map(|c| c.target_key);
         let engine = self.clone();
         std::thread::Builder::new()
@@ -1795,6 +1806,67 @@ mod tests {
             other => panic!("expected Transcript, got {other:?}"),
         }
         assert!(paster.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn mid_take_private_mode_cancels_live_session_and_uses_local_stt() {
+        struct TogglePrivateStt(Arc<AtomicBool>);
+        impl Transcriber for TogglePrivateStt {
+            fn private_mode(&self) -> bool {
+                self.0.load(Ordering::Acquire)
+            }
+            fn transcribe(&self, _: &EncodedAudio) -> Result<Transcription, String> {
+                Ok(Transcription {
+                    text: "local private transcript".into(),
+                    engine: SttEngine::Local,
+                    private: true,
+                    source: "local/whisper".into(),
+                })
+            }
+        }
+
+        let private_flag = Arc::new(AtomicBool::new(false));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let streamer = Arc::new(FakeLiveStreamer {
+            partials: vec!["cloud partial".into()],
+            final_result: Some("cloud text must be discarded".into()),
+            cancelled: cancelled.clone(),
+        });
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(TogglePrivateStt(private_flag.clone())),
+            Box::new(UpperPolish),
+            Box::new(Arc::new(FakePaster::default())),
+            250,
+            None,
+        )
+        .with_live_streamer(streamer);
+
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: true,
+            target_key: Some("env:thread-private".into()),
+            keyterms: Vec::new(),
+        });
+
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        // Flip Private Mode ON while the take is still recording.
+        private_flag.store(true, Ordering::Release);
+        engine.stop(false).unwrap();
+
+        match next_transcript_or_error(&rx) {
+            Event::Transcript { text, .. } => {
+                assert_eq!(text, "LOCAL PRIVATE TRANSCRIPT");
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+        assert!(
+            cancelled.load(Ordering::Acquire),
+            "cloud live session must be cancelled when Private Mode is enabled mid-take"
+        );
     }
 
     #[test]

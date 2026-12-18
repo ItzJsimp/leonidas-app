@@ -13,7 +13,9 @@ import {
   basenameOfPath,
   extractComposerKeyterms,
   isComposerCaptureEligible,
+  shouldCommitCapturedTranscript,
   spliceDraftText,
+  type CommittedTranscriptMarker,
 } from "./composerCapture.logic";
 
 const LEASE_HEARTBEAT_MS = 8_000;
@@ -29,7 +31,7 @@ interface CaptureOrigin {
  * if the user switches to Thread B before polish finishes, and so split panes never double-commit.
  */
 const pendingOriginsByTargetKey = new Map<string, CaptureOrigin>();
-const lastCommittedSeqByEnv = new Map<string, number>();
+const lastCommittedByEnv = new Map<string, CommittedTranscriptMarker>();
 
 export interface UseComposerScribeCaptureOptions {
   readonly environmentId: EnvironmentId;
@@ -104,16 +106,24 @@ export function useComposerScribeCapture({
   }, [viaEngine, live.state, live.captureTarget, targetKey]);
 
   // Commit finished transcripts bound via Composer capture (same thread OR switched thread).
-  const { transcriptSeq, lastCaptureTarget, lastTranscript } = live;
+  const { transcriptSeq, lastTranscriptAt, lastCaptureTarget, lastTranscript } = live;
   useEffect(() => {
     if (!viaEngine) return;
-    if (!lastCaptureTarget || !lastTranscript || transcriptSeq === 0) return;
-
     const envKey = String(environmentId);
-    if ((lastCommittedSeqByEnv.get(envKey) ?? 0) >= transcriptSeq) return;
+    if (
+      !shouldCommitCapturedTranscript(lastCommittedByEnv.get(envKey), {
+        seq: transcriptSeq,
+        at: lastTranscriptAt,
+        captureTarget: lastCaptureTarget,
+        transcript: lastTranscript,
+      })
+    ) {
+      return;
+    }
+    const marker: CommittedTranscriptMarker = { seq: transcriptSeq, at: lastTranscriptAt };
 
     if (lastCaptureTarget === targetKey) {
-      lastCommittedSeqByEnv.set(envKey, transcriptSeq);
+      lastCommittedByEnv.set(envKey, marker);
       pendingOriginsByTargetKey.delete(lastCaptureTarget);
       const inserted = latestRef.current.insertDictation(`${lastTranscript} `);
       if (!inserted) {
@@ -129,14 +139,23 @@ export function useComposerScribeCapture({
     }
 
     // User switched to another thread mid-take: commit cleanly into the originating draft.
+    if (!lastCaptureTarget) return;
     const origin = pendingOriginsByTargetKey.get(lastCaptureTarget);
     if (!origin) return;
-    lastCommittedSeqByEnv.set(envKey, transcriptSeq);
+    lastCommittedByEnv.set(envKey, marker);
     pendingOriginsByTargetKey.delete(lastCaptureTarget);
     const store = useComposerDraftStore.getState();
     const existing = store.getComposerDraft(origin.target)?.prompt ?? "";
     store.setPrompt(origin.target, spliceDraftText(existing, origin.anchorOffset, lastTranscript));
-  }, [viaEngine, environmentId, targetKey, transcriptSeq, lastCaptureTarget, lastTranscript]);
+  }, [
+    viaEngine,
+    environmentId,
+    targetKey,
+    transcriptSeq,
+    lastTranscriptAt,
+    lastCaptureTarget,
+    lastTranscript,
+  ]);
 
   // Publish & refresh the short-lived Composer capture lease while this pane owns focus.
   const lastLeaseEligibleRef = useRef(false);
