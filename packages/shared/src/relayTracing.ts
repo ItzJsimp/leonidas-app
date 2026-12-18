@@ -10,8 +10,9 @@ import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
 export interface RelayClientTracingConfig {
   readonly tracesUrl: string;
-  readonly tracesDataset: string;
-  readonly tracesToken: string;
+  /** Absent when a server proxy adds the credentials, so none reach a browser bundle. */
+  readonly tracesDataset?: string;
+  readonly tracesToken?: string;
 }
 
 export interface RelayClientTracingResource {
@@ -164,8 +165,8 @@ export function layer(
   const layerTracer = OtlpTracer.layer({
     url: config.tracesUrl,
     headers: {
-      Authorization: `Bearer ${config.tracesToken}`,
-      "X-Axiom-Dataset": config.tracesDataset,
+      ...(config.tracesToken ? { Authorization: `Bearer ${config.tracesToken}` } : {}),
+      ...(config.tracesDataset ? { "X-Axiom-Dataset": config.tracesDataset } : {}),
     },
     resource: {
       serviceName: resource.serviceName,
