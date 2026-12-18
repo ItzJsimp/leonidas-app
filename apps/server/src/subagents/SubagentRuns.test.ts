@@ -276,8 +276,9 @@ it.effect("reads the caller's depth, live children and today's spend for the spa
     );
     expect(scout.depth).toBe(2);
     expect([top.callerCanSpawn, scout.callerCanSpawn]).toEqual([false, false]);
-    // Today's spend adds the priced runs of the account: only `scout` reported tokens here.
-    expect(lead.spendUsd).toBeCloseTo(0.001665, 9);
+    // Today's spend adds `scout`, priced from its tokens, and `lead`, which reported none and
+    // counts the flat guess instead of $0.
+    expect(lead.spendUsd).toBeCloseTo(0.001665 + SubagentRuns.UNPRICED_RUN_USD, 9);
     const otherAccount = yield* service.spawnContext(
       { threadId: "main", account: "codex", sinceIso: since },
       rateFor,
@@ -288,5 +289,12 @@ it.effect("reads the caller's depth, live children and today's spend for the spa
       rateFor,
     );
     expect(tomorrow.spendUsd).toBe(0);
+
+    // Only `scout` has tokens and a price, so it is the one measured run on its model.
+    const measured = yield* service.measuredCosts(since, rateFor);
+    expect(measured).toHaveLength(1);
+    expect(measured[0]).toMatchObject({ model: "claude-haiku-5-5", runs: 1 });
+    expect(measured[0]?.medianCostUsdPerRun).toBeCloseTo(0.001665, 9);
+    expect(yield* service.measuredCosts("2026-10-21T00:00:00.000Z", rateFor)).toEqual([]);
   }).pipe(Effect.provide(Layer.provideMerge(SubagentRuns.layer, SqlitePersistence.layerMemory))),
 );
