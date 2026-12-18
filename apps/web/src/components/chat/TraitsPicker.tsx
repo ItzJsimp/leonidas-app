@@ -16,7 +16,6 @@ import {
   type ModelTraits,
   resolveModelTraits,
 } from "../../modelTraits";
-import { showFirstOpenTip } from "../onboarding/firstOpenTip";
 import { Badge } from "../ui/badge";
 import {
   Menu,
@@ -292,7 +291,6 @@ export const TraitsPicker = memo(function TraitsPicker({
     <Menu
       open={isMenuOpen}
       onOpenChange={(open) => {
-        if (open && !disabled) showFirstOpenTip("effort");
         setIsMenuOpen(open && !disabled);
       }}
     >
