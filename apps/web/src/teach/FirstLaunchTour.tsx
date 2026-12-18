@@ -41,7 +41,8 @@ function useStopRect(stop: TourStop | undefined): DOMRect | null {
       // A closed heading hides its tabs. Open it, so the tab is there to light up.
       const railShown = document.querySelector("[data-rail-item]") !== null;
       if (railShown && tries === 0 && group) useTwoStateStore.getState().setRailGroup(group, true);
-      if (++tries < FIND_TRIES) frame = requestAnimationFrame(find);
+      tries += 1;
+      if (tries < FIND_TRIES) frame = requestAnimationFrame(find);
     };
     // One frame later, so the tab has been laid out.
     frame = requestAnimationFrame(find);
