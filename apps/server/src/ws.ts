@@ -3445,7 +3445,14 @@ export const layerWsRpc = (
             Effect.map((snapshot) =>
               input.threadId === undefined
                 ? snapshot
-                : { ...snapshot, tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId) },
+                : {
+                    member: snapshot.member,
+                    aiosRoot: snapshot.aiosRoot,
+                    aiosConnected: snapshot.aiosConnected,
+                    checkedAt: snapshot.checkedAt,
+                    projects: [],
+                    tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId),
+                  },
             ),
           ),
         [WS_METHODS.taskBoardCardUpdate]: (input) =>

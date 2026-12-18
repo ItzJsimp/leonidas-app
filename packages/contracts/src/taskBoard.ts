@@ -315,7 +315,8 @@ const workspaceScope = { workspaceId: Schema.optional(AiosWorkspaceId) };
 
 export const TaskBoardWorkspaceInput = Schema.Struct({
   ...workspaceScope,
-  // Only the cards linked to this chat. An older server ignores it and sends the whole board.
+  // Only the cards linked to this chat, and no projects, roadmaps or team. An older server
+  // ignores it and sends the whole board.
   threadId: Schema.optional(TrimmedNonEmptyString),
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
