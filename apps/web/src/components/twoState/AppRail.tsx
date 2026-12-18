@@ -59,6 +59,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { GuideTip } from "~/teach/GuideTip";
 import { guideFor, guideName } from "~/teach/guides";
+import { NewDot } from "~/teach/Spotlight";
 import { useAiName } from "~/teach/useAiName";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 
@@ -393,6 +394,7 @@ function RailLink({
     <>
       <Icon aria-hidden className="size-5 shrink-0" />
       <span className="truncate text-sm">{item.label}</span>
+      <NewDot featureId={item.id} />
       {badge > 0 ? (
         <span
           aria-hidden

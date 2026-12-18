@@ -63,6 +63,8 @@ export interface AutomationsData {
   /** Computers that are saved but not connected, so their jobs cannot be shown. */
   readonly disconnected: ReadonlyArray<DisconnectedComputer>;
   readonly loading: boolean;
+  /** A connected computer has not sent its agent jobs yet, so "no jobs" is not known. */
+  readonly jobsLoading: boolean;
   readonly error: string | null;
   readonly registerBuiltAt: string | null;
   readonly refresh: () => void;
@@ -75,7 +77,11 @@ const jobsAtom = Atom.family((key: string) =>
   Atom.make((get) =>
     (key === "" ? [] : (key.split("\n") as EnvironmentId[])).map((environmentId) => {
       const result = get(serverEnvironment.scheduledTasksLive({ environmentId, input: {} }));
-      return [environmentId, Option.getOrNull(AsyncResult.value(result))?.tasks ?? null] as const;
+      return [
+        environmentId,
+        Option.getOrNull(AsyncResult.value(result))?.tasks ?? null,
+        AsyncResult.isInitial(result),
+      ] as const;
     }),
   ),
 );
@@ -119,6 +125,7 @@ export function useAutomations(): AutomationsData {
     scheduledTasks: scheduledTasks.length > 0 ? scheduledTasks : NO_TASKS,
     disconnected,
     loading: list.data === null && list.error === null,
+    jobsLoading: jobs.some(([, , initial]) => initial),
     error: list.error,
     registerBuiltAt: list.data?.registerBuiltAt ?? null,
     refresh: list.refresh,
