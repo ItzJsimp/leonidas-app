@@ -8,6 +8,7 @@ import {
   type UsageEventName,
 } from "./usageEvents";
 import { environmentBuckets, readHardware } from "./performanceMetrics";
+import { useSentEventLog } from "./sentEventLog";
 import { tierOf, withinDailyCap } from "./usageTiers";
 
 const CAPTURE_URL = "https://eu.i.posthog.com/capture/";
@@ -45,6 +46,7 @@ export function sendUsageEvent(name: UsageEventName, properties?: Record<string,
     os: osFromUserAgent(globalThis.navigator?.userAgent ?? ""),
     timestamp: new Date(),
   });
+  useSentEventLog.getState().record(name, body.properties);
   try {
     void fetch(CAPTURE_URL, {
       method: "POST",
