@@ -226,6 +226,7 @@ export class PairingGrantStore extends Context.Service<
       credential: string,
       input?: {
         readonly proofKeyThumbprint?: string;
+        readonly ipAddress?: string | undefined;
         readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
       },
     ) => Effect.Effect<BootstrapGrant, BootstrapCredentialError>;
@@ -252,6 +253,7 @@ const DESKTOP_BOOTSTRAP_TTL_HOURS = Duration.hours(24);
 const DEV_STARTUP_TTL_HOURS = Duration.hours(24);
 const PAIRING_MAX_FAILURES = 10;
 const PAIRING_LOCKOUT_MS = 60_000;
+const PAIRING_MAX_TRACKED_ADDRESSES = 1_000;
 const PAIRING_TOKEN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PAIRING_TOKEN_LENGTH = 12;
 const PAIRING_TOKEN_REJECTION_LIMIT =
@@ -607,26 +609,34 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  // shortcut: one counter for the whole server, not one per remote address. A remote guesser can
-  // lock pairing for PAIRING_LOCKOUT_MS; upgrade to a per-address key when the HTTP layer passes one in.
-  const failuresRef = yield* Ref.make({ count: 0, lockedUntil: 0 });
+  // Failures per client address, so one guesser cannot lock out other users. With no address the
+  // key is "" and all such requests share one counter. The oldest address drops first at the cap.
+  const failures = new Map<string, { count: number; lockedUntil: number }>();
   const limitedConsume: PairingGrantStore["Service"]["consume"] = Effect.fn(
     "PairingGrantStore.limitedConsume",
   )(function* (credential, input) {
     const nowMs = (yield* DateTime.now).epochMilliseconds;
-    if ((yield* Ref.get(failuresRef)).lockedUntil > nowMs) {
+    const key = input?.ipAddress ?? "";
+    if ((failures.get(key)?.lockedUntil ?? 0) > nowMs) {
       return yield* new UnknownBootstrapCredentialError({});
     }
     return yield* consume(credential, input).pipe(
-      Effect.tap(() => Ref.set(failuresRef, { count: 0, lockedUntil: 0 })),
+      Effect.tap(() => Effect.sync(() => failures.delete(key))),
       Effect.tapError((error) =>
-        error._tag === "UnknownBootstrapCredentialError"
-          ? Ref.update(failuresRef, ({ count }) =>
-              count + 1 >= PAIRING_MAX_FAILURES
-                ? { count: 0, lockedUntil: nowMs + PAIRING_LOCKOUT_MS }
-                : { count: count + 1, lockedUntil: 0 },
-            )
-          : Effect.void,
+        Effect.sync(() => {
+          if (error._tag !== "UnknownBootstrapCredentialError") return;
+          const count = (failures.get(key)?.count ?? 0) + 1;
+          failures.delete(key);
+          failures.set(
+            key,
+            count >= PAIRING_MAX_FAILURES
+              ? { count: 0, lockedUntil: nowMs + PAIRING_LOCKOUT_MS }
+              : { count, lockedUntil: 0 },
+          );
+          if (failures.size > PAIRING_MAX_TRACKED_ADDRESSES) {
+            failures.delete(failures.keys().next().value!);
+          }
+        }),
       ),
     );
   });

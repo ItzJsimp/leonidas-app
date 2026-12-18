@@ -218,6 +218,43 @@ it.layer(NodeServices.layer)("PairingGrantStore.layer", (it) => {
     }).pipe(Effect.provide(Layer.merge(layerPairingGrantStore(), TestClock.layer()))),
   );
 
+  it.effect("does not lock address B when address A is locked", () =>
+    Effect.gen(function* () {
+      const store = yield* PairingGrantStore.PairingGrantStore;
+      const issued = yield* store.issueOneTimeToken();
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        yield* Effect.flip(store.consume(`WRONGCODE${attempt}`, { ipAddress: "10.0.0.1" }));
+      }
+      const locked = yield* Effect.flip(
+        store.consume(issued.credential, { ipAddress: "10.0.0.1" }),
+      );
+      expect(locked._tag).toBe("UnknownBootstrapCredentialError");
+
+      const granted = yield* store.consume(issued.credential, { ipAddress: "10.0.0.2" });
+      expect(granted.method).toBe("one-time-token");
+    }).pipe(Effect.provide(Layer.merge(layerPairingGrantStore(), TestClock.layer()))),
+  );
+
+  it.effect("tracks at most 1000 addresses and drops the oldest first", () =>
+    Effect.gen(function* () {
+      const store = yield* PairingGrantStore.PairingGrantStore;
+      const issued = yield* store.issueOneTimeToken();
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        yield* Effect.flip(store.consume(`WRONGCODE${attempt}`, { ipAddress: "10.0.0.1" }));
+      }
+      for (let host = 0; host < 1000; host++) {
+        yield* Effect.flip(
+          store.consume("WRONGCODE", { ipAddress: `192.168.${host >> 8}.${host & 255}` }),
+        );
+      }
+
+      const granted = yield* store.consume(issued.credential, { ipAddress: "10.0.0.1" });
+      expect(granted.method).toBe("one-time-token");
+    }).pipe(Effect.provide(Layer.merge(layerPairingGrantStore(), TestClock.layer()))),
+  );
+
   it.effect("accepts rotating desktop bootstrap tokens derived from the desktop secret", () =>
     Effect.gen(function* () {
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
