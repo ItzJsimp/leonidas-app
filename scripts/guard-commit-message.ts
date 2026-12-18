@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - Git hooks run before dependency installation, with Node built-ins only.
 // commit-msg guard. Runs the same Release-Note check as the merge queue, at commit time,
 // so a bad note fails in seconds and not after a full queue run. It also asks for a phone web
-// check on UI commits (.agents/rules/phone-web.md).
+// check (.agents/rules/phone-web.md) and a Doop canvas update (.agents/rules/doop-canvas.md) on UI commits.
 // A commit with `Release-Note: none` passes here: the queue judges the whole range.
 // Fails open: an unreadable message file exits 0 with no output.
 import * as NodeChildProcess from "node:child_process";
@@ -45,6 +45,14 @@ export function unprovenPhoneUi(message: string, files: readonly string[]): stri
   return files.filter((file) => PHONE_UI.test(file) && !NOT_PHONE_UI.test(file));
 }
 
+const DOOP_TRAILER = /^Doop:[ \t]*(?:updated|not needed)\b[^\w\n]*\w+(?:[^\w\n]+\w+){2,}/im;
+
+/** The UI files of a commit that has no `Doop:` trailer; empty when it passes. Same file filter as the phone check. */
+export function unprovenDoop(message: string, files: readonly string[]): string[] {
+  if (SKIPPED_SUBJECT.test(message.trimStart()) || DOOP_TRAILER.test(message)) return [];
+  return files.filter((file) => PHONE_UI.test(file) && !NOT_PHONE_UI.test(file));
+}
+
 function stagedFiles(): string[] {
   try {
     const args = ["diff", "--cached", "--name-only", "--diff-filter=ACMR"];
@@ -65,11 +73,20 @@ function main() {
   } catch {
     return;
   }
-  const phoneUi = unprovenPhoneUi(message, stagedFiles());
+  const staged = stagedFiles();
+  const phoneUi = unprovenPhoneUi(message, staged);
   if (phoneUi.length > 0) {
     console.error(
       `Commit blocked: phone web check\n- ${phoneUi.slice(0, 5).join("\n- ")}\n` +
         "Beta users open these screens in a phone browser. Fix: follow .agents/rules/phone-web.md, then add one trailer: `Phone-Web: checked at 390 px, <what you saw>` or `Phone-Web: not needed, <reason>`.",
+    );
+    process.exitCode = 1;
+  }
+  const doopUi = unprovenDoop(message, staged);
+  if (doopUi.length > 0) {
+    console.error(
+      `Commit blocked: Doop canvas\n- ${doopUi.slice(0, 5).join("\n- ")}\n` +
+        "The Doop canvas must match the shipped screen. Fix: follow .agents/rules/doop-canvas.md, then add one trailer: `Doop: updated <frame id>, <what changed>` or `Doop: not needed, <reason>`.",
     );
     process.exitCode = 1;
   }

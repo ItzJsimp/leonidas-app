@@ -174,7 +174,7 @@ Follow the [design review limits](../../.agents/skills/design/references/design-
 1. **Capture.** The agent inspects the live screen and reuses the relevant frame in the "Leonidas app" Doop canvas, on the page for its surface (Composer, Model picker, Command Center). Page 1, "Design system", holds the tokens and the theme. Frames are `<Surface> · <state>` and layers are `<Role> · <label>` (the doop skill, "Naming").
 2. **Design.** Reuse the approved frame for a small edit. For an unresolved layout, compare two directions. Add a third only when asked.
 3. **Jake chooses when needed.** Existing approval covers an unchanged design. Apply feedback to the same frames and keep review images local.
-4. **Record.** The agent saves Jake's words (Doop `save_decision`, the task card), deletes rejected frames and renames the pick `<surface> · your pick`.
+4. **Record.** The agent saves Jake's words (Doop `save_decision`, the task card), moves rejected frames to `Archive` (never deletes them) and renames the pick `<surface> · your pick`.
 5. **Build.** The agent builds the approved frame with tokens and shared components, never with copied inline styles.
 6. **Prove.** `design-audit` passes from three local viewport captures. These do not create new Doop frames. Update the chosen frame once with the built screen.
 

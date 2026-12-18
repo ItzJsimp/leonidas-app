@@ -1,6 +1,23 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { messageProblems, unprovenPhoneUi } from "./guard-commit-message.ts";
+import { messageProblems, unprovenDoop, unprovenPhoneUi } from "./guard-commit-message.ts";
+
+describe("unprovenDoop", () => {
+  const screen = "apps/web/src/components/chat/ChatComposer.tsx";
+
+  it("names a screen file when the trailer is missing or says nothing", () => {
+    expect(unprovenDoop("fix(chat): x", [screen])).toEqual([screen]);
+    expect(unprovenDoop("fix(chat): x\n\nDoop: updated", [screen])).toEqual([screen]);
+  });
+
+  it("passes with either trailer, and ignores tests and merges", () => {
+    for (const proof of ["updated MJ2ukUgbs-, new tray row", "not needed, only types moved"])
+      expect(unprovenDoop(`fix(chat): x\n\nDoop: ${proof}`, [screen])).toEqual([]);
+    const test = "apps/web/src/components/chat/ChatComposer.test.tsx";
+    expect(unprovenDoop("fix(chat): x", [test])).toEqual([]);
+    expect(unprovenDoop("Merge branch 'a' into main", [screen])).toEqual([]);
+  });
+});
 
 const good = "Added a Guardrails table to new projects, so agents log hooks and lint rules.";
 
