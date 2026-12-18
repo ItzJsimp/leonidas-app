@@ -35,6 +35,11 @@ const TIP_COPY = {
     description: "You sent this 3 times. Save it as a skill, then type / to run it in one step.",
     yes: "Got it",
   },
+  start: {
+    title: "Save this task as a skill?",
+    description: "You did this task by hand 3 times. Save it as a skill, then type / to run it.",
+    yes: "Got it",
+  },
   files: {
     title: "Keep these files in your project?",
     description:
@@ -81,7 +86,7 @@ export function useRepeatTipBanner(chat: {
   const kind = pending ? tipKind(pending.words) : "question";
 
   if (!show || !pending || !projectId || !modelSelection) return null;
-  // The message and files tips teach a faster way in words. Nothing is set up for the user.
+  // The message, task and files tips teach a faster way in words. Nothing is set up for the user.
   const gotIt = () => {
     sendUsageEvent("tip_accepted");
     useRepeatTipStore.getState().answer(pending.words);

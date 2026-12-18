@@ -8,8 +8,10 @@ import {
   answerQuestion,
   filesKey,
   messageKey,
+  messageSeen,
   recordQuestion,
   recordRepeat,
+  startKey,
   tipKey,
   type AskedQuestion,
 } from "./repeatTip.logic";
@@ -47,12 +49,23 @@ export const useRepeatTipStore = create<RepeatTipState>()(
         set((state) => {
           const fileSet = filesKey(files);
           const message = messageKey(text);
-          const { questions, offer } =
+          const task = startKey(text);
+          const recorded =
             fileSet !== null
               ? recordRepeat(state.questions, "files", fileSet)
               : message !== null
                 ? recordRepeat(state.questions, "message", message)
                 : recordQuestion(state.questions, text, localDay(now));
+          // A new message with a known start is one more task by hand. A repeated message is not.
+          const byHand =
+            fileSet === null &&
+            message !== null &&
+            task !== null &&
+            !messageSeen(state.questions, message)
+              ? recordRepeat(recorded.questions, "start", task)
+              : null;
+          const questions = byHand?.questions ?? recorded.questions;
+          const offer = recorded.offer ?? byHand?.offer ?? null;
           return {
             questions,
             pending:
