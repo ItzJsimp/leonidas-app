@@ -11,6 +11,7 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   useNavigate: (() => app.navigate) as never,
 }));
 vi.mock(import("~/lib/usageAnalytics/sendUsageEvent"), () => ({ sendUsageEvent: app.usage }));
+vi.mock(import("./useTeachStatusSync"), () => ({ useTeachStatusSync: () => {} }));
 vi.mock(import("./useAiName"), () => ({ useAiName: () => "Atlas" }));
 vi.mock(import("~/components/twoState/useRailItems"), async () => {
   const { railItems } = await import("~/components/twoState/railItems");
@@ -23,6 +24,7 @@ import { SETUP_STATE_STORAGE_KEY } from "~/onboarding/setupState.logic";
 
 import { render } from "../../test/render";
 import { FirstLaunchTour } from "./FirstLaunchTour";
+import { useTeachStatusStore } from "./teachStatus";
 import { useTourStore } from "./tourStore";
 
 const tabs = railItems({ business: false, builder: false, scribe: true }).main;
@@ -66,6 +68,7 @@ const reset = async (status: "idle" | "armed") => {
   app.navigate.mockClear();
   app.usage.mockClear();
   useTourStore.setState({ status, running: false });
+  useTeachStatusStore.setState({ ready: true });
 };
 /** What an app restart does: memory is gone, the saved flag stays. */
 const restart = async () => {
@@ -108,18 +111,16 @@ describe("first-launch tour", () => {
     expect(card()).toBeNull();
   });
 
-  it("is never shown to a profile that finished setup before this version", async () => {
-    await reset("idle");
-    setup({ startedAt: "2026-10-20T00:00:00Z", done: ["basics", "account"] });
-    {
-      await using _screen = await render(<Screen />);
-      await settle();
-      expect(card()).toBeNull();
-    }
-    // Even a saved "armed" flag does nothing when the saved setup shows the tour was seen.
+  it("does not start before the saved record is loaded, so a finished user sees no flash", async () => {
     await reset("armed");
-    setup({ tourSeen: true });
-    await using _seen = await render(<Screen />);
+    setup({});
+    useTeachStatusStore.setState({ ready: false });
+    await using _screen = await render(<Screen />);
+    await settle();
+    expect(card()).toBeNull();
+    // The record loads and says the tour is done: still nothing.
+    useTourStore.setState({ status: "done" });
+    useTeachStatusStore.setState({ ready: true });
     await settle();
     expect(card()).toBeNull();
   });

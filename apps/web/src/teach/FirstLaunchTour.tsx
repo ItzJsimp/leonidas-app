@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { useRailItems } from "~/components/twoState/useRailItems";
 import { useTwoStateStore } from "~/components/twoState/twoStateStore";
+import { useClientSettings, useClientSettingsHydrationStatus } from "~/hooks/useSettings";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { sendUsageEvent } from "~/lib/usageAnalytics/sendUsageEvent";
 import {
@@ -15,7 +16,9 @@ import {
 
 import { fillAi, guideName } from "./guides";
 import { SpotlightFrame, SpotlightQuiet } from "./Spotlight";
-import { tourIsDue, tourStopsFor, TOUR_LAST_TAB, type TourStop } from "./tour.logic";
+import { tourIsDue, tourShouldArm, tourStopsFor, TOUR_LAST_TAB, type TourStop } from "./tour.logic";
+import { useTeachStatusStore } from "./teachStatus";
+import { useTeachStatusSync } from "./useTeachStatusSync";
 import { useTourStore } from "./tourStore";
 import { useHoldTips } from "./tipHold";
 import { useAiName } from "./useAiName";
@@ -110,7 +113,7 @@ export function TourCards({
 
 /**
  * Starts the first-launch tour once, right after setup, and runs it. Help starts it again.
- * Setup arms the tour. A profile that finished setup before the tour existed is never armed.
+ * Setup arms the tour. A profile that finished setup earlier, with no saved tour mark, is armed once.
  */
 export function FirstLaunchTour() {
   const status = useTourStore((state) => state.status);
@@ -119,19 +122,31 @@ export function FirstLaunchTour() {
   const stop = useTourStore((state) => state.stop);
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
-  const [setup, setSetup] = useLocalStorage(
+  const [, setSetup] = useLocalStorage(
     SETUP_STATE_STORAGE_KEY,
     EMPTY_SETUP_STATE,
     SetupStateSchema,
   );
   const stops = tourStopsFor(useRailItems().main);
+  useTeachStatusSync();
+  const ready = useTeachStatusStore((state) => state.ready);
+  const tourRecorded = useTeachStatusStore((state) => state.record.items.tour !== undefined);
+  const hydrated = useClientSettingsHydrationStatus() === "ready";
+  const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
 
-  const due = tourIsDue({
+  const arm = useTourStore((state) => state.arm);
+  const shouldArm = tourShouldArm({
     status,
-    setupStartedAt: setup.startedAt,
-    tourSeen: setup.tourSeen,
-    pathname,
+    ready,
+    tourRecorded,
+    onboardingCompletedAt:
+      hydrated && onboardingCompletedAt !== null ? String(onboardingCompletedAt) : null,
   });
+  useEffect(() => {
+    if (shouldArm) arm();
+  }, [shouldArm, arm]);
+
+  const due = tourIsDue({ status, ready, pathname });
   useEffect(() => {
     if (due && !running) start();
   }, [due, running, start]);

@@ -84,3 +84,12 @@ export function answerQuestion(
     entry.words.join(" ") === words.join(" ") ? { ...entry, answered: true } : entry,
   );
 }
+
+/** A short key for a tip's words, so the record holds no part of a message. */
+export function tipKey(words: readonly string[]): string {
+  let hash = 0x811c9dc5;
+  for (const char of words.join(" ")) {
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  }
+  return hash.toString(16);
+}
