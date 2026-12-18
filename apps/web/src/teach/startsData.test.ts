@@ -11,18 +11,15 @@ const COUNTS: Record<(typeof START_PAGES)[number], number> = {
   memory: 4,
   skills: 5,
   agents: 4,
-  images: 4,
+  images: 3,
   files: 3,
   mail: 4,
   scribe: 3,
   marketing: 3,
   content: 3,
-  team: 3,
-  accounts: 3,
+  team: 2,
+  accounts: 2,
   journal: 3,
-  money: 3,
-  crew: 2,
-  trading_library: 3,
 };
 
 describe("ready-made starts", () => {

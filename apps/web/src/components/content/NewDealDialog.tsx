@@ -125,8 +125,13 @@ function NewDealForm(props: {
 export function NewDealButton(props: {
   readonly create: CreateDealFn;
   readonly onCreated: (brand: string) => void;
+  /** A page that opens the form from elsewhere, such as a ready-made start, owns the state. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = props.open ?? ownOpen;
+  const setOpen = props.onOpenChange ?? setOwnOpen;
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>

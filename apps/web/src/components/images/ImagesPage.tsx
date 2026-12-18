@@ -24,6 +24,7 @@ import { GalleryView } from "./GalleryView";
 import { ImagesQueueBar } from "./ImagesQueueBar";
 import { describeQueue, sourcePhase } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
+import { Starts } from "~/teach/Starts";
 import { ModelsView } from "./ModelsView";
 import { AddressField, SetupCard } from "./SetupCard";
 import { useCreateMemory, type CreateMemory, type ImagesView } from "./useCreateMemory";
@@ -360,7 +361,10 @@ function ImagesPageBody({
                 onDone={() => patch({ view: "create" })}
               />
             ) : (
-              <GalleryView items={items} {...galleryActions} />
+              <>
+                <GalleryView items={items} {...galleryActions} />
+                {items.length === 0 ? <Starts page="images" className="pb-16" /> : null}
+              </>
             )}
           </div>
         )}

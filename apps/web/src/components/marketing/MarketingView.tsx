@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { WindowEmpty } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { Starts } from "~/teach/Starts";
 
 import { useAtomCommand } from "../../state/use-atom-command";
 import { BatchApproval, type DecideFn } from "./BatchApproval";
@@ -62,6 +63,12 @@ export function MarketingScreen(props: {
   const tabs = TABS.map((item) =>
     item.id === "approval" && queued > 0 ? { ...item, label: `${item.label} ${queued}` } : item,
   );
+
+  // The starts show while there are no posts and nothing waits for approval.
+  const showStarts =
+    tab !== "email" &&
+    tab !== "ads" &&
+    (props.noWorkspace || (list !== null && list.postsTotal === 0 && queued === 0));
 
   return (
     <SidebarInset className="isolate h-full min-h-0 overflow-hidden overscroll-y-none">
@@ -125,6 +132,7 @@ export function MarketingScreen(props: {
               <MetricsPanel metrics={list.metrics} />
             )}
           </div>
+          {showStarts ? <Starts page="marketing" className="pb-16" /> : null}
         </div>
       </div>
     </SidebarInset>

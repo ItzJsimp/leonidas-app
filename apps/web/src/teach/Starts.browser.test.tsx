@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
-  place: vi.fn(async () => undefined),
+  place: vi.fn(async (_prompt: string) => undefined),
   providers: [] as unknown[],
   sent: vi.fn(),
 }));

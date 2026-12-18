@@ -23,9 +23,6 @@ export const START_PAGES = [
   "team",
   "accounts",
   "journal",
-  "money",
-  "crew",
-  "trading_library",
 ] as const;
 export type StartPage = (typeof START_PAGES)[number];
 
@@ -35,11 +32,7 @@ export type StartAction =
   | "scribe-try"
   | "new-deal"
   | "new-account"
-  | "new-trade"
-  | "new-cost"
-  | "new-payout"
-  | "image-setup"
-  | "invite";
+  | "new-trade";
 
 /** What a start needs before it can work. `mail` and `calendar` are connected accounts. */
 export type StartNeed = "mail" | "calendar";
@@ -241,18 +234,12 @@ export const STARTS: Readonly<Record<StartPage, readonly Start[]>> = {
       line: "A square picture for a social post.",
       prompt: `Make a square picture for a social post. Ask me what the post is about.`,
     },
-    {
-      id: "image-engine",
-      name: "Set up my image engine",
-      line: "Checks my PC and picks cloud or this PC.",
-      action: "image-setup",
-    },
   ],
   files: [
     {
       id: "first-file",
       name: "Add my first file",
-      line: "Opens a chat with a file picker.",
+      line: "Opens a chat. Add a file there.",
       prompt: `I will add a file in this chat. Tell me what is in it.`,
     },
     {
@@ -366,12 +353,6 @@ export const STARTS: Readonly<Record<StartPage, readonly Start[]>> = {
       prompt: `Help me add the first person to my team. Ask me for their name and what they do. ${ASK_FIRST}`,
     },
     {
-      id: "send-invite",
-      name: "Send an invite",
-      line: "Makes an invite link.",
-      action: "invite",
-    },
-    {
       id: "name-areas",
       name: "Name the areas",
       line: "Lists the business areas and who owns each.",
@@ -391,12 +372,6 @@ export const STARTS: Readonly<Record<StartPage, readonly Start[]>> = {
       line: "A trading account that you passed.",
       action: "new-account",
     },
-    {
-      id: "import-file",
-      name: "Import from a file",
-      line: "Reads your trades from a file you pick.",
-      action: "new-trade",
-    },
   ],
   journal: [
     {
@@ -414,62 +389,8 @@ export const STARTS: Readonly<Record<StartPage, readonly Start[]>> = {
     {
       id: "screenshot-trade",
       name: "Paste a screenshot to a trade",
-      line: "Adds a chart picture to one trade.",
+      line: "Opens a chat that reads a chart picture.",
       prompt: `I will add a chart screenshot in this chat. Tell me what it shows. ${ASK_FIRST}`,
-    },
-  ],
-  money: [
-    {
-      id: "firm-fee",
-      name: "Add a firm fee",
-      line: "A cost you paid to a trading firm.",
-      action: "new-cost",
-    },
-    {
-      id: "payout",
-      name: "Add a Payout",
-      line: "Money a firm paid out to you.",
-      action: "new-payout",
-    },
-    {
-      id: "fee-cap",
-      name: "Add a monthly fee cap",
-      line: "A limit on what you spend each month.",
-      action: "new-cost",
-    },
-  ],
-  crew: [
-    {
-      id: "invite-friend",
-      name: "Invite a friend",
-      line: "Makes an invite link for a friend.",
-      action: "invite",
-    },
-    {
-      id: "share-streak",
-      name: "Share my streak",
-      line: "Lets your crew see how many days in a row you kept up.",
-      action: "invite",
-    },
-  ],
-  trading_library: [
-    {
-      id: "course-pack",
-      name: "Link a course pack",
-      line: "Adds a course that you own.",
-      prompt: `Help me link a trading course pack. Ask me where the course files are. ${ASK_FIRST}`,
-    },
-    {
-      id: "save-link",
-      name: "Save a link",
-      line: "Keeps a web page for later.",
-      prompt: `I will paste a link. Save it in my library with a short note. ${ASK_FIRST}`,
-    },
-    {
-      id: "flashcards",
-      name: "Add flashcards",
-      line: "Makes question and answer cards from my notes.",
-      prompt: `I will paste my trading notes. Turn them into flashcards: a question and an answer for each. ${ASK_FIRST}`,
     },
   ],
 };

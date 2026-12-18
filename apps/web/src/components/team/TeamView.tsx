@@ -16,6 +16,8 @@ import { useEnvironmentQuery } from "~/state/query";
 import { workspaceOrgQuery } from "~/state/taskBoard";
 import { MemberEditor, type EditorTarget } from "./MemberEditor";
 import { RolesEditor } from "./RolesEditor";
+import { Starts } from "~/teach/Starts";
+
 import { InviteCards, WelcomeCard } from "./InviteFlow";
 import { ProposalCards } from "./ProposalCards";
 import { LensWorkList } from "./LensWorkList";
@@ -295,15 +297,18 @@ export function TeamView() {
   const org = data.org;
   if (!org) {
     return active?.type === "business" ? (
-      <section aria-labelledby="team-view-title" className="rounded-lg border p-4">
-        <h3 id="team-view-title" className="text-sm font-medium">
-          Team
-        </h3>
-        <p className="mt-2 text-sm text-muted-foreground">
-          No one is on this team yet. Ask the business AI to add the first Member, or send an
-          invite.
-        </p>
-      </section>
+      <div className="grid gap-4">
+        <section aria-labelledby="team-view-title" className="rounded-lg border p-4">
+          <h3 id="team-view-title" className="text-sm font-medium">
+            Team
+          </h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            No one is on this team yet. Ask the business AI to add the first Member, or send an
+            invite.
+          </p>
+        </section>
+        <Starts page="team" className="pb-16" />
+      </div>
     ) : null;
   }
   const groups = buildTeamGroups(org);

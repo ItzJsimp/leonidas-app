@@ -5,6 +5,7 @@ import { AccountsView } from "../components/trading/AccountsView";
 import { AddForms } from "../components/trading/AddForms";
 import { AddMenu } from "../components/trading/AddMenu";
 import type { FormKind } from "../components/trading/addMenu.logic";
+import { Starts } from "../teach/Starts";
 import { RailWindow } from "../components/twoState/RailWindow";
 import { Spinner } from "../components/ui/spinner";
 import { TradingEmpty } from "../components/trading/TradingEmpty";
@@ -56,6 +57,11 @@ function TradingAccounts() {
           line="Each Evaluation and Funded account shows here, with its Attempts."
           action={{ label: "Add account", onClick: () => setForm("account") }}
           actions={add}
+        />
+        <Starts
+          page="accounts"
+          actions={{ "new-account": () => setForm("account") }}
+          className="px-4 pb-16"
         />
         {forms}
       </>
