@@ -43,8 +43,8 @@ export interface Conditions {
   readonly rateLimited: boolean;
 }
 
-export const DEFAULT_PARALLEL = 6;
-export const MAX_PARALLEL = 8;
+const DEFAULT_PARALLEL = 6;
+const MAX_PARALLEL = 8;
 
 /** The user's cap, clamped to 1..8. The cap shrinks by half on a rate limit or busy CPU. */
 export function parallelCap(
@@ -115,14 +115,6 @@ export function decideTick(input: TickInput): TickDecision {
   return { kind: "start", cards: waiting.slice(0, room).map((card) => card.slug) };
 }
 
-export const IDLE_TEXT: Record<IdleReason, string> = {
-  paused: "Paused",
-  "quota-reserve": "Waiting: quota reserve line reached",
-  "dollar-cap": "Waiting: daily dollar cap reached",
-  "away-hours": "Waiting: outside your away hours",
-  "no-cards": "No cards waiting",
-};
-
 export type RunOutcome =
   | { readonly kind: "retry" }
   | { readonly kind: "blocked"; readonly needsYou: true; readonly toast: true };
@@ -130,14 +122,6 @@ export type RunOutcome =
 /** A failed run retries once with its error in context, then the card is Blocked, in Needs you, with a toast. */
 export function afterFailure(card: Pick<DutyCard, "attempts">): RunOutcome {
   return card.attempts < 1 ? { kind: "retry" } : { kind: "blocked", needsYou: true, toast: true };
-}
-
-/** Stop at review, unless the agent is Full finish and the card does not force review. */
-export function landsWithoutReview(
-  duty: Pick<Duty, "autonomy">,
-  card: Pick<DutyCard, "forceReview">,
-) {
-  return duty.autonomy === "full-finish" && !card.forceReview;
 }
 
 /** L2: the tray badge counts. */

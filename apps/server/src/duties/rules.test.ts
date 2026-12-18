@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+// @effect-diagnostics globalDate:off - fixed dates make the tests repeatable.
+import { describe, expect, it } from "vite-plus/test";
 
 import { pickEngine } from "./arbitrage.ts";
 import { nextAutonomy } from "./autonomy.ts";

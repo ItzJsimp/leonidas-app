@@ -1,6 +1,6 @@
 import type { AutonomyLevel } from "./duty.ts";
 
-export const CLEAN_RUNS_TO_PROMOTE = 5;
+const CLEAN_RUNS_TO_PROMOTE = 5;
 
 export interface Record_ {
   /** Clean runs in a row for this agent and Stage. */

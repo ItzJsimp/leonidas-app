@@ -3,7 +3,7 @@ export interface Reject {
   readonly failureClass: string;
 }
 
-export const REJECTS_FOR_GUARD = 2;
+const REJECTS_FOR_GUARD = 2;
 
 /** F3: failure classes rejected by a Reviewer at least twice; each becomes a draft guard card for approval. */
 export function guardDrafts(

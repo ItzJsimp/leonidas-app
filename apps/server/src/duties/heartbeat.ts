@@ -1,5 +1,4 @@
-export const STALE_MINUTES = 15;
-export const HEARTBEAT_TASK = "Leonidas Duty heartbeat";
+const STALE_MINUTES = 15;
 
 /** Q2: true when the runner's last tick is missing or older than 15 minutes. */
 export function isStale(lastTick: string | null, now: Date, maxMinutes = STALE_MINUTES): boolean {
