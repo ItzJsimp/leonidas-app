@@ -553,7 +553,7 @@ describe("TaskAutoLog run commits", () => {
   it.effect("lists the run's commits on the note", () =>
     Effect.gen(function* () {
       const note = yield* commitNote(() =>
-        Effect.succeed(["abc1234 Fix login", "def5678 Add test"]),
+        Effect.succeed({ commits: ["abc1234 Fix login", "def5678 Add test"], shared: false }),
       );
       expect(note).toContain("Commits: abc1234 Fix login; def5678 Add test");
       expect(note.endsWith("[run run-1]")).toBe(true);
@@ -562,7 +562,7 @@ describe("TaskAutoLog run commits", () => {
 
   it.effect("adds nothing when the run made no commits", () =>
     Effect.gen(function* () {
-      const note = yield* commitNote(() => Effect.succeed([]));
+      const note = yield* commitNote(() => Effect.succeed({ commits: [], shared: false }));
       expect(note).not.toContain("Commits:");
     }),
   );
@@ -573,5 +573,23 @@ describe("TaskAutoLog run commits", () => {
       expect(note).toContain("Run completed.");
       expect(note).not.toContain("Commits:");
     }),
+  );
+});
+
+describe("TaskAutoLog shared folder commits", () => {
+  it.effect("labels commits from a shared project folder as not owned by the run", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const log = newLog(undefined, undefined, () =>
+          Effect.succeed({ commits: ["abc1234 Fix login"], shared: true }),
+        );
+        yield* linkedCard(board, project, "thread-1");
+        yield* log.handle(runEvent("thread-1", "run-1", "completed"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        const note = notes(task!).find((entry) => entry.includes("[run run-1]"))!;
+        expect(note).toContain("Commits in this folder during the run: abc1234 Fix login");
+        expect(note).not.toMatch(/ Commits: /);
+      }),
+    ),
   );
 });

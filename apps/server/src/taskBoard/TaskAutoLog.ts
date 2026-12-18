@@ -109,11 +109,16 @@ export const makeAutoLog = (deps: {
   }) => Effect.Effect<void, FeedEventError>;
   /** Writes a notice to the event feed. A failure is logged, never retried. */
   readonly notify?: (draft: FeedEventDraft) => Effect.Effect<void>;
-  /** Short SHA and subject of the commits a run made, newest first. Absent or failing adds nothing. */
+  /**
+   * Short SHA and subject of the commits made during a run, newest first. `shared` means the folder
+   * is the project root, where other sessions also commit. Absent or failing adds nothing.
+   */
   readonly commitsOf?: (input: {
     readonly threadId: ThreadId;
     readonly run: AutoLogRun;
-  }) => Effect.Effect<ReadonlyArray<string>>;
+  }) => Effect.Effect<
+    { readonly commits: ReadonlyArray<string>; readonly shared: boolean } | undefined
+  >;
 }) => {
   const { taskBoard } = deps;
 
@@ -179,13 +184,17 @@ export const makeAutoLog = (deps: {
         (item) => isLinked(item, threadId) && !hasMarker(item, marker),
       );
       // One git call per run, shared by every linked card; a failure only drops the list.
-      const commits =
+      const found =
         linked.length === 0 || !deps.commitsOf
-          ? []
+          ? undefined
           : yield* deps
               .commitsOf({ threadId, run })
-              .pipe(Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<string>)));
-      const listed = commits.length === 0 ? "" : ` Commits: ${commits.join("; ")}`;
+              .pipe(Effect.catchCause(() => Effect.succeed(undefined)));
+      // A shared folder also holds other sessions' commits, so the label must not claim them.
+      const listed =
+        found === undefined || found.commits.length === 0
+          ? ""
+          : ` ${found.shared ? "Commits in this folder during the run" : "Commits"}: ${found.commits.join("; ")}`;
       for (const task of linked) {
         const after = ledgerAfter?.get(task.id);
         const endedBeforeLink =
@@ -332,9 +341,10 @@ export const make = Effect.gen(function* () {
           shell?.worktreePath ??
           projects.find((item) => item.id === shell?.projectId)?.workspaceRoot;
         const startedAt = iso(run.startedAt);
-        if (cwd === undefined || startedAt === null) return [] as ReadonlyArray<string>;
-        return yield* gitRunCommits(runner, cwd, startedAt, iso(run.completedAt));
-      }).pipe(Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<string>))),
+        if (cwd === undefined || startedAt === null) return undefined;
+        const commits = yield* gitRunCommits(runner, cwd, startedAt, iso(run.completedAt));
+        return { commits, shared: !shell?.worktreePath };
+      }).pipe(Effect.catchCause(() => Effect.succeed(undefined))),
     worked: ({ task, threadId, run }) =>
       Effect.gen(function* () {
         const shell = yield* projections.getThreadShell(threadId);
