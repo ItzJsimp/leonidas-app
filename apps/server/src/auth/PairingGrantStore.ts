@@ -226,6 +226,7 @@ export class PairingGrantStore extends Context.Service<
       credential: string,
       input?: {
         readonly proofKeyThumbprint?: string;
+        readonly ipAddress?: string | undefined;
         readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
       },
     ) => Effect.Effect<BootstrapGrant, BootstrapCredentialError>;
@@ -250,6 +251,9 @@ type ConsumeResult =
 const DEFAULT_ONE_TIME_TOKEN_TTL_MINUTES = Duration.minutes(5);
 const DESKTOP_BOOTSTRAP_TTL_HOURS = Duration.hours(24);
 const DEV_STARTUP_TTL_HOURS = Duration.hours(24);
+const PAIRING_MAX_FAILURES = 10;
+const PAIRING_LOCKOUT_MS = 60_000;
+const PAIRING_MAX_TRACKED_ADDRESSES = 1_000;
 const PAIRING_TOKEN_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PAIRING_TOKEN_LENGTH = 12;
 const PAIRING_TOKEN_REJECTION_LIMIT =
@@ -605,6 +609,38 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  // Failures per client address, so one guesser cannot lock out other users. With no address the
+  // key is "" and all such requests share one counter. The oldest address drops first at the cap.
+  const failures = new Map<string, { count: number; lockedUntil: number }>();
+  const limitedConsume: PairingGrantStore["Service"]["consume"] = Effect.fn(
+    "PairingGrantStore.limitedConsume",
+  )(function* (credential, input) {
+    const nowMs = (yield* DateTime.now).epochMilliseconds;
+    const key = input?.ipAddress ?? "";
+    if ((failures.get(key)?.lockedUntil ?? 0) > nowMs) {
+      return yield* new UnknownBootstrapCredentialError({});
+    }
+    return yield* consume(credential, input).pipe(
+      Effect.tap(() => Effect.sync(() => failures.delete(key))),
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          if (error._tag !== "UnknownBootstrapCredentialError") return;
+          const count = (failures.get(key)?.count ?? 0) + 1;
+          failures.delete(key);
+          failures.set(
+            key,
+            count >= PAIRING_MAX_FAILURES
+              ? { count: 0, lockedUntil: nowMs + PAIRING_LOCKOUT_MS }
+              : { count, lockedUntil: 0 },
+          );
+          if (failures.size > PAIRING_MAX_TRACKED_ADDRESSES) {
+            failures.delete(failures.keys().next().value!);
+          }
+        }),
+      ),
+    );
+  });
+
   return PairingGrantStore.of({
     issueOneTimeToken,
     listActive,
@@ -612,7 +648,7 @@ export const make = Effect.gen(function* () {
       return Stream.fromPubSub(changesPubSub);
     },
     revoke,
-    consume,
+    consume: limitedConsume,
   });
 });
 

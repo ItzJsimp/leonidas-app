@@ -90,6 +90,16 @@ export const SetupStateSchema = Schema.Struct({
   memoryPreview: Schema.Array(Schema.String),
   /** The first task made from the goal answer, shown on the Tasks stop. */
   firstTask: Schema.NullOr(Schema.String),
+  /** Setup progress and draft basics let the user return to the same screen. */
+  draftStep: Schema.optional(Schema.Literals([0, 1, 2])),
+  draftBasics: Schema.optional(
+    Schema.Struct({
+      aiName: Schema.String,
+      userName: Schema.String,
+      folder: Schema.String,
+      coder: Schema.NullOr(Schema.Boolean),
+    }),
+  ),
 });
 export type SetupState = typeof SetupStateSchema.Type;
 

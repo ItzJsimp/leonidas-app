@@ -5,6 +5,8 @@ import {
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 
+import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary/target";
+
 export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPublicConfigMissingError>()(
   "CloudPublicConfigMissingError",
   {
@@ -16,14 +18,14 @@ export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPubli
   }
 }
 
+export const RELAY_TRACES_PROXY_PATH = "/api/observability/relay/v1/traces";
+
 export interface CloudPublicConfig {
   readonly clerkPublishableKey: string | null;
   readonly clerkJwtTemplate: string | null;
   readonly relayUrl: string | null;
   readonly relayTracing: {
     readonly tracesUrl: string | null;
-    readonly tracesDataset: string | null;
-    readonly tracesToken: string | null;
   };
 }
 
@@ -53,10 +55,6 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
       tracesUrl: normalizeSecureUrl(
         (import.meta.env.VITE_RELAY_OTLP_TRACES_URL as string | undefined) ?? "",
       ),
-      tracesDataset: trimNonEmpty(
-        import.meta.env.VITE_RELAY_OTLP_TRACES_DATASET as string | undefined,
-      ),
-      tracesToken: trimNonEmpty(import.meta.env.VITE_RELAY_OTLP_TRACES_TOKEN as string | undefined),
     },
   };
 }
@@ -70,13 +68,13 @@ export function resolveRelayTracingConfig() {
     return null;
   }
   const { relayTracing } = resolveCloudPublicConfig();
-  return relayTracing.tracesUrl && relayTracing.tracesDataset && relayTracing.tracesToken
-    ? {
-        tracesUrl: relayTracing.tracesUrl,
-        tracesDataset: relayTracing.tracesDataset,
-        tracesToken: relayTracing.tracesToken,
-      }
-    : null;
+  // The URL only switches relay tracing on. Spans go to the local server, which holds the token.
+  if (!relayTracing.tracesUrl) return null;
+  try {
+    return { tracesUrl: resolvePrimaryEnvironmentHttpUrl(RELAY_TRACES_PROXY_PATH) };
+  } catch {
+    return null; // No primary server to send to: tracing stays off.
+  }
 }
 
 export function hasCloudPublicConfig(): boolean {

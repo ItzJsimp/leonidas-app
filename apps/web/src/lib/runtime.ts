@@ -23,7 +23,7 @@ const layerRelayTracing = RelayTracing.layer(resolveRelayTracingConfig(), {
   serviceVersion: import.meta.env.APP_VERSION,
   runtime: "browser",
   client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
-}).pipe(Layer.provide(layerHttpClient));
+}).pipe(Layer.provide(PrimaryEnvironmentHttpLayer.layer));
 
 type RuntimeLayerSource =
   | typeof layerHttpClient
