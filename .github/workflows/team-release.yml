@@ -257,136 +257,17 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # Apple Silicon build. The release publishes only when this job succeeds, so the latest release
-  # always holds the Mac files the Mac updater and the Mac download link need.
-  mac:
-    name: macOS arm64 app
-    runs-on: macos-latest
-    timeout-minutes: 40
-    # A newer push waits for a running Mac build instead of killing it. The kill used to leave
-    # the Windows release published with no Mac files, and the run read as a failure.
-    concurrency:
-      group: team-release-build-mac
-      cancel-in-progress: false
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-
-      - uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version-file: package.json
-          cache: false
-          run-install: false
-
-      # Same commit and release list as the Windows job, so the same version.
-      - name: Plan version
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_KIND: ${{ inputs.release_kind || 'auto' }}
-          REUSE_COMMIT_RELEASE: "true"
-        run: node scripts/leonidas-release.ts
-
-      - name: Locate dependency cache
-        id: dependencies
-        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore desktop dependencies
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.dependencies.outputs.path }}
-          key: desktop-deps-${{ runner.os }}-arm64-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/team-release.yml') }}
-
-      - name: Install desktop build dependencies
-        run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter @t3tools/desktop... --filter t3... --filter @t3tools/web... --filter @t3tools/scripts...
-
-      - name: Set release version
-        run: node scripts/update-release-package-versions.ts "${{ steps.release.outputs.version }}"
-
-      - name: Build JS bundle
-        env:
-          VITE_LEONIDAS_FEEDBACK_URL: ${{ vars.LEONIDAS_FEEDBACK_URL }}
-          VITE_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
-          # Shared Google client for Mail sign-in. Repository secrets, baked in at build time.
-          LEONIDAS_GOOGLE_CLIENT_ID: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_ID }}
-          LEONIDAS_GOOGLE_CLIENT_SECRET: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_SECRET }}
-        run: vp run build:desktop
-
-      # The Mac updater accepts a new build only when its signature requirement matches the old one.
-      # A fixed free self-signed certificate keeps that requirement the same on every build.
-      # Without the secrets the app stays ad hoc signed and Mac auto-update fails.
-      - name: Import the Mac signing certificate
-        env:
-          MAC_SIGN_P12: ${{ secrets.MAC_SELF_SIGN_P12 }}
-          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SELF_SIGN_PASSWORD }}
-        run: |
-          if [ -z "$MAC_SIGN_P12" ]; then
-            echo "::warning::No MAC_SELF_SIGN_P12 secret. The Mac app stays ad hoc signed and cannot auto-update."
-            exit 0
-          fi
-          KC="$RUNNER_TEMP/leonidas-sign.keychain-db"
-          KCPASS=$(uuidgen)
-          echo "$MAC_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
-          security create-keychain -p "$KCPASS" "$KC"
-          security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p "$KCPASS" "$KC"
-          security import "$RUNNER_TEMP/sign.p12" -k "$KC" -P "$MAC_SIGN_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPASS" "$KC" > /dev/null
-          security list-keychains -d user -s "$KC" login.keychain-db
-          rm -f "$RUNNER_TEMP/sign.p12"
-          HASH=$(security find-identity -p codesigning "$KC" | grep -oE '[0-9A-F]{40}' | head -n 1)
-          if [ -z "$HASH" ]; then
-            echo "::error::The certificate holds no code signing identity."
-            exit 1
-          fi
-          echo "LEONIDAS_MAC_SELF_SIGN_IDENTITY=$HASH" >> "$GITHUB_ENV"
-          echo "LEONIDAS_MAC_SELF_SIGN_KEYCHAIN=$KC" >> "$GITHUB_ENV"
-
-      - name: Build macOS app
-        run: vp run dist:desktop:artifact --platform mac --target dmg --arch arm64 --build-version "${{ steps.release.outputs.version }}" --skip-build
-
-      # An Apple Silicon app with a broken signature opens as "damaged".
-      # release/ holds files only, so check the app inside the zip: it is the file the Mac updater installs.
-      - name: Check the app signature
-        run: |
-          ZIP=$(find release -maxdepth 1 -name '*-arm64.zip' | head -n 1)
-          [ -n "$ZIP" ] || { echo "::error::No Mac update zip in release/."; exit 1; }
-          CHECK="$RUNNER_TEMP/signature-check"
-          rm -rf "$CHECK" && mkdir -p "$CHECK"
-          ditto -x -k "$ZIP" "$CHECK"
-          APP=$(find "$CHECK" -maxdepth 2 -name '*.app' -type d | head -n 1)
-          [ -n "$APP" ] || { echo "::error::The Mac update zip holds no .app."; exit 1; }
-          codesign --verify --deep --strict "$APP" || echo "::warning::$APP has no valid ad hoc signature; macOS may report it as damaged."
-          if [ -n "${LEONIDAS_MAC_SELF_SIGN_IDENTITY:-}" ]; then
-            REQ=$(codesign -d -r- "$APP" 2>&1 | grep 'designated =>' || true)
-            echo "$REQ"
-            echo "$REQ" | grep -q 'certificate leaf' || { echo "::error::The Mac app is not signed with the fixed certificate; auto-update would fail."; exit 1; }
-          fi
-
-      - name: Save release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: mac-release
-          path: |
-            release/*.dmg
-            release/*.zip
-            release/*.blockmap
-            release/latest-mac.yml
-          retention-days: 3
-          if-no-files-found: error
-
   publish:
     name: Publish complete release
     needs: [windows, checks, browser]
     # Windows publishes as soon as it and the checks pass, so Windows users get the update even when
-    # GitHub has no free Mac runner. The Mac files join the same release in `mac-attach`.
+    # GitHub has no free Mac runner. The Mac files join the same release from mac-release.yml.
     if: ${{ always() && !cancelled() && needs.windows.result == 'success' && needs.checks.result == 'success' && needs.browser.result == 'success' }}
     outputs:
       published: ${{ steps.publish.outputs.published }}
+    permissions:
+      contents: write
+      actions: write
     runs-on: ubuntu-latest
     # A newer push may cancel a build, but must never interrupt publication.
     concurrency:
@@ -446,41 +327,8 @@ jobs:
           gh release upload "v$VERSION" artifacts/Leonidas-Setup.exe --clobber
           gh release edit "v$VERSION" --draft=false --latest
           echo "published=true" >> "$GITHUB_OUTPUT"
-
-  # The Mac build can wait for a runner for a long time. Re-running the failed Mac job (the
-  # retry-mac-release workflow does this every 30 minutes) runs this job after it.
-  mac-attach:
-    name: Attach Mac files
-    needs: [windows, mac, publish]
-    if: ${{ always() && !cancelled() && needs.mac.result == 'success' && needs.publish.outputs.published == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: team-release-mac-attach
-      cancel-in-progress: false
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: mac-release
-          path: artifacts/mac
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: package.json
-      - name: Upload the Mac files to the published release, then verify them
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.windows.outputs.version }}
-        run: |
-          find artifacts/mac -type f -print0 | xargs -0 gh release upload "v$VERSION" --clobber
-          cp "$(find artifacts/mac -type f -name '*-arm64.dmg' | head -n 1)" artifacts/Leonidas-Setup-mac.dmg
-          gh release upload "v$VERSION" artifacts/Leonidas-Setup-mac.dmg --clobber
-          RELEASE_MAC=true RELEASE_PUBLISHED=true RELEASE_VERSION="$VERSION" node scripts/leonidas-release-health.ts
+          # A release published with the workflow token does not start mac-release.yml by itself.
+          gh workflow run mac-release.yml -f tag="v$VERSION" || echo "::warning::Could not start the Mac release workflow; its schedule will."
 
   health:
     name: Verify delivery and timings
