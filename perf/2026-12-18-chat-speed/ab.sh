@@ -5,6 +5,6 @@ cd "$(dirname "$0")"
 for i in $(seq 1 "$runs"); do
   for pair in "$la|$da" "$lb|$db"; do
     l=${pair%%|*}; d=${pair#*|}
-    node client-bench.mjs --root C:/lcw/chat-speed --label "$l" --dist "$d" --home C:/lcw/chat-speed-home --headed --out "$out" "$@" > /dev/null 2>> "$out.err" || echo "run $l $i failed" >> "$out.err"
+    node client-bench.mjs --root C:/lcw/chat-speed --label "$l" --dist "$d" --home C:/lcw/chat-speed-home --out "$out" "$@" > /dev/null 2>> "$out.err" || echo "run $l $i failed" >> "$out.err"
   done
 done

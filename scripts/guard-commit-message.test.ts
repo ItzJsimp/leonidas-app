@@ -56,6 +56,8 @@ describe("unprovenPhoneUi", () => {
     expect(unprovenPhoneUi("fix(chat): x", [screen])).toEqual([screen]);
     const empty = "fix(chat): x\n\nPhone-Web: checked\nRelease-Note: none at all here";
     expect(unprovenPhoneUi(empty, [screen])).toEqual([screen]);
+    const noWidth = "fix(chat): x\n\nPhone-Web: checked, the menu opens fine";
+    expect(unprovenPhoneUi(noWidth, [screen])).toEqual([screen]);
   });
 
   it("passes with either trailer", () => {

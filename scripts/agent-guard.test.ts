@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - The test builds temp folders with Node APIs.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -6,7 +7,10 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 
 // @ts-expect-error The guard is a plain .mjs script with no type declarations.
-import { checkBash, checkEdit, editPaths, shellWritePaths } from "./agent-guard.mjs";
+import * as Guard from "./agent-guard.mjs";
+
+const { checkBash, checkEdit, checkSharedIndex, editPaths, pathlessCommits, shellWritePaths } =
+  Guard;
 
 describe("checkBash", () => {
   it.each([
@@ -228,5 +232,39 @@ describe("shellWritePaths", () => {
     expect(shellWritePaths("echo x > /d/dir/a.txt", root)).toEqual([
       NodePath.resolve("D:/dir/a.txt"),
     ]);
+  });
+});
+
+describe("checkSharedIndex", () => {
+  // An AIOS-like repo around this checkout, where another session staged other.md.
+  const aios = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-aios-"));
+  const app = NodePath.join(aios, "projects", "app");
+  const git = (...args: string[]) => NodeChildProcess.execFileSync("git", ["-C", aios, ...args]);
+  git("init", "-q");
+  NodeFS.mkdirSync(app, { recursive: true });
+  NodeFS.writeFileSync(NodePath.join(aios, "other.md"), "x");
+  NodeFS.writeFileSync(NodePath.join(aios, "mine.md"), "x");
+  git("add", "other.md");
+
+  it("blocks a commit with no pathspec that would take another session's file", () => {
+    const reason = checkSharedIndex(`cd "${aios}" && git add mine.md && git commit -m x`, app, app);
+    expect(reason).toContain("other.md");
+    expect(checkSharedIndex(`git -C "${aios}" commit -am "Fix: x"`, app, app)).toContain(
+      "pathspec",
+    );
+  });
+
+  it("allows a pathspec commit, a command that staged every file, and other repos", () => {
+    expect(checkSharedIndex(`git -C "${aios}" commit -m x -- mine.md`, app, app)).toBeNull();
+    expect(checkSharedIndex(`git -C "${aios}" commit -m x mine.md`, app, app)).toBeNull();
+    expect(checkSharedIndex(`cd "${aios}" && git add . && git commit -m x`, app, app)).toBeNull();
+    const elsewhere = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "guard-other-"));
+    expect(checkSharedIndex(`git -C "${aios}" commit -m x`, app, elsewhere)).toBeNull();
+  });
+
+  it("finds commit folders and pathspecs", () => {
+    expect(pathlessCommits('git commit -F msg.txt --author "A <a@b>"', app)).toHaveLength(1);
+    expect(pathlessCommits("git commit -m x a.ts", app)).toEqual([]);
+    expect(pathlessCommits('echo "commit"', app)).toEqual([]);
   });
 });

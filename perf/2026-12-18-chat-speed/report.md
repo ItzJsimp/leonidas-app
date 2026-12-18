@@ -5,7 +5,7 @@ Scope: chat switch, sidebar clicks, scrolling and idle cost in the Leonidas Chat
 ## Method
 
 - Data: a copy of the owner's real `statev2.sqlite` (1,984 chats). The copy stayed local and is not in the repo.
-- Bench: [client-bench.mjs](./client-bench.mjs) boots this checkout's server on the copy and drives the built web app in Chrome. Use `--headed`: headless Chrome rasters in software, and its timings did not match the real app.
+- Bench: [client-bench.mjs](./client-bench.mjs) boots this checkout's server on the copy and drives the built web app in Chrome. It runs headed by default: headless Chrome rasters in software, and its timings did not match the real app.
 - A/B: [ab.sh](./ab.sh) alternates two web builds (`--dist`) against one server, 3 runs each. [summarize.py](./summarize.py) prints medians.
 - Tracing tools: `--profile` with [profmap.mjs](./profmap.mjs), `--trace` with [tracemap.mjs](./tracemap.mjs), [switchtl.mjs](./switchtl.mjs) and [traceagg.py](./traceagg.py), `--selector-stats` with [selstats.py](./selstats.py), `--invalidation` with [invagg.py](./invagg.py), `--react-renders` with [seqmap.mjs](./seqmap.mjs) and [srcmap.mjs](./srcmap.mjs), `--alloc` with [allocmap.mjs](./allocmap.mjs), `--probe-net`, `--idle`.
 - The machine was shared with other agent sessions. Same-build wall times varied up to 40%, so a change was kept only when every run beat the baseline, or when a deterministic count (bytes, requests, renders) moved.

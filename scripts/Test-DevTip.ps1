@@ -87,13 +87,26 @@ function Get-TscErrors([string]$package) {
     } finally { Pop-Location }
 }
 
+# The branch name, or the commit when detached. Restoring a branch keeps a later land from finding "no commit ahead".
+function Get-WorktreeHead {
+    $branch = git -C $Worktree symbolic-ref -q --short HEAD
+    if ($branch) { return $branch.Trim() }
+    (git -C $Worktree rev-parse HEAD).Trim()
+}
+
+function Restore-WorktreeHead([string]$head) {
+    git -C $Worktree show-ref -q --verify "refs/heads/$head"
+    if ($LASTEXITCODE -eq 0) { git -C $Worktree checkout -q $head }
+    else { git -C $Worktree checkout -q --detach $head }
+}
+
 # Errors origin/main already has, per package, cached by its commit.
 function Get-BaselineErrors([string]$package) {
     $cache = Join-Path $common ("leonidas-gate-tc2-baseline-{0}-{1}.txt" -f $Base.Substring(0, 10), ($package -replace '/', '_'))
     if (Test-Path -LiteralPath $cache) { return @(Get-Content -LiteralPath $cache) }
-    $head = (git -C $Worktree rev-parse HEAD).Trim()
+    $head = Get-WorktreeHead
     git -C $Worktree checkout -q --detach $Base
-    try { $errs = Get-TscErrors $package } finally { git -C $Worktree checkout -q --detach $head }
+    try { $errs = Get-TscErrors $package } finally { Restore-WorktreeHead $head }
     Set-Content -LiteralPath $cache -Value $errs
     return $errs
 }
@@ -117,7 +130,7 @@ function Get-FailedTestNames($json, [string]$package) {
 # Failed tests origin/main already has, for the given test files. A file missing at -Base is not in the result.
 function Get-BaselineFailedTests([string]$package, [string[]]$files) {
     $out = @{}
-    $head = (git -C $Worktree rev-parse HEAD).Trim()
+    $head = Get-WorktreeHead
     git -C $Worktree checkout -q --detach $Base
     try {
         $present = @($files | Where-Object { Test-Path -LiteralPath (Join-Path $Worktree "$package/$_") })
@@ -132,7 +145,7 @@ function Get-BaselineFailedTests([string]$package, [string[]]$files) {
             $out[(Get-TestRelPath $r.name $package)] = @($r.assertionResults | Where-Object { $_.status -eq 'failed' } | ForEach-Object { $_.fullName })
         }
         return $out
-    } finally { git -C $Worktree checkout -q --detach $head }
+    } finally { Restore-WorktreeHead $head }
 }
 
 # Plan: which checks to run.

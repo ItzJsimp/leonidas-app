@@ -37,7 +37,9 @@ const PHONE_UI = /^apps\/web\/src\/.+\.(?:tsx|css)$/;
 // Tests, dev tools and parts that only the desktop app draws.
 const NOT_PHONE_UI =
   /\.(?:test|stories|fixture)\.|\/(?:dev|desktop)\/|\/(?:Desktop|Electron|SnapShot)[^/]*$/;
-const PHONE_TRAILER = /^Phone-Web:[ \t]*(?:checked|not needed)\b[^\w\n]*\w+(?:[^\w\n]+\w+){2,}/im;
+// `checked` must name the width it was checked at, so a bare "checked" is not proof.
+const PHONE_TRAILER =
+  /^Phone-Web:[ \t]*(?:checked at \d+ ?px|not needed)\b[^\w\n]*\w+(?:[^\w\n]+\w+){2,}/im;
 
 /** The phone UI files of a commit that has no `Phone-Web:` trailer; empty when it passes. */
 export function unprovenPhoneUi(message: string, files: readonly string[]): string[] {
