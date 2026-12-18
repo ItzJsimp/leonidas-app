@@ -101,6 +101,11 @@ import {
 import { useAcknowledgeThreadWoke, useThreadActions } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useTerminalFocus } from "../hooks/useTerminalFocus";
+import {
+  afterNextPaint,
+  pendingThreadNavigation,
+  setPendingThreadNavigation,
+} from "./sidebar/pendingThreadNavigation";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { useClientSettings, useUpdateClientSettings } from "../hooks/useSettings";
@@ -1410,14 +1415,23 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
         clearSelection();
       }
-      setSelectionAnchor(scopedThreadKey(threadRef));
+      const threadKey = scopedThreadKey(threadRef);
+      setSelectionAnchor(threadKey);
       if (isMobile) {
         setOpenMobile(false);
       }
-      return router.navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(threadRef),
-      });
+      // Paint the picked row first: the chat render after it takes about 100 ms.
+      setPendingThreadNavigation(threadKey);
+      return afterNextPaint()
+        .then(() =>
+          router.navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(threadRef),
+          }),
+        )
+        .finally(() => {
+          if (pendingThreadNavigation() === threadKey) setPendingThreadNavigation(null);
+        });
     },
     [clearSelection, isMobile, router, setOpenMobile, setSelectionAnchor],
   );

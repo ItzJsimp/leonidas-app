@@ -91,6 +91,7 @@ import { requestCustomSnooze } from "../customSnoozeStore";
 import { type SidebarSweepAction, type SortableThreadRowBag } from "./LeoSidebarListMarkers";
 import { type EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { usePendingAwareActive } from "./pendingThreadNavigation";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { toastManager } from "../ui/toast";
 import { useUiStateStore } from "../../uiStateStore";
@@ -453,7 +454,7 @@ export function ReplyStatusMark({ mark }: { mark: "done" | "need-you" | null }) 
   );
 }
 
-export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
+export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   thread: SidebarThreadSummary;
   variant: "card" | "slim";
   // Settled rows un-settle, snoozed rows wake, and cards settle.
@@ -530,6 +531,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     snapshot: ThreadChangeRequestSnapshot | null,
   ) => void;
 }) {
+  const isActive = usePendingAwareActive(
+    scopedThreadKey(scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id)),
+    rowProps.isActive,
+  );
+  const props = isActive === rowProps.isActive ? rowProps : { ...rowProps, isActive };
   const {
     isRenaming,
     changeRequestSnapshot,
