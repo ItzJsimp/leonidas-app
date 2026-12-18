@@ -35,6 +35,7 @@ import { TaskKanbanView } from "./TaskKanban";
 import { TaskPresenceProvider } from "./TaskPresence";
 import { RoadmapEmpty } from "./TaskEmptyStates";
 import { TaskBulkBar } from "./TaskBulkBar";
+import { TaskConflictBanner } from "./TaskConflictBanner";
 import { TaskListView } from "./TaskList";
 import { NeedsYouView } from "./NeedsYouView";
 import { RequestPanel } from "./RequestPanel";
@@ -605,6 +606,7 @@ export function TasksPage() {
           {activeWorkspace ? null : (
             <AiosConfirmCard environmentId={board.environmentId} onConfirmed={board.refresh} />
           )}
+          <TaskConflictBanner tasks={board.allTasks} actions={actions} />
           {inPractice ? (
             <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">
