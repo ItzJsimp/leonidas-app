@@ -50,7 +50,7 @@
       "should_trigger": false
     },
     {
-      "query": "what's the longest river in europe",
+      "query": "write a limerick about a cat",
       "should_trigger": false
     },
     {
@@ -62,11 +62,11 @@
       "should_trigger": false
     },
     {
-      "query": "what time is it in tokyo",
+      "query": "suggest a name for my gym",
       "should_trigger": false
     },
     {
-      "query": "tell me a fun fact about octopuses",
+      "query": "brainstorm gift ideas for my mom",
       "should_trigger": false
     },
     {
@@ -74,11 +74,11 @@
       "should_trigger": false
     },
     {
-      "query": "what's 15% of 240",
+      "query": "pretend you are a pirate and talk to me",
       "should_trigger": false
     },
     {
-      "query": "list the planets in order",
+      "query": "continue this story: the door creaked open",
       "should_trigger": false
     }
   ]
