@@ -1,3 +1,4 @@
 node scripts/guard-unchecked-commit.mjs
 node scripts/guard-staged-policy.mjs
+node scripts/check-avoid-terms.ts
 vp staged

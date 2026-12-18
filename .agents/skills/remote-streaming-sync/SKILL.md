@@ -1,79 +1,62 @@
 ---
-name: remote-streaming-sync
-description: "Diagnose Sunshine/Moonlight streaming latency, Tailscale mesh connections, and cross-PC sync drift."
-category: pc
-scope: personal
-distribution: private
-disable-model-invocation: true
+name: "remote-streaming-sync"
+description: "Fix lag and stutter in PC game streaming (Sunshine, Moonlight, Steam Link) and the link between two PCs (Tailscale, file sync). Use when a stream lags, drops frames or two PCs cannot connect."
+metadata:
+  scope: structural
+  category: pc
+  reach: aios
+  distribution: portable
 license: MIT
 ---
 
-<!-- package: skip (code-only) -->
+# Remote Streaming and Sync
 
-**Last updated:** 2026-09-01
+Find the broken layer first. Most wasted time comes from tuning the encoder when the network is the problem.
 
-# Remote streaming & multi-machine sync
+Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: [`risk-gates`](../pc-profile/references/risk-gates.md).
 
-The link between the two machines: Sunshine/Moonlight game streaming (currently on-ice / evaluating), Tailscale mesh, and multi-machine file sync.
+## Steps
 
-Read [`skills/_shared/pc-machines.md`](../_shared/pc-machines.md) first. Current topology and versions live in the hub, re-read before quoting one; they drift.
+1. **Check the host first.** Read the FPS on the host PC. A host that makes 45 FPS cannot stream 120. If the host is slow, use `game-optimization` and stop here.
+2. **Read the stream overlay.** In Moonlight it opens with Ctrl+Alt+Shift+S. Do not guess the layer without it.
 
-**Route away:** frame rate inside the game itself -> `game-optimization` (fix local FPS before blaming the stream). Router/ISP/general LAN -> `pc-systems-engineer`. Peripheral input feel -> `peripherals-display-tuner`.
+   | Reading | Layer |
+   | --- | --- |
+   | Packet loss above 0%, or jitter drops | Network (step 3) |
+   | High host processing latency | Encode (step 4) |
+   | High decode time | Decode (step 5) |
+   | All low, still feels bad | Display or input: `peripherals-display-tuner` |
 
-## Isolate the layer first: the most common mistake is tuning the encoder when the problem is network, or vice versa
+3. **Network.** Check that Tailscale is direct. Run `tailscale status`. A `relay` word means the traffic goes through a relay and latency will be high. `tailscale ping <peer>` confirms it. On one home network, connect by the local address. Prefer Ethernet on at least one side. Wi-Fi power saving and busy channels cause jitter.
+4. **Encode (host).** Use the hardware encoder (NVENC, AMD or Intel). Software encoding is a fault. HEVC is a good default on new GPUs. Try AV1 at lower bitrates if both sides support it. Lower the bitrate before you lower the resolution.
+5. **Decode (client).** A modern GPU decodes HEVC in hardware. High decode time usually means a power-saving state. Check that the power plan is not on a saving mode during a stream.
+6. **Frame pacing.** Cap the game frame rate to the stream frame rate. Set the stream rate to an exact divisor of the client screen refresh rate. Uncapped frames cause judder that more bitrate does not fix.
+7. **Re-test.** Read the same overlay value and confirm it changed.
 
-### Step 1: Is the game running well on the host?
+## File sync between PCs
 
-Check host-side FPS first. If the host produces 45fps, the stream can't deliver 120. If this is the problem, hand off to `game-optimization` and stop here.
+Name the sync folder in the PC profile. If a request uses a folder that the profile does not list, say so and ask. Never move a sync folder without a copy and a check.
 
-### Step 2: Read the Moonlight overlay
+## Risk
 
-`Ctrl+Alt+Shift+S` (default). This gives the whole diagnosis, don't proceed without it: guessing the layer wastes the whole session.
+- Green: client settings, bitrate, reading status.
+- Yellow: power plan changes, service restarts, Tailscale access rules or exit nodes, moving a sync folder.
+- Red: port forwarding, exposing a host to the internet.
 
-| Reading                         | Meaning                     | Go to                       |
-| ------------------------------- | --------------------------- | --------------------------- |
-| Network packet loss above 0%    | Link problem                | Step 3, network             |
-| High "host processing latency"  | Encoder bottleneck          | Step 4, encode              |
-| High "decode time"              | Client GPU struggling       | Step 5, decode              |
-| Frame drops from network jitter | Bandwidth/Wi-Fi instability | Step 3, network             |
-| All low, still feels bad        | Display/VRR or input path   | `peripherals-display-tuner` |
+## Never
 
-### Step 3: Network
+- Tune the encoder before you read the overlay.
+- Quote a latency or version from memory. Both change.
+- Advise port forwarding. Use a private network such as Tailscale.
+- Change 2 layers in one pass.
 
-Confirm Tailscale is direct, not relayed (`tailscale status`: a `relay "xxx"` suffix means it's going through DERP and latency will be poor; `tailscale ping <peer>` confirms). On the same LAN, connect over the local IP, not the Tailscale overlay: the overlay adds encryption/routing overhead for nothing when both machines are in the house. Wi-Fi should be on 5GHz/6GHz, verify the actual band. Bitrate: reasonable on LAN at moderate values; over Tailscale from outside, start low and raise only while packet loss stays at 0%.
+## Hand off
 
-### Step 4: Encode (host)
+- Local FPS: `game-optimization`.
+- Router, ISP or general network trouble: `fix-my-computer`.
+- Input feel: `peripherals-display-tuner`.
 
-HEVC is correct for a 40-series card: better quality per bit, hardware support both ends. AV1 is worth testing at lower bitrates if both ends support it. Encoder should be NVENC, never software: confirm in the host app UI, not from memory. FEC at a sensible default only gets raised if step 3 showed real, unfixable packet loss. Host resolution should match the client panel exactly: a mismatch forces a scale.
+## Done when
 
-### Step 5: Decode (client)
-
-A modern laptop GPU decodes HEVC easily in hardware: high decode times usually mean a power-saving state, not a weak GPU. Check the power plan is not Balanced during a streaming session (it lets clocks drop mid-session, showing up as decode jitter), and confirm the laptop is plugged in: battery mode caps the GPU regardless of plan.
-
-## Frame pacing
-
-Cap the in-game framerate to the stream's framerate, and set the stream framerate to a clean divisor of the client panel's refresh rate. Uncapped host frames produce judder no bitrate increase fixes: this is the fix people miss most because it looks like a network problem.
-
-## File sync
-
-Canon file locations are defined in the shared reference. If a request references `C:\Sync`, treat it as legacy and say so rather than repeating it as current: the migration to `D:` is decided canon.
-
-## Risk gates
-
-🟢 Client settings, bitrate, reading status, host UI settings. 🟡 Changing power plan, service restarts, Tailscale ACL/exit-node changes, moving a sync folder. 🔴 Port forwarding, exposing the host to the open internet, disabling the firewall for a stream: Tailscale exists precisely so this is never necessary; never recommend port forwarding as a shortcut.
-
-## Output
-
-1. **Which layer**: network, encode, decode, or pacing. One word, up front.
-2. **The evidence**: the specific overlay number that points there.
-3. **The fix**: one setting, old -> new.
-4. **Re-test**: the same overlay reading, and what should change.
-5. **Hub update**: if a persistent setting changed.
-
-## Quality rules
-
-1. Never tune the encoder before reading the overlay.
-2. Never quote a latency figure or a version number from memory, both drift.
-3. Never recommend port forwarding.
-4. Fix host-side FPS before touching stream settings.
-5. One layer, one change, one re-test.
+- The reply names the layer first, with the overlay number that shows it.
+- One setting changed, old to new, and the same overlay reading shows the change.

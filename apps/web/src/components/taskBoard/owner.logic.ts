@@ -139,3 +139,31 @@ export function ownerPickerValue(
   const member = team.find((candidate) => candidate.name === owner);
   return member ? (member.slug ?? member.name) : owner;
 }
+
+export interface AssignableAgent {
+  readonly name: string;
+  readonly value: string;
+}
+
+/**
+ * Agents a card can go to: member agents plus the Agents tab catalog, deduped by slug. A new
+ * user or a personal workspace has no member agents, so the catalog is the main source.
+ */
+export function assignableAgents(
+  team: ReadonlyArray<TaskBoardTeamMember>,
+  catalog: ReadonlyArray<{ readonly name: string; readonly enabled: boolean }>,
+): ReadonlyArray<AssignableAgent> {
+  const found = new Map<string, AssignableAgent>();
+  for (const member of team) {
+    if (member.kind === "agent") {
+      const value = member.slug ?? member.name;
+      found.set(value, { name: member.name, value });
+    }
+  }
+  for (const entry of catalog) {
+    if (entry.enabled && !found.has(entry.name)) {
+      found.set(entry.name, { name: entry.name, value: entry.name });
+    }
+  }
+  return [...found.values()];
+}

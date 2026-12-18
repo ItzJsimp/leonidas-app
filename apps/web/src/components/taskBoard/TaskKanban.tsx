@@ -13,11 +13,16 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { subagentsCatalogQuery } from "~/state/subagents";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { ChecklistBar, DueChip, PriorityBadge, SharedBadge, TaskFlagChips } from "./TaskBadges";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { PresenceChips } from "./TaskPresence";
+import { assignableAgents, type AssignableAgent } from "./owner.logic";
 import { OwnerCell, ProjectChip, useLatest } from "./TaskRowParts";
 import { groupByStatus, statusLabel, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
@@ -39,10 +44,12 @@ type KanbanCardProps = {
   readonly now: number;
   readonly projectName: string | null;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly agents: ReadonlyArray<AssignableAgent>;
   readonly canSend: boolean;
   readonly onSelect: (task: TaskView) => void;
   readonly onMove: (task: TaskView, status: TaskBoardTaskStatus) => void;
   readonly onSend: (task: TaskView) => void;
+  readonly onAssign: (task: TaskView, agent: string) => void;
   readonly onDragStart: (event: DragEvent<HTMLElement>, task: TaskView) => void;
   readonly onDragEnd: () => void;
 };
@@ -55,10 +62,12 @@ const KanbanCard = memo(function KanbanCard({
   now,
   projectName,
   team,
+  agents,
   canSend,
   onSelect,
   onMove,
   onSend,
+  onAssign,
   onDragStart,
   onDragEnd,
 }: KanbanCardProps) {
@@ -133,6 +142,16 @@ const KanbanCard = memo(function KanbanCard({
                   </MenuItem>
                 ))}
               </MenuGroup>
+              {agents.length > 0 ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Assign to</MenuGroupLabel>
+                  {agents.map((agent) => (
+                    <MenuItem key={agent.name} onClick={() => onAssign(task, agent.value)}>
+                      {agent.name}
+                    </MenuItem>
+                  ))}
+                </MenuGroup>
+              ) : null}
             </MenuPopup>
           </Menu>
         </div>
@@ -168,6 +187,7 @@ type ColumnProps = {
   readonly now: number;
   readonly projectNames: ReadonlyMap<string, string>;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly agents: ReadonlyArray<AssignableAgent>;
   readonly isBusy: (taskId: string) => boolean;
   readonly canSend: (task: TaskView) => boolean;
   readonly onShowMore: (status: TaskBoardTaskStatus) => void;
@@ -176,7 +196,7 @@ type ColumnProps = {
   readonly onColumnDrop: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
   readonly card: Pick<
     KanbanCardProps,
-    "onSelect" | "onMove" | "onSend" | "onDragStart" | "onDragEnd"
+    "onSelect" | "onMove" | "onSend" | "onAssign" | "onDragStart" | "onDragEnd"
   >;
 };
 
@@ -191,6 +211,7 @@ function KanbanColumn({
   now,
   projectNames,
   team,
+  agents,
   isBusy,
   canSend,
   onShowMore,
@@ -236,6 +257,7 @@ function KanbanColumn({
               now={now}
               projectName={projectNameFor(task, projectNames)}
               team={team}
+              agents={agents}
               selected={selectedId === task.id}
               task={task}
               {...card}
@@ -282,6 +304,12 @@ export function TaskKanbanView(props: {
       }),
     [tasks, extra],
   );
+  const environmentId = usePrimaryEnvironmentId();
+  const { scope, scopeReady } = useActiveAiosWorkspace();
+  const catalog = useEnvironmentQuery(
+    environmentId && scopeReady ? subagentsCatalogQuery({ environmentId, input: scope }) : null,
+  );
+  const agents = assignableAgents(context.team, catalog.data?.entries ?? []);
   const projectNames = useMemo(() => projectNameIndex(context.projects), [context.projects]);
 
   const select = useCallback((task: TaskView) => onSelectRef.current(task), [onSelectRef]);
@@ -352,11 +380,12 @@ export function TaskKanbanView(props: {
     () => ({
       onSelect: select,
       onMove: move,
+      onAssign: (task: TaskView, agent: string) => actionsRef.current.setAssignee(task, agent),
       onSend: send,
       onDragStart: dragStart,
       onDragEnd: clearDrag,
     }),
-    [select, move, send, dragStart, clearDrag],
+    [select, move, send, dragStart, clearDrag, actionsRef],
   );
 
   // Columns cut at an edge fade out there, so a narrow window shows that the Board scrolls.
@@ -409,6 +438,7 @@ export function TaskKanbanView(props: {
           page={column.page}
           projectNames={projectNames}
           team={context.team}
+          agents={agents}
           selectedId={selectedId}
           status={column.status}
           tasks={column.tasks}
