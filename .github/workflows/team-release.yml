@@ -1,11 +1,8 @@
 name: Team release
 
 # Development releases stay on 0.x; 1.0.0 is an explicit public launch.
+# release-batch.yml starts this on a quiet main. A push no longer builds a release.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
     inputs:
       release_kind:

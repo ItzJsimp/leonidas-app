@@ -1,0 +1,49 @@
+name: Release batch
+
+# Cuts one release for a quiet main instead of one per push.
+# Pause: set the repo variable RELEASE_PAUSED to true. Urgent: put "Release-Urgent: <reason>" in a commit message.
+# shortcut: the local soak receipt and the healer-active check are not wired yet (phase 2 follow-up).
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: release-batch
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    name: Decide and start the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PAUSED: ${{ vars.RELEASE_PAUSED }}
+      QUIET_SECONDS: 7200
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide
+        run: |
+          set -euo pipefail
+          if [ "${PAUSED:-}" = "true" ]; then echo "Paused: RELEASE_PAUSED is true."; exit 0; fi
+          TIP=$(git rev-parse HEAD)
+          LAST=$(gh release list --exclude-drafts --limit 1 --json publishedAt --jq '.[0].publishedAt // "1970-01-01T00:00:00Z"')
+          # Docs-only commits do not need a release.
+          CHANGED=$(git log --since="$LAST" --name-only --pretty=format: | grep -v '^$' | grep -vE '\.md$' | head -1 || true)
+          if [ -z "$CHANGED" ]; then echo "Nothing to release since $LAST."; exit 0; fi
+          URGENT=$(git log --since="$LAST" --pretty=%B | grep -ciE '^Release-Urgent:' || true)
+          AGE=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$URGENT" = "0" ] && [ "$AGE" -lt "$QUIET_SECONDS" ]; then echo "Main changed ${AGE}s ago; waiting for ${QUIET_SECONDS}s of quiet."; exit 0; fi
+          CI=$(gh run list --workflow ci.yml --commit "$TIP" --json conclusion --jq '.[0].conclusion // "none"')
+          if [ "$CI" != "success" ]; then echo "CI on ${TIP:0:10} is '$CI'; not releasing."; exit 0; fi
+          RUNNING=$(gh run list --workflow team-release.yml --json status --jq '[.[]|select(.status!="completed")]|length')
+          if [ "$RUNNING" != "0" ]; then echo "A team release is still running."; exit 0; fi
+          echo "Releasing ${TIP:0:10} (urgent=$URGENT)."
+          gh workflow run team-release.yml
