@@ -8,7 +8,8 @@ Code names (`thread`, `providerInstance`, `worktree`, `turn`, `T3CODE_*`, `@t3to
 
 | Word                  | One meaning                                                                                                           | Do not use                                         |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| chat                  | One conversation with an AI, with its messages and its changes.                                                       | thread, session, conversation                      |
+| chat                  | One conversation with an AI, with its messages and its changes.                                                       | thread, conversation                               |
+| session               | One stretch of a chat between handoffs. A chat can hold several sessions.                                             | part, chapter                                      |
 | message               | One thing you send to the AI, or one thing the AI sends back.                                                         | prompt (in labels), input                          |
 | reply                 | The work the AI does after one of your messages, until it stops.                                                      | turn, run, response cycle                          |
 | AI service            | The company app that does the work, for example Claude or Codex.                                                      | provider, harness, driver, agent runtime           |
@@ -37,7 +38,7 @@ Code names (`thread`, `providerInstance`, `worktree`, `turn`, `T3CODE_*`, `@t3to
 | copied chat           | A new chat that starts from a copy of another chat. The first chat is the original chat.                              | fork, forked thread, branch (for chats)            |
 | save point            | A saved state of the project files that you can go back to.                                                           | checkpoint, snapshot                               |
 | chat memory           | How much of the chat the AI can still keep in mind.                                                                   | context window, context                            |
-| shorten history       | Make the chat memory smaller so the AI can continue.                                                                  | compact, compaction                                |
+| handoff               | Start a new session in the same chat with a short brief, so the AI can continue with a fresh chat memory.             | compact, compaction, shorten history               |
 | saved draft           | A message you put aside to send later.                                                                                | stash, stashed prompt                              |
 | saved message         | A message, note or task that you keep to use again.                                                                   | prompt (for saved items), snippet                  |
 | helper group          | Helpers that start together for one request.                                                                          | subagent batch                                     |

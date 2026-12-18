@@ -6,7 +6,7 @@ kind: event
 owner: shared
 generated: false
 load: reference
-status: Active
+status: Superseded by adr-0004-handoff-is-the-one-context-action
 ---
 
 # Separate Context Recovery Paths: Compaction, Handoff, and Digest Light Copy
