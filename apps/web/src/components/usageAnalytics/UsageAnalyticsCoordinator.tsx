@@ -11,6 +11,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { aiosUsageShapeQuery } from "../../state/taskBoard";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { UsageAnalyticsConsentDialog } from "./UsageAnalyticsConsentDialog";
+import { PerformanceConsentDialog } from "./PerformanceConsentDialog";
 import { shouldAskUsageConsent } from "./usageConsentGate";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
@@ -22,6 +23,7 @@ import {
 /** Sends the five core usage events once the user has said Yes. */
 export function UsageAnalyticsCoordinator() {
   const consent = useUsageAnalyticsStore((state) => state.consent);
+  const performanceConsent = useUsageAnalyticsStore((state) => state.performanceConsent);
   const pathname = useLocation({ select: (location) => location.pathname });
   const hydrated = useClientSettingsHydrationStatus() === "ready";
   const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
@@ -72,11 +74,13 @@ export function UsageAnalyticsCoordinator() {
     });
   }, [consent, aiosShape]);
 
-  // install_first_run and app_opened: once per consented launch.
+  // install_first_run and app_opened: once per consented launch. The crash check also runs
+  // for a user who allows only Performance; sendUsageEvent drops each event the user did not allow.
+  const anyConsent = consent === "granted" || performanceConsent === "granted";
   useEffect(() => {
-    if (consent !== "granted") return;
+    if (!anyConsent) return;
     const state = useUsageAnalyticsStore.getState();
-    if (!state.firstRunSent) {
+    if (state.consent === "granted" && !state.firstRunSent) {
       sendUsageEvent("install_first_run");
       state.markFirstRunSent();
     }
@@ -94,7 +98,7 @@ export function UsageAnalyticsCoordinator() {
       launch_count: state.countLaunch(),
     });
     return () => window.removeEventListener("pagehide", closeSession);
-  }, [consent]);
+  }, [anyConsent]);
 
   // session_duration: visible seconds, sent each time the window is hidden or closed.
   useEffect(() => {
@@ -148,5 +152,16 @@ export function UsageAnalyticsCoordinator() {
     setupStarted: setup.startedAt !== null,
     tourSeen: setup.tourSeen,
   });
-  return ask ? <UsageAnalyticsConsentDialog /> : null;
+  if (ask) return <UsageAnalyticsConsentDialog />;
+  // The Performance question follows the Usage question, never beside it.
+  const askPerformance =
+    consent !== "unknown" &&
+    shouldAskUsageConsent({
+      consent: performanceConsent,
+      hydrated,
+      onboardingCompletedAt: onboardingCompletedAt === null ? null : String(onboardingCompletedAt),
+      setupStarted: setup.startedAt !== null,
+      tourSeen: setup.tourSeen,
+    });
+  return askPerformance ? <PerformanceConsentDialog /> : null;
 }

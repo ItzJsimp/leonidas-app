@@ -7,6 +7,7 @@ import {
   sanitizeUsageProperties,
   type UsageEventName,
 } from "./usageEvents";
+import { tierOf, withinDailyCap } from "./usageTiers";
 
 const CAPTURE_URL = "https://eu.i.posthog.com/capture/";
 
@@ -22,9 +23,14 @@ function readApiKey(): string {
 export function sendUsageEvent(name: UsageEventName, properties?: Record<string, unknown>): void {
   const state = useUsageAnalyticsStore.getState();
   const apiKey = readApiKey();
-  if (state.consent !== "granted" || apiKey.length === 0) return;
+  const consent = tierOf(name) === "performance" ? state.performanceConsent : state.consent;
+  if (consent !== "granted" || apiKey.length === 0) return;
   const clean = sanitizeUsageProperties(name, properties);
   if (!isCompleteUsageEvent(name, clean)) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const sentToday = state.dailyEvents.day === day ? state.dailyEvents.count : 0;
+  if (!withinDailyCap(sentToday, name, clean)) return;
+  state.setDailyEvents({ day, count: sentToday + 1 });
   const body = buildPostHogPayload({
     apiKey,
     installId: state.installId,

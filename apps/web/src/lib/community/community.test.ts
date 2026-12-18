@@ -35,13 +35,17 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("consent version", () => {
   it("asks again after the bump, including the leaderboard", () => {
-    expect(USAGE_CONSENT_VERSION).toBe(3);
+    expect(USAGE_CONSENT_VERSION).toBe(4);
     const migrate = useUsageAnalyticsStore.persist.getOptions().migrate!;
-    const migrated = migrate({ consent: "granted", leaderboardConsent: "granted" }, 2) as {
-      consent: string;
-      leaderboardConsent: string;
-    };
-    expect(migrated).toMatchObject({ consent: "unknown", leaderboardConsent: "unknown" });
+    const migrated = migrate(
+      { consent: "granted", leaderboardConsent: "granted", performanceConsent: "granted" },
+      3,
+    ) as { consent: string; leaderboardConsent: string; performanceConsent: string };
+    expect(migrated).toMatchObject({
+      consent: "unknown",
+      leaderboardConsent: "unknown",
+      performanceConsent: "unknown",
+    });
     expect(migrate({ consent: "declined" }, 2)).toMatchObject({ consent: "declined" });
   });
 });

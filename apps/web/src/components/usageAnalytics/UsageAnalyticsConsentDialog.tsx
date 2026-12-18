@@ -46,7 +46,7 @@ export function UsageAnalyticsConsentDialog() {
             <li>
               We send: how many skills and task cards you have, which AI services you connect, how
               many messages you send, when you turn on a ready-made job or answer a tip, and a type
-              label when an error or update happens.
+              label when an update happens.
             </li>
             <li>
               Only if you press I'm stuck: a short report with the screen name, your last action, an
