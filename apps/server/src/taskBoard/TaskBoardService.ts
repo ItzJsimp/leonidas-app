@@ -2254,6 +2254,19 @@ const make = Effect.gen(function* () {
               ...(row.after.projectSlug === row.before.projectSlug
                 ? {}
                 : { projectSlug: row.after.projectSlug }),
+              ...(row.after.due === row.before.due ? {} : { due: row.after.due ?? null }),
+              ...(row.after.milestone === row.before.milestone
+                ? {}
+                : { milestone: row.after.milestone ?? null }),
+              ...(row.after.assignee === row.before.assignee
+                ? {}
+                : { assignee: row.after.assignee ?? null }),
+              ...(row.after.effort === row.before.effort
+                ? {}
+                : { effort: row.after.effort ?? null }),
+              ...(JSON.stringify(row.after.labels) === JSON.stringify(row.before.labels)
+                ? {}
+                : { labels: row.after.labels ?? [] }),
             },
             projects,
           ).pipe(
