@@ -260,14 +260,23 @@ export function msUntilRelativeTimeChange(
   return Math.min(nextChangeMs - nowMs, DAY_MS);
 }
 
+// toLocaleDateString with options builds a formatter per call (about 30 us); sidebar rows call it
+// on every render. Same output, cached.
+let shortDateFormats: { sameYear: Intl.DateTimeFormat; otherYear: Intl.DateTimeFormat } | null =
+  null;
+
 /** "Nov 21", or "Nov 21, 2023" when the year is not this year. */
 function formatShortDate(date: Date, nowMs: number): string {
+  shortDateFormats ??= {
+    sameYear: new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }),
+    otherYear: new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+  };
   const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
+  return (sameYear ? shortDateFormats.sameYear : shortDateFormats.otherYear).format(date);
 }
 
 /** Pass `at` to show a date past one week: "1095d ago" stops meaning anything. */
