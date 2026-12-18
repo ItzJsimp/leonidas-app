@@ -165,6 +165,33 @@
       "credit": "Leonidas"
     },
     {
+      "name": "grow-my-business",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "automate-it",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "save-my-work",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
       "name": "health-guide",
       "kind": "skill",
       "pack": "core",
