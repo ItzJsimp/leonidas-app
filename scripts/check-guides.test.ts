@@ -17,6 +17,7 @@ const guide = (id: string, extra: object = {}) => ({
   id,
   line: "A line.",
   moves: ["Do this."],
+  questions: [{}, {}, {}],
   ...extra,
 });
 const ALL = [guide("chat"), guide("memory"), guide("group-home"), guide("group-brain")];
@@ -58,6 +59,28 @@ describe("guide check", () => {
     expect(checkGuides({ railSource: RAIL, guides: [ALL[0]!, tab, ...ALL.slice(2)] }).ok).toBe(
       false,
     );
+  });
+
+  it("fails for a main tab with fewer than 3 Help questions", () => {
+    const few = guide("memory", { questions: [{}, {}] });
+    const result = checkGuides({ railSource: RAIL, guides: [ALL[0]!, few, ...ALL.slice(2)] });
+    expect(result.reasons).toEqual(['Guide "memory" needs 3 or more Help questions (has 2)']);
+    const none = guide("memory", { questions: undefined });
+    expect(checkGuides({ railSource: RAIL, guides: [ALL[0]!, none, ...ALL.slice(2)] }).ok).toBe(
+      false,
+    );
+  });
+
+  it("fails for a main tab with no pro move", () => {
+    const bare = guide("memory", { moves: [] });
+    const result = checkGuides({ railSource: RAIL, guides: [ALL[0]!, bare, ...ALL.slice(2)] });
+    expect(result.ok).toBe(false);
+    expect(result.reasons.join()).toContain('"memory" needs 1 to 3 pro moves');
+  });
+
+  it("does not ask a group heading for Help questions", () => {
+    const heading = guide("group-brain", { questions: undefined });
+    expect(checkGuides({ railSource: RAIL, guides: [...ALL.slice(0, 3), heading] }).ok).toBe(true);
   });
 
   it("fails when the rail source cannot be read", () => {
