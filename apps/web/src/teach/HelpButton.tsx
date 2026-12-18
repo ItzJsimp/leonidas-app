@@ -19,7 +19,7 @@ export function HelpButton() {
         aria-label="Help"
         hidden={open}
         onClick={() => setOpen(true)}
-        className="leo-help z-30 size-10 cursor-pointer rounded-full border border-border bg-popover text-base font-semibold text-popover-foreground shadow-lg/20 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        className="leo-help z-30 size-10 cursor-pointer rounded-full bg-foreground text-base font-bold text-background shadow-lg/20 hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-ring"
       >
         ?
       </button>

@@ -2930,6 +2930,17 @@ footer[aria-label="System status"] {
     );
   }
 }
+/* With the chat details card open, the composer ends left of the card column, so the ? takes the
+   bottom corner. The card ends above it. */
+@supports (bottom: anchor(top)) {
+  body:has([data-thread-details-panel="inline"]) .leo-help:not(.leo-help-panel) {
+    bottom: calc(max(anchor(--leo-tabbar top, 0px), anchor(--leo-statusbar top, 0px)) + 14px);
+  }
+}
+/* The card as a popover covers the chat like a menu, so the ? stays out of its way. */
+body:has([data-thread-details-panel="popover"]) .leo-help:not(.leo-help-panel) {
+  visibility: hidden;
+}
 .leo-help-panel {
   top: 8px;
   margin-top: auto;
