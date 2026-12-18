@@ -270,6 +270,17 @@ An entry in the app or AIOS automation register (such as a watcher, digest gener
 A reusable `prompt` or `note` stored in the saved items library that can be launched into a thread, scheduled, or promoted to a board task.
 _Avoid_: snippet, Scribe notes
 
+### Images
+
+**Image source**:
+A generation backend configured for the Images tab (local ComfyUI or a cloud provider such as OpenRouter).
+
+**Spend cap**:
+A daily, weekly, or monthly USD limit enforced by `ImageService` before paid cloud generation runs (default $5/month).
+
+**Image approval**:
+The user setting (`approval.required` and `approval.seen` in `images/approval.json`) controlling whether agents ask before generating images (default on, once per chat, can be toggled in Settings or on first prompt). A model install always asks.
+
 ### Scribe dictation
 
 **Dictation preview**:

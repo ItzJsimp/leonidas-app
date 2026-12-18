@@ -115,6 +115,10 @@
       "types": "./src/skillFolders.ts",
       "default": "./src/skillFolders.ts"
     },
+    "./skillMenu": {
+      "types": "./src/skillMenu.ts",
+      "default": "./src/skillMenu.ts"
+    },
     "./providerUpdateRequiredModels": {
       "types": "./src/providerUpdateRequiredModels.ts",
       "default": "./src/providerUpdateRequiredModels.ts"

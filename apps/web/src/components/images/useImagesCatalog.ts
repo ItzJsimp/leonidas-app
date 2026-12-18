@@ -20,6 +20,7 @@ import {
   buildCatalog,
   catalogSpecs,
   mockImageUrl,
+  sampleCloudModel,
   sampleGallery,
   type GalleryItem,
   type GpuProfileId,
@@ -35,7 +36,7 @@ import {
 const PreviewSettings = Schema.Struct({
   /** True shows made-up pictures and a made-up PC. False reads the real server. */
   sample: Schema.Boolean,
-  gpu: Schema.Literals(["6", "12", "24"]),
+  gpu: Schema.Literals(["0", "6", "12", "24"]),
   online: Schema.Boolean,
   bigCatalog: Schema.Boolean,
   emptyGallery: Schema.Boolean,
@@ -72,6 +73,8 @@ const mockDurationMs = (seconds: number) => Math.min(2500, Math.max(500, seconds
 /** What the Images page needs from a data source. The sample hook and the live hook both give it. */
 export interface ImagesApi {
   readonly retentionEnabled?: boolean;
+  readonly agentApprovalRequired?: boolean;
+  readonly setAgentApproval?: (required: boolean) => Promise<boolean>;
   readonly setRetention?: (enabled: boolean) => Promise<boolean>;
   /** Cloud key state and spend. Live mode only. */
   readonly cloud?: ImagesCloudState;
@@ -141,10 +144,20 @@ export function useImagesCatalog() {
   const [checking, setChecking] = useState(false);
 
   const hardware: ImageHardwareFit = HARDWARE_PROFILES[preview.gpu as GpuProfileId];
-  const catalog = useMemo(
-    () => buildCatalog(catalogSpecs(preview.bigCatalog), preview.gpu as GpuProfileId, overrides),
-    [overrides, preview.bigCatalog, preview.gpu],
-  );
+  const [cloud, setCloudState] = useState<ImagesCloudState>({
+    openrouterConnected: true,
+    day: { spentUsd: 0.12, capUsd: null },
+    week: { spentUsd: 0.64, capUsd: null },
+    month: { spentUsd: 1.84, capUsd: 5 },
+  });
+  const catalog = useMemo(() => {
+    const local = buildCatalog(
+      catalogSpecs(preview.bigCatalog),
+      preview.gpu as GpuProfileId,
+      overrides,
+    );
+    return cloud.openrouterConnected ? [...local, sampleCloudModel(local[0]!)] : local;
+  }, [cloud.openrouterConnected, overrides, preview.bigCatalog, preview.gpu]);
   const catalogRef = useRef(catalog);
   useEffect(() => {
     catalogRef.current = catalog;
@@ -323,12 +336,6 @@ export function useImagesCatalog() {
     step();
   }, []);
 
-  const [cloud, setCloudState] = useState<ImagesCloudState>({
-    openrouterConnected: true,
-    day: { spentUsd: 0.12, capUsd: null },
-    week: { spentUsd: 0.64, capUsd: null },
-    month: { spentUsd: 1.84, capUsd: 5 },
-  });
   const setCloud = async (input: ImagesSetCloudInput) => {
     const cap = (window: ImagesCloudState["day"], value: number | null | undefined) =>
       value === undefined ? window : { ...window, capUsd: value };

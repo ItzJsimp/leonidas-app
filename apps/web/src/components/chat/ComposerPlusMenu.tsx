@@ -139,7 +139,12 @@ export const ComposerPlusMenu = memo(function ComposerPlusMenu(props: {
         </MenuPopup>
       </Menu>
       <Popover open={skillsOpen} onOpenChange={setSkillsOpen}>
-        <PopoverPopup anchor={triggerRef} side="top" align="start" className="w-80">
+        <PopoverPopup
+          anchor={triggerRef}
+          side="top"
+          align="start"
+          className="w-96 max-w-[calc(100vw-2rem)]"
+        >
           <ComposerSkillsPanel
             skills={props.skills}
             onSelect={(name) => {

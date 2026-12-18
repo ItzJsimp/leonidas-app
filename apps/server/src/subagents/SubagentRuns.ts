@@ -88,6 +88,20 @@ export interface SpawnContext {
   readonly spendUsd: number;
 }
 
+/** Median cost of one finished helper run on a model, from the runs that reported tokens and have a price. */
+export interface MeasuredModelCost {
+  readonly model: string;
+  readonly runs: number;
+  readonly medianCostUsdPerRun: number;
+}
+
+/**
+ * What a run with no reported tokens or no price counts toward the daily cap. A guess, not a
+ * price: zero let such runs slip past the cap forever.
+ * shortcut: one flat guess for every model, replace it with the model's measured median once it has one.
+ */
+export const UNPRICED_RUN_USD = 0.25;
+
 export class SubagentRuns extends Context.Service<
   SubagentRuns,
   {
@@ -101,6 +115,11 @@ export class SubagentRuns extends Context.Service<
       input: SpawnContextInput,
       rateFor?: RateFor,
     ) => Effect.Effect<SpawnContext, SubagentRunsError>;
+    /** Median cost per run for each model, over helper runs that started on or after `sinceIso`. */
+    readonly measuredCosts: (
+      sinceIso: string,
+      rateFor?: RateFor,
+    ) => Effect.Effect<ReadonlyArray<MeasuredModelCost>, SubagentRunsError>;
   }
 >()("t3/subagents/SubagentRuns") {}
 
@@ -204,6 +223,12 @@ const priceChildren = Effect.fnUntraced(function* (
     );
   };
 });
+
+const medianOf = (values: ReadonlyArray<number>): number => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -341,17 +366,49 @@ const make = Effect.gen(function* () {
           AND COALESCE(s.started_at, s.updated_at) >= ${input.sinceIso}
       `;
       const costOf = yield* priceChildren(sql, today, rateFor);
-      // shortcut: a run with no reported tokens or no price counts as $0, so the cap can run
-      // loose until usage is reported. Tighten it if the cap proves too loose in use.
       return {
         depth: depthRows[0]?.depth ?? 0,
         runningChildren: runningRows[0]?.count ?? 0,
         callerCanSpawn: callerRows[0]?.can_spawn === 1,
-        spendUsd: today.reduce((sum, row) => sum + (costOf(row) ?? 0), 0),
+        spendUsd: today.reduce((sum, row) => sum + (costOf(row) ?? UNPRICED_RUN_USD), 0),
       } satisfies SpawnContext;
     }).pipe(Effect.mapError((cause) => new SubagentRunsError({ cause })));
 
-  return SubagentRuns.of({ list, spawnContext });
+  const measuredCosts = Effect.fn("SubagentRuns.measuredCosts")(
+    function* (sinceIso: string, rateFor?: RateFor) {
+      const finished = yield* sql<{
+        readonly child_thread_id: string;
+        readonly model: string | null;
+      }>`
+        SELECT DISTINCT s.child_thread_id,
+          COALESCE(
+            json_extract(s.payload_json, '$.model'),
+            json_extract(s.payload_json, '$.modelSelection.model'),
+            json_extract(child.payload_json, '$.modelSelection.model')
+          ) AS model
+        FROM orchestration_v2_projection_subagents AS s
+        LEFT JOIN orchestration_v2_projection_threads AS child ON child.thread_id = s.child_thread_id
+        WHERE s.child_thread_id IS NOT NULL
+          AND s.status = 'completed'
+          AND COALESCE(s.started_at, s.updated_at) >= ${sinceIso}
+      `;
+      const costOf = yield* priceChildren(sql, finished, rateFor);
+      const byModel = new Map<string, number[]>();
+      for (const row of finished) {
+        const cost = costOf(row);
+        if (row.model === null || cost === null) continue;
+        byModel.set(row.model, [...(byModel.get(row.model) ?? []), cost]);
+      }
+      return [...byModel].map(([model, costs]) => ({
+        model,
+        runs: costs.length,
+        medianCostUsdPerRun: medianOf(costs),
+      }));
+    },
+    Effect.mapError((cause) => new SubagentRunsError({ cause })),
+  );
+
+  return SubagentRuns.of({ list, spawnContext, measuredCosts });
 });
 
 export const layer = Layer.effect(SubagentRuns, make);

@@ -6,6 +6,8 @@ const THREAD_DETAILS_CARD_WIDTH = 280;
 // Beside the card, chat may narrow to this share of its normal minimum (480 px at 16 px type),
 // so a 1440 px window with both sidebars open keeps the card inline.
 const MIN_CHAT_SHARE_BESIDE_CARD = 0.75;
+// The card ends above the round Help button in the bottom right corner (.leo-help in index.css).
+const HELP_BUTTON_CLEARANCE = 64;
 
 export function resolveThreadDetailsCardDensity(
   height: number,
@@ -38,10 +40,11 @@ export function resolveThreadDetailsCardLayout({
   const x = container.width - width - gap;
   if (x - lane.padding * 2 < lane.minChatWidth * MIN_CHAT_SHARE_BESIDE_CARD) return null;
   const y = gap + topInset;
+  const fullHeight = container.height - y - HELP_BUTTON_CLEARANCE;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - gap, frame.y - y - gap)
-      : container.height - y - gap;
+      ? Math.min(fullHeight, frame.y - y - gap)
+      : fullHeight;
   if (height < 160) return null;
   return {
     x,

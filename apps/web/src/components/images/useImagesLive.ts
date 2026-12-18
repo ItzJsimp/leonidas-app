@@ -203,6 +203,8 @@ export function useImagesLive(): ImagesApi {
   return {
     retentionEnabled: state?.retentionEnabled ?? false,
     setRetention: images.setRetention,
+    agentApprovalRequired: state?.agentApproval?.required ?? true,
+    setAgentApproval: images.setAgentApproval,
     ...(state?.cloud ? { cloud: state.cloud } : {}),
     setCloud: images.setCloud,
     storageVolumes:

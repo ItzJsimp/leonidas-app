@@ -17,8 +17,8 @@ use crate::local_stt::{LocalModel, ModelStatus};
 use crate::polish::SharedDictionary;
 use crate::ws::{WsClient, WsError, WsMessage};
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -31,8 +31,10 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const KEEP_ALIVE_AFTER: Duration = Duration::from_secs(8);
 /// Wait at most 1.5 s after `CloseStream` for final results before promoting / falling back.
 const CLOSE_NO_DATA_TIMEOUT: Duration = Duration::from_millis(1500);
-/// 100 ms of 16 kHz mono audio = 1,600 samples = 3,200 PCM16 bytes.
-const PCM_FRAME_SAMPLES: usize = 1_600;
+/// 40 ms of 16 kHz mono audio = 640 samples = 1,280 PCM16 bytes (Deepgram low-latency sweet spot).
+const PCM_FRAME_SAMPLES: usize = 640;
+/// Flush partial tail audio if no new mic callback arrived within 40 ms.
+const PARTIAL_FLUSH_AFTER: Duration = Duration::from_millis(40);
 /// Sliding-window cap for local whisper preview: 25 s at 16 kHz.
 const LOCAL_WINDOW_SAMPLES: usize = 16_000 * 25;
 /// Minimum new audio before running another local whisper preview pass (~0.5 s).
@@ -43,6 +45,7 @@ const LOCAL_CADENCE: Duration = Duration::from_millis(1200);
 pub struct LiveStart {
     pub private: bool,
     pub keyterms: Vec<String>,
+    pub dropped: Arc<AtomicUsize>,
     pub on_partial: Box<dyn Fn(String) + Send + Sync>,
 }
 
@@ -69,14 +72,15 @@ fn ws_listen_url(cfg: &BackupConfig, dictionary: &SharedDictionary, extra: &[Str
         base.to_owned()
     };
     let mut url = format!(
-        "{ws_base}/listen?model={}&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&punctuate=true&endpointing=300",
+        "{ws_base}/listen?model={}&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&no_delay=true&punctuate=true&endpointing=300",
         query_value(&cfg.deepgram_model)
     );
     let mut seen: HashSet<String> = HashSet::new();
     let mut added = 0usize;
     let dict = dictionary.current();
-    // Context keyterms (project, git branch, @-files) go first, then dictionary vocabulary.
-    for term in extra.iter().map(String::as_str).chain(dict.terms()) {
+    // Dictionary vocabulary goes first (matching batch DeepgramSpeech) so custom words are never
+    // crowded out by composer context keyterms (project, git branch, @-files).
+    for term in dict.terms().chain(extra.iter().map(String::as_str)) {
         let trimmed = term.trim();
         if trimmed.is_empty() || trimmed.len() > 80 {
             continue;
@@ -187,6 +191,7 @@ impl LiveStreamer for DeepgramLiveStreamer {
         let cancelled = Arc::new(AtomicBool::new(false));
         let worker_cancelled = cancelled.clone();
         let close_timeout = self.close_timeout;
+        let dropped = opts.dropped;
         let on_partial = opts.on_partial;
 
         let handle = std::thread::Builder::new()
@@ -199,6 +204,7 @@ impl LiveStreamer for DeepgramLiveStreamer {
                     &model,
                     &dictionary,
                     &worker_cancelled,
+                    &dropped,
                     close_timeout,
                     &*on_partial,
                 )
@@ -220,22 +226,29 @@ fn run_deepgram_session(
     model: &str,
     dictionary: &SharedDictionary,
     cancelled: &AtomicBool,
+    dropped: &AtomicUsize,
     close_timeout: Duration,
     on_partial: &(dyn Fn(String) + Send + Sync),
 ) -> Option<Transcription> {
     let auth = format!("Token {key}");
     let mut ws =
         WsClient::connect(url, &[("Authorization", auth.as_str())], CONNECT_TIMEOUT).ok()?;
-    let _ = ws.set_read_timeout(Some(Duration::from_millis(20)));
     let _ = ws.set_write_timeout(Some(Duration::from_secs(3)));
+    // Non-blocking socket prevents Windows 15.6 ms timer stalls on read_message() from starving
+    // 10 ms WASAPI audio ingestion.
+    let nonblocking = ws.set_nonblocking(true).is_ok();
+    if !nonblocking {
+        let _ = ws.set_read_timeout(Some(Duration::from_millis(5)));
+    }
 
     let mut committed: Vec<String> = Vec::new();
     let mut interim = String::new();
     let mut last_emitted = String::new();
-    let mut pcm_buf: Vec<u8> = Vec::with_capacity(PCM_FRAME_SAMPLES * 2);
+    let mut pcm_buf: Vec<u8> = Vec::with_capacity(PCM_FRAME_SAMPLES * 4);
     let mut last_sent = Instant::now();
     let mut stream_open = true;
     let mut ws_healthy = true;
+    let frame_bytes = PCM_FRAME_SAMPLES * 2;
 
     let process_incoming = |ws: &mut WsClient,
                             committed: &mut Vec<String>,
@@ -243,8 +256,7 @@ fn run_deepgram_session(
                             last_emitted: &mut String,
                             ws_healthy: &mut bool|
      -> bool {
-        // Drain any ready incoming messages without blocking the audio pump.
-        for _ in 0..16 {
+        for _ in 0..64 {
             match ws.read_message() {
                 Ok(Some(WsMessage::Text(txt))) => {
                     if let Some((transcript, is_final)) = parse_deepgram_result(&txt) {
@@ -258,7 +270,9 @@ fn run_deepgram_session(
                         }
                         let combined = join_segments(committed, interim);
                         let refined = dictionary.current().apply(&combined);
-                        if !refined.is_empty() && refined != *last_emitted {
+                        if refined != *last_emitted
+                            && (!refined.is_empty() || !last_emitted.is_empty())
+                        {
                             *last_emitted = refined.clone();
                             if !cancelled.load(Ordering::Acquire) {
                                 on_partial(refined);
@@ -279,11 +293,21 @@ fn run_deepgram_session(
     };
 
     while stream_open && ws_healthy && !cancelled.load(Ordering::Acquire) {
-        match rx.recv_timeout(Duration::from_millis(25)) {
-            Ok(chunk) => {
-                samples_to_pcm16_le(&chunk, &mut pcm_buf);
-                while pcm_buf.len() >= PCM_FRAME_SAMPLES * 2 {
-                    let frame: Vec<u8> = pcm_buf.drain(..PCM_FRAME_SAMPLES * 2).collect();
+        match rx.recv_timeout(Duration::from_millis(10)) {
+            Ok(first_chunk) => {
+                samples_to_pcm16_le(&first_chunk, &mut pcm_buf);
+                loop {
+                    match rx.try_recv() {
+                        Ok(chunk) => samples_to_pcm16_le(&chunk, &mut pcm_buf),
+                        Err(TryRecvError::Empty) => break,
+                        Err(TryRecvError::Disconnected) => {
+                            stream_open = false;
+                            break;
+                        }
+                    }
+                }
+                while pcm_buf.len() >= frame_bytes {
+                    let frame: Vec<u8> = pcm_buf.drain(..frame_bytes).collect();
                     if ws.send_binary(&frame).is_err() {
                         ws_healthy = false;
                         break;
@@ -292,14 +316,14 @@ fn run_deepgram_session(
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
-                if !pcm_buf.is_empty() {
+                if !pcm_buf.is_empty() && last_sent.elapsed() >= PARTIAL_FLUSH_AFTER {
                     let frame = std::mem::take(&mut pcm_buf);
                     if ws.send_binary(&frame).is_err() {
                         ws_healthy = false;
                     } else {
                         last_sent = Instant::now();
                     }
-                } else if last_sent.elapsed() >= KEEP_ALIVE_AFTER {
+                } else if pcm_buf.is_empty() && last_sent.elapsed() >= KEEP_ALIVE_AFTER {
                     if ws.send_text(r#"{"type":"KeepAlive"}"#).is_err() {
                         ws_healthy = false;
                     } else {
@@ -320,7 +344,6 @@ fn run_deepgram_session(
                 &mut ws_healthy,
             )
         {
-            // Peer closed prematurely while audio was still open -> force batch fallback.
             if stream_open {
                 ws_healthy = false;
             }
@@ -333,11 +356,13 @@ fn run_deepgram_session(
         return None;
     }
 
-    if !ws_healthy {
+    // Never promote a transcript if any audio callback was dropped or the socket errored:
+    // hand back to lossless full-RAM batch STT so accuracy cannot silently degrade.
+    if !ws_healthy || dropped.load(Ordering::Acquire) > 0 {
+        let _ = ws.send_close();
         return None;
     }
 
-    // Flush any remaining PCM bytes before sending CloseStream.
     if !pcm_buf.is_empty() && ws.send_binary(&pcm_buf).is_err() {
         return None;
     }
@@ -345,9 +370,8 @@ fn run_deepgram_session(
         return None;
     }
 
-    // Wait up to `close_timeout` for final Deepgram results / close frame.
+    let mut finalized = false;
     let deadline = Instant::now() + close_timeout;
-    let _ = ws.set_read_timeout(Some(Duration::from_millis(50)));
     while Instant::now() < deadline && !cancelled.load(Ordering::Acquire) {
         match ws.read_message() {
             Ok(Some(WsMessage::Text(txt))) => {
@@ -357,25 +381,32 @@ fn run_deepgram_session(
                             committed.push(transcript);
                         }
                         interim.clear();
-                    } else if !transcript.is_empty() {
+                    } else {
                         interim = transcript;
                     }
                 } else if is_deepgram_metadata(&txt) {
+                    finalized = true;
                     break;
                 }
             }
             Ok(Some(WsMessage::Binary(_))) => {}
             Ok(None) => break,
-            Err(WsError::Timeout) => {}
+            Err(WsError::Timeout) => {
+                if nonblocking {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
             Err(_) => {
-                // Socket broke during close before finalizing: fall back to batch unless we
-                // already have a clean committed transcript? Be safe: fall back to batch so
-                // trailing words are never lost.
                 return None;
             }
         }
     }
     let _ = ws.send_close();
+    // Only trust the streamed transcript once Deepgram confirms finalization with Metadata;
+    // on close timeout or premature EOF, fall back to lossless batch STT on the full recording.
+    if !finalized {
+        return None;
+    }
 
     let final_raw = join_segments(&committed, &interim);
     if final_raw.trim().is_empty() {
@@ -483,13 +514,30 @@ impl LiveStreamer for LocalChunkStreamer {
                 let mut last_run = Instant::now() - cadence;
                 let mut last_emitted = String::new();
                 while !worker_stop.load(Ordering::Acquire) {
-                    match rx.recv_timeout(Duration::from_millis(100)) {
-                        Ok(chunk) => {
-                            new_samples += chunk.len();
-                            window.extend_from_slice(&chunk);
+                    match rx.recv_timeout(Duration::from_millis(50)) {
+                        Ok(first) => {
+                            new_samples += first.len();
+                            window.extend_from_slice(&first);
+                            let mut disconnected = false;
+                            loop {
+                                match rx.try_recv() {
+                                    Ok(chunk) => {
+                                        new_samples += chunk.len();
+                                        window.extend_from_slice(&chunk);
+                                    }
+                                    Err(TryRecvError::Empty) => break,
+                                    Err(TryRecvError::Disconnected) => {
+                                        disconnected = true;
+                                        break;
+                                    }
+                                }
+                            }
                             if window.len() > LOCAL_WINDOW_SAMPLES {
                                 let drop_n = window.len() - LOCAL_WINDOW_SAMPLES;
                                 window.drain(..drop_n);
+                            }
+                            if disconnected {
+                                break;
                             }
                         }
                         Err(RecvTimeoutError::Timeout) => {}
@@ -644,6 +692,7 @@ mod tests {
             .start(
                 rx,
                 LiveStart {
+                    dropped: Arc::default(),
                     private: false,
                     keyterms: vec!["leonidas-app".into()],
                     on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
@@ -688,6 +737,7 @@ mod tests {
             .start(
                 rx,
                 LiveStart {
+                    dropped: Arc::default(),
                     private: false,
                     keyterms: Vec::new(),
                     on_partial: Box::new(|_| {}),
@@ -722,6 +772,7 @@ mod tests {
             .start(
                 rx,
                 LiveStart {
+                    dropped: Arc::default(),
                     private: true,
                     keyterms: Vec::new(),
                     on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
@@ -737,5 +788,316 @@ mod tests {
         drop(tx);
         // Local chunk streamer always hands off to full-take local decode on stop.
         assert!(session.finish().is_none());
+    }
+
+    #[test]
+    fn wasapi_10ms_cadence_has_zero_drops_and_fast_finish() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let received_bytes = Arc::new(AtomicUsize::new(0));
+        let received_bytes_srv = received_bytes.clone();
+        let partial_sent_at = Arc::new(Mutex::new(Vec::<Instant>::new()));
+        let partial_sent_srv = partial_sent_at.clone();
+
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let mut next_partial_at = 6_400usize;
+            let mut n = 0usize;
+            while let Some((op, data)) = read_client_frame(&mut s) {
+                match op {
+                    0x2 => {
+                        let total =
+                            received_bytes_srv.fetch_add(data.len(), Ordering::SeqCst) + data.len();
+                        if total >= next_partial_at {
+                            n += 1;
+                            next_partial_at += 6_400;
+                            partial_sent_srv.lock().unwrap().push(Instant::now());
+                            let msg = format!(
+                                r#"{{"type":"Results","is_final":false,"channel":{{"alternatives":[{{"transcript":"word {n}"}}]}}}}"#
+                            );
+                            write_server_frame(&mut s, 0x1, msg.as_bytes());
+                        }
+                    }
+                    0x1 => {
+                        if data == br#"{"type":"CloseStream"}"# {
+                            write_server_frame(
+                                &mut s,
+                                0x1,
+                                br#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"complete lossless sentence"}]}}"#,
+                            );
+                            write_server_frame(&mut s, 0x1, br#"{"type":"Metadata"}"#);
+                            break;
+                        }
+                    }
+                    0x8 => break,
+                    _ => {}
+                }
+            }
+        });
+
+        let cfg = BackupConfig {
+            speech: vec!["deepgram".into()],
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            deepgram_model: "nova-3".into(),
+            ..BackupConfig::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict());
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(64);
+        let partial_received_at = Arc::new(Mutex::new(Vec::<Instant>::new()));
+        let partial_recv_cb = partial_received_at.clone();
+
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    dropped: Arc::default(),
+                    private: false,
+                    keyterms: vec![],
+                    on_partial: Box::new(move |_| {
+                        partial_recv_cb.lock().unwrap().push(Instant::now());
+                    }),
+                },
+            )
+            .expect("session");
+
+        let chunks = 200usize;
+        let samples_per_chunk = 160usize;
+        let mut dropped = 0usize;
+        let producer_start = Instant::now();
+        for i in 0..chunks {
+            let chunk = vec![0.1f32; samples_per_chunk];
+            if tx.try_send(chunk).is_err() {
+                dropped += 1;
+            }
+            let target = producer_start + Duration::from_millis((i as u64 + 1) * 10);
+            if let Some(wait) = target.checked_duration_since(Instant::now()) {
+                std::thread::sleep(wait);
+            }
+        }
+        let stop_at = Instant::now();
+        drop(tx);
+        let result = session.finish();
+        let stop_to_finish = stop_at.elapsed();
+        server.join().unwrap();
+
+        let got_bytes = received_bytes.load(Ordering::SeqCst);
+        let expected_bytes = chunks * samples_per_chunk * 2;
+        let sent = partial_sent_at.lock().unwrap();
+        let recvd = partial_received_at.lock().unwrap();
+        let max_partial_lag_ms = sent
+            .iter()
+            .zip(recvd.iter())
+            .map(|(s, r)| r.saturating_duration_since(*s).as_millis())
+            .max()
+            .unwrap_or(0);
+
+        assert!(
+            max_partial_lag_ms < 100,
+            "max partial delivery lag was {max_partial_lag_ms}ms (expected < 100ms)"
+        );
+        assert!(
+            recvd.len() >= 8,
+            "expected live partials during 2s stream, got {}",
+            recvd.len()
+        );
+
+        assert_eq!(dropped, 0, "dropped {dropped}/{chunks} WASAPI chunks");
+        assert_eq!(got_bytes, expected_bytes, "PCM audio truncated/dropped");
+        assert!(
+            stop_to_finish < Duration::from_millis(250),
+            "stop_to_finish took {}ms (expected < 250ms)",
+            stop_to_finish.as_millis()
+        );
+        assert!(result.is_some());
+    }
+
+    #[test]
+    fn dropped_audio_chunks_force_lossless_batch_fallback() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            while let Some((op, _)) = read_client_frame(&mut s) {
+                if op == 0x8 {
+                    break;
+                }
+            }
+        });
+
+        let cfg = BackupConfig {
+            speech: vec!["deepgram".into()],
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            deepgram_model: "nova-3".into(),
+            ..BackupConfig::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict());
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(16);
+        let dropped = Arc::new(AtomicUsize::new(0));
+
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    private: false,
+                    keyterms: vec![],
+                    dropped: dropped.clone(),
+                    on_partial: Box::new(|_| {}),
+                },
+            )
+            .expect("session");
+
+        tx.send(vec![0.1; 800]).unwrap();
+        // Simulate an overflow drop in the audio callback.
+        dropped.fetch_add(1, Ordering::Release);
+        drop(tx);
+        assert!(
+            session.finish().is_none(),
+            "finish() must return None when audio chunks were dropped so batch STT runs"
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn dictionary_terms_precede_composer_keyterms() {
+        let dict = test_dict();
+        let extra: Vec<String> = (0..60).map(|i| format!("file_{i}.ts")).collect();
+        let url = ws_listen_url(&BackupConfig::default(), &dict, &extra);
+        let dict_pos = url
+            .find("keyterm=Leonidas")
+            .expect("dictionary term must be present");
+        let extra_pos = url
+            .find("keyterm=file_0.ts")
+            .expect("composer keyterm should follow");
+        assert!(
+            dict_pos < extra_pos,
+            "dictionary terms must precede composer keyterms"
+        );
+        assert!(
+            url.contains("no_delay=true"),
+            "smart_format live streaming must enable no_delay=true: {url}"
+        );
+        assert!(
+            !url.contains("keyterm=file_55.ts"),
+            "keyterms must remain capped at MAX_KEYTERMS"
+        );
+    }
+
+    #[test]
+    fn deepgram_close_timeout_without_metadata_falls_back_to_batch() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let _ = read_client_frame(&mut s);
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"half finished"}]}}"#,
+            );
+            // Receive CloseStream but stall without sending Metadata.
+            while let Some((op, _)) = read_client_frame(&mut s) {
+                if op == 0x1 {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        });
+
+        let cfg = BackupConfig {
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            ..Default::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict())
+            .with_close_timeout(Duration::from_millis(80));
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(16);
+        let partials: Arc<Mutex<Vec<String>>> = Arc::default();
+        let partials_cb = partials.clone();
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    dropped: Arc::default(),
+                    private: false,
+                    keyterms: Vec::new(),
+                    on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
+                },
+            )
+            .unwrap();
+        tx.send(vec![0.1f32; 2_000]).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while partials.lock().unwrap().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(tx);
+        assert!(
+            session.finish().is_none(),
+            "unfinalized CloseStream timeout must return None to trigger lossless batch STT"
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn empty_non_final_result_clears_retracted_interim_word() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let _ = read_client_frame(&mut s);
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"hello"}]}}"#,
+            );
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"uh"}]}}"#,
+            );
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":""}]}}"#,
+            );
+            while let Some((op, _)) = read_client_frame(&mut s) {
+                if op == 0x1 {
+                    break;
+                }
+            }
+            write_server_frame(&mut s, 0x1, br#"{"type":"Metadata"}"#);
+        });
+
+        let cfg = BackupConfig {
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            ..Default::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict())
+            .with_close_timeout(Duration::from_secs(2));
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(16);
+        let partials: Arc<Mutex<Vec<String>>> = Arc::default();
+        let partials_cb = partials.clone();
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    dropped: Arc::default(),
+                    private: false,
+                    keyterms: Vec::new(),
+                    on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
+                },
+            )
+            .unwrap();
+        tx.send(vec![0.1f32; 2_000]).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while partials.lock().unwrap().len() < 3 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            partials.lock().unwrap().as_slice(),
+            ["hello", "hello uh", "hello"]
+        );
+        drop(tx);
+        let finalized = session.finish().expect("finalized transcript");
+        assert_eq!(finalized.text, "hello");
+        server.join().unwrap();
     }
 }

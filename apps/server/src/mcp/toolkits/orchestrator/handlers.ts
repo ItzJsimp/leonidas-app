@@ -309,9 +309,16 @@ const handlers = {
       const report = yield* benchmarks.report(
         inputs.models.map(({ model }) => ({ modelId: model })),
       );
-      const candidates = inputs.models.map((base, index) =>
-        candidateFromBenchmarks(base, report.rows[index]?.matches ?? []),
-      );
+      const measured = new Map(inputs.measuredCosts.map((cost) => [cost.model, cost]));
+      const candidates = inputs.models.map((base, index) => {
+        const cost = measured.get(base.model);
+        return {
+          ...candidateFromBenchmarks(base, report.rows[index]?.matches ?? []),
+          ...(cost === undefined
+            ? {}
+            : { runs: cost.runs, medianCostUsdPerRun: cost.medianCostUsdPerRun }),
+        };
+      });
       const result = rankModelsForTrigger({
         trigger,
         candidates,

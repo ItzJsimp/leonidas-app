@@ -17,6 +17,7 @@ import {
   setMcpServerEnabled,
   upsertMcpServer,
 } from "./mcpServersSettings.logic";
+import { ImageApprovalSetting } from "./ImageApprovalSetting";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -26,6 +27,7 @@ export function McpServersSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="tools" title="Tools">
         <McpServersSettings />
+        <ImageApprovalSetting />
       </SettingsSection>
     </SettingsPageContainer>
   );

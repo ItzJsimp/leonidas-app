@@ -9,7 +9,6 @@ import { deriveVelocitySummary } from "./chat/AgentVelocityMeter.logic";
 import { ThreadGoalControls } from "./chat/ThreadGoalControls";
 import { KeepWarmControl } from "./chat/KeepWarmControl";
 import { GoalBannerActions } from "./chat/GoalBannerActions";
-import { InMenuBar } from "./menuBar/InMenuBar";
 import { ShellCornerControls } from "./shellCorner/ShellCornerControls";
 import { parseThreadGoalCommand } from "@t3tools/shared/threadGoalCommand";
 import type { ThreadGoalControl } from "@t3tools/contracts";
@@ -120,6 +119,7 @@ import { readPastedComposerContext } from "./composerInlineTokenPaste";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { useAcknowledgeThreadWoke, useThreadActions } from "../hooks/useThreadActions";
+import { moveDraftPrompt } from "./chat/lightCopyDraft";
 import {
   deriveProviderSubagentStatus,
   deriveReportedModelSelection,
@@ -839,7 +839,7 @@ export default function ChatView(props: ChatViewProps) {
   const canReadTerminal = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
-  const { settleThread, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const { settleThread, pinThread, confirmAndUnpinThread, archiveThread } = useThreadActions();
   const routeThreadRef = useMemo(
     () => scopeThreadRef(environmentId, threadId),
     [environmentId, threadId],
@@ -853,8 +853,7 @@ export default function ChatView(props: ChatViewProps) {
   // In a split workspace every pane is mounted, but window-level shortcuts and
   // paste belong to the focused pane only.
   const paneActiveRef = useRef(true);
-  const splitPane = useSplitPane();
-  paneActiveRef.current = splitPane.active;
+  paneActiveRef.current = useSplitPane().active;
   const currentRouteThreadKeyRef = useRef<string | null>(routeThreadKey);
   useLayoutEffect(() => {
     currentRouteThreadKeyRef.current = routeThreadKey;
@@ -8606,14 +8605,32 @@ export default function ChatView(props: ChatViewProps) {
         );
         return;
       }
+      const sourceThreadRef = scopeThreadRef(environmentId, input.sourceThreadId);
+      const draftMoved =
+        input.light === true &&
+        moveDraftPrompt(useComposerDraftStore.getState(), sourceThreadRef, targetThreadRef);
       await navigate({
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(targetThreadRef),
       });
+      if (input.light === true) {
+        toastManager.add({
+          type: "info",
+          title: "Light copy ready",
+          description: draftMoved
+            ? "Your unsent text moved here. The old chat stays open."
+            : "The old chat stays open.",
+          actionProps: {
+            children: "Archive old chat",
+            onClick: () => void archiveThread(sourceThreadRef),
+          },
+        });
+      }
     },
     [
       activeEnvironmentUnavailable,
       activeThread,
+      archiveThread,
       environmentId,
       forkThreadFromRun,
       navigate,
@@ -10932,85 +10949,82 @@ export default function ChatView(props: ChatViewProps) {
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
       >
         {/* Top bar */}
-        <InMenuBar disabled={splitPane.leafId !== null}>
-          <header
-            ref={threadPanelPopoverAnchorRef}
-            data-chat-header
-            className={cn(
-              // Insets change on fullscreen and layout switches. They snap: padding is a layout property.
-              "relative bg-background",
-              isElectron
-                ? "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5"
-                : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-              "[[data-menu-bar]_&]:w-full [[data-menu-bar]_&]:bg-transparent",
-            )}
-          >
-            {isElectron && rightPanelControlsAtRoot ? (
-              <span
-                aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-44 [-webkit-app-region:no-drag]"
-              />
-            ) : null}
-            {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
-            <ChatHeader
-              keepWarmControls={
-                isServerThread ? (
-                  <KeepWarmControl
-                    key={`${environmentId}:${activeThread.id}`}
-                    environmentId={environmentId}
-                    threadId={activeThread.id}
-                    untilMs={
-                      serverProjection?.thread.keepWarmUntil
-                        ? DateTime.toEpochMillis(serverProjection.thread.keepWarmUntil)
-                        : null
-                    }
-                    cacheTtlMs={activeContextWindow?.promptCacheTtlMs}
-                    disabled={
-                      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
-                      activeEnvironmentUnavailable
-                    }
-                  />
-                ) : null
-              }
-              goalControls={
-                isServerThread ? (
-                  <ThreadGoalControls
-                    key={`${environmentId}:${activeThread.id}`}
-                    goal={appGoal}
-                    disabled={
-                      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
-                      activeEnvironmentUnavailable
-                    }
-                    request={goalRequest?.threadId === activeThread.id ? goalRequest : null}
-                    onControl={handleGoalControl}
-                  />
-                ) : null
-              }
-              activeThreadEnvironmentId={activeThread.environmentId}
-              activeThreadId={activeThread.id}
-              isServerThread={isServerThread}
-              activeThreadTitle={activeThread.title}
-              hasGoal={appGoal !== null}
-              {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
-              hostsShellCorner={reserveTitleBarControlInset}
-              activeProject={activeProject ?? null}
-              parentThreadLink={parentThreadLink}
-              onOpenThread={onOpenRelatedThread}
-              rightPanelOpen={inlineRightPanelOwnsTitleBar}
-              centerBesidePanel={threadPanelOpen && threadPanelPresentation === "inline"}
-              // The native window buttons share this title bar; the header leaves room for them.
-              nativeControlsInset={
-                isElectron && reserveTitleBarControlInset && !inlineRightPanelOwnsTitleBar
-              }
-              onNewThreadInProject={handleNewThreadInActiveProject}
-              {...(activeDraftLogicalProjectKey
-                ? { onOpenProjectSettings: handleOpenDraftProjectSettings }
-                : {})}
+        <header
+          ref={threadPanelPopoverAnchorRef}
+          data-chat-header
+          className={cn(
+            // Insets change on fullscreen and layout switches. They snap: padding is a layout property.
+            "relative bg-background",
+            isElectron
+              ? "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5"
+              : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          )}
+        >
+          {isElectron && rightPanelControlsAtRoot ? (
+            <span
+              aria-hidden
+              className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-44 [-webkit-app-region:no-drag]"
             />
-          </header>
-        </InMenuBar>
+          ) : null}
+          {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
+          {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+          <ChatHeader
+            keepWarmControls={
+              isServerThread ? (
+                <KeepWarmControl
+                  key={`${environmentId}:${activeThread.id}`}
+                  environmentId={environmentId}
+                  threadId={activeThread.id}
+                  untilMs={
+                    serverProjection?.thread.keepWarmUntil
+                      ? DateTime.toEpochMillis(serverProjection.thread.keepWarmUntil)
+                      : null
+                  }
+                  cacheTtlMs={activeContextWindow?.promptCacheTtlMs}
+                  disabled={
+                    !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
+                    activeEnvironmentUnavailable
+                  }
+                />
+              ) : null
+            }
+            goalControls={
+              isServerThread ? (
+                <ThreadGoalControls
+                  key={`${environmentId}:${activeThread.id}`}
+                  goal={appGoal}
+                  disabled={
+                    !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
+                    activeEnvironmentUnavailable
+                  }
+                  request={goalRequest?.threadId === activeThread.id ? goalRequest : null}
+                  onControl={handleGoalControl}
+                />
+              ) : null
+            }
+            activeThreadEnvironmentId={activeThread.environmentId}
+            activeThreadId={activeThread.id}
+            isServerThread={isServerThread}
+            activeThreadTitle={activeThread.title}
+            hasGoal={appGoal !== null}
+            {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
+            hostsShellCorner={reserveTitleBarControlInset}
+            activeProject={activeProject ?? null}
+            parentThreadLink={parentThreadLink}
+            onOpenThread={onOpenRelatedThread}
+            rightPanelOpen={inlineRightPanelOwnsTitleBar}
+            centerBesidePanel={threadPanelOpen && threadPanelPresentation === "inline"}
+            // The native window buttons share this title bar; the header leaves room for them.
+            nativeControlsInset={
+              isElectron && reserveTitleBarControlInset && !inlineRightPanelOwnsTitleBar
+            }
+            onNewThreadInProject={handleNewThreadInActiveProject}
+            {...(activeDraftLogicalProjectKey
+              ? { onOpenProjectSettings: handleOpenDraftProjectSettings }
+              : {})}
+          />
+        </header>
 
         {/* Main content area with optional plan sidebar */}
         {isServerThread ? (

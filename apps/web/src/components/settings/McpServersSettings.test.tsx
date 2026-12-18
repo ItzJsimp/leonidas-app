@@ -17,6 +17,7 @@ vi.mock("./useScopedSettings", () => ({
   useUpdateScopedSettings: () => updateSettings,
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("./ImageApprovalSetting", () => ({ ImageApprovalSetting: () => null }));
 vi.mock("./settingsLayout", () => ({
   SettingsPageContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SettingsSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,

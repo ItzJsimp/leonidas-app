@@ -59,6 +59,7 @@ describe("reduceScribeLive", () => {
     expect(done.captureTarget).toBeNull();
     expect(done.lastTranscript).toBe("Hello live.");
     expect(done.lastCaptureTarget).toBe("env:t1");
+    expect(done.lastTranscriptAt).toBe("t");
     expect(done.transcriptSeq).toBe(1);
   });
 

@@ -6,7 +6,7 @@ use crate::contract::{
 };
 use crate::history::{History, NewItem};
 use crate::stream_stt::{LiveSession, LiveStart, LiveStreamer};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -39,7 +39,15 @@ pub trait Recorder: Send {
     /// v1.2: new audio settings for the next recording. The current one keeps its device.
     fn configure(&mut self, _cfg: &crate::config::AudioConfig) {}
     /// v1.11: optional non-blocking 16 kHz mono PCM tap for live streaming previews.
-    fn set_pcm_sink(&mut self, _sink: Option<SyncSender<Vec<f32>>>) {}
+    fn set_pcm_sink(&mut self, _sink: Option<PcmSink>) {}
+}
+
+/// Bounded PCM16 tap shared between the audio callback and the live streamer.
+/// `dropped` increments whenever the channel is full so `finish()` falls back to lossless batch STT.
+#[derive(Clone)]
+pub struct PcmSink {
+    pub tx: SyncSender<Vec<f32>>,
+    pub dropped: Arc<AtomicUsize>,
 }
 
 /// The result of a successful transcription.
@@ -644,9 +652,14 @@ impl Engine {
             && shared.live_preview_in_chat.load(Ordering::Relaxed)
             && shared.live_streamer.is_some();
         let pcm_channel = if want_stream {
-            let (tx, rx) = sync_channel::<Vec<f32>>(64);
-            inner.recorder.set_pcm_sink(Some(tx));
-            Some(rx)
+            // 1024 x 10 ms WASAPI callbacks (~10.2 s) absorbs cold TLS handshakes without drops.
+            let (tx, rx) = sync_channel::<Vec<f32>>(1024);
+            let dropped = Arc::new(AtomicUsize::new(0));
+            inner.recorder.set_pcm_sink(Some(PcmSink {
+                tx,
+                dropped: dropped.clone(),
+            }));
+            Some((rx, dropped))
         } else {
             inner.recorder.set_pcm_sink(None);
             None
@@ -693,7 +706,7 @@ impl Engine {
 
                 // Start live streaming outside the engine mutex so callbacks never deadlock and
                 // State::Listening always precedes any Event::Partial.
-                if let (Some(cap), Some(rx), Some(streamer)) =
+                if let (Some(cap), Some((rx, dropped)), Some(streamer)) =
                     (active_capture, pcm_channel, shared.live_streamer.as_ref())
                 {
                     let engine_for_cb = self.clone();
@@ -703,6 +716,7 @@ impl Engine {
                         LiveStart {
                             private,
                             keyterms: if private { Vec::new() } else { cap.keyterms },
+                            dropped,
                             on_partial: Box::new(move |text| {
                                 engine_for_cb.emit_partial_if_current(
                                     take_gen,
@@ -790,7 +804,8 @@ impl Engine {
         }
         let mode = inner.mode.take().unwrap_or(Mode::Hold);
         let app = std::mem::take(&mut inner.app);
-        let private = inner.private || shared.transcriber.private_mode();
+        let started_private = inner.private;
+        let private = started_private || shared.transcriber.private_mode();
         let active_capture = inner.active_capture.clone();
         let live_session = inner.live_session.take();
         // Suppress Win32 Ctrl+V whenever Leonidas Chat owns this take via Composer capture.
@@ -829,6 +844,16 @@ impl Engine {
         }
         Self::set_state(shared, &mut inner, State::Processing);
         drop(inner);
+        // If Private Mode was turned on mid-take, cancel any live cloud session so
+        // its streamed result is never used and local transcription runs instead.
+        let live_session = if !started_private && private {
+            if let Some(session) = live_session {
+                session.cancel();
+            }
+            None
+        } else {
+            live_session
+        };
         let capture_target = active_capture.map(|c| c.target_key);
         let engine = self.clone();
         std::thread::Builder::new()
@@ -1781,6 +1806,67 @@ mod tests {
             other => panic!("expected Transcript, got {other:?}"),
         }
         assert!(paster.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn mid_take_private_mode_cancels_live_session_and_uses_local_stt() {
+        struct TogglePrivateStt(Arc<AtomicBool>);
+        impl Transcriber for TogglePrivateStt {
+            fn private_mode(&self) -> bool {
+                self.0.load(Ordering::Acquire)
+            }
+            fn transcribe(&self, _: &EncodedAudio) -> Result<Transcription, String> {
+                Ok(Transcription {
+                    text: "local private transcript".into(),
+                    engine: SttEngine::Local,
+                    private: true,
+                    source: "local/whisper".into(),
+                })
+            }
+        }
+
+        let private_flag = Arc::new(AtomicBool::new(false));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let streamer = Arc::new(FakeLiveStreamer {
+            partials: vec!["cloud partial".into()],
+            final_result: Some("cloud text must be discarded".into()),
+            cancelled: cancelled.clone(),
+        });
+        let engine = Engine::new(
+            Box::new(FakeRecorder {
+                duration_ms: 900,
+                ..Default::default()
+            }),
+            Box::new(TogglePrivateStt(private_flag.clone())),
+            Box::new(UpperPolish),
+            Box::new(Arc::new(FakePaster::default())),
+            250,
+            None,
+        )
+        .with_live_streamer(streamer);
+
+        engine.set_capture_lease(CaptureLeaseRequest {
+            eligible: true,
+            target_key: Some("env:thread-private".into()),
+            keyterms: Vec::new(),
+        });
+
+        let rx = engine.subscribe();
+        engine.start(Mode::Toggle, None).unwrap();
+        // Flip Private Mode ON while the take is still recording.
+        private_flag.store(true, Ordering::Release);
+        engine.stop(false).unwrap();
+
+        match next_transcript_or_error(&rx) {
+            Event::Transcript { text, .. } => {
+                assert_eq!(text, "LOCAL PRIVATE TRANSCRIPT");
+            }
+            other => panic!("expected Transcript, got {other:?}"),
+        }
+        assert!(
+            cancelled.load(Ordering::Acquire),
+            "cloud live session must be cancelled when Private Mode is enabled mid-take"
+        );
     }
 
     #[test]

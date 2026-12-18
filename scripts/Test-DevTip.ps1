@@ -10,10 +10,12 @@
     the sibling browser tests, except the files in apps/web/browserTestsKnownFailing.ts.
     A test fails the gate only when origin/main (-Base) does not already fail it (compared by test name).
   - node scripts/lint-ratchet.ts (the CI lint gate), when the script exists.
+  - `vp run knip:check` (the CI knip gate), when a file under apps/, packages/ or the knip or package config changed.
+  - The mobile dependency-graph test (apps/mobile/src/dependency-graph.test.ts), when a file under apps/mobile/src changed.
   - -Keys re-runs only the named checks (used while bisecting to a culprit branch).
   Returns one object: Status (green | red | unavailable), FailKeys, Notes.
   `unavailable` means the gate could not run (no dependencies, install failed); callers fail open.
-  Check keys: `tsc|<package>`, `test|<package>|<test file relative to the package>` and `lint|ratchet`.
+  Check keys: `tsc|<package>`, `test|<package>|<test file relative to the package>`, `lint|ratchet` and `knip|check`.
 #>
 [CmdletBinding()]
 param(
@@ -171,9 +173,14 @@ else {
         }
     }
     if ($tests.Count -gt $MaxTestFiles) { $notes.Add("test files capped at $MaxTestFiles of $($tests.Count)") }
+    # CI parity: the layer rules of the mobile app run as a normal test file.
+    $graphTest = "apps/mobile/src/dependency-graph.test.ts"
+    if ((Test-Path -LiteralPath (Join-Path $Worktree $graphTest)) -and ($changed | Where-Object { $_ -like "apps/mobile/src/*" })) { [void]$tests.Add("test|apps/mobile|src/dependency-graph.test.ts") }
     $tests | Select-Object -First $MaxTestFiles | ForEach-Object { $plan.Add($_) }
     # The CI lint gate: any lint error missing from scripts/lint-baseline.json fails the landing.
     if (Test-Path -LiteralPath (Join-Path $Worktree 'scripts/lint-ratchet.ts')) { $plan.Add('lint|ratchet') }
+    # CI parity: knip finds unused files, dependencies and exports. CI runs it on every push.
+    if ($changed | Where-Object { $_ -match '^(apps|packages)/|^(knip\.jsonc?|package\.json|pnpm-lock\.yaml)$' }) { $plan.Add('knip|check') }
 }
 
 $fail = [System.Collections.Generic.List[string]]::new()
@@ -221,6 +228,15 @@ if ($plan -contains 'lint|ratchet') {
     if ($code -ne 0) {
         $fail.Add('lint|ratchet')
         $notes.Add("lint|ratchet : $(@($out | Where-Object { $_ -match '\S' -and $_ -notmatch 'DeprecationWarning|trace-deprecation' })[0..3] -join ' | ')")
+    }
+}
+if ($plan -contains 'knip|check') {
+    Push-Location $Worktree
+    try { $out = @(& $vp run knip:check 2>&1 | ForEach-Object { "$_" -replace '\x1b\[[0-9;]*m', '' }); $code = $LASTEXITCODE }
+    finally { Pop-Location }
+    if ($code -ne 0) {
+        $fail.Add('knip|check')
+        $notes.Add("knip|check : $(@($out | Where-Object { $_ -match '\S' -and $_ -notmatch '^\$ knip|^vp run' })[0..3] -join ' | ')")
     }
 }
 if ($fail.Count -gt 0) { return Result 'red' $fail }

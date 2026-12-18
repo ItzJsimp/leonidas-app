@@ -123,3 +123,34 @@ export function spliceDraftText(existing: string, offset: number | null, inserte
   const needsTrail = after.length === 0 || !/^\s/.test(after);
   return `${before}${needsLead ? " " : ""}${clean}${needsTrail ? " " : ""}${after}`;
 }
+
+export interface CommittedTranscriptMarker {
+  readonly seq: number;
+  readonly at: string | null;
+}
+
+/**
+ * Decides whether a captured transcript snapshot represents a new take that has not
+ * yet been committed in this environment. Uses the engine timestamp (t) so a
+ * stream resubscribe (which resets 	ranscriptSeq to 0) never silently drops new takes,
+ * while still preventing split panes or remounts from double-inserting the same take.
+ */
+export function shouldCommitCapturedTranscript(
+  prev: CommittedTranscriptMarker | undefined,
+  current: {
+    readonly seq: number;
+    readonly at: string | null;
+    readonly captureTarget: string | null;
+    readonly transcript: string;
+  },
+): boolean {
+  if (!current.captureTarget || !current.transcript || current.seq === 0) {
+    return false;
+  }
+  if (!prev) return true;
+  if (current.at && prev.at) {
+    if (current.at !== prev.at) return true;
+    return current.seq > prev.seq;
+  }
+  return current.seq !== prev.seq;
+}

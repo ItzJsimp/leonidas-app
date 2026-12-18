@@ -10,7 +10,7 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const WS_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
@@ -69,6 +69,13 @@ impl Transport {
             Self::Tls(s) => s.sock.set_write_timeout(dur),
         }
     }
+
+    fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
+        match self {
+            Self::Plain(s) => s.set_nonblocking(nonblocking),
+            Self::Tls(s) => s.sock.set_nonblocking(nonblocking),
+        }
+    }
 }
 
 impl Read for Transport {
@@ -98,9 +105,13 @@ impl Write for Transport {
 
 pub struct WsClient {
     io: Transport,
-    /// Bytes read beyond the HTTP upgrade headers during handshake.
+    /// Unconsumed stream bytes (leftover after upgrade or partial WebSocket frames).
     buffered: Vec<u8>,
     buf_pos: usize,
+    /// Preserves multi-frame fragmented messages across WouldBlock / Timeout returns.
+    fragmented_opcode: Option<u8>,
+    fragmented_data: Vec<u8>,
+    write_timeout: Duration,
     mask_state: u64,
 }
 
@@ -111,12 +122,36 @@ impl WsClient {
         connect_timeout: Duration,
     ) -> Result<Self, WsError> {
         let parsed = parse_ws_url(url)?;
-        let addr = (parsed.host.as_str(), parsed.port)
+        let mut addrs: Vec<_> = (parsed.host.as_str(), parsed.port)
             .to_socket_addrs()
             .map_err(WsError::Io)?
-            .next()
-            .ok_or_else(|| WsError::Protocol("could not resolve host".into()))?;
-        let tcp = TcpStream::connect_timeout(&addr, connect_timeout).map_err(WsError::Io)?;
+            .collect();
+        if addrs.is_empty() {
+            return Err(WsError::Protocol("could not resolve host".into()));
+        }
+        // Prefer IPv4 addresses first so broken IPv6 routes cannot burn the connect budget.
+        addrs.sort_by_key(|a| !a.is_ipv4());
+        let connect_deadline = Instant::now() + connect_timeout;
+        let mut last_err = None;
+        let mut tcp_opt = None;
+        for addr in addrs {
+            let remaining = connect_deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            match TcpStream::connect_timeout(&addr, remaining) {
+                Ok(stream) => {
+                    tcp_opt = Some(stream);
+                    break;
+                }
+                Err(err) => last_err = Some(err),
+            }
+        }
+        let tcp = tcp_opt.ok_or_else(|| {
+            WsError::Io(last_err.unwrap_or_else(|| {
+                io::Error::new(io::ErrorKind::TimedOut, "websocket connect timed out")
+            }))
+        })?;
         let _ = tcp.set_nodelay(true);
         let _ = tcp.set_read_timeout(Some(connect_timeout));
         let _ = tcp.set_write_timeout(Some(connect_timeout));
@@ -203,6 +238,9 @@ impl WsClient {
             io,
             buffered: leftover,
             buf_pos: 0,
+            fragmented_opcode: None,
+            fragmented_data: Vec::new(),
+            write_timeout: Duration::from_secs(3),
             mask_state: seed,
         })
     }
@@ -211,8 +249,15 @@ impl WsClient {
         self.io.set_read_timeout(dur).map_err(WsError::Io)
     }
 
-    pub fn set_write_timeout(&self, dur: Option<Duration>) -> Result<(), WsError> {
+    pub fn set_write_timeout(&mut self, dur: Option<Duration>) -> Result<(), WsError> {
+        if let Some(d) = dur {
+            self.write_timeout = d;
+        }
         self.io.set_write_timeout(dur).map_err(WsError::Io)
+    }
+
+    pub fn set_nonblocking(&self, nonblocking: bool) -> Result<(), WsError> {
+        self.io.set_nonblocking(nonblocking).map_err(WsError::Io)
     }
 
     pub fn send_text(&mut self, text: &str) -> Result<(), WsError> {
@@ -262,136 +307,184 @@ impl WsClient {
         for (i, &b) in payload.iter().enumerate() {
             frame.push(b ^ mask[i & 3]);
         }
-        self.io.write_all(&frame).map_err(WsError::from)?;
-        self.io.flush().map_err(WsError::from)
+        self.write_all_with_timeout(&frame)
     }
 
-    fn read_exact_bytes(&mut self, dst: &mut [u8]) -> Result<(), WsError> {
-        let mut offset = 0;
-        if self.buf_pos < self.buffered.len() {
-            let avail = self.buffered.len() - self.buf_pos;
-            let take = avail.min(dst.len());
-            dst[..take].copy_from_slice(&self.buffered[self.buf_pos..self.buf_pos + take]);
-            self.buf_pos += take;
-            offset += take;
-            if self.buf_pos == self.buffered.len() {
-                self.buffered.clear();
-                self.buf_pos = 0;
+    fn write_all_with_timeout(&mut self, data: &[u8]) -> Result<(), WsError> {
+        let deadline = Instant::now() + self.write_timeout;
+        let retry = |e: io::Error| match e.kind() {
+            io::ErrorKind::Interrupted => Ok(()),
+            io::ErrorKind::WouldBlock if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(1));
+                Ok(())
+            }
+            io::ErrorKind::WouldBlock => Err(WsError::Timeout),
+            _ => Err(WsError::from(e)),
+        };
+        let mut written = 0;
+        while written < data.len() {
+            match self.io.write(&data[written..]) {
+                Ok(0) => return Err(WsError::Closed),
+                Ok(n) => written += n,
+                Err(e) => retry(e)?,
             }
         }
-        while offset < dst.len() {
-            match self.io.read(&mut dst[offset..]) {
-                Ok(0) => return Err(WsError::Closed),
-                Ok(n) => offset += n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => {
-                    // If we already read a prefix of a frame before timing out, push it back so
-                    // the next read does not corrupt framing.
-                    if offset > 0 {
-                        let mut prefix = dst[..offset].to_vec();
-                        prefix.extend_from_slice(&self.buffered[self.buf_pos..]);
-                        self.buffered = prefix;
-                        self.buf_pos = 0;
-                    }
-                    return Err(WsError::from(e));
-                }
-            }
+        while let Err(e) = self.io.flush() {
+            retry(e)?;
         }
         Ok(())
     }
 
-    /// Reads the next data message (`Text` or `Binary`). Automatically answers `Ping` frames.
-    /// Returns `Ok(None)` when the peer closes cleanly.
-    pub fn read_message(&mut self) -> Result<Option<WsMessage>, WsError> {
-        let mut fragmented_opcode: Option<u8> = None;
-        let mut assembled: Vec<u8> = Vec::new();
-        loop {
-            let mut hdr = [0u8; 2];
-            match self.read_exact_bytes(&mut hdr) {
-                Ok(()) => {}
-                Err(WsError::Closed) if fragmented_opcode.is_none() => return Ok(None),
-                Err(e) => return Err(e),
-            }
-            let fin = (hdr[0] & 0x80) != 0;
-            let opcode = hdr[0] & 0x0F;
-            let masked = (hdr[1] & 0x80) != 0;
-            let len_code = hdr[1] & 0x7F;
-            let len: usize = match len_code {
-                0..=125 => usize::from(len_code),
-                126 => {
-                    let mut b = [0u8; 2];
-                    self.read_exact_bytes(&mut b)?;
-                    usize::from(u16::from_be_bytes(b))
-                }
-                _ => {
-                    let mut b = [0u8; 8];
-                    self.read_exact_bytes(&mut b)?;
-                    let v = u64::from_be_bytes(b);
-                    usize::try_from(v)
-                        .map_err(|_| WsError::Protocol("frame length overflow".into()))?
-                }
-            };
-            if len > MAX_FRAME_BYTES || assembled.len().saturating_add(len) > MAX_FRAME_BYTES {
-                return Err(WsError::Protocol("frame exceeds size limit".into()));
-            }
-            let mask_key = if masked {
-                let mut m = [0u8; 4];
-                self.read_exact_bytes(&mut m)?;
-                Some(m)
-            } else {
-                None
-            };
-            let mut payload = vec![0u8; len];
-            if len > 0 {
-                self.read_exact_bytes(&mut payload)?;
-            }
-            if let Some(m) = mask_key {
-                for (i, b) in payload.iter_mut().enumerate() {
-                    *b ^= m[i & 3];
-                }
-            }
-            match opcode {
-                0x8 => {
-                    let _ = self.send_frame(0x8, &[]);
+    /// Parses one complete WebSocket frame from `self.buffered` without consuming partial bytes,
+    /// so non-blocking `WouldBlock` or short read timeouts can never corrupt frame alignment.
+    fn try_parse_frame(&mut self) -> Result<Option<(bool, u8, Vec<u8>)>, WsError> {
+        let avail = &self.buffered[self.buf_pos..];
+        if avail.len() < 2 {
+            return Ok(None);
+        }
+        let fin = (avail[0] & 0x80) != 0;
+        let opcode = avail[0] & 0x0F;
+        let masked = (avail[1] & 0x80) != 0;
+        let len_code = avail[1] & 0x7F;
+        let (len, mut offset): (usize, usize) = match len_code {
+            0..=125 => (usize::from(len_code), 2),
+            126 => {
+                if avail.len() < 4 {
                     return Ok(None);
                 }
-                0x9 => {
-                    let _ = self.send_frame(0xA, &payload);
+                (usize::from(u16::from_be_bytes([avail[2], avail[3]])), 4)
+            }
+            _ => {
+                if avail.len() < 10 {
+                    return Ok(None);
                 }
-                0xA => {}
-                0x1 | 0x2 => {
-                    if fin && fragmented_opcode.is_none() {
-                        return if opcode == 0x1 {
-                            String::from_utf8(payload)
-                                .map(|s| Some(WsMessage::Text(s)))
-                                .map_err(|_| WsError::Protocol("invalid UTF-8 text frame".into()))
-                        } else {
-                            Ok(Some(WsMessage::Binary(payload)))
-                        };
+                let v = u64::from_be_bytes([
+                    avail[2], avail[3], avail[4], avail[5], avail[6], avail[7], avail[8], avail[9],
+                ]);
+                let n = usize::try_from(v)
+                    .map_err(|_| WsError::Protocol("frame length overflow".into()))?;
+                (n, 10)
+            }
+        };
+        if len > MAX_FRAME_BYTES || self.fragmented_data.len().saturating_add(len) > MAX_FRAME_BYTES
+        {
+            return Err(WsError::Protocol("frame exceeds size limit".into()));
+        }
+        let mask_key = if masked {
+            if avail.len() < offset + 4 {
+                return Ok(None);
+            }
+            let m = [
+                avail[offset],
+                avail[offset + 1],
+                avail[offset + 2],
+                avail[offset + 3],
+            ];
+            offset += 4;
+            Some(m)
+        } else {
+            None
+        };
+        let total = offset.saturating_add(len);
+        if avail.len() < total {
+            return Ok(None);
+        }
+        let mut payload = avail[offset..total].to_vec();
+        if let Some(m) = mask_key {
+            for (i, b) in payload.iter_mut().enumerate() {
+                *b ^= m[i & 3];
+            }
+        }
+        self.buf_pos += total;
+        if self.buf_pos == self.buffered.len() {
+            self.buffered.clear();
+            self.buf_pos = 0;
+        } else if self.buf_pos >= 8192 {
+            self.buffered.drain(..self.buf_pos);
+            self.buf_pos = 0;
+        }
+        Ok(Some((fin, opcode, payload)))
+    }
+
+    fn fill_read_buffer(&mut self) -> Result<(), WsError> {
+        let mut tmp = [0u8; 8192];
+        loop {
+            match self.io.read(&mut tmp) {
+                Ok(0) => return Err(WsError::Closed),
+                Ok(n) => {
+                    self.buffered.extend_from_slice(&tmp[..n]);
+                    return Ok(());
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(WsError::from(e)),
+            }
+        }
+    }
+
+    /// Reads the next data message (`Text` or `Binary`). Automatically answers `Ping` frames.
+    /// Returns `Ok(None)` when the peer closes cleanly, or `Err(WsError::Timeout)` when no
+    /// complete frame is ready yet (safe to retry without losing partial frame bytes).
+    pub fn read_message(&mut self) -> Result<Option<WsMessage>, WsError> {
+        loop {
+            if let Some((fin, opcode, payload)) = self.try_parse_frame()? {
+                match opcode {
+                    0x8 => {
+                        let _ = self.send_frame(0x8, &[]);
+                        return Ok(None);
                     }
-                    fragmented_opcode = Some(opcode);
-                    assembled.clear();
-                    assembled.extend_from_slice(&payload);
-                }
-                0x0 => {
-                    let Some(op) = fragmented_opcode else {
-                        return Err(WsError::Protocol("unexpected continuation frame".into()));
-                    };
-                    assembled.extend_from_slice(&payload);
-                    if fin {
-                        let data = std::mem::take(&mut assembled);
-                        return if op == 0x1 {
-                            String::from_utf8(data)
-                                .map(|s| Some(WsMessage::Text(s)))
-                                .map_err(|_| WsError::Protocol("invalid UTF-8 text frame".into()))
-                        } else {
-                            Ok(Some(WsMessage::Binary(data)))
+                    0x9 => {
+                        let _ = self.send_frame(0xA, &payload);
+                    }
+                    0xA => {}
+                    0x1 | 0x2 => {
+                        if fin && self.fragmented_opcode.is_none() {
+                            return if opcode == 0x1 {
+                                String::from_utf8(payload)
+                                    .map(|s| Some(WsMessage::Text(s)))
+                                    .map_err(|_| {
+                                        WsError::Protocol("invalid UTF-8 text frame".into())
+                                    })
+                            } else {
+                                Ok(Some(WsMessage::Binary(payload)))
+                            };
+                        }
+                        self.fragmented_opcode = Some(opcode);
+                        self.fragmented_data.clear();
+                        self.fragmented_data.extend_from_slice(&payload);
+                    }
+                    0x0 => {
+                        let Some(op) = self.fragmented_opcode else {
+                            return Err(WsError::Protocol("unexpected continuation frame".into()));
                         };
+                        self.fragmented_data.extend_from_slice(&payload);
+                        if fin {
+                            self.fragmented_opcode = None;
+                            let data = std::mem::take(&mut self.fragmented_data);
+                            return if op == 0x1 {
+                                String::from_utf8(data)
+                                    .map(|s| Some(WsMessage::Text(s)))
+                                    .map_err(|_| {
+                                        WsError::Protocol("invalid UTF-8 text frame".into())
+                                    })
+                            } else {
+                                Ok(Some(WsMessage::Binary(data)))
+                            };
+                        }
+                    }
+                    other => {
+                        return Err(WsError::Protocol(format!("unsupported opcode {other}")));
                     }
                 }
-                other => {
-                    return Err(WsError::Protocol(format!("unsupported opcode {other}")));
+                continue;
+            }
+            match self.fill_read_buffer() {
+                Ok(()) => {}
+                Err(WsError::Closed)
+                    if self.fragmented_opcode.is_none() && self.buf_pos == self.buffered.len() =>
+                {
+                    return Ok(None);
                 }
+                Err(e) => return Err(e),
             }
         }
     }
@@ -704,5 +797,101 @@ mod tests {
         client.send_text(r#"{"type":"CloseStream"}"#).unwrap();
         assert_eq!(client.read_message().unwrap(), None);
         server.join().unwrap();
+    }
+
+    #[test]
+    fn split_frame_across_read_timeout_does_not_corrupt_framing() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let payload = br#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"intact"}]}}"#;
+            let mut frame = vec![0x81u8, payload.len() as u8];
+            frame.extend_from_slice(payload);
+            s.write_all(&frame[..2]).unwrap();
+            s.flush().unwrap();
+            std::thread::sleep(Duration::from_millis(45));
+            s.write_all(&frame[2..]).unwrap();
+            s.flush().unwrap();
+            write_server_frame(&mut s, 0x8, &1000u16.to_be_bytes());
+        });
+
+        let mut client = WsClient::connect(
+            &format!("ws://127.0.0.1:{port}/v1/listen"),
+            &[],
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_millis(15)))
+            .unwrap();
+
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        let mut got = None;
+        while std::time::Instant::now() < deadline {
+            match client.read_message() {
+                Ok(Some(WsMessage::Text(t))) => {
+                    got = Some(t);
+                    break;
+                }
+                Err(WsError::Timeout) => continue,
+                other => panic!("framing corrupted after split-frame timeout: {other:?}"),
+            }
+        }
+        server.join().unwrap();
+        assert!(got.as_deref().unwrap_or("").contains("intact"));
+    }
+
+    #[test]
+    fn nonblocking_bidirectional_stream_preserves_all_frames() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let mut total_bin = 0usize;
+            for i in 0..50usize {
+                let (op, data) = read_client_frame(&mut s).unwrap();
+                assert_eq!(op, 0x2);
+                total_bin += data.len();
+                if i % 10 == 9 {
+                    let msg = format!(r#"{{"seq":{i}}}"#);
+                    write_server_frame(&mut s, 0x1, msg.as_bytes());
+                }
+            }
+            assert_eq!(total_bin, 50 * 1280);
+            write_server_frame(&mut s, 0x8, &1000u16.to_be_bytes());
+        });
+
+        let mut client = WsClient::connect(
+            &format!("ws://127.0.0.1:{port}/v1/listen"),
+            &[],
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        client.set_nonblocking(true).unwrap();
+
+        let payload = vec![0x2Au8; 1280];
+        let mut received = Vec::new();
+        for _ in 0..50 {
+            client.send_binary(&payload).unwrap();
+            loop {
+                match client.read_message() {
+                    Ok(Some(WsMessage::Text(t))) => received.push(t),
+                    Err(WsError::Timeout) => break,
+                    other => panic!("unexpected: {other:?}"),
+                }
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            match client.read_message() {
+                Ok(Some(WsMessage::Text(t))) => received.push(t),
+                Ok(None) => break,
+                Err(WsError::Timeout) => std::thread::sleep(Duration::from_millis(2)),
+                other => panic!("unexpected on drain: {other:?}"),
+            }
+        }
+        server.join().unwrap();
+        assert_eq!(received.len(), 5);
     }
 }

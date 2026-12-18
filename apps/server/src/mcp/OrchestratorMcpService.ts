@@ -204,6 +204,8 @@ type TerminalTaskStatus = Extract<
   "completed" | "failed" | "cancelled" | "interrupted"
 >;
 
+const MEASURED_COST_WINDOW_DAYS = 90;
+
 /** What `leo_rank_models` ranks: every model a child can run, with the user's overrides. */
 export interface RankingInputs {
   readonly models: ReadonlyArray<{
@@ -215,6 +217,8 @@ export interface RankingInputs {
   }>;
   readonly banned: ReadonlyArray<string>;
   readonly pinned: ReadonlyArray<string>;
+  /** Measured cost per run by model, over the last 90 days. */
+  readonly measuredCosts: ReadonlyArray<SubagentRuns.MeasuredModelCost>;
 }
 
 export interface OrchestratorMcpServiceShape {
@@ -2977,6 +2981,13 @@ const make = Effect.gen(function* () {
         // The AIOS file leads the pin order; a ban in either place counts.
         banned: [...(aios?.banned ?? []), ...settings.subagentBannedModels],
         pinned: [...(aios?.pinned ?? []), ...settings.subagentPinnedModels],
+        measuredCosts: yield* subagentRuns
+          .measuredCosts(
+            DateTime.formatIso(DateTime.makeUnsafe(nowMs - MEASURED_COST_WINDOW_DAYS * 86_400_000)),
+            usageService.rateFor,
+          )
+          // Missing history must not stop a ranking: the price rule still applies.
+          .pipe(Effect.orElseSucceed(() => [])),
       };
     }),
     delegateTask: (callerScope, input) =>

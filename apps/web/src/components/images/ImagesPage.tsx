@@ -18,7 +18,7 @@ import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ASPECTS, SIZES, dimensionsFor } from "./catalog.logic";
 import { CreateView } from "./CreateView";
-import { ImagesHeader } from "./ImagesHeader";
+import { WindowHeader } from "../twoState/WindowHeader";
 import { WorkbenchView } from "./WorkbenchView";
 import { GalleryView } from "./GalleryView";
 import { ImagesQueueBar } from "./ImagesQueueBar";
@@ -79,9 +79,10 @@ function PreviewMenu(props: {
                 value={[preview.gpu]}
                 onValueChange={(next) => {
                   const gpu = next[0];
-                  if (gpu === "6" || gpu === "12" || gpu === "24") onChange({ gpu });
+                  if (gpu === "0" || gpu === "6" || gpu === "12" || gpu === "24") onChange({ gpu });
                 }}
               >
+                <Toggle value="0">None</Toggle>
                 <Toggle value="6">6 GB</Toggle>
                 <Toggle value="12">12 GB</Toggle>
                 <Toggle value="24">24 GB</Toggle>
@@ -138,14 +139,11 @@ function SetupSlot(props: {
   readonly offline: boolean;
   readonly checking: boolean;
 }) {
-  const slot = useRememberedHeight("images-setup", props.checking);
+  const { ref, minHeight } = useRememberedHeight("images-setup", props.checking);
   if (!props.show) return null;
   const { api } = props;
   return (
-    <div
-      ref={slot.ref}
-      style={slot.minHeight === undefined ? undefined : { minHeight: slot.minHeight }}
-    >
+    <div ref={ref} style={minHeight === undefined ? undefined : { minHeight }}>
       {props.offline ? (
         <SetupCard
           source={api.source}
@@ -157,7 +155,7 @@ function SetupSlot(props: {
         <Skeleton
           shape="card"
           className="h-40"
-          style={slot.minHeight === undefined ? undefined : { height: slot.minHeight }}
+          style={minHeight === undefined ? undefined : { height: minHeight }}
         />
       )}
     </div>
@@ -295,7 +293,9 @@ function ImagesPageBody({
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none isolate">
-      <ImagesHeader
+      <WindowHeader
+        title="Images"
+        idBase="images"
         actions={
           <>
             {sample ? (

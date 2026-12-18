@@ -1,21 +1,14 @@
 import { useSearch } from "@tanstack/react-router";
-import {
-  CircleCheckIcon,
-  CloudUploadIcon,
-  ListChecksIcon,
-  PlusIcon,
-  RefreshCwIcon,
-} from "lucide-react";
+import { CircleCheckIcon, CloudUploadIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { isElectron } from "~/env";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardCreate, workspaceOrgQuery } from "~/state/taskBoard";
@@ -487,53 +480,53 @@ export function TasksPage() {
         // Breakpoints follow the pane, not the window: in the split the pane is half the width.
         className="@container/tasks isolate h-full min-h-0 overflow-hidden overscroll-y-none"
       >
-        <WorkspacePageHeader electron={isElectron} className="gap-2 border-b border-border">
-          <ListChecksIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          {/* The title never shrinks: it was crushed to "T." at 728 px before. */}
-          <h1 className="shrink-0 text-sm font-medium">Tasks</h1>
-          {/* Wide panes: the scope sits in the header. Narrow panes move it to the toolbar row. */}
-          <div className="hidden min-w-0 max-w-48 shrink @2xl/tasks:block">{scopePicker}</div>
-          {/* One short pill in the header: the caps arrive late, and a new row pushed the board
+        <WindowHeader
+          title="Tasks"
+          actions={
+            <>
+              {/* Wide panes: the scope sits in the header. Narrow panes move it to the toolbar row. */}
+              <div className="hidden min-w-0 max-w-48 shrink @2xl/tasks:block">{scopePicker}</div>
+              {/* One short pill in the header: the caps arrive late, and a new row pushed the board
               down. The popover holds the long text. */}
-          {inPractice ? null : (
-            <TaskCapPill
-              full={fullProjects}
-              environmentId={board.environmentId}
-              onSaved={board.refresh}
-            />
-          )}
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Refresh tasks"
-              onClick={board.refresh}
-              disabled={board.isRefreshing}
-            >
-              <RefreshCwIcon
-                aria-hidden
-                className={board.isRefreshing ? "animate-spin" : undefined}
-              />
-            </Button>
-            <div className="hidden @xl/tasks:block">
-              <TaskShortcutMap
-                open={shortcutMapOpen}
-                onOpenChange={setShortcutMapOpen}
-                enabled={shortcutsOn}
-                onEnabledChange={setShortcutsOn}
-              />
-            </div>
-            <Button
-              aria-label="New task"
-              size="sm"
-              onClick={openCreate}
-              disabled={!board.environmentId || !canCreate || inPractice}
-            >
-              <PlusIcon aria-hidden />
-              <span className="hidden @xl/tasks:inline">New task</span>
-            </Button>
-          </div>
-        </WorkspacePageHeader>
+              {inPractice ? null : (
+                <TaskCapPill
+                  full={fullProjects}
+                  environmentId={board.environmentId}
+                  onSaved={board.refresh}
+                />
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Refresh tasks"
+                onClick={board.refresh}
+                disabled={board.isRefreshing}
+              >
+                <RefreshCwIcon
+                  aria-hidden
+                  className={board.isRefreshing ? "animate-spin" : undefined}
+                />
+              </Button>
+              <div className="hidden @xl/tasks:block">
+                <TaskShortcutMap
+                  open={shortcutMapOpen}
+                  onOpenChange={setShortcutMapOpen}
+                  enabled={shortcutsOn}
+                  onEnabledChange={setShortcutsOn}
+                />
+              </div>
+              <Button
+                aria-label="New task"
+                size="sm"
+                onClick={openCreate}
+                disabled={!board.environmentId || !canCreate || inPractice}
+              >
+                <PlusIcon aria-hidden />
+                <span className="hidden @xl/tasks:inline">New task</span>
+              </Button>
+            </>
+          }
+        />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">

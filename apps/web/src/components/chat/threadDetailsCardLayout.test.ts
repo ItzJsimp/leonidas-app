@@ -19,11 +19,11 @@ describe("workspace card", () => {
       right: 12,
       y: 12,
       width: 280,
-      height: 876,
+      height: 824,
     });
     expect(resolve(1344, 900)).toMatchObject({ x: 1052, width: 280 });
   });
-  it("starts below the open find bar, keeping the bottom inset", () => {
+  it("starts below the open find bar, ending above the Help button", () => {
     expect(
       resolveThreadDetailsCardLayout({
         container: { width: 1600, height: 900 },
@@ -31,7 +31,7 @@ describe("workspace card", () => {
         frame: null,
         topInset: 48,
       }),
-    ).toEqual({ x: 1308, right: 12, y: 60, width: 280, height: 828 });
+    ).toEqual({ x: 1308, right: 12, y: 60, width: 280, height: 776 });
   });
   it("hides when a readable chat lane cannot fit beside it", () => {
     expect(resolve(868, 900)).toMatchObject({ x: 576 });
@@ -39,18 +39,18 @@ describe("workspace card", () => {
   });
   it("keeps the card at the top right while the preview is freely dragged vertically", () => {
     for (const y of [12, 170, 250, 400, 648]) {
-      expect(resolve(1600, 900, y)).toEqual({ x: 1308, right: 12, y: 12, width: 280, height: 876 });
+      expect(resolve(1600, 900, y)).toEqual({ x: 1308, right: 12, y: 12, width: 280, height: 824 });
     }
   });
   it("keeps full height while a preview stays clear of the card", () => {
-    expect(resolve(1344, 900, 600)).toMatchObject({ width: 280, height: 876 });
+    expect(resolve(1344, 900, 600)).toMatchObject({ width: 280, height: 824 });
     expect(
       resolveThreadDetailsCardLayout({
         container: { width: 1600, height: 900 },
         lane,
         frame: { x: 12, y: 100, width: 320, height: 240 },
       })?.height,
-    ).toBe(876);
+    ).toBe(824);
   });
 });
 
@@ -65,7 +65,7 @@ describe("card content fitting", () => {
   it("does not fold in response to a drag while the full card can be kept clear", () => {
     for (const y of [12, 170, 225, 240, 340, 380, 611]) {
       const placement = place(y)!;
-      expect(placement).toMatchObject({ x: 1292, y: 12, height: 964 });
+      expect(placement).toMatchObject({ x: 1292, y: 12, height: 912 });
       expect(resolveThreadDetailsCardDensity(placement.height, { full: 327, compact: 182 })).toBe(
         "full",
       );
