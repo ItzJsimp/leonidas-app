@@ -29,6 +29,10 @@ _Avoid_: chat (in contracts and server code)
 The shelf in the sidebar that holds settled threads. Search covers it. The older `archivedAt` state is merged into the shelf and is not a separate place.
 _Avoid_: archived thread, hidden thread
 
+**Project chat**:
+The one default thread for a project. The user talks to it for anything in that project. It answers quick asks in place, turns real work into tasks, and hands that work to helper threads or on-duty agents. Each turn it reads recent messages, open tasks and the project memory, never its full history.
+_Avoid_: lead, stream, main chat, home chat
+
 **Turn**:
 One user-to-agent cycle. Provider work can end before checkpoint and diff work settles.
 
@@ -198,6 +202,10 @@ _Avoid_: idle handoff, pre-handoff
 A provider's own in-place compression of a session's history. In Leonidas it is only an engine backstop: users hand off instead.
 _Avoid_: light copy, handoff
 
+**Project memory**:
+A small per-project file of durable facts and preferences. The project chat and every thread in the project read it at turn start. It never lives in the project's repository.
+_Avoid_: context, notes, brief
+
 ### Sidebar and thread views
 
 **Last message from you**:
@@ -244,6 +252,22 @@ The delegation executor lane assigned to a card (`hermes`, `leonidas`, `grill`, 
 **Retired task**:
 A task closed as no longer wanted (`retired`) rather than deleted from disk, preserving history and links.
 _Avoid_: deleted task
+
+**Stopping point**:
+The short "where work stopped and what comes next" section on a task. The agent writes it. When the agent did not, it is filled from the thread's digest when the thread goes idle.
+_Avoid_: handoff (a transfer prompt), digest (a thread summary), status
+
+**Proof close**:
+A task closes with no human look when every gate is ticked with evidence, its verify check passes, and its code is on the main branch.
+_Avoid_: auto-done, auto-approve
+
+**Daily review**:
+The once-a-day batch of tasks that need human eyes (no full proof, risky, or disputed), plus a short digest of what closed by proof.
+_Avoid_: review queue, inbox
+
+**Now view**:
+The one screen across all projects that shows what waits on the user, what runs, and the top-ranked tasks for the user's time and energy. The project chat and the Tasks tab use the same ranking.
+_Avoid_: dashboard, today view, focus view
 
 ### Subagents and workflows
 
