@@ -1,6 +1,6 @@
 import { ClientSettingsSchema, PROVIDER_DISPLAY_NAMES, ServerSettings } from "@t3tools/contracts";
 
-import { START_PAGES, STARTS } from "../../teach/startsData";
+import { START_PAGES } from "../../teach/startPages";
 
 /**
  * Usage events: the only data Leonidas can send about how the app is used.
@@ -160,14 +160,13 @@ export function sanitizeUsageProperties(
     }
   }
   if (name === "start_pressed") {
-    // Page and start come from fixed lists, so no typed word can enter the event.
+    // The page is from a fixed list. The start is a short id that only the start data makes, and
+    // the pattern keeps any typed sentence out.
     const page = properties.page;
     const start = properties.start;
     if ((START_PAGES as readonly unknown[]).includes(page)) {
       clean.page = page as string;
-      if (STARTS[page as (typeof START_PAGES)[number]].some((entry) => entry.id === start)) {
-        clean.start = start as string;
-      }
+      if (typeof start === "string" && /^[a-z]+(?:-[a-z]+){0,4}$/.test(start)) clean.start = start;
     }
   }
   if (name === "setup_step_completed" || name === "setup_abandoned_at_step") {

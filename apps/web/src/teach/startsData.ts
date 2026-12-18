@@ -7,24 +7,9 @@
  *
  * Text is plain words. `{ai}` is the AI's name.
  */
-export const START_PAGES = [
-  "today",
-  "tasks",
-  "projects",
-  "memory",
-  "skills",
-  "agents",
-  "images",
-  "files",
-  "mail",
-  "scribe",
-  "marketing",
-  "content",
-  "team",
-  "accounts",
-  "journal",
-] as const;
-export type StartPage = (typeof START_PAGES)[number];
+import { START_PAGES, type StartPage } from "./startPages";
+
+export { START_PAGES, type StartPage };
 
 export type StartAction =
   | "add-folder"

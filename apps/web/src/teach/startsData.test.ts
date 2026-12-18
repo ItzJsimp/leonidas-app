@@ -55,6 +55,17 @@ describe("ready-made starts", () => {
     }
   });
 
+  it("makes every start id fit the pattern that the usage events accept", () => {
+    for (const page of START_PAGES) {
+      for (const start of STARTS[page]) {
+        expect(sanitizeUsageProperties("start_pressed", { page, start: start.id })).toEqual({
+          page,
+          start: start.id,
+        });
+      }
+    }
+  });
+
   it("counts a start press with only a page and a start from the fixed lists", () => {
     expect(
       sanitizeUsageProperties("start_pressed", { page: "tasks", start: "first-task" }),
