@@ -26,7 +26,7 @@ python <skill-folder>/scripts/resolve_tasks.py --workspace <workspace> --rank --
 
 ## 2. Grill round 1: the session (one call, 3 questions)
 
-Load [grilling](../grilling/SKILL.md) and ask in its round format with the structured question tool (Claude: `AskUserQuestion`). Do not invent a tool name. If the tool is missing, load it with ToolSearch `select:AskUserQuestion`. If that fails, a `deny` entry in the Claude `settings.json` hides it: tell the operator, and ask in chat only until it is fixed. One call, all three questions together:
+Load [grill-me](../grill-me/SKILL.md) and ask in its round format with the structured question tool (Claude: `AskUserQuestion`). Do not invent a tool name. If the tool is missing, load it with ToolSearch `select:AskUserQuestion`. If that fails, a `deny` entry in the Claude `settings.json` hides it: tell the operator, and ask in chat only until it is fixed. One call, all three questions together:
 
 1. **Time and energy.** Options: a quick slot (under 30 min, low energy), a focused block (1 to 2 hours), a deep block (2+ hours, high energy). Recommend the one that fits the time of day and the pool.
 2. **Kind of win.** Build options from the pool, not from a generic list. Examples: ship something (ready build tasks), settle decisions (`grill` lane cards), clear the review backlog (`Awaiting Review`), do the manual steps (`human` lane). Offer only kinds that exist in the pool. Recommend the kind with the most `Critical` or `High` cards.
@@ -65,7 +65,7 @@ Route badges from the script:
 | 🟢 In-Chat        | `in-chat`         | Small, clear finish line. Work here.                          |
 | 🔵 New Chat       | `prompt-composer` | Large or multi-file. Fresh context is better.                 |
 | 🟣 Subagent-Ready | `subagent`        | Autonomous card with start point and checks.                  |
-| 🟠 Grill First    | `grill`           | Decisions are open. Run `grilling` on the card first.         |
+| 🟠 Grill First    | `grill`           | Decisions are open. Run `grill-me` on the card first.         |
 | ⚪ Human Steps    | `human`           | Needs the operator's accounts or hands. Walk them through it. |
 | 🟡 Review         | `review`          | Work is done. Check it against `Done when`.                   |
 
@@ -73,10 +73,10 @@ Route badges from the script:
 
 Start in the same turn. Set the card status to `In progress` first.
 
-- **In-chat:** pick the method from the task type, not by habit. Code: `idea-to-ship` or `build` (tests first). Decisions: `grilling` on the card, then write the decisions into it. Docs and admin: do the work and check `Done when`. Review: `review-two-axis` or read the diff against `Done when`.
+- **In-chat:** pick the method from the task type, not by habit. Code: `idea-to-ship` or `build` (tests first). Decisions: `grill-me` on the card, then write the decisions into it. Docs and admin: do the work and check `Done when`. Review: `review-two-axis` or read the diff against `Done when`.
 - **Fresh chat:** run `... --draft-prompt <N>`, improve it with `prompt-composer`, and show it in a fenced block. In Leonidas, also open it with `leo_thread_launch` (`message` = the prompt, `workspaceStrategy` = `root`). The operator chose this route, so this counts as the explicit ask for a new thread.
 - **Delegate:** follow the project's subagent rule. Ask for approval if the rule requires it. Send `delegate_task` with the card path, objective, file limits and `Done when`. Check the diff and run the checks yourself before you report done. See [verify delegated work](references/hermes-plate-verify.md).
-- **Grill first or human:** run the `grilling` skill on the card (it keeps its own capture file). For `human` cards, give numbered steps of 2 minutes or less and the exact link or command for each. Use `wizard` for long flows.
+- **Grill first or human:** run the `grill-me` skill on the card (it keeps its own capture file). For `human` cards, give numbered steps of 2 minutes or less and the exact link or command for each. Use `wizard` for long flows.
 
 Finish with the proof gate in [proof-gates](references/proof-gates.md): update the card (`Done`, `Awaiting Review` or `Blocked`) with the real check result, stage only files from this task, and commit.
 

@@ -443,8 +443,8 @@ export const SKILL_PACKS: Readonly<Record<string, readonly BundledSkill[]>> = {
 /**
  * Installed for everyone, whatever goals they picked: the habits that make
  * every other session better (get the plan right first, then hand off cleanly).
- * The grill pair follows mattpocock/skills: grilling does the interview,
- * grill-me is the short command that starts it.
+ * grill-me follows mattpocock/skills: one interview skill that also keeps the
+ * glossary and decisions current.
  */
 export const CORE_SKILLS: readonly BundledSkill[] = [
   {
@@ -474,11 +474,11 @@ export const CORE_SKILLS: readonly BundledSkill[] = [
     ),
   },
   {
-    name: "grilling",
+    name: "grill-me",
     description:
-      "Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.",
+      "Grill the user relentlessly about a plan or idea, and keep the glossary and ADRs current as terms settle. Use when the user says grill me or stress-test this plan.",
     body: lines(
-      "# Grilling",
+      "# Grill me",
       "",
       "Interview the user until you both understand the plan the same way. Every decision can open more decisions that depend on it.",
       "",
@@ -488,18 +488,10 @@ export const CORE_SKILLS: readonly BundledSkill[] = [
       "4. Give each question 2 to 4 real options. Put your recommended option first, end its label with (Recommended), and say what would change your pick.",
       "5. The tool takes at most 4 questions at a time. If more are open, ask the 4 that unblock the most first.",
       "6. After each round, work out which questions the answers opened, and ask the next round.",
-      "7. Stop when no open decision is left. Give a short summary: what we decided, the tradeoffs we accepted, and the first step to build.",
+      "7. As each term settles, write it into CONTEXT.md. Record a hard-to-reverse choice as an ADR in docs/adr/.",
+      "8. Stop when no open decision is left. Give a short summary: what we decided, the tradeoffs we accepted, and the first step to build.",
       "",
       "Done looks like: the user confirms the summary, and only then does building start.",
-    ),
-  },
-  {
-    name: "grill-me",
-    description: "A relentless interview to sharpen a plan or design.",
-    body: lines(
-      "# Grill me",
-      "",
-      'Load the "grilling" skill and follow it. If you cannot load skills by name, read ../grilling/SKILL.md.',
     ),
   },
   {
