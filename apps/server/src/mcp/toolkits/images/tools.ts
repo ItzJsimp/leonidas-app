@@ -1,13 +1,18 @@
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import {
+  ImageInstallModelId,
   ImagesCancelInput,
   ImagesGenerateInput,
   ImagesState,
   ImagesGenerateResult,
+  ImagesSetupInput,
+  ImagesSetupState,
   OrchestratorMcpFailure,
   ProjectId,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import * as HardwareWatch from "#server/hardwareWatch/HardwareWatch.ts";
 import * as ImageService from "#server/images/ImageService.ts";
 import * as ProjectService from "#server/project/ProjectService.ts";
 import * as ThreadManagement from "#server/orchestration-v2/ThreadManagementService.ts";
@@ -23,11 +28,34 @@ const common = {
     ThreadManagement.ThreadManagementService,
   ],
 };
+
+const ClientRequestId = Schema.String.pipe(
+  Schema.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+);
+
+const LibraryItem = Schema.Struct({
+  id: Schema.String,
+  file: Schema.String,
+  prompt: Schema.String,
+  modelId: Schema.String,
+  modelLabel: Schema.String,
+  seed: Schema.Number,
+  kept: Schema.Boolean,
+  width: Schema.Number,
+  height: Schema.Number,
+  createdAt: Schema.Number,
+  seconds: Schema.NullOr(Schema.Number),
+  source: Schema.optional(Schema.String),
+  settings: Schema.optional(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number])),
+  ),
+});
+
 export const ImagesToolkit = Toolkit.make(
   Tool.make("leo_images_status", {
     ...common,
     description:
-      "Read local image readiness, models and recent jobs. Use jobId to follow a submitted job. Output files are relative to workspaceRoot.",
+      "Read image readiness, models, spend caps and recent jobs. Use jobId to follow a submitted job. Output files are relative to workspaceRoot.",
     parameters: Schema.Struct({
       projectId: Schema.optional(ProjectId),
       jobId: Schema.optional(Schema.String),
@@ -39,21 +67,89 @@ export const ImagesToolkit = Toolkit.make(
     }),
     success: Schema.Struct({ ...ImagesState.fields, nextOffset: Schema.NullOr(Schema.Number) }),
   }).annotate(Tool.Readonly, true),
+  Tool.make("leo_images_library", {
+    ...common,
+    description:
+      "Search past generated images and their recipes in this project by prompt text, modelId, or keptOnly.",
+    parameters: Schema.Struct({
+      projectId: Schema.optional(ProjectId),
+      query: Schema.optional(Schema.String),
+      modelId: Schema.optional(Schema.String),
+      keptOnly: Schema.optional(Schema.Boolean),
+      limit: Schema.optional(
+        Schema.Number.pipe(
+          Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })),
+        ),
+      ),
+      offset: Schema.optional(
+        Schema.Number.pipe(
+          Schema.check(Schema.isInt(), Schema.isBetween({ minimum: 0, maximum: 100000 })),
+        ),
+      ),
+    }),
+    success: Schema.Struct({
+      workspaceRoot: Schema.String,
+      imagesFolder: Schema.String,
+      total: Schema.Number,
+      nextOffset: Schema.NullOr(Schema.Number),
+      items: Schema.Array(LibraryItem),
+    }),
+  }).annotate(Tool.Readonly, true),
   Tool.make("leo_images_generate", {
     ...common,
     description:
-      "Generate a requested image locally. Read status first. Ask for local image use once per chat, then set userApproved. Pass a stable clientRequestId, reused only for retries. Follow jobId with status and display the output image.",
+      "Generate a requested image. Read status first. When the tool asks, ask the user once per chat, then set userApproved. Pass a stable clientRequestId, reused only for retries. Follow jobId with status and display the output image.",
     parameters: Schema.Struct({
       ...ImagesGenerateInput.fields,
       projectId: Schema.optional(ProjectId),
       modelIds: Schema.optional(ImagesGenerateInput.fields.modelIds),
       count: Schema.optional(ImagesGenerateInput.fields.count),
-      clientRequestId: Schema.String.pipe(
-        Schema.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
-      ),
+      clientRequestId: ClientRequestId,
       userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
     }),
     success: ImagesGenerateResult,
+  }),
+  Tool.make("leo_images_compare", {
+    ...common,
+    description:
+      "Compare two or more models on the same prompt and seed. Follow the same approval rule and spend caps as leo_images_generate.",
+    parameters: Schema.Struct({
+      projectId: Schema.optional(ProjectId),
+      prompt: ImagesGenerateInput.fields.prompt,
+      modelIds: Schema.optional(
+        Schema.Array(TrimmedNonEmptyString).check(Schema.isMinLength(2), Schema.isMaxLength(8)),
+      ),
+      seed: Schema.optional(ImagesGenerateInput.fields.seed),
+      width: Schema.optional(ImagesGenerateInput.fields.width),
+      height: Schema.optional(ImagesGenerateInput.fields.height),
+      count: Schema.optional(ImagesGenerateInput.fields.count),
+      clientRequestId: ClientRequestId,
+      userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
+    }),
+    success: Schema.Struct({
+      ...ImagesGenerateResult.fields,
+      modelIds: Schema.Array(Schema.String),
+    }),
+  }),
+  Tool.make("leo_images_install", {
+    ...common,
+    dependencies: [...common.dependencies, HardwareWatch.HardwareWatch],
+    description:
+      "Install a local image model. Ask the user for approval before installing, then set userApproved. Pass folder only to override the configured folder.",
+    parameters: Schema.Struct({
+      projectId: Schema.optional(ProjectId),
+      modelId: ImageInstallModelId,
+      folder: Schema.optional(ImagesSetupInput.fields.folder),
+      existingFolders: ImagesSetupInput.fields.existingFolders,
+      userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
+    }),
+    success: Schema.Struct({
+      ...ImagesSetupState.fields,
+      alreadyInstalled: Schema.Boolean,
+    }),
   }),
   Tool.make("leo_images_cancel", {
     ...common,

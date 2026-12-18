@@ -13,6 +13,8 @@ import {
   type ImagesImportReferenceInput,
   type ImagesDeleteInput,
   type ImagesRetentionInput,
+  type ImagesAgentApproval,
+  type ImagesAgentApprovalInput,
   type ImagesRetryInput,
   type ImagesSetBaseUrlInput,
   type ImagesSetCloudInput,
@@ -75,6 +77,11 @@ export class ImageService extends Context.Service<
       project: Project,
       input: ImagesDeleteInput,
     ) => Effect.Effect<{ readonly removed: boolean }, ImagesError>;
+    /** Reads the agent image approval setting. Pass `markSeen` when an agent asks the first time. */
+    readonly agentApproval: (markSeen?: boolean) => Effect.Effect<ImagesAgentApproval, ImagesError>;
+    readonly setAgentApproval: (
+      input: ImagesAgentApprovalInput,
+    ) => Effect.Effect<ImagesAgentApproval, ImagesError>;
     readonly setRetention: (
       input: ImagesRetentionInput,
     ) => Effect.Effect<{ readonly enabled: boolean }, ImagesError>;
@@ -190,6 +197,24 @@ const make = Effect.gen(function* () {
   const settingsFile = NodePath.join(config.stateDir, "images", "settings.json");
   const retentionFile = NodePath.join(config.stateDir, "images", "retention.json");
   let retentionEnabled = readSettings(retentionFile)["enabled"] === true;
+  const approvalFile = NodePath.join(config.stateDir, "images", "approval.json");
+  const savedApproval = readSettings(approvalFile);
+  let agentApproval: ImagesAgentApproval = {
+    required: savedApproval["required"] !== false,
+    seen: savedApproval["seen"] === true,
+  };
+  const saveApproval = (next: ImagesAgentApproval) =>
+    Effect.try({
+      try: () => {
+        NodeFS.mkdirSync(NodePath.dirname(approvalFile), { recursive: true });
+        NodeFS.writeFileSync(`${approvalFile}.tmp`, JSON.stringify(next));
+        NodeFS.renameSync(`${approvalFile}.tmp`, approvalFile);
+        agentApproval = next;
+        PubSub.publishUnsafe(changes, undefined);
+        return next;
+      },
+      catch: storage,
+    });
   let baseUrl = readSavedBaseUrl(settingsFile) ?? DEFAULT_COMFY_URL;
 
   const changes = yield* PubSub.sliding<void>(1);
@@ -297,6 +322,7 @@ const make = Effect.gen(function* () {
           ...engine.snapshot(project.workspaceRoot),
           setup: setupState,
           retentionEnabled,
+          agentApproval,
           cloud: ledger.state(openrouterKey !== null),
         }));
         // The first snapshot goes out at once. The tick checks the connection and publishes a change.
@@ -573,6 +599,14 @@ const make = Effect.gen(function* () {
         }),
         catch: storage,
       }),
+    agentApproval: Effect.fn("ImageService.agentApproval")(function* (markSeen) {
+      return markSeen && !agentApproval.seen
+        ? yield* saveApproval({ ...agentApproval, seen: true })
+        : agentApproval;
+    }),
+    setAgentApproval: Effect.fn("ImageService.setAgentApproval")(function* (input) {
+      return yield* saveApproval({ required: input.required, seen: true });
+    }),
     setRetention: Effect.fn("ImageService.setRetention")(function* (input) {
       yield* Effect.try({
         try: () => {
