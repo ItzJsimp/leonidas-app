@@ -25,6 +25,10 @@ A separate Git checkout a thread can use instead of the project's main checkout.
 The durable conversation and work history for a project. It survives provider process exits.
 _Avoid_: chat (in contracts and server code)
 
+**Archive**:
+The shelf in the sidebar that holds settled threads. Search covers it. The older `archivedAt` state is merged into the shelf and is not a separate place.
+_Avoid_: archived thread, hidden thread
+
 **Turn**:
 One user-to-agent cycle. Provider work can end before checkpoint and diff work settles.
 

@@ -34,6 +34,9 @@ old settings for the same origin.
 
 ## Use the Browser panel
 
+If the page returns status 431 (header too large), the default profile holds too many
+`localhost` cookies. Open the pairing URL with `profileId: "incognito"`.
+
 Call `preview_status`, then `preview_open` if the Browser panel is
 closed. Navigate to the complete startup pairing URL once with
 `preview_navigate`, then use `preview_snapshot` and Leonidas's interaction tools.
