@@ -15,8 +15,6 @@ import {
   buildImportedMemoryFile,
   buildQuickAnswersFile,
   fileStamp,
-  tourExtras,
-  tourStops,
   voiceFor,
 } from "../../../onboarding/setupCopy";
 import {
@@ -46,7 +44,6 @@ import { VoiceStep } from "../VoiceStep";
 import { MemoryImportPanel } from "./MemoryImportPanel";
 import { SetupPreviewBar } from "./SetupPreviewBar";
 import { SetupQuestionsScreen } from "./SetupQuestionsScreen";
-import { SetupTour } from "./SetupTour";
 
 // Same text as the no-AI result of startChat in useOnboardingChat.
 const NEEDS_AI_MESSAGE = "Connect an AI first.";
@@ -60,7 +57,7 @@ function pointsLeft(item: SetupItem, questionsAnswered: number): number {
 
 /**
  * The Finish-setup checklist and brain-strength meter on the Command tab. Every skipped setup step
- * shows here until it is done. The guided tour runs only when the person asks for it.
+ * shows here until it is done.
  */
 export function FinishSetupCard() {
   const [state, setState] = useLocalStorage(
@@ -70,7 +67,6 @@ export function FinishSetupCard() {
   );
   const environmentId = usePrimaryEnvironment()?.environmentId;
   const [openItem, setOpenItem] = useState<SetupItemId | null>(null);
-  const [touring, setTouring] = useState(false);
   // Only users who ran the new setup see this card.
   if (state.startedAt === null) return null;
 
@@ -86,17 +82,6 @@ export function FinishSetupCard() {
 
   return (
     <section aria-labelledby="finish-setup-title" className="space-y-4 rounded-xl border p-4">
-      {touring ? (
-        <SetupTour
-          stops={tourStops(voice)}
-          intro={copy.tourIntro}
-          extra={tourExtras(state.memoryPreview, state.firstTask)}
-          onClose={() => {
-            setTouring(false);
-            setState((current) => ({ ...current, tourSeen: true }));
-          }}
-        />
-      ) : null}
       <SetupPreviewBar />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -105,9 +90,6 @@ export function FinishSetupCard() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{copy.checklistLead}</p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => setTouring(true)}>
-          {state.tourSeen ? "Take the tour again" : "Take the tour"}
-        </Button>
       </div>
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between text-sm">

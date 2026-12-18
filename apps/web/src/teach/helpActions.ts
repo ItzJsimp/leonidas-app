@@ -14,6 +14,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams, resolveThreadRouteTarget } from "~/threadRoutes";
 
 import { helpAsk } from "./helpState";
+import { useTourStore } from "./tourStore";
 
 export type PlanResult =
   | { readonly ok: true; readonly threadId: ThreadId }
@@ -82,5 +83,7 @@ export function useHelpActions() {
       });
     },
     openSettings: (to: "/settings/providers" | "/settings/models") => void navigate({ to }),
+    /** Runs the first-launch tour again. */
+    startTour: () => useTourStore.getState().start(),
   };
 }

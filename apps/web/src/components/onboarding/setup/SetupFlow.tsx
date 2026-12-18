@@ -51,6 +51,7 @@ import {
 import { sourceControlEnvironment } from "../../../state/sourceControl";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { QUICK_QUESTION_COUNT, coderPreselect } from "../../../onboarding/setupState.logic";
+import { useTourStore } from "../../../teach/tourStore";
 import { DEFAULT_AI_NAME, SetupBasicsScreen, type SetupBasics } from "./SetupBasicsScreen";
 import { SetupPreviewBar } from "./SetupPreviewBar";
 import { SetupProgress } from "./SetupProgress";
@@ -160,6 +161,8 @@ function LocalSetupFlow({ environmentId }: { readonly environmentId: Environment
   const finish = async () => {
     // A failed save only means setup may show again next launch; it must not block entry now.
     await completeOnboarding().catch(() => undefined);
+    // Setup is over: the first-launch tour is due once, on the next page.
+    useTourStore.getState().arm();
     // The Command Center hosts the tour and the Finish-setup checklist.
     await navigate({ to: "/command-center", replace: true });
   };

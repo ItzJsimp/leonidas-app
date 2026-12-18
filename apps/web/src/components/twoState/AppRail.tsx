@@ -386,6 +386,8 @@ function RailLink({
   const label = railLinkLabel(item.label, badge);
   const common = {
     "aria-label": label,
+    // The first-launch tour lights up this tab.
+    "data-rail-item": item.id,
     "aria-current": current ? ("page" as const) : undefined,
     onContextMenu: pin ? (event: ReactMouseEvent) => showPinMenu(event, pin) : undefined,
     className: cn(TARGET_CLASS, current && ACTIVE_CLASS),

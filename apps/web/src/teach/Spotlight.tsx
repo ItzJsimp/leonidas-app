@@ -1,5 +1,13 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 
@@ -80,71 +88,142 @@ export function Spotlight({
     close();
     onTry();
   };
-  const above = rect.bottom + CARD_ROOM > window.innerHeight;
-  const left = Math.max(8, Math.min(rect.right - CARD_WIDTH, window.innerWidth - CARD_WIDTH - 8));
+  return (
+    <SpotlightFrame rect={rect} onClose={close} onHole={tryIt} initialFocus={tryRef}>
+      <span className="self-start rounded-full bg-info/15 px-2 text-xs font-medium text-info-foreground">
+        New
+      </span>
+      <DialogPrimitive.Title className="text-base font-semibold">
+        {fillAi(news.title, ai)}
+      </DialogPrimitive.Title>
+      <DialogPrimitive.Description className="text-sm">
+        {fillAi(news.line, ai)}
+      </DialogPrimitive.Description>
+      <div aria-hidden className="flex flex-col gap-1">
+        {news.picture.map((row) => (
+          <div key={row} className="truncate rounded-md bg-secondary px-2 py-1 text-xs">
+            {fillAi(row, ai)}
+          </div>
+        ))}
+      </div>
+      <Button ref={tryRef} className="mt-1 w-full" onClick={tryIt}>
+        Try it now
+      </Button>
+      <SpotlightQuiet onClick={close}>Later</SpotlightQuiet>
+    </SpotlightFrame>
+  );
+}
+
+/** The small quiet text in the bottom right corner of a spotlight card: Later, Skip. */
+export function SpotlightQuiet({
+  onClick,
+  children,
+}: {
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="self-end rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The dim layer, the lit hole and the card. The update spotlight and the first-launch tour both
+ * use it. With no `rect` the app is dimmed with no hole and the card sits in the middle.
+ * The card moves aside when it would cover the round Help button.
+ */
+export function SpotlightFrame({
+  rect,
+  onClose,
+  onHole,
+  initialFocus,
+  children,
+}: {
+  readonly rect: DOMRect | null;
+  /** Esc and a click outside the card. */
+  readonly onClose: () => void;
+  /** A click on the lit control. */
+  readonly onHole: () => void;
+  readonly initialFocus: RefObject<HTMLElement | null>;
+  readonly children: ReactNode;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [nudge, setNudge] = useState<number | null>(null);
+
+  const width = Math.min(CARD_WIDTH, window.innerWidth - 16);
+  const above = rect !== null && rect.bottom + CARD_ROOM > window.innerHeight;
+  const left = rect
+    ? Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
+    : (window.innerWidth - width) / 2;
+  const placement: CSSProperties = !rect
+    ? { left, top: "50%", transform: "translateY(-50%)" }
+    : {
+        left,
+        ...(above ? { bottom: window.innerHeight - rect.top + 14 } : { top: rect.bottom + 14 }),
+      };
+
+  // Where the card would sit with no nudge, from numbers, so a nudge never changes the answer.
+  // It runs after each render, because new text changes the card height.
+  useLayoutEffect(() => {
+    const height = cardRef.current?.offsetHeight ?? 0;
+    const help = document.querySelector(".leo-help:not(.leo-help-panel)")?.getBoundingClientRect();
+    if (!help || help.width === 0 || height === 0) return setNudge(null);
+    const top = !rect
+      ? (window.innerHeight - height) / 2
+      : above
+        ? rect.top - 14 - height
+        : rect.bottom + 14;
+    const overlaps =
+      left < help.right + 8 &&
+      left + width > help.left - 8 &&
+      top < help.bottom + 8 &&
+      top + height > help.top - 8;
+    setNudge(overlaps ? Math.max(8, help.left - 8 - width) : null);
+  });
+
   return (
     <DialogPrimitive.Root
       open
       onOpenChange={(next) => {
-        if (!next) close();
+        if (!next) onClose();
       }}
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Popup
-          initialFocus={tryRef}
+          initialFocus={initialFocus}
           className="fixed inset-0 z-50 outline-none"
           data-slot="spotlight"
         >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden
-            onClick={tryIt}
-            className="absolute cursor-pointer rounded-lg outline-2 outline-white"
-            style={{
-              boxShadow: "0 0 0 200vmax rgb(0 0 0 / 0.66)",
-              left: rect.left - 5,
-              top: rect.top - 5,
-              width: rect.width + 10,
-              height: rect.height + 10,
-            }}
-          />
-          <div
-            className="absolute flex flex-col gap-2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg"
-            style={{
-              left,
-              width: CARD_WIDTH,
-              ...(above
-                ? { bottom: window.innerHeight - rect.top + 14 }
-                : { top: rect.bottom + 14 }),
-            }}
-          >
-            <span className="self-start rounded-full bg-info/15 px-2 text-xs font-medium text-info-foreground">
-              New
-            </span>
-            <DialogPrimitive.Title className="text-base font-semibold">
-              {fillAi(news.title, ai)}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="text-sm">
-              {fillAi(news.line, ai)}
-            </DialogPrimitive.Description>
-            <div aria-hidden className="flex flex-col gap-1">
-              {news.picture.map((row) => (
-                <div key={row} className="truncate rounded-md bg-secondary px-2 py-1 text-xs">
-                  {fillAi(row, ai)}
-                </div>
-              ))}
-            </div>
-            <Button ref={tryRef} className="mt-1 w-full" onClick={tryIt}>
-              Try it now
-            </Button>
+          {rect ? (
             <button
               type="button"
-              onClick={close}
-              className="self-end rounded-sm px-1 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              Later
-            </button>
+              tabIndex={-1}
+              aria-hidden
+              onClick={onHole}
+              className="absolute cursor-pointer rounded-lg outline-2 outline-white"
+              style={{
+                boxShadow: "0 0 0 200vmax rgb(0 0 0 / 0.66)",
+                left: rect.left - 5,
+                top: rect.top - 5,
+                width: rect.width + 10,
+                height: rect.height + 10,
+              }}
+            />
+          ) : (
+            <div aria-hidden className="absolute inset-0 bg-black/65" />
+          )}
+          <div
+            ref={cardRef}
+            className="absolute flex flex-col gap-2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg"
+            style={{ ...placement, ...(nudge !== null ? { left: nudge } : {}), width }}
+          >
+            {children}
           </div>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>

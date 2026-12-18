@@ -15,8 +15,6 @@ import {
   buildImportedMemoryFile,
   firstTaskFrom,
   memoryPreviewFrom,
-  tourExtras,
-  tourStops,
   voiceFor,
   aiNameSuggestions,
   surpriseName,
@@ -54,26 +52,12 @@ describe("SETUP_COPY", () => {
     expect(Object.keys(SETUP_COPY.builder).sort()).toEqual(Object.keys(SETUP_COPY.everyday).sort());
   });
 
-  it("keeps jargon out of the everyday voice and the tour", () => {
+  it("keeps jargon out of the everyday voice", () => {
     const everyday = [
       ...strings(SETUP_COPY.everyday),
-      ...strings(tourStops("everyday")),
       ...SETUP_ITEMS.flatMap((item) => [item.label, item.ability]),
     ];
     for (const text of everyday) expect(text).not.toMatch(BANNED_FOR_EVERYDAY);
-  });
-});
-
-describe("tourStops", () => {
-  it("shows 5 stops to everyday users and 8 to builders", () => {
-    expect(tourStops("everyday")).toHaveLength(5);
-    expect(tourStops("builder")).toHaveLength(8);
-  });
-
-  it("keeps each line under 20 words", () => {
-    for (const stop of [...tourStops("everyday"), ...tourStops("builder")]) {
-      expect(stop.line.split(/\s+/).length).toBeLessThan(20);
-    }
   });
 });
 
@@ -143,18 +127,6 @@ describe("tour data from answers", () => {
     expect(firstTaskFrom(answers)).toBe("Make a 3-step plan: Get more done each day");
     expect(firstTaskFrom({})).toBeNull();
     expect(buildFirstTaskFile("Do X").relativePath).toBe("tasks/first-task.md");
-  });
-});
-
-describe("tourExtras", () => {
-  it("shows the user's data, or a plain line when there is none", () => {
-    expect(tourExtras(["I run a business"], "Plan X")).toEqual({
-      memory: ["It knows: I run a business"],
-      tasks: ["Plan X"],
-    });
-    const empty = tourExtras([], null);
-    expect(empty.memory?.[0]).toMatch(/^Nothing yet/);
-    expect(empty.tasks?.[0]).toMatch(/^No tasks yet/);
   });
 });
 

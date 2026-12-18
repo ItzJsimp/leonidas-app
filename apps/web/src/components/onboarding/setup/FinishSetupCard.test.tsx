@@ -114,17 +114,6 @@ it("marks an item done from its step, and the meter grows", async () => {
   expect(container.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("20");
 });
 
-it("runs the tour only on request", async () => {
-  await render({ ...skippedEverything, tourSeen: false });
-  expect(document.body.querySelector("#setup-tour-title")).toBeNull();
-  await act(async () => button("Take the tour").click());
-  expect(document.body.querySelector("#setup-tour-title")?.textContent).toBe("Home");
-  await act(async () => button("Skip tour").click());
-  expect(document.body.querySelector("#setup-tour-title")).toBeNull();
-  await act(async () => button("Take the tour again").click());
-  expect(document.body.querySelector("#setup-tour-title")).not.toBeNull();
-});
-
 it("starts the first chat, and the meter grows by 20", async () => {
   await render(skippedEverything);
   await act(async () => button("Start: Have your first chat").click());

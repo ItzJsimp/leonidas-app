@@ -28,6 +28,8 @@ export const USAGE_EVENT_NAMES = [
   "job_turned_on",
   "tip_accepted",
   "tip_refused",
+  "tour_finished",
+  "tour_skipped",
 ] as const;
 export type UsageEventName = (typeof USAGE_EVENT_NAMES)[number];
 
@@ -107,6 +109,9 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   job_turned_on: [],
   tip_accepted: [],
   tip_refused: [],
+  // How many stops the user saw. The tour is the same for everyone, so this holds no personal data.
+  tour_finished: ["stops_seen"],
+  tour_skipped: ["stops_seen"],
   aios_shape: ["aios_detected", "skills_count", "task_cards_count", "memory_files_present"],
 };
 
