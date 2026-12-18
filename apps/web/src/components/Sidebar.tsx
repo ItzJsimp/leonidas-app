@@ -1361,7 +1361,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     settledThreads.length,
     snoozedThreads.length,
     subagentThreads.length,
-    subagentsShelfExpanded,
     visibleDraftSessionCount,
     workingThreads.length,
   ]);
