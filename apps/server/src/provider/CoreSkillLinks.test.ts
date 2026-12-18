@@ -14,6 +14,7 @@ import {
   CORE_SKILLS_MANIFEST_FILE,
   CORE_SKILLS_RESYNC_DELAY,
   CORE_SKILLS_STAGING_DIR,
+  syncAiosCoreSkills,
   syncCoreSkillLinks,
   syncProviderCoreSkills,
 } from "./CoreSkillLinks.ts";
@@ -152,6 +153,46 @@ it.layer(NodeServices.layer)("CoreSkillLinks", (it) => {
           expect(yield* t.read("home/skills/gamma/SKILL.md")).toBe("my gamma");
           const manifest = JSON.parse(yield* t.read(`home/skills/${CORE_SKILLS_MANIFEST_FILE}`));
           expect(Object.keys(manifest.skills)).toEqual(["alpha"]);
+        }),
+      ),
+    );
+  });
+
+  describe("syncAiosCoreSkills", () => {
+    it.effect("refreshes only a folder that holds the manifest, and keeps an edited copy", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const t = yield* setup();
+          const aios = "aios";
+          const plain = "plain";
+          const run = syncAiosCoreSkills({
+            roots: [t.path.join(t.root, aios), t.path.join(t.root, plain), ""],
+          }).pipe(
+            Effect.provideService(HostProcess.Environment, {
+              LEONIDAS_CORE_SKILLS_PLUGIN_DIR: t.root,
+            }),
+          );
+          yield* t.write("skills/alpha/SKILL.md", "alpha v1");
+          yield* t.write("skills/beta/SKILL.md", "beta v1");
+          // A template copy: installed once through the same code the export mirrors.
+          yield* syncCoreSkillLinks({
+            sourceDir: t.path.join(t.root, "skills"),
+            targetDir: t.path.join(t.root, aios, ".agents", "skills"),
+          });
+          yield* t.write("aios/.agents/skills/beta/SKILL.md", "beta edited by the user");
+          yield* t.write("skills/alpha/SKILL.md", "alpha v2");
+          yield* t.write("skills/beta/SKILL.md", "beta v2");
+          const fiber = yield* Effect.forkChild(run);
+          yield* TestClock.adjust("89 seconds");
+          expect(yield* t.read("aios/.agents/skills/alpha/SKILL.md")).toBe("alpha v1");
+          yield* TestClock.adjust(CORE_SKILLS_RESYNC_DELAY);
+          yield* Fiber.join(fiber);
+          expect(yield* t.read("aios/.agents/skills/alpha/SKILL.md")).toBe("alpha v2");
+          expect(yield* t.read("aios/.agents/skills/beta/SKILL.md")).toBe(
+            "beta edited by the user",
+          );
+          // A folder with no manifest is never written to.
+          expect(yield* t.fileSystem.exists(t.path.join(t.root, plain))).toBe(false);
         }),
       ),
     );

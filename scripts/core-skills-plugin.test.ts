@@ -52,12 +52,17 @@ describe("core skills plugin", () => {
     write(".agents/skills/tdd/SKILL.md", "---\nname: tdd\n---\n");
     write(".agents/skills/tdd/__pycache__/x.pyc", "x");
     write(".agents/skills/tdd/refs/a.md", "a");
+    write(".agents/skills/tdd/evals/trigger.json", "{}");
+    write(".agents/skills/tdd/refs/evals/keep.md", "keep");
     write(".agents/skills/roast/SKILL.md", "---\nname: roast\n---\n");
     write("out/skills/old/SKILL.md", "stale");
     stageCoreSkillsPlugin({ repoRoot: dir, outDir: NodePath.join(dir, "out"), version: "1.0.0" });
     expect(NodeFS.readdirSync(NodePath.join(dir, "out/skills"))).toEqual(["tdd"]);
     expect(NodeFS.existsSync(NodePath.join(dir, "out/skills/tdd/refs/a.md"))).toBe(true);
     expect(NodeFS.existsSync(NodePath.join(dir, "out/skills/tdd/__pycache__"))).toBe(false);
+    // The skill's own evals folder is left out, a nested folder with that name is not.
+    expect(NodeFS.existsSync(NodePath.join(dir, "out/skills/tdd/evals"))).toBe(false);
+    expect(NodeFS.existsSync(NodePath.join(dir, "out/skills/tdd/refs/evals/keep.md"))).toBe(true);
   });
 
   it("packs the plugin into one file that holds every staged file", () => {

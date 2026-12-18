@@ -34,6 +34,7 @@ import * as EffectWorker from "./orchestration-v2/EffectWorker.ts";
 import * as LegacyV1ThreadImporter from "./orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
+import { syncAiosCoreSkills } from "./provider/CoreSkillLinks.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
@@ -593,6 +594,23 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     ).pipe(
       Effect.catch((cause) =>
         Effect.logWarning("Failed to load projects for automatic pull", { cause }),
+      ),
+      forkParked,
+    );
+
+    // The AIOS template carries managed copies of the core skills. This refreshes the untouched ones.
+    yield* runStartupPhase(
+      "aios.core-skills",
+      Effect.gen(function* () {
+        const projects = yield* (yield* ProjectStore.ProjectStoreV2).listShells();
+        const settings = yield* serverSettings.getSettings;
+        yield* syncAiosCoreSkills({
+          roots: [settings.aiosRoot, ...projects.map((project) => project.workspaceRoot)],
+        });
+      }),
+    ).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Failed to refresh the AIOS core skills", { cause }),
       ),
       forkParked,
     );
