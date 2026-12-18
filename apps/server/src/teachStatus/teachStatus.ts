@@ -9,11 +9,13 @@ import {
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { homedir } from "node:os";
+import * as Schema from "effect/Schema";
+import * as NodeOS from "node:os";
 
 import * as ServerConfig from "../config.ts";
 
 const FILE = "teach-status.json";
+const Json = Schema.fromJsonString(Schema.Unknown);
 
 /**
  * Merges the client record with the device file and the AIOS copy, writes the merge back to every
@@ -27,7 +29,7 @@ export const syncTeachStatus = Effect.fn("teachStatus.sync")(function* (
   const { stateDir } = yield* ServerConfig.ServerConfig;
 
   const folder = input.aiosFolder?.startsWith("~")
-    ? path.join(homedir(), input.aiosFolder.slice(1))
+    ? path.join(NodeOS.homedir(), input.aiosFolder.slice(1))
     : input.aiosFolder;
   // The copy goes only into a folder that already exists, so a typo never creates a stray folder.
   const folderExists =
@@ -39,7 +41,8 @@ export const syncTeachStatus = Effect.fn("teachStatus.sync")(function* (
 
   const read = (file: string) =>
     fs.readFileString(file).pipe(
-      Effect.flatMap((text) => Effect.try(() => parseTeachStatus(JSON.parse(text)))),
+      Effect.flatMap((text) => Schema.decodeEffect(Json)(text)),
+      Effect.map(parseTeachStatus),
       Effect.orElseSucceed((): TeachStatus => EMPTY_TEACH_STATUS),
     );
   const copies = yield* Effect.forEach(targets, read);
@@ -48,12 +51,11 @@ export const syncTeachStatus = Effect.fn("teachStatus.sync")(function* (
   yield* Effect.forEach(targets, (file, index) =>
     sameTeachStatus(copies[index]!, merged)
       ? Effect.void
-      : fs
-          .makeDirectory(path.dirname(file), { recursive: true })
-          .pipe(
-            Effect.andThen(fs.writeFileString(file, `${JSON.stringify(merged)}\n`)),
-            Effect.ignore,
-          ),
+      : fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
+          Effect.andThen(Schema.encodeEffect(Json)(merged)),
+          Effect.flatMap((text) => fs.writeFileString(file, `${text}\n`)),
+          Effect.ignore,
+        ),
   );
   return merged;
 });
