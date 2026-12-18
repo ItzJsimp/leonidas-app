@@ -94,7 +94,7 @@ function CodexRow({
     <div>
       <AgentRow
         driver="codex"
-        name="Codex"
+        name="ChatGPT"
         detail={
           state === "ready"
             ? "Connected to ChatGPT."

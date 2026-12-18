@@ -161,3 +161,36 @@ export const gitRunSummary = (
     return { files: [...files], commits };
   });
 };
+
+const COMMITS_LIMIT = 10;
+
+/**
+ * Short SHA and subject of the commits made in `cwd` between the run start and end, newest first.
+ * One git call with a 5 second limit; empty on any failure, so the run note is never blocked.
+ */
+export const gitRunCommits = (
+  runner: ProcessRunner.ProcessRunner["Service"],
+  cwd: string,
+  since: string,
+  until: string | null,
+): Effect.Effect<ReadonlyArray<string>> =>
+  runner
+    .run({
+      command: "git",
+      args: [
+        "log",
+        `--since=${since}`,
+        ...(until === null ? [] : [`--until=${until}`]),
+        `-n${COMMITS_LIMIT}`,
+        "--pretty=format:%h %s",
+      ],
+      cwd,
+      timeout: "5 seconds",
+      maxOutputBytes: 64 * 1024,
+    })
+    .pipe(
+      Effect.map((out) =>
+        out.code === 0 ? out.stdout.split(/\r?\n/).filter((l) => l !== "") : [],
+      ),
+      Effect.orElseSucceed(() => []),
+    );
