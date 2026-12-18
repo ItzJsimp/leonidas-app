@@ -197,7 +197,6 @@
   "apps/web/src/components/chat/ProviderModelPicker.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/chat/ProviderReadinessControl.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/chat/ProviderReadinessControl.test.tsx\tt3code(require-disposable-render)": 2,
-  "apps/web/src/components/chat/ThreadDetailsContext.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/chat/ThreadDetailsUsage.banked-reset.test.tsx\tt3code(require-disposable-render)": 2,
   "apps/web/src/components/chat/ThreadDetailsUsage.refresh.test.tsx\tt3code(require-disposable-render)": 2,
   "apps/web/src/components/chat/ThreadDetailsUsage.reset-refresh.test.tsx\tt3code(require-disposable-render)": 2,
