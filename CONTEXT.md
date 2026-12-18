@@ -96,7 +96,7 @@ One configured provider, with its own settings and lifecycle. Multiple instances
 The boundary translating a provider's native protocol into Leonidas operations and events.
 
 **Session**:
-The provider runtime attached to a thread. A session can be stopped and resumed without deleting the thread.
+The provider runtime attached to a thread. A session can be stopped and resumed without deleting the thread. A handoff ends one session and starts the next in the same thread. Users see each one as "Session N of M".
 
 **Runtime mode**:
 The thread's permission policy.
@@ -171,23 +171,31 @@ A per-thread switch that sends cheap pings for a fixed time so the prompt cache 
 _Avoid_: keep-alive, cache refresh
 
 **Digest**:
-A saved rolling summary of a thread, updated in the background at no provider quota cost. Used to seed a smaller provider session.
+A saved rolling summary of a thread, updated in the background at no provider quota cost. Writes the handoff brief when the outgoing agent cannot (cold cache or no quota).
 _Avoid_: compact summary
 
 **Light copy**:
 A forked child thread seeded with the parent's digest and newest messages instead of the full provider session history.
 _Avoid_: full fork
 
-**Resume from digest** _(Planned)_:
-Restart the provider session of the same thread with the digest as context, instead of replaying the full history.
-_Avoid_: new thread, compact
-
 **Handoff**:
-A structured context-transfer prompt or snapshot carried when moving work to a new thread or switching providers.
-_Avoid_: digest
+The one context action: end the thread's current session and start a new session in the same thread, seeded with a handoff brief. The same path carries context when the user switches provider or model.
+_Avoid_: compact, new chat, resume from digest
+
+**Handoff brief**:
+The small plain-text summary the outgoing agent writes for the next session: goal, settled decisions, current state, next steps, files and open questions. Always loaded by the next session.
+_Avoid_: digest, resume prompt, summary
+
+**Deep notes**:
+Longer notes written with the handoff brief: decisions with their reasons, dead ends and open doubts. The next session loads them only on request.
+_Avoid_: long brief, full brief
+
+**Early save**:
+Writing the handoff brief and deep notes while an idle thread's prompt cache is still warm, so a later handoff never sends a turn to a cold session.
+_Avoid_: idle handoff, pre-handoff
 
 **Compaction**:
-In-place compression of the active provider session's conversation history on the same thread (manually or while idle before cache expiry).
+A provider's own in-place compression of a session's history. In Leonidas it is only an engine backstop: users hand off instead.
 _Avoid_: light copy, handoff
 
 ### Sidebar and thread views
