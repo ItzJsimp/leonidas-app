@@ -12,7 +12,7 @@ import {
 } from "../../state/desktopUpdate";
 import { runningThreadCountAtom } from "../../state/threads";
 import { installDesktopUpdate, retryDesktopUpdateDownload } from "../desktopUpdate.actions";
-import { resolveUpdatePill, summarizeUpdate } from "../desktopUpdate.logic";
+import { localBuildLabel, resolveUpdatePill, summarizeUpdate } from "../desktopUpdate.logic";
 import { Button } from "../ui/button";
 import { openReleaseHistoryDialog } from "../desktop/ReleaseHistoryDialog";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -81,6 +81,7 @@ function ReadyPill({
   const autoInstall = useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe);
   const showDetails = useUpdateDetailsStore((store) => store.show);
   const summary = summarizeUpdate(state);
+  const localSha = state.status === "downloaded" ? undefined : state.localUpdateSha;
   const showMore = summary.moreCount > 0 || summary.spansReleases;
   const moreLabel = summary.moreCount > 0 ? `${summary.moreCount} more changes` : "More changes";
 
@@ -127,7 +128,11 @@ function ReadyPill({
               className="absolute -top-1 -right-1 size-1.5 rounded-full bg-state ring-2 ring-sidebar-control-surface"
             />
           </span>
-          {expanded ? <span className="whitespace-nowrap">Update ready</span> : null}
+          {expanded ? (
+            <span className="whitespace-nowrap">
+              {localSha ? `${localBuildLabel(localSha)} ready` : "Update ready"}
+            </span>
+          ) : null}
         </PopoverTrigger>
         <PopoverPopup side="top" align="start" aria-label="What changed in this update">
           {confirming ? (
@@ -143,7 +148,9 @@ function ReadyPill({
             <div className="w-80 max-w-[calc(100vw-2rem)]">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">
-                  Leonidas {summary.version ?? state.availableVersion ?? ""}
+                  {localSha
+                    ? localBuildLabel(localSha)
+                    : `Leonidas ${summary.version ?? state.availableVersion ?? ""}`}
                 </h2>
                 <span className="rounded-full bg-state px-2 py-px text-3xs font-medium text-state-foreground">
                   Ready
@@ -176,9 +183,11 @@ function ReadyPill({
               ) : null}
               <div className="mt-2 flex items-center gap-3 border-t border-border pt-3">
                 <p className="flex-1 text-xs text-muted-foreground">
-                  {autoInstall
-                    ? "Installs by itself when your AI is done, or when you quit."
-                    : "Automatic install is off. Restart when you are ready."}
+                  {localSha && autoInstall
+                    ? "Applies by itself when your AI is done."
+                    : autoInstall
+                      ? "Installs by itself when your AI is done, or when you quit."
+                      : "Automatic install is off. Restart when you are ready."}
                 </p>
                 <Button size="sm" variant="outline" onClick={restart}>
                   Restart now

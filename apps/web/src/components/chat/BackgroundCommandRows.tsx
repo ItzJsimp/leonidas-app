@@ -96,7 +96,8 @@ export function BackgroundCommandRows(props: {
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const updateState = useDesktopUpdateState();
   const holding = updateWaitCount({
-    updateDownloaded: updateState?.status === "downloaded",
+    updateDownloaded:
+      updateState?.status === "downloaded" || updateState?.localUpdateSha !== undefined,
     autoInstall: useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe),
     tasks: props.tasks,
   });

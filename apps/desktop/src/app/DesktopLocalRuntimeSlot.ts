@@ -29,6 +29,34 @@ export function resolveLocalRuntimeSlotSha(input: LocalRuntimeSlotInput): string
   }
 }
 
+const parseJson = (text: string | null): Record<string, unknown> | null => {
+  try {
+    const value = JSON.parse(text ?? "") as unknown;
+    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The sha a relaunch would apply: ready.json names a healthy current slot that is not the running one. */
+export function resolveLocalRuntimeUpdate(input: {
+  readonly runningSha: string | null;
+  readonly appVersion: string;
+  readonly readyJson: string | null;
+  readonly slotJson: string | null;
+}): string | null {
+  const ready = parseJson(input.readyJson);
+  const slot = parseJson(input.slotJson);
+  if (typeof ready?.sha !== "string" || ready.sha === input.runningSha) return null;
+  return slot?.sha === ready.sha && slot.appVersion === input.appVersion && slot.healthy !== false
+    ? ready.sha
+    : null;
+}
+
+/** True when the running slot was marked bad: the UI must reload from the packaged build to match the server. */
+export const shouldRelaunchAfterRollback = (runningSha: string | null, slotJson: string | null) =>
+  runningSha !== null && parseJson(slotJson)?.healthy === false;
+
 export const localRuntimeSlotDir = (stateDir: string) =>
   NodePath.join(stateDir, "local-runtime", "current");
 
@@ -49,6 +77,22 @@ export function readLocalRuntimeSlotSha(
     enabled: NodeFS.existsSync(NodePath.join(input.stateDir, "local-runtime", "enabled")),
     slotJson: read(NodePath.join(localRuntimeSlotDir(input.stateDir), "slot.json")),
   });
+}
+
+export function readLocalRuntimeFiles(stateDir: string) {
+  const read = (file: string) => {
+    try {
+      return NodeFS.readFileSync(file, "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const root = NodePath.join(stateDir, "local-runtime");
+  return {
+    enabled: NodeFS.existsSync(NodePath.join(root, "enabled")),
+    readyJson: read(NodePath.join(root, "ready.json")),
+    slotJson: read(NodePath.join(localRuntimeSlotDir(stateDir), "slot.json")),
+  };
 }
 
 export function markLocalRuntimeSlotUnhealthy(stateDir: string): void {

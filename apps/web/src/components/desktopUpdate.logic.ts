@@ -179,6 +179,9 @@ export function shouldInstallAutomatically(input: {
   );
 }
 
+/** Label for the pill of a staged local build, which has no version number. */
+export const localBuildLabel = (sha: string) => `Local build ${sha.slice(0, 7)}`;
+
 export type UpdatePillKind = "ready" | "paused" | "downloading";
 
 /** What the rail pill shows. Every update shows a mark by default. "Notable only" hides small fixes. */
@@ -187,6 +190,8 @@ export function resolveUpdatePill(
   level: UpdateNoticeLevel,
 ): UpdatePillKind | null {
   if (!state || level === "never") return null;
+  // A staged local build has no release notes, so it skips the "notable only" filter.
+  if (state.localUpdateSha !== undefined && state.status !== "downloaded") return "ready";
   if (level === "notable" && !state.releaseNotes.some((note) => note.notable === true)) return null;
   const failed = state.errorContext === "download" || state.errorContext === "install";
   if (failed && state.canRetry) return "paused";
