@@ -11,7 +11,7 @@ kind: procedure
 load: on-demand
 owner: shared
 verified: 2026-08-21
-related: ["skills-index", "windows-debloat", "pc-systems-engineer", "drive-taxonomy"]
+related: ["skills-index", "windows-debloat", "fix-my-computer", "drive-taxonomy"]
 generated: false
 disable-model-invocation: true
 license: MIT
