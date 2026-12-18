@@ -3,6 +3,7 @@ import { vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
@@ -34,7 +35,14 @@ const server = McpHttpServer.toolkitRegistration(ActionToolkit, layer).pipe(
   Layer.provide(
     Layer.mergeAll(
       Layer.succeed(LocalModelsService.LocalModelsService, models as never),
-      Layer.succeed(ScribeEngine.ScribeEngine, {} as never),
+      Layer.succeed(ScribeEngine.ScribeEngine, {
+        getDictionary: Effect.succeed({ replacements: [] }),
+        putDictionary: (dictionary: unknown) =>
+          Effect.sync(() => {
+            dictionaryWrites.push(dictionary);
+            return dictionary;
+          }),
+      } as never),
       Layer.succeed(ThreadManagementService.ThreadManagementService, {} as never),
     ),
   ),
@@ -62,6 +70,17 @@ const fullAccessClient: McpInvocationContext.McpInvocationScope = {
   thread: undefined,
   client: { sessionId: "session", label: "Claude Code", access: "full-access" },
 };
+
+const dictionaryWrites: unknown[] = [];
+const callDictionaryAdd = (heard: string, meant: string) =>
+  McpServer.McpServer.pipe(
+    Effect.flatMap((mcp) =>
+      mcp.callTool({ name: "leo_scribe_dictionary_add", arguments: { heard, meant } }),
+    ),
+    Effect.map(({ isError }) => ({ isError })),
+    Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccessClient),
+    Effect.provideService(McpSchema.McpServerClient, mcpClient),
+  );
 
 const callRun = (model: string) =>
   McpServer.McpServer.pipe(
@@ -101,6 +120,25 @@ describe("leo_local_models_run", () => {
         expect(result.isError).toBe(false);
         expect(calls.answer).toEqual(["installed:1b"]);
         expect(calls.other).toEqual([]);
+      }),
+    );
+  });
+});
+
+describe("leo_scribe_dictionary_add", () => {
+  it.layer(server)("handler", (it) => {
+    it.effect("writes one pair and logs the call", () =>
+      Effect.gen(function* () {
+        const logged: unknown[] = [];
+        const logger = Logger.make(({ message }) => {
+          logged.push(message);
+        });
+        const result = yield* callDictionaryAdd("Lite LLM", "LiteLLM").pipe(
+          Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+        );
+        expect(result.isError).toBe(false);
+        expect(dictionaryWrites).toHaveLength(1);
+        expect(JSON.stringify(logged)).toContain("leo_scribe_dictionary_add");
       }),
     );
   });
