@@ -1,6 +1,6 @@
 import { EnvironmentId, ScheduledTaskUpsertInput } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 
@@ -94,17 +94,19 @@ import { ReadyJobs } from "./ReadyJobs";
 
 const onTurnedOn = vi.fn();
 
-beforeEach(() => {
+/** Each test starts from a clean state: an account, a scratch folder and a saving command. */
+const view = (patch: Partial<typeof mocks> = {}) => {
   vi.clearAllMocks();
-  mocks.model = { instanceId: "codex", model: "test-model" };
-  mocks.scratchRoot = "/scratch";
+  Object.assign(mocks, {
+    model: { instanceId: "codex", model: "test-model" },
+    scratchRoot: "/scratch",
+    ...patch,
+  });
   mocks.upsert.mockResolvedValue({ _tag: "Success" });
-});
-
-const view = () =>
-  render(
+  return render(
     <ReadyJobs environmentId={EnvironmentId.make("local")} tasks={[]} onTurnedOn={onTurnedOn} />,
   );
+};
 
 const turnOn = (screen: Awaited<ReturnType<typeof view>>, name: string) =>
   screen.getByRole("button", { name: `Turn on ${name}` }).click();
@@ -126,16 +128,14 @@ it("saves a real scheduled job when the user turns one on", async () => {
 });
 
 it("uses the AI folder when the computer cannot run without a project", async () => {
-  mocks.scratchRoot = null;
-  await using screen = await view();
+  await using screen = await view({ scratchRoot: null });
   await turnOn(screen, "Morning plan");
   await vi.waitFor(() => expect(mocks.upsert).toHaveBeenCalledOnce());
   expect(mocks.upsert.mock.calls[0]![0].input.projectId).toBe("folder");
 });
 
 it("says an AI account is needed and saves nothing without one", async () => {
-  mocks.model = null;
-  await using screen = await view();
+  await using screen = await view({ model: null });
   await turnOn(screen, "Morning plan");
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain("This job needs an AI account."),
