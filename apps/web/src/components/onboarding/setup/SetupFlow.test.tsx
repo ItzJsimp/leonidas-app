@@ -120,6 +120,26 @@ it("waits for this computer instead of flashing the old wizard", async () => {
   expect(document.body.querySelector('[role="status"]')).not.toBeNull();
 });
 
+it("reopens on the last setup step with the typed first name", async () => {
+  await act(async () => root.render(<SetupFlow localAvailable onDone={() => {}} />));
+  const name = document.body.querySelector('input[placeholder="Your first name"]');
+  if (!(name instanceof HTMLInputElement)) throw new Error("no first-name field");
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(name, "Alex");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => button("Continue").click());
+  await act(async () => button("Continue without an AI").click());
+  expect(document.body.querySelector('[aria-label="About you, current step"]')).not.toBeNull();
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await act(async () => root.render(<SetupFlow localAvailable onDone={() => {}} />));
+  expect(document.body.querySelector('[aria-label="About you, current step"]')).not.toBeNull();
+  expect(storedState().draftBasics?.userName).toBe("Alex");
+});
+
 async function reachQuestions() {
   await act(async () => root.render(<SetupFlow localAvailable onDone={() => {}} />));
   await act(async () => button("Continue").click());

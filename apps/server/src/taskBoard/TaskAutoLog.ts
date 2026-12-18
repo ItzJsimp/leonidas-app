@@ -333,8 +333,8 @@ export const make = Effect.gen(function* () {
           Effect.logWarning("task review notice skipped", { cause: Cause.pretty(cause) }),
         ),
       ),
-    commitsOf: ({ threadId, run }) =>
-      Effect.gen(function* () {
+    commitsOf: Effect.fn("TaskAutoLog.commitsOf")(
+      function* ({ threadId, run }) {
         const shell = yield* projections.getThreadShell(threadId);
         const projects = (yield* projectService.snapshot).projects;
         const cwd =
@@ -344,7 +344,9 @@ export const make = Effect.gen(function* () {
         if (cwd === undefined || startedAt === null) return undefined;
         const commits = yield* gitRunCommits(runner, cwd, startedAt, iso(run.completedAt));
         return { commits, shared: !shell?.worktreePath };
-      }).pipe(Effect.catchCause(() => Effect.succeed(undefined))),
+      },
+      Effect.catchCause(() => Effect.succeed(undefined)),
+    ),
     worked: ({ task, threadId, run }) =>
       Effect.gen(function* () {
         const shell = yield* projections.getThreadShell(threadId);

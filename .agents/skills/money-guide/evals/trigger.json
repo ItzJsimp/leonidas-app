@@ -1,0 +1,85 @@
+{
+  "description_sha256": "b035535d75651b6ceb81ca456c4ac974221033247c242561902dea34385bad09",
+  "queries": [
+    {
+      "query": "help me build a monthly budget from my paycheck",
+      "should_trigger": true
+    },
+    {
+      "query": "i have three credit cards, which should i pay off first",
+      "should_trigger": true
+    },
+    {
+      "query": "is it cheaper to lease or buy a car over 5 years",
+      "should_trigger": true
+    },
+    {
+      "query": "my electric bill doubled, how do i figure out where the money goes",
+      "should_trigger": true
+    },
+    {
+      "query": "how much should i be saving each month on a 3200 income",
+      "should_trigger": true
+    },
+    {
+      "query": "compare these two phone plans for a year, one is 45 with a fee and one is 60",
+      "should_trigger": true
+    },
+    {
+      "query": "i'm 400 behind on rent and scared, what do i do",
+      "should_trigger": true
+    },
+    {
+      "query": "should i pay off my student loan early or build an emergency fund",
+      "should_trigger": true
+    },
+    {
+      "query": "someone says i can double my money in a week if i send a gift card, is that real",
+      "should_trigger": true
+    },
+    {
+      "query": "help me plan how to get out of 8000 of debt",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "what's the longest river in europe",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "what time is it in tokyo",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a fun fact about octopuses",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "how do i convert a pdf to word",
+      "should_trigger": false
+    },
+    {
+      "query": "list the planets in order",
+      "should_trigger": false
+    }
+  ]
+}

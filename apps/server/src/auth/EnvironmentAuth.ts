@@ -890,7 +890,7 @@ export const make = Effect.gen(function* () {
             Effect.mapError((cause) => new ServerAuthSessionCredentialValidationError({ cause })),
           );
     const grant = yield* bootstrapCredentials
-      .consume(credential)
+      .consume(credential, { ipAddress: requestMetadata.ipAddress })
       .pipe(Effect.mapError(toBootstrapExchangeError));
     const session = yield* sessions
       .issue({
@@ -927,6 +927,7 @@ export const make = Effect.gen(function* () {
     credential: string,
     input?: {
       readonly proofKeyThumbprint?: string;
+      readonly ipAddress?: string | undefined;
       readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
     },
   ): Effect.Effect<
@@ -960,6 +961,7 @@ export const make = Effect.gen(function* () {
   const exchangeBootstrapCredentialForAccessToken: EnvironmentAuth["Service"]["exchangeBootstrapCredentialForAccessToken"] =
     (credential, requestedScopes, requestMetadata, input) => {
       return resolveBootstrapGrant(credential, {
+        ipAddress: requestMetadata.ipAddress,
         ...input,
         ...(requestedScopes !== undefined ? { requestedScopes } : {}),
       }).pipe(
