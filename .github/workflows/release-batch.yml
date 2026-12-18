@@ -26,7 +26,7 @@ jobs:
       PAUSED: ${{ vars.RELEASE_PAUSED }}
       QUIET_SECONDS: 7200
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Decide
