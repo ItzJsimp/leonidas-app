@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off -- The desktop environment is built synchronously at startup, so the slot files are read with sync Node calls.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
