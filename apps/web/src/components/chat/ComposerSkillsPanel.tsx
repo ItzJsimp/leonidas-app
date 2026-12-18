@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
+import { SkillMenuHints } from "./SkillMenuHints";
 import { SkillRowContent } from "./SkillRowContent";
 import { useSkillMenuPrefs } from "./useSkillMenuPrefs";
 
@@ -182,12 +183,7 @@ export const ComposerSkillsPanel = memo(function ComposerSkillsPanel(props: {
             </MenuPopup>
           </Menu>
         )}
-        <span className="flex items-center gap-3 whitespace-nowrap max-sm:hidden">
-          <span>↑↓ Move</span>
-          <span>Enter Start</span>
-          <span>Alt S Star</span>
-          <span>Esc Close</span>
-        </span>
+        <SkillMenuHints />
       </div>
     </div>
   );

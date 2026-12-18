@@ -17,6 +17,12 @@ export const SKILL_MENU_VIEWS: ReadonlyArray<{
 
 export const DEFAULT_SKILL_MENU_VIEW: SkillMenuView = "job";
 
+/** The view after this one, wrapping around: what a click on the view button switches to. */
+export function nextSkillMenuView(view: SkillMenuView): SkillMenuView {
+  const index = SKILL_MENU_VIEWS.findIndex((entry) => entry.id === view);
+  return SKILL_MENU_VIEWS[(index + 1) % SKILL_MENU_VIEWS.length]?.id ?? DEFAULT_SKILL_MENU_VIEW;
+}
+
 /** At most this many starred and recent skills show before the user types. */
 const SKILL_MENU_LEAD_LIMIT = 6;
 
