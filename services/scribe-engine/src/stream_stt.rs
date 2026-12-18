@@ -72,7 +72,7 @@ fn ws_listen_url(cfg: &BackupConfig, dictionary: &SharedDictionary, extra: &[Str
         base.to_owned()
     };
     let mut url = format!(
-        "{ws_base}/listen?model={}&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&punctuate=true&endpointing=300",
+        "{ws_base}/listen?model={}&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&no_delay=true&punctuate=true&endpointing=300",
         query_value(&cfg.deepgram_model)
     );
     let mut seen: HashSet<String> = HashSet::new();
@@ -265,12 +265,14 @@ fn run_deepgram_session(
                                 committed.push(transcript);
                             }
                             interim.clear();
-                        } else if !transcript.is_empty() {
+                        } else {
                             *interim = transcript;
                         }
                         let combined = join_segments(committed, interim);
                         let refined = dictionary.current().apply(&combined);
-                        if !refined.is_empty() && refined != *last_emitted {
+                        if refined != *last_emitted
+                            && (!refined.is_empty() || !last_emitted.is_empty())
+                        {
                             *last_emitted = refined.clone();
                             if !cancelled.load(Ordering::Acquire) {
                                 on_partial(refined);
@@ -368,6 +370,7 @@ fn run_deepgram_session(
         return None;
     }
 
+    let mut finalized = false;
     let deadline = Instant::now() + close_timeout;
     while Instant::now() < deadline && !cancelled.load(Ordering::Acquire) {
         match ws.read_message() {
@@ -378,10 +381,11 @@ fn run_deepgram_session(
                             committed.push(transcript);
                         }
                         interim.clear();
-                    } else if !transcript.is_empty() {
+                    } else {
                         interim = transcript;
                     }
                 } else if is_deepgram_metadata(&txt) {
+                    finalized = true;
                     break;
                 }
             }
@@ -398,6 +402,11 @@ fn run_deepgram_session(
         }
     }
     let _ = ws.send_close();
+    // Only trust the streamed transcript once Deepgram confirms finalization with Metadata;
+    // on close timeout or premature EOF, fall back to lossless batch STT on the full recording.
+    if !finalized {
+        return None;
+    }
 
     let final_raw = join_segments(&committed, &interim);
     if final_raw.trim().is_empty() {
@@ -964,8 +973,131 @@ mod tests {
             "dictionary terms must precede composer keyterms"
         );
         assert!(
+            url.contains("no_delay=true"),
+            "smart_format live streaming must enable no_delay=true: {url}"
+        );
+        assert!(
             !url.contains("keyterm=file_55.ts"),
             "keyterms must remain capped at MAX_KEYTERMS"
         );
+    }
+
+    #[test]
+    fn deepgram_close_timeout_without_metadata_falls_back_to_batch() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let _ = read_client_frame(&mut s);
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"half finished"}]}}"#,
+            );
+            // Receive CloseStream but stall without sending Metadata.
+            while let Some((op, _)) = read_client_frame(&mut s) {
+                if op == 0x1 {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        });
+
+        let cfg = BackupConfig {
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            ..Default::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict())
+            .with_close_timeout(Duration::from_millis(80));
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(16);
+        let partials: Arc<Mutex<Vec<String>>> = Arc::default();
+        let partials_cb = partials.clone();
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    dropped: Arc::default(),
+                    private: false,
+                    keyterms: Vec::new(),
+                    on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
+                },
+            )
+            .unwrap();
+        tx.send(vec![0.1f32; 2_000]).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while partials.lock().unwrap().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(tx);
+        assert!(
+            session.finish().is_none(),
+            "unfinalized CloseStream timeout must return None to trigger lossless batch STT"
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn empty_non_final_result_clears_retracted_interim_word() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _req) = accept_test_ws(&listener);
+            let _ = read_client_frame(&mut s);
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"hello"}]}}"#,
+            );
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"uh"}]}}"#,
+            );
+            write_server_frame(
+                &mut s,
+                0x1,
+                br#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":""}]}}"#,
+            );
+            while let Some((op, _)) = read_client_frame(&mut s) {
+                if op == 0x1 {
+                    break;
+                }
+            }
+            write_server_frame(&mut s, 0x1, br#"{"type":"Metadata"}"#);
+        });
+
+        let cfg = BackupConfig {
+            deepgram_base_url: format!("http://127.0.0.1:{port}/v1"),
+            ..Default::default()
+        };
+        let streamer = DeepgramLiveStreamer::new(&cfg, test_key("dg_test_key"), test_dict())
+            .with_close_timeout(Duration::from_secs(2));
+        let (tx, rx) = mpsc::sync_channel::<Vec<f32>>(16);
+        let partials: Arc<Mutex<Vec<String>>> = Arc::default();
+        let partials_cb = partials.clone();
+        let session = streamer
+            .start(
+                rx,
+                LiveStart {
+                    dropped: Arc::default(),
+                    private: false,
+                    keyterms: Vec::new(),
+                    on_partial: Box::new(move |t| partials_cb.lock().unwrap().push(t)),
+                },
+            )
+            .unwrap();
+        tx.send(vec![0.1f32; 2_000]).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while partials.lock().unwrap().len() < 3 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            partials.lock().unwrap().as_slice(),
+            ["hello", "hello uh", "hello"]
+        );
+        drop(tx);
+        let finalized = session.finish().expect("finalized transcript");
+        assert_eq!(finalized.text, "hello");
+        server.join().unwrap();
     }
 }
