@@ -85,6 +85,7 @@ const withBoard = <A, E, R>(
     readonly newLog: (
       worked?: Parameters<typeof makeAutoLog>[0]["worked"],
       notify?: Parameters<typeof makeAutoLog>[0]["notify"],
+      commitsOf?: Parameters<typeof makeAutoLog>[0]["commitsOf"],
     ) => ReturnType<typeof makeAutoLog>;
   }) => Effect.Effect<A, E, R>,
 ) =>
@@ -110,12 +111,13 @@ const withBoard = <A, E, R>(
           root,
           project,
           board,
-          newLog: (worked, notify) =>
+          newLog: (worked, notify, commitsOf) =>
             makeAutoLog({
               taskBoard: board,
               allProjects: Effect.succeed([project]),
               ...(worked ? { worked } : {}),
               ...(notify ? { notify } : {}),
+              ...(commitsOf ? { commitsOf } : {}),
             }),
         });
       }).pipe(
@@ -533,5 +535,43 @@ describe("TaskAutoLog sweeper", () => {
         expect(notes(tasks[0]!).some((note) => note.includes("[run run-old]"))).toBe(false);
       }),
     ),
+  );
+});
+
+describe("TaskAutoLog run commits", () => {
+  const commitNote = (commitsOf: Parameters<typeof makeAutoLog>[0]["commitsOf"]) =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const log = newLog(undefined, undefined, commitsOf);
+        yield* linkedCard(board, project, "thread-1");
+        yield* log.handle(runEvent("thread-1", "run-1", "completed"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        return notes(task!).find((note) => note.includes("[run run-1]"))!;
+      }),
+    );
+
+  it.effect("lists the run's commits on the note", () =>
+    Effect.gen(function* () {
+      const note = yield* commitNote(() =>
+        Effect.succeed(["abc1234 Fix login", "def5678 Add test"]),
+      );
+      expect(note).toContain("Commits: abc1234 Fix login; def5678 Add test");
+      expect(note.endsWith("[run run-1]")).toBe(true);
+    }),
+  );
+
+  it.effect("adds nothing when the run made no commits", () =>
+    Effect.gen(function* () {
+      const note = yield* commitNote(() => Effect.succeed([]));
+      expect(note).not.toContain("Commits:");
+    }),
+  );
+
+  it.effect("still updates the card when git fails", () =>
+    Effect.gen(function* () {
+      const note = yield* commitNote(() => Effect.die("git exploded"));
+      expect(note).toContain("Run completed.");
+      expect(note).not.toContain("Commits:");
+    }),
   );
 });
