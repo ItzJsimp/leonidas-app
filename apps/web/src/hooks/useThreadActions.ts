@@ -32,6 +32,7 @@ import { threadEnvironment } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
+import { setArchiveRetroPending } from "../lib/archiveRetroPending";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { readLocalApi } from "../localApi";
 import {
@@ -365,6 +366,12 @@ export function useThreadActions() {
     });
     if (archiveResult._tag === "Failure") {
       action.finish();
+      return archiveResult;
+    }
+    // The server sent a retro first and archives the chat when it ends. The chat stays open with a Skip button.
+    if (archiveResult.value.retroFirst) {
+      action.finish();
+      setArchiveRetroPending(scopedThreadKey(threadRef), true);
       return archiveResult;
     }
     const wokeAt = threadWokeAt(thread, { now: new Date().toISOString() });

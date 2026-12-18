@@ -93,7 +93,7 @@ function currentUndo() {
 beforeEach(() => {
   vi.useFakeTimers();
   for (const command of Object.values(commands)) {
-    command.mockReset().mockResolvedValue({ _tag: "Success", value: undefined });
+    command.mockReset().mockResolvedValue({ _tag: "Success", value: { sequence: 1 } });
   }
   router.navigate.mockClear();
   router.state.matches[0]!.params = {};

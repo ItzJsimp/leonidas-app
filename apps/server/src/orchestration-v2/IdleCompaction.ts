@@ -139,3 +139,29 @@ export function idleCompactionWindow(
   if (endMs - DateTime.toEpochMillis(latestRun.completedAt) < minTtlMs) return null;
   return { runId: latestRun.id, startMs: endMs - leadMs, endMs };
 }
+
+// A retro runs for minutes, so an archive that finds less cache than this archives at once.
+const ARCHIVE_RETRO_MIN_REMAINING_MS = 5 * 60_000;
+
+/**
+ * Whether archiving this thread should run a retro first: a Claude chat over
+ * 200K tokens whose prompt cache stays warm long enough. Settled, snoozed and
+ * keep-warm chats count, because the user archives those too.
+ */
+export function archiveRetroDue(records: IdleCompactionRecords, nowMs: number): boolean {
+  const window = idleCompactionWindow(
+    {
+      ...records,
+      thread: {
+        ...records.thread,
+        settledAt: null,
+        settledOverride: null,
+        snoozedUntil: null,
+        keepWarmUntil: null,
+      },
+    },
+    nowMs,
+    { ...RETRO_WINDOW, leadMs: 0, minTtlMs: 0 },
+  );
+  return window !== null && window.endMs - nowMs >= ARCHIVE_RETRO_MIN_REMAINING_MS;
+}
