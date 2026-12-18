@@ -119,6 +119,7 @@ import { readPastedComposerContext } from "./composerInlineTokenPaste";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { useAcknowledgeThreadWoke, useThreadActions } from "../hooks/useThreadActions";
+import { moveDraftPrompt } from "./chat/lightCopyDraft";
 import {
   deriveProviderSubagentStatus,
   deriveReportedModelSelection,
@@ -838,7 +839,7 @@ export default function ChatView(props: ChatViewProps) {
   const canReadTerminal = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
-  const { settleThread, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const { settleThread, pinThread, confirmAndUnpinThread, archiveThread } = useThreadActions();
   const routeThreadRef = useMemo(
     () => scopeThreadRef(environmentId, threadId),
     [environmentId, threadId],
@@ -8604,14 +8605,32 @@ export default function ChatView(props: ChatViewProps) {
         );
         return;
       }
+      const sourceThreadRef = scopeThreadRef(environmentId, input.sourceThreadId);
+      const draftMoved =
+        input.light === true &&
+        moveDraftPrompt(useComposerDraftStore.getState(), sourceThreadRef, targetThreadRef);
       await navigate({
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(targetThreadRef),
       });
+      if (input.light === true) {
+        toastManager.add({
+          type: "info",
+          title: "Light copy ready",
+          description: draftMoved
+            ? "Your unsent text moved here. The old chat stays open."
+            : "The old chat stays open.",
+          actionProps: {
+            children: "Archive old chat",
+            onClick: () => void archiveThread(sourceThreadRef),
+          },
+        });
+      }
     },
     [
       activeEnvironmentUnavailable,
       activeThread,
+      archiveThread,
       environmentId,
       forkThreadFromRun,
       navigate,
