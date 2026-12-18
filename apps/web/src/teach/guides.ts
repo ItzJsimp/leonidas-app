@@ -94,7 +94,7 @@ export const GUIDES: readonly Guide[] = [
         ),
         qa(
           "Can I break something by asking?",
-          "A question changes nothing. When {ai} needs your OK for an action, it asks. Read the request before you approve it.",
+          "A question changes nothing. If you set {ai} to ask first, it asks before it acts. Read each request before you approve it.",
         ),
       ],
     },
@@ -260,7 +260,7 @@ export const GUIDES: readonly Guide[] = [
     "/projects",
     "Projects",
     "The projects you work on.",
-    ["Open a project, then start a chat in it. {ai} then knows which files you mean."],
+    ["Start your chats inside a project. {ai} then knows which files you mean."],
     {
       picture: ["My website", "Taxes 2026"],
       questions: [
@@ -285,8 +285,8 @@ export const GUIDES: readonly Guide[] = [
     "Memory",
     "What {ai} knows and remembers.",
     [
-      'Say "remember this" in a chat. Then search here to check what {ai} saved.',
-      "Pick a note to read it. You can read everything {ai} keeps.",
+      "Ask {ai} to record a decision in a chat. Then search here to check what it saved.",
+      "Pick a note to read it. Every note here is yours to read.",
     ],
     {
       alsoOn: ["/brain"],
@@ -294,18 +294,21 @@ export const GUIDES: readonly Guide[] = [
       questions: [
         qa(
           "What is this page for?",
-          "Memory shows the notes {ai} keeps about you and your work. You can read all of them.",
+          "Memory shows the decisions, logs and wiki pages {ai} keeps. You can read all of them.",
         ),
         qa(
           "How do I make {ai} remember something?",
-          'Say "remember this" in a chat. Then search here to check that it saved.',
+          "Ask {ai} in a chat to record it as a decision or a wiki page. Then search here to check that it saved.",
           '[aria-label="Search decisions, logs and wiki"]',
         ),
         qa(
           "Why does it say No AIOS folder connected yet?",
           "Memory reads notes from your AIOS folder. Connect that folder, and the areas {ai} keeps notes on show here.",
         ),
-        qa("Can I read what {ai} knows?", "Yes. Pick a note in the list to read it."),
+        qa(
+          "Can I read what {ai} knows?",
+          "Yes. You can read every decision, log and wiki page. Pick a note in the list to read it.",
+        ),
       ],
     },
   ),
@@ -448,7 +451,7 @@ export const GUIDES: readonly Guide[] = [
         ),
         qa(
           "Is it safe to share a call?",
-          "Keys stay on this computer. Check each setting before you record a call with other people.",
+          "Ask the people on the call before you record. Check each setting before you start.",
         ),
       ],
     },
@@ -666,7 +669,7 @@ export const GUIDES: readonly Guide[] = [
         ),
         qa(
           "Will I break something?",
-          "Most choices only change how the app looks or sounds. Read the line under a choice before you change it.",
+          "Some choices change what {ai} may do, such as when it asks first. Read the line under a choice before you change it.",
         ),
       ],
     },
@@ -770,7 +773,7 @@ export const GUIDES: readonly Guide[] = [
         ),
         qa(
           "Can I work out if an Evaluation is worth its fee?",
-          "Yes. Use the Expected value calculator. Fill in the fee, the pass rate and the Payout numbers.",
+          "Yes. Use the Expected value box. Fill in the fee, the pass rate and the Payout numbers.",
         ),
       ],
     },
