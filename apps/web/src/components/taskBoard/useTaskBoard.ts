@@ -22,6 +22,7 @@ import {
   type OwnerLensOption,
 } from "./owner.logic";
 import type { RoadmapPlan } from "./taskRoadmap.logic";
+import { presetCounts, type PresetId } from "./taskPresets.logic";
 
 import {
   buildDashboard,
@@ -72,6 +73,8 @@ export type TaskBoardState = {
   readonly ownerOptions: ReadonlyArray<OwnerLensOption>;
   /** The tasks in the selected section and owner lens, before the toolbar filters. */
   readonly scopedTasks: ReadonlyArray<TaskView>;
+  /** Open cards behind each preset tab, in the selected project. */
+  readonly presetCounts: Readonly<Record<PresetId, number>>;
   /** The selected section's tasks after filters and sorting. */
   readonly visibleTasks: ReadonlyArray<TaskView>;
   readonly sections: TaskSectionGroup[];
@@ -177,6 +180,7 @@ export function useTaskBoard(input: {
     () => focusedTasks.filter((task) => matchesOwnerLens(task, prefs.owner, viewer, team)),
     [focusedTasks, prefs.owner, viewer, team],
   );
+  const presetTotals = presetCounts(allTasks, { section: selectedSlug, viewer, team, now });
   const visibleTasks = useMemo(() => {
     const found = sortTasks(
       filterTasks(searchBase(allTasks, scopedTasks, query), toTaskFilters(prefs, query, now)),
@@ -207,6 +211,7 @@ export function useTaskBoard(input: {
     backlogTasks,
     ownerOptions,
     scopedTasks,
+    presetCounts: presetTotals,
     visibleTasks,
     sections,
     rail,

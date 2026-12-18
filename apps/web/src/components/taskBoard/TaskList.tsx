@@ -17,6 +17,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
   type FocusEvent,
   type KeyboardEvent,
 } from "react";
@@ -58,10 +60,12 @@ import {
   projectNameIndex,
   sameMember,
   visibleTaskIds,
+  type GroupOverrides,
   type ListGroup,
   type ListItem,
   type ListNavigationKey,
 } from "./taskRows";
+import type { TaskListGroupBy } from "./tasksPage.logic";
 
 /** A status names the status to set: "done" completes, "todo" reopens. */
 type RowAction = "send" | "claim" | "release" | TaskBoardTaskStatus;
@@ -347,7 +351,10 @@ function GroupHeader({
 export function TaskListView(props: {
   tasks: ReadonlyArray<TaskView>;
   sections: ReadonlyArray<TaskSectionGroup>;
-  groupBy: "state" | "owner" | "project" | "status" | "none";
+  groupBy: TaskListGroupBy;
+  /** Folded and opened groups. The page keeps them so "Collapse all" reaches every view. */
+  overrides: GroupOverrides;
+  onOverridesChange: Dispatch<SetStateAction<GroupOverrides>>;
   context: TaskContext;
   actions: TaskActions;
   selectedId: string | null;
@@ -362,7 +369,7 @@ export function TaskListView(props: {
   const onSelectRef = useLatest(props.onSelect);
   const listRef = useRef<HTMLDivElement>(null);
   const virtualRef = useRef<LegendListRef | null>(null);
-  const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const { overrides, onOverridesChange: setOverrides } = props;
 
   const groups = useMemo(
     () => buildListGroups({ tasks, sections, groupBy, team: context.team, now: context.now }),
@@ -393,7 +400,7 @@ export function TaskListView(props: {
       if (!group) return;
       setOverrides((current) => ({ ...current, [key]: !isGroupExpanded(group, current) }));
     },
-    [groups],
+    [groups, setOverrides],
   );
   const runAction = useCallback(
     (task: TaskView, action: RowAction) => {
