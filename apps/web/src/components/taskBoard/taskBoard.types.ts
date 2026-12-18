@@ -55,6 +55,8 @@ export type TaskActions = {
     changes: ReadonlyArray<{ task: TaskView; suggestion: TriageSuggestion }>,
   ) => void;
   readonly addNote: (task: TaskView, note: string) => void;
+  /** Opens a chat that is linked to the task. */
+  readonly openChat: (threadId: string) => void;
   /** Adds, rewrites, removes or reorders the card's Done when items. */
   readonly editGates: (task: TaskView, edits: ReadonlyArray<TaskBoardGateEdit>) => void;
   /** Ticks or clears one Done when item, numbered from 1. */
