@@ -42,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "play twenty questions with me",
+      "query": "pick a random number between one and ten",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
+      "query": "let us play a word association game, start with ocean",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "write a riddle with the answer clock",
       "should_trigger": false
     },
     {
-      "query": "make up a bedtime story about a dragon",
+      "query": "describe a made up planet with purple oceans",
       "should_trigger": false
     },
     {
-      "query": "write a haiku about the ocean",
+      "query": "imagine you are a tree and describe your day",
       "should_trigger": false
     },
     {
-      "query": "pretend you are a pirate and talk to me",
+      "query": "write a dramatic monologue for a potato",
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "what is the funniest thing you can think of",
       "should_trigger": false
     },
     {
-      "query": "spell necessary",
+      "query": "give me a silly excuse for being late",
       "should_trigger": false
     },
     {
-      "query": "give me ten names for a bakery",
+      "query": "make up a superhero whose power is sneezing",
       "should_trigger": false
     },
     {
-      "query": "tell me a joke about cats",
+      "query": "speak only in rhymes for the next reply",
       "should_trigger": false
     }
   ]

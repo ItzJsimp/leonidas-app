@@ -1,0 +1,85 @@
+{
+  "description_sha256": "c135526fb635ed200e2a8063fa3cf7b3d748a424dc539ac3921bddf3f80b4a24",
+  "queries": [
+    {
+      "query": "my pc got a blue screen, what caused it",
+      "should_trigger": true
+    },
+    {
+      "query": "windows restarted by itself last night, why",
+      "should_trigger": true
+    },
+    {
+      "query": "find the cause of my pc freeze from the event log and crash dump",
+      "should_trigger": true
+    },
+    {
+      "query": "read my minidump and tell me what crashed",
+      "should_trigger": true
+    },
+    {
+      "query": "event viewer shows kernel power 41, what does it mean",
+      "should_trigger": true
+    },
+    {
+      "query": "windows shows kernel power 41 after my pc shut off by itself",
+      "should_trigger": true
+    },
+    {
+      "query": "find out why my pc keeps rebooting at random",
+      "should_trigger": true
+    },
+    {
+      "query": "i keep getting whea errors, rank the likely causes",
+      "should_trigger": true
+    },
+    {
+      "query": "screen went black then the pc restarted, investigate",
+      "should_trigger": true
+    },
+    {
+      "query": "my pc restarts alone every night, check the logs and rank the likely causes",
+      "should_trigger": true
+    },
+    {
+      "query": "imagine you are a tree and describe your day",
+      "should_trigger": false
+    },
+    {
+      "query": "write a dramatic monologue for a potato",
+      "should_trigger": false
+    },
+    {
+      "query": "what is the funniest thing you can think of",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a silly excuse for being late",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a superhero whose power is sneezing",
+      "should_trigger": false
+    },
+    {
+      "query": "speak only in rhymes for the next reply",
+      "should_trigger": false
+    },
+    {
+      "query": "rate my sandwich name: the crunchy professor",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    }
+  ]
+}

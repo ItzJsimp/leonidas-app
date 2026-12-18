@@ -1,15 +1,6 @@
 {
   "items": [
     {
-      "name": "grilling",
-      "kind": "skill",
-      "pack": "core",
-      "needs": ["scripts/harvest-grill-memory.py"],
-      "version": "1.0.0",
-      "license": "MIT",
-      "credit": "mattpocock/skills"
-    },
-    {
       "name": "wayfinder",
       "kind": "skill",
       "pack": "core",
@@ -1047,16 +1038,7 @@
       "name": "grill-me",
       "kind": "skill",
       "pack": "core",
-      "needs": [],
-      "version": "1.0.0",
-      "license": "MIT",
-      "credit": "mattpocock/skills"
-    },
-    {
-      "name": "grill-with-docs",
-      "kind": "skill",
-      "pack": "core",
-      "needs": [],
+      "needs": ["scripts/harvest-grill-memory.py"],
       "version": "1.0.0",
       "license": "MIT",
       "credit": "mattpocock/skills"

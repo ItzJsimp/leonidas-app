@@ -1,5 +1,5 @@
 {
-  "description_sha256": "07fbc9aa07e725674577eb65797744a253286171f9081f00ba175401152b3497",
+  "description_sha256": "bd17f707bb5659367375d9c49d75bca378be0995d4a4633a8abba121dee907f5",
   "queries": [
     {
       "query": "split this big refactor across several agents working in parallel",
@@ -14,7 +14,7 @@
       "should_trigger": true
     },
     {
-      "query": "plan this large project and hand pieces to subagents",
+      "query": "hand slices of this task to subagents and review each result",
       "should_trigger": true
     },
     {
@@ -42,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "write a limerick about a cat",
-      "should_trigger": false
-    },
-    {
-      "query": "tell me a joke about cats",
-      "should_trigger": false
-    },
-    {
-      "query": "make up a bedtime story about a dragon",
-      "should_trigger": false
-    },
-    {
-      "query": "suggest a name for my new puppy",
-      "should_trigger": false
-    },
-    {
-      "query": "write a haiku about the ocean",
-      "should_trigger": false
-    },
-    {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
-      "query": "brainstorm gift ideas for my mom",
-      "should_trigger": false
-    },
-    {
-      "query": "continue this story: the door creaked open",
-      "should_trigger": false
-    },
-    {
       "query": "pretend you are a pirate and talk to me",
       "should_trigger": false
     },
     {
-      "query": "write a poem about autumn",
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    },
+    {
+      "query": "write a knock knock joke about cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    },
+    {
+      "query": "complete this rhyme: roses are red",
+      "should_trigger": false
+    },
+    {
+      "query": "narrate my morning walk like a nature documentary",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a cat say if it could talk",
+      "should_trigger": false
+    },
+    {
+      "query": "pick a random number between one and ten",
+      "should_trigger": false
+    },
+    {
+      "query": "let us play a word association game, start with ocean",
       "should_trigger": false
     }
   ]

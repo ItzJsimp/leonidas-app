@@ -1,0 +1,85 @@
+{
+  "description_sha256": "52b72d37313f9dce696acac1987145bcc872d01f6653a61daa1b6b216be9e0b1",
+  "queries": [
+    {
+      "query": "my new pc is full of junk apps, clean it up",
+      "should_trigger": true
+    },
+    {
+      "query": "too many programs start with windows, cut them",
+      "should_trigger": true
+    },
+    {
+      "query": "list everything installed and tell me what is safe to remove",
+      "should_trigger": true
+    },
+    {
+      "query": "slim down windows and remove bloatware",
+      "should_trigger": true
+    },
+    {
+      "query": "my boot takes forever, what can i disable at startup",
+      "should_trigger": true
+    },
+    {
+      "query": "which background services can i turn off safely",
+      "should_trigger": true
+    },
+    {
+      "query": "remove the preinstalled apps from this laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i stop all these startup programs",
+      "should_trigger": true
+    },
+    {
+      "query": "clean up my pc, it feels heavy with stuff i never use",
+      "should_trigger": true
+    },
+    {
+      "query": "export my installed apps so i can set up another pc",
+      "should_trigger": true
+    },
+    {
+      "query": "give me a silly excuse for being late",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a superhero whose power is sneezing",
+      "should_trigger": false
+    },
+    {
+      "query": "speak only in rhymes for the next reply",
+      "should_trigger": false
+    },
+    {
+      "query": "rate my sandwich name: the crunchy professor",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about penguins",
+      "should_trigger": false
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    }
+  ]
+}

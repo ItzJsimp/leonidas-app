@@ -42,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "pick a random number between 1 and 100",
+      "query": "complete this rhyme: roses are red",
       "should_trigger": false
     },
     {
-      "query": "write a haiku about the ocean",
+      "query": "narrate my morning walk like a nature documentary",
       "should_trigger": false
     },
     {
-      "query": "write a poem about autumn",
+      "query": "what would a cat say if it could talk",
       "should_trigger": false
     },
     {
-      "query": "translate this paragraph into spanish",
+      "query": "pick a random number between one and ten",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "let us play a word association game, start with ocean",
       "should_trigger": false
     },
     {
-      "query": "tell me a joke about cats",
+      "query": "write a riddle with the answer clock",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
+      "query": "describe a made up planet with purple oceans",
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "imagine you are a tree and describe your day",
       "should_trigger": false
     },
     {
-      "query": "pretend you are a pirate and talk to me",
+      "query": "write a dramatic monologue for a potato",
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my new puppy",
+      "query": "what is the funniest thing you can think of",
       "should_trigger": false
     }
   ]

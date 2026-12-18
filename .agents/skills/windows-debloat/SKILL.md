@@ -27,7 +27,7 @@ Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: 
 2. **Sort every entry.** Use the buckets below. Show the count of each bucket before any advice.
 3. **Find the startup cost.** Take the top 5 startup items by measured impact. Read boot time from Event 100 in the Diagnostics-Performance log. Do not guess.
 4. **Propose, as a table.** At most 8 removals in one pass. Columns: item, bucket, risk label, why, undo.
-5. **Apply.** Make a restore point first if any item is yellow or red. Apply the batch. Restart once.
+5. **Apply.** Wait for the user's explicit yes to the table. Make a restore point first, for every batch. Apply the batch. Restart once.
 6. **Check.** Measure boot time and startup count again. Save a new `winget export`. Add a line to the PC profile Log.
 
 ## Buckets
@@ -55,7 +55,7 @@ Protected names: `Microsoft.DesktopAppInstaller` (this is winget), `Microsoft.Wi
 
 ## Copy a setup to a second PC
 
-Review the saved export first and strip entries that belong to one machine. Then run `winget import --ignore-versions` on the other PC.
+Review the saved export first and strip entries that belong to one machine. Show the list and wait for a yes. Then run `winget import --ignore-versions` on the other PC. `winget uninstall --id <Id>` reverses one app.
 
 ## Never
 

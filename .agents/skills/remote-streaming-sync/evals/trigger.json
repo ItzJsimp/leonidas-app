@@ -1,0 +1,85 @@
+{
+  "description_sha256": "9c8fa4a1c15f67f815a4ea20a7c9160d54579ffa3982a9011a66a960df126e71",
+  "queries": [
+    {
+      "query": "moonlight stream is laggy",
+      "should_trigger": true
+    },
+    {
+      "query": "sunshine drops frames when i play from my laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "steam link looks blurry and delayed",
+      "should_trigger": true
+    },
+    {
+      "query": "my two pcs cannot see each other over tailscale",
+      "should_trigger": true
+    },
+    {
+      "query": "tailscale says relay, how do i get a direct connection",
+      "should_trigger": true
+    },
+    {
+      "query": "game streaming has input lag on wifi",
+      "should_trigger": true
+    },
+    {
+      "query": "set up file sync between my desktop and laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "decode time is high on the client, why",
+      "should_trigger": true
+    },
+    {
+      "query": "the stream stutters every few seconds",
+      "should_trigger": true
+    },
+    {
+      "query": "which codec should i use for streaming from my gaming pc",
+      "should_trigger": true
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    },
+    {
+      "query": "roleplay as a grumpy medieval innkeeper",
+      "should_trigger": false
+    },
+    {
+      "query": "sing happy birthday in the voice of a robot",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a new flavor of ice cream",
+      "should_trigger": false
+    },
+    {
+      "query": "give my houseplant a funny name",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    },
+    {
+      "query": "write a knock knock joke about cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    }
+  ]
+}

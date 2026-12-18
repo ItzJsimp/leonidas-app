@@ -13,7 +13,7 @@ generated: false
 
 # Phase Boundaries
 
-A **phase** is a discrete unit of work within a development lifecycle: discovery/grilling, task decomposition, implementation, or system verification.
+A **phase** is a discrete unit of work within a development lifecycle: discovery/grill-me, task decomposition, implementation, or system verification.
 
 A phase is fuzzy on purpose: it ends when you think "ok, we're done with that".
 

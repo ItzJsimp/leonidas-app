@@ -10,7 +10,7 @@
       "should_trigger": true
     },
     {
-      "query": "write a prompt for an ai image of a cozy cabin",
+      "query": "make me an image of a cozy cabin in the snow",
       "should_trigger": true
     },
     {
@@ -42,35 +42,35 @@
       "should_trigger": true
     },
     {
-      "query": "make up a bedtime story about a dragon",
+      "query": "describe a made up planet with purple oceans",
       "should_trigger": false
     },
     {
-      "query": "write a haiku about the ocean",
+      "query": "imagine you are a tree and describe your day",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "write a dramatic monologue for a potato",
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my new puppy",
+      "query": "what is the funniest thing you can think of",
       "should_trigger": false
     },
     {
-      "query": "pick a random number between 1 and 100",
+      "query": "give me a silly excuse for being late",
       "should_trigger": false
     },
     {
-      "query": "write a poem about autumn",
+      "query": "make up a superhero whose power is sneezing",
       "should_trigger": false
     },
     {
-      "query": "spell necessary",
+      "query": "speak only in rhymes for the next reply",
       "should_trigger": false
     },
     {
-      "query": "translate good morning into french",
+      "query": "rate my sandwich name: the crunchy professor",
       "should_trigger": false
     },
     {
@@ -78,7 +78,7 @@
       "should_trigger": false
     },
     {
-      "query": "translate this paragraph into spanish",
+      "query": "continue this story: the door creaked open",
       "should_trigger": false
     }
   ]

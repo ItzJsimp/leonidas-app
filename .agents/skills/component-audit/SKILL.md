@@ -114,7 +114,7 @@ Inspect the target against core AIOS quality standards (detailed in [`references
 Evaluate how the asset integrates with the AIOS operating environment:
 
 1. **Skill Applicability Analysis:** Check if complementary skills should be invoked:
-   - [`grill-me`](../grill-me/SKILL.md) / [`grill-with-docs`](../grill-with-docs/SKILL.md): Interrogating architectural choices.
+   - [`grill-me`](../grill-me/SKILL.md): Interrogating architectural choices.
    - [`fable-mode`](../fable-mode/SKILL.md): Rigorous 5-gate evidence verification.
    - [`de-emdash`](../de-emdash/SKILL.md): Automated stripping of U+2014 characters.
    - [`context-engineering`](../context-engineering/SKILL.md): 5-tier context budgeting.

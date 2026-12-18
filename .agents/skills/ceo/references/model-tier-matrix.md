@@ -1,15 +1,15 @@
 # Live Model Selection Guide
 
-Model names and provider instances change. Use the current Leonidas capability catalog.
+Model names and provider instances change. Use the list of models your tool offers now.
 
 | Role         | Selection                                                                 | Responsibility                                          |
 | ------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Orchestrator | Current thread model; use a frontier-capable model for high-risk planning | Plan, interfaces, delegation, integration, final review |
-| Worker       | Exact provider instance and model advertised by orchestrator_capabilities | One bounded research or implementation slice            |
+| Worker       | Exact model and account your tool lists for helpers | One bounded research or implementation slice            |
 | Reviewer     | Orchestrator by default; independent reviewer only when useful            | Diff audit, acceptance checks, corrections              |
 
-1. Query orchestrator_capabilities before choosing a child.
-2. Use the exact advertised model ID and provider instance.
+1. Read the tool's model list before you choose a helper.
+2. Use the exact model ID and account the list shows.
 3. Check tool support and context needs.
 4. Consider quota, latency, reliability, request count, token use, and expected review effort.
 5. For an exact-model evaluation, pin the request model and verify returned model/provider in activity records.

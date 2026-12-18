@@ -1,6 +1,6 @@
 ---
 name: ask-leonidas
-description: "Route a task to the right skill, flow and phase boundary. Use when unsure which skill or workflow fits, what to run next, or whether to continue, hand off or compact."
+description: "Route a task to the right skill, flow and phase boundary. Use when unsure which skill or workflow fits, or what to run next."
 metadata:
   scope: structural
   category: agents
@@ -21,7 +21,7 @@ A **flow** is a path through the skills. Most paths run along one **main flow**,
 
 The route most work travels: you have an idea and want it built. [`idea-to-ship`](../idea-to-ship/SKILL.md) runs the same steps as an autopilot with two gates.
 
-1. **`/grill-with-docs`** sharpens the idea by interview. Start here when you work in a working directory: it keeps what it learns in `CONTEXT.md` and in ADRs. With no working directory, use `/grill-me`. Both run the same `/grilling` primitive.
+1. **`/grill-me`** sharpens the idea by interview. Start here when you work in a working directory: it keeps what it learns in `CONTEXT.md` and in ADRs. With no working directory, it still runs and skips the files.
 2. **Branch: can you settle every question in conversation?** If a question needs a runnable answer (state, business logic, a UI you must see), detour through a prototype. Either dispatch **`/prototype`** in a background subagent while the grilling goes on, or bridge it with `/session-handoff` in both directions: hand off out, open a fresh session on that file, run `/prototype`, then hand back what you learned and point to it from the original thread.
 3. **Branch: is this a multi-session build?**
    - **Yes:** **`/to-spec`** turns the thread into a spec. **`/to-tickets`** splits it into tracer-bullet tickets, each with its **blocking edges**. Then work the tickets one of two ways:
@@ -44,7 +44,7 @@ A starting situation that makes work, then merges onto the main flow.
 
 ## Codebase health
 
-**`/improve-codebase-architecture`** runs whenever you have a spare moment. It surfaces **deepening opportunities**. Picking one makes an idea that you take into the main flow at `/grill-with-docs`. **`/codebase-design`** is the bench where you design the chosen one.
+**`/improve-codebase-architecture`** runs whenever you have a spare moment. It surfaces **deepening opportunities**. Picking one makes an idea that you take into the main flow at `/grill-me`. **`/codebase-design`** is the bench where you design the chosen one.
 
 ## Vocabulary underneath
 
@@ -69,8 +69,7 @@ The ordered tree and its reasoning: [references/phase-boundaries.md](references/
 
 - **`/task-completer`:** triages open tasks and cuts the backlog.
 - **`/find-skills`:** finds an external skill when none here fits.
-- **`/grill-me`:** the same interview as `/grill-with-docs`, but stateless. Use it when no working directory exists.
-- **`/grilling`:** the interview primitive. Rounds, the frontier, facts are the agent's job and decisions are yours.
+- **`/grill-me`:** the interview. Rounds, the frontier, facts are the agent's job and decisions are yours. It keeps the glossary and ADRs current.
 - **`/prototype`:** a small throwaway program that answers one design question. The answer folds into the real code.
 - **`/research`:** delegates reading legwork to a background agent, which leaves a cited Markdown file.
 - **`/to-questionnaire`:** for when the answer is in someone else's head. It writes them a questionnaire.

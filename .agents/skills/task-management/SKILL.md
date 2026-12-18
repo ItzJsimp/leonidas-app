@@ -45,7 +45,7 @@ The gate stands in for "Leonidas matches or beats the user's quality with 90%+ c
 
 Check or re-check one task: `pwsh -NoProfile -File scripts/Test-TaskGate.ps1 -TaskFile <slug>.md`. Override with `-Lane` on `New-Task.ps1` only when the user says so.
 
-**Grill protocol (lane `grill`).** Ask at most 3 questions, each aimed at the failing gate ("what proves this is done?", "whose standard judges it?"), using the [grilling](../grilling/SKILL.md) option format. Write the answers into the task's `## Done when`, re-run the gate, and continue with the new lane. If the user is away, the task keeps `lane: grill` and surfaces in the next `/next-action` grill batch.
+**Grill protocol (lane `grill`).** Ask at most 3 questions, each aimed at the failing gate ("what proves this is done?", "whose standard judges it?"), using the [grill-me](../grill-me/SKILL.md) option format. Write the answers into the task's `## Done when`, re-run the gate, and continue with the new lane. If the user is away, the task keeps `lane: grill` and surfaces in the next `/next-action` grill batch.
 
 ## 3. Query
 

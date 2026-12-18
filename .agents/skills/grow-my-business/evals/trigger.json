@@ -1,5 +1,5 @@
 {
-  "description_sha256": "ddbae2df02ea86de9cd55289849eac5295277f1b2c2a8e912c836cbae3b3a47e",
+  "description_sha256": "cb137500742c5f82027b8a98ae1a9230ed1e7776ac0cd63f266934daa7306d52",
   "queries": [
     {
       "query": "write a facebook ad for my landscaping business",
@@ -42,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "pretend you are a pirate and talk to me",
-      "should_trigger": false
-    },
-    {
-      "query": "write a limerick about a cat",
-      "should_trigger": false
-    },
-    {
-      "query": "write a song about summer rain",
-      "should_trigger": false
-    },
-    {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
-      "query": "suggest a name for my new puppy",
-      "should_trigger": false
-    },
-    {
-      "query": "tell me a joke about cats",
-      "should_trigger": false
-    },
-    {
-      "query": "write a poem about autumn",
-      "should_trigger": false
-    },
-    {
       "query": "continue this story: the door creaked open",
       "should_trigger": false
     },
     {
-      "query": "write a haiku about the ocean",
+      "query": "play twenty questions with me",
       "should_trigger": false
     },
     {
-      "query": "play twenty questions with me",
+      "query": "tell me a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about penguins",
+      "should_trigger": false
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    },
+    {
+      "query": "roleplay as a grumpy medieval innkeeper",
+      "should_trigger": false
+    },
+    {
+      "query": "sing happy birthday in the voice of a robot",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a new flavor of ice cream",
+      "should_trigger": false
+    },
+    {
+      "query": "give my houseplant a funny name",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
       "should_trigger": false
     }
   ]

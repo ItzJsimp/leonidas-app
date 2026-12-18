@@ -42,11 +42,11 @@
       "should_trigger": true
     },
     {
-      "query": "write a limerick about a cat",
+      "query": "speak only in rhymes for the next reply",
       "should_trigger": false
     },
     {
-      "query": "tell me a joke about cats",
+      "query": "rate my sandwich name: the crunchy professor",
       "should_trigger": false
     },
     {
@@ -54,31 +54,31 @@
       "should_trigger": false
     },
     {
-      "query": "write a haiku about the ocean",
-      "should_trigger": false
-    },
-    {
-      "query": "make up a bedtime story about a dragon",
-      "should_trigger": false
-    },
-    {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
       "query": "continue this story: the door creaked open",
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my new puppy",
+      "query": "play twenty questions with me",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "tell me a bedtime story about a dragon",
       "should_trigger": false
     },
     {
-      "query": "write a poem about autumn",
+      "query": "tell me a joke about penguins",
+      "should_trigger": false
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    },
+    {
+      "query": "roleplay as a grumpy medieval innkeeper",
+      "should_trigger": false
+    },
+    {
+      "query": "sing happy birthday in the voice of a robot",
       "should_trigger": false
     }
   ]
