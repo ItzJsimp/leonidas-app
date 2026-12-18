@@ -47,7 +47,7 @@ export function SavedViewTabs(props: {
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {view.name}
+                  <span className="max-w-44 truncate">{view.name}</span>
                 </button>
                 {selected ? (
                   <button

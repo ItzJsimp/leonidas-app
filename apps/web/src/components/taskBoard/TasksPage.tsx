@@ -326,8 +326,8 @@ export function TasksPage() {
   const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
   const openInLens = board.scopedTasks.filter(isOpen).length;
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
-  const preset = prefs.view === "needs-you" ? null : activePreset(prefs);
   const savedActive = activeSavedView(saved.views, prefs);
+  const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
   const changeView = (view: TasksView) => {
     patchPrefs(
       view === "roadmap"
