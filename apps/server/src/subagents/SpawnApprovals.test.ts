@@ -179,6 +179,61 @@ describe("SpawnApprovals with a short call wait", () => {
     }),
   );
 
+  it.effect(
+    "keeps a waitFor card open when the caller is interrupted so a late click still succeeds",
+    () =>
+      Effect.gen(function* () {
+        const broker = yield* makeSpawnApprovals;
+        const first = yield* Effect.forkChild(
+          broker.request(approval("g"), { waitFor: Duration.seconds(45) }),
+        );
+        yield* Effect.yieldNow;
+        yield* Fiber.interrupt(first);
+        // Interrupting a short-wait MCP call must not wipe the shared card out from under the user.
+        expect(yield* openIds(broker)).toEqual(["g"]);
+        const answered = yield* broker.respond({ id: "g", decision: { kind: "allow_once" } });
+        expect(answered).toEqual({ approval: approval("g"), hadWaiter: false });
+        expect(yield* openIds(broker)).toEqual([]);
+        const retry = yield* broker.request(approval("g"), { waitFor: Duration.seconds(45) });
+        expect(retry).toEqual({ kind: "allow_once" });
+      }),
+  );
+
+  it.effect("keeps the card open when one of two concurrent waiters is interrupted", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const first = yield* Effect.forkChild(broker.request(approval("h")));
+      yield* Effect.yieldNow;
+      const second = yield* Effect.forkChild(broker.request(approval("h")));
+      yield* Effect.yieldNow;
+      yield* Fiber.interrupt(first);
+      expect(yield* openIds(broker)).toEqual(["h"]);
+      const answered = yield* broker.respond({ id: "h", decision: { kind: "allow_once" } });
+      expect(answered).toEqual({ approval: approval("h"), hadWaiter: true });
+      expect(yield* Fiber.join(second)).toEqual({ kind: "allow_once" });
+    }),
+  );
+
+  it.effect("records Allow for this thread immediately when answered after waitFor expires", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const key = {
+        threadId: ThreadId.make("thread-1"),
+        subagent: "frontend-designer",
+        model: "claude-opus-5-5",
+      };
+      const first = yield* Effect.forkChild(
+        broker.request(approval("i"), { waitFor: Duration.seconds(45) }),
+      );
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust(Duration.seconds(46));
+      expect(yield* Fiber.join(first)).toEqual({ kind: "still_waiting" });
+      const answered = yield* broker.respond({ id: "i", decision: { kind: "allow_thread" } });
+      expect(answered.hadWaiter).toBe(false);
+      // Even if a subsequent call uses a new id, the thread allowance is already active.
+      expect(yield* broker.isAllowedForThread(key)).toBe(true);
+    }),
+  );
   it.effect("drops an unanswered card after 15 minutes", () =>
     Effect.gen(function* () {
       const broker = yield* makeSpawnApprovals;
