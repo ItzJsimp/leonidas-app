@@ -48,6 +48,13 @@ describe("RPC authorization scopes", () => {
     );
   });
 
+  it("requires operate scope to change saved views", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.taskBoardViews)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.taskBoardViewsSet)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+  });
+
   it("requires operate scope to change AIOS limits", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.aiosLimits)).toBe(AuthOrchestrationReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.aiosLimitSet)).toBe(AuthOrchestrationOperateScope);

@@ -585,6 +585,28 @@ export const TaskBoardCapSetInput = Schema.Struct({
 });
 export type TaskBoardCapSetInput = typeof TaskBoardCapSetInput.Type;
 
+// A named Tasks view a member keeps. `prefs` is the page's own settings as JSON text: the web
+// owns that shape and sanitizes it on read, so the server only caps its size.
+export const TaskBoardSavedView = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
+  prefs: Schema.String.check(Schema.isMaxLength(2000)),
+});
+export type TaskBoardSavedView = typeof TaskBoardSavedView.Type;
+
+export const TaskBoardViewsInput = Schema.Struct({
+  ...workspaceScope,
+  member: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+});
+export type TaskBoardViewsInput = typeof TaskBoardViewsInput.Type;
+
+// Replaces the member's whole list, so a rename, a delete and a reorder are one call.
+export const TaskBoardViewsSetInput = Schema.Struct({
+  ...TaskBoardViewsInput.fields,
+  views: Schema.Array(TaskBoardSavedView).check(Schema.isMaxLength(30)),
+});
+export type TaskBoardViewsSetInput = typeof TaskBoardViewsSetInput.Type;
+
 export const AiosLimit = Schema.Struct({
   id: Schema.String,
   label: Schema.String,

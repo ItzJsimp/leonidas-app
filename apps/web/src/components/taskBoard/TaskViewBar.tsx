@@ -40,7 +40,7 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { view: "roadmap", label: "Roadmap", icon: RouteIcon },
 ];
 
-const TAB_CLASS =
+export const TAB_CLASS =
   "relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-3 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11";
 
 /** The saved-view tabs across the top: four local presets, plus Needs you when requests wait. */
@@ -59,7 +59,7 @@ export function TaskPresetTabs(props: {
       role="tablist"
       ref={rovingGroup}
       aria-label="Saved views"
-      className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]"
+      className="flex shrink-0 items-stretch"
     >
       {PRESETS.map(({ id, label }) => {
         const selected = props.active === id && !props.needsYou.active;

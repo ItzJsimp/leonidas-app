@@ -26,6 +26,9 @@ import {
   type TaskBoardAiosDetectResult,
   type TaskBoardCardCreateInput,
   type TaskBoardCapSetInput,
+  type TaskBoardSavedView,
+  type TaskBoardViewsInput,
+  type TaskBoardViewsSetInput,
   type AiosLimit,
   type AiosLimitSetInput,
   type TaskBoardChangeSetInput,
@@ -92,6 +95,7 @@ import { buildHome, cachedAreas } from "./aiosHome.ts";
 import { BRIEF_PATH, toggleBriefLine } from "./briefPriorityToggle.ts";
 import { cachedFolder } from "./aiosFolders.ts";
 import { readLimits, updateLimit } from "./aiosLimits.ts";
+import { readSavedViews, writeSavedViews } from "./savedViews.ts";
 import { readVoiceLimit, setVoiceLimit } from "./voiceLimit.ts";
 import {
   capLevel,
@@ -746,6 +750,14 @@ export class TaskBoardService extends Context.Service<
       projects: ReadonlyArray<Project>,
     ) => Effect.Effect<TaskBoardChangeSetResult, TaskBoardReadError | TaskBoardOperationError>;
     /** Sets one project's open-task limit and warning in its project.md. */
+    readonly viewsList: (
+      projects: ReadonlyArray<Project>,
+      input: TaskBoardViewsInput,
+    ) => Effect.Effect<ReadonlyArray<TaskBoardSavedView>, TaskBoardOperationError>;
+    readonly viewsSet: (
+      projects: ReadonlyArray<Project>,
+      input: TaskBoardViewsSetInput,
+    ) => Effect.Effect<void, TaskBoardOperationError>;
     readonly capSet: (
       projects: ReadonlyArray<Project>,
       input: TaskBoardCapSetInput,
@@ -2798,6 +2810,23 @@ const make = Effect.gen(function* () {
       });
     });
 
+  const viewsList = (projects: ReadonlyArray<Project>, input: TaskBoardViewsInput) =>
+    Effect.sync(() => {
+      const { root } = scopeFor(projects, { workspaceId: input.workspaceId });
+      return root === null ? [] : readSavedViews(root, input.member);
+    });
+
+  const viewsSet = (projects: ReadonlyArray<Project>, input: TaskBoardViewsSetInput) =>
+    Effect.suspend(() => {
+      const { root } = scopeFor(projects, { workspaceId: input.workspaceId });
+      if (root === null) return Effect.fail(storageError("No AIOS workspace is open."));
+      return Effect.try({
+        try: () => writeSavedViews(root, input.member, input.views),
+        catch: (cause) =>
+          storageError(cause instanceof Error ? cause.message : "Could not save the views."),
+      });
+    });
+
   const hiddenProjectsSet = (
     projects: ReadonlyArray<Project>,
     input: AiosWorkspaceHiddenProjectsInput,
@@ -2959,6 +2988,8 @@ const make = Effect.gen(function* () {
     cardLane,
     applyChangeSet,
     capSet,
+    viewsList,
+    viewsSet,
     aiosLimits,
     aiosLimitSet,
     voiceLimitGet,
