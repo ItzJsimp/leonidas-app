@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { activePreset, PRESETS, presetPrefs } from "./taskPresets.logic";
+import type { TaskBoardTask } from "@t3tools/contracts";
+
+import type { TaskView } from "./taskBoard.logic";
+import { activePreset, PRESETS, presetCounts, presetPrefs } from "./taskPresets.logic";
 import { DEFAULT_TASKS_PREFS, type TasksPrefs } from "./tasksPage.logic";
 
 const apply = (base: TasksPrefs, id: Parameters<typeof presetPrefs>[0]): TasksPrefs => ({
@@ -64,5 +67,60 @@ describe("view presets", () => {
   it("matches one tab at a time", () => {
     const seen = PRESETS.map(({ id }) => activePreset(apply(DEFAULT_TASKS_PREFS, id)));
     expect(new Set(seen).size).toBe(PRESETS.length);
+  });
+});
+
+function view(id: string, overrides: Partial<TaskView> = {}): TaskView {
+  const base: TaskBoardTask = {
+    id,
+    project: "Leonidas",
+    title: `Task ${id}`,
+    description: "",
+    status: "todo",
+    priority: "medium",
+    claimedBy: null,
+    claimedAt: null,
+    claimedAgent: null,
+    completedBy: null,
+    completedAt: null,
+    completionSummary: null,
+    createdAt: 0,
+    updatedAt: 0,
+    labels: [],
+    source: "aios_card",
+    sourceId: id,
+    sourceFile: `${id}.md`,
+    issueUrl: null,
+    history: [],
+  };
+  return { ...base, origin: "local", section: "leonidas-code", ...overrides };
+}
+
+describe("presetCounts", () => {
+  const now = new Date(2026, 10, 5, 12).getTime();
+  const tasks = [
+    view("a", { claimedBy: "Jake", due: "2026-11-05" }),
+    view("b", { status: "review", claimedBy: "Jake" }),
+    view("c", { status: "review", section: "scribe" }),
+    view("d", { status: "done", claimedBy: "Jake", due: "2026-11-05" }),
+    view("e", { due: "2026-11-01", section: "scribe" }),
+  ];
+
+  it("counts open cards per tab, closed cards never", () => {
+    expect(presetCounts(tasks, { section: null, viewer: "Jake", team: [], now })).toEqual({
+      "all-open": 4,
+      today: 2,
+      "in-review": 2,
+      "my-work": 2,
+    });
+  });
+
+  it("follows the selected project", () => {
+    expect(presetCounts(tasks, { section: "scribe", viewer: "Jake", team: [], now })).toEqual({
+      "all-open": 2,
+      today: 1,
+      "in-review": 1,
+      "my-work": 0,
+    });
   });
 });

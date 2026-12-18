@@ -46,6 +46,7 @@ const TAB_CLASS =
 /** The saved-view tabs across the top: four local presets, plus Needs you when requests wait. */
 export function TaskPresetTabs(props: {
   readonly active: PresetId | null;
+  readonly counts: Readonly<Record<PresetId, number>>;
   readonly onPick: (id: PresetId) => void;
   readonly needsYou: {
     readonly count: number;
@@ -77,6 +78,7 @@ export function TaskPresetTabs(props: {
             )}
           >
             {label}
+            <span className="text-2xs text-muted-foreground tabular-nums">{props.counts[id]}</span>
           </button>
         );
       })}

@@ -544,6 +544,7 @@ export function TasksPage() {
           <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">
             <TaskPresetTabs
               active={preset}
+              counts={board.presetCounts}
               onPick={pickPreset}
               needsYou={{
                 count: requests.length,
