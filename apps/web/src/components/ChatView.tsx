@@ -531,6 +531,8 @@ import type {
   ComposerBannerStackContent,
   ComposerBannerStackItem,
 } from "./chat/ComposerBannerStack";
+import { useRepeatTipStore } from "../teach/repeatTipStore";
+import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
@@ -7730,6 +7732,13 @@ export default function ChatView(props: ChatViewProps) {
     disabled: !canOperateThread || isWorking || isSendBusy || activeEnvironmentUnavailable,
     onHandoff: handleTurnHandoff,
   });
+  const repeatTipBanner = useRepeatTipBanner({
+    threadKey: activeThreadKey,
+    draftTarget: composerDraftTarget,
+    environmentId,
+    projectId: activeProject?.id ?? null,
+    modelSelection: activeThread?.modelSelection ?? null,
+  });
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
@@ -7738,6 +7747,7 @@ export default function ChatView(props: ChatViewProps) {
       limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
+      repeatTipBanner,
       turnHandoffBanner,
       childInputBannerItem,
       goalBannerItem,
@@ -7807,6 +7817,7 @@ export default function ChatView(props: ChatViewProps) {
       },
     ];
   }, [
+    repeatTipBanner,
     turnHandoffBanner,
     activeBranchMismatchKey,
     activeThreadShell,
@@ -9575,6 +9586,12 @@ export default function ChatView(props: ChatViewProps) {
     }
     sendInFlightRef.current = false;
     setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
+    // The same plain question on 3 days offers a scheduled job (teaching spec, surface 5).
+    if (turnStartSucceeded && composerAttachmentsSnapshot.length === 0) {
+      useRepeatTipStore
+        .getState()
+        .asked(scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)), trimmed);
+    }
     if (!turnStartSucceeded) {
       setDockedDraftHeroThreadKey((currentThreadKey) =>
         currentThreadKey === activeThreadKey ? null : currentThreadKey,

@@ -25,6 +25,9 @@ export const USAGE_EVENT_NAMES = [
   "update_downloaded",
   "update_installed",
   "feedback_sent",
+  "job_turned_on",
+  "tip_accepted",
+  "tip_refused",
 ] as const;
 export type UsageEventName = (typeof USAGE_EVENT_NAMES)[number];
 
@@ -101,6 +104,9 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   update_downloaded: [],
   update_installed: [],
   feedback_sent: [],
+  job_turned_on: [],
+  tip_accepted: [],
+  tip_refused: [],
   aios_shape: ["aios_detected", "skills_count", "task_cards_count", "memory_files_present"],
 };
 

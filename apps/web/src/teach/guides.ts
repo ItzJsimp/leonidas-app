@@ -9,6 +9,13 @@ export interface GuideQuestion {
   readonly target?: string;
 }
 
+/** What the update spotlight says about a big new feature. */
+export interface GuideNews {
+  readonly title: string;
+  readonly line: string;
+  readonly picture: readonly string[];
+}
+
 export interface Guide {
   /** A tab id from railItems.ts, or "group-" and a group id for a sidebar heading. */
   readonly id: string;
@@ -30,6 +37,8 @@ export interface Guide {
   readonly questions?: readonly GuideQuestion[];
   /** The app version that added a big new feature. Only a big feature sets it. */
   readonly introducedIn?: string;
+  /** The spotlight card for that feature. */
+  readonly news?: GuideNews;
 }
 
 /** What `{ai}` becomes when no AI name is known. */
@@ -42,7 +51,7 @@ const guide = (
   line: string,
   moves: readonly string[],
   extra: Partial<
-    Pick<Guide, "about" | "picture" | "questions" | "introducedIn" | "nameWithoutAi">
+    Pick<Guide, "about" | "picture" | "questions" | "introducedIn" | "nameWithoutAi" | "news">
   > = {},
 ): Guide => ({ id, page, name, line, moves, ...extra });
 
@@ -86,6 +95,12 @@ export const GUIDES: readonly Guide[] = [
     ['Add "only tell me if something changed". It stays quiet until it matters.'],
     {
       picture: ["Every weekday at 8:00 AM", "Tell me my top 3 things"],
+      introducedIn: "0.1.0",
+      news: {
+        title: "Ready-made jobs",
+        line: "Turn on a common job with one click. {ai} does it while you are away.",
+        picture: ["Morning plan", "Weekdays at 8:00 AM"],
+      },
       questions: [
         {
           question: "What is this page for?",

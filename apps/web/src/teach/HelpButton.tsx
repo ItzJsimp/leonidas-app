@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { HelpMode } from "./HelpPanel";
+import { useHoldTips } from "./tipHold";
 
 // The chat, its text match and its actions load on the first open.
 const HelpPanel = lazy(() => import("./HelpPanel"));
@@ -11,6 +12,7 @@ export function HelpButton() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<HelpMode>("instant");
   const button = useRef<HTMLButtonElement>(null);
+  useHoldTips(open);
   return (
     <>
       <button

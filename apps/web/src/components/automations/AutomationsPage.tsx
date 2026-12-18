@@ -34,12 +34,16 @@ import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../hooks/useResi
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenAiosFile } from "../aiosFile/useOpenAiosFile";
 import { useNowMs } from "../commandCenter/useHomeReads";
+import { Spotlight } from "../../teach/Spotlight";
+import { guideFor } from "../../teach/guides";
+import { useSpotlightStore } from "../../teach/spotlightStore";
 import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
 import {
   ScheduledTaskEditorDialog,
   WebhookDeliveriesDialog,
 } from "../settings/ScheduledTasksSettings";
 import { SystemCarePage } from "../systemCare/SystemCarePage";
+import { ReadyJobs } from "./ReadyJobs";
 import { WindowHeader } from "../twoState/WindowHeader";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -143,6 +147,21 @@ export function AutomationsPage(props: {
     summary.needs.length > 0
       ? `${summary.needs.length} ${summary.needs.length === 1 ? "needs" : "need"} a look`
       : "Nothing needs you";
+  // Ready-made jobs: the whole page while it is empty, and one button away after that.
+  const [readyOpen, setReadyOpen] = useState(false);
+  const known = !data.loading && !data.jobsLoading;
+  const empty = known && !data.error && data.rows.length === 0;
+  const showReady = data.environmentId !== null && (readyOpen || empty);
+  const tried = useSpotlightStore((state) => state.tried);
+  const news = guideFor("automations")?.news;
+  const openReady = () => {
+    setReadyOpen(true);
+    tried("automations");
+  };
+  // An empty page already shows the new feature, so it never dims later for this user.
+  useEffect(() => {
+    if (empty && props.view === "automations") tried("automations");
+  }, [empty, props.view, tried]);
   return (
     <div className="isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <WindowHeader
@@ -165,6 +184,17 @@ export function AutomationsPage(props: {
                 ? ` · register built ${timeLabel(Date.parse(data.registerBuiltAt), now)}`
                 : ""}
             </span>
+            {known && data.rows.length > 0 && data.environmentId ? (
+              <Button
+                size="xs"
+                variant="outline"
+                data-guide="automations-ready"
+                aria-pressed={readyOpen}
+                onClick={() => (readyOpen ? setReadyOpen(false) : openReady())}
+              >
+                {readyOpen ? "Show my jobs" : "Ready-made"}
+              </Button>
+            ) : null}
             <Button size="xs" data-guide="automations-new" disabled={!openNew} onClick={openNew}>
               <PlusIcon className="size-3" />
               New
@@ -212,22 +242,15 @@ export function AutomationsPage(props: {
                     Try again
                   </Button>
                 </Empty>
-              ) : !data.loading && data.rows.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <ZapIcon />
-                    </EmptyMedia>
-                    <EmptyTitle>No automations yet</EmptyTitle>
-                    <EmptyDescription>
-                      An automation is a task that Leonidas runs for you on a schedule, such as a
-                      morning summary.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <Button disabled={!openNew} onClick={openNew}>
-                    Create an automation
-                  </Button>
-                </Empty>
+              ) : showReady ? (
+                <ReadyJobs
+                  environmentId={data.environmentId!}
+                  tasks={data.scheduledTasks
+                    .filter((job) => job.environmentId === data.environmentId)
+                    .map((job) => job.task)}
+                  // The page stays here after Turn on, so "See it work now" is at hand.
+                  onTurnedOn={() => setReadyOpen(true)}
+                />
               ) : (
                 <>
                   <SummaryCards summary={summary} now={now} onSelect={props.onSelect} />
@@ -253,6 +276,14 @@ export function AutomationsPage(props: {
           initialEnvironmentId={editor.environmentId}
           task={editor.task}
           onClose={() => setEditor(null)}
+        />
+      ) : null}
+      {news && props.view === "automations" && known && data.rows.length > 0 && !editor ? (
+        <Spotlight
+          featureId="automations"
+          target='[data-guide="automations-ready"]'
+          news={news}
+          onTry={openReady}
         />
       ) : null}
     </div>
