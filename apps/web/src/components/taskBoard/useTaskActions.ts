@@ -33,6 +33,7 @@ import {
   type TriageSuggestion,
 } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
+import { canReapply, isStaleFailure, type TaskConflict } from "./taskConflict.logic";
 import { claimPatch, failureText, pickLaunchProject, planSend } from "./useTaskActions.logic";
 
 type CardPatch = Omit<TaskBoardCardUpdateInput, "taskId" | "projectId" | "actor">;
@@ -72,6 +73,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
   const handleNewThread = useNewThreadHandler();
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [isSharingSection, setSharingSection] = useState(false);
+  const [conflict, setConflict] = useState<TaskConflict | null>(null);
 
   const hasLaunchProject = useMemo(
     () => environmentProjects.some((project) => project.environmentId === environmentId),
@@ -149,7 +151,19 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
           ...(projectId ? { projectId } : {}),
           ...patch,
         },
-      }).then((result) => reportResult(result, failureTitle));
+      }).then((result) => {
+        // An out-of-date edit is kept for the user to settle, not lost behind a toast.
+        if (
+          result._tag !== "Success" &&
+          patch.expectedUpdatedAt !== undefined &&
+          isStaleFailure(squashAtomCommandFailure(result))
+        ) {
+          const { expectedUpdatedAt: _seen, ...rest } = patch;
+          setConflict({ task, patch: rest });
+          return false;
+        }
+        return reportResult(result, failureTitle);
+      });
     },
     [reportResult, sectionProjectId],
   );
@@ -376,6 +390,17 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       sendBatchToAgent: (tasks) => void sendBatchToAgent(tasks),
       organize: (changes) => void (changes.length > 0 && organize(changes)),
       addNote: (task, note) => void patchAction(task, { note }, "Could not add the note"),
+      conflict,
+      resolveConflict: (apply) => {
+        if (!conflict) return;
+        setConflict(null);
+        // No version check this time: the user has seen what the card holds now and chose to save.
+        if (apply && canReapply(conflict.patch)) {
+          void track(conflict.task.id, async () => {
+            await updateCard(conflict.task, conflict.patch, "Could not save your change");
+          });
+        }
+      },
       openChat: (threadId) => {
         const { input: current, navigate: go } = latest.current;
         if (!current.environmentId) return;
@@ -399,6 +424,9 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     [
       answerRequest,
       busy,
+      conflict,
+      track,
+      updateCard,
       canEdit,
       hasLaunchProject,
       organize,
