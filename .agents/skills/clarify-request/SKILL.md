@@ -6,6 +6,7 @@ metadata:
   category: agents
   reach: aios
   distribution: portable
+license: MIT
 ---
 
 # Clarify Request
