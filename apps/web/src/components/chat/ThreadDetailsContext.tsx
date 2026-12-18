@@ -106,6 +106,10 @@ function ExpandableList(props: {
 
 const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
+// usedTokens at the last breakdown read, per chat. A switch back to a chat whose usage did not
+// change reuses the cached read (up to 175 KB) instead of fetching it again.
+const breakdownReadAtTokens = new Map<string, number>();
+
 /** What fills the context: categories, then reserved and free space, then lists to open. */
 function ContextBreakdownRows({
   environmentId,
@@ -124,8 +128,15 @@ function ContextBreakdownRows({
   const { refresh } = query;
   // Re-read after each reported usage change so the split follows the conversation.
   useEffect(() => {
+    const key = `${environmentId}:${threadId}`;
+    if (breakdownReadAtTokens.get(key) === usedTokens) return;
+    breakdownReadAtTokens.delete(key);
+    breakdownReadAtTokens.set(key, usedTokens);
+    if (breakdownReadAtTokens.size > 200) {
+      breakdownReadAtTokens.delete(breakdownReadAtTokens.keys().next().value!);
+    }
     refresh();
-  }, [usedTokens, refresh]);
+  }, [environmentId, threadId, usedTokens, refresh]);
   const data = query.data;
   const segments = data ? barSegments(data.categories, data.maxTokens) : [];
   const trim = data ? deriveTrimSuggestions(data) : [];

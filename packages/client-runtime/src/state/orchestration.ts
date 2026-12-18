@@ -27,7 +27,8 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
   const threadContextBreakdown = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:orchestration-v2:thread-context-breakdown",
     tag: ORCHESTRATION_V2_WS_METHODS.getThreadContextBreakdown,
-    staleTimeMs: 5_000,
+    // The details panel re-reads it on every usage change, so a switch back can reuse it.
+    staleTimeMs: 60_000,
     idleTtlMs: 30_000,
   });
 
