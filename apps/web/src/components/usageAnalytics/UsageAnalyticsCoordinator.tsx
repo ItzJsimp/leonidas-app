@@ -14,6 +14,7 @@ import { UsageAnalyticsConsentDialog } from "./UsageAnalyticsConsentDialog";
 import { useTeachStatusStore } from "../../teach/teachStatus";
 import { useTipHoldStore } from "../../teach/tipHold";
 import { useTourStore } from "../../teach/tourStore";
+import { usePerformanceTelemetry } from "./usePerformanceTelemetry";
 import { PerformanceConsentDialog } from "./PerformanceConsentDialog";
 import { shouldAskUsageConsent } from "./usageConsentGate";
 
@@ -72,6 +73,7 @@ export function UsageAnalyticsCoordinator() {
 
   // install_first_run and app_opened: once per consented launch. The crash check also runs
   // for a user who allows only Performance; sendUsageEvent drops each event the user did not allow.
+  usePerformanceTelemetry(performanceConsent === "granted");
   const anyConsent = consent === "granted" || performanceConsent === "granted";
   useEffect(() => {
     if (!anyConsent) return;

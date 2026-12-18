@@ -33,6 +33,9 @@ export const USAGE_EVENT_NAMES = [
   "tip_refused",
   "tour_finished",
   "tour_skipped",
+  "app_startup",
+  "ui_smoothness",
+  "resource_sample",
 ] as const;
 export type UsageEventName = (typeof USAGE_EVENT_NAMES)[number];
 
@@ -116,6 +119,10 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   // How many stops the user saw. The tour is the same for everyone, so this holds no personal data.
   tour_finished: ["stops_seen"],
   tour_skipped: ["stops_seen"],
+  // Performance switch. Whole milliseconds, counts and rounded sizes only.
+  app_startup: ["ms", "ms_dom_ready", "ms_first_paint"],
+  ui_smoothness: ["seconds", "long_tasks", "ms", "longest_task_ms"],
+  resource_sample: ["heap_mb", "dom_nodes"],
   aios_shape: ["aios_detected", "skills_count", "task_cards_count", "memory_files_present"],
 };
 
@@ -190,6 +197,9 @@ export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProp
   if (name === "start_pressed") return typeof props.page === "string";
   if (name === "messages_sent") return typeof props.count === "number" && props.count >= 1;
   if (name === "time_to_first_message") return typeof props.seconds === "number";
+  if (name === "app_startup") return typeof props.ms === "number";
+  if (name === "ui_smoothness") return typeof props.seconds === "number" && props.seconds >= 1;
+  if (name === "resource_sample") return typeof props.heap_mb === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "setup_completed") return typeof props.seconds_to_setup === "number";
   return true;

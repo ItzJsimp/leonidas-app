@@ -3,7 +3,13 @@ import type { UsageEventName } from "./usageEvents";
 /** ADR-0108: the Usage switch covers counts, the Performance switch covers timings, crashes and errors. */
 export type UsageTier = "usage" | "performance";
 
-const PERFORMANCE_EVENTS: ReadonlySet<UsageEventName> = new Set(["crash", "error_shown"]);
+const PERFORMANCE_EVENTS: ReadonlySet<UsageEventName> = new Set([
+  "crash",
+  "error_shown",
+  "app_startup",
+  "ui_smoothness",
+  "resource_sample",
+]);
 
 export function tierOf(name: UsageEventName): UsageTier {
   return PERFORMANCE_EVENTS.has(name) ? "performance" : "usage";
