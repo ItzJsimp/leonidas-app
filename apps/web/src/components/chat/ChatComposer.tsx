@@ -3,6 +3,7 @@ import { useBenchmarkUi } from "../../benchmarkUiStore";
 import { useStaleCacheBanner, useStaleCacheTokens } from "./staleCacheBanner";
 import { useModelBenchmarkIndex } from "../../hooks/useModelBenchmarkIndex";
 import { useStartupSettled } from "../../hooks/useStartupSettled";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { pickerModelStats } from "../../lib/pickerModelStats";
 import { estimateSwitchCost, withSwitchCost } from "../../lib/switchCost";
@@ -57,6 +58,7 @@ import type {
   RuntimeMode,
   RuntimeRequestId,
   ScopedThreadRef,
+  ServerProviderSkill,
   ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -295,6 +297,8 @@ import {
   composerSuggestionOptionId,
 } from "./ComposerCommandMenu";
 import { applySkillFolderView } from "./composerSkillFolders.logic";
+import { groupSkillItems } from "./composerSkillGroups.logic";
+import { useSkillMenuPrefs } from "./useSkillMenuPrefs";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
@@ -406,6 +410,7 @@ import {
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
 import { resolveSkillFolders } from "@t3tools/client-runtime/skillFolders";
+import { buildSkillMenuSections } from "@t3tools/client-runtime/skillMenu";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -1621,7 +1626,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }),
   );
 
+  const skillPrefs = useSkillMenuPrefs();
+  const markSkillUsed = useStableCallback(skillPrefs.markUsed);
   const composerMenuItems = useMemo<ComposerCommandItem[]>(() => {
+    const groupSkills = (skills: ReadonlyArray<ServerProviderSkill>) =>
+      buildSkillMenuSections(
+        skills,
+        skillPrefs.view,
+        { starred: skillPrefs.starred, recent: skillPrefs.recent },
+        true,
+      );
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       // Threads only surface for a typed query so `@` alone stays a file picker. A title match
@@ -1715,19 +1729,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         composerTrigger.rangeStart === 0 || !prompt.startsWith("/"),
       );
       const searched = searchSlashCommandItems(slashCommandItems, query);
-      return applySkillFolderView({
+      const folderView = applySkillFolderView({
         items: searched,
+        // Pack and category folders gave way to the job groups below; the user's own folders stay.
         folders: resolveSkillFolders(
           slashMenuSkills,
           settings.skillFolders,
           visibleProviderSlashCommandItems.map((item) => item.command),
-        ),
+        ).filter((folder) => folder.kind !== "pack" && folder.kind !== "category"),
         openFolderId: openSkillFolderId,
         query,
       });
+      return query || openSkillFolderId ? folderView : groupSkillItems(folderView, groupSkills);
     }
     if (composerTrigger.kind === "skill") {
-      return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({
+      const skillMenuItems = searchProviderSkills(
+        selectedProviderSkills,
+        composerTrigger.query,
+      ).map((skill) => ({
         id: `skill:${selectedProvider}:${skill.name}`,
         type: "skill" as const,
         provider: selectedProvider,
@@ -1738,6 +1757,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           skill.description ??
           (skill.scope ? `${skill.scope} skill` : "Run this skill"),
       }));
+      return composerTrigger.query.trim()
+        ? skillMenuItems
+        : groupSkillItems(skillMenuItems, groupSkills);
     }
     if (
       composerTrigger.kind === "pull-request" &&
@@ -1812,6 +1834,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     openSkillFolderId,
     settings.showSkillsInSlashMenu,
     settings.skillFolders,
+    skillPrefs.view,
+    skillPrefs.starred,
+    skillPrefs.recent,
     workspaceEntries.entries,
   ]);
 
@@ -2983,6 +3008,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return;
       }
       if (item.type === "skill") {
+        markSkillUsed(item.skill.name);
         const replacement = `$${item.skill.name} `;
         const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
           snapshot.value,
@@ -3064,6 +3090,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       handleInteractionModeChange,
       planModeUiEnabled,
       onUsageLimitsCommand,
+      markSkillUsed,
       resolveActiveComposerTrigger,
       selectedProviderSkills,
     ],

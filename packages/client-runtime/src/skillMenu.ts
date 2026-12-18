@@ -138,3 +138,28 @@ export function groupSkillsForMenu(
       return [{ id: "all", label: "A to Z", skills: [...skills].sort(byName) }];
   }
 }
+
+/**
+ * What the menus list before the user types: starred and recent skills first (the `used` view
+ * already holds them), then the view's groups. `dedupe` drops a skill from its group when it
+ * already leads, for a menu whose rows need unique ids.
+ */
+export function buildSkillMenuSections(
+  skills: ReadonlyArray<ServerProviderSkill>,
+  view: SkillMenuView,
+  usage: { readonly starred: ReadonlyArray<string>; readonly recent: ReadonlyArray<string> },
+  dedupe = false,
+): SkillMenuGroup[] {
+  const groups = groupSkillsForMenu(skills, view, usage);
+  if (view === "used") return groups;
+  const lead = pickLeadSkills(skills, usage.starred, usage.recent);
+  const led = new Set([...lead.starred, ...lead.recent].map((skill) => skill.name));
+  const rest = dedupe
+    ? groups.map((group) => ({ ...group, skills: group.skills.filter((s) => !led.has(s.name)) }))
+    : groups;
+  return [
+    { id: "starred", label: "Starred", skills: lead.starred },
+    { id: "recent", label: "Recent", skills: lead.recent },
+    ...rest,
+  ].filter((group) => group.skills.length > 0);
+}
