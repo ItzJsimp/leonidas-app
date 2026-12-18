@@ -82,6 +82,7 @@ export * from "./mail.ts";
 export * from "./events.ts";
 export * from "./push.ts";
 export * from "./automations.ts";
+export * from "./duties.ts";
 export * from "./help.ts";
 export * from "./marketing.ts";
 export * from "./content.ts";

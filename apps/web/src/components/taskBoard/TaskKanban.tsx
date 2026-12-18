@@ -1,4 +1,4 @@
-import type { TaskBoardTeamMember, TaskBoardTaskStatus } from "@t3tools/contracts";
+import type { DutyRun, TaskBoardTeamMember, TaskBoardTaskStatus } from "@t3tools/contracts";
 import { BotIcon, EllipsisIcon, KanbanIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
@@ -19,6 +19,8 @@ import { useEnvironmentQuery } from "~/state/query";
 import { subagentsCatalogQuery } from "~/state/subagents";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { useDutyRuns } from "./dutyRuns";
+import { LiveRunStrip } from "./LiveRun";
 import { ChecklistBar, DueChip, PriorityBadge, SharedBadge, TaskFlagChips } from "./TaskBadges";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { PresenceChips } from "./TaskPresence";
@@ -38,6 +40,7 @@ import {
 
 type KanbanCardProps = {
   readonly task: TaskView;
+  readonly run: DutyRun | undefined;
   readonly selected: boolean;
   readonly busy: boolean;
   readonly dragging: boolean;
@@ -56,6 +59,7 @@ type KanbanCardProps = {
 
 const KanbanCard = memo(function KanbanCard({
   task,
+  run,
   selected,
   busy,
   dragging,
@@ -156,6 +160,7 @@ const KanbanCard = memo(function KanbanCard({
           </Menu>
         </div>
       </div>
+      {run ? <LiveRunStrip run={run} /> : null}
       {/* A done card keeps only its title, so the narrow Done column stays light. */}
       {closed ? null : (
         <>
@@ -186,6 +191,7 @@ type ColumnProps = {
   readonly draggingId: string | null;
   readonly now: number;
   readonly projectNames: ReadonlyMap<string, string>;
+  readonly runs: ReadonlyMap<string, DutyRun>;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
   readonly agents: ReadonlyArray<AssignableAgent>;
   readonly isBusy: (taskId: string) => boolean;
@@ -210,6 +216,7 @@ function KanbanColumn({
   draggingId,
   now,
   projectNames,
+  runs,
   team,
   agents,
   isBusy,
@@ -260,6 +267,7 @@ function KanbanColumn({
               agents={agents}
               selected={selectedId === task.id}
               task={task}
+              run={runs.get(task.id)}
               {...card}
             />
           ))
@@ -311,6 +319,7 @@ export function TaskKanbanView(props: {
   );
   const agents = assignableAgents(context.team, catalog.data?.entries ?? []);
   const projectNames = useMemo(() => projectNameIndex(context.projects), [context.projects]);
+  const runs = useDutyRuns();
 
   const select = useCallback((task: TaskView) => onSelectRef.current(task), [onSelectRef]);
   const move = useCallback(
@@ -437,6 +446,7 @@ export function TaskKanbanView(props: {
           onShowMore={showMore}
           page={column.page}
           projectNames={projectNames}
+          runs={runs}
           team={context.team}
           agents={agents}
           selectedId={selectedId}

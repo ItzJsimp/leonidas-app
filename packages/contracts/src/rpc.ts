@@ -33,6 +33,7 @@ import {
   ContentDecideDealResult,
   ContentDealWriteResult,
 } from "./content.ts";
+import { DutiesStatusInput, DutiesStatusResult } from "./duties.ts";
 import { PushError, PushKeyResult, PushSubscriptionInput } from "./push.ts";
 import { EventsAppendInput, EventsSubscribeInput, FeedEventError, FeedUpdate } from "./events.ts";
 import {
@@ -931,6 +932,7 @@ export const WS_METHODS = {
   pushKey: "push.key",
   pushSubscribe: "push.subscribe",
   automationsList: "automations.list",
+  dutiesStatus: "duties.status",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -3274,6 +3276,15 @@ const WsPushSubscribeRpc = defineWsRpc(WS_METHODS.pushSubscribe, {
   error: Schema.Union([PushError, EnvironmentAuthorizationError]),
 });
 
+/** The Duty runner: running cards with their live steps, and why each idle agent is idle. */
+const WsDutiesStatusRpc = defineWsRpc(WS_METHODS.dutiesStatus, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: DutiesStatusInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Everything that runs by itself: app watchers plus the AIOS automation register. */
 const WsAutomationsListRpc = defineWsRpc(WS_METHODS.automationsList, {
   scope: AuthOrchestrationReadScope,
@@ -5097,6 +5108,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPushKeyRpc,
   WsPushSubscribeRpc,
   WsAutomationsListRpc,
+  WsDutiesStatusRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,

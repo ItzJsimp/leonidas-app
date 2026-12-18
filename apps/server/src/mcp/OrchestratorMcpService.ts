@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDateInEffect:off - the Duty create guard reads wall-clock time.
 import {
   threadPullRequestsOf,
   visibleThreadPullRequests,
@@ -137,6 +138,8 @@ import {
   createTryKey,
   makeCreateTryCounter,
 } from "../taskBoard/cardCreateCheck.ts";
+import * as ServerConfig from "../config.ts";
+import { guardNewCard, noteCreatedCard } from "../duties/dutyLoop.ts";
 import { taskMoveDraft } from "../taskBoard/TaskLedger.ts";
 import { delegatedTaskUsage } from "./delegatedTaskUsage.ts";
 import { peakPercent, spawnQuotaBlock, subagentCapFor } from "./spawnQuotaGuard.ts";
@@ -1244,6 +1247,8 @@ const make = Effect.gen(function* () {
   // Optional so test compositions without a database skip the ledger.
   const taskLedger = yield* Effect.serviceOption(DelegatedTaskLedger);
   const taskAcceptance = yield* Effect.serviceOption(DelegatedTaskAcceptance);
+  // Optional: only a server with a state folder keeps Duty state.
+  const dutyConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
 
   /** The user's task cards plus the board's view of which Leonidas project each section belongs to. */
   const boardProjects = projects.snapshot.pipe(
@@ -2387,6 +2392,14 @@ const make = Effect.gen(function* () {
           createTries.clear(tryKey);
           checkFailed = check.errors.join(" ");
         }
+        // Duty runs only: the daily new-card cap refuses, and duplicates and loops flag the card.
+        const dutyDir = Option.map(dutyConfig, (config) => config.stateDir);
+        const duty = Option.isNone(dutyDir)
+          ? { refuse: null, flags: [] as ReadonlyArray<string> }
+          : guardNewCard(dutyDir.value, workspace.tasks, scope.thread?.threadId, input, new Date());
+        if (duty.refuse !== null) return yield* failure("invalid_request", duty.refuse);
+        checkFailed =
+          [checkFailed, ...duty.flags].filter((part) => part !== undefined).join(" ") || undefined;
         const created = yield* taskBoard
           .cardCreate(
             {
@@ -2405,6 +2418,8 @@ const make = Effect.gen(function* () {
             projectList,
           )
           .pipe(Effect.mapError(boardTaskFailure));
+        if (Option.isSome(dutyDir))
+          noteCreatedCard(dutyDir.value, scope.thread?.threadId, created.id, new Date());
         // The lane comes from the AIOS's own gate script. A failed write must not lose the card.
         const lane = yield* taskBoard.cardLane(created).pipe(Effect.orElseSucceed(() => null));
         const row = boardTaskRow(created);
