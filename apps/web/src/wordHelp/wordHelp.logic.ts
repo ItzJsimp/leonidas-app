@@ -1,8 +1,5 @@
 import { WORDS, type WordEntry, type WordLevel } from "./words";
 
-/** Reader level for step 1. Settings replace it in step 5. */
-export const WORD_HELP_DEFAULT_LEVEL: WordLevel = "learning";
-
 const LEVEL_RANK: Record<WordLevel, number> = { new: 0, learning: 1, pro: 2 };
 const ALL_CAPS = /^[A-Z0-9]{2,}$/;
 

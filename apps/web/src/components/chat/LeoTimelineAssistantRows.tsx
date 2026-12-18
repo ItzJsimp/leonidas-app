@@ -5,7 +5,6 @@ import { serverEnvironment } from "~/state/server";
 import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./LeoTimelineRowParts";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { AssistantOutput } from "./AssistantOutput";
-import { WORD_HELP_DEFAULT_LEVEL } from "../../wordHelp/wordHelp.logic";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/markdownPipeline";
 import { TurnOnUndoNote } from "./TurnOnUndoNote";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
@@ -61,7 +60,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
               skills={ctx.skills}
               headingLevelOffset={MESSAGE_HEADING_LEVEL}
-              wordHelp={WORD_HELP_DEFAULT_LEVEL}
+              wordHelp
               onUseArtifactTemplate={ctx.onUseArtifactTemplate}
               onRunShellCommand={ctx.onRunShellCommand}
               onImageExpand={ctx.onImageExpand}

@@ -119,7 +119,6 @@ import {
 } from "@t3tools/shared/codexMarkdownDirectives";
 import { renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
 import { rehypeWordHelp } from "../wordHelp/wordHelp.logic";
-import type { WordLevel } from "../wordHelp/words";
 import { WordHelpTerm } from "../wordHelp/WordHelpTerm";
 import {
   resolveMarkdownMediaPreview,
@@ -259,8 +258,8 @@ interface ChatMarkdownProps {
       text nests under the heading that introduces it, such as a chat message's
       author. Rendered tags and their styling are unchanged. */
   headingLevelOffset?: number | undefined;
-  /** Marks hard words for this reader level once the reply finishes. Unset: no marks. */
-  wordHelp?: WordLevel | undefined;
+  /** Marks hard words at the Word help level in Settings once the reply finishes. */
+  wordHelp?: boolean | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -3449,13 +3448,14 @@ function ChatMarkdown({
     return plugins;
   }, [extraRemarkPlugins, incrementalParsing, lineBreaks, mathEnabled]);
 
-  const markWords = wordHelp !== undefined && props.isStreaming !== true;
+  const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
+  const markWords = wordHelp === true && props.isStreaming !== true;
   const baseRehypePlugins = parseRawHtml
     ? CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
     : CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS;
   const rehypePlugins: NonNullable<ReactMarkdownOptions["rehypePlugins"]> =
-    markWords && wordHelp
-      ? [...baseRehypePlugins, [rehypeWordHelp, { level: wordHelp }]]
+    markWords && wordHelpLevel !== "off"
+      ? [...baseRehypePlugins, [rehypeWordHelp, { level: wordHelpLevel }]]
       : baseRehypePlugins;
 
   // react-markdown converts unparsed HTML nodes to text when skipHtml is false.

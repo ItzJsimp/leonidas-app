@@ -251,6 +251,13 @@ const AUTO_PICK_ENGINE_LABELS = [
   { value: "keyword", label: "Keywords only" },
 ] as const;
 
+const WORD_HELP_LEVEL_LABELS = {
+  off: "Off",
+  new: "New",
+  learning: "Learning",
+  pro: "Pro",
+} as const;
+
 const TIMESTAMP_FORMAT_LABELS = {
   locale: "System default",
   "12-hour": "12-hour",
@@ -720,6 +727,7 @@ export function useSettingsRestore(onRestored?: () => void) {
         ? ["Colors for changes"]
         : []),
       ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? ["Chat width"] : []),
+      ...(settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? ["Word help"] : []),
       ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
         ? ["Render math"]
         : []),
@@ -877,6 +885,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.diffColorScheme,
       settings.chatWidth,
       settings.mathRenderingEnabled,
+      settings.wordHelpLevel,
       settings.enableAgentBrowserAccess,
       settings.confirmQuit,
       settings.showStepUpdates,
@@ -1006,6 +1015,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
       chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
+      wordHelpLevel: DEFAULT_UNIFIED_SETTINGS.wordHelpLevel,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       cacheMutedWarnings: DEFAULT_UNIFIED_SETTINGS.cacheMutedWarnings,
       cacheNoticesSnoozedUntil: DEFAULT_UNIFIED_SETTINGS.cacheNoticesSnoozedUntil,
@@ -1805,6 +1815,41 @@ export function AppearanceSettingsPanel() {
               }
               aria-label="Render math"
             />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("word-help")}
+          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words."
+          resetAction={
+            settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? (
+              <SettingResetButton
+                label="word help"
+                onClick={() =>
+                  updateSettings({ wordHelpLevel: DEFAULT_UNIFIED_SETTINGS.wordHelpLevel })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.wordHelpLevel}
+              onValueChange={(value) => {
+                if (value === "off" || value === "new" || value === "learning" || value === "pro") {
+                  updateSettings({ wordHelpLevel: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Word help">
+                <SelectValue>{WORD_HELP_LEVEL_LABELS[settings.wordHelpLevel]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {(["off", "new", "learning", "pro"] as const).map((level) => (
+                  <SelectItem hideIndicator key={level} value={level}>
+                    {WORD_HELP_LEVEL_LABELS[level]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
           }
         />
       </SettingsSection>

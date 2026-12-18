@@ -426,6 +426,10 @@ export const SkillFolderPrefs = Schema.Struct({
 });
 export type SkillFolderPrefs = typeof SkillFolderPrefs.Type;
 
+/** Word help reader level: which hard words in AI replies get a mark. New marks the most. */
+export const WordHelpLevel = Schema.Literals(["off", "new", "learning", "pro"]);
+export type WordHelpLevel = typeof WordHelpLevel.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
@@ -684,6 +688,9 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  wordHelpLevel: WordHelpLevel.pipe(
+    Schema.withDecodingDefault(Effect.succeed("learning" as const)),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -2188,5 +2195,6 @@ export const ClientSettingsPatch = Schema.Struct({
   dictationMode: Schema.optionalKey(Schema.Literals(["toggle", "hold"])),
   wordWrap: Schema.optionalKey(Schema.Boolean),
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
+  wordHelpLevel: Schema.optionalKey(WordHelpLevel),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
