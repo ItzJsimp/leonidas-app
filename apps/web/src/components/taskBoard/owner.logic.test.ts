@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  assignableAgents,
   canonicalName,
   matchesOwnerLens,
   ownerLensOptions,
@@ -113,5 +114,26 @@ describe("owner picker", () => {
     expect(ownerPickerValue(business, owner)).toBe("scout");
     expect(ownerPickerValue(team, "Jake")).toBe("Jake");
     expect(ownerPickerValue(business, null)).toBeNull();
+  });
+});
+
+describe("assignableAgents", () => {
+  const member = (name: string, kind: "agent" | "person", slug?: string) =>
+    ({ name, kind, aliases: [], ...(slug ? { slug } : {}) }) as never;
+  it("lists catalog agents when the team has no agent members", () => {
+    expect(
+      assignableAgents(
+        [member("Jake", "person")],
+        [
+          { name: "reviewer", enabled: true },
+          { name: "off", enabled: false },
+        ],
+      ),
+    ).toEqual([{ name: "reviewer", value: "reviewer" }]);
+  });
+  it("dedupes a catalog agent that is also a member", () => {
+    expect(
+      assignableAgents([member("Rev", "agent", "reviewer")], [{ name: "reviewer", enabled: true }]),
+    ).toEqual([{ name: "Rev", value: "reviewer" }]);
   });
 });
