@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findAnswer, guideText, pageGuide, suggestions } from "./help";
+import { findAnswer, freeAskInput, guideText, pageGuide, planPrompt, suggestions } from "./help";
 import { GUIDES, guideFor } from "./guides";
 
 const automations = guideFor("automations");
@@ -59,5 +59,22 @@ describe("Help", () => {
   it("builds the guide text from the records only", () => {
     expect(guideText(automations)).toContain("Press New.");
     expect(guideText(undefined)).toBe("");
+  });
+});
+
+describe("Help sends the page the user is on", () => {
+  const page = pageGuide("/automations", false);
+  it("sends the page name and its guide text in both free modes", () => {
+    for (const mode of ["online", "local"] as const) {
+      const sent = freeAskInput(mode, "How do I make one?", "Automations", page, "Leonidas");
+      expect(sent).toMatchObject({ mode, page: "Automations", question: "How do I make one?" });
+      expect(sent.guide).toContain("Jobs Leonidas does by itself");
+    }
+  });
+  it("sends the page name and its guide text in My AI plan", () => {
+    const prompt = planPrompt("How do I make one?", "Automations", page, "Leonidas");
+    expect(prompt).toContain("Page: Automations");
+    expect(prompt).toContain("Jobs Leonidas does by itself");
+    expect(prompt).toContain("Question: How do I make one?");
   });
 });

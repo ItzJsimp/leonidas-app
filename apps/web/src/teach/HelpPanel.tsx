@@ -7,7 +7,7 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
 
 import { fillAi, guideName, type GuideQuestion } from "./guides";
-import { findAnswer, guideText, pageGuide, suggestions } from "./help";
+import { findAnswer, freeAskInput, pageGuide, planPrompt, suggestions } from "./help";
 import { useHelpActions, useHelpLocation } from "./helpActions";
 import { useAiName } from "./useAiName";
 
@@ -88,15 +88,7 @@ export default function HelpPanel({
 
   const askPlan = async (question: string, id: number = add(question, null)) => {
     answer(id, { text: "Starting a chat..." });
-    const result = await actions.askPlan(
-      question,
-      [
-        "I have a question about a page of the Leonidas app.",
-        `Page: ${pageName}`,
-        `Guide text:\n${fillAi(guideText(guide), ai)}`,
-        `Question: ${question}`,
-      ].join("\n\n"),
-    );
+    const result = await actions.askPlan(question, planPrompt(question, pageName, guide, ai));
     answer(
       id,
       result.ok
@@ -107,12 +99,7 @@ export default function HelpPanel({
 
   const askFree = async (question: string, free: "online" | "local") => {
     const id = add(question, null);
-    const result = await actions.askFree({
-      mode: free,
-      question,
-      page: pageName,
-      guide: fillAi(guideText(guide), ai).slice(0, 4000),
-    });
+    const result = await actions.askFree(freeAskInput(free, question, pageName, guide, ai));
     if (result.status === "answered" && result.answer) answer(id, { text: result.answer });
     else if (result.status !== "not-set-up") {
       answer(id, { text: "No answer came back. Try again.", offerPlan: true });

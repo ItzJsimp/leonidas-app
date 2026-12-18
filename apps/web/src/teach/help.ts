@@ -1,5 +1,12 @@
 // Help's plain text match over the guide records. It runs in the browser and needs no network.
-import { GUIDES, generalQuestions, guideFor, type Guide, type GuideQuestion } from "./guides";
+import {
+  GUIDES,
+  fillAi,
+  generalQuestions,
+  guideFor,
+  type Guide,
+  type GuideQuestion,
+} from "./guides";
 
 const TABS = GUIDES.filter((entry) => !entry.id.startsWith("group-"));
 
@@ -82,4 +89,30 @@ export function guideText(entry: Guide | undefined): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** What a free AI mode sends: the question, the page the user is on and that page's guide text. */
+export function freeAskInput(
+  mode: "online" | "local",
+  question: string,
+  pageName: string,
+  entry: Guide | undefined,
+  ai: string | null,
+) {
+  return { mode, question, page: pageName, guide: fillAi(guideText(entry), ai).slice(0, 4000) };
+}
+
+/** The first message of "My AI plan": the page the user is on, its guide text and the question. */
+export function planPrompt(
+  question: string,
+  pageName: string,
+  entry: Guide | undefined,
+  ai: string | null,
+): string {
+  return [
+    "I have a question about a page of the Leonidas app.",
+    `Page: ${pageName}`,
+    `Guide text:\n${fillAi(guideText(entry), ai)}`,
+    `Question: ${question}`,
+  ].join("\n\n");
 }
