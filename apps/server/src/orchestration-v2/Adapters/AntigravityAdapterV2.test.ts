@@ -154,6 +154,28 @@ describe("AntigravityAdapterV2 flavor", () => {
     );
   });
 
+  it("declines the native start_subagent request but not other tools or MCP calls", () => {
+    const policy = { runtimeMode: "full-access" } as const;
+    const request = (title: string, meta?: Record<string, unknown>) =>
+      ({
+        sessionId: "session-1",
+        options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
+        toolCall: { toolCallId: "t", title, ...(meta === undefined ? {} : { _meta: meta }) },
+      }) as EffectAcpSchema.RequestPermissionRequest;
+    assert.equal(
+      flavor.permissionDisposition?.(policy as never, request("Run start_subagent?")),
+      "deny",
+    );
+    assert.equal(
+      flavor.permissionDisposition?.(
+        policy as never,
+        request("Run start_subagent?", { is_mcp_tool_call: true }),
+      ),
+      "allow",
+    );
+    assert.equal(flavor.permissionDisposition?.(policy as never, request("Run ls?")), "allow");
+  });
+
   it("advertises only the approval decisions the request can honor", () => {
     const options = flavor.approvalOptions?.(
       permissionRequest("tool_1", [

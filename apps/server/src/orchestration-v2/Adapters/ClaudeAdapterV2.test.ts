@@ -1522,7 +1522,7 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
           "full-access",
         );
         // Claude never calls canUseTool for Agent in bypass mode; only a hook sees the call.
-        assert.equal(matcher?.matcher, "Agent");
+        assert.equal(matcher?.matcher, "Agent|Task");
         // The spawn card waits up to 15 minutes, so the hook must outlast it.
         assert.isAtLeast(matcher?.timeout ?? 0, 15 * 60);
         const output = yield* callHook({ description: "Nested", prompt: "Go" }, "agent-7");

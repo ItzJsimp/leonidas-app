@@ -9,8 +9,21 @@ export const resolveCodexLaunchArgs = (
 
 const codexLaunchArgv = (launchArgs?: string): ReadonlyArray<string> => tokenizeCliArgs(launchArgs);
 
+/**
+ * Codex's own multi-agent tool starts helpers with no spawn gate or card. It stays off so helpers
+ * start through `leo_delegate_task`, which meets the gate. These come first, so a user's own
+ * `--enable` in launch args still wins.
+ */
+const CODEX_NATIVE_SPAWN_OFF = [
+  "-c",
+  "features.multi_agent=false",
+  "-c",
+  "features.multi_agent_v2=false",
+];
+
 export const codexAppServerArgs = (launchArgs?: string) => [
   "app-server",
+  ...CODEX_NATIVE_SPAWN_OFF,
   ...codexLaunchArgv(launchArgs),
 ];
 
