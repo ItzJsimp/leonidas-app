@@ -1,4 +1,5 @@
 {
+  "description_sha256": "bb8258c5a6732695dcae90efe5bbc4868ca7cb7a0aaa308cc4bb4aab3a033ec5",
   "queries": [
     {
       "query": "my game stutters, how do i fix it",
@@ -41,35 +42,35 @@
       "should_trigger": true
     },
     {
-      "query": "write a poem about autumn",
+      "query": "play twenty questions with me",
       "should_trigger": false
     },
     {
-      "query": "translate good morning into french",
+      "query": "tell me a bedtime story about a dragon",
       "should_trigger": false
     },
     {
-      "query": "write a limerick about a cat",
+      "query": "tell me a joke about penguins",
       "should_trigger": false
     },
     {
-      "query": "give me ten names for a bakery",
+      "query": "what is your favorite color and why",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
+      "query": "roleplay as a grumpy medieval innkeeper",
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my gym",
+      "query": "sing happy birthday in the voice of a robot",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "invent a new flavor of ice cream",
       "should_trigger": false
     },
     {
-      "query": "spell necessary",
+      "query": "give my houseplant a funny name",
       "should_trigger": false
     },
     {
@@ -77,7 +78,7 @@
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "argue with me about whether pineapple belongs on pizza",
       "should_trigger": false
     }
   ]

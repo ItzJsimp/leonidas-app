@@ -1,6 +1,6 @@
 ---
 name: grow-my-business
-description: "Market and run the user's own small business: ads, offers, posts, outreach, pricing its services, invoices, quotes, contracts and process checklists. Use when the work is for their business."
+description: "Market and run the user's own small business: ads, offers, pricing, invoices, quotes, contracts and checklists for their clients. Use when the user says my business, my clients or my customers and wants an ad, price, invoice, quote or checklist."
 metadata:
   scope: structural
   category: money

@@ -1,4 +1,5 @@
 {
+  "description_sha256": "6c80e5d50105692312a83ca62e39c738b798e844cbf498210fc4ecf0ad4a7ac3",
   "queries": [
     {
       "query": "scan my pc and save what parts it has",
@@ -17,7 +18,7 @@
       "should_trigger": true
     },
     {
-      "query": "build a page that lists my cpu, gpu, monitor and drivers",
+      "query": "scan this pc and save one profile page of my cpu, gpu, ram and drivers",
       "should_trigger": true
     },
     {
@@ -41,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "write a poem about autumn",
+      "query": "let us play a word association game, start with ocean",
       "should_trigger": false
     },
     {
-      "query": "translate good morning into french",
+      "query": "write a riddle with the answer clock",
       "should_trigger": false
     },
     {
-      "query": "write a limerick about a cat",
+      "query": "describe a made up planet with purple oceans",
       "should_trigger": false
     },
     {
-      "query": "give me ten names for a bakery",
+      "query": "imagine you are a tree and describe your day",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
+      "query": "write a dramatic monologue for a potato",
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my gym",
+      "query": "what is the funniest thing you can think of",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "give me a silly excuse for being late",
       "should_trigger": false
     },
     {
-      "query": "spell necessary",
+      "query": "make up a superhero whose power is sneezing",
       "should_trigger": false
     },
     {
-      "query": "pretend you are a pirate and talk to me",
+      "query": "speak only in rhymes for the next reply",
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "rate my sandwich name: the crunchy professor",
       "should_trigger": false
     }
   ]

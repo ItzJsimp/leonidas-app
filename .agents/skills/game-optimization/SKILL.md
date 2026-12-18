@@ -1,6 +1,6 @@
 ---
 name: "game-optimization"
-description: "Tune one PC game with evidence: find its engine and config files, measure a baseline, change one setting at a time, keep proven gains. Use for low FPS, stutter or settings advice for a game."
+description: "Tune one PC game with evidence: find its engine and config files, measure a baseline, change one setting at a time, keep proven gains. Use when one game has low FPS, stutters or needs better settings."
 metadata:
   scope: structural
   category: pc

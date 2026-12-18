@@ -1,0 +1,85 @@
+{
+  "description_sha256": "0e80946187497d99da977bd017676d39d8f884b55e704ce83dd3486f121259ff",
+  "queries": [
+    {
+      "query": "grill me on my plan for the new onboarding flow",
+      "should_trigger": true
+    },
+    {
+      "query": "grill me on this idea before i build it",
+      "should_trigger": true
+    },
+    {
+      "query": "interview me until we agree on the design",
+      "should_trigger": true
+    },
+    {
+      "query": "i have a rough idea for a feature, ask me the hard questions",
+      "should_trigger": true
+    },
+    {
+      "query": "grill me with docs and update the glossary as we go",
+      "should_trigger": true
+    },
+    {
+      "query": "poke holes in my launch plan",
+      "should_trigger": true
+    },
+    {
+      "query": "grill me with relentless questions on this architecture, one round at a time",
+      "should_trigger": true
+    },
+    {
+      "query": "ask me questions until the plan is solid",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to settle the open decisions for the new billing system",
+      "should_trigger": true
+    },
+    {
+      "query": "stress-test my plan for the database migration by interviewing me",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    },
+    {
+      "query": "complete this rhyme: roses are red",
+      "should_trigger": false
+    },
+    {
+      "query": "narrate my morning walk like a nature documentary",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a cat say if it could talk",
+      "should_trigger": false
+    },
+    {
+      "query": "pick a random number between one and ten",
+      "should_trigger": false
+    },
+    {
+      "query": "let us play a word association game, start with ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "write a riddle with the answer clock",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a made up planet with purple oceans",
+      "should_trigger": false
+    },
+    {
+      "query": "imagine you are a tree and describe your day",
+      "should_trigger": false
+    }
+  ]
+}

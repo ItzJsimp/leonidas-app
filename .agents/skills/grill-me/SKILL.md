@@ -1,12 +1,13 @@
 ---
 name: grill-me
 description: "Grill the user relentlessly about a plan or idea, and keep the glossary and ADRs current as terms settle. Use when the user says grill me, grill with docs or stress-test this plan, or a skill must settle open decisions."
-category: planning
-scope: structural
 source: "https://github.com/mattpocock/skills (skills/productivity/grill-me, skills/productivity/grilling and skills/engineering/grill-with-docs, MIT, commit abeeaf9, merged into one skill)"
-distribution: core
 license: MIT
 metadata:
+  scope: structural
+  category: planning
+  reach: core
+  distribution: portable
   job: plan
   flow: sharpen
 ---

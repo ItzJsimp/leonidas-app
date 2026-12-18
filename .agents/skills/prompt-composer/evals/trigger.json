@@ -1,5 +1,5 @@
 {
-  "description_sha256": "6621d5dbc22dd15bc704ea2dbf1a704b8c0c9f4453771452abab153753f94495",
+  "description_sha256": "fc6e540a9ca4e73a8aaaa9fe8f6f1e94622cdf52aec8967b7dafdbd32544dd2c",
   "queries": [
     {
       "query": "write a prompt for a background agent that fixes the sidebar scroll bug in apps/web",
@@ -14,7 +14,7 @@
       "should_trigger": true
     },
     {
-      "query": "compose a handoff prompt so a fresh session can finish the migration where i left off",
+      "query": "rewrite this agent brief so it scores 100 and names the right skills for the receiving agent",
       "should_trigger": true
     },
     {
@@ -42,43 +42,43 @@
       "should_trigger": true
     },
     {
-      "query": "write a midjourney style image prompt for a felt avatar of a knight",
+      "query": "narrate my morning walk like a nature documentary",
       "should_trigger": false
     },
     {
-      "query": "make me ten prompts i can run overnight while i sleep",
+      "query": "what would a cat say if it could talk",
       "should_trigger": false
     },
     {
-      "query": "edit the AGENTS.md in the app repo so agents stop re-reading the whole file",
+      "query": "pick a random number between one and ten",
       "should_trigger": false
     },
     {
-      "query": "create a new skill from the last chat so we stop repeating this correction",
+      "query": "let us play a word association game, start with ocean",
       "should_trigger": false
     },
     {
-      "query": "make the app faster",
+      "query": "write a riddle with the answer clock",
       "should_trigger": false
     },
     {
-      "query": "fix the failing test in apps/server/src/hardwareWatch/parsers.test.ts",
+      "query": "describe a made up planet with purple oceans",
       "should_trigger": false
     },
     {
-      "query": "what is the system prompt style Anthropic recommends for tool use",
+      "query": "imagine you are a tree and describe your day",
       "should_trigger": false
     },
     {
-      "query": "write marketing copy for the landing page headline",
+      "query": "write a dramatic monologue for a potato",
       "should_trigger": false
     },
     {
-      "query": "i want it to feel more premium but i cant say how, help me figure out what i mean",
+      "query": "what is the funniest thing you can think of",
       "should_trigger": false
     },
     {
-      "query": "summarize this thread and tell me what is next",
+      "query": "give me a silly excuse for being late",
       "should_trigger": false
     }
   ]

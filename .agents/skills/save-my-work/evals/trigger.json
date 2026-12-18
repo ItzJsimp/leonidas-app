@@ -42,23 +42,15 @@
       "should_trigger": true
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "sing happy birthday in the voice of a robot",
       "should_trigger": false
     },
     {
-      "query": "write a poem about autumn",
+      "query": "invent a new flavor of ice cream",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
-      "query": "play twenty questions with me",
-      "should_trigger": false
-    },
-    {
-      "query": "make up a bedtime story about a dragon",
+      "query": "give my houseplant a funny name",
       "should_trigger": false
     },
     {
@@ -66,19 +58,27 @@
       "should_trigger": false
     },
     {
-      "query": "suggest a name for my new puppy",
+      "query": "argue with me about whether pineapple belongs on pizza",
       "should_trigger": false
     },
     {
-      "query": "brainstorm gift ideas for my mom",
+      "query": "write a knock knock joke about cheese",
       "should_trigger": false
     },
     {
-      "query": "write a song about summer rain",
+      "query": "make up a tongue twister about seven snakes",
       "should_trigger": false
     },
     {
-      "query": "write a limerick about a cat",
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    },
+    {
+      "query": "complete this rhyme: roses are red",
+      "should_trigger": false
+    },
+    {
+      "query": "narrate my morning walk like a nature documentary",
       "should_trigger": false
     }
   ]

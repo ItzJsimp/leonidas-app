@@ -1,4 +1,5 @@
 {
+  "description_sha256": "9c8fa4a1c15f67f815a4ea20a7c9160d54579ffa3982a9011a66a960df126e71",
   "queries": [
     {
       "query": "moonlight stream is laggy",
@@ -41,35 +42,23 @@
       "should_trigger": true
     },
     {
-      "query": "write a poem about autumn",
+      "query": "what is your favorite color and why",
       "should_trigger": false
     },
     {
-      "query": "translate good morning into french",
+      "query": "roleplay as a grumpy medieval innkeeper",
       "should_trigger": false
     },
     {
-      "query": "write a limerick about a cat",
+      "query": "sing happy birthday in the voice of a robot",
       "should_trigger": false
     },
     {
-      "query": "give me ten names for a bakery",
+      "query": "invent a new flavor of ice cream",
       "should_trigger": false
     },
     {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
-      "query": "suggest a name for my gym",
-      "should_trigger": false
-    },
-    {
-      "query": "brainstorm gift ideas for my mom",
-      "should_trigger": false
-    },
-    {
-      "query": "spell necessary",
+      "query": "give my houseplant a funny name",
       "should_trigger": false
     },
     {
@@ -77,7 +66,19 @@
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    },
+    {
+      "query": "write a knock knock joke about cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
       "should_trigger": false
     }
   ]
