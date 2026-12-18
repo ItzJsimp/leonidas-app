@@ -13,7 +13,10 @@ import {
 
 describe("T3 orchestration provider instructions", () => {
   it("distinguishes delegated subagents from ordinary top-level threads", () => {
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "`leo_delegate_task` for another provider");
+    assert.include(
+      LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
+      "start every helper with `leo_delegate_task`",
+    );
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "make new top-level threads");
     assert.include(
       LEONIDAS_ORCHESTRATION_INSTRUCTIONS,
