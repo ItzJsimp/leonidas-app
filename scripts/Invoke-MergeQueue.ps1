@@ -201,6 +201,13 @@ function Invoke-Land($file) {
                     $notes += Remove-BranchWorktree $entry.branch
                     $notes += Restore-AiosSkills
                 } catch { $notes += "cleanup skipped: $_" }
+                # Opt-in hot apply: stage the landed commit for the installed app in the background.
+                try {
+                    $t3 = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }
+                    if (Test-Path -LiteralPath (Join-Path $t3 'userdata/local-runtime/enabled')) {
+                        Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'Stage-LocalRuntime.ps1'), '-Sha', $sha
+                    }
+                } catch { $notes += "stage skipped: $_" }
                 return Write-Result $entryId $entry 'landed' $sha ($notes | Where-Object { $_ })
             }
             # origin/main moved while the gate ran: merge again onto the new tip and re-check.
