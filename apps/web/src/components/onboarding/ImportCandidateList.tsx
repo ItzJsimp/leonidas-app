@@ -229,10 +229,10 @@ function ImportRowMeta({
       </span>
       <span className="flex size-4 items-center justify-center">
         {sources?.includes("codex") ? (
-          <span role="img" aria-label="Codex">
+          <span role="img" aria-label="ChatGPT">
             <ProviderInstanceIcon
               driverKind={ProviderDriverKind.make("codex")}
-              displayName="Codex"
+              displayName="ChatGPT"
               iconClassName="size-3"
             />
           </span>
