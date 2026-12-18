@@ -18,10 +18,30 @@ import { useGuidanceProfile } from "~/onboarding/useGuidanceProfile";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { tipKind, tipMayShow } from "./repeatTip.logic";
 import { useRepeatTipStore } from "./repeatTipStore";
 import { useTipHoldStore } from "./tipHold";
 
 const MAX_TITLE = 60;
+
+const TIP_COPY = {
+  question: {
+    title: "Want this ready each morning?",
+    description: "You asked this on 3 days.",
+    yes: "Yes, do it",
+  },
+  message: {
+    title: "Save this as a skill?",
+    description: "You sent this 3 times. Save it as a skill, then type / to run it in one step.",
+    yes: "Got it",
+  },
+  files: {
+    title: "Keep these files in your project?",
+    description:
+      "You attached them 3 times. Put them in your project folder, and the AI can read them any time.",
+    yes: "Got it",
+  },
+} as const;
 
 /**
  * The right-time tip in a chat, or null. It waits while the user types, while another teaching
@@ -52,9 +72,20 @@ export function useRepeatTipBanner(chat: {
   const saving = useRef(false);
   const { environmentId, projectId, modelSelection } = chat;
   const runtimeMode = settings.defaultRuntimeMode;
-  const show = pending !== null && !typing && !held && profile?.paused !== true;
+  const show = tipMayShow({
+    pending: pending !== null,
+    typing,
+    held,
+    paused: profile?.paused === true,
+  });
+  const kind = pending ? tipKind(pending.words) : "question";
 
   if (!show || !pending || !projectId || !modelSelection) return null;
+  // The message and files tips teach a faster way in words. Nothing is set up for the user.
+  const gotIt = () => {
+    sendUsageEvent("tip_accepted");
+    useRepeatTipStore.getState().answer(pending.words);
+  };
   const accept = async () => {
     if (saving.current) return;
     saving.current = true;
@@ -95,16 +126,17 @@ export function useRepeatTipBanner(chat: {
     sendUsageEvent("tip_refused");
     useRepeatTipStore.getState().answer(pending.words);
   };
+  const copy = TIP_COPY[kind];
   return {
     id: `repeat-tip:${pending.words.join("-")}`,
     variant: "info",
     icon: <LightbulbIcon />,
-    title: "Want this ready each morning?",
-    description: "You asked this on 3 days.",
+    title: copy.title,
+    description: copy.description,
     actions: (
       <>
-        <Button size="xs" onClick={() => void accept()}>
-          Yes, do it
+        <Button size="xs" onClick={kind === "question" ? () => void accept() : gotIt}>
+          {copy.yes}
         </Button>
         <Button size="xs" variant="ghost" onClick={refuse}>
           Not now

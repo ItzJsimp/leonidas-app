@@ -1,6 +1,10 @@
 /**
- * The right-time tip: the same question on 3 days offers a scheduled job. Questions are compared on
- * this device by their main words, with no AI call. Only those words and the days are saved.
+ * The right-time tips. Each one needs 3 repeats and a faster way:
+ * - the same question on 3 days offers a scheduled job,
+ * - the same message sent 3 times offers a skill,
+ * - the same files attached 3 times offers the project folder.
+ * Texts are compared on this device by their main words, with no AI call. Only a short key of those
+ * words and the days or count are saved.
  */
 export interface AskedQuestion {
   readonly words: readonly string[];
@@ -8,11 +12,16 @@ export interface AskedQuestion {
   readonly days: readonly string[];
   /** The user said yes or "Not now". The tip for this question never comes back. */
   readonly answered?: boolean;
+  /** Sends so far. Only the message and files tips count this way. */
+  readonly count?: number;
 }
+
+export type TipKind = "question" | "message" | "files";
 
 export const REPEAT_DAYS = 3;
 const MAX_QUESTIONS = 200;
 const MAX_LENGTH = 200;
+const MIN_MESSAGE_WORDS = 4;
 /** How much two sets of words must overlap to be the same question. */
 const SAME = 0.75;
 
@@ -63,17 +72,70 @@ export function recordQuestion(
   const days = found?.days.includes(day)
     ? found.days
     : [...(found?.days ?? []), day].slice(-REPEAT_DAYS);
-  const entry: AskedQuestion = { ...(found ?? { words }), days };
+  return keep(questions, found, { ...(found ?? { words }), days }, days.length);
+}
+
+function keep(
+  questions: readonly AskedQuestion[],
+  found: AskedQuestion | undefined,
+  entry: AskedQuestion,
+  repeats: number,
+): RecordedQuestion {
   const next = [...questions.filter((other) => other !== found), entry];
   // Full: drop the oldest question with no answer, so a "Not now" is never forgotten.
   if (next.length > MAX_QUESTIONS) {
     const oldest = next.findIndex((other) => !other.answered);
     next.splice(Math.max(0, oldest), 1);
   }
-  return {
-    questions: next,
-    offer: !entry.answered && entry.days.length >= REPEAT_DAYS ? entry : null,
-  };
+  return { questions: next, offer: !entry.answered && repeats >= REPEAT_DAYS ? entry : null };
+}
+
+/** The key of a plain message that is not a question, or null. Same words in the same order. */
+export function messageKey(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length > MAX_LENGTH * 3 || trimmed.startsWith("/")) return null;
+  if (trimmed.endsWith("?") || QUESTION_START.test(trimmed)) return null;
+  const words = trimmed
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  return words.length >= MIN_MESSAGE_WORDS ? tipKey(words) : null;
+}
+
+/** The key of a set of attached files, from names and sizes only. */
+export function filesKey(files: ReadonlyArray<{ name: string; sizeBytes: number }>): string | null {
+  return files.length === 0
+    ? null
+    : tipKey(files.map((file) => `${file.name.toLowerCase()}:${file.sizeBytes}`).toSorted());
+}
+
+/** Counts one more send of a message or a file set. The third send offers its tip. */
+export function recordRepeat(
+  questions: readonly AskedQuestion[],
+  kind: "message" | "files",
+  key: string,
+): RecordedQuestion {
+  const found = questions.find((entry) => entry.words[0] === kind && entry.words[1] === key);
+  const count = Math.min((found?.count ?? 0) + 1, REPEAT_DAYS);
+  return keep(questions, found, { ...(found ?? { words: [kind, key], days: [] }), count }, count);
+}
+
+/** The kind of a tip, from its words. A question has plain words. */
+export function tipKind(words: readonly string[]): TipKind {
+  return words[0] === "message" || words[0] === "files" ? words[0] : "question";
+}
+
+/**
+ * True when a tip may show now. It waits while the user types, while another teaching window is
+ * open and while guidance is paused.
+ */
+export function tipMayShow(state: {
+  readonly pending: boolean;
+  readonly typing: boolean;
+  readonly held: boolean;
+  readonly paused: boolean;
+}): boolean {
+  return state.pending && !state.typing && !state.held && !state.paused;
 }
 
 export function answerQuestion(

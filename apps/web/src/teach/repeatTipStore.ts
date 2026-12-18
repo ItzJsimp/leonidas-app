@@ -4,7 +4,15 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "~/lib/storage";
 import { localDay } from "~/onboarding/guidance.logic";
 
-import { answerQuestion, recordQuestion, tipKey, type AskedQuestion } from "./repeatTip.logic";
+import {
+  answerQuestion,
+  filesKey,
+  messageKey,
+  recordQuestion,
+  recordRepeat,
+  tipKey,
+  type AskedQuestion,
+} from "./repeatTip.logic";
 
 /** The tip that waits in one chat. It is not saved: the question text stays in memory only. */
 export interface PendingTip {
@@ -18,7 +26,13 @@ interface RepeatTipState {
   /** Keys of the tips answered on any device. The question words are not kept, only a short key. */
   readonly answeredKeys: readonly string[];
   readonly pending: PendingTip | null;
-  readonly asked: (threadKey: string, text: string, now?: Date) => void;
+  /** One send in a chat. Files sent with it count for the files tip, and only for that tip. */
+  readonly asked: (
+    threadKey: string,
+    text: string,
+    now?: Date,
+    files?: ReadonlyArray<{ name: string; sizeBytes: number }>,
+  ) => void;
   /** Yes or "Not now": either way this question is done for good. */
   readonly answer: (words: readonly string[]) => void;
 }
@@ -29,9 +43,16 @@ export const useRepeatTipStore = create<RepeatTipState>()(
       questions: [],
       answeredKeys: [],
       pending: null,
-      asked: (threadKey, text, now = new Date()) =>
+      asked: (threadKey, text, now = new Date(), files = []) =>
         set((state) => {
-          const { questions, offer } = recordQuestion(state.questions, text, localDay(now));
+          const fileSet = filesKey(files);
+          const message = messageKey(text);
+          const { questions, offer } =
+            fileSet !== null
+              ? recordRepeat(state.questions, "files", fileSet)
+              : message !== null
+                ? recordRepeat(state.questions, "message", message)
+                : recordQuestion(state.questions, text, localDay(now));
           return {
             questions,
             pending:

@@ -9590,11 +9590,14 @@ export default function ChatView(props: ChatViewProps) {
     }
     sendInFlightRef.current = false;
     setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
-    // The same plain question on 3 days offers a scheduled job (teaching spec, surface 5).
-    if (turnStartSucceeded && composerAttachmentsSnapshot.length === 0) {
-      useRepeatTipStore
-        .getState()
-        .asked(scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)), trimmed);
+    // The same question, message or files, 3 times, offers a faster way (teaching spec, surface 5).
+    if (turnStartSucceeded && composerImagesSnapshot.length === 0) {
+      useRepeatTipStore.getState().asked(
+        scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)),
+        trimmed,
+        undefined,
+        composerFilesSnapshot.filter((file) => !file.source),
+      );
     }
     if (!turnStartSucceeded) {
       setDockedDraftHeroThreadKey((currentThreadKey) =>

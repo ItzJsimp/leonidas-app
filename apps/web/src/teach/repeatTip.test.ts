@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { questionWords } from "./repeatTip.logic";
+import { messageKey, questionWords, tipKind, tipMayShow } from "./repeatTip.logic";
 
 /** A fresh import is an app restart: the store loads what it saved. */
 async function startApp() {
@@ -60,4 +60,58 @@ it("counts only short plain questions", () => {
   expect(questionWords("/compact now please?")).toBeNull();
   expect(questionWords("Fix the login page")).toBeNull();
   expect(questionWords(`what is ${"long ".repeat(60)}?`)).toBeNull();
+});
+
+const MESSAGE = "Rewrite my weekly update in a friendly tone";
+const FILES = [{ name: "budget.xlsx", sizeBytes: 5000 }];
+
+it("offers a skill on the third send of the same message, not before", async () => {
+  const store = await startApp();
+  store.getState().asked("chat", MESSAGE, day(1));
+  store.getState().asked("chat", "rewrite my weekly update, in a friendly tone.", day(1));
+  expect(store.getState().pending).toBeNull();
+  store.getState().asked("chat", MESSAGE, day(1));
+  expect(store.getState().pending).toMatchObject({ threadKey: "chat" });
+  expect(tipKind(store.getState().pending!.words)).toBe("message");
+});
+
+it("offers the project folder on the third send of the same files, not before", async () => {
+  const store = await startApp();
+  store.getState().asked("chat", "look at this", day(1), FILES);
+  store.getState().asked("chat", "and this", day(1), FILES);
+  expect(store.getState().pending).toBeNull();
+  store.getState().asked("chat", "again", day(2), FILES);
+  expect(tipKind(store.getState().pending!.words)).toBe("files");
+  store.getState().answer(store.getState().pending!.words);
+  store.getState().asked("chat", "once more", day(3), FILES);
+  expect(store.getState().pending).toBeNull();
+});
+
+it("never counts different files, a short message or a question as these repeats", async () => {
+  const store = await startApp();
+  for (const name of ["a.txt", "b.txt", "c.txt"]) {
+    store.getState().asked("chat", "see", day(1), [{ name, sizeBytes: 10 }]);
+  }
+  for (let i = 0; i < 3; i += 1) store.getState().asked("chat", "yes do it", day(1));
+  expect(store.getState().pending).toBeNull();
+  expect(messageKey(QUESTION)).toBeNull();
+  expect(messageKey("/compact now please thanks")).toBeNull();
+});
+
+it("saves only a short key for a message or files, never the text or file name", async () => {
+  const store = await startApp();
+  for (let i = 0; i < 3; i += 1) store.getState().asked("chat", MESSAGE, day(1), []);
+  for (let i = 0; i < 3; i += 1) store.getState().asked("chat", "x", day(1), FILES);
+  const record = localStorage.getItem("leonidas:repeat-tip:v1")!;
+  expect(record).not.toContain("weekly");
+  expect(record).not.toContain("budget");
+});
+
+it("never shows a tip while the user types, while a window is open or while paused", () => {
+  const ready = { pending: true, typing: false, held: false, paused: false };
+  expect(tipMayShow(ready)).toBe(true);
+  expect(tipMayShow({ ...ready, typing: true })).toBe(false);
+  expect(tipMayShow({ ...ready, held: true })).toBe(false);
+  expect(tipMayShow({ ...ready, paused: true })).toBe(false);
+  expect(tipMayShow({ ...ready, pending: false })).toBe(false);
 });
