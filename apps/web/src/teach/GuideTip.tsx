@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { sendUsageEvent } from "~/lib/usageAnalytics/sendUsageEvent";
 import { cn } from "~/lib/utils";
 
 import { fillAi, guideFor, guideName, type Guide } from "./guides";
@@ -77,6 +78,10 @@ export function GuideTip({
   const guide = guideFor(guideId);
   const [open, setOpen] = useState(false);
   const grown = useGrownAfter(open);
+  // The full card is the guide. The send does nothing unless the Usage switch is on.
+  useEffect(() => {
+    if (grown) sendUsageEvent("guide_opened");
+  }, [grown]);
   if (!guide) return children;
   return (
     <Tooltip open={open} onOpenChange={setOpen}>

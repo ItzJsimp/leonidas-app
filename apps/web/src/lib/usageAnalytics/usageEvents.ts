@@ -31,6 +31,7 @@ export const USAGE_EVENT_NAMES = [
   "start_pressed",
   "tip_accepted",
   "tip_refused",
+  "guide_opened",
   "tour_finished",
   "tour_skipped",
   "app_startup",
@@ -123,6 +124,7 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   start_pressed: [],
   tip_accepted: [],
   tip_refused: [],
+  guide_opened: [],
   // How many stops the user saw. The tour is the same for everyone, so this holds no personal data.
   tour_finished: ["stops_seen"],
   tour_skipped: ["stops_seen"],
