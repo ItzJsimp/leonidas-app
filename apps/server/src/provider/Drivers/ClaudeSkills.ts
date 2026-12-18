@@ -36,6 +36,8 @@ type SkillFrontmatter =
       readonly userInvocable?: boolean;
       readonly category?: string;
       readonly source?: string;
+      readonly job?: string;
+      readonly flow?: string;
     };
 
 /**
@@ -103,12 +105,20 @@ function parseSkillFrontmatter(contents: string): SkillFrontmatter {
   const description = typeof record.description === "string" ? record.description.trim() : "";
   const category = typeof record.category === "string" ? record.category.trim() : "";
   const source = typeof record.source === "string" ? record.source.trim() : "";
+  const metadata =
+    typeof record.metadata === "object" && record.metadata !== null
+      ? (record.metadata as Record<string, unknown>)
+      : {};
+  const job = typeof metadata.job === "string" ? metadata.job.trim() : "";
+  const flow = typeof metadata.flow === "string" ? metadata.flow.trim() : "";
   return {
     kind: "parsed",
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
     ...(category ? { category } : {}),
     ...(source ? { source } : {}),
+    ...(job ? { job } : {}),
+    ...(flow ? { flow } : {}),
     ...(parseFrontmatterBoolean(record["disable-model-invocation"]) === true
       ? { userInvocationOnly: true }
       : {}),
@@ -118,16 +128,20 @@ function parseSkillFrontmatter(contents: string): SkillFrontmatter {
   };
 }
 
-/** The `category` and `source` frontmatter of a SKILL.md text, for providers that list skills without them. */
+/** The grouping frontmatter (`category`, `source`, `metadata.job`, `metadata.flow`) of a SKILL.md text, for providers that list skills without them. */
 export function readSkillGrouping(contents: string): {
   readonly category?: string;
   readonly source?: string;
+  readonly job?: string;
+  readonly flow?: string;
 } {
   const frontmatter = parseSkillFrontmatter(contents);
   if (frontmatter.kind !== "parsed") return {};
   return {
     ...(frontmatter.category ? { category: frontmatter.category } : {}),
     ...(frontmatter.source ? { source: frontmatter.source } : {}),
+    ...(frontmatter.job ? { job: frontmatter.job } : {}),
+    ...(frontmatter.flow ? { flow: frontmatter.flow } : {}),
   };
 }
 
@@ -691,6 +705,8 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
         ...(frontmatter.kind === "parsed" && frontmatter.source
           ? { source: frontmatter.source }
           : {}),
+        ...(frontmatter.kind === "parsed" && frontmatter.job ? { job: frontmatter.job } : {}),
+        ...(frontmatter.kind === "parsed" && frontmatter.flow ? { flow: frontmatter.flow } : {}),
         ...(userInvocationOnly ? { userInvocationOnly: true } : {}),
         ...(frontmatter.kind === "parsed" && frontmatter.userInvocable === false
           ? { userInvocable: false }

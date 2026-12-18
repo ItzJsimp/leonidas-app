@@ -849,6 +849,49 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+  it.effect("reports a skill's job and flow from the metadata block", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
+      const workspace = path.join(tempDir, "workspace");
+
+      yield* writeSkill(
+        path.join(workspace, ".claude", "skills"),
+        "to-spec",
+        [
+          "---",
+          "name: to-spec",
+          "description: Write the spec.",
+          "metadata:",
+          "  reach: core",
+          "  job: plan",
+          "  flow: spec",
+          "---",
+          "",
+          "# Body",
+        ].join("\n"),
+      );
+      yield* writeSkill(
+        path.join(workspace, ".claude", "skills"),
+        "plain",
+        ["---", "name: plain", "description: No metadata.", "---", "", "# Body"].join("\n"),
+      );
+
+      const skills = yield* discoverClaudeSkills(
+        { homePath: path.join(tempDir, "home") },
+        workspace,
+      );
+
+      const spec = skills.find((skill) => skill.name === "to-spec");
+      assert.equal(spec?.job, "plan");
+      assert.equal(spec?.flow, "spec");
+      const plain = skills.find((skill) => skill.name === "plain");
+      assert.equal(plain?.job, undefined);
+      assert.equal(plain?.flow, undefined);
+    }),
+  );
+
   it.effect("disables skills switched off by skillOverrides", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
