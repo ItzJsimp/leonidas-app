@@ -17,7 +17,6 @@ export const KNOWN_FAILING_BROWSER_TESTS: ReadonlyArray<string> = [
   "src/components/media/AttachmentImage.browser.test.tsx",
   "src/components/permissions/usePermissionStatus.browser.test.tsx",
   "src/components/preview/PreviewPanelShell.a11y.browser.test.tsx",
-  "src/components/preview/PreviewView.browser.test.tsx",
   "src/components/settings/AcpRegistrySearchStep.browser.test.tsx",
   "src/components/settings/AcpSessionManagementSection.browser.test.tsx",
   "src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx",

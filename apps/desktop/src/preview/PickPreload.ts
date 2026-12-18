@@ -14,6 +14,7 @@ import type {
   PreviewAnnotationSubmission,
 } from "@t3tools/contracts";
 
+import { createDesignXRayController } from "./DesignXRay.ts";
 import { createAnnotationIdSource } from "./AnnotationIds.ts";
 import { resolveAnnotationSubmission } from "./AnnotationKeyboard.ts";
 import { previewAnnotationStyles } from "./AnnotationStyles.generated.ts";
@@ -33,12 +34,15 @@ import {
   RECORDING_INPUT_CHANNEL,
   RECORDING_CONTROLLER_CHANNEL,
   START_PICK_CHANNEL,
+  XRAY_REPORT_CHANNEL,
+  XRAY_SET_CHANNEL,
 } from "./GuestProtocol.ts";
 const OVERLAY_ATTRIBUTE = "data-t3code-annotation-ui";
 const Z_INDEX_OVERLAY = 2147483646;
 const PRIMARY = "var(--t3-primary)";
 const PRIMARY_FILL = "color-mix(in srgb, var(--t3-primary) 10%, transparent)";
 const MAX_MARQUEE_ELEMENTS = 20;
+const LASSO_DRAG_THRESHOLD_PX = 6;
 const ELEMENT_CONTEXT_TIMEOUT_MS = 5_000;
 const CONTENT_LAYER_Z_INDEX = 1;
 const CHROME_LAYER_Z_INDEX = 10;
@@ -535,7 +539,20 @@ function strokeBounds(
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+const designXRay = createDesignXRayController(document, window);
+
+ipcRenderer.on(XRAY_SET_CHANNEL, (_event, enabled: unknown) => {
+  if (enabled !== true) {
+    designXRay.disable();
+    return;
+  }
+  // Lasso and X-Ray are mutually exclusive: an open lasso wins the page.
+  activeSession?.teardown(true);
+  ipcRenderer.send(XRAY_REPORT_CHANNEL, designXRay.enable());
+});
+
 function startAnnotation(sendEnabled: boolean): void {
+  designXRay.disable();
   activeSession?.teardown(false);
   let finished = false;
   const host = document.createElement("div");
@@ -638,6 +655,9 @@ function startAnnotation(sendEnabled: boolean): void {
   const toolButtons = new Map<AnnotationTool, HTMLButtonElement>();
   let tool: AnnotationTool = "select";
   let dragStart: PreviewAnnotationPoint | null = null;
+  // Select tool: a press that travels past LASSO_DRAG_THRESHOLD_PX becomes a lasso.
+  let lassoing = false;
+  let pendingToggleShift = false;
   let activeStroke: { target: PreviewAnnotationStrokeTarget; path: SVGPathElement } | null = null;
   let pendingCapture = false;
   let editorExpanded = false;
@@ -678,7 +698,7 @@ function startAnnotation(sendEnabled: boolean): void {
       button.classList.toggle("text-foreground", !active);
     }
     if (tool !== "select") hoverOutline.style.display = "none";
-    if (tool !== "marquee") marqueeBox.style.display = "none";
+    if (tool !== "marquee" && !lassoing) marqueeBox.style.display = "none";
     document.documentElement.setAttribute("data-t3code-annotation-tool", tool);
   };
 
@@ -1222,6 +1242,23 @@ function startAnnotation(sendEnabled: boolean): void {
       else clearHoverOutline();
       return;
     }
+    if (tool === "select" && dragStart !== null) {
+      if (
+        !lassoing &&
+        Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) >
+          LASSO_DRAG_THRESHOLD_PX
+      ) {
+        lassoing = true;
+      }
+      clearHoverOutline();
+      if (lassoing) {
+        positionBox(
+          marqueeBox,
+          normalizeRect(dragStart.x, dragStart.y, event.clientX, event.clientY),
+        );
+      }
+      return;
+    }
     clearHoverOutline();
     if (tool === "marquee" && dragStart) {
       positionBox(
@@ -1248,8 +1285,9 @@ function startAnnotation(sendEnabled: boolean): void {
     event.preventDefault();
     event.stopPropagation();
     if (tool === "select") {
-      const target = pickFromPoint(event.clientX, event.clientY);
-      if (target) toggleSelected(target, event.shiftKey);
+      dragStart = { x: event.clientX, y: event.clientY };
+      lassoing = false;
+      pendingToggleShift = event.shiftKey;
       return;
     }
     if (tool === "erase") {
@@ -1282,7 +1320,17 @@ function startAnnotation(sendEnabled: boolean): void {
     if (!dragStart) return;
     event.preventDefault();
     event.stopPropagation();
-    if (tool === "marquee") {
+    if (tool === "select") {
+      const rect = normalizeRect(dragStart.x, dragStart.y, event.clientX, event.clientY);
+      marqueeBox.style.display = "none";
+      if (lassoing) {
+        if (isUsableRect(rect)) selectElementsInRect(rect);
+      } else {
+        const target = pickFromPoint(dragStart.x, dragStart.y);
+        if (target) toggleSelected(target, pendingToggleShift);
+      }
+      lassoing = false;
+    } else if (tool === "marquee") {
       const rect = normalizeRect(dragStart.x, dragStart.y, event.clientX, event.clientY);
       marqueeBox.style.display = "none";
       if (isUsableRect(rect)) {

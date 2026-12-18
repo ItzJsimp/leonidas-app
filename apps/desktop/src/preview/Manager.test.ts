@@ -372,6 +372,12 @@ const makeTestHostWebContents = (): TestHostWebContents => {
   };
 };
 
+const blankCapturePage = async () => ({
+  toJPEG: () => Buffer.from("x"),
+  toDataURL: () => "data:image/png;base64,eA==",
+  getSize: () => ({ width: 10, height: 10 }),
+});
+
 const makeTestPreviewWebContents = (
   capturePage: () => Promise<TestCapturedPreviewImage>,
   id = 42,
@@ -4206,6 +4212,90 @@ describe("PreviewManager", () => {
         expect(pictureInPictureWindow.showInactive).not.toHaveBeenCalled();
         expect(initialCapturePage).not.toHaveBeenCalled();
         expect(replacementCapturePage).not.toHaveBeenCalled();
+      }),
+    ),
+  );
+
+  effectIt.effect("returns the guest's Design X-Ray report and removes its listeners", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const ipcListeners = new Map<string, (event: unknown, ...args: unknown[]) => void>();
+        const removeListener = vi.fn();
+        const send = vi.fn();
+        fromId.mockReturnValue(
+          Object.assign(makeTestPreviewWebContents(blankCapturePage), {
+            send,
+            ipc: {
+              on: vi.fn(
+                (channel: string, listener: (event: unknown, ...args: unknown[]) => void) => {
+                  ipcListeners.set(channel, listener);
+                },
+              ),
+              off: vi.fn(),
+              removeListener,
+            },
+            once: vi.fn(),
+          }) as never,
+        );
+        const report = {
+          url: "https://example.com/",
+          viewportWidth: 390,
+          viewportHeight: 844,
+          scannedAt: "2026-12-18T00:00:00.000Z",
+          findings: [],
+        };
+
+        yield* manager.createTab("tab_1");
+        yield* manager.registerWebview("tab_1", 42);
+        const scan = yield* manager.setDesignXRay("tab_1", true).pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        expect(send).toHaveBeenCalledWith("preview:xray-set", true);
+
+        // A malformed report resolves to null instead of reaching the page UI.
+        ipcListeners.get("preview:xray-report")?.({}, { findings: "nope" });
+        expect(yield* Fiber.join(scan)).toBeNull();
+        expect(removeListener).toHaveBeenCalledWith("preview:xray-report", expect.any(Function));
+
+        const second = yield* manager.setDesignXRay("tab_1", true).pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        ipcListeners.get("preview:xray-report")?.({}, report);
+        expect(yield* Fiber.join(second)).toEqual(report);
+        expect(removeListener).toHaveBeenCalledTimes(2);
+
+        expect(yield* manager.setDesignXRay("tab_1", false)).toBeNull();
+        expect(send).toHaveBeenLastCalledWith("preview:xray-set", false);
+      }),
+    ),
+  );
+
+  effectIt.effect("stops waiting for an X-Ray report when the page navigates", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const listeners = new Map<string, (...args: unknown[]) => void>();
+        const send = vi.fn();
+        fromId.mockReturnValue(
+          Object.assign(makeTestPreviewWebContents(blankCapturePage), {
+            send,
+            on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
+              listeners.set(event, listener);
+            }),
+            once: vi.fn(),
+            ipc: { on: vi.fn(), off: vi.fn(), removeListener: vi.fn() },
+          }) as never,
+        );
+        yield* manager.createTab("tab_1");
+        yield* manager.registerWebview("tab_1", 42);
+        const scan = yield* manager.setDesignXRay("tab_1", true).pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+
+        listeners.get("did-start-navigation")?.({ isMainFrame: false });
+        yield* Effect.yieldNow;
+        expect(scan.pollUnsafe()).toBeUndefined();
+
+        listeners.get("did-start-navigation")?.({ isMainFrame: true });
+        expect(yield* Fiber.join(scan)).toBeNull();
+        // The page overlay is told to go away, so nothing is left behind.
+        expect(send).toHaveBeenLastCalledWith("preview:xray-set", false);
       }),
     ),
   );

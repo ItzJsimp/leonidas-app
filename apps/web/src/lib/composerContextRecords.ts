@@ -11,6 +11,7 @@ import type {
   KnownComposerContextRecord,
   MessageId,
   OrchestrationMessageContext,
+  PickedElementPayload,
   PreviewAnnotationContextRecord,
   PreviewAnnotationPayload,
   ReviewCommentContextRecord,
@@ -111,7 +112,31 @@ export function previewAnnotationContextLabel(annotation: PreviewAnnotationPaylo
       ? `${comment.slice(0, PREVIEW_LABEL_MAX_CHARS - 1)}…`
       : comment;
   }
+  const picked = annotation.elements[0]?.element;
+  if (picked) return pickedElementChipLabel(picked, annotation.elements.length - 1);
   return annotation.pageTitle?.trim() || "Preview annotation";
+}
+
+const PICKED_TEXT_MAX_CHARS = 24;
+
+function pickedElementChipLabel(picked: PickedElementPayload, others: number): string {
+  const parts = [picked.componentName?.trim() || picked.tagName.toLowerCase()];
+  const text = picked.htmlPreview
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text) {
+    parts.push(
+      text.length > PICKED_TEXT_MAX_CHARS ? `${text.slice(0, PICKED_TEXT_MAX_CHARS - 1)}…` : text,
+    );
+  }
+  const source = picked.source;
+  const baseName = source?.fileName ? basename(source.fileName) : null;
+  if (source && baseName) {
+    parts.push(source.lineNumber === null ? baseName : `${baseName}:${source.lineNumber}`);
+  }
+  if (others > 0) parts.push(`+${others} more`);
+  return parts.join(" ");
 }
 
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {

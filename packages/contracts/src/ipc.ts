@@ -842,6 +842,52 @@ export const PreviewAnnotationRectSchema: Schema.Codec<PreviewAnnotationRect> = 
   height: Schema.Number,
 });
 
+export type PreviewDesignXRayKind = "contrast" | "hex" | "grid";
+
+const PreviewDesignXRayKindSchema: Schema.Codec<PreviewDesignXRayKind> = Schema.Literals([
+  "contrast",
+  "hex",
+  "grid",
+]);
+
+export interface PreviewDesignXRayFinding {
+  id: string;
+  kind: PreviewDesignXRayKind;
+  selector: string;
+  label: string;
+  detail: string;
+  measured: string;
+  expected: string;
+  rect: PreviewAnnotationRect;
+}
+
+const PreviewDesignXRayFindingSchema: Schema.Codec<PreviewDesignXRayFinding> = Schema.Struct({
+  id: Schema.String,
+  kind: PreviewDesignXRayKindSchema,
+  selector: Schema.String,
+  label: Schema.String,
+  detail: Schema.String,
+  measured: Schema.String,
+  expected: Schema.String,
+  rect: PreviewAnnotationRectSchema,
+});
+
+export interface PreviewDesignXRayReport {
+  url: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  findings: ReadonlyArray<PreviewDesignXRayFinding>;
+  scannedAt: string;
+}
+
+export const PreviewDesignXRayReportSchema: Schema.Codec<PreviewDesignXRayReport> = Schema.Struct({
+  url: Schema.String,
+  viewportWidth: Schema.Number,
+  viewportHeight: Schema.Number,
+  findings: Schema.Array(PreviewDesignXRayFindingSchema),
+  scannedAt: Schema.String,
+});
+
 export interface PreviewAnnotationPoint {
   x: number;
   y: number;
@@ -1040,6 +1086,11 @@ export const DesktopPreviewAnnotationThemeInputSchema = Schema.Struct({
 });
 
 export const DesktopPreviewAnnotationSendEnabledInputSchema = Schema.Struct({
+  tabId: DesktopPreviewTabIdSchema,
+  enabled: Schema.Boolean,
+});
+
+export const DesktopPreviewDesignXRayInputSchema = Schema.Struct({
   tabId: DesktopPreviewTabIdSchema,
   enabled: Schema.Boolean,
 });
@@ -1255,6 +1306,11 @@ export interface DesktopPreviewBridge {
   }) => Promise<BrowserImportResult>;
   setAnnotationTheme: (theme: DesktopPreviewAnnotationTheme) => Promise<void>;
   setAnnotationSendEnabled: (tabId: string, enabled: boolean) => Promise<void>;
+  /**
+   * Turn the Design X-Ray overlay on or off for a tab. Enabling resolves with
+   * the scan report (call again to rescan); disabling resolves with `null`.
+   */
+  setDesignXRay?: (tabId: string, enabled: boolean) => Promise<PreviewDesignXRayReport | null>;
   /**
    * Activate the in-page element picker for the given tab. Resolves with
    * the picked annotation and its attach/send intent, or `null` when the

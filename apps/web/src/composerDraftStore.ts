@@ -4358,6 +4358,11 @@ export function useComposerThreadDraft(threadRef: ComposerThreadTarget): Compose
   });
 }
 
+/** Read the current prompt text without subscribing, for one-shot actions. */
+export function readComposerPrompt(threadRef: ComposerThreadTarget): string {
+  return getComposerDraftState(useComposerDraftStore.getState(), threadRef)?.prompt ?? "";
+}
+
 export function useThreadHasUnsentDraft(threadRef: ScopedThreadRef): boolean {
   return useComposerDraftStore((state) =>
     composerDraftHasUserContent(getComposerDraftState(state, threadRef)),
