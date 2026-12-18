@@ -458,6 +458,13 @@ export const make = Effect.gen(function* () {
     // exist (realpath fails otherwise), so a write never creates files outside the root.
     const hostPath = input.relativePath.trim();
     if (path.isAbsolute(hostPath)) {
+      // A network share path would make realpath contact another machine.
+      if (/^[\\/]{2}/.test(hostPath)) {
+        return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
+        });
+      }
       const realTargetPath = yield* Effect.tryPromise({
         try: () => NodeFSP.realpath(hostPath),
         catch: (cause) =>
@@ -487,6 +494,26 @@ export const make = Effect.gen(function* () {
           workspaceRoot: input.cwd,
           relativePath: input.relativePath,
           resolvedWorkspaceRoot: input.cwd,
+          resolvedPath: realTargetPath,
+        });
+      }
+      // Folders, devices and pipes exist too; only a regular file may be edited.
+      const isFile = yield* Effect.tryPromise({
+        try: async () => (await NodeFSP.stat(realTargetPath)).isFile(),
+        catch: (cause) =>
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath: realTargetPath,
+            operationPath: realTargetPath,
+            operation: "stat",
+            cause,
+          }),
+      });
+      if (!isFile) {
+        return yield* new WorkspacePathNotFileError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
           resolvedPath: realTargetPath,
         });
       }
