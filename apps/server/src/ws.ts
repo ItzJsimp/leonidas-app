@@ -29,6 +29,7 @@ import {
 } from "./subagents/subagentStudioWrites.ts";
 import { appendDraft, feedStream } from "./events/eventsRpc.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
+import * as DutyService from "./duties/DutyService.ts";
 import { makeFreeStepsReader } from "./automations/freeSteps.ts";
 import { answerHelp } from "./help/helpAnswer.ts";
 import * as PushService from "./push/PushService.ts";
@@ -1413,6 +1414,7 @@ export const layerWsRpc = (
       const voice = yield* VoiceDictation.VoiceDictation;
       const voiceKeys = yield* VoiceKeyStore.VoiceKeyStore;
       const automations = yield* AutomationService.AutomationService;
+      const duties = yield* DutyService.DutyService;
       const freeSteps = yield* makeFreeStepsReader;
       const push = yield* PushService.PushService;
       const deviceService = yield* DeviceService.DeviceService;
@@ -3283,6 +3285,7 @@ export const layerWsRpc = (
         [WS_METHODS.pushSubscribe]: (input) =>
           push.subscribe(input.endpoint, input.remove === true).pipe(Effect.as({})),
         [WS_METHODS.automationsList]: (input) => automations.list(input.workspaceId),
+        [WS_METHODS.dutiesStatus]: () => duties.status,
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),

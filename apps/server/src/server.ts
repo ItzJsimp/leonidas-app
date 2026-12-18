@@ -10,6 +10,7 @@ import * as SubagentRuns from "./subagents/SubagentRuns.ts";
 import * as TaskAutoLog from "./taskBoard/TaskAutoLog.ts";
 import * as AiosChangeLog from "./events/AiosChangeLog.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
+import * as DutyService from "./duties/DutyService.ts";
 import * as PushService from "./push/PushService.ts";
 import * as WordSyncAutoSetup from "./scribe/WordSyncAutoSetup.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
@@ -689,6 +690,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   // Built-in watchers and the frontier digest: scripts on a schedule, free engines only.
   AutomationService.layer,
+  // The always-on Duty runner. Off until a Duty is added; an idle board costs no model call.
+  DutyService.layer.pipe(Layer.provide(ProcessRunner.layer)),
   // Wakes a phone that has the app closed when an agent waits on you or a run fails.
   PushService.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   // One aios.changed event per agent turn that changed AIOS files (ADR-0087).
