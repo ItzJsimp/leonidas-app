@@ -1217,6 +1217,54 @@ describe("DesktopBackendManager", () => {
     ),
   );
 
+  it.effect("marks a failing local runtime slot unhealthy and restarts without it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const starts = yield* Queue.unbounded<number>();
+        const marked: Array<string> = [];
+        let resolveCount = 0;
+        let startCount = 0;
+
+        const layerSpawner = Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() =>
+            Effect.sync(() => {
+              startCount += 1;
+              return makeProcess({
+                exitCode: Queue.offer(starts, startCount).pipe(
+                  Effect.as(ChildProcessSpawner.ExitCode(1)),
+                ),
+              });
+            }),
+          ),
+        );
+
+        const instance = yield* makeTestInstance({
+          spawnerLayer: layerSpawner,
+          httpClientLayer: layerHttpClient(() => Effect.never),
+          configResolve: Effect.sync(() => {
+            resolveCount += 1;
+            return resolveCount === 1
+              ? {
+                  ...baseConfig,
+                  localRuntimeSlot: { sha: "abc123", markUnhealthy: () => marked.push("abc123") },
+                }
+              : baseConfig;
+          }),
+        });
+
+        yield* instance.start;
+        assert.equal(yield* Queue.take(starts), 1);
+        assert.deepEqual(marked, ["abc123"]);
+
+        yield* TestClock.adjust(Duration.millis(500));
+        assert.equal(yield* Queue.take(starts), 2);
+        assert.equal(resolveCount, 2);
+        assert.deepEqual(marked, ["abc123"]);
+      }).pipe(Effect.provide(TestClock.layer())),
+    ),
+  );
+
   it.effect("reports state-directory ownership once without scheduling another backend", () =>
     Effect.scoped(
       Effect.gen(function* () {
