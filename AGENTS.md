@@ -12,3 +12,4 @@ Leonidas is a public fork of T3 Code (MIT). Guards enforce the hard rules: `scri
 - **UI work:** read [DESIGN.md](./DESIGN.md) first. Verify with the `test-leonidas-app` skill.
 - **Phone web app:** each UI change must also work in a phone browser. Follow [phone-web](./.agents/rules/phone-web.md). The commit guard asks for a `Phone-Web:` trailer.
 - **New-user checks:** [every-user](./.agents/rules/every-user.md).
+- **Doop canvas:** keep it current. Follow [doop-canvas](./.agents/rules/doop-canvas.md). The commit guard asks for a `Doop:` trailer on UI commits.
