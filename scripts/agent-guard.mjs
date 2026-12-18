@@ -3,6 +3,7 @@
 // Reads the hook payload as JSON on stdin. A block exits 2 with a short reason on stderr.
 // Fails open: any crash exits 0 with no output, so a broken guard never blocks a session.
 // Self-check: vp test run scripts/agent-guard.test.ts
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -259,6 +260,95 @@ export function isMainCheckout(repoRoot) {
   return NodeFS.existsSync(git) && NodeFS.statSync(git).isDirectory();
 }
 
+// `git commit` flags whose value is the next word, so that word is not a pathspec.
+const COMMIT_VALUE_FLAG =
+  /^(?:-[a-zA-Z]*[mFCct]|--(?:message|file|reuse-message|reedit-message|template|author|date|cleanup|fixup|squash|trailer))$/;
+
+/** Each `git commit` with no pathspec: its folder, and the paths the same command stages with `git add`. */
+export function pathlessCommits(command, cwd) {
+  if (typeof command !== "string" || !/\bcommit\b/.test(command)) return [];
+  let here = cwd ?? process.cwd();
+  const added = [];
+  const out = [];
+  let segment = [];
+  const endSegment = () => {
+    let words = segment;
+    segment = [];
+    while (words.length > 0 && /^(?:rtk|proxy|sudo|command)$/i.test(words[0]))
+      words = words.slice(1);
+    const [cmd, ...args] = words;
+    if (cmd && /^(?:cd|pushd|set-location|sl)$/i.test(cmd) && args[0] && !args[0].includes("$")) {
+      here = resolveShellPath(args[0], here);
+      return;
+    }
+    if (!/^git(?:\.exe)?$/i.test(cmd ?? "")) return;
+    let dir = here;
+    let i = 0;
+    for (; i < args.length && args[i].startsWith("-"); i++) {
+      if (args[i] === "-C" && args[i + 1]) dir = resolveShellPath(args[++i], dir);
+      else if (args[i] === "-c") i++;
+    }
+    const [sub, ...rest] = args.slice(i);
+    if (sub === "add") {
+      for (const arg of rest) if (!arg.startsWith("-")) added.push(resolveShellPath(arg, dir));
+      return;
+    }
+    if (sub !== "commit" || rest.includes("--") || rest.includes("--dry-run")) return;
+    const hasPathspec = rest.some(
+      (arg, k) => !arg.startsWith("-") && !(k > 0 && COMMIT_VALUE_FLAG.test(rest[k - 1])),
+    );
+    if (!hasPathspec) out.push({ dir, added: [...added] });
+  };
+  for (const token of shellTokens(command)) {
+    if (typeof token === "string") segment.push(token);
+    else endSegment();
+  }
+  endSegment();
+  return out;
+}
+
+function gitLines(dir, args) {
+  return NodeChildProcess.execFileSync("git", ["-C", dir, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 5000,
+  })
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Block a `git commit` with no pathspec in a shared checkout (this main checkout or a repo around it,
+ * such as an AIOS) when the index holds files the command did not stage: other sessions staged them.
+ */
+export function checkSharedIndex(command, cwd, repoRoot) {
+  const key = (p) => {
+    const abs = NodePath.resolve(p);
+    // eslint-disable-next-line t3code/no-global-process-runtime -- Standalone hook script reads its host, not an injected application runtime.
+    return process.platform === "win32" ? abs.toLowerCase() : abs;
+  };
+  for (const { dir, added } of pathlessCommits(command, cwd)) {
+    try {
+      const top = NodePath.resolve(gitLines(dir, ["rev-parse", "--show-toplevel"])[0]);
+      const rel = NodePath.relative(top, repoRoot);
+      if (rel.startsWith("..") || NodePath.isAbsolute(rel) || !isMainCheckout(top)) continue;
+      if (NodeFS.existsSync(NodePath.join(top, ".git", "MERGE_HEAD"))) continue;
+      const mine = added.map(key);
+      const foreign = gitLines(top, ["diff", "--cached", "--name-only"]).filter((file) => {
+        const abs = key(NodePath.resolve(top, file));
+        return !mine.some((p) => abs === p || abs.startsWith(p + NodePath.sep));
+      });
+      if (foreign.length > 0) {
+        return `Blocked: the index in ${top} holds ${foreign.length} staged file(s) this command did not stage, such as ${foreign.slice(0, 3).join(", ")}. Other sessions may have staged them. Commit by pathspec: git commit -m <message> -- <your paths>.`;
+      }
+    } catch {
+      // Not a repo, or git failed: fail open.
+    }
+  }
+  return null;
+}
+
 /** Return a block reason when any path is inside the main checkout, or null. */
 export function checkEdit(paths, repoRoot, env = process.env) {
   for (const p of paths) {
@@ -285,6 +375,17 @@ function main() {
     return;
   }
   const input = payload?.tool_input;
+  // `--shared-index <root>` runs only the shared index rule for the checkout at <root> (the AIOS hook uses it).
+  const sharedAt = process.argv.indexOf("--shared-index");
+  if (sharedAt > 1 && process.argv[sharedAt + 1]) {
+    const root = NodePath.resolve(process.argv[sharedAt + 1]);
+    const blocked = checkSharedIndex(input?.command, payload?.cwd, root);
+    if (blocked) {
+      console.error(blocked);
+      process.exitCode = 2;
+    }
+    return;
+  }
   const repoRoot = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
   // Writes first: a read-only lead word such as `cat` must not hide `cat >> file`.
   const reason =
@@ -293,7 +394,8 @@ function main() {
         checkBash(input.command, {
           mainCheckout: isMainCheckout(repoRoot),
           devLive: NodePath.basename(repoRoot) === "dev-live",
-        }))
+        }) ??
+        checkSharedIndex(input.command, payload?.cwd, repoRoot))
       : checkEdit(editPaths(input, payload?.cwd), repoRoot);
   if (reason) {
     console.error(reason);

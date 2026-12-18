@@ -1,4 +1,4 @@
-// Client bench: boot one checkout's server on a copy of the fixture DB, drive its built web UI in headless Edge.
+// Client bench: boot one checkout's server on a copy of the fixture DB, drive its built web UI in headed Chrome.
 // Times app start (reload -> first sidebar row), thread switch per size, long-thread scroll; records long tasks
 // and heap / DOM nodes / listeners after each cycle (leak signal). One JSON line per run.
 //   node client-bench.mjs --root C:/lcw/perf-new --label new --cycles 10 --out client.jsonl
@@ -115,9 +115,9 @@ if (!pairUrl) fail(`no pairing url: ${cli.stdout.slice(0, 300)} ${cli.stderr.sli
 
 browser = await pw.chromium.launch({
   executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  // --headed: real GPU raster (headless uses software raster, which inflates paint time).
-  headless: !argv.includes("--headed"),
-  args: argv.includes("--headed") ? ["--window-position=-2400,0", "--window-size=1440,1000"] : [],
+  // Headed by default: headless rasters in software, so its paint times do not match the app. --headless opts out.
+  headless: argv.includes("--headless"),
+  args: argv.includes("--headless") ? [] : ["--window-position=-2400,0", "--window-size=1440,1000"],
 });
 // --phone: 390 x 844 touch viewport (phone web app check).
 const phone = argv.includes("--phone");

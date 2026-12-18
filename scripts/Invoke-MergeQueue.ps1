@@ -110,6 +110,21 @@ function Find-BranchWorktree([string]$branch) {
     }
 }
 
+# A detached worktree whose HEAD holds commits the branch lacks: the work went onto no branch.
+function Find-DetachedWork([string]$branch, [string]$base) {
+    $tip = (git rev-parse --verify -q "refs/heads/$branch" | Out-String).Trim()
+    $blocks = @((git worktree list --porcelain | Out-String) -split '(?:\r?\n){2,}' | Where-Object { $_ -match '(?m)^detached\r?$' })
+    foreach ($block in $blocks) {
+        $path = [regex]::Match($block, '(?m)^worktree (.+?)\r?$').Groups[1].Value
+        $head = [regex]::Match($block, '(?m)^HEAD (\w+)\r?$').Groups[1].Value
+        if (-not $path -or -not $head -or -not $tip) { continue }
+        git merge-base --is-ancestor $tip $head 2>$null
+        if ($LASTEXITCODE) { continue }
+        $ahead = [int](git rev-list --count "$base..$head")
+        if ($ahead -gt 0) { "Worktree $path is on a detached HEAD $($head.Substring(0, 10)) with $ahead commit(s) ahead. Fix: git -C $path switch -C $branch, then submit again." }
+    }
+}
+
 # Cut every link (junction or symlink) in a tree, without ever entering one, so a later delete cannot reach a
 # link target. Throws when a link cannot be cut: the caller must then not delete.
 function Remove-TreeLinks([string]$dir) {
@@ -184,7 +199,7 @@ function Invoke-Land($file) {
             L clean -fdq | Out-Null
             # A branch with no commit of its own would "land" nothing and release the claim.
             if ([int](git rev-list --count "$base..$($entry.branch)") -eq 0) {
-                return Write-Result $entryId $entry 'empty' '' @("$($entry.branch) has no commit ahead of origin/main: commit first. The claim stays.")
+                return Write-Result $entryId $entry 'empty' '' (@("$($entry.branch) has no commit ahead of origin/main: commit first. The claim stays.") + @(Find-DetachedWork $entry.branch $base))
             }
             git -C $LandWorktree merge -q --no-edit $entry.branch 2>&1 | Out-Null
             if ($LASTEXITCODE) {
