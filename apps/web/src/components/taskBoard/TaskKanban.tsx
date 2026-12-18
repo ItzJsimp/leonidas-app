@@ -43,6 +43,7 @@ type KanbanCardProps = {
   readonly onSelect: (task: TaskView) => void;
   readonly onMove: (task: TaskView, status: TaskBoardTaskStatus) => void;
   readonly onSend: (task: TaskView) => void;
+  readonly onAssign: (task: TaskView, agent: string) => void;
   readonly onDragStart: (event: DragEvent<HTMLElement>, task: TaskView) => void;
   readonly onDragEnd: () => void;
 };
@@ -59,10 +60,12 @@ const KanbanCard = memo(function KanbanCard({
   onSelect,
   onMove,
   onSend,
+  onAssign,
   onDragStart,
   onDragEnd,
 }: KanbanCardProps) {
   const closed = task.status === "done";
+  const agents = team.filter((member) => member.kind === "agent");
   return (
     <article
       aria-busy={busy}
@@ -133,6 +136,19 @@ const KanbanCard = memo(function KanbanCard({
                   </MenuItem>
                 ))}
               </MenuGroup>
+              {agents.length > 0 ? (
+                <MenuGroup>
+                  <MenuGroupLabel>Assign to</MenuGroupLabel>
+                  {agents.map((agent) => (
+                    <MenuItem
+                      key={agent.name}
+                      onClick={() => onAssign(task, agent.slug ?? agent.name)}
+                    >
+                      {agent.name}
+                    </MenuItem>
+                  ))}
+                </MenuGroup>
+              ) : null}
             </MenuPopup>
           </Menu>
         </div>
@@ -176,7 +192,7 @@ type ColumnProps = {
   readonly onColumnDrop: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
   readonly card: Pick<
     KanbanCardProps,
-    "onSelect" | "onMove" | "onSend" | "onDragStart" | "onDragEnd"
+    "onSelect" | "onMove" | "onSend" | "onAssign" | "onDragStart" | "onDragEnd"
   >;
 };
 
@@ -352,11 +368,12 @@ export function TaskKanbanView(props: {
     () => ({
       onSelect: select,
       onMove: move,
+      onAssign: (task: TaskView, agent: string) => actionsRef.current.setAssignee(task, agent),
       onSend: send,
       onDragStart: dragStart,
       onDragEnd: clearDrag,
     }),
-    [select, move, send, dragStart, clearDrag],
+    [select, move, actionsRef, send, dragStart, clearDrag],
   );
 
   // Columns cut at an edge fade out there, so a narrow window shows that the Board scrolls.
