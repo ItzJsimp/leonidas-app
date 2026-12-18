@@ -100,15 +100,15 @@ export function startupTimings(reading: StartupReading): Record<string, number> 
 
 /** Long tasks (50 ms or more) seen while the window was visible. */
 export function smoothnessSummary(
-  taskDurationsMs: readonly number[],
+  longTasks: number,
+  longestTaskMs: number,
   visibleSeconds: number,
 ): Record<string, number> {
-  const longest = taskDurationsMs.reduce((max, ms) => Math.max(max, ms), 0);
   return {
     seconds: visibleSeconds,
-    long_tasks: taskDurationsMs.length,
-    ms: longest,
-    longest_task_ms: longest,
+    long_tasks: longTasks,
+    ms: longestTaskMs,
+    longest_task_ms: longestTaskMs,
   };
 }
 

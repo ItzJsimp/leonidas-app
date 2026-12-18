@@ -31,14 +31,20 @@ function sendStartup(): void {
 export function usePerformanceTelemetry(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
+    const onLoad = () => setTimeout(sendStartup, 0);
     if (document.readyState === "complete") sendStartup();
-    else window.addEventListener("load", () => setTimeout(sendStartup, 0), { once: true });
+    else window.addEventListener("load", onLoad, { once: true });
 
-    const longTasks: number[] = [];
+    // Counters, not a list, so a long session cannot grow memory.
+    let longTaskCount = 0;
+    let longestTaskMs = 0;
     let observer: PerformanceObserver | null = null;
     try {
       observer = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) longTasks.push(Math.round(entry.duration));
+        for (const entry of list.getEntries()) {
+          longTaskCount += 1;
+          longestTaskMs = Math.max(longestTaskMs, Math.round(entry.duration));
+        }
       });
       observer.observe({ type: "longtask", buffered: true });
     } catch {
@@ -50,7 +56,9 @@ export function usePerformanceTelemetry(enabled: boolean): void {
       if (visibleSince === null) return;
       const seconds = (Date.now() - visibleSince) / 1000;
       visibleSince = null;
-      sendUsageEvent("ui_smoothness", smoothnessSummary(longTasks.splice(0), seconds));
+      sendUsageEvent("ui_smoothness", smoothnessSummary(longTaskCount, longestTaskMs, seconds));
+      longTaskCount = 0;
+      longestTaskMs = 0;
       const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory
         ?.usedJSHeapSize;
       const sample = resourceSample(heap, document.getElementsByTagName("*").length);
@@ -63,6 +71,7 @@ export function usePerformanceTelemetry(enabled: boolean): void {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", flush);
     return () => {
+      window.removeEventListener("load", onLoad);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);
       observer?.disconnect();

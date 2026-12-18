@@ -43,13 +43,13 @@ describe("metric helpers", () => {
   });
 
   it("summarises long tasks and ranks the longest", () => {
-    expect(smoothnessSummary([60, 300, 80], 42)).toEqual({
+    expect(smoothnessSummary(3, 300, 42)).toEqual({
       seconds: 42,
       long_tasks: 3,
       ms: 300,
       longest_task_ms: 300,
     });
-    expect(smoothnessSummary([], 5).long_tasks).toBe(0);
+    expect(smoothnessSummary(0, 0, 5).long_tasks).toBe(0);
   });
 
   it("rounds memory to 50 MB and nodes to 500", () => {
