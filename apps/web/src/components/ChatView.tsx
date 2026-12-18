@@ -9,6 +9,7 @@ import { setFeedbackActiveModel } from "./feedback/feedbackContext";
 import { deriveVelocitySummary } from "./chat/AgentVelocityMeter.logic";
 import { ThreadGoalControls } from "./chat/ThreadGoalControls";
 import { KeepWarmControl } from "./chat/KeepWarmControl";
+import { useArchiveRetroBanner } from "./chat/ArchiveRetroBanner";
 import { GoalBannerActions } from "./chat/GoalBannerActions";
 import { ShellCornerControls } from "./shellCorner/ShellCornerControls";
 import { parseThreadGoalCommand } from "@t3tools/shared/threadGoalCommand";
@@ -7743,6 +7744,7 @@ export default function ChatView(props: ChatViewProps) {
     projectId: activeProject?.id ?? null,
     modelSelection: activeThread?.modelSelection ?? null,
   });
+  const archiveRetroBannerItem = useArchiveRetroBanner(routeThreadRef, isWorking);
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
@@ -7751,6 +7753,7 @@ export default function ChatView(props: ChatViewProps) {
       limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
+      archiveRetroBannerItem,
       repeatTipBanner,
       turnHandoffBanner,
       childInputBannerItem,
@@ -7834,6 +7837,7 @@ export default function ChatView(props: ChatViewProps) {
     uiVerificationBanner,
     handleRestoreThreadBranch,
     isRestoringThreadBranch,
+    archiveRetroBannerItem,
     backgroundWorkBannerItem,
     childInputBannerItem,
     goalBannerItem,

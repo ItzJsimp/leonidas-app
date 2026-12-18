@@ -24,11 +24,13 @@ import { TestClock } from "effect/testing";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  archiveRetroDue,
   idleCompactionWindow,
   RETRO_COMMAND,
   RETRO_WINDOW,
   type IdleCompactionRecords,
 } from "./IdleCompaction.ts";
+import * as ArchiveRetro from "./ArchiveRetro.ts";
 import * as IdleCompactionService from "./IdleCompactionService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -294,6 +296,26 @@ describe("idleCompactionWindow for a retro", () => {
   });
 });
 
+describe("archiveRetroDue", () => {
+  it("is due for a big chat with a warm cache, even when it is settled", () => {
+    const value = records({ cacheExpiresInMs: 30 * MINUTE_MS });
+    expect(archiveRetroDue(value, NOW_MS)).toBe(true);
+    value.thread = { ...value.thread, settledAt: at(-MINUTE_MS), settledOverride: "settled" };
+    expect(archiveRetroDue(value, NOW_MS)).toBe(true);
+  });
+
+  it("archives at once for a small chat, a cold or nearly cold cache, or after a retro", () => {
+    const cache = { cacheExpiresInMs: 30 * MINUTE_MS };
+    expect(archiveRetroDue(records({ ...cache, usedTokens: 199_999 }), NOW_MS)).toBe(false);
+    expect(archiveRetroDue(records({ cacheExpiresInMs: -MINUTE_MS }), NOW_MS)).toBe(false);
+    expect(archiveRetroDue(records({ cacheExpiresInMs: 4 * MINUTE_MS }), NOW_MS)).toBe(false);
+    expect(archiveRetroDue(records(), NOW_MS)).toBe(false);
+    const retroed = records(cache);
+    retroed.messages = [{ ...retroed.messages[0]!, text: RETRO_COMMAND }];
+    expect(archiveRetroDue(retroed, NOW_MS)).toBe(false);
+  });
+});
+
 it.effect("sends the retro turn once, ten minutes before the cache expires", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(NOW_MS);
@@ -403,6 +425,92 @@ it.effect("sends the retro turn once, ten minutes before the cache expires", () 
       yield* TestClock.adjust("1 minute");
       expect((yield* Queue.take(commands)).commandId).toBe(first.commandId);
     }).pipe(Effect.provide(dependencies));
+  }).pipe(
+    Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+    Effect.scoped,
+  ),
+);
+
+const archiveRetroLayer = (
+  enabled: boolean,
+  events: Queue.Queue<OrchestrationV2DomainEvent>,
+  commands: Queue.Queue<OrchestrationV2ServerCommand>,
+) =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    return Layer.mergeAll(
+      Layer.mock(ServerSettings.ServerSettingsService)({
+        getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, retroBeforeArchive: enabled }),
+      }),
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        streamDomainEvents: Stream.fromQueue(events),
+        getThreadRecords: store.getThreadRecords as never,
+        dispatch: (command) =>
+          Queue.offer(commands, command).pipe(Effect.as({ sequence: 7, storedEvents: [] })),
+      }),
+    );
+  });
+
+it.effect("an archive with the setting on sends a retro, then archives when it ends", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    const value = records({ cacheExpiresInMs: 30 * MINUTE_MS });
+    yield* seed(value);
+    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
+    yield* Effect.gen(function* () {
+      const archive = yield* ArchiveRetro.make;
+      expect(yield* archive.start(threadId)).toMatchObject({ sequence: 7 });
+      expect(yield* Queue.take(commands)).toMatchObject({
+        type: "message.dispatch",
+        text: RETRO_COMMAND,
+        threadId,
+      });
+      expect(yield* Queue.size(commands)).toBe(0);
+      // Another turn ending does not archive the thread.
+      yield* Queue.offer(events, {
+        id: EventId.make("other"),
+        type: "run.updated",
+        threadId,
+        occurredAt: at(),
+        payload: { ...value.runs[0]!, id: RunId.make("run-2") },
+      });
+      yield* Effect.yieldNow;
+      expect(yield* Queue.size(commands)).toBe(0);
+      yield* Queue.offer(events, {
+        id: EventId.make("retro-ended"),
+        type: "run.updated",
+        threadId,
+        occurredAt: at(),
+        payload: {
+          ...value.runs[0]!,
+          id: RunId.make("retro-run"),
+          userMessageId: MessageId.make(`archive-retro:${threadId}:${runId}`),
+          status: "completed",
+        },
+      });
+      expect(yield* Queue.take(commands)).toMatchObject({ type: "thread.archive", threadId });
+    }).pipe(Effect.provide(yield* archiveRetroLayer(true, events, commands)));
+  }).pipe(
+    Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+    Effect.scoped,
+  ),
+);
+
+it.effect("an archive archives at once with the setting off or a cold cache", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    yield* seed(records({ cacheExpiresInMs: 30 * MINUTE_MS }));
+    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
+    yield* Effect.gen(function* () {
+      expect(yield* (yield* ArchiveRetro.make).start(threadId)).toBeNull();
+    }).pipe(Effect.provide(yield* archiveRetroLayer(false, events, commands)));
+    yield* TestClock.setTime(NOW_MS + 31 * MINUTE_MS);
+    yield* Effect.gen(function* () {
+      expect(yield* (yield* ArchiveRetro.make).start(threadId)).toBeNull();
+    }).pipe(Effect.provide(yield* archiveRetroLayer(true, events, commands)));
+    expect(yield* Queue.size(commands)).toBe(0);
   }).pipe(
     Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
     Effect.scoped,

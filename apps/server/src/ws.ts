@@ -82,6 +82,7 @@ import * as PromptSuggestion from "./workspace/PromptSuggestion.ts";
 import * as SkillPick from "./workspace/SkillPick.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Crypto from "effect/Crypto";
+import * as ArchiveRetro from "./orchestration-v2/ArchiveRetro.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 
 import * as Clock from "effect/Clock";
@@ -1422,6 +1423,7 @@ export const layerWsRpc = (
       const deviceHostContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
       const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
+      const archiveRetro = yield* ArchiveRetro.make;
       const crypto = yield* Crypto.Crypto;
       const serverCommandId = (tag: string) =>
         crypto.randomUUIDv4().pipe(
@@ -2243,20 +2245,43 @@ export const layerWsRpc = (
             Effect.andThen(
               startup
                 .enqueueCommand(
-                  (command.type === "prepared-run.retry"
-                    ? threadLaunch.retryPreparation(command)
-                    : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            "creationSource" in command ? command.creationSource : "web",
-                        }),
-                      )
-                  ).pipe(Effect.provide(intakeContext)),
+                  (() => {
+                    const dispatched = (
+                      command.type === "prepared-run.retry"
+                        ? threadLaunch.retryPreparation(command)
+                        : ThreadMessageIntake.dispatchCommand(
+                            ThreadManagementService.withCreationProvenance(command, {
+                              createdBy: "user",
+                              creationSource:
+                                "creationSource" in command ? command.creationSource : "web",
+                            }),
+                          )
+                    ).pipe(
+                      Effect.provide(intakeContext),
+                      Effect.map((result): { sequence: number; retroFirst?: true } => ({
+                        sequence: result.sequence,
+                      })),
+                    );
+                    // An archive sends a retro first when the setting and the chat allow it.
+                    return command.type === "thread.archive"
+                      ? archiveRetro
+                          .start(command.threadId)
+                          .pipe(
+                            Effect.flatMap((retro): typeof dispatched =>
+                              retro === null
+                                ? dispatched
+                                : Effect.succeed({ sequence: retro.sequence, retroFirst: true }),
+                            ),
+                          )
+                      : dispatched;
+                  })(),
                 )
                 .pipe(
                   Effect.tap(() => recordClientCommandAnalytics(command)),
-                  Effect.map((result) => ({ sequence: result.sequence })),
+                  Effect.map((result) => ({
+                    sequence: result.sequence,
+                    ...(result.retroFirst ? { retroFirst: true } : {}),
+                  })),
                   Effect.mapError((cause) => {
                     const detail = userFacingDispatchErrorMessage(cause);
                     return new OrchestrationV2DispatchCommandError({

@@ -62,7 +62,7 @@ vi.mock("../state/use-atom-command", () => ({
         return AsyncResult.failure(Cause.fail(new Error("Server denied the request")));
       }
       state.afterRequest?.(action);
-      return AsyncResult.success(undefined);
+      return AsyncResult.success({ sequence: 1 });
     },
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
