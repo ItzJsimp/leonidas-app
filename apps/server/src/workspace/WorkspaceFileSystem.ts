@@ -486,7 +486,7 @@ export const make = Effect.gen(function* () {
         return yield* new WorkspaceFilePathEscapeError({
           workspaceRoot: input.cwd,
           relativePath: input.relativePath,
-          resolvedWorkspaceRoot: path.dirname(realTargetPath),
+          resolvedWorkspaceRoot: input.cwd,
           resolvedPath: realTargetPath,
         });
       }

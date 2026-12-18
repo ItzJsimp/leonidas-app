@@ -94,3 +94,15 @@ export function parentFolderLinkCandidates(relativePath: string, cwd: string): s
   }
   return [...new Set(candidates)];
 }
+
+// `paths[0]` is the workspace path: when it exists, the link already works as written.
+export function pickParentFolderHit(
+  paths: ReadonlyArray<string>,
+  entries: ReadonlyArray<{ readonly kind: string } | null>,
+): { path: string; kind: string } | null {
+  if (entries[0]) return null;
+  const index = entries.findIndex((entry) => entry !== null);
+  const path = paths[index];
+  const entry = entries[index];
+  return path !== undefined && entry ? { path, kind: entry.kind } : null;
+}

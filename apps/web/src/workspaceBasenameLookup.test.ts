@@ -4,6 +4,7 @@ import {
   claimWorkspaceBasenameLookup,
   needsWorkspaceBasenameLookup,
   parentFolderLinkCandidates,
+  pickParentFolderHit,
   pickWorkspaceBasenameMatch,
 } from "./workspaceBasenameLookup";
 
@@ -117,5 +118,28 @@ describe("parentFolderLinkCandidates", () => {
     expect(parentFolderLinkCandidates("~/notes/a.md", "/home/me/repo")).toEqual([]);
     expect(parentFolderLinkCandidates("README.md", "/home/me/repo")).toEqual([]);
     expect(parentFolderLinkCandidates("  ", "/home/me/repo")).toEqual([]);
+  });
+});
+
+describe("pickParentFolderHit", () => {
+  const paths = ["/w/app/docs", "/w/docs", "/docs"];
+
+  it("returns null when the workspace path exists", () => {
+    expect(pickParentFolderHit(paths, [{ kind: "file" }, { kind: "file" }, null])).toBeNull();
+  });
+
+  it("returns the nearest parent hit with its kind", () => {
+    expect(pickParentFolderHit(paths, [null, null, { kind: "directory" }])).toEqual({
+      path: "/docs",
+      kind: "directory",
+    });
+    expect(pickParentFolderHit(paths, [null, { kind: "file" }, { kind: "file" }])).toEqual({
+      path: "/w/docs",
+      kind: "file",
+    });
+  });
+
+  it("returns null when nothing exists", () => {
+    expect(pickParentFolderHit(paths, [null, null, null])).toBeNull();
   });
 });

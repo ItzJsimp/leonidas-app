@@ -196,6 +196,7 @@ import {
   claimWorkspaceBasenameLookup,
   needsWorkspaceBasenameLookup,
   parentFolderLinkCandidates,
+  pickParentFolderHit,
   pickWorkspaceBasenameMatch,
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
 } from "../workspaceBasenameLookup";
@@ -2544,7 +2545,8 @@ function useChatMarkdownState({
   );
   // A repo-root-relative path misses in a subfolder project. Returns the nearest
   // parent-folder hit, or null when the workspace path exists or nothing matches.
-  const findParentFolderMatch = async (relativePath: string) => {
+  const findParentFolderMatch = async (rawPath: string) => {
+    const relativePath = rawPath.trim();
     const candidates = cwd ? parentFolderLinkCandidates(relativePath, cwd) : [];
     if (
       !cwd ||
@@ -2558,8 +2560,10 @@ function useChatMarkdownState({
     const found = await Promise.all(
       paths.map((path) => readFileMetadata({ environmentId, input: { path } })),
     );
-    const index = found.findIndex((result) => result._tag === "Success" && result.value !== null);
-    return index > 0 ? (paths[index] ?? null) : null;
+    return pickParentFolderHit(
+      paths,
+      found.map((result) => (result._tag === "Success" ? result.value : null)),
+    );
   };
   // A bare filename resolves to the workspace root, which is rarely where the
   // file is, so ask the index before opening. Absolute host paths open as-is.
@@ -2580,13 +2584,25 @@ function useChatMarkdownState({
         return;
       }
       void (async () => {
-        const match =
-          (await findWorkspaceBasenameMatch(panelPath)) ?? (await findParentFolderMatch(panelPath));
+        const match = await findWorkspaceBasenameMatch(panelPath);
+        const parent = match ? null : await findParentFolderMatch(panelPath);
         if (!isLatestLookup()) return;
-        openAt(match ?? panelPath);
+        // The workspace tree cannot show a folder above the project; the system file manager can.
+        if (parent?.kind === "directory" && canUseShellActions) {
+          void revealFileInFileManager(parent.path);
+          return;
+        }
+        openAt(match ?? parent?.path ?? panelPath);
       })();
     },
-    [cwd, findParentFolderMatch, findWorkspaceBasenameMatch, threadRef],
+    [
+      canUseShellActions,
+      cwd,
+      findParentFolderMatch,
+      findWorkspaceBasenameMatch,
+      revealFileInFileManager,
+      threadRef,
+    ],
   );
   const revealMarkdownFileInFileManager = useCallback(
     async (fileLinkMeta: MarkdownFileLinkMeta) => {
@@ -2597,7 +2613,8 @@ function useChatMarkdownState({
       const parentMatch =
         workspaceRelativePath && !match ? await findParentFolderMatch(workspaceRelativePath) : null;
       const filePath =
-        parentMatch ?? (match && cwd ? resolvePathLinkTarget(match, cwd) : fileLinkMeta.filePath);
+        parentMatch?.path ??
+        (match && cwd ? resolvePathLinkTarget(match, cwd) : fileLinkMeta.filePath);
       return revealFileInFileManager(filePath);
     },
     [cwd, findParentFolderMatch, findWorkspaceBasenameMatch, revealFileInFileManager],
