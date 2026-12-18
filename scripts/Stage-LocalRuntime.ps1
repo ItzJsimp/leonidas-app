@@ -63,7 +63,7 @@ if ($DryRun) {
 if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Log "slot $Sha already staged"; exit 0 }
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$vp = Join-Path $repo 'node_modules/.bin/vp'
+$vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
 try {
     # One reusable checkout, so a stage after the first only installs the difference.
