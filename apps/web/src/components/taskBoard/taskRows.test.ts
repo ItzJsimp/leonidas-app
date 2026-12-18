@@ -5,6 +5,7 @@ import { groupBySection, type TaskView } from "./taskBoard.logic";
 import {
   buildListGroups,
   capByRecency,
+  ALL_GROUPS,
   COLUMN_PAGE,
   pageColumn,
   flattenGroups,
@@ -174,6 +175,15 @@ describe("buildListGroups", () => {
   it("returns one headerless group for a flat list and none when empty", () => {
     expect(buildListGroups({ tasks, sections: [], groupBy: "none" })[0]?.label).toBeNull();
     expect(buildListGroups({ tasks: [], sections: [], groupBy: "none" })).toEqual([]);
+  });
+
+  it("collapses or expands every group at once, and one group can still differ", () => {
+    const groups = buildListGroups({ tasks, sections: [], groupBy: "status" });
+    const shown = (overrides: Record<string, boolean>) =>
+      flattenGroups(groups, overrides).filter((item) => item.kind === "task").length;
+    expect(shown({ [ALL_GROUPS]: false })).toBe(0);
+    expect(visibleTaskIds(groups, { [ALL_GROUPS]: true })).toEqual(["a", "d", "b", "c"]);
+    expect(visibleTaskIds(groups, { [ALL_GROUPS]: false, "status:todo": true })).toEqual(["a"]);
   });
 
   it("groups by priority, most urgent first, empty groups dropped", () => {
