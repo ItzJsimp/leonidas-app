@@ -4,7 +4,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ModelSelection, ProjectId } from "@t3tools/contracts";
 import { LightbulbIcon } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 
 import { scheduledJobInput } from "~/components/automations/readyJobs.logic";
 import type { ComposerBannerStackItem } from "~/components/chat/ComposerBannerStack";
@@ -54,64 +54,62 @@ export function useRepeatTipBanner(chat: {
   const runtimeMode = settings.defaultRuntimeMode;
   const show = pending !== null && !typing && !held && profile?.paused !== true;
 
-  return useMemo(() => {
-    if (!show || !pending || !projectId || !modelSelection) return null;
-    const accept = async () => {
-      if (saving.current) return;
-      saving.current = true;
-      const { question } = pending;
-      const result = await upsert({
-        environmentId,
-        input: scheduledJobInput({
-          title: question.length > MAX_TITLE ? `${question.slice(0, MAX_TITLE - 3)}...` : question,
-          prompt: question,
-          schedule: { type: "fixed_time", timeOfDay: "08:00" },
-          projectId,
-          modelSelection,
-          runtimeMode,
-        }),
-      });
-      saving.current = false;
-      if (result._tag === "Failure") {
-        if (!isAtomCommandInterrupted(result)) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: "Could not set it up",
-              ...userErrorToastFields(squashAtomCommandFailure(result)),
-            }),
-          );
-        }
-        return;
+  if (!show || !pending || !projectId || !modelSelection) return null;
+  const accept = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    const { question } = pending;
+    const result = await upsert({
+      environmentId,
+      input: scheduledJobInput({
+        title: question.length > MAX_TITLE ? `${question.slice(0, MAX_TITLE - 3)}...` : question,
+        prompt: question,
+        schedule: { type: "fixed_time", timeOfDay: "08:00" },
+        projectId,
+        modelSelection,
+        runtimeMode,
+      }),
+    });
+    saving.current = false;
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: "Could not set it up",
+            ...userErrorToastFields(squashAtomCommandFailure(result)),
+          }),
+        );
       }
-      sendUsageEvent("tip_accepted");
-      useRepeatTipStore.getState().answer(pending.words);
-      toastManager.add({
-        type: "success",
-        title: "Done. It runs each day at 8:00 AM.",
-        description: "You can change it in Automations.",
-      });
-    };
-    const refuse = () => {
-      sendUsageEvent("tip_refused");
-      useRepeatTipStore.getState().answer(pending.words);
-    };
-    return {
-      id: `repeat-tip:${pending.words.join("-")}`,
-      variant: "info",
-      icon: <LightbulbIcon />,
-      title: "Want this ready each day at 8:00 AM?",
-      description: "You asked this on 3 days. I can have the answer ready for you each morning.",
-      actions: (
-        <>
-          <Button size="xs" onClick={() => void accept()}>
-            Yes, do it
-          </Button>
-          <Button size="xs" variant="ghost" onClick={refuse}>
-            Not now
-          </Button>
-        </>
-      ),
-    };
-  }, [show, pending, environmentId, projectId, modelSelection, runtimeMode, upsert]);
+      return;
+    }
+    sendUsageEvent("tip_accepted");
+    useRepeatTipStore.getState().answer(pending.words);
+    toastManager.add({
+      type: "success",
+      title: "Done. It runs each day at 8:00 AM.",
+      description: "You can change it in Automations.",
+    });
+  };
+  const refuse = () => {
+    sendUsageEvent("tip_refused");
+    useRepeatTipStore.getState().answer(pending.words);
+  };
+  return {
+    id: `repeat-tip:${pending.words.join("-")}`,
+    variant: "info",
+    icon: <LightbulbIcon />,
+    title: "Want this ready each day at 8:00 AM?",
+    description: "You asked this on 3 days. I can have the answer ready for you each morning.",
+    actions: (
+      <>
+        <Button size="xs" onClick={() => void accept()}>
+          Yes, do it
+        </Button>
+        <Button size="xs" variant="ghost" onClick={refuse}>
+          Not now
+        </Button>
+      </>
+    ),
+  };
 }

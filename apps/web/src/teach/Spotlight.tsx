@@ -54,11 +54,15 @@ export function Spotlight({
 
   useEffect(() => {
     if (seen) return;
-    const found = measure(target);
-    if (!found) return;
-    setRect(found);
-    // Saved as soon as it shows, so a restart never dims the same feature again.
-    dimmed(featureId);
+    // One frame later, so the control has been laid out.
+    const frame = requestAnimationFrame(() => {
+      const found = measure(target);
+      if (!found) return;
+      setRect(found);
+      // Saved as soon as it shows, so a restart never dims the same feature again.
+      dimmed(featureId);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [seen, target, featureId, dimmed]);
 
   const open = rect !== null;
@@ -96,8 +100,9 @@ export function Spotlight({
             tabIndex={-1}
             aria-hidden
             onClick={tryIt}
-            className="absolute cursor-pointer rounded-lg shadow-[0_0_0_200vmax_rgb(0_0_0/0.66)] outline-2 outline-white"
+            className="absolute cursor-pointer rounded-lg outline-2 outline-white"
             style={{
+              boxShadow: "0 0 0 200vmax rgb(0 0 0 / 0.66)",
               left: rect.left - 5,
               top: rect.top - 5,
               width: rect.width + 10,

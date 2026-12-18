@@ -8,7 +8,7 @@ import type { EnvironmentId, ScheduledTask } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PlayIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useScratchProject } from "../../hooks/useScratchProject";
@@ -69,16 +69,8 @@ export function ReadyJobs(props: {
     reportFailure: false,
   });
   const navigate = useNavigate();
-  const entries = useMemo(
-    () =>
-      sortProviderInstanceEntries(
-        applyProviderInstanceSettings(
-          deriveProviderInstanceEntries(providers ?? []),
-          settings,
-          null,
-        ),
-      ),
-    [providers, settings],
+  const entries = sortProviderInstanceEntries(
+    applyProviderInstanceSettings(deriveProviderInstanceEntries(providers ?? []), settings, null),
   );
   // One job at a time, so a double click never saves two.
   const pending = useRef(false);

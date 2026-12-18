@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -31,18 +31,19 @@ const card = () => document.querySelector("[data-slot=spotlight]");
 const dot = () => document.querySelector("[data-slot=new-dot]");
 
 describe("Spotlight", () => {
-  beforeEach(() => {
+  /** A user who set the app up 6 months ago: age never hides a new feature. */
+  const freshUser = () => {
     localStorage.clear();
     useSpotlightStore.setState({ features: {} });
     onTry.mockClear();
-    // A user who set the app up 6 months ago: age never hides a new feature.
     localStorage.setItem(
       "leonidas:guidance:old",
       JSON.stringify(newGuidanceProfile("new", new Date(Date.now() - 183 * 86_400_000))),
     );
-  });
+  };
 
   it("dims once, keeps a dot after Later, and never dims again", async () => {
+    freshUser();
     {
       await using _first = await render(<Page />);
       await vi.waitFor(() => expect(card()).not.toBeNull());
@@ -58,6 +59,7 @@ describe("Spotlight", () => {
   });
 
   it("runs the feature on Try it now and removes the dot", async () => {
+    freshUser();
     await using _screen = await render(<Page />);
     await page.getByRole("button", { name: "Try it now" }).click();
     await vi.waitFor(() => expect(card()).toBeNull());
