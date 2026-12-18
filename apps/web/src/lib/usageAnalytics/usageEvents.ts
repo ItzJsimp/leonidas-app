@@ -36,6 +36,9 @@ export const USAGE_EVENT_NAMES = [
   "app_startup",
   "ui_smoothness",
   "resource_sample",
+  "feature_first_use",
+  "rage_click",
+  "cohort_return",
 ] as const;
 export type UsageEventName = (typeof USAGE_EVENT_NAMES)[number];
 
@@ -75,8 +78,12 @@ export const USAGE_UI_ELEMENT_IDS = [
   "open_usage",
   "add_provider",
   "send_feedback",
+  "thread_sweep",
 ] as const;
 export type UsageUiElementId = (typeof USAGE_UI_ELEMENT_IDS)[number];
+
+/** Days after install that a return is counted for (day 1, 7 and 30 retention). */
+export const USAGE_COHORT_DAYS = [1, 7, 30] as const;
 
 export const USAGE_ERROR_KINDS = ["chunk_load", "server_unreachable", "other"] as const;
 export type UsageErrorKind = (typeof USAGE_ERROR_KINDS)[number];
@@ -123,6 +130,10 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   app_startup: ["ms", "ms_dom_ready", "ms_first_paint"],
   ui_smoothness: ["seconds", "long_tasks", "ms", "longest_task_ms"],
   resource_sample: ["heap_mb", "dom_nodes"],
+  // Usage switch. The feature is always a fixed id; the cohort day is 1, 7 or 30.
+  feature_first_use: [],
+  rage_click: [],
+  cohort_return: ["day"],
   aios_shape: ["aios_detected", "skills_count", "task_cards_count", "memory_files_present"],
 };
 
@@ -140,7 +151,7 @@ export function sanitizeUsageProperties(
       clean[key] = Math.round(value);
     }
   }
-  if (name === "feature_used") {
+  if (name === "feature_used" || name === "feature_first_use" || name === "rage_click") {
     const feature = properties.feature;
     if ((USAGE_FEATURE_IDS as readonly unknown[]).includes(feature)) {
       clean.feature = feature as string;
@@ -187,7 +198,11 @@ export function sanitizeUsageProperties(
 
 /** True when the event has everything it needs to be worth sending. */
 export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProperties): boolean {
-  if (name === "feature_used") return typeof props.feature === "string";
+  if (name === "feature_used" || name === "feature_first_use" || name === "rage_click") {
+    return typeof props.feature === "string";
+  }
+  if (name === "cohort_return")
+    return (USAGE_COHORT_DAYS as readonly unknown[]).includes(props.day);
   if (name === "setup_step_completed" || name === "setup_abandoned_at_step") {
     return typeof props.step === "string";
   }

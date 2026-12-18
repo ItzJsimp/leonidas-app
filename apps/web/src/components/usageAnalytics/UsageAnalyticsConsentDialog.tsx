@@ -49,6 +49,10 @@ export function UsageAnalyticsConsentDialog() {
               label when an update happens.
             </li>
             <li>
+              We send: when you click the same spot many times fast, the first time you open each
+              area, and whether you come back after 1, 7 and 30 days.
+            </li>
+            <li>
               Only if you press I'm stuck: a short report with the screen name, your last action, an
               error type and the app version. You see it first and can cancel.
             </li>

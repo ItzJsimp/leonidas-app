@@ -5,6 +5,7 @@ import { useClientSettings, useClientSettingsHydrationStatus } from "../../hooks
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
 import { useUsageAnalyticsStore } from "../../lib/usageAnalytics/usageAnalyticsStore";
 import { daysSince, featureIdFromPathname } from "../../lib/usageAnalytics/usageEvents";
+import { cohortDue, createRageDetector } from "../../lib/usageAnalytics/usageSignals";
 import { APP_VERSION } from "../../branding";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
@@ -50,7 +51,11 @@ export function UsageAnalyticsCoordinator() {
   // ui_element_clicked: only elements tagged data-usage-id and listed in the allowlist.
   useEffect(() => {
     if (consent !== "granted") return;
+    const isRage = createRageDetector();
     const onClick = (event: MouseEvent) => {
+      if (isRage(event.timeStamp, event.clientX, event.clientY) && lastFeature.current) {
+        sendUsageEvent("rage_click", { feature: lastFeature.current });
+      }
       const tagged = (event.target as Element | null)?.closest?.("[data-usage-id]");
       const element = tagged?.getAttribute("data-usage-id");
       if (element) sendUsageEvent("ui_element_clicked", { element });
@@ -91,10 +96,17 @@ export function UsageAnalyticsCoordinator() {
     state.setSessionOpen(true);
     const closeSession = () => useUsageAnalyticsStore.getState().setSessionOpen(false);
     window.addEventListener("pagehide", closeSession);
+    const daysOld = daysSince(state.installedAt, Date.now());
     sendUsageEvent("app_opened", {
-      days_since_install: daysSince(state.installedAt, Date.now()),
+      days_since_install: daysOld,
       launch_count: state.countLaunch(),
     });
+    // Only a Yes to Usage may use up a cohort, so a later Yes still counts.
+    const cohort = state.consent === "granted" ? cohortDue(daysOld, state.cohortsSent) : null;
+    if (cohort !== null) {
+      state.markCohortSent(cohort);
+      sendUsageEvent("cohort_return", { day: cohort });
+    }
     return () => window.removeEventListener("pagehide", closeSession);
   }, [anyConsent]);
 
@@ -141,6 +153,9 @@ export function UsageAnalyticsCoordinator() {
     if (feature === null || feature === lastFeature.current) return;
     lastFeature.current = feature;
     sendUsageEvent("feature_used", { feature });
+    if (useUsageAnalyticsStore.getState().markFeatureSeen(feature)) {
+      sendUsageEvent("feature_first_use", { feature });
+    }
   }, [consent, pathname]);
 
   const teachReady = useTeachStatusStore((state) => state.ready);
