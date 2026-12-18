@@ -12,6 +12,7 @@
   - node scripts/lint-ratchet.ts (the CI lint gate), when the script exists.
   - `vp run knip:check` (the CI knip gate), when a file under apps/, packages/ or the knip or package config changed.
   - The mobile dependency-graph test (apps/mobile/src/dependency-graph.test.ts), when a file under apps/mobile/src changed.
+  - Whole-tree tests that a change elsewhere breaks: React Compiler coverage (apps/web/src), the agent context and instruction budgets (provider-core, server mcp and provider), and the migration list (server Migrations).
   - -Keys re-runs only the named checks (used while bisecting to a culprit branch).
   Returns one object: Status (green | red | unavailable), FailKeys, Notes.
   `unavailable` means the gate could not run (no dependencies, install failed); callers fail open.
@@ -176,6 +177,17 @@ else {
     # CI parity: the layer rules of the mobile app run as a normal test file.
     $graphTest = "apps/mobile/src/dependency-graph.test.ts"
     if ((Test-Path -LiteralPath (Join-Path $Worktree $graphTest)) -and ($changed | Where-Object { $_ -like "apps/mobile/src/*" })) { [void]$tests.Add("test|apps/mobile|src/dependency-graph.test.ts") }
+    # CI parity: whole-tree checks that a change elsewhere breaks. Each one turned main red on 2026-12-18.
+    $treeTests = @(
+        @{ when = '^apps/web/src/.*\.tsx?$'; test = 'test|apps/web|src/reactCompilerCoverage.test.ts' },
+        @{ when = '^(packages/provider-core/|apps/server/src/(mcp|provider)/)'; test = 'test|apps/server|src/provider/AgentContextBudget.test.ts' },
+        @{ when = '^(packages/provider-core/|apps/server/src/(mcp|provider)/)'; test = 'test|packages/provider-core|src/server/instructionBudget.test.ts' },
+        @{ when = '^apps/server/src/persistence/Migrations/'; test = 'test|apps/server|src/persistence/reconcileV2PreviewMigration.test.ts' }
+    )
+    foreach ($t in $treeTests) {
+        $parts = $t.test.Split('|')
+        if ((Test-Path -LiteralPath (Join-Path $Worktree "$($parts[1])/$($parts[2])")) -and ($changed | Where-Object { $_ -match $t.when })) { [void]$tests.Add($t.test) }
+    }
     $tests | Select-Object -First $MaxTestFiles | ForEach-Object { $plan.Add($_) }
     # The CI lint gate: any lint error missing from scripts/lint-baseline.json fails the landing.
     if (Test-Path -LiteralPath (Join-Path $Worktree 'scripts/lint-ratchet.ts')) { $plan.Add('lint|ratchet') }

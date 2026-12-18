@@ -22,7 +22,9 @@ param(
     [string]$Root = $(if ($env:LEONIDAS_WORKTREE_ROOT) { $env:LEONIDAS_WORKTREE_ROOT } else { 'C:/lcw' }),
     [string]$Card,
     [switch]$Release,
-    [switch]$NoWorktree
+    [switch]$NoWorktree,
+    # Print the install command and skip the install (a worktree without node_modules cannot commit).
+    [switch]$NoInstall
 )
 $ErrorActionPreference = 'Stop'
 # The task id becomes a file name, a folder and a branch name: allow only a plain slug.
@@ -130,6 +132,16 @@ if (-not $NoWorktree) {
 "claimed: $Task by $Owner in $worktree on $branch$(if ($reused) { ' (reused)' })"
 if (-not $NoWorktree) {
     # pnpm fails in Git Bash (missing corepack file): use the main checkout's vp.
-    "install: cd $worktree; $((Split-Path $common -Parent) -replace '\\', '/')/node_modules/.bin/vp i --frozen-lockfile"
+    $vp = "$((Split-Path $common -Parent) -replace '\\', '/')/node_modules/.bin/vp"
+    $installCommand = "cd $worktree; $vp i --frozen-lockfile"
+    if ($NoInstall) { "install: $installCommand" }
+    else {
+        # pwsh runs the .cmd shim; the extensionless vp is a shell script.
+        $vpExe = if (Test-Path -LiteralPath "$vp.cmd") { "$vp.cmd" } else { $vp }
+        Push-Location $worktree
+        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE } finally { Pop-Location }
+        if ($installCode -eq 0) { "installed: dependencies are ready in $worktree" }
+        else { Write-Warning "Install failed (exit $installCode). Run it by hand: $installCommand"; "install: $installCommand" }
+    }
 }
 exit 0

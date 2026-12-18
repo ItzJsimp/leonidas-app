@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $global:healerTestJobs = @()
 function gh {
     $global:LASTEXITCODE = 0
+    if ($args[0] -eq 'auth') { if ($global:healerTestLoggedOut) { $global:LASTEXITCODE = 1 }; return }
     if ($args[1] -eq 'list') {
         if ($args -contains 'CI') { return '[{"databaseId":7,"headSha":"abcdef1234567890","status":"completed","conclusion":"failure"}]' }
         return '[]'
@@ -36,4 +37,12 @@ $dir = New-State
 & $healer -StateDir $dir -DryRun -MaxRunsPerDay 1 | Out-Null
 $out = & $healer -StateDir $dir -DryRun -MaxRunsPerDay 1
 if ($out) { throw "The daily cap must stop a second run: $out" }
-Write-Host 'CI healer outage, retry, give-up and daily cap checks passed.'
+# Logged out: no run, one toast a day, and the ledger records the day.
+$global:healerTestLoggedOut = $true
+$dir = New-State
+$out = & $healer -StateDir $dir -DryRun
+if ($out) { throw "A logged-out gh must not start a run: $out" }
+& $healer -StateDir $dir -DryRun | Out-Null
+if (@(Select-String -Path (Join-Path $dir 'healer.log') -Pattern 'toast: gh is logged out').Count -ne 1) { throw 'Logged out must toast once a day.' }
+$global:healerTestLoggedOut = $false
+Write-Host 'CI healer gh login, outage, retry, give-up and daily cap checks passed.'

@@ -56,8 +56,18 @@ if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lo
 $ledger = if (Test-Path -LiteralPath $ledgerPath) { Get-Content -LiteralPath $ledgerPath -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
 if (-not $ledger) { $ledger = @{} }
 $today = Get-Date -Format 'yyyy-MM-dd'
+# A logged-out gh makes every check below fail quietly. Say so once a day.
+$null = & gh auth status 2>&1
+if ($LASTEXITCODE -ne 0) {
+    if ($ledger['gh-auth'] -ne $today) {
+        $ledger['gh-auth'] = $today; Save-Ledger $ledger
+        Send-HealerToast 'gh is logged out, so CI checks stopped. Run: gh auth login'
+    }
+    Write-Log 'skip: gh is logged out'
+    return
+}
 # shortcut: counts every try of an entry last tried today, upgrade to a per-try list if the cap misfires.
-$runsToday = (@($ledger.Values | Where-Object { "$($_.lastTry)" -like "$today*" } | ForEach-Object { [int]$_.tries }) | Measure-Object -Sum).Sum
+$runsToday = (@($ledger.Values | Where-Object { $_ -is [hashtable] } | Where-Object { "$($_.lastTry)" -like "$today*" } | ForEach-Object { [int]$_.tries }) | Measure-Object -Sum).Sum
 
 foreach ($workflow in $Workflows) {
     $json = & gh run list -R $Repo -w $workflow -b main -L 1 --json databaseId,headSha,status,conclusion 2>&1
@@ -99,7 +109,7 @@ foreach ($workflow in $Workflows) {
     $prompt = @"
 GitHub Actions run $($run.databaseId) of workflow "$workflow" failed on main at $($run.headSha). Make main green again.
 1. Read the failures: gh run view $($run.databaseId) -R $Repo --log-failed. Strip ANSI codes and grep for FAIL, error and AssertionError.
-2. Claim a worktree: pwsh scripts/Start-AgentTask.ps1 -Task $slug. Install there with the printed command.
+2. Claim a worktree: pwsh scripts/Start-AgentTask.ps1 -Task $slug. It installs the dependencies.
 3. Reproduce each failure with scoped checks (vp test run <files>, vp lint <files>, vp run knip:check, node scripts/lint-ratchet.ts).
 4. Fix the root cause. Never weaken, skip or delete a test, guard or budget to pass. Update a test only when git log shows the code change was intended, and name that commit in the message.
 5. Commit on task/$slug. Subject: fix(ci): <what>. Add Release-Note: none for internal work, or a real note for a user-visible fix. Add a Phone-Web: trailer when the guard asks.
