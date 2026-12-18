@@ -1,11 +1,19 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ThreadId } from "@t3tools/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { SpawnApprovals, makeSpawnApprovals } from "./SpawnApprovals.ts";
-import { confirmDelegatedSpawn, confirmPersonaSpawn } from "./confirmPersonaSpawn.ts";
+import {
+  CLAUDE_SPAWN_CALL_WAIT,
+  SPAWN_CALL_WAIT,
+  confirmDelegatedSpawn,
+  confirmPersonaSpawn,
+  spawnCallWaitForDriver,
+} from "./confirmPersonaSpawn.ts";
 import type { LoadedSubagentPersona } from "./subagentPersona.ts";
 
 const parent = { thread: { id: ThreadId.make("thread-1"), title: "Main" } };
@@ -166,6 +174,35 @@ describe("spawn gate audit fixes (2026-12-12)", () => {
         gate: { ...gate, runningChildren: 0, recountRunning: Effect.succeed(2) },
       }).pipe(Effect.provideService(SpawnApprovals, broker), Effect.flip);
       expect(refused.message).toContain("2 subagents already run");
+    }),
+  );
+});
+
+describe("provider-aware spawn call wait", () => {
+  it("matches each driver's MCP timeout budget", () => {
+    expect(spawnCallWaitForDriver("antigravity", 150_000)).toEqual(Duration.seconds(150));
+    expect(spawnCallWaitForDriver("claudeAgent", 150_000)).toEqual(CLAUDE_SPAWN_CALL_WAIT);
+    expect(spawnCallWaitForDriver("codex", 150_000)).toEqual(SPAWN_CALL_WAIT);
+    expect(spawnCallWaitForDriver(undefined, 150_000)).toEqual(SPAWN_CALL_WAIT);
+  });
+
+  it.effect("waits past 45s when given a longer provider waitFor budget", () =>
+    Effect.gen(function* () {
+      const broker = yield* makeSpawnApprovals;
+      const waiting = yield* Effect.forkChild(
+        confirmDelegatedSpawn({
+          ...base,
+          model: "claude-opus-5-5",
+          waitFor: Duration.seconds(150),
+        }).pipe(Effect.provideService(SpawnApprovals, broker)),
+      );
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust(Duration.seconds(60));
+      // Still waiting inside the same tool call at 60s, not timed out at 45s.
+      expect((yield* openCards(broker)).map((card) => card.id)).toEqual(["spawn:1"]);
+      const answered = yield* broker.respond({ id: "spawn:1", decision: { kind: "allow_once" } });
+      expect(answered.hadWaiter).toBe(true);
+      yield* Fiber.join(waiting);
     }),
   );
 });

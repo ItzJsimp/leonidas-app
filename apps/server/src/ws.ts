@@ -16,6 +16,7 @@ import * as WorkspacePictures from "./taskBoard/workspacePictures.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
 import * as AreaSyncService from "./areaSync/AreaSyncService.ts";
 import { SpawnApprovals } from "./subagents/SpawnApprovals.ts";
+import { wakeThreadAfterLateSpawnApproval } from "./subagents/wakeAfterSpawnApproval.ts";
 import { readAiosModelTiersNear } from "./subagents/spawnTiers.ts";
 import { listSubagents, subagentSources } from "./subagents/subagentCatalog.ts";
 import { subagentWorkspaceProjects } from "./subagents/workspaceProjects.ts";
@@ -3198,7 +3199,18 @@ export const layerWsRpc = (
         [WS_METHODS.taskBoardSubscribeCompletions]: () => taskBoard.completions,
         [WS_METHODS.subagentsSubscribeSpawnApprovals]: () => spawnApprovals.pending,
         [WS_METHODS.subagentsRespondSpawnApproval]: (input) =>
-          spawnApprovals.respond(input).pipe(Effect.as({})),
+          spawnApprovals.respond(input).pipe(
+            Effect.tap(({ approval, hadWaiter }) =>
+              hadWaiter
+                ? Effect.void
+                : wakeThreadAfterLateSpawnApproval({
+                    threadManagement,
+                    approval,
+                    decision: input.decision,
+                  }),
+            ),
+            Effect.as({}),
+          ),
         [WS_METHODS.subagentsList]: (input) =>
           Effect.gen(function* () {
             const allProjects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
