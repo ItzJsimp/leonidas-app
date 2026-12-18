@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect";
 import type { TokenRates } from "../usage/usagePricing.ts";
 import { SpawnApprovals } from "./SpawnApprovals.ts";
 import { estimateSpawnCostUsd, formatRoughCost } from "./spawnCost.ts";
-import { decideSpawn, MAX_RUNNING_CHILDREN, type SpawnGateInput } from "./spawnGate.ts";
+import { decideSpawn, runningChildrenLimit, type SpawnGateInput } from "./spawnGate.ts";
 import {
   type AiosModelTiers,
   estimatePersonaStartTokens,
@@ -63,7 +63,14 @@ const CHILD_SLOT_TTL_MS = 30_000;
  */
 export interface SpawnGateContext extends Pick<
   SpawnGateInput,
-  "callerDepth" | "callerCanSpawn" | "runningChildren" | "todaySpendUsd" | "dailyCapUsd"
+  | "callerDepth"
+  | "callerCanSpawn"
+  | "runningChildren"
+  | "todaySpendUsd"
+  | "dailyCapUsd"
+  | "agentStartsAllowed"
+  | "maxRunningChildren"
+  | "userRequested"
 > {
   readonly rate: TokenRates | null;
   /** Reads the running-child count again just before the start. Absent: `runningChildren`. */
@@ -156,12 +163,12 @@ const awaitSpawnCard = Effect.fnUntraced(function* (input: {
     const release = yield* approvals.tryReserveChild({
       threadId: parent.thread.id,
       running,
-      max: MAX_RUNNING_CHILDREN,
+      max: runningChildrenLimit(input.gate),
       ttlMs: CHILD_SLOT_TTL_MS,
     });
     if (release === null) {
       return yield* denied(
-        `${MAX_RUNNING_CHILDREN} subagents already run for this parent. Wait for one to finish.`,
+        `${runningChildrenLimit(input.gate)} subagents already run for this parent. Wait for one to finish.`,
       );
     }
     yield* started;
