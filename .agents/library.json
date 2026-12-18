@@ -502,7 +502,7 @@
     {
       "name": "ceo",
       "kind": "skill",
-      "pack": "extras",
+      "pack": "core",
       "needs": [],
       "version": "1.0.0",
       "license": "MIT",

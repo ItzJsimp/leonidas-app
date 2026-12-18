@@ -1,0 +1,85 @@
+{
+  "description_sha256": "07fbc9aa07e725674577eb65797744a253286171f9081f00ba175401152b3497",
+  "queries": [
+    {
+      "query": "split this big refactor across several agents working in parallel",
+      "should_trigger": true
+    },
+    {
+      "query": "use cheaper helper agents to research these five topics at once",
+      "should_trigger": true
+    },
+    {
+      "query": "i have 40 files to migrate, delegate the mechanical parts and review the results",
+      "should_trigger": true
+    },
+    {
+      "query": "plan this large project and hand pieces to subagents",
+      "should_trigger": true
+    },
+    {
+      "query": "run three independent investigations in parallel and combine the findings",
+      "should_trigger": true
+    },
+    {
+      "query": "act as the orchestrator and assign workers to each module",
+      "should_trigger": true
+    },
+    {
+      "query": "have helper agents each audit one folder and report back",
+      "should_trigger": true
+    },
+    {
+      "query": "coordinate several ai helpers to build this feature",
+      "should_trigger": true
+    },
+    {
+      "query": "delegate the boring renames to a cheaper model and check their work",
+      "should_trigger": true
+    },
+    {
+      "query": "break this work into slices and run them at the same time",
+      "should_trigger": true
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    }
+  ]
+}
