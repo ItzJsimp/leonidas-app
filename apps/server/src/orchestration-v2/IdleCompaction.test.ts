@@ -332,7 +332,8 @@ it.effect("sends the retro turn once, ten minutes before the cache expires", () 
       yield* TestClock.adjust("44 minutes");
       expect(yield* Queue.size(commands)).toBe(0);
       yield* TestClock.adjust("1 minute");
-      expect(yield* Queue.take(commands)).toMatchObject({
+      const first = yield* Queue.take(commands);
+      expect(first).toMatchObject({
         type: "message.dispatch",
         commandId: `server:idle-retro:${threadId}`,
         threadId,
@@ -340,6 +341,67 @@ it.effect("sends the retro turn once, ten minutes before the cache expires", () 
         createdBy: "agent",
         creationSource: "server",
       });
+      // A later run in the same thread asks again. The id stays the same, so the
+      // orchestrator's command receipt drops the replay: one retro per thread.
+      const secondRunId = RunId.make("run-2");
+      const secondMessageId = MessageId.make("message-2");
+      const secondAt = (offset: number) => at(45 * MINUTE_MS + offset);
+      const secondRun = {
+        ...value.runs[0]!,
+        id: secondRunId,
+        ordinal: 2,
+        userMessageId: secondMessageId,
+        requestedAt: secondAt(-MINUTE_MS),
+        completedAt: secondAt(0),
+      };
+      const event = { threadId, occurredAt: secondAt(0) };
+      yield* store.apply({
+        ...event,
+        id: EventId.make("e6"),
+        type: "run.created",
+        payload: secondRun,
+      });
+      yield* store.apply({
+        ...event,
+        id: EventId.make("e7"),
+        type: "message.updated",
+        payload: {
+          ...value.messages[0]!,
+          id: secondMessageId,
+          runId: secondRunId,
+          text: "Keep going",
+          createdAt: secondAt(-MINUTE_MS),
+          updatedAt: secondAt(-MINUTE_MS),
+        },
+      });
+      yield* store.apply({
+        ...event,
+        id: EventId.make("e8"),
+        type: "provider-turn.updated",
+        payload: {
+          ...value.providerTurns[0]!,
+          id: ProviderTurnId.make("provider-turn-2"),
+          ordinal: 2,
+          startedAt: secondAt(-MINUTE_MS),
+          completedAt: secondAt(0),
+          tokenUsage: {
+            usedTokens: 260_000,
+            promptCacheExpiresAt: DateTime.formatIso(secondAt(55 * MINUTE_MS)),
+            updatedAt: DateTime.formatIso(secondAt(0)),
+          },
+        },
+      });
+      yield* Queue.offer(events, {
+        ...event,
+        id: EventId.make("completed-2"),
+        type: "run.updated",
+        payload: secondRun,
+      });
+      yield* Queue.take(reads);
+      yield* TestClock.adjust("44 minutes");
+      expect(yield* Queue.size(commands)).toBe(0);
+      yield* TestClock.adjust("1 minute");
+      expect((yield* Queue.take(commands)).commandId).toBe(first.commandId);
     }).pipe(Effect.provide(dependencies));
   }).pipe(
     Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
