@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { taskPresence } from "./taskPresence.ts";
+import { taskChats, taskPresence } from "./taskPresence.ts";
 
 const shell = (id: string, activityRunStatus: string | null | undefined) =>
   [
@@ -71,5 +71,19 @@ describe("taskPresence", () => {
       taskPresence({ claimedAgent: { threadId: "old" } } as never, shells(shell("old", "waiting"))),
     ).toHaveLength(1);
     expect(taskPresence({ threadIds: ["gone"] } as never, shells())).toEqual([]);
+  });
+});
+
+describe("taskChats", () => {
+  it("lists idle chats after working ones and skips a thread with no shell", () => {
+    const result = taskChats(
+      { threadIds: ["a", "b", "gone", "c"] } as never,
+      shells(shell("a", null), shell("b", "running"), shell("c", "waiting")),
+    );
+    expect(result.map((chat) => [chat.threadId, chat.status])).toEqual([
+      ["b", "running"],
+      ["c", "waiting"],
+      ["a", "idle"],
+    ]);
   });
 });

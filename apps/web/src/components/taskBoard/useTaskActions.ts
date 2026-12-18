@@ -376,6 +376,16 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       sendBatchToAgent: (tasks) => void sendBatchToAgent(tasks),
       organize: (changes) => void (changes.length > 0 && organize(changes)),
       addNote: (task, note) => void patchAction(task, { note }, "Could not add the note"),
+      openChat: (threadId) => {
+        const { input: current, navigate: go } = latest.current;
+        if (!current.environmentId) return;
+        void go({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(
+            scopeThreadRef(current.environmentId, threadId as ThreadId),
+          ),
+        });
+      },
       editGates: (task, gates) => void patchAction(task, { gates }, "Could not change the items"),
       tickGate: (task, item, done) =>
         void patchAction(task, { check: [{ item, done }] }, "Could not change the item"),

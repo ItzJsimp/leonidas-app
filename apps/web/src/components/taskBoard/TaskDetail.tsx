@@ -26,6 +26,7 @@ import { Spinner } from "~/components/ui/spinner";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
+import { TaskChats } from "./TaskChats";
 import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
@@ -336,6 +337,8 @@ function TaskDetailBody(props: {
             ) : null}
           </Section>
         ) : null}
+
+        <TaskChats task={task} actions={actions} />
 
         <Section title="Note">
           <div className="flex flex-col gap-2">
