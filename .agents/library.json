@@ -147,6 +147,24 @@
       "credit": "Leonidas"
     },
     {
+      "name": "plan-my-time",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "notes-keeper",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
       "name": "health-guide",
       "kind": "skill",
       "pack": "core",
