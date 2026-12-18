@@ -2902,11 +2902,6 @@ html[data-theme-id]:not([data-theme-id=""])[data-wallpaper] {
   }
 }
 
-/* With the menu bar shown, page headers share its row, so the top row is one bar tall. */
-:root[data-menu-bar] {
-  --workspace-topbar-height: var(--menu-bar-height);
-}
-
 /* The Help ? and its window (src/teach) sit above the composer, the status bar and the tab bar. */
 [data-chat-composer-stack="true"] {
   anchor-name: --leo-composer;

@@ -1,14 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LayoutDashboardIcon } from "lucide-react";
 
 import { WorkspacePageContainer } from "../components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
+import { WindowHeader } from "../components/twoState/WindowHeader";
 import { CommandCenterForward } from "../components/twoState/CommandCenterForward";
 import { TeamLensProvider } from "../components/team/TeamLensContext";
 import { useActiveAiosWorkspace } from "../components/workspace/useActiveAiosWorkspace";
 import { HomeCardsOutlet } from "../components/twoState/SlotOutlet";
 import { SidebarInset } from "../components/ui/sidebar";
-import { isElectron } from "../env";
 import { useEnvironments } from "../state/environments";
 import { WorstCaseToggle } from "../dev/WorstCaseToggle";
 
@@ -27,10 +25,7 @@ function CommandCenterPage() {
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
-      <WorkspacePageHeader electron={isElectron} className="border-b border-border">
-        <LayoutDashboardIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <p className="truncate text-sm font-medium">Home</p>
-      </WorkspacePageHeader>
+      <WindowHeader title="Home" />
       <WorstCaseToggle />
       <main className="min-h-0 flex-1 overflow-y-auto">
         <WorkspacePageContainer width="expanded" className="max-w-[96rem] px-4 min-[1440px]:px-8">
