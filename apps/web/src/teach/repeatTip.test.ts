@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { messageKey, questionWords, tipKind, tipMayShow } from "./repeatTip.logic";
+import { messageKey, questionWords, startKey, tipKind, tipMayShow } from "./repeatTip.logic";
 
 /** A fresh import is an app restart: the store loads what it saved. */
 async function startApp() {
@@ -114,4 +114,47 @@ it("never shows a tip while the user types, while a window is open or while paus
   expect(tipMayShow({ ...ready, held: true })).toBe(false);
   expect(tipMayShow({ ...ready, paused: true })).toBe(false);
   expect(tipMayShow({ ...ready, pending: false })).toBe(false);
+});
+
+const TASK = (what: string) => `Draft the notes from my call with ${what} today`;
+
+it("offers a skill on the third task started by hand, not on the second", async () => {
+  const store = await startApp();
+  store.getState().asked("chat", TASK("Anna"), day(1));
+  store.getState().asked("chat", TASK("Ben"), day(1));
+  expect(store.getState().pending).toBeNull();
+  store.getState().asked("chat", TASK("Carla"), day(2));
+  expect(store.getState().pending).toMatchObject({ threadKey: "chat" });
+  expect(tipKind(store.getState().pending!.words)).toBe("start");
+  store.getState().answer(store.getState().pending!.words);
+  store.getState().asked("chat", TASK("Dan"), day(3));
+  expect(store.getState().pending).toBeNull();
+});
+
+it("never counts a repeated message, a vague start, a short message or a question as a task", async () => {
+  const store = await startApp();
+  for (let i = 0; i < 2; i += 1) store.getState().asked("chat", TASK("Anna"), day(1));
+  expect(store.getState().pending).toBeNull();
+  for (const end of ["one", "two", "three"]) {
+    store.getState().asked("chat", `I want to ask about ${end} thing here`, day(1));
+    store.getState().asked("chat", `Fix ${end}`, day(1));
+  }
+  expect(store.getState().pending).toBeNull();
+  expect(startKey(QUESTION)).toBeNull();
+  expect(startKey("I want to ask about the thing here")).toBeNull();
+  expect(startKey(TASK("Anna"))).toBe(startKey(TASK("Ben")));
+});
+
+it("holds the task tip while the user types", async () => {
+  const store = await startApp();
+  for (const who of ["Anna", "Ben", "Carla"]) store.getState().asked("chat", TASK(who), day(1));
+  const waiting = store.getState().pending !== null;
+  expect(tipMayShow({ pending: waiting, typing: true, held: false, paused: false })).toBe(false);
+  expect(tipMayShow({ pending: waiting, typing: false, held: false, paused: false })).toBe(true);
+});
+
+it("saves only a short key for a task, never the words", async () => {
+  const store = await startApp();
+  for (const who of ["Anna", "Ben", "Carla"]) store.getState().asked("chat", TASK(who), day(1));
+  expect(localStorage.getItem("leonidas:repeat-tip:v1")!).not.toContain("draft");
 });
