@@ -27,8 +27,15 @@ export function useLinkedTask(environmentId: EnvironmentId, threadId: string, po
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   const active = useActiveAiosWorkspace();
   const ready = !isPrimary || active.scopeReady;
+  // threadId: the server sends only this chat's cards. The whole board was 6.7 MB on a large AIOS,
+  // decoded on the main thread every poll.
   const workspace = useEnvironmentQuery(
-    ready ? taskBoardWorkspaceQuery({ environmentId, input: isPrimary ? active.scope : {} }) : null,
+    ready
+      ? taskBoardWorkspaceQuery({
+          environmentId,
+          input: { ...(isPrimary ? active.scope : {}), threadId },
+        })
+      : null,
   );
   const { refresh } = workspace;
   useVisibleInterval(refresh, LINKED_REFRESH_MS, poll);
