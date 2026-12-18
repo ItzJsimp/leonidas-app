@@ -91,7 +91,7 @@ For PC stability, crashes, driver latency, peripheral calibration, and OS debloa
 ### Execution Steps:
 
 1. **Crash & Dump Forensics:** If an incident or blue screen occurred, execute [`pc-incident-forensics`](../../pc-incident-forensics/SKILL.md). Ingest memory dumps, Windows Event Viewer XML logs, and reliability history before forming hypotheses.
-2. **System Health & Hardware Triage:** Execute [`pc-systems-engineer`](../../pc-systems-engineer/SKILL.md) to inspect drivers, storage health, network stack, and Windows thermal/power profiles.
+2. **System Health & Hardware Triage:** Execute [`fix-my-computer`](../../fix-my-computer/SKILL.md) to inspect drivers, storage health, network stack, and Windows thermal/power profiles.
 3. **Gaming & Peripheral Tuning:** For framerate, latency, and input responsiveness, chain [`game-optimization`](../../game-optimization/SKILL.md), [`peripherals-display-tuner`](../../peripherals-display-tuner/SKILL.md), and [`remote-streaming-sync`](../../remote-streaming-sync/SKILL.md).
 4. **OS Debloat & Service Optimization:** Execute [`windows-debloat`](../../windows-debloat/SKILL.md) to inventory packages, prune startup bloat, and streamline services.
 
