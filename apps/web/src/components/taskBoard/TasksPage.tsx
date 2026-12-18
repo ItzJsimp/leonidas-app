@@ -63,6 +63,7 @@ import {
   type TasksPrefs,
   type TasksView,
 } from "./tasksPage.logic";
+import { ALL_GROUPS, type GroupOverrides } from "./taskRows";
 import { PracticeDryRunDialog } from "./PracticeDryRunDialog";
 import { PRACTICE_NAME, PRACTICE_SLUG } from "./practice.logic";
 import { usePracticeActions } from "./usePracticeActions";
@@ -132,6 +133,13 @@ export function TasksPage() {
   const { ref: areaRef, width: areaWidth } = useElementWidth<HTMLDivElement>();
   const peekMode = peekModeFor(areaWidth);
   const [query, setQuery] = useState("");
+  const [groupFold, setGroupFold] = useState<GroupOverrides>({});
+  const [foldGroupBy, setFoldGroupBy] = useState(prefs.groupBy);
+  // A new grouping starts with every group at its default.
+  if (foldGroupBy !== prefs.groupBy) {
+    setFoldGroupBy(prefs.groupBy);
+    setGroupFold({});
+  }
   // A link (`/tasks?task=<id>`) from a chat, notice or the Command Center opens that task.
   const linkedTask = (useSearch({ strict: false }) as { readonly task?: unknown }).task;
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -419,6 +427,8 @@ export function TasksPage() {
         sections={board.sections}
         // Search hits show as one flat list so none hide inside a folded group.
         groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
+        overrides={groupFold}
+        onOverridesChange={setGroupFold}
         context={context}
         actions={actions}
         selectedId={selectedId}
@@ -434,6 +444,8 @@ export function TasksPage() {
         tasks={board.visibleTasks}
         sections={board.sections}
         groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
+        overrides={groupFold}
+        onOverridesChange={setGroupFold}
         columns={columns}
         sort={prefs.sort}
         onSort={sortBy}
@@ -532,6 +544,7 @@ export function TasksPage() {
           <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">
             <TaskPresetTabs
               active={preset}
+              counts={board.presetCounts}
               onPick={pickPreset}
               needsYou={{
                 count: requests.length,
@@ -571,6 +584,7 @@ export function TasksPage() {
                 onQueryChange={setQuery}
                 onPrefsChange={patchPrefs}
                 showGroupBy={prefs.view === "table" || prefs.view === "list"}
+                onFoldAll={(open) => setGroupFold({ [ALL_GROUPS]: open })}
                 showClosedToggle={prefs.view === "table" || prefs.view === "list"}
                 extra={
                   prefs.view === "table" ? (

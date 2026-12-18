@@ -111,6 +111,42 @@
       "credit": "Leonidas"
     },
     {
+      "name": "quick-answer",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "summarize-anything",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "make-files",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
+      "name": "make-media",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "Leonidas"
+    },
+    {
       "name": "health-guide",
       "kind": "skill",
       "pack": "core",

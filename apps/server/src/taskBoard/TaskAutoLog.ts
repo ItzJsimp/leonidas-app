@@ -23,7 +23,13 @@ import { forkParked } from "../serverActivation.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { TaskBoardService } from "./TaskBoardService.ts";
-import { gitRunSummary, replyHeadOf, taskMoveDraft, workedDraft } from "./TaskLedger.ts";
+import {
+  gitRunCommits,
+  gitRunSummary,
+  replyHeadOf,
+  taskMoveDraft,
+  workedDraft,
+} from "./TaskLedger.ts";
 
 const ACTOR = "Leonidas";
 const MIN_REQUEST_LENGTH = 12;
@@ -103,6 +109,16 @@ export const makeAutoLog = (deps: {
   }) => Effect.Effect<void, FeedEventError>;
   /** Writes a notice to the event feed. A failure is logged, never retried. */
   readonly notify?: (draft: FeedEventDraft) => Effect.Effect<void>;
+  /**
+   * Short SHA and subject of the commits made during a run, newest first. `shared` means the folder
+   * is the project root, where other sessions also commit. Absent or failing adds nothing.
+   */
+  readonly commitsOf?: (input: {
+    readonly threadId: ThreadId;
+    readonly run: AutoLogRun;
+  }) => Effect.Effect<
+    { readonly commits: ReadonlyArray<string>; readonly shared: boolean } | undefined
+  >;
 }) => {
   const { taskBoard } = deps;
 
@@ -167,6 +183,18 @@ export const makeAutoLog = (deps: {
       const linked = (yield* tasks(projects)).filter(
         (item) => isLinked(item, threadId) && !hasMarker(item, marker),
       );
+      // One git call per run, shared by every linked card; a failure only drops the list.
+      const found =
+        linked.length === 0 || !deps.commitsOf
+          ? undefined
+          : yield* deps
+              .commitsOf({ threadId, run })
+              .pipe(Effect.catchCause(() => Effect.succeed(undefined)));
+      // A shared folder also holds other sessions' commits, so the label must not claim them.
+      const listed =
+        found === undefined || found.commits.length === 0
+          ? ""
+          : ` ${found.shared ? "Commits in this folder during the run" : "Commits"}: ${found.commits.join("; ")}`;
       for (const task of linked) {
         const after = ledgerAfter?.get(task.id);
         const endedBeforeLink =
@@ -182,8 +210,8 @@ export const makeAutoLog = (deps: {
             actor: ACTOR,
             ...(finishing ? { status: "review" as const } : {}),
             note: finishing
-              ? `Run completed. Moved to review because the agent did not mark it done. ${marker}`
-              : `Run ${run.status}. ${marker}`,
+              ? `Run completed. Moved to review because the agent did not mark it done.${listed} ${marker}`
+              : `Run ${run.status}.${listed} ${marker}`,
           },
           projects,
         );
@@ -305,6 +333,20 @@ export const make = Effect.gen(function* () {
           Effect.logWarning("task review notice skipped", { cause: Cause.pretty(cause) }),
         ),
       ),
+    commitsOf: Effect.fn("TaskAutoLog.commitsOf")(
+      function* ({ threadId, run }) {
+        const shell = yield* projections.getThreadShell(threadId);
+        const projects = (yield* projectService.snapshot).projects;
+        const cwd =
+          shell?.worktreePath ??
+          projects.find((item) => item.id === shell?.projectId)?.workspaceRoot;
+        const startedAt = iso(run.startedAt);
+        if (cwd === undefined || startedAt === null) return undefined;
+        const commits = yield* gitRunCommits(runner, cwd, startedAt, iso(run.completedAt));
+        return { commits, shared: !shell?.worktreePath };
+      },
+      Effect.catchCause(() => Effect.succeed(undefined)),
+    ),
     worked: ({ task, threadId, run }) =>
       Effect.gen(function* () {
         const shell = yield* projections.getThreadShell(threadId);

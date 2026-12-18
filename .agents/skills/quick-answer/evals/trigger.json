@@ -1,0 +1,85 @@
+{
+  "description_sha256": "0949c2e05fec3f2a147d623eaae4f39c682f397fa037c7aa0707ddb67eb348e4",
+  "queries": [
+    {
+      "query": "how many ounces are in a cup",
+      "should_trigger": true
+    },
+    {
+      "query": "what is the capital of australia",
+      "should_trigger": true
+    },
+    {
+      "query": "what does idempotent mean",
+      "should_trigger": true
+    },
+    {
+      "query": "how tall is mount everest",
+      "should_trigger": true
+    },
+    {
+      "query": "what's the difference between affect and effect",
+      "should_trigger": true
+    },
+    {
+      "query": "what port does https use",
+      "should_trigger": true
+    },
+    {
+      "query": "convert 72 fahrenheit to celsius",
+      "should_trigger": true
+    },
+    {
+      "query": "when was the eiffel tower built",
+      "should_trigger": true
+    },
+    {
+      "query": "what year did the berlin wall fall",
+      "should_trigger": true
+    },
+    {
+      "query": "what is the speed of light in miles per second",
+      "should_trigger": true
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    }
+  ]
+}

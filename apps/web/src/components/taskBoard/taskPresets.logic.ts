@@ -1,5 +1,8 @@
-import { DEFAULT_OWNER_LENS } from "./owner.logic";
-import type { TasksPrefs } from "./tasksPage.logic";
+import type { TaskBoardTeamMember } from "@t3tools/contracts";
+
+import { DEFAULT_OWNER_LENS, matchesOwnerLens } from "./owner.logic";
+import { DEFAULT_FILTERS, filterTasks, type TaskView } from "./taskBoard.logic";
+import { tasksInFocus, tasksInSection, type TasksPrefs } from "./tasksPage.logic";
 
 /** The local view tabs across the top of the Tasks page. Saved, named views come in Phase 2. */
 export type PresetId = "all-open" | "today" | "in-review" | "my-work";
@@ -55,4 +58,28 @@ export function activePreset(prefs: TasksPrefs): PresetId | null {
       );
     })?.id ?? null
   );
+}
+
+/** How many open cards each tab shows in the selected project, for the badge on the tab. */
+export function presetCounts(
+  tasks: ReadonlyArray<TaskView>,
+  input: {
+    readonly section: string | null;
+    readonly viewer: string;
+    readonly team: ReadonlyArray<TaskBoardTeamMember>;
+    readonly now: number;
+  },
+): Record<PresetId, number> {
+  const inSection = tasksInSection(tasks, input.section);
+  const counts = {} as Record<PresetId, number>;
+  for (const { id } of PRESETS) {
+    const want = { ...CLEAN, ...presetPrefs(id) };
+    const focused = tasksInFocus(inSection, want.focus, input.now);
+    const owned = focused.filter((task) =>
+      matchesOwnerLens(task, want.owner, input.viewer, input.team),
+    );
+    const statuses = want.statuses ? new Set(want.statuses) : null;
+    counts[id] = filterTasks(owned, { ...DEFAULT_FILTERS, statuses, now: input.now }).length;
+  }
+  return counts;
 }

@@ -1,0 +1,85 @@
+{
+  "description_sha256": "e15c29858953e71b8543df44e39331e61fc115a66e30c9d69ab27aa4c69a2b95",
+  "queries": [
+    {
+      "query": "tl;dr this 20 page report for me",
+      "should_trigger": true
+    },
+    {
+      "query": "give me the key points of this meeting transcript",
+      "should_trigger": true
+    },
+    {
+      "query": "summarize this email thread and tell me what i need to do",
+      "should_trigger": true
+    },
+    {
+      "query": "summarize this web page https://example.com/long-post",
+      "should_trigger": true
+    },
+    {
+      "query": "what does this research paper say in plain words",
+      "should_trigger": true
+    },
+    {
+      "query": "shorten these meeting notes to five bullets",
+      "should_trigger": true
+    },
+    {
+      "query": "i pasted a long chapter, give me the short version",
+      "should_trigger": true
+    },
+    {
+      "query": "make a one paragraph summary of this pdf",
+      "should_trigger": true
+    },
+    {
+      "query": "what are the main takeaways from this earnings call transcript",
+      "should_trigger": true
+    },
+    {
+      "query": "can you condense this long article into a few lines",
+      "should_trigger": true
+    },
+    {
+      "query": "pick a random number between 1 and 100",
+      "should_trigger": false
+    },
+    {
+      "query": "write a haiku about the ocean",
+      "should_trigger": false
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate this paragraph into spanish",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about cats",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my new puppy",
+      "should_trigger": false
+    }
+  ]
+}

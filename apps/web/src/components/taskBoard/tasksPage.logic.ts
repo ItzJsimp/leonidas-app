@@ -28,7 +28,14 @@ export type TasksView =
   | "calendar"
   | "roadmap";
 export type TaskFocus = "all" | "inbox" | "today" | "upcoming";
-export type TaskListGroupBy = "state" | "owner" | "project" | "status" | "none";
+export type TaskListGroupBy =
+  | "state"
+  | "owner"
+  | "project"
+  | "status"
+  | "priority"
+  | "due"
+  | "none";
 
 /** What the Tasks page remembers between visits. The search text is deliberately not kept. */
 export type TasksPrefs = {
@@ -92,7 +99,15 @@ const VIEWS: ReadonlyArray<TasksView> = [
 export function hasTaskTools(view: TasksView): boolean {
   return view === "table" || view === "list" || view === "board" || view === "calendar";
 }
-const GROUP_BYS: ReadonlyArray<TaskListGroupBy> = ["state", "owner", "project", "status", "none"];
+const GROUP_BYS: ReadonlyArray<TaskListGroupBy> = [
+  "state",
+  "owner",
+  "project",
+  "status",
+  "priority",
+  "due",
+  "none",
+];
 const SORTS: ReadonlyArray<TaskSort> = ["priority", "updated", "due", "title"];
 const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "todo",
