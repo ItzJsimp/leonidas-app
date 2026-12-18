@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import {
+  fnv1a64Hex,
   OtlpEndpointCheckInput,
   resolveEnvironmentMachineKind,
   ServerConfig,
@@ -306,5 +307,39 @@ describe("OtlpEndpointCheckInput", () => {
     for (const url of ["data:text/plain,ok", "file:///etc/hosts", "collector:4318/v1/traces"]) {
       expect(() => decode({ signal: "traces", url })).toThrow();
     }
+  });
+});
+
+describe("fnv1a64Hex", () => {
+  // The BigInt implementation fnv1a64Hex replaced; hashes must stay identical across versions.
+  const reference = (text: string): string => {
+    let hash = 0xcbf29ce484222325n;
+    for (let i = 0; i < text.length; i += 1) {
+      hash ^= BigInt(text.charCodeAt(i));
+      hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+    return hash.toString(16).padStart(16, "0");
+  };
+
+  it("matches the BigInt FNV-1a 64 result", () => {
+    const samples = [
+      "",
+      "a",
+      "foobar",
+      '{"skills":[]}',
+      "héllo wörld ✓ 漢字 \u{1F600}",
+      "x".repeat(5000),
+    ];
+    let seed = 7;
+    for (let n = 0; n < 50; n += 1) {
+      let text = "";
+      for (let i = 0; i < n * 13; i += 1) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        text += String.fromCharCode(seed % 0x10000);
+      }
+      samples.push(text);
+    }
+    for (const text of samples) expect(fnv1a64Hex(text)).toBe(reference(text));
+    expect(fnv1a64Hex("")).toBe("cbf29ce484222325");
   });
 });

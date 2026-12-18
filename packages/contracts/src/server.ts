@@ -326,9 +326,40 @@ export type ServerProvider = typeof ServerProvider.Type;
 export const ServerProviders = ForwardCompatibleArray(ServerProvider);
 export type ServerProviders = typeof ServerProviders.Type;
 
-const FNV_OFFSET_BASIS_64 = 0xcbf29ce484222325n;
-const FNV_PRIME_64 = 0x100000001b3n;
-const FNV_MASK_64 = 0xffffffffffffffffn;
+/**
+ * 64-bit FNV-1a over UTF-16 code units, as lowercase hex. Four 16-bit limbs give the same
+ * result as BigInt math: BigInt allocated per character and took tens of ms on the about
+ * 400 KB of provider metadata that every provider update hashes.
+ */
+export function fnv1a64Hex(text: string): string {
+  // Offset basis 0xcbf29ce484222325, low limb first.
+  let h0 = 0x2325;
+  let h1 = 0x8422;
+  let h2 = 0x9ce4;
+  let h3 = 0xcbf2;
+  for (let i = 0; i < text.length; i += 1) {
+    h0 ^= text.charCodeAt(i);
+    // Multiply by the prime 0x100000001b3 (limbs 0x1b3, 0, 0x100, 0) modulo 2^64.
+    const t0 = h0 * 0x1b3;
+    const t1 = h1 * 0x1b3 + (t0 >>> 16);
+    const t2 = h2 * 0x1b3 + h0 * 0x100 + (t1 >>> 16);
+    h3 = (h3 * 0x1b3 + h1 * 0x100 + (t2 >>> 16)) & 0xffff;
+    h0 = t0 & 0xffff;
+    h1 = t1 & 0xffff;
+    h2 = t2 & 0xffff;
+  }
+  return [h3, h2, h1, h0].map((limb) => limb.toString(16).padStart(4, "0")).join("");
+}
+
+/** True when any provider carries skills, slash commands or workspace snapshots. */
+export function hasServerProviderMetadata(providers: ServerProviders): boolean {
+  return providers.some(
+    (provider) =>
+      (provider.skills?.length ?? 0) > 0 ||
+      (provider.slashCommands?.length ?? 0) > 0 ||
+      (provider.workspaceSnapshots?.length ?? 0) > 0,
+  );
+}
 
 /**
  * Deterministic 64-bit FNV-1a fingerprint of the heavy provider metadata
@@ -336,18 +367,7 @@ const FNV_MASK_64 = 0xffffffffffffffffn;
  * snapshots. Returns undefined when no provider carries any of those fields.
  */
 export function hashServerProviderMetadata(providers: ServerProviders): string | undefined {
-  let hasHeavyMetadata = false;
-  for (const provider of providers) {
-    if (
-      (provider.skills?.length ?? 0) > 0 ||
-      (provider.slashCommands?.length ?? 0) > 0 ||
-      (provider.workspaceSnapshots?.length ?? 0) > 0
-    ) {
-      hasHeavyMetadata = true;
-      break;
-    }
-  }
-  if (!hasHeavyMetadata) {
+  if (!hasServerProviderMetadata(providers)) {
     return undefined;
   }
   const canonicalize = (value: unknown): unknown => {
@@ -378,12 +398,7 @@ export function hashServerProviderMetadata(providers: ServerProviders): string |
       ]),
     ),
   );
-  let hash = FNV_OFFSET_BASIS_64;
-  for (let i = 0; i < serialized.length; i += 1) {
-    hash ^= BigInt(serialized.charCodeAt(i));
-    hash = (hash * FNV_PRIME_64) & FNV_MASK_64;
-  }
-  return hash.toString(16).padStart(16, "0");
+  return fnv1a64Hex(serialized);
 }
 
 export const isProviderAvailable = (snapshot: ServerProvider): boolean =>

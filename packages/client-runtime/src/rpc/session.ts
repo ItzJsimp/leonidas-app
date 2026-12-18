@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   hashServerProviderMetadata,
+  hasServerProviderMetadata,
   type ServerConfig,
   type ServerConfigStreamEvent,
   WsSubscribeServerConfigRpc,
@@ -334,7 +335,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
           });
           if (Option.isSome(buffered)) {
             const nextProviders = buffered.value.replay.projection.config.providers;
-            if (hashServerProviderMetadata(nextProviders) !== undefined) {
+            if (hasServerProviderMetadata(nextProviders)) {
               lastKnownProvidersByEnvironment.set(connection.environmentId, nextProviders);
             }
             yield* PubSub.publish(serverConfigUpdates, buffered.value);
