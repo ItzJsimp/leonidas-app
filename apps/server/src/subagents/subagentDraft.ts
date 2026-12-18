@@ -123,6 +123,8 @@ export interface DraftDeps {
   /** The daily cap for this account. Plan accounts have none. */
   readonly dailyCapUsd: (account: ProviderInstanceId) => Effect.Effect<number>;
   readonly aiosTiers: Effect.Effect<AiosModelTiers | null>;
+  /** Settings bans. Absent: only the AIOS file bans apply. */
+  readonly bannedModels?: Effect.Effect<ReadonlyArray<string>>;
   /** Subagent run cost today for the account, in USD. */
   readonly spendToday: (account: ProviderInstanceId) => Effect.Effect<number, SubagentEditError>;
   readonly rate: (model: string) => Effect.Effect<TokenRates | null>;
@@ -154,6 +156,7 @@ export const makeDraft = (deps: DraftDeps) =>
       model: creator,
       appFreeModels: yield* deps.appFreeModels,
       aios: yield* deps.aiosTiers,
+      bannedModels: deps.bannedModels === undefined ? [] : yield* deps.bannedModels,
       callerDepth: 0,
       callerCanSpawn: false,
       runningChildren: 0,
