@@ -1,5 +1,6 @@
 import { ThreadSpawnApprovals } from "./subagents/SpawnApprovalCoordinator";
 import { BackgroundCommandRows, commandTasks } from "./chat/BackgroundCommandRows";
+import { HelperModel } from "./chat/HelperModel";
 import { resolveThreadDetailsModelSelection } from "./chat/threadDetailsModelSelection";
 import { useComposerOutputActions } from "./chat/useComposerOutputActions";
 import { deriveAgentActivity } from "../agentActivity";
@@ -7323,13 +7324,16 @@ export default function ChatView(props: ChatViewProps) {
                   {childThreadId === undefined ? (
                     item.label
                   ) : (
-                    <InlineButton
-                      tone="muted"
-                      aria-label={`Open helper ${item.label}`}
-                      onClick={() => onOpenRelatedThread(childThreadId)}
-                    >
-                      {item.label}
-                    </InlineButton>
+                    <>
+                      <InlineButton
+                        tone="muted"
+                        aria-label={`Open helper ${item.label}`}
+                        onClick={() => onOpenRelatedThread(childThreadId)}
+                      >
+                        {item.label}
+                      </InlineButton>
+                      <HelperModel environmentId={environmentId} childThreadId={childThreadId} />
+                    </>
                   )}
                 </Fragment>
               );
