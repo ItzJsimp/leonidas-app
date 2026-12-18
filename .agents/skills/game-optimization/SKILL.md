@@ -25,7 +25,7 @@ Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: 
    - Unknown engine: read the config folder and the launcher options first.
 3. **Research the evidence.** Search for tests of this game on similar parts. A tweak enters the page only when it has a dated test with an on-screen FPS overlay, or your own measurement. Check the guide date against the game's patch history.
 4. **Measure a baseline.** Use the same scenario each time (same map, same time, 60 seconds). Record with CapFrameX or PresentMon. Save the file in `pc/benchmarks/` as `<game>_<machine>_<date>_<baseline|change-N>.csv`. Compute average FPS, 1% low and 0.2% low from the frame times. Read GPU use with `nvidia-smi` during the run: 95% to 100% means GPU bound. Lower use with a busy CPU thread means CPU bound.
-5. **Change one thing, then re-measure.** Same scenario, same length. Keep a change only for a gain of about 2% or more on average FPS, or a clear gain in the lows. Otherwise undo it.
+5. **Change one thing, then re-measure.** Before the first edit to a config file, copy it to `pc/games/<game>.bak` so you can undo. Same scenario, same length. Keep a change only for a gain of about 2% or more on average FPS, or a clear gain in the lows. Otherwise undo it.
 6. **Write back.** Update the game page: settings table (setting, value, why, source), launch options, benchmark log, change log.
 7. **After a patch.** Re-read the config files (patches reset them) and test again before you trust the old results.
 

@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "my game stutters, how do i fix it",
+      "should_trigger": true
+    },
+    {
+      "query": "get more fps in this game on my pc",
+      "should_trigger": true
+    },
+    {
+      "query": "what settings should i use in this unreal game",
+      "should_trigger": true
+    },
+    {
+      "query": "find the config file for this game and tune it",
+      "should_trigger": true
+    },
+    {
+      "query": "low 1 percent fps in my shooter, what helps",
+      "should_trigger": true
+    },
+    {
+      "query": "benchmark my game before and after a change",
+      "should_trigger": true
+    },
+    {
+      "query": "which graphics settings cost the most fps here",
+      "should_trigger": true
+    },
+    {
+      "query": "the game stutters after a new patch",
+      "should_trigger": true
+    },
+    {
+      "query": "tune this unity game for a mid range gpu",
+      "should_trigger": true
+    },
+    {
+      "query": "set launch options to improve frame rate",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

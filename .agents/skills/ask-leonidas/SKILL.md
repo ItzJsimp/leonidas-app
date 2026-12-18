@@ -1,6 +1,6 @@
 ---
 name: ask-leonidas
-description: "Route a task to the right skill, flow and phase boundary. Use when unsure which skill or workflow fits, what to run next, or whether to continue, hand off or compact."
+description: "Route a task to the right skill, flow and phase boundary. Use when unsure which skill or workflow fits, or what to run next."
 metadata:
   scope: structural
   category: agents

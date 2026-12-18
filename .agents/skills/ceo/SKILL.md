@@ -1,27 +1,18 @@
 ---
 name: "ceo"
-description: "Run complex, parallel work with one orchestrator and cheaper bounded workers, then check each result. Use when a task has independent slices or spans many files."
-category: "agents"
-type: "skill"
-id: "skill-ceo"
-title: "CEO: Plan, Delegate, Review"
-kind: "procedure"
-load: "on-demand"
-owner: "shared"
-scope: "structural"
-distribution: "core"
-verified: "2026-10-11"
-related:
-  ["skills-index", "implement", "codebase-design", "efficiency-standard", "ai-build-protocol"]
-generated: false
+description: "Split big work across helper agents: one orchestrator plans, cheaper workers run bounded slices in parallel, then each result is checked. Use when the user says split this up, delegate, run in parallel, or a task spans many files."
 license: MIT
 metadata:
+  scope: structural
+  category: agents
+  reach: core
+  distribution: portable
   job: leonidas
 ---
 
 # Tiered Orchestration: Plan, Delegate, Review
 
-Use a strong orchestrator to plan and review complex work while lower-cost agents handle bounded pieces that benefit from parallel work or specialization.
+Use a strong orchestrator to plan and review complex work. Lower-cost helper agents handle bounded pieces that benefit from parallel work or specialization.
 
 ## Use it when
 
@@ -34,26 +25,26 @@ Keep focused fixes, direct questions, tightly coupled sequences, and tasks with 
 
 ## Set the roles
 
-- The current thread model is the orchestrator. It cannot switch itself to a stronger model. Select a frontier-capable model before work that needs frontier-level planning or review.
+- The current agent is the orchestrator. It cannot switch itself to a stronger model. Ask the user to pick a strong model before work that needs strong planning or review.
 - The orchestrator owns planning, interface decisions, integration, final review, and the user-facing result.
-- Choose each worker's exact provider instance and model from the live orchestrator_capabilities result. Match tool support, context, reliability, quota, and cost to the slice.
-- If a requested worker model is absent, stop that branch and explain the catalog gap. Do not silently use a different model or router.
+- Pick each worker's model from the list your tool offers for helper agents. Match tool support, context size, reliability, quota, and cost to the slice.
+- If the wanted worker model is missing, stop that branch and tell the user. Do not silently use a different model.
 
 ## Run the work
 
 1. Identify independent slices and decisions that must stay with the orchestrator.
-2. Write one brief per child with target files, exclusions, acceptance checks, authorized verification, and return format.
-3. Use delegate_task for app-owned child work. Run independent slices asynchronously and dependent work sequentially.
-4. Use the smallest worker count that preserves useful parallelism.
-5. Track taskId for every child and use task_status or task_cancel to manage it.
+2. Write one brief per helper with target files, exclusions, acceptance checks, allowed verification, and return format.
+3. Start each helper with the helper-agent tool your app gives you. Run independent slices at the same time and dependent work in order. If no such tool exists, do the slices yourself, one by one.
+4. Use the smallest worker count that keeps useful parallelism.
+5. Keep an id for every helper. Use it to check status or stop the helper.
 
 ## Review and deliver
 
-Inspect each child's exact diff and files. Check scope, contracts, edge cases, errors, and project rules. Run only the focused verification allowed by the user and repository. Correct omissions and report checks that could not be run.
+Inspect each helper's exact diff and files. Check scope, contracts, edge cases, errors, and project rules. Run only the focused verification the user and the repository allow. Fix omissions and report checks that could not run.
 
-For comparisons, record worker and orchestrator requests, actual provider/model, token usage, elapsed time, accepted diff, correction rounds, and human review time. A free model can have request caps and can increase total effort through retries or review.
+For comparisons, record worker and orchestrator requests, actual model, token use, elapsed time, accepted diff, correction rounds, and human review time. A free model can have request caps and can add total effort through retries or review.
 
 ## Done when
 
-- Each child result was checked against its brief before you reply.
+- Each helper result was checked against its brief before you reply.
 - The reply lists every task, its status, and each check that could not run.

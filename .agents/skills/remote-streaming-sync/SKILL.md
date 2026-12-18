@@ -29,7 +29,7 @@ Read the PC profile first: [`pc-profile`](../pc-profile/SKILL.md). Risk labels: 
 
 3. **Network.** Check that Tailscale is direct. Run `tailscale status`. A `relay` word means the traffic goes through a relay and latency will be high. `tailscale ping <peer>` confirms it. On one home network, connect by the local address. Prefer Ethernet on at least one side. Wi-Fi power saving and busy channels cause jitter.
 4. **Encode (host).** Use the hardware encoder (NVENC, AMD or Intel). Software encoding is a fault. HEVC is a good default on new GPUs. Try AV1 at lower bitrates if both sides support it. Lower the bitrate before you lower the resolution.
-5. **Decode (client).** A modern GPU decodes HEVC in hardware. High decode time usually means a power-saving state. Check that the power plan is not on a saving mode during a stream.
+5. **Decode (client).** A modern GPU decodes HEVC in hardware. High decode time usually means a power-saving state. Check that the power plan is not on a saving mode during a stream. Changing the plan is yellow: ask first and note the old plan so you can restore it.
 6. **Frame pacing.** Cap the game frame rate to the stream frame rate. Set the stream rate to an exact divisor of the client screen refresh rate. Uncapped frames cause judder that more bitrate does not fix.
 7. **Re-test.** Read the same overlay value and confirm it changed.
 

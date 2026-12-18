@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "my new pc is full of junk apps, clean it up",
+      "should_trigger": true
+    },
+    {
+      "query": "too many programs start with windows, cut them",
+      "should_trigger": true
+    },
+    {
+      "query": "list everything installed and tell me what is safe to remove",
+      "should_trigger": true
+    },
+    {
+      "query": "slim down windows and remove bloatware",
+      "should_trigger": true
+    },
+    {
+      "query": "my boot takes forever, what can i disable at startup",
+      "should_trigger": true
+    },
+    {
+      "query": "which background services can i turn off safely",
+      "should_trigger": true
+    },
+    {
+      "query": "remove the preinstalled apps from this laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i stop all these startup programs",
+      "should_trigger": true
+    },
+    {
+      "query": "clean up my pc, it feels heavy with stuff i never use",
+      "should_trigger": true
+    },
+    {
+      "query": "export my installed apps so i can set up another pc",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

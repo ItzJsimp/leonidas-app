@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "send me a windows notification when the build finishes",
+      "should_trigger": true
+    },
+    {
+      "query": "show a desktop toast with a button i can click",
+      "should_trigger": true
+    },
+    {
+      "query": "pop up an alert with a text box so i can reply",
+      "should_trigger": true
+    },
+    {
+      "query": "play a sound with a windows notification",
+      "should_trigger": true
+    },
+    {
+      "query": "make a toast that asks me yes or no",
+      "should_trigger": true
+    },
+    {
+      "query": "notify me on my desktop when this long task ends",
+      "should_trigger": true
+    },
+    {
+      "query": "add action buttons to a windows toast",
+      "should_trigger": true
+    },
+    {
+      "query": "route the reply from a notification back to the script",
+      "should_trigger": true
+    },
+    {
+      "query": "send an interactive action center message",
+      "should_trigger": true
+    },
+    {
+      "query": "remind me with a native windows toast at 3 pm",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

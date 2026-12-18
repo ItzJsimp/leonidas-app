@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "scan my pc and save what parts it has",
+      "should_trigger": true
+    },
+    {
+      "query": "what are my computer specs, write them down once",
+      "should_trigger": true
+    },
+    {
+      "query": "i got a new gaming pc, set up a profile of it",
+      "should_trigger": true
+    },
+    {
+      "query": "my gpu and ram changed, update my pc notes",
+      "should_trigger": true
+    },
+    {
+      "query": "build a page that lists my cpu, gpu, monitor and drivers",
+      "should_trigger": true
+    },
+    {
+      "query": "before we tune anything, record my hardware and windows settings",
+      "should_trigger": true
+    },
+    {
+      "query": "make a hardware inventory of this machine for later tuning",
+      "should_trigger": true
+    },
+    {
+      "query": "what graphics driver version do i have, and keep it on file",
+      "should_trigger": true
+    },
+    {
+      "query": "create a pc knowledge page so you stop asking about my parts",
+      "should_trigger": true
+    },
+    {
+      "query": "i swapped my ssd, refresh the saved pc details",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

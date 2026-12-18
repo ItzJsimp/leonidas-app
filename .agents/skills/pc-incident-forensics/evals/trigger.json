@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "my pc got a blue screen, what caused it",
+      "should_trigger": true
+    },
+    {
+      "query": "windows restarted by itself last night, why",
+      "should_trigger": true
+    },
+    {
+      "query": "the computer froze and i had to hold the power button",
+      "should_trigger": true
+    },
+    {
+      "query": "read my minidump and tell me what crashed",
+      "should_trigger": true
+    },
+    {
+      "query": "event viewer shows kernel power 41, what does it mean",
+      "should_trigger": true
+    },
+    {
+      "query": "my game crashes the whole pc every hour",
+      "should_trigger": true
+    },
+    {
+      "query": "find out why my pc keeps rebooting at random",
+      "should_trigger": true
+    },
+    {
+      "query": "i keep getting whea errors, rank the likely causes",
+      "should_trigger": true
+    },
+    {
+      "query": "screen went black then the pc restarted, investigate",
+      "should_trigger": true
+    },
+    {
+      "query": "why does my pc hang after a few minutes of gaming",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

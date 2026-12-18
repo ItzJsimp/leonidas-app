@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "my keyboard types double letters sometimes",
+      "should_trigger": true
+    },
+    {
+      "query": "set the actuation point on my hall effect keyboard",
+      "should_trigger": true
+    },
+    {
+      "query": "what polling rate should my mouse use",
+      "should_trigger": true
+    },
+    {
+      "query": "my monitor colors look washed out",
+      "should_trigger": true
+    },
+    {
+      "query": "is my monitor running at its full refresh rate",
+      "should_trigger": true
+    },
+    {
+      "query": "my microphone sounds noisy on calls",
+      "should_trigger": true
+    },
+    {
+      "query": "tune rapid trigger for a competitive shooter",
+      "should_trigger": true
+    },
+    {
+      "query": "my headset audio crackles on my pc",
+      "should_trigger": true
+    },
+    {
+      "query": "the mouse feels floaty, what dpi should i pick",
+      "should_trigger": true
+    },
+    {
+      "query": "calibrate my display for gaming",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}

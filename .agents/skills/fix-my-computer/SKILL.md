@@ -17,7 +17,7 @@ Find the cause of a computer problem and fix it. Go one safe step at a time. Nev
 ## Steps
 
 1. **Learn the problem.** Ask: which computer and system (Windows, Mac), what the symptom is, when it started, and what changed (an update, a new device or program). If the user already said, do not ask again.
-2. **Check for data danger first.** Signs: a clicking or grinding drive, a disk error, a computer that will not start, or a battery that swells. Tell the user to back up what they can now, then stop and send them to a repair shop.
+2. **Check for data danger first.** Signs: a clicking or grinding drive, a disk error, a computer that will not start, or a battery that swells. Tell the user to back up what they can now, then stop and send them to a repair shop. For a swollen battery, also tell them to stop using the device, unplug it and keep it away from anything that burns.
 3. **Start with the safe, cheap steps.** Do them in this order, and skip any that do not fit:
    - Restart. Many faults clear.
    - Install pending system updates.

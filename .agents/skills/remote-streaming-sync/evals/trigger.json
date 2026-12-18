@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "moonlight stream is laggy",
+      "should_trigger": true
+    },
+    {
+      "query": "sunshine drops frames when i play from my laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "steam link looks blurry and delayed",
+      "should_trigger": true
+    },
+    {
+      "query": "my two pcs cannot see each other over tailscale",
+      "should_trigger": true
+    },
+    {
+      "query": "tailscale says relay, how do i get a direct connection",
+      "should_trigger": true
+    },
+    {
+      "query": "game streaming has input lag on wifi",
+      "should_trigger": true
+    },
+    {
+      "query": "set up file sync between my desktop and laptop",
+      "should_trigger": true
+    },
+    {
+      "query": "decode time is high on the client, why",
+      "should_trigger": true
+    },
+    {
+      "query": "the stream stutters every few seconds",
+      "should_trigger": true
+    },
+    {
+      "query": "which codec should i use for streaming from my gaming pc",
+      "should_trigger": true
+    },
+    {
+      "query": "write a poem about autumn",
+      "should_trigger": false
+    },
+    {
+      "query": "translate good morning into french",
+      "should_trigger": false
+    },
+    {
+      "query": "write a limerick about a cat",
+      "should_trigger": false
+    },
+    {
+      "query": "give me ten names for a bakery",
+      "should_trigger": false
+    },
+    {
+      "query": "recommend a sci-fi novel for the weekend",
+      "should_trigger": false
+    },
+    {
+      "query": "suggest a name for my gym",
+      "should_trigger": false
+    },
+    {
+      "query": "brainstorm gift ideas for my mom",
+      "should_trigger": false
+    },
+    {
+      "query": "spell necessary",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    }
+  ]
+}
