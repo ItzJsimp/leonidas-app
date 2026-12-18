@@ -127,7 +127,7 @@ async function main() {
       )
         throw new Error("Published installer checksum/size mismatch");
       await download(asset(`${manifest.path}.blockmap`).browser_download_url);
-      // Windows publishes first; the Mac job on `mac-attach` sets RELEASE_MAC once the files are up.
+      // Windows publishes first; the `attach` job in mac-release.yml sets RELEASE_MAC once the files are up.
       if (process.env.RELEASE_MAC === "true") {
         const mac = parseMacManifest(
           await (await download(asset("latest-mac.yml").browser_download_url)).text(),
