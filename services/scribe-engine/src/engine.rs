@@ -6,7 +6,7 @@ use crate::contract::{
 };
 use crate::history::{History, NewItem};
 use crate::stream_stt::{LiveSession, LiveStart, LiveStreamer};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -39,7 +39,15 @@ pub trait Recorder: Send {
     /// v1.2: new audio settings for the next recording. The current one keeps its device.
     fn configure(&mut self, _cfg: &crate::config::AudioConfig) {}
     /// v1.11: optional non-blocking 16 kHz mono PCM tap for live streaming previews.
-    fn set_pcm_sink(&mut self, _sink: Option<SyncSender<Vec<f32>>>) {}
+    fn set_pcm_sink(&mut self, _sink: Option<PcmSink>) {}
+}
+
+/// Bounded PCM16 tap shared between the audio callback and the live streamer.
+/// `dropped` increments whenever the channel is full so `finish()` falls back to lossless batch STT.
+#[derive(Clone)]
+pub struct PcmSink {
+    pub tx: SyncSender<Vec<f32>>,
+    pub dropped: Arc<AtomicUsize>,
 }
 
 /// The result of a successful transcription.
@@ -644,9 +652,14 @@ impl Engine {
             && shared.live_preview_in_chat.load(Ordering::Relaxed)
             && shared.live_streamer.is_some();
         let pcm_channel = if want_stream {
-            let (tx, rx) = sync_channel::<Vec<f32>>(64);
-            inner.recorder.set_pcm_sink(Some(tx));
-            Some(rx)
+            // 1024 x 10 ms WASAPI callbacks (~10.2 s) absorbs cold TLS handshakes without drops.
+            let (tx, rx) = sync_channel::<Vec<f32>>(1024);
+            let dropped = Arc::new(AtomicUsize::new(0));
+            inner.recorder.set_pcm_sink(Some(PcmSink {
+                tx,
+                dropped: dropped.clone(),
+            }));
+            Some((rx, dropped))
         } else {
             inner.recorder.set_pcm_sink(None);
             None
@@ -693,7 +706,7 @@ impl Engine {
 
                 // Start live streaming outside the engine mutex so callbacks never deadlock and
                 // State::Listening always precedes any Event::Partial.
-                if let (Some(cap), Some(rx), Some(streamer)) =
+                if let (Some(cap), Some((rx, dropped)), Some(streamer)) =
                     (active_capture, pcm_channel, shared.live_streamer.as_ref())
                 {
                     let engine_for_cb = self.clone();
@@ -703,6 +716,7 @@ impl Engine {
                         LiveStart {
                             private,
                             keyterms: if private { Vec::new() } else { cap.keyterms },
+                            dropped,
                             on_partial: Box::new(move |text| {
                                 engine_for_cb.emit_partial_if_current(
                                     take_gen,

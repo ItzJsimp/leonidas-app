@@ -1,13 +1,13 @@
 //! Microphone capture and encoding. Slice S3.
 
 use crate::config::AudioConfig;
-use crate::engine::{EncodedAudio, Recorder};
+use crate::engine::{EncodedAudio, PcmSink, Recorder};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::TrySendError;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -18,8 +18,8 @@ struct Capture {
     samples: Vec<f32>,
     first_buffer_at: Option<Instant>,
     error: Option<String>,
-    pcm_sink: Option<SyncSender<Vec<f32>>>,
-    resample_carry: Vec<f32>,
+    pcm_sink: Option<PcmSink>,
+    resampler: Option<Resampler>,
 }
 
 /// v1.2 `GET /v1/devices` item. cpal has no stable device id, so the id is the name.
@@ -64,7 +64,7 @@ pub struct CpalRecorder {
     /// Peak level since the HUD last read it, as `f32` bits.
     level: Arc<AtomicU32>,
     /// Optional non-blocking 16 kHz mono sink for live streaming STT.
-    pcm_sink: Option<SyncSender<Vec<f32>>>,
+    pcm_sink: Option<PcmSink>,
     #[cfg(test)]
     timings: Option<StartTimings>,
 }
@@ -125,7 +125,7 @@ impl Recorder for CpalRecorder {
         self.set_config(cfg);
     }
 
-    fn set_pcm_sink(&mut self, sink: Option<SyncSender<Vec<f32>>>) {
+    fn set_pcm_sink(&mut self, sink: Option<PcmSink>) {
         self.pcm_sink = sink;
     }
 
@@ -154,9 +154,14 @@ impl Recorder for CpalRecorder {
         samples
             .try_reserve_exact(limit.min(self.sample_rate as usize * 10))
             .map_err(|e| format!("Cannot allocate recording buffer: {e}"))?;
+        let pcm_sink = self.pcm_sink.take();
+        let resampler = pcm_sink
+            .as_ref()
+            .map(|_| Resampler::new(config.sample_rate));
         let capture = Arc::new(Mutex::new(Capture {
             samples,
-            pcm_sink: self.pcm_sink.take(),
+            pcm_sink,
+            resampler,
             ..Capture::default()
         }));
         #[cfg(test)]
@@ -269,7 +274,7 @@ where
         config,
         move |input: &[T], _| {
             let arrived = Instant::now();
-            let mut outbound: Option<(SyncSender<Vec<f32>>, Vec<f32>)> = None;
+            let mut outbound: Option<(PcmSink, Vec<f32>)> = None;
             if let Ok(mut capture) = data.lock() {
                 if input.len() >= channels {
                     capture.first_buffer_at.get_or_insert(arrived);
@@ -284,9 +289,12 @@ where
                     // Non-negative f32 bits order like the numbers, so fetch_max keeps the peak.
                     level.fetch_max(peak.to_bits(), Ordering::Relaxed);
                     if capture.pcm_sink.is_some() && start < capture.samples.len() {
-                        let mut carry = std::mem::take(&mut capture.resample_carry);
-                        let chunk = resample_chunk(&capture.samples[start..], rate, &mut carry);
-                        capture.resample_carry = carry;
+                        let mut resampler = capture
+                            .resampler
+                            .take()
+                            .unwrap_or_else(|| Resampler::new(rate));
+                        let chunk = resampler.push(&capture.samples[start..]);
+                        capture.resampler = Some(resampler);
                         if !chunk.is_empty() {
                             if let Some(sink) = capture.pcm_sink.as_ref() {
                                 outbound = Some((sink.clone(), chunk));
@@ -296,7 +304,9 @@ where
                 }
             }
             if let Some((sink, chunk)) = outbound {
-                let _ = sink.try_send(chunk);
+                if let Err(TrySendError::Full(_)) = sink.tx.try_send(chunk) {
+                    sink.dropped.fetch_add(1, Ordering::Relaxed);
+                }
             }
         },
         move |error| {
@@ -326,66 +336,137 @@ where
         .map(move |frame| frame.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / channels as f32)
 }
 
-/// Incremental 16 kHz mono resampler for live streaming chunks. Preserves exact phase across
-/// callback boundaries for integer factors (16/32/48 kHz) via `carry`.
-fn resample_chunk(input: &[f32], rate: u32, carry: &mut Vec<f32>) -> Vec<f32> {
-    if rate == 0 || input.is_empty() {
-        return Vec::new();
+/// Stateful 16 kHz mono resampler shared by live chunked streaming and batch encoding.
+/// Preserves filter history and fractional sample phase across callbacks for every sample rate.
+struct Resampler {
+    rate: u32,
+    carry: Vec<f32>,
+    width: usize,
+    ring: Vec<f32>,
+    ring_pos: usize,
+    ring_count: usize,
+    ring_sum: f64,
+    filtered: Vec<f32>,
+    consumed_input: u64,
+    output_index: u64,
+    step: f64,
+}
+
+impl Resampler {
+    fn new(rate: u32) -> Self {
+        let width = if rate > 0 {
+            rate.div_ceil(OUTPUT_RATE).max(1) as usize
+        } else {
+            1
+        };
+        Self {
+            rate,
+            carry: Vec::new(),
+            width,
+            ring: vec![0.0; width],
+            ring_pos: 0,
+            ring_count: 0,
+            ring_sum: 0.0,
+            filtered: Vec::new(),
+            consumed_input: 0,
+            output_index: 0,
+            step: f64::from(rate) / f64::from(OUTPUT_RATE),
+        }
     }
-    if rate == OUTPUT_RATE {
-        return input.to_vec();
+
+    fn push(&mut self, input: &[f32]) -> Vec<f32> {
+        if self.rate == 0 || input.is_empty() {
+            return Vec::new();
+        }
+        if self.rate == OUTPUT_RATE {
+            return input.to_vec();
+        }
+        if self.rate > OUTPUT_RATE && self.rate.is_multiple_of(OUTPUT_RATE) {
+            let factor = (self.rate / OUTPUT_RATE) as usize;
+            self.carry.extend_from_slice(input);
+            let full = (self.carry.len() / factor) * factor;
+            let out: Vec<f32> = self.carry[..full]
+                .chunks_exact(factor)
+                .map(|c| c.iter().sum::<f32>() / factor as f32)
+                .collect();
+            self.carry.drain(..full);
+            return out;
+        }
+        self.filtered.reserve(input.len());
+        for &sample in input {
+            if self.ring_count == self.width {
+                self.ring_sum -= f64::from(self.ring[self.ring_pos]);
+            } else {
+                self.ring_count += 1;
+            }
+            self.ring[self.ring_pos] = sample;
+            self.ring_sum += f64::from(sample);
+            self.ring_pos = (self.ring_pos + 1) % self.width;
+            self.filtered
+                .push((self.ring_sum / self.ring_count as f64) as f32);
+        }
+        let mut out =
+            Vec::with_capacity(((self.filtered.len() as f64 / self.step).ceil() as usize).max(1));
+        loop {
+            let abs_pos = self.output_index as f64 * self.step;
+            let rel_pos = abs_pos - self.consumed_input as f64;
+            let left = rel_pos as usize;
+            if left + 1 >= self.filtered.len() {
+                break;
+            }
+            let frac = (rel_pos - left as f64) as f32;
+            let a = self.filtered[left];
+            let b = self.filtered[left + 1];
+            out.push(a + (b - a) * frac);
+            self.output_index += 1;
+        }
+        let next_left =
+            (self.output_index as f64 * self.step - self.consumed_input as f64).max(0.0) as usize;
+        let consume = next_left.min(self.filtered.len());
+        if consume > 0 {
+            self.filtered.drain(..consume);
+            self.consumed_input += consume as u64;
+        }
+        out
     }
-    if matches!(rate, 48_000 | 32_000) {
-        let factor = (rate / OUTPUT_RATE) as usize;
-        carry.extend_from_slice(input);
-        let full = (carry.len() / factor) * factor;
-        let out: Vec<f32> = carry[..full]
-            .chunks_exact(factor)
-            .map(|c| c.iter().sum::<f32>() / factor as f32)
-            .collect();
-        carry.drain(..full);
-        return out;
+
+    fn finish(&mut self) -> Vec<f32> {
+        if self.rate == 0 || self.rate == OUTPUT_RATE {
+            return Vec::new();
+        }
+        if self.rate > OUTPUT_RATE && self.rate.is_multiple_of(OUTPUT_RATE) {
+            if self.carry.is_empty() {
+                return Vec::new();
+            }
+            let mean = self.carry.iter().sum::<f32>() / self.carry.len() as f32;
+            self.carry.clear();
+            return vec![mean];
+        }
+        let mut out = Vec::new();
+        loop {
+            let rel_pos = self.output_index as f64 * self.step - self.consumed_input as f64;
+            let left = rel_pos as usize;
+            if left >= self.filtered.len() {
+                break;
+            }
+            let right = (left + 1).min(self.filtered.len() - 1);
+            let frac = (rel_pos - left as f64) as f32;
+            out.push(self.filtered[left] + (self.filtered[right] - self.filtered[left]) * frac);
+            self.output_index += 1;
+        }
+        self.filtered.clear();
+        out
     }
-    resample(input, rate)
 }
 
 fn resample(input: &[f32], rate: u32) -> Vec<f32> {
     if rate == 0 || input.is_empty() {
         return Vec::new();
     }
-    if rate == OUTPUT_RATE {
-        return input.to_vec();
-    }
-    if matches!(rate, 48_000 | 32_000) {
-        let factor = (rate / OUTPUT_RATE) as usize;
-        return input
-            .chunks(factor)
-            .map(|chunk| chunk.iter().sum::<f32>() / chunk.len() as f32)
-            .collect();
-    }
-    // A moving average reduces high frequencies before interpolation and decimation.
-    let width = rate.div_ceil(OUTPUT_RATE) as usize;
-    let mut sum = 0.0;
-    let filtered: Vec<f32> = input
-        .iter()
-        .enumerate()
-        .map(|(i, &sample)| {
-            sum += sample;
-            if i >= width {
-                sum -= input[i - width];
-            }
-            sum / width.min(i + 1) as f32
-        })
-        .collect();
-    let count = (input.len() as u64 * u64::from(OUTPUT_RATE)).div_ceil(u64::from(rate));
-    (0..count)
-        .map(|i| {
-            let position = i as f64 * f64::from(rate) / f64::from(OUTPUT_RATE);
-            let left = position as usize;
-            let right = (left + 1).min(filtered.len() - 1);
-            filtered[left] + (filtered[right] - filtered[left]) * position.fract() as f32
-        })
-        .collect()
+    let mut r = Resampler::new(rate);
+    let mut out = r.push(input);
+    out.extend(r.finish());
+    out
 }
 
 fn to_i16(sample: f32) -> i16 {
@@ -506,6 +587,27 @@ mod tests {
                 audio.bytes.len(),
                 audio.duration_ms
             );
+        }
+    }
+
+    #[test]
+    fn chunked_resample_matches_monolithic_across_rates() {
+        for (rate, chunk_size) in [(48_000, 480), (32_000, 320), (44_100, 448), (96_000, 960)] {
+            let input = sine(rate);
+            let mono = resample(&input, rate);
+            let mut resampler = Resampler::new(rate);
+            let mut chunked = Vec::new();
+            for part in input.chunks(chunk_size) {
+                chunked.extend(resampler.push(part));
+            }
+            chunked.extend(resampler.finish());
+            assert_eq!(chunked.len(), mono.len(), "rate {rate} length drifted");
+            let max_err = chunked
+                .iter()
+                .zip(mono.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+            assert!(max_err < 1e-4, "rate {rate} max_err={max_err}");
         }
     }
 }
