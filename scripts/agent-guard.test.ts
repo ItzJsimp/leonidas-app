@@ -7,14 +7,10 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 
 // @ts-expect-error The guard is a plain .mjs script with no type declarations.
-import {
-  checkBash,
-  checkEdit,
-  checkSharedIndex,
-  editPaths,
-  pathlessCommits,
-  shellWritePaths,
-} from "./agent-guard.mjs";
+import * as Guard from "./agent-guard.mjs";
+
+const { checkBash, checkEdit, checkSharedIndex, editPaths, pathlessCommits, shellWritePaths } =
+  Guard;
 
 describe("checkBash", () => {
   it.each([
