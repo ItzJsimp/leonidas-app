@@ -19,6 +19,7 @@ import { ProviderUpdateLaunchNotification } from "../components/ProviderUpdateLa
 import { DesktopUpdateLaunchNotice } from "../components/sidebar/updateEverythingRun";
 import { LegacyThreadMigrationToast } from "../components/LegacyThreadMigrationToast";
 import { ThreadNotificationCoordinator } from "../components/ThreadNotificationCoordinator";
+import { MailNotificationCoordinator } from "../components/mail/MailNotificationCoordinator";
 import { TaskCelebrationCoordinator } from "../components/taskCelebration/TaskCelebrationCoordinator";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { PullRequestGuideRunCoordinator } from "../components/pullRequest/guide/PullRequestGuideRunCoordinator";
@@ -29,6 +30,7 @@ import { UsageAnalyticsCoordinator } from "../components/usageAnalytics/UsageAna
 import { LimitsFocusRefresh } from "../components/usage/LimitsFocusRefresh";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { isElectron } from "../env";
+import { HelpButton } from "../teach/HelpButton";
 
 export function WelcomeDeferredHosts() {
   return (
@@ -59,6 +61,7 @@ export function DeferredRootHosts({
       <RegenerateTitleHintDialog />
       <SnapShotCoordinator />
       <ThreadNotificationCoordinator />
+      <MailNotificationCoordinator />
       <CacheNoticeCoordinator />
       <TaskCelebrationCoordinator />
       <ReleaseHistoryDialogHost />
@@ -81,6 +84,7 @@ export function DeferredRootHosts({
       {/* Above the router: a theme draft is judged by walking the app, so the
           editor has to survive navigation away from settings. */}
       <ThemeEditorHost />
+      <HelpButton />
     </>
   );
 }

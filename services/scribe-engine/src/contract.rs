@@ -65,8 +65,29 @@ pub enum Mode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StartRequest {
     pub mode: Mode,
+    /// v1.11: explicitly capture (or skip capturing) this take into the chat composer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture: Option<bool>,
+    /// v1.11: originating chat thread/draft key for composer capture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_key: Option<String>,
+    /// v1.11: extra context keyterms (project, git branch, @-files) for live STT hints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyterms: Option<Vec<String>>,
+}
+
+/// v1.11: body of `PUT /v1/capture` (Composer capture focus lease).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptureLeaseRequest {
+    pub eligible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_key: Option<String>,
+    #[serde(default)]
+    pub keyterms: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,12 +128,20 @@ pub enum SttEngine {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    #[serde(rename_all = "camelCase")]
     State {
         state: State,
+        /// v1.11: originating chat target when this take is captured by Leonidas Chat.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        capture_target: Option<String>,
         at: String,
     },
+    #[serde(rename_all = "camelCase")]
     Partial {
         text: String,
+        /// v1.11: originating chat target when this take is captured by Leonidas Chat.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        capture_target: Option<String>,
         at: String,
     },
     #[serde(rename_all = "camelCase")]
@@ -126,6 +155,9 @@ pub enum Event {
         /// v1.1
         #[serde(default)]
         engine: SttEngine,
+        /// v1.11: originating chat target when this take was captured by Leonidas Chat.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        capture_target: Option<String>,
         at: String,
     },
     Error {
@@ -134,9 +166,7 @@ pub enum Event {
         at: String,
     },
     /// v1.2: sent after each saved transcript.
-    History {
-        item: HistoryItem,
-    },
+    History { item: HistoryItem },
 }
 
 /// v1.2: timings of one dictation, in milliseconds.
@@ -259,8 +289,41 @@ mod tests {
 
     #[test]
     fn commands_and_replies() {
-        round_trip(r#"{"mode":"hold"}"#, StartRequest { mode: Mode::Hold });
-        round_trip(r#"{"mode":"toggle"}"#, StartRequest { mode: Mode::Toggle });
+        round_trip(
+            r#"{"mode":"hold"}"#,
+            StartRequest {
+                mode: Mode::Hold,
+                capture: None,
+                target_key: None,
+                keyterms: None,
+            },
+        );
+        round_trip(
+            r#"{"mode":"toggle"}"#,
+            StartRequest {
+                mode: Mode::Toggle,
+                capture: None,
+                target_key: None,
+                keyterms: None,
+            },
+        );
+        round_trip(
+            r#"{"mode":"toggle","capture":true,"targetKey":"env:thread-1","keyterms":["leonidas-app"]}"#,
+            StartRequest {
+                mode: Mode::Toggle,
+                capture: Some(true),
+                target_key: Some("env:thread-1".into()),
+                keyterms: Some(vec!["leonidas-app".into()]),
+            },
+        );
+        round_trip(
+            r#"{"eligible":true,"targetKey":"env:thread-1","keyterms":["main"]}"#,
+            CaptureLeaseRequest {
+                eligible: true,
+                target_key: Some("env:thread-1".into()),
+                keyterms: vec!["main".into()],
+            },
+        );
         round_trip(r#"{"paste":true}"#, StopRequest { paste: true });
         round_trip(
             r#"{"key":"gsk_x"}"#,
@@ -286,13 +349,15 @@ mod tests {
             r#"{"type":"state","state":"listening","at":"t"}"#,
             Event::State {
                 state: State::Listening,
+                capture_target: None,
                 at: "t".into(),
             },
         );
         round_trip(
-            r#"{"type":"partial","text":"hi","at":"t"}"#,
+            r#"{"type":"partial","text":"hi","captureTarget":"env:t1","at":"t"}"#,
             Event::Partial {
                 text: "hi".into(),
+                capture_target: Some("env:t1".into()),
                 at: "t".into(),
             },
         );
@@ -304,6 +369,7 @@ mod tests {
                 duration_ms: 1840,
                 pasted: true,
                 engine: SttEngine::Local,
+                capture_target: None,
                 at: "t".into(),
             },
         );

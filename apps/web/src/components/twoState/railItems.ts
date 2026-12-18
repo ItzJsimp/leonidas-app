@@ -1,3 +1,5 @@
+import { guideFor, tabTooltip } from "../../teach/guides";
+
 export type RailTo =
   | "/trading/dashboard"
   | "/trading/journal"
@@ -70,14 +72,14 @@ const item = (
   id: string,
   label: string,
   to: RailTo,
-  line: string,
   alsoActiveOn?: readonly string[],
 ): RailItem => ({
   group,
   id,
   label,
   to,
-  tooltip: `${label}: ${line}`,
+  // The words live in the guide record (teach/guides.ts), once.
+  tooltip: tabTooltip(label, guideFor(id)?.line ?? ""),
   ...(alsoActiveOn ? { alsoActiveOn } : {}),
 });
 
@@ -87,64 +89,41 @@ const under = (pathname: string, base: string) =>
 /** Business tabs (Marketing, Content, Team) show for a business workspace or one switch each. */
 const MAIN: readonly RailItem[] = [
   // The first group holds the two main tabs: Chat first, then Home (Jake, 2026-11-18).
-  {
-    ...item("home", "chat", "Leonidas Chat", "/", "talk with Leonidas"),
-    tooltip: "Leonidas Chat: talk with Leonidas and run agents",
-    short: "Chat",
-  },
-  {
-    ...item("home", "command-center", "Home", "/command-center", "your work and what needs you"),
-  },
-  item("work", "today", "Today", "/today", "your priorities, schedule and briefing"),
-  item("work", "inbox", "Notifications", "/inbox", "what needs you and what finished"),
-  item("work", "mail", "Mail", "/mail", "read and sort your email"),
-  item("work", "tasks", "Tasks", "/tasks", "what to do and what is in progress"),
-  item("work", "projects", "Projects", "/projects", "the projects you work on"),
-  item("brain", "memory", "Memory", "/memory", "what Leonidas knows and remembers", ["/brain"]),
-  item("brain", "library", "Skills", "/library", "skills, reply styles and instructions"),
-  item("brain", "subagents", "Agents", "/subagents", "your agent team, what it ran and starters"),
-  item("brain", "automations", "Automations", "/automations", "everything that runs by itself", [
-    "/system-care",
-  ]),
-  item("create", "scribe", "Scribe", "/scribe", "talk and have it typed for you"),
-  item("create", "meetings", "Meetings", "/meetings", "record, read and share your calls"),
-  item("create", "images", "Images", "/images", "make and keep pictures"),
-  item("create", "files", "Attachments", "/files", "every attachment, screenshot and upload"),
-  item("business", "content", "Marketing", "/marketing", "posts and campaigns"),
-  item("business", "deals", "Content", "/content", "deals, scripts and what to film"),
-  item("business", "team", "Team", "/team", "members, roles and areas"),
-  item("builder", "developer", "Developer", "/developer", "Git, pull requests and terminals", [
-    "/git",
-    "/pull-requests",
-  ]),
+  { ...item("home", "chat", "Leonidas Chat", "/"), short: "Chat" },
+  item("home", "command-center", "Home", "/command-center"),
+  item("work", "today", "Today", "/today"),
+  item("work", "inbox", "Notifications", "/inbox"),
+  item("work", "mail", "Mail", "/mail"),
+  item("work", "tasks", "Tasks", "/tasks"),
+  item("work", "projects", "Projects", "/projects"),
+  item("brain", "memory", "Memory", "/memory", ["/brain"]),
+  item("brain", "library", "Skills", "/library"),
+  item("brain", "subagents", "Agents", "/subagents"),
+  item("brain", "automations", "Automations", "/automations", ["/system-care"]),
+  item("create", "scribe", "Scribe", "/scribe"),
+  item("create", "meetings", "Meetings", "/meetings"),
+  item("create", "images", "Images", "/images"),
+  item("create", "files", "Attachments", "/files"),
+  item("business", "content", "Marketing", "/marketing"),
+  item("business", "deals", "Content", "/content"),
+  item("business", "team", "Team", "/team"),
+  item("builder", "developer", "Developer", "/developer", ["/git", "/pull-requests"]),
 ];
 const BOTTOM: readonly RailItem[] = [
-  item("home", "usage", "Usage", "/usage", "how much of your plan you have used"),
-  item("home", "settings", "Settings", "/settings", "change how Leonidas works"),
+  item("home", "usage", "Usage", "/usage"),
+  item("home", "settings", "Settings", "/settings"),
 ];
 
 const TRADING_ONLY: readonly RailItem[] = [
-  item("trade", "trading-dashboard", "Dashboard", "/trading/dashboard", "your trading at a glance"),
-  item("trade", "trading-journal", "Journal", "/trading/journal", "log and review your trades"),
-  item(
-    "trade",
-    "trading-accounts",
-    "Accounts",
-    "/trading/accounts",
-    "your Evaluations and Funded accounts",
-  ),
-  item("trade", "trading-risk", "Risk", "/trading/risk", "how much you can lose today"),
-  item("trade", "trading-money", "Money", "/trading/money", "Firm fees, Payouts and Total cost"),
-  item("crew", "trading-crew", "Crew", "/trading/crew", "your Crew board"),
+  item("trade", "trading-dashboard", "Dashboard", "/trading/dashboard"),
+  item("trade", "trading-journal", "Journal", "/trading/journal"),
+  item("trade", "trading-accounts", "Accounts", "/trading/accounts"),
+  item("trade", "trading-risk", "Risk", "/trading/risk"),
+  item("trade", "trading-money", "Money", "/trading/money"),
+  item("crew", "trading-crew", "Crew", "/trading/crew"),
 ];
 /** The Trading Library: the course, pages and cards of the linked pack, and saved resources. */
-const TRADING_LIBRARY = item(
-  "learn",
-  "trading-library",
-  "Library",
-  "/trading/library",
-  "your course, firm pages, cards and saved resources",
-);
+const TRADING_LIBRARY = item("learn", "trading-library", "Library", "/trading/library");
 const regroup = (id: string, group: RailGroup): RailItem => ({
   ...MAIN.find((entry) => entry.id === id)!,
   group,

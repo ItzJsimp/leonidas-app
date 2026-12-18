@@ -8,7 +8,8 @@ export type MenuEntry =
       readonly label: string;
       readonly edit: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll";
     }
-  | { readonly label: string; readonly reload: true };
+  | { readonly label: string; readonly reload: true }
+  | { readonly label: string; readonly toggleBar: true };
 
 export interface MenuDefinition {
   readonly id: string;
@@ -51,6 +52,7 @@ export const MENUS: readonly MenuDefinition[] = [
       { label: "Toggle preview", command: "preview.toggle" },
       { label: "Toggle right panel", command: "rightPanel.toggle" },
       "separator",
+      { label: "Hide menu bar", toggleBar: true },
       { label: "Reload", reload: true },
     ],
   },
@@ -69,7 +71,10 @@ export const MENUS: readonly MenuDefinition[] = [
   {
     id: "tasks",
     label: "Tasks",
-    entries: [{ label: "Open tasks", route: "/tasks" }],
+    entries: [
+      { label: "Open tasks", command: "tasks.open" },
+      { label: "Notifications", command: "notifications.open" },
+    ],
   },
   {
     id: "tools",
@@ -84,10 +89,7 @@ export const MENUS: readonly MenuDefinition[] = [
   {
     id: "window",
     label: "Window",
-    entries: [
-      { label: "Swap layout", command: "layout.swap" },
-      { label: "Split layout", command: "layout.split" },
-    ],
+    entries: [{ label: "Swap layout", command: "layout.swap" }],
   },
   {
     id: "help",

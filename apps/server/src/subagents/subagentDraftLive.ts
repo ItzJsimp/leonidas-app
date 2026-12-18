@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { subagentCapFor } from "../mcp/spawnQuotaGuard.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as UsageService from "../usage/UsageService.ts";
@@ -34,7 +35,14 @@ export const make = (options: {
         Effect.map((value) => value.textGenerationModelSelection.instanceId),
       ),
       appFreeModels: settings.pipe(Effect.map((value) => value.subagentFreeTierModels)),
-      dailyCapUsd: settings.pipe(Effect.map((value) => value.subagentDailyCapUsd)),
+      dailyCapUsd: Effect.fn("SubagentDraft.dailyCapUsd")(function* (account) {
+        const providers = yield* registry.getProviders;
+        const cap = (yield* settings).subagentDailyCapUsd;
+        return subagentCapFor(
+          providers.find((provider) => provider.instanceId === account),
+          cap,
+        );
+      }),
       aiosTiers: options.aiosTiers,
       spendToday: (account) =>
         Effect.gen(function* () {

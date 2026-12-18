@@ -24,6 +24,8 @@ pub mod paste;
 pub mod polish;
 pub mod rewrite;
 pub mod settings;
+pub mod stream_stt;
 pub mod suggestions;
+pub mod ws;
 
 pub use contract::*;

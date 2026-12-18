@@ -27,6 +27,8 @@ import {
 } from "./subagents/subagentStudioWrites.ts";
 import { appendDraft, feedStream } from "./events/eventsRpc.ts";
 import * as AutomationService from "./automations/AutomationService.ts";
+import { makeFreeStepsReader } from "./automations/freeSteps.ts";
+import { answerHelp } from "./help/helpAnswer.ts";
 import * as PushService from "./push/PushService.ts";
 import * as MarketingRpc from "./marketing/marketingRpc.ts";
 import * as ContentRpc from "./content/contentRpc.ts";
@@ -1409,6 +1411,7 @@ export const layerWsRpc = (
       const voice = yield* VoiceDictation.VoiceDictation;
       const voiceKeys = yield* VoiceKeyStore.VoiceKeyStore;
       const automations = yield* AutomationService.AutomationService;
+      const freeSteps = yield* makeFreeStepsReader;
       const push = yield* PushService.PushService;
       const deviceService = yield* DeviceService.DeviceService;
       const deviceHostContext =
@@ -3270,6 +3273,10 @@ export const layerWsRpc = (
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),
+        [WS_METHODS.helpAsk]: (input) =>
+          Effect.flatMap(freeSteps, (onlineSteps) =>
+            Effect.promise(() => answerHelp(input, { onlineSteps })),
+          ),
         [WS_METHODS.eventsAppend]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.orElseSucceed(() => []),
@@ -3617,6 +3624,18 @@ export const layerWsRpc = (
         [WS_METHODS.mailGoogleConnect]: () => mail.googleConnect,
         [WS_METHODS.mailCreateDraft]: (input) => mail.createDraft(input),
         [WS_METHODS.mailDiscardDraft]: (input) => mail.discardDraft(input),
+        [WS_METHODS.mailSetAgentAccess]: (input) => mail.setAgentAccess(input),
+        [WS_METHODS.mailRemoveMailbox]: (input) => mail.removeMailbox(input),
+        [WS_METHODS.mailLabels]: (input) => mail.labels(input),
+        [WS_METHODS.mailChange]: (input) => mail.change(input),
+        [WS_METHODS.mailSend]: (input) => mail.send(input),
+        [WS_METHODS.mailCreateLabel]: (input) => mail.createLabel(input),
+        [WS_METHODS.mailCreateFilter]: (input) => mail.createFilter(input),
+        [WS_METHODS.mailOriginal]: (input) => mail.original(input),
+        [WS_METHODS.mailAttachment]: (input) => mail.attachment(input),
+        [WS_METHODS.mailContacts]: (input) => mail.contacts(input),
+        [WS_METHODS.mailAccountSettings]: (input) => mail.accountSettings(input),
+        [WS_METHODS.mailSaveAccountSettings]: (input) => mail.saveAccountSettings(input),
         [WS_METHODS.ponytailUsage]: () =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;
@@ -4062,6 +4081,7 @@ export const layerWsRpc = (
         [WS_METHODS.scribeGetStatus]: () => scribeStatus.get,
         [WS_METHODS.scribeStart]: (input) => scribeEngine.start(input),
         [WS_METHODS.scribeStop]: (input) => scribeEngine.stop(input),
+        [WS_METHODS.scribeSetCapture]: (input) => scribeEngine.setCapture(input),
         [WS_METHODS.scribeRetry]: () => scribeEngine.retry,
         [WS_METHODS.scribeListRewritePresets]: () => scribeEngine.listRewritePresets,
         [WS_METHODS.scribeRewriteText]: (input) => scribeEngine.rewriteText(input),

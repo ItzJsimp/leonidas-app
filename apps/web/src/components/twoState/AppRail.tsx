@@ -54,8 +54,12 @@ import {
   WorkspaceTypeChip,
 } from "~/components/workspace/WorkspacePicture";
 import { isElectron } from "~/env";
+import { rowsAfter, toggleGroupWithMotion } from "~/lib/collapseMotion";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
+import { GuideTip } from "~/teach/GuideTip";
+import { guideFor, guideName } from "~/teach/guides";
+import { useAiName } from "~/teach/useAiName";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 
 import {
@@ -294,7 +298,7 @@ export function AppRail({
 }
 
 /** A heading that opens and closes its tabs. The app remembers the choice. */
-function RailSection({
+export function RailSection({
   group,
   items,
   keep,
@@ -308,23 +312,37 @@ function RailSection({
   const saved = useTwoStateStore((state) => state.railGroups[group]);
   const setRailGroup = useTwoStateStore((state) => state.setRailGroup);
   const open = isRailGroupOpen(group, saved);
+  const guide = guideFor(`group-${group}`);
+  const ai = useAiName();
+  const heading = guide ? guideName(guide, ai) : RAIL_GROUP_LABELS[group];
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setRailGroup(group, !open)}
-        className={cn(
-          CONTROL_CLASS,
-          "mt-2 h-7 w-full justify-between px-2.5 text-xs font-semibold",
-        )}
-      >
-        {RAIL_GROUP_LABELS[group]}
-        <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
-      </button>
-      {/* Every row gets the same wrapper, so a row that stays never mounts again. Only new rows fade in. */}
+      <GuideTip guideId={`group-${group}`}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={(event) => {
+            const button = event.currentTarget;
+            toggleGroupWithMotion({
+              key: `rail-group:${group}`,
+              expanding: !open,
+              rows: () => rowsAfter(button, (row) => row.hasAttribute("data-rail-reveal")),
+              stays: (row) => row.hasAttribute("data-rail-keep"),
+              commit: () => setRailGroup(group, !open),
+            });
+          }}
+          className={cn(
+            CONTROL_CLASS,
+            "mt-2 h-7 w-full justify-between gap-2 px-2.5 text-xs font-semibold",
+          )}
+        >
+          <span className="min-w-0 truncate">{heading}</span>
+          <ChevronRightIcon aria-hidden className={cn("size-3.5 shrink-0", open && "rotate-90")} />
+        </button>
+      </GuideTip>
+      {/* Every row gets the same wrapper, so a row that stays never mounts again. */}
       {(open ? items : items.filter(keep)).map((item) => (
-        <div key={item.id} data-rail-reveal="">
+        <div key={item.id} data-rail-reveal="" data-rail-keep={keep(item) ? "" : undefined}>
           {renderItem(item)}
         </div>
       ))}
@@ -386,7 +404,7 @@ function RailLink({
     </>
   );
   return (
-    <Tip text={item.tooltip}>
+    <GuideTip guideId={item.id}>
       {item.id === "chat" && lastThread ? (
         <Link
           to="/$environmentId/$threadId"
@@ -400,7 +418,7 @@ function RailLink({
           {content}
         </Link>
       )}
-    </Tip>
+    </GuideTip>
   );
 }
 

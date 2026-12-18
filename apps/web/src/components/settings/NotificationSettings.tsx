@@ -137,48 +137,6 @@ export function NotificationQuietHoursSettings() {
   );
 }
 
-const USAGE_WARNING_OPTIONS = [
-  { value: "off", label: "Off" },
-  { value: "70", label: "At 70%" },
-  { value: "80", label: "At 80%" },
-  { value: "90", label: "At 90%" },
-] as const;
-
-export function UsageWarningSettings() {
-  const percent = useScopedSettings((settings) => settings.usageWarningPercent);
-  const updateSettings = useUpdateScopedSettings();
-  const value = percent === null ? "off" : String(percent);
-  const label =
-    USAGE_WARNING_OPTIONS.find((option) => option.value === value)?.label ?? `At ${value}%`;
-
-  return (
-    <SettingsRow
-      {...searchableSetting("usage-warning")}
-      description="Show a notice above the message box when the busiest usage limit of your current AI account reaches this level."
-      control={
-        <Select
-          value={value}
-          onValueChange={(next) => {
-            if (next === "off") updateSettings({ usageWarningPercent: null });
-            else if (next) updateSettings({ usageWarningPercent: Number(next) });
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Usage warning">
-            <SelectValue>{label}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {USAGE_WARNING_OPTIONS.map((option) => (
-              <SelectItem key={option.value} hideIndicator value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      }
-    />
-  );
-}
-
 export function NotificationVolumeSettings() {
   const volume = useScopedSettings((settings) => settings.notificationVolume);
   const updateSettings = useUpdateScopedSettings();

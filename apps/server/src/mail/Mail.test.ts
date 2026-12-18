@@ -19,9 +19,13 @@ const makeLayer = (store: Map<string, string>) =>
         Layer.mock(ServerSecretStore)({
           getOrCreateRandom: (_name, bytes) => Effect.succeed(new Uint8Array(bytes)),
           get: (name) =>
-            Effect.succeed(
+            Effect.sync(() =>
               store.has(name) ? Option.some(encoder.encode(store.get(name)!)) : Option.none(),
             ),
+          remove: (name) =>
+            Effect.sync(() => {
+              store.delete(name);
+            }),
           set: (name, value) =>
             Effect.sync(() => {
               store.set(name, decoder.decode(value));
@@ -46,6 +50,36 @@ const client = JSON.stringify({ id: "x.apps.googleusercontent.com", secret: "s" 
 const boxes = JSON.stringify({ v: 1, mailboxes: ["jake@example.test"] });
 
 describe("Mail service", () => {
+  it.effect("keeps agents out of mail until the user allows them", () =>
+    withMail(new Map(), (mail) =>
+      Effect.gen(function* () {
+        const before = (yield* mail.mailboxes).agentAccess;
+        yield* mail.setAgentAccess({ allowed: true });
+        return [before, (yield* mail.mailboxes).agentAccess];
+      }),
+    ).pipe(Effect.map((got) => expect(got).toEqual([false, true]))),
+  );
+
+  it.effect("forgets a removed mailbox and its sign-in", () => {
+    const store = new Map([
+      ["mail-mailboxes", boxes],
+      ["calendar-google-client", client],
+      ["mail-autopilot-google-jake@example.test", '{"v":1,"refreshToken":"r","scope":"s"}'],
+    ]);
+    return withMail(store, (mail) =>
+      Effect.gen(function* () {
+        const got = yield* mail.removeMailbox({ mailbox: "jake@example.test" });
+        return { got, left: (yield* mail.mailboxes).mailboxes };
+      }),
+    ).pipe(
+      Effect.map(({ got, left }) => {
+        expect(got.ok).toBe(true);
+        expect(left).toEqual([]);
+        expect(store.has("mail-autopilot-google-jake@example.test")).toBe(false);
+      }),
+    );
+  });
+
   it.effect("lists the saved mailboxes", () =>
     withMail(new Map([["mail-mailboxes", boxes]]), (mail) => mail.mailboxes).pipe(
       Effect.map((got) => expect(got.mailboxes).toEqual([{ address: "jake@example.test" }])),
@@ -203,9 +237,48 @@ describe("Mail service", () => {
     ),
   );
 
-  it.effect("has no call that sends mail (Draft only)", () =>
+  it.effect(
+    "stars, unstars, reports spam and restores for the person, in an unconnected mailbox it refuses",
+    () =>
+      Effect.forEach(["star", "unstar", "spam", "inbox"] as const, (action) =>
+        withMail(
+          new Map([
+            ["mail-mailboxes", boxes],
+            ["calendar-google-client", client],
+          ]),
+          (mail) => mail.change({ mailbox: "other@example.test", messageId: "m1", action }),
+        ).pipe(Effect.map((got) => expect(got.message).toBe("That mailbox is not connected."))),
+      ),
+  );
+
+  it.effect("has one delivery call, named send, for the web client", () =>
     withMail(new Map(), (mail) => Effect.succeed(Object.keys(mail))).pipe(
-      Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual([])),
+      Effect.map((names) => expect(names.filter((n) => /send|deliver/i.test(n))).toEqual(["send"])),
+    ),
+  );
+
+  it.effect("refuses a bad recipient or subject before any network call", () =>
+    Effect.forEach(
+      [
+        [{ to: "" }, "Add at least one recipient."],
+        [{ to: "a@b.test\r\nBcc: x@y.test" }, "Use plain addresses, separated by commas."],
+        [{ to: "a@b.test", cc: "bad address" }, "Use plain addresses, separated by commas."],
+        [{ to: "a@b.test", subject: "hi\nBcc: x@y.test" }, "The subject must be one line."],
+      ] as const,
+      ([fields, message]) =>
+        withMail(
+          new Map([
+            ["mail-mailboxes", boxes],
+            ["calendar-google-client", client],
+          ]),
+          (mail) =>
+            mail.send({ mailbox: "jake@example.test", subject: "Hi", body: "Hello", ...fields }),
+        ).pipe(
+          Effect.map((got) => {
+            expect(got.ok).toBe(false);
+            expect(got.message).toBe(message);
+          }),
+        ),
     ),
   );
 });

@@ -24,6 +24,7 @@ pub const SECTIONS: [&str; 7] = [
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Transcription {
     private_mode: bool,
+    live_preview_in_chat: bool,
     polish_enabled: bool,
     polish_instructions: Option<String>,
     clarity: ClarityMode,
@@ -37,6 +38,7 @@ impl Transcription {
     fn of(cfg: &Config) -> Self {
         Self {
             private_mode: cfg.private_mode,
+            live_preview_in_chat: cfg.live_preview_in_chat,
             polish_enabled: cfg.polish.enabled,
             polish_instructions: cfg.polish.instructions.clone(),
             clarity: cfg.polish.clarity,
@@ -56,6 +58,7 @@ impl Transcription {
             || g.polish_model != self.polish_model
             || g.backup_polish_model != self.backup_polish_model;
         cfg.private_mode = self.private_mode;
+        cfg.live_preview_in_chat = self.live_preview_in_chat;
         cfg.polish.enabled = self.polish_enabled;
         cfg.polish.instructions = self.polish_instructions;
         cfg.polish.clarity = self.clarity;
@@ -267,5 +270,20 @@ mod tests {
             .patch("hotkeys", on.as_object().unwrap(), false)
             .unwrap();
         assert!(settings.current().bindings.enabled);
+    }
+
+    #[test]
+    fn live_preview_in_chat_defaults_on_and_patches_without_restart() {
+        let dir = std::env::temp_dir().join(format!("scribe-live-prev-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let settings = Settings::new(dir.join("config.json"), Config::default());
+        assert!(settings.current().live_preview_in_chat);
+        let off = json!({"livePreviewInChat": false});
+        let reply = settings
+            .patch("transcription", off.as_object().unwrap(), false)
+            .unwrap();
+        assert!(!reply.restart_required);
+        assert!(!settings.current().live_preview_in_chat);
+        assert_eq!(reply.values["livePreviewInChat"], json!(false));
     }
 }

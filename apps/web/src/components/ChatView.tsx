@@ -236,9 +236,10 @@ import {
 } from "./chat/timelineScrollAnchoring";
 import {
   buildPendingUserInputAnswers,
+  buildRecommendedPendingUserInputDraftAnswer,
   buildSkippedPendingUserInputAnswers,
   derivePendingUserInputProgress,
-  setPendingUserInputCustomAnswer,
+  setPendingUserInputInlineCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "../pendingUserInput";
@@ -1195,6 +1196,12 @@ export default function ChatView(props: ChatViewProps) {
   );
   const setPendingUserInputQuestionIndexByRequestId = usePendingUserInputDraftStore(
     (state) => state.setQuestionIndexes,
+  );
+  const pendingUserInputAdditionalContextByRequestId = usePendingUserInputDraftStore(
+    (state) => state.additionalContextByRequestKey,
+  );
+  const setPendingUserInputAdditionalContextByRequestId = usePendingUserInputDraftStore(
+    (state) => state.setAdditionalContexts,
   );
   const shouldUsePlanSidebarSheet = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const isMobileViewport = useMediaQuery("max-sm");
@@ -2782,6 +2789,9 @@ export default function ChatView(props: ChatViewProps) {
   const activePendingQuestionIndex = activePendingUserInput
     ? (pendingUserInputQuestionIndexByRequestId[activePendingRequestKey] ?? 0)
     : 0;
+  const activePendingAdditionalContext = activePendingUserInput
+    ? (pendingUserInputAdditionalContextByRequestId[activePendingRequestKey] ?? "")
+    : "";
   const activePendingProgress = useMemo(
     () =>
       activePendingUserInput
@@ -7549,28 +7559,19 @@ export default function ChatView(props: ChatViewProps) {
     const entry = providerInstanceEntries.find(
       (candidate) => candidate.instanceId === activeThreadShell.modelSelection.instanceId,
     );
-    const warning = entry
-      ? getUsageWarning({
-          windows: entry.snapshot.usageLimits?.windows ?? [],
-          thresholdPercent: loadBalancingSettings.usageWarningPercent,
-        })
-      : null;
+    const warning = entry ? getUsageWarning(entry.snapshot.usageLimits?.windows ?? []) : null;
     if (!entry || warning === null) return null;
     // Dismissal holds per account and threshold step, so a higher reading warns again.
-    const dismissKey = `${entry.instanceId}:${Math.floor(warning.usedPercent / 5)}`;
+    const step = (percent: number | null) => (percent === null ? "-" : Math.floor(percent / 5));
+    const dismissKey = `${entry.instanceId}:${step(warning.session)}:${step(warning.weekly)}`;
     if (dismissKey === dismissedUsageWarningKey) return null;
     return usageWarningBannerItem({
       instanceId: entry.instanceId,
       label: entry.displayName,
-      usedPercent: warning.usedPercent,
+      warning,
       onDismiss: () => setDismissedUsageWarningKey(dismissKey),
     });
-  }, [
-    activeThreadShell,
-    dismissedUsageWarningKey,
-    loadBalancingSettings.usageWarningPercent,
-    providerInstanceEntries,
-  ]);
+  }, [activeThreadShell, dismissedUsageWarningKey, providerInstanceEntries]);
   const [dismissedUiVerifyRunId, setDismissedUiVerifyRunId] = useState<string | null>(null);
   const uiVerificationBanner = useMemo(() => {
     const latestRun = activeThreadShell?.latestRun;
@@ -9608,7 +9609,11 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const onRespondToUserInput = useCallback(
-    async (requestId: RuntimeRequestId, answers: Record<string, unknown>) => {
+    async (
+      requestId: RuntimeRequestId,
+      answers: Record<string, unknown>,
+      additionalContext?: string,
+    ) => {
       if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
         return;
       const pendingInput = pendingUserInputs.find((input) => input.requestId === requestId);
@@ -9648,6 +9653,7 @@ export default function ChatView(props: ChatViewProps) {
       setRespondingUserInputRequestIds((existing) =>
         existing.includes(requestId) ? existing : [...existing, requestId],
       );
+      const trimmedAdditionalContext = additionalContext?.trim();
       const result = await respondToThreadUserInput({
         environmentId,
         input: {
@@ -9657,6 +9663,7 @@ export default function ChatView(props: ChatViewProps) {
           ...(attachmentsByQuestionId.size > 0
             ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
             : {}),
+          ...(trimmedAdditionalContext ? { additionalContext: trimmedAdditionalContext } : {}),
         },
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
@@ -9744,15 +9751,22 @@ export default function ChatView(props: ChatViewProps) {
           return existing;
         }
 
+        const nextDraft = togglePendingUserInputOptionSelection(
+          question,
+          existing[activePendingRequestKey]?.[questionId],
+          optionValue,
+        );
+        const normalizedDraft =
+          !question.multiSelect &&
+          question.initialAnswer === undefined &&
+          (nextDraft.selectedOptionValues?.length ?? 0) > 0
+            ? { ...nextDraft, customAnswer: "" }
+            : nextDraft;
         return {
           ...existing,
           [activePendingRequestKey]: {
             ...existing[activePendingRequestKey],
-            [questionId]: togglePendingUserInputOptionSelection(
-              question,
-              existing[activePendingRequestKey]?.[questionId],
-              optionValue,
-            ),
+            [questionId]: normalizedDraft,
           },
         };
       });
@@ -9761,13 +9775,7 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const onChangeActivePendingUserInputCustomAnswer = useCallback(
-    (
-      questionId: string,
-      value: string,
-      nextCursor: number,
-      expandedCursor: number,
-      _cursorAdjacentToMention: boolean,
-    ) => {
+    (questionId: string, value: string) => {
       if (!activePendingUserInput) {
         return;
       }
@@ -9779,23 +9787,86 @@ export default function ChatView(props: ChatViewProps) {
         ...existing,
         [activePendingRequestKey]: {
           ...existing[activePendingRequestKey],
-          [questionId]: setPendingUserInputCustomAnswer(
+          [questionId]: setPendingUserInputInlineCustomAnswer(
+            question,
             existing[activePendingRequestKey]?.[questionId],
             value,
-            question,
           ),
         },
       }));
-      const snapshot = composerRef.current?.readSnapshot();
-      if (
-        snapshot?.value !== value ||
-        snapshot.cursor !== nextCursor ||
-        snapshot.expandedCursor !== expandedCursor
-      ) {
-        composerRef.current?.focusAt(nextCursor);
-      }
     },
-    [activePendingUserInput, activePendingRequestKey, composerRef],
+    [activePendingUserInput, activePendingRequestKey, setPendingUserInputAnswersByRequestId],
+  );
+
+  const onChangeActivePendingUserInputAdditionalContext = useCallback(
+    (value: string) => {
+      if (!activePendingUserInput) {
+        return;
+      }
+      setPendingUserInputAdditionalContextByRequestId((existing) => ({
+        ...existing,
+        [activePendingRequestKey]: value,
+      }));
+    },
+    [
+      activePendingRequestKey,
+      activePendingUserInput,
+      setPendingUserInputAdditionalContextByRequestId,
+    ],
+  );
+
+  const onSkipActivePendingUserInputQuestion = useCallback(
+    (questionId: string, optionValue: string | null) => {
+      if (!activePendingUserInput) {
+        return;
+      }
+      const question = activePendingUserInput.questions.find((entry) => entry.id === questionId);
+      if (!question) {
+        return;
+      }
+      const skippedDraft =
+        optionValue !== null
+          ? { selectedOptionValues: [optionValue], customAnswer: "" }
+          : buildRecommendedPendingUserInputDraftAnswer(question);
+      setPendingUserInputAnswersByRequestId((existing) => ({
+        ...existing,
+        [activePendingRequestKey]: {
+          ...existing[activePendingRequestKey],
+          [questionId]: skippedDraft,
+        },
+      }));
+    },
+    [activePendingRequestKey, activePendingUserInput, setPendingUserInputAnswersByRequestId],
+  );
+
+  const onSubmitActivePendingUserInput = useCallback(
+    (answersOverride?: Record<string, string | string[]>) => {
+      if (
+        !activePendingUserInput ||
+        activePendingUserInput.responseCapability === "not_resumable"
+      ) {
+        return;
+      }
+      const answersToSubmit = answersOverride ?? activePendingResolvedAnswers;
+      if (!answersToSubmit) {
+        return;
+      }
+      const latestAdditionalContext =
+        usePendingUserInputDraftStore.getState().additionalContextByRequestKey[
+          activePendingRequestKey
+        ];
+      void onRespondToUserInput(
+        activePendingUserInput.requestId,
+        answersToSubmit,
+        latestAdditionalContext,
+      );
+    },
+    [
+      activePendingRequestKey,
+      activePendingResolvedAnswers,
+      activePendingUserInput,
+      onRespondToUserInput,
+    ],
   );
 
   const onAdvanceActivePendingUserInput = useCallback(() => {
@@ -9808,16 +9879,24 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (activePendingProgress.isLastQuestion) {
       if (activePendingResolvedAnswers) {
-        void onRespondToUserInput(activePendingUserInput.requestId, activePendingResolvedAnswers);
+        const latestAdditionalContext =
+          usePendingUserInputDraftStore.getState().additionalContextByRequestKey[
+            activePendingRequestKey
+          ];
+        void onRespondToUserInput(
+          activePendingUserInput.requestId,
+          activePendingResolvedAnswers,
+          latestAdditionalContext,
+        );
       }
       return;
     }
     setActivePendingUserInputQuestionIndex(activePendingProgress.questionIndex + 1);
   }, [
     activePendingProgress,
+    activePendingRequestKey,
     activePendingResolvedAnswers,
     activePendingUserInput,
-    activePendingIsResponding,
     onRespondToUserInput,
     setActivePendingUserInputQuestionIndex,
   ]);
@@ -11352,6 +11431,7 @@ export default function ChatView(props: ChatViewProps) {
                               activePendingIsResponding={activePendingIsResponding}
                               activePendingDraftAnswers={activePendingDraftAnswers}
                               activePendingQuestionIndex={activePendingQuestionIndex}
+                              activePendingAdditionalContext={activePendingAdditionalContext}
                               respondingRequestIds={respondingRequestIds}
                               showPlanFollowUpPrompt={showPlanFollowUpPrompt}
                               activeProposedPlan={activeProposedPlan}
@@ -11387,6 +11467,16 @@ export default function ChatView(props: ChatViewProps) {
                               onChangeActivePendingUserInputCustomAnswer={
                                 onChangeActivePendingUserInputCustomAnswer
                               }
+                              onChangeActivePendingUserInputAdditionalContext={
+                                onChangeActivePendingUserInputAdditionalContext
+                              }
+                              onSelectActivePendingUserInputQuestionIndex={
+                                setActivePendingUserInputQuestionIndex
+                              }
+                              onSkipActivePendingUserInputQuestion={
+                                onSkipActivePendingUserInputQuestion
+                              }
+                              onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}
                               onOpenProviderSetup={openProviderSetup}
                               getModelDisabledReason={getModelDisabledReason}

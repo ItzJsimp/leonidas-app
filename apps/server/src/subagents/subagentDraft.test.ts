@@ -111,7 +111,7 @@ function setup(patch: Partial<DraftDeps> = {}, spend = 0) {
     providers: Effect.succeed([provider(claude, ["claude-haiku-5-5", "claude-opus-5-5"])]),
     preferredInstanceId: Effect.succeed(claude),
     appFreeModels: Effect.succeed(["claude-haiku-5-5"]),
-    dailyCapUsd: Effect.succeed(2),
+    dailyCapUsd: () => Effect.succeed(2),
     aiosTiers: Effect.succeed(null),
     spendToday: () => Effect.succeed(spend),
     rate: () =>

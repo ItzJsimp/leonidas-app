@@ -34,6 +34,17 @@ A non-message timeline item, such as a tool action, approval, or failure.
 **T3 home**:
 The base data directory. Runtime state normally lives under its `userdata` directory.
 
+### Teaching
+
+**ChatGPT dabbler**:
+The reference reader for every teaching surface. They have typed questions into ChatGPT, know no AI terms, and fear they will break something. Write for them in plain words and short sentences.
+
+**Guide**:
+One record per feature in `apps/web/src/teach/guides.ts`: id, page, name, line, optional picture, 1 to 3 pro moves, optional help questions. The hover card, tour, Help and update spotlight all read it, so nobody writes the same text twice.
+
+**Hover card**:
+The short guide line shows first on a tab, a sidebar heading or a named feature. The full card grows 1 second later, by hover or by keyboard focus. A small button keeps the plain short tooltip.
+
 ### Orchestration
 
 **Command**:
@@ -268,4 +279,14 @@ A generation backend configured for the Images tab (local ComfyUI or a cloud pro
 A daily, weekly, or monthly USD limit enforced by `ImageService` before paid cloud generation runs (default $5/month).
 
 **Image approval**:
-The user setting (`approval.required` and `approval.seen` in `images/approval.json`) controlling whether agents ask before generating or installing images (default on, once per chat, can be toggled in Settings or on first prompt).
+The user setting (`approval.required` and `approval.seen` in `images/approval.json`) controlling whether agents ask before generating images (default on, once per chat, can be toggled in Settings or on first prompt). A model install always asks.
+
+### Scribe dictation
+
+**Dictation preview**:
+Muted inline streaming text shown inside the chat composer at the caret during an active Scribe take before final polish commits editable text into the draft.
+_Avoid_: ghost text, live transcript, interim preview
+
+**Composer capture**:
+The short-lived focus lease held by Leonidas Chat when the chat route is in focus and no other editable control owns the cursor, claiming a Scribe dictation take so it streams into the composer and suppresses OS paste.
+_Avoid_: focus lock, dictation hijack

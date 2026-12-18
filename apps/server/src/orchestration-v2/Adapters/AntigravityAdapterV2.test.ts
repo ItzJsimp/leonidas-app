@@ -120,17 +120,31 @@ describe("AntigravityAdapterV2 flavor", () => {
   it("routes interaction_* permission requests to the question card", () => {
     const question = flavor.extractPermissionQuestion?.(
       permissionRequest("interaction_1", [
-        { optionId: "main", name: "main", kind: "allow_once" },
-        { optionId: "dev", name: "dev", kind: "allow_once" },
+        { optionId: "opt_main", name: "Use main branch", kind: "allow_once" },
+        { optionId: "opt_dev", name: "Use dev branch", kind: "allow_once" },
       ]),
     );
     assert.isDefined(question);
     assert.deepEqual(
-      question?.question.options.map((option) => option.label),
-      ["main", "dev"],
+      question?.question.options.map((option) => ({ label: option.label, value: option.value })),
+      [
+        { label: "Use main branch", value: "opt_main" },
+        { label: "Use dev branch", value: "opt_dev" },
+      ],
     );
-    assert.deepEqual(question?.respond({ interaction_1: "dev" }), {
-      outcome: { outcome: "selected", optionId: "dev" },
+    assert.strictEqual(question?.question.allowCustomAnswer, false);
+    assert.deepEqual(question?.respond({ interaction_1: "opt_dev" }), {
+      outcome: { outcome: "selected", optionId: "opt_dev" },
+    });
+    assert.deepEqual(
+      question?.respond({ interaction_1: "opt_dev" }, "  Rebase before merging.  "),
+      {
+        outcome: { outcome: "selected", optionId: "opt_dev" },
+        _meta: { additionalContext: "Rebase before merging." },
+      },
+    );
+    assert.deepEqual(question?.respond({ interaction_1: "opt_dev" }, "   "), {
+      outcome: { outcome: "selected", optionId: "opt_dev" },
     });
     assert.isUndefined(question?.respond({ interaction_1: "nope" }));
     assert.isUndefined(

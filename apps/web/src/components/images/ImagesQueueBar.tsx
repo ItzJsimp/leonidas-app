@@ -14,16 +14,16 @@ export function ImagesQueueBar(props: {
   if (!queue.active) return null;
   return (
     <div
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card px-4 py-3 shadow-xs/5"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs"
       role="status"
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         {queue.running ? (
           <span className="inline-flex items-center gap-2 font-medium">
-            <Spinner />
+            <Spinner size="xs" />
             Running {queue.running.modelLabel}
             {queue.running.startedAt !== null ? (
-              <span className="font-normal text-muted-foreground">
+              <span className="font-normal text-muted-foreground tabular-nums">
                 <ElapsedText startedAt={queue.running.startedAt} clockSkew={props.clockSkew} />
               </span>
             ) : null}
@@ -33,11 +33,11 @@ export function ImagesQueueBar(props: {
           {queue.waiting === 0 ? "Nothing else waits." : `${String(queue.waiting)} waiting`}
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-1">
         <Hint tip="Removes every image that has not started. The image that runs now finishes.">
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost-muted"
             disabled={queue.waiting === 0}
             onClick={() => props.onCancel(false)}
           >
@@ -45,7 +45,7 @@ export function ImagesQueueBar(props: {
           </Button>
         </Hint>
         <Hint tip="Stops the image that runs now and removes the waiting ones. Nothing is saved for them.">
-          <Button size="sm" variant="destructive-outline" onClick={() => props.onCancel(true)}>
+          <Button size="sm" variant="ghost-destructive" onClick={() => props.onCancel(true)}>
             Stop all
           </Button>
         </Hint>

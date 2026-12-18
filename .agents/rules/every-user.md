@@ -10,6 +10,7 @@ Leonidas is a public app. Jake builds it on a machine full of his own data. Most
 - No Tailscale, no paired phone, no second device.
 - Does not know Jake's names, folders or terms. Does not read docs first.
 - An older Alex exists too: a user who updates and keeps threads and settings.
+- Alex is a **ChatGPT dabbler**: has typed questions into ChatGPT, knows no AI terms, and fears breaking something. Teaching text uses plain words, short sentences, and defines each term the first time.
 
 ## Before you call work done
 

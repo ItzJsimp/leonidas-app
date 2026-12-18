@@ -7,6 +7,7 @@
   },
   "include": [
     "**/*.ts",
+    "../apps/web/src/teach/guides.ts",
     "../apps/web/src/onboarding/aiosFolders.logic.ts",
     "../apps/web/src/onboarding/folderInspection.logic.ts",
     "../apps/web/src/onboarding/leonidasSetup.logic.ts",

@@ -1,21 +1,51 @@
-import type { MailSummaryView } from "@t3tools/contracts";
-import { ArrowLeftIcon, MailIcon, PaperclipIcon, PlusIcon, SearchIcon } from "lucide-react";
-import { type FormEvent, type ReactElement, useEffect, useState } from "react";
+import { MailIcon, MenuIcon, PencilIcon, SearchIcon } from "lucide-react";
+import type { MailUserChangeAction } from "@t3tools/contracts";
+import { type FormEvent, type ReactElement, useEffect, useRef, useState } from "react";
 
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 
-import { DraftPanel } from "./DraftPanel";
-import { MailBody } from "./MailBody";
-import { formatMailWhen, replyDraftFor, senderLabel } from "./mail.logic";
-import { useMailboxes, useMailConnect, useMailList, useMailThread } from "./useMail";
+import { ComposeWindow } from "./ComposeWindow";
+import { ListToolbar, MailRow } from "./MailList";
+import { MailSearchOptions } from "./MailSearchOptions";
+import { MailSidebar } from "./MailSidebar";
+import { ThreadPane } from "./MailThread";
+import {
+  BLANK_COMPOSE,
+  changeTargets,
+  type ComposeFields,
+  groupByThread,
+  MAIL_FOLDERS,
+  type MailGroup,
+  pagerText,
+  queueSend,
+  UNDO_MS,
+} from "./mail.logic";
+import {
+  useMailboxes,
+  useMailChange,
+  useMailConnect,
+  useMailLabels,
+  useMailPage,
+  useMailAccountSettings,
+  useMailContacts,
+  useMailSend,
+  useMailTools,
+} from "./useMail";
+import { useMailKeys } from "./useMailKeys";
+import { onMailOpenRequest, takeMailOpenRequest } from "./mailOpenRequest";
+import { htmlToText } from "./mailHtml";
 
 const OFFLINE = "Mail is not available now. Try again later.";
 /** A check with nothing new costs one small request. */
 const REFRESH_MS = 20_000;
+const REOPEN_STALE_MS = 3_000;
+const FIRST_PAGE: ReadonlyArray<string | undefined> = [undefined];
+const NO_SELECTION: ReadonlySet<string> = new Set();
 
 function Notice({ text }: { readonly text: string }) {
   return (
@@ -25,209 +55,111 @@ function Notice({ text }: { readonly text: string }) {
   );
 }
 
-function MessageRow(props: {
-  readonly mail: MailSummaryView;
-  readonly selected: boolean;
-  readonly nowMs: number;
-  readonly onOpen: () => void;
-}) {
-  const { mail } = props;
-  return (
-    <button
-      type="button"
-      onClick={props.onOpen}
-      aria-current={props.selected ? "true" : undefined}
-      className={cn(
-        "flex w-full items-center gap-2.5 border-b border-border px-3.5 py-2.5 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        props.selected && "bg-surface-raised",
-        !mail.unread && "text-muted-foreground",
-      )}
-    >
-      <span
-        aria-label={mail.unread ? "Unread" : undefined}
-        className={cn("size-2 shrink-0 rounded-full", mail.unread && "bg-state")}
-      />
-      <span className={cn("w-28 shrink-0 truncate", mail.unread && "font-medium text-foreground")}>
-        {senderLabel(mail.fromName, mail.fromAddress)}
-      </span>
-      <span className="min-w-0 flex-1 truncate">
-        <span className={cn(mail.unread && "font-medium text-foreground")}>{mail.subject}</span>{" "}
-        <span className="text-muted-foreground">{mail.snippet}</span>
-      </span>
-      {mail.hasAttachment ? (
-        <PaperclipIcon aria-label="Has attachment" className="size-3.5 shrink-0" />
-      ) : null}
-      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-        {formatMailWhen(mail.date, props.nowMs)}
-      </span>
-    </button>
-  );
-}
-
-/** One page of rows. The first inbox page paints from the local copy, then Gmail's answer lands. */
-function InboxPage(props: {
-  readonly mailbox: string;
-  readonly query: string;
-  readonly pageToken: string | undefined;
-  readonly threadId: string | null;
-  readonly nowMs: number;
-  readonly onOpen: (threadId: string) => void;
-  /** Set on the last page only. */
-  readonly onMore: ((pageToken: string) => void) | undefined;
-}) {
-  const first = props.pageToken === undefined;
-  const fresh = useMailList(props.mailbox, props.query, { pageToken: props.pageToken });
-  const local = useMailList(first && !props.query.trim() ? props.mailbox : null, "", {
-    cached: true,
-  });
-  const data = fresh.data ?? (local.data?.messages.length ? local.data : undefined);
-  const { refresh } = fresh;
-
-  useEffect(() => {
-    if (!first) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [first, refresh]);
-
-  if (!data)
-    return fresh.error ? <Notice text={OFFLINE} /> : <WindowLoading label="Loading inbox" />;
-  if (!data.ok) return <Notice text={data.message} />;
-  if (first && data.messages.length === 0) {
-    return (
-      <Notice text={props.query.trim() ? "No mail matches that search." : "Your inbox is empty."} />
-    );
-  }
-  const next = data.nextPageToken;
-  return (
-    <>
-      {data.messages.map((mail) => (
-        <MessageRow
-          key={mail.id}
-          mail={mail}
-          nowMs={props.nowMs}
-          selected={mail.threadId === props.threadId}
-          onOpen={() => props.onOpen(mail.threadId)}
-        />
-      ))}
-      {props.onMore && next ? (
-        <div className="flex justify-center p-2.5">
-          <Button size="compact" variant="outline" onClick={() => props.onMore?.(next)}>
-            Load more
-          </Button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** Remounted per mailbox and search, so loaded pages never carry over. */
-function InboxList(props: {
-  readonly mailbox: string;
-  readonly query: string;
-  readonly threadId: string | null;
-  readonly nowMs: number;
-  readonly onOpen: (threadId: string) => void;
-}) {
-  const [tokens, setTokens] = useState<ReadonlyArray<string>>([]);
-  return (
-    <>
-      {[undefined, ...tokens].map((pageToken, index) => (
-        <InboxPage
-          {...props}
-          key={pageToken ?? "first"}
-          pageToken={pageToken}
-          onMore={index === tokens.length ? (next) => setTokens([...tokens, next]) : undefined}
-        />
-      ))}
-    </>
-  );
-}
-
-function ThreadPane(props: {
-  readonly mailbox: string;
-  readonly threadId: string;
-  readonly nowMs: number;
-  readonly onBack: () => void;
-}) {
-  const query = useMailThread(props.mailbox, props.threadId);
-  const result = query.data;
-  const thread = result?.ok ? result.thread : undefined;
-  return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex items-center border-b border-border px-3.5 py-2 md:hidden">
-        <Button variant="ghost-muted" size="compact" onClick={props.onBack}>
-          <ArrowLeftIcon aria-hidden /> Back to inbox
-        </Button>
-      </div>
-      {!result ? (
-        query.error ? (
-          <Notice text={OFFLINE} />
-        ) : (
-          <WindowLoading label="Opening mail" />
-        )
-      ) : !thread ? (
-        <Notice text={result.message} />
-      ) : (
-        <>
-          <div className="border-b border-border px-5 py-4">
-            <h2 className="text-base font-semibold">{thread.subject || "(no subject)"}</h2>
-          </div>
-          {thread.messages.map((m) => (
-            <article key={m.id} className="border-b border-border px-5 py-4">
-              <header className="mb-2 flex flex-wrap items-baseline gap-2">
-                <span className="font-medium">{senderLabel(m.fromName, m.fromAddress)}</span>
-                <span className="text-xs text-muted-foreground">{m.fromAddress}</span>
-                <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
-                  {formatMailWhen(m.date, props.nowMs)}
-                </span>
-              </header>
-              <MailBody html={m.bodyHtml} text={m.bodyText || m.snippet} />
-              {m.attachmentNames.length > 0 ? (
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {Array.from(m.attachmentNames.entries(), ([at, name]) => (
-                    <li
-                      // Two files in one mail can share a name.
-                      key={`${at}:${name}`}
-                      className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground"
-                    >
-                      <PaperclipIcon aria-hidden className="size-3.5" />
-                      {name}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </article>
-          ))}
-          <DraftPanel
-            key={thread.id}
-            mailbox={props.mailbox}
-            threadId={thread.id}
-            {...replyDraftFor(props.mailbox, thread.subject, thread.messages)}
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The Mail tab: mailboxes, the inbox list and the thread, side by side (Doop pick A). */
+/** The Mail tab: a Gmail-style layout in Leonidas tokens (Doop frames "Mail · B" and "Mail · C"). */
 export function MailView(): ReactElement {
   const boxes = useMailboxes();
   const connect = useMailConnect();
   const [picked, setPicked] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
+  const [folder, setFolder] = useState("INBOX");
+  const [selected, setSelected] = useState(NO_SELECTION);
+  // The page tokens seen so far: the last one is the page on screen.
+  const [tokens, setTokens] = useState(FIRST_PAGE);
+  // Conversations on each earlier page, so the range counts conversations like Gmail.
+  const [earlierRows, setEarlierRows] = useState<ReadonlyArray<number>>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  // Phones have no room for the left column, so it opens over the list.
+  const [railOpen, setRailOpen] = useState(false);
   // shortcut: one clock read per render, so "9:02 AM" and "Tue" stay stable. Upgrade for a live clock.
   // eslint-disable-next-line react-hooks/purity
   const nowMs = Date.now();
 
   const addresses = boxes.data?.mailboxes.map((b) => b.address) ?? [];
   const mailbox = picked !== null && addresses.includes(picked) ? picked : (addresses[0] ?? null);
+  const labelId = folder === "INBOX" ? null : folder;
+  const pageIndex = tokens.length - 1;
+  const page = useMailPage(mailbox, query, labelId, tokens[pageIndex]);
+  const data = page.data;
+  const rowsData = data?.ok ? data.messages : undefined;
+  const groups = groupByThread(rowsData ?? []);
+  const { refresh } = page;
+  const labels = useMailLabels(mailbox);
+  const labelList = labels.data?.ok ? labels.data.labels : [];
+  const labelNames = new Map(
+    labelList.flatMap((l) => (l.kind === "user" ? [[l.id, l.name] as const] : [])),
+  );
+  const changeMail = useMailChange();
+  const tools = useMailTools();
+  const contacts = useMailContacts(mailbox);
+  const account = useMailAccountSettings(mailbox).data;
+  // Gmail adds the signature only in its own apps, so compose writes it in.
+  const signature =
+    account?.ok && account.settings ? htmlToText(account.settings.signatureHtml) : "";
+  // The row j and k point at. -1 is none.
+  const [cursor, setCursor] = useState(-1);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const sendMail = useMailSend();
+  // The compose window, and a message held for the Undo window or on its way.
+  const [compose, setCompose] = useState<ComposeFields | null>(null);
+  const [composeNotice, setComposeNotice] = useState("");
+  const [outgoing, setOutgoing] = useState<{
+    readonly fields: ComposeFields;
+    readonly cancel: () => void;
+    readonly sending: boolean;
+  } | null>(null);
+  const refreshLabels = labels.refresh;
+
+  // Mail moved from another folder may belong in this one, so a folder opened again with old
+  // data is read again.
+  const refreshIfOld = useStableCallback(() => {
+    if (page.updatedAt > 0 && Date.now() - page.updatedAt > REOPEN_STALE_MS) refresh();
+  });
+  const shownFolder = useRef(folder);
+  useEffect(() => {
+    if (shownFolder.current === folder) return;
+    shownFolder.current = folder;
+    refreshIfOld();
+  }, [folder, refreshIfOld]);
+
+  // A notification click opens its conversation, now or when this tab mounts.
+  useEffect(() => {
+    const take = () => {
+      const request = takeMailOpenRequest();
+      if (!request) return;
+      setPicked(request.mailbox);
+      setFolder("INBOX");
+      setQuery("");
+      setDraft("");
+      setTokens(FIRST_PAGE);
+      setRailOpen(false);
+      setThreadId(request.threadId);
+    };
+    take();
+    return onMailOpenRequest(take);
+  }, []);
+
+  useEffect(() => {
+    if (pageIndex !== 0) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [pageIndex, refresh]);
+
+  const show = (next: { folder?: string; query?: string }) => {
+    setSelected(NO_SELECTION);
+    if (next.folder) setFolder(next.folder);
+    setQuery(next.query ?? "");
+    setDraft(next.query ?? "");
+    setTokens(FIRST_PAGE);
+    setEarlierRows([]);
+    setThreadId(null);
+    setCursor(-1);
+    setRailOpen(false);
+  };
 
   const signIn = async () => {
     setSigningIn(true);
@@ -245,15 +177,167 @@ export function MailView(): ReactElement {
 
   const onSearch = (event: FormEvent) => {
     event.preventDefault();
-    setThreadId(null);
-    setQuery(draft);
+    show({ query: draft });
   };
 
-  const connectButton = (
-    <Button size="compact" variant="outline" disabled={signingIn} onClick={() => void signIn()}>
-      <PlusIcon aria-hidden /> Add mailbox
-    </Button>
+  const position = (() => {
+    const index = groups.findIndex((g) => g.threadId === threadId);
+    return index < 0 ? null : { index, count: groups.length };
+  })();
+
+  const folderName =
+    MAIL_FOLDERS.find((f) => f.id === folder)?.name ??
+    labelList.find((l) => l.id === folder)?.name ??
+    "This folder";
+  const emptyText = query.trim() ? "No mail matches that search." : `${folderName} is empty.`;
+  const total = query.trim() ? null : (labelList.find((l) => l.id === folder)?.total ?? null);
+
+  /** Runs one action on the chosen conversations, then reads the list and the counts again. */
+  const apply = async (chosen: ReadonlyArray<MailGroup>, action: MailUserChangeAction) => {
+    if (mailbox === null) return;
+    const ids = [...new Set(chosen.flatMap((g) => changeTargets(g, action)))];
+    if (ids.length === 0) return;
+    const result = await changeMail(mailbox, ids, action);
+    setNotice(result.ok ? "" : result.message);
+    setSelected(NO_SELECTION);
+    refresh();
+    refreshLabels();
+  };
+
+  /** An action inside the open mail, such as star or label. The mail stays open. */
+  const changeOpen = async (
+    ids: ReadonlyArray<string>,
+    action: MailUserChangeAction,
+    label?: string,
+  ) => {
+    if (mailbox === null) return false;
+    const result = await changeMail(mailbox, ids, action, label);
+    setNotice(result.ok ? "" : result.message);
+    refresh();
+    refreshLabels();
+    return result.ok;
+  };
+
+  const startCompose = (fields: ComposeFields) => {
+    // One message at a time: a second send would drop the first one's Undo handle.
+    if (outgoing) {
+      setNotice("Wait for the last message to finish sending.");
+      return;
+    }
+    setComposeNotice("");
+    setCompose(
+      signature && !fields.body.includes(signature)
+        ? { ...fields, body: `\n\n-- \n${signature}${fields.body}` }
+        : fields,
+    );
+  };
+
+  /** Holds the message for the Undo window. Nothing leaves before it ends. */
+  const sendComposed = (fields: ComposeFields) => {
+    if (mailbox === null) return;
+    const from = mailbox;
+    setCompose(null);
+    const cancel = queueSend(() => {
+      setOutgoing((o) => (o ? { ...o, sending: true } : o));
+      void sendMail(from, fields).then((result) => {
+        setOutgoing(null);
+        if (result.ok) {
+          setNotice("Message sent.");
+          refresh();
+          refreshLabels();
+        } else {
+          setComposeNotice(result.message);
+          setCompose(fields);
+        }
+      });
+    }, UNDO_MS);
+    setOutgoing({ fields, cancel, sending: false });
+  };
+
+  const undoSend = () => {
+    if (!outgoing || outgoing.sending) return;
+    outgoing.cancel();
+    setComposeNotice("");
+    setCompose(outgoing.fields);
+    setOutgoing(null);
+  };
+
+  const openGroup = (group: MailGroup) => {
+    setThreadId(group.threadId);
+    if (group.unreadIds.length > 0) void apply([group], "read");
+  };
+
+  useMailKeys((key) => {
+    if (key === "c" && mailbox !== null) startCompose(BLANK_COMPOSE);
+    else if (key === "/") searchBox.current?.focus();
+    else if (threadId !== null || groups.length === 0) return false;
+    else if (key === "j" || key === "k") {
+      const next = Math.min(Math.max(cursor + (key === "j" ? 1 : -1), 0), groups.length - 1);
+      setCursor(next);
+      requestAnimationFrame(() =>
+        document.querySelector("[data-mail-cursor]")?.scrollIntoView({ block: "nearest" }),
+      );
+    } else {
+      const at = groups[cursor];
+      if (!at) return false;
+      const act: Record<string, () => void> = {
+        o: () => openGroup(at),
+        Enter: () => openGroup(at),
+        x: () =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (next.has(at.threadId)) next.delete(at.threadId);
+            else next.add(at.threadId);
+            return next;
+          }),
+        e: () => void apply([at], folder === "SPAM" || folder === "TRASH" ? "inbox" : "archive"),
+        "#": () => void apply([at], "trash"),
+        "!": () => void apply([at], "spam"),
+        s: () => void apply([at], at.starredIds.length > 0 ? "unstar" : "star"),
+        U: () => void apply([at], "unread"),
+        I: () => void apply([at], "read"),
+      };
+      if (!act[key]) return false;
+      act[key]();
+    }
+    return true;
+  });
+
+  const list = !data ? (
+    page.error ? (
+      <Notice text={OFFLINE} />
+    ) : (
+      <WindowLoading label="Loading mail" />
+    )
+  ) : !data.ok ? (
+    <Notice text={data.message} />
+  ) : groups.length === 0 ? (
+    <Notice text={emptyText} />
+  ) : (
+    groups.map((group, at) => (
+      <MailRow
+        key={group.threadId}
+        group={group}
+        cursor={at === cursor}
+        folder={folder}
+        nowMs={nowMs}
+        labelNames={labelNames}
+        selected={group.threadId === threadId}
+        checked={selected.has(group.threadId)}
+        onOpen={() => openGroup(group)}
+        onCheck={(on) =>
+          setSelected((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(group.threadId);
+            else next.delete(group.threadId);
+            return next;
+          })
+        }
+        onAction={(action) => void apply([group], action)}
+      />
+    ))
   );
+  const nextToken = data?.ok ? data.nextPageToken : null;
 
   const body = !boxes.data ? (
     boxes.error ? (
@@ -266,7 +350,7 @@ export function MailView(): ReactElement {
       <WindowEmpty
         icon={MailIcon}
         title="No mailbox yet"
-        line="Add a Gmail mailbox to read your mail here. Leonidas reads and sorts it, and never sends without you."
+        line="Add a Gmail mailbox to read your mail here. Agents cannot send it."
       />
       <div className="mt-4 flex justify-center">
         <Button disabled={signingIn} onClick={() => void signIn()}>
@@ -276,83 +360,172 @@ export function MailView(): ReactElement {
       {notice ? <Notice text={notice} /> : null}
     </div>
   ) : (
-    <div className="flex min-h-0 flex-1">
-      <nav
-        aria-label="Mailboxes"
-        className="hidden w-56 shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar p-2.5 md:flex"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <form
+        onSubmit={onSearch}
+        className={cn("flex items-center gap-2 p-2.5", threadId && "max-md:hidden")}
       >
-        {addresses.map((address) => (
-          <button
-            key={address}
-            type="button"
-            onClick={() => {
-              setPicked(address);
-              setThreadId(null);
-            }}
-            aria-current={address === mailbox ? "true" : undefined}
-            className={cn(
-              "truncate rounded-lg px-2 py-1.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              address === mailbox && "bg-sidebar-row-selected font-medium",
-            )}
-          >
-            {address}
-          </button>
-        ))}
-        <div className="mt-2">{connectButton}</div>
-        {notice ? <Notice text={notice} /> : null}
-      </nav>
-      <section
-        aria-label="Inbox"
-        className={cn(
-          "min-w-0 flex-col border-r border-border md:flex md:w-[440px] md:shrink-0",
-          threadId ? "hidden" : "flex flex-1",
-        )}
-      >
-        <form onSubmit={onSearch} className="flex items-center gap-2 border-b border-border p-2.5">
-          <label className="flex h-8 flex-1 items-center gap-2 rounded-lg border border-input bg-card px-2.5 text-sm">
-            <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
-            <input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              aria-label="Search mail"
-              placeholder="Search mail, for example from:sam newer_than:7d"
-              className="min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-placeholder"
-            />
-          </label>
-        </form>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <InboxList
-            key={`${mailbox}:${query}`}
-            mailbox={mailbox}
-            query={query}
-            threadId={threadId}
-            nowMs={nowMs}
-            onOpen={setThreadId}
+        <div className="flex h-9 flex-1 items-center gap-2 rounded-full border border-input bg-card pl-3.5 pr-1 text-sm max-md:h-11 md:max-w-2xl">
+          <SearchIcon aria-hidden className="size-4 text-muted-foreground" />
+          <input
+            ref={searchBox}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            aria-label="Search mail"
+            placeholder="Search mail"
+            className="min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-placeholder"
           />
+          <MailSearchOptions onSearch={(text) => show({ query: text })} />
         </div>
-      </section>
-      <div className={cn("min-w-0 flex-1 flex-col", threadId ? "flex" : "hidden md:flex")}>
-        {threadId ? (
-          <ThreadPane
-            key={`${mailbox}:${threadId}`}
-            mailbox={mailbox}
-            threadId={threadId}
-            nowMs={nowMs}
-            onBack={() => setThreadId(null)}
-          />
-        ) : (
-          <div className="p-6">
-            <Notice text="Pick a message to read it." />
-          </div>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Folders and mailboxes"
+          className="size-11 md:hidden"
+          onClick={() => setRailOpen(true)}
+        >
+          <MenuIcon aria-hidden />
+        </Button>
+      </form>
+      <div className="flex min-h-0 flex-1">
+        <MailSidebar
+          addresses={addresses}
+          mailbox={mailbox}
+          folder={query.trim() ? null : folder}
+          labels={labelList}
+          agentAccess={boxes.data.agentAccess}
+          signingIn={signingIn}
+          notice={notice}
+          className={railOpen ? "flex w-full" : "hidden"}
+          onMailbox={(address) => {
+            setPicked(address);
+            show({});
+          }}
+          onFolder={(id) => show({ folder: id })}
+          onAdd={() => void signIn()}
+          onCompose={() => {
+            setRailOpen(false);
+            startCompose(BLANK_COMPOSE);
+          }}
+          onCreateLabel={async (name) => {
+            const result = await tools.createLabel(mailbox, name);
+            if (result.ok) refreshLabels();
+            return result.ok ? "" : result.message;
+          }}
+          onSettingsChanged={() => {
+            setThreadId(null);
+            boxes.refresh();
+          }}
+        />
+        <section
+          aria-label={threadId ? "Message" : "Mail list"}
+          className={cn(
+            "min-w-0 flex-1 flex-col overflow-hidden border-border md:mb-2.5 md:mr-2.5 md:flex md:rounded-xl md:border",
+            railOpen ? "max-md:hidden" : "flex",
+          )}
+        >
+          {threadId ? (
+            <ThreadPane
+              key={`${mailbox}:${threadId}`}
+              mailbox={mailbox}
+              folder={folder}
+              threadId={threadId}
+              position={position}
+              onBack={() => setThreadId(null)}
+              onStep={(by) => {
+                const next = groups[(position?.index ?? 0) + by];
+                if (next) openGroup(next);
+              }}
+              onCompose={startCompose}
+              labels={labelList}
+              onChange={changeOpen}
+              onNotice={setNotice}
+              onSend={sendComposed}
+              onAction={(action) => {
+                const open = groups.find((g) => g.threadId === threadId);
+                setThreadId(null);
+                if (open) void apply([open], action);
+              }}
+            />
+          ) : (
+            <>
+              <ListToolbar
+                folder={folder}
+                range={pagerText(
+                  earlierRows.reduce((sum, rows) => sum + rows, 0),
+                  groups.length,
+                  total,
+                )}
+                selectedCount={selected.size}
+                rowCount={groups.length}
+                onSelectAll={(all) =>
+                  setSelected(all ? new Set(groups.map((g) => g.threadId)) : NO_SELECTION)
+                }
+                onBulk={(action) =>
+                  void apply(
+                    groups.filter((g) => selected.has(g.threadId)),
+                    action,
+                  )
+                }
+                hasPrev={pageIndex > 0}
+                hasNext={nextToken !== null}
+                onRefresh={refresh}
+                onPrev={() => {
+                  setTokens(tokens.slice(0, -1));
+                  setEarlierRows(earlierRows.slice(0, -1));
+                }}
+                onNext={() => {
+                  if (!nextToken) return;
+                  setTokens([...tokens, nextToken]);
+                  setEarlierRows([...earlierRows, groups.length]);
+                }}
+              />
+              <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
+            </>
+          )}
+        </section>
       </div>
     </div>
   );
 
   return (
-    <SidebarInset className="isolate h-full min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="relative isolate h-full min-h-0 overflow-hidden overscroll-y-none">
       <WindowHeader title="Mail" />
       {body}
+      {mailbox !== null && !compose && !threadId ? (
+        <Button
+          aria-label="Compose"
+          size="icon-xl"
+          className="absolute bottom-4 right-4 z-20 md:hidden"
+          onClick={() => startCompose(BLANK_COMPOSE)}
+        >
+          <PencilIcon aria-hidden />
+        </Button>
+      ) : null}
+      {compose ? (
+        <ComposeWindow
+          // A new window each time, so fields never carry over between messages.
+          key={`${compose.threadId ?? "new"}:${compose.subject}:${compose.to}`}
+          initial={compose}
+          notice={composeNotice}
+          onSend={sendComposed}
+          contacts={contacts}
+          onClose={() => setCompose(null)}
+        />
+      ) : null}
+      {outgoing ? (
+        <div
+          role="status"
+          className="absolute bottom-4 left-4 z-40 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 text-sm shadow-lg max-md:right-4"
+        >
+          {outgoing.sending ? "Sending..." : "Sending in 5 seconds"}
+          {outgoing.sending ? null : (
+            <Button variant="ghost-muted" size="compact" className="max-md:h-11" onClick={undoSend}>
+              Undo
+            </Button>
+          )}
+        </div>
+      ) : null}
     </SidebarInset>
   );
 }

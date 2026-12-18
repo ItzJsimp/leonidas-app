@@ -10,6 +10,7 @@
 //! never leaves an engine running without it).
 
 use scribe_engine::audio::{CpalRecorder, NullRecorder};
+use scribe_engine::backup::ProviderKey;
 use scribe_engine::config::Config;
 use scribe_engine::contract::{Event, Mode, State};
 use scribe_engine::credentials::{KeyStore, OsKeyStore};
@@ -24,6 +25,7 @@ use scribe_engine::local_stt::{Cloud, LocalModel, Router, WhisperLocal};
 use scribe_engine::paste::ClipboardPaster;
 use scribe_engine::polish::{GroqPolisher, SharedDictionary};
 use scribe_engine::settings::Settings;
+use scribe_engine::stream_stt::{CompositeLiveStreamer, DeepgramLiveStreamer, LocalChunkStreamer};
 use scribe_engine::suggestions::Rejects;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -137,6 +139,14 @@ fn run() -> Result<(), String> {
         let level = recorder.level();
         (Box::new(recorder), level)
     };
+    let live_streamer = Arc::new(CompositeLiveStreamer::new(
+        DeepgramLiveStreamer::new(
+            &cfg.backup,
+            ProviderKey::os("DEEPGRAM_API_KEY", "deepgram"),
+            dictionary.clone(),
+        ),
+        LocalChunkStreamer::new(local.clone(), dictionary.clone()),
+    ));
     let engine = Engine::new(
         recorder,
         transcriber,
@@ -148,7 +158,9 @@ fn run() -> Result<(), String> {
     .with_foreground(scribe_engine::foreground::foreground_app)
     .with_failed_store(scribe_engine::failed::FailedStore::new(
         &config_dir.join("failed"),
-    ));
+    ))
+    .with_live_streamer(live_streamer)
+    .with_live_preview_in_chat(cfg.live_preview_in_chat);
 
     let meetings = Arc::new(
         scribe_engine::meetings::Meetings::new(config_dir.join("meetings"))
@@ -206,6 +218,7 @@ fn run() -> Result<(), String> {
                         "transcription" => {
                             router.set_private_mode(cfg.private_mode);
                             polisher.update(&cfg.effective_polish());
+                            engine.set_live_preview_in_chat(cfg.live_preview_in_chat);
                             if cfg.private_mode {
                                 local.ensure_downloaded();
                             }

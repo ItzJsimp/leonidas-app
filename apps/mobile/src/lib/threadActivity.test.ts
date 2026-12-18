@@ -3181,3 +3181,72 @@ describe("streamed feed updates", () => {
     expect(showsDelegation(steps[3]!)).toBe(false);
   });
 });
+
+describe("replies and answers around questions", () => {
+  const reply = (id: string, ordinal: number): OrchestrationV2TurnItem => ({
+    ...assistantMessage(),
+    ...base(id, `2026-06-20T00:00:${String(ordinal).padStart(2, "0")}.000Z`, ordinal),
+    messageId: MessageId.make(`message-${id}`),
+  });
+  const tool = (id: string, ordinal: number): OrchestrationV2TurnItem => ({
+    ...command(),
+    ...base(id, `2026-06-20T00:00:${String(ordinal).padStart(2, "0")}.000Z`, ordinal),
+  });
+  const question = (id: string, ordinal: number): OrchestrationV2TurnItem => {
+    const requestId = RuntimeRequestId.make(id);
+    return {
+      ...base(id, `2026-06-20T00:00:${String(ordinal).padStart(2, "0")}.000Z`, ordinal),
+      type: "user_input_request",
+      requestId,
+      questions: [],
+      questionAnswer: { requestId, answers: { color: "Blue" }, attachmentsByQuestionId: {} },
+    };
+  };
+
+  it("folds only tool calls between settled question rounds", () => {
+    const items = [
+      userMessage(),
+      reply("opening", 2),
+      reply("before", 3),
+      tool("tool-1", 4),
+      question("question-1", 5),
+      tool("tool-2", 6),
+      reply("between", 7),
+      question("question-2", 8),
+      tool("tool-3", 9),
+      reply("after", 10),
+      tool("tool-4", 11),
+      reply("progress", 12),
+      tool("tool-5", 13),
+      reply("final", 14),
+    ];
+    const rows = deriveThreadFeedPresentation(
+      buildThreadFeed(items.map((item, index) => projected(item, index))),
+      {
+        runId,
+        status: "completed",
+        startedAt: "2026-06-20T00:00:01.000Z",
+        completedAt: "2026-06-20T00:00:14.000Z",
+      },
+      new Set(),
+    );
+    const shown = rows.map((row) =>
+      row.type === "message"
+        ? row.message.id
+        : row.type === "activity-group"
+          ? row.activities[0]!.projectedItem.item.id
+          : row.type,
+    );
+    expect(shown).toEqual([
+      "message-user",
+      "message-opening",
+      "message-before",
+      "run-fold",
+      "question-1",
+      "message-between",
+      "question-2",
+      "message-after",
+      "message-final",
+    ]);
+  });
+});

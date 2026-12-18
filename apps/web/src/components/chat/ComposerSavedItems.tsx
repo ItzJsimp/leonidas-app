@@ -74,6 +74,7 @@ import { DictationTextarea } from "../voice/DictationTextarea";
 import { ComposerBanner } from "./ComposerBanner";
 import { createDraftSaver } from "./savedDraft";
 import { useProjectAiosWorkspace } from "../workspace/useProjectAiosWorkspace";
+import { agentRowId } from "../automations/automations.logic";
 
 /** Pasted into an agent chat, it makes the AIOS prompts folder the app reads. */
 const PROMPTS_FOLDER_SETUP = `Set up the prompts folder in my AIOS so Leonidas can read my saved prompts.
@@ -884,8 +885,10 @@ function SavedItemsPanel(props: Props & { canOperate: boolean; close: () => void
                             onClick={() => {
                               props.close();
                               void navigate({
-                                to: "/settings/scheduled-tasks",
-                                search: { environmentId: props.environmentId },
+                                to: "/automations",
+                                search: {
+                                  id: agentRowId(item.scheduledTaskId!, props.environmentId),
+                                },
                               });
                             }}
                           >

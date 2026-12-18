@@ -1,3 +1,4 @@
+import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/user-question-presentation";
 import type { ThreadContextRecord, UserInputQuestion } from "@t3tools/contracts";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
@@ -276,6 +277,109 @@ export function pruneResolvedUserInputDrafts<T>(
   return retained.length === Object.keys(draftsByRequestKey).length
     ? draftsByRequestKey
     : Object.fromEntries(retained);
+}
+
+export function setPendingUserInputInlineCustomAnswer(
+  question: Pick<UserInputQuestion, "initialAnswer" | "multiSelect">,
+  draft: PendingUserInputDraftAnswer | undefined,
+  customAnswer: string,
+): PendingUserInputDraftAnswer {
+  if (question.multiSelect) {
+    return setPendingUserInputCustomAnswer(draft, customAnswer, question);
+  }
+  const hasCustomText = question.initialAnswer !== undefined || customAnswer.trim().length > 0;
+  if (hasCustomText) {
+    return { customAnswer };
+  }
+  const selectedOptionValues = normalizeSelectedOptionValues(draft?.selectedOptionValues);
+  return {
+    customAnswer,
+    ...(selectedOptionValues.length > 0 ? { selectedOptionValues } : {}),
+  };
+}
+
+/** Identifies the recommended option value (explicit flag, "(Recommended)" suffix, or option 0 fallback). */
+export function resolveRecommendedPendingUserInputOptionValue(
+  question: UserInputQuestion,
+): string | null {
+  if (question.options.length === 0) {
+    return null;
+  }
+  const explicitlyFlagged = question.options.find(
+    (option) =>
+      "recommended" in option &&
+      (option as { readonly recommended?: boolean }).recommended === true,
+  );
+  if (explicitlyFlagged) {
+    return explicitlyFlagged.value ?? explicitlyFlagged.label;
+  }
+  const presented = deriveUserQuestionPresentation(question);
+  const presentedRecommended = presented.options.find((option) => option.recommended);
+  if (presentedRecommended) {
+    return presentedRecommended.value;
+  }
+  const firstOption = question.options[0];
+  return firstOption ? (firstOption.value ?? firstOption.label) : null;
+}
+
+export function buildRecommendedPendingUserInputDraftAnswer(
+  question: UserInputQuestion,
+): PendingUserInputDraftAnswer {
+  const recommendedValue = resolveRecommendedPendingUserInputOptionValue(question);
+  if (recommendedValue !== null) {
+    return {
+      selectedOptionValues: [recommendedValue],
+      customAnswer: "",
+    };
+  }
+  return { customAnswer: SKIPPED_ANSWER };
+}
+
+export function applyRecommendedToUnansweredPendingUserInputDrafts(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): Record<string, PendingUserInputDraftAnswer> {
+  const next: Record<string, PendingUserInputDraftAnswer> = { ...draftAnswers };
+  for (const question of questions) {
+    if (resolvePendingUserInputAnswer(question, next[question.id]) !== null) {
+      continue;
+    }
+    next[question.id] = buildRecommendedPendingUserInputDraftAnswer(question);
+  }
+  return next;
+}
+
+export function buildRecommendedPendingUserInputAnswers(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): Record<string, string | string[]> | null {
+  return buildPendingUserInputAnswers(
+    questions,
+    applyRecommendedToUnansweredPendingUserInputDrafts(questions, draftAnswers),
+  );
+}
+
+/** Finds the next unanswered question index after fromIndex (wrapping around), or null if all are answered. */
+export function findNextUnansweredPendingUserInputQuestionIndex(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+  fromIndex: number,
+): number | null {
+  if (questions.length === 0) {
+    return null;
+  }
+  const start = Math.max(0, Math.min(fromIndex, questions.length - 1));
+  for (let offset = 1; offset <= questions.length; offset += 1) {
+    const candidateIndex = (start + offset) % questions.length;
+    const candidate = questions[candidateIndex];
+    if (
+      candidate &&
+      resolvePendingUserInputAnswer(candidate, draftAnswers[candidate.id]) === null
+    ) {
+      return candidateIndex;
+    }
+  }
+  return null;
 }
 
 const DISPLACED_ANSWER_SEPARATOR = "\n\n";

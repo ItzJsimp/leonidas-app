@@ -285,6 +285,58 @@ describe("mobile task permissions", () => {
       input: { threadId: "thread", requestId: "input", answers: { language: "TypeScript" } },
     });
   });
+
+  it("forwards trimmed additionalContext per request and omits it when blank", async () => {
+    const requestId = RuntimeRequestId.make("input-ctx");
+    state.pendingRequests = {
+      approvals: [],
+      userInputs: [
+        {
+          requestId,
+          createdAt: "2026-09-05T00:00:00.000Z",
+          responseCapability: "live",
+          dismissible: false,
+          questions: [state.question],
+        },
+      ],
+    };
+    state.grantedEnvironments.add("secondary");
+
+    useSelectedThreadRequests().onApplyUserInputDrafts(requestId, {
+      language: { selectedOptionValues: ["TypeScript"] },
+    });
+    useSelectedThreadRequests().onChangeUserInputAdditionalContext(
+      requestId,
+      "  Prefer concise examples  ",
+    );
+    expect(useSelectedThreadRequests().activePendingUserInputAdditionalContext).toBe(
+      "  Prefer concise examples  ",
+    );
+
+    await useSelectedThreadRequests().onSubmitUserInput();
+    expect(state.answer).toHaveBeenLastCalledWith({
+      environmentId: "secondary",
+      input: {
+        threadId: "thread",
+        requestId: "input-ctx",
+        answers: { language: "TypeScript" },
+        additionalContext: "Prefer concise examples",
+      },
+    });
+    expect(useSelectedThreadRequests().activePendingUserInputAdditionalContext).toBe("");
+
+    useSelectedThreadRequests().onChangeUserInputAdditionalContext(requestId, "   \n  ");
+    await useSelectedThreadRequests().onSubmitUserInput({
+      answers: { language: "TypeScript" },
+    });
+    const lastCall = state.answer.mock.calls.at(-1)?.[0] as { input: Record<string, unknown> };
+    expect(lastCall.input).toEqual({
+      threadId: "thread",
+      requestId: "input-ctx",
+      answers: { language: "TypeScript" },
+    });
+    expect("additionalContext" in lastCall.input).toBe(false);
+  });
 });
 
 describe("mobile handoff preview and submission", () => {

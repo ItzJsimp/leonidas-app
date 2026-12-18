@@ -9,9 +9,11 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { spawnQuotaBlock, subagentCapFor } from "../mcp/spawnQuotaGuard.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { confirmDelegatedSpawn } from "./confirmPersonaSpawn.ts";
+import { latestProviders } from "./providerSnapshots.ts";
 import {
   NativeSpawnGate,
   type NativeSpawnRequest,
@@ -31,6 +33,17 @@ export const make = Effect.gen(function* () {
     ServerSettingsError | SubagentRunsError | OrchestratorMcpFailure
   > {
     const settings = yield* serverSettings.getSettings;
+    const providers = latestProviders();
+    const target = providers.find((provider) => provider.instanceId === request.instanceId);
+    // The same plan quota block as leo_delegate_task: a plan account has no dollar cap.
+    const quotaBlock = spawnQuotaBlock({
+      target,
+      providers,
+      blockPercent: settings.subagentQuotaBlockPercent,
+      nowMs: yield* Clock.currentTimeMillis,
+      isRunnable: (provider) => provider.enabled && provider.models.length > 0,
+    });
+    if (quotaBlock !== null) return { allow: false, message: `No subagent started. ${quotaBlock}` };
     const dayStart = DateTime.startOf(
       DateTime.makeZonedUnsafe(yield* Clock.currentTimeMillis, {
         timeZone: DateTime.zoneMakeLocal(),
@@ -73,7 +86,7 @@ export const make = Effect.gen(function* () {
         callerCanSpawn: facts.callerCanSpawn && !request.callerIsSubagent,
         runningChildren: facts.runningChildren,
         todaySpendUsd: facts.spendUsd,
-        dailyCapUsd: settings.subagentDailyCapUsd,
+        dailyCapUsd: subagentCapFor(target, settings.subagentDailyCapUsd),
         rate,
       },
     });

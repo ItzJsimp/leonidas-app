@@ -37,6 +37,31 @@ describe("reduceScribeLive", () => {
     expect(snapshot.saved.map((saved) => saved.id)).toEqual(["a"]);
   });
 
+  it("tracks captureTarget, keeps partial visible during processing, and increments transcriptSeq", () => {
+    const mid = fold([
+      { type: "connection", connected: true, at: "t" },
+      { type: "state", state: "listening", captureTarget: "env:t1", at: "t" },
+      { type: "partial", text: "hello live", captureTarget: "env:t1", at: "t" },
+      { type: "state", state: "processing", captureTarget: "env:t1", at: "t" },
+    ]);
+    expect(mid.captureTarget).toBe("env:t1");
+    expect(mid.partial).toBe("hello live");
+
+    const done = reduceScribeLive(mid, {
+      type: "transcript",
+      text: "Hello live.",
+      durationMs: 1200,
+      pasted: false,
+      captureTarget: "env:t1",
+      at: "t",
+    });
+    expect(done.partial).toBe("");
+    expect(done.captureTarget).toBeNull();
+    expect(done.lastTranscript).toBe("Hello live.");
+    expect(done.lastCaptureTarget).toBe("env:t1");
+    expect(done.transcriptSeq).toBe(1);
+  });
+
   it("keeps the last transcript text until the next dictation starts", () => {
     const done = fold([
       { type: "state", state: "processing", at: "t" },

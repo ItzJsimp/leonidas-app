@@ -1612,6 +1612,8 @@ dependencies = [
  "cpal",
  "flacenc",
  "keyring",
+ "rustls",
+ "rustls-pki-types",
  "serde",
  "serde_json",
  "sha2",
@@ -1619,6 +1621,7 @@ dependencies = [
  "tiny_http",
  "ureq",
  "wasapi",
+ "webpki-roots",
  "whisper-rs",
  "windows-sys 0.61.2",
 ]

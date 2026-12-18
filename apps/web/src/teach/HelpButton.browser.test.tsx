@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+
+const app = vi.hoisted(() => ({
+  askFree: vi.fn(async () => {
+    throw new Error("no network");
+  }),
+  askPlan: vi.fn(async () => ({ ok: false, noAi: true, message: "Connect an AI first." }) as const),
+  openChat: vi.fn(),
+  openSettings: vi.fn(),
+}));
+vi.mock(import("./helpActions"), () => ({
+  useHelpActions: () => app,
+  useHelpLocation: () => ({ pathname: "/automations", onChat: false }),
+}));
+vi.mock(import("./useAiName"), () => ({ useAiName: () => null }));
+
+import { render } from "../../test/render";
+import { HelpButton } from "./HelpButton";
+
+const text = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
+
+describe("Help button", () => {
+  it("answers a suggested question in under 200 ms with no AI and no network", async () => {
+    await using screen = await render(<HelpButton />);
+    await screen.getByRole("button", { name: "Help" }).click();
+    const question = screen.getByRole("button", { name: "What should I try first?" });
+    await expect.element(question).toBeVisible();
+    const start = performance.now();
+    (question.element() as HTMLElement).click();
+    await vi.waitFor(() => expect(text()).toContain("Start with a morning briefing."), {
+      interval: 5,
+    });
+    const took = performance.now() - start;
+    console.log(`Help instant answer: ${took.toFixed(1)} ms`);
+    expect(took).toBeLessThan(200);
+    expect(app.askFree).not.toHaveBeenCalled();
+    expect(app.askPlan).not.toHaveBeenCalled();
+  });
+
+  it("offers the AI plan for another question and sends nothing until the click", async () => {
+    vi.clearAllMocks();
+    await using screen = await render(<HelpButton />);
+    await screen.getByRole("button", { name: "Help" }).click();
+    await screen.getByRole("textbox").fill("Why did my job fail?");
+    await userEvent.keyboard("{Enter}");
+    const offer = screen.getByRole("button", { name: "Use my AI plan for this" });
+    await expect.element(offer).toBeVisible();
+    expect(app.askPlan).not.toHaveBeenCalled();
+    expect(app.askFree).not.toHaveBeenCalled();
+    await offer.click();
+    expect(app.askPlan).toHaveBeenCalledOnce();
+    await screen.getByRole("button", { name: "Set it up" }).click();
+    expect(app.openSettings).toHaveBeenCalledWith("/settings/providers");
+  });
+
+  it("works from the keyboard: open, ask, Esc, and focus returns to the ?", async () => {
+    await using screen = await render(<HelpButton />);
+    const button = screen.getByRole("button", { name: "Help" }).element() as HTMLElement;
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("textbox")).toHaveFocus();
+    await userEvent.keyboard("how do i make one{Enter}");
+    await vi.waitFor(() => expect(text()).toContain("Press New."));
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("points at the real button", async () => {
+    await using screen = await render(
+      <>
+        <button type="button" data-guide="automations-new">
+          New
+        </button>
+        <HelpButton />
+      </>,
+    );
+    await screen.getByRole("button", { name: "Help" }).click();
+    await screen.getByRole("button", { name: "How do I make one?" }).click();
+    await screen.getByRole("button", { name: "Show me where" }).click();
+    const target = screen.getByRole("button", { name: "New" }).element() as HTMLElement;
+    expect(target.dataset.guideRing).toBe("true");
+    expect(document.activeElement).toBe(target);
+  });
+});

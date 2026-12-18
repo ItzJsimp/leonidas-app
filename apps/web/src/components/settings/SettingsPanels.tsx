@@ -20,7 +20,6 @@ import {
   NotificationQuietHoursSettings,
   NotificationSettings,
   NotificationVolumeSettings,
-  UsageWarningSettings,
 } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { ArchiveIcon, ArchiveX, CheckIcon, ChevronRightIcon, SettingsIcon } from "lucide-react";
@@ -185,6 +184,7 @@ import {
 } from "../ui/number-field";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { MenuBarSettingsRow } from "../menuBar/MenuBarSettingsRow";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -2606,6 +2606,9 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
     <SettingsPageContainer>
       {page === "general" ? (
         <>
+          <SettingsSection id="menu-bar" title="Menu bar">
+            <MenuBarSettingsRow />
+          </SettingsSection>
           <SettingsSection id="organization" title="Organization">
             <SettingsRow
               {...searchableSetting("project-grouping")}
@@ -2921,7 +2924,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   "notificationQuietHoursStart",
                   "notificationQuietHoursEnd",
                   "notificationVolume",
-                  "usageWarningPercent",
                 ]}
               />
             }
@@ -2929,7 +2931,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <NotificationSettings />
             <NotificationQuietHoursSettings />
             <NotificationVolumeSettings />
-            <UsageWarningSettings />
             <SettingsRow
               {...searchableSetting("in-app-notifications")}
               description="Show a small notice when another chat finishes, fails, or needs permission while this app is in front."
@@ -3767,7 +3768,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               <SettingsRow
                 serverScoped
                 {...searchableSetting("subagent-daily-cap")}
-                description="Agents that a chat starts stop when their cost today reaches this amount for one account. You get a warning at 80 percent."
+                description="For API-key accounts: agents that a chat starts stop when their cost today reaches this amount. You get a warning at 80 percent. Subscription accounts use the usage limit instead."
                 settingKeys={["subagentDailyCapUsd"]}
                 control={
                   <div className="flex items-center gap-2">

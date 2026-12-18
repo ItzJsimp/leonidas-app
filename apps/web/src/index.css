@@ -143,6 +143,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
+  --menu-bar-height: 32px;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
@@ -173,6 +174,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 .wco {
+  --menu-bar-height: max(32px, env(titlebar-area-height, 32px));
   --native-titlebar-height: env(titlebar-area-height, 0px);
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
@@ -1988,17 +1990,9 @@ code {
   }
 }
 
-/* Rail rows that a group reveals fade in. A checkbox mark pops in when the user checks it. Reduced motion keeps opacity only. */
+/* A checkbox mark pops in when the user checks it. Reduced motion keeps opacity only.
+   Rail group rows animate in collapseMotion.ts. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-rail-reveal] {
-    transition:
-      opacity 150ms var(--ease-out-strong),
-      translate 150ms var(--ease-out-strong);
-    @starting-style {
-      opacity: 0;
-      translate: 0 -4px;
-    }
-  }
   /* :focus limits the pop to the box the user just changed, not every checked box on mount. */
   [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
     transition:
@@ -2011,12 +2005,6 @@ code {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-rail-reveal] {
-    transition: opacity 150ms var(--ease-out-strong);
-    @starting-style {
-      opacity: 0;
-    }
-  }
   [data-slot="checkbox"]:focus [data-slot="checkbox-indicator"][data-checked] {
     transition: opacity 120ms var(--ease-out-strong);
     @starting-style {
@@ -2912,4 +2900,50 @@ html[data-theme-id]:not([data-theme-id=""])[data-wallpaper] {
     padding-block: 0;
     font-size: 0.75rem;
   }
+}
+
+/* The Help ? and its window (src/teach) sit above the composer, the status bar and the tab bar. */
+[data-chat-composer-stack="true"] {
+  anchor-name: --leo-composer;
+}
+[data-slot="phone-tab-bar"] {
+  anchor-name: --leo-tabbar;
+}
+footer[aria-label="System status"] {
+  anchor-name: --leo-statusbar;
+}
+.leo-help {
+  position: fixed;
+  right: 14px;
+  /* A browser with no anchor positioning: high enough to clear the composer and the tab bar. */
+  bottom: 220px;
+}
+@supports (bottom: anchor(top)) {
+  .leo-help {
+    bottom: calc(
+      max(
+          anchor(--leo-composer top, 0px),
+          anchor(--leo-tabbar top, 0px),
+          anchor(--leo-statusbar top, 0px)
+        ) +
+        14px
+    );
+  }
+}
+.leo-help-panel {
+  top: 8px;
+  margin-top: auto;
+  width: 312px;
+  max-height: 430px;
+}
+@media (max-width: 639.98px) {
+  .leo-help-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+[data-guide-ring] {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }

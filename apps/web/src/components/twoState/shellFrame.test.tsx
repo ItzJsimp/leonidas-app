@@ -17,6 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
   useActiveAiosWorkspace: () => ({ active: { type: "personal", name: "Jake" } }),
 }));
+vi.mock("~/teach/useAiName", () => ({ useAiName: () => null }));
 vi.mock("~/components/workspace/WorkspaceSwitcher", () => ({ WorkspaceMenu: () => null }));
 vi.mock("~/hooks/useLocalStorage", async () => {
   const { EMPTY_SETUP_STATE, SETUP_STATE_STORAGE_KEY } =
@@ -94,7 +95,7 @@ describe("shell frame", () => {
     }
   });
 
-  it("opens Work and Create, and starts Brain closed under its heading", () => {
+  it("opens Work and Create, and starts AI Brain closed under its heading", () => {
     const host = document.createElement("div");
     host.innerHTML = html();
     const nav = host.querySelector("nav")!;
@@ -102,7 +103,7 @@ describe("shell frame", () => {
       [...nav.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent === name);
     expect(heading("Work")?.getAttribute("aria-expanded")).toBe("true");
     expect(heading("Create")?.getAttribute("aria-expanded")).toBe("true");
-    expect(heading("Brain")?.getAttribute("aria-expanded")).toBe("false");
+    expect(heading("AI Brain")?.getAttribute("aria-expanded")).toBe("false");
     expect(nav.querySelector("[aria-label='Memory']")).toBeNull();
   });
 

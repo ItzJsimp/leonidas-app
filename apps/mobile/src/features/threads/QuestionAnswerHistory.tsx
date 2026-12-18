@@ -5,7 +5,10 @@ import type {
 } from "@t3tools/contracts";
 import { Image } from "expo-image";
 import { Linking, Pressable, View } from "react-native";
-import { getQuestionAnswerText } from "@t3tools/client-runtime/work-log/user-input";
+import {
+  getQuestionAdditionalContext,
+  getQuestionAnswerText,
+} from "@t3tools/client-runtime/work-log/user-input";
 import { AppText as Text } from "../../components/ui/AppText";
 import { assetImageSource } from "../../lib/assetImageSource";
 import { useAssetUrl } from "../../state/assets";
@@ -43,6 +46,7 @@ export function QuestionAnswerHistory(props: {
   environmentId: EnvironmentId;
   answer: UserInputAttachmentAnswerPayload;
 }) {
+  const note = getQuestionAdditionalContext(props.answer);
   return (
     <View className="gap-2">
       {[
@@ -72,6 +76,7 @@ export function QuestionAnswerHistory(props: {
           ))}
         </View>
       ))}
+      {note ? <Text className="text-sm text-foreground-muted">Note: {note}</Text> : null}
     </View>
   );
 }

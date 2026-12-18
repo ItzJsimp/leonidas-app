@@ -42,7 +42,6 @@ import {
   appendCodexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
 } from "@t3tools/shared/codexArtifactTemplates";
-import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import {
   presentPendingBackgroundWork,
   presentProviderGoal,
@@ -131,6 +130,7 @@ import { ComposerFeedback } from "./ComposerFeedback";
 import { UsageGlanceCard } from "./UsageGlanceCard";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
+import type { UserInputSubmitOptions } from "./pendingUserInputStepper";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
@@ -197,6 +197,7 @@ export interface ThreadDetailScreenProps {
   readonly activePendingUserInput: PendingUserInput | null;
   readonly activePendingUserInputDrafts: Record<string, PendingUserInputDraftAnswer>;
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
+  readonly activePendingUserInputAdditionalContext: string;
   readonly respondingUserInputId: RuntimeRequestId | null;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
   readonly threadSyncStatus?: EnvironmentThreadStatus;
@@ -240,17 +241,20 @@ export interface ThreadDetailScreenProps {
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
   ) => Promise<unknown>;
-  readonly onSelectUserInputOption: (
+  readonly onApplyUserInputDrafts: (
     requestId: RuntimeRequestId,
-    question: ThreadUserInputQuestion,
-    value: string,
+    nextDrafts: Record<string, PendingUserInputDraftAnswer>,
   ) => void;
   readonly onChangeUserInputCustomAnswer: (
     requestId: RuntimeRequestId,
     questionId: string,
     customAnswer: string,
   ) => void;
-  readonly onSubmitUserInput: () => Promise<unknown>;
+  readonly onChangeUserInputAdditionalContext: (
+    requestId: RuntimeRequestId,
+    additionalContext: string,
+  ) => void;
+  readonly onSubmitUserInput: (options?: UserInputSubmitOptions) => Promise<unknown>;
   readonly onDismissUserInput: () => Promise<unknown>;
   readonly showContent?: boolean;
 }
@@ -1384,9 +1388,11 @@ export const ThreadDetailScreen = function ThreadDetailScreen(props: ThreadDetai
                           onInputFocusChange={handleOwnedInputFocusChange}
                           drafts={props.activePendingUserInputDrafts}
                           answers={props.activePendingUserInputAnswers}
+                          additionalContext={props.activePendingUserInputAdditionalContext}
                           respondingUserInputId={props.respondingUserInputId}
-                          onSelectOption={props.onSelectUserInputOption}
+                          onApplyDrafts={props.onApplyUserInputDrafts}
                           onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
+                          onChangeAdditionalContext={props.onChangeUserInputAdditionalContext}
                           onSubmit={props.onSubmitUserInput}
                           onDismiss={props.onDismissUserInput}
                         />

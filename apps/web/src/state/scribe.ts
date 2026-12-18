@@ -49,6 +49,11 @@ export const scribeStop = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: WS_METHODS.scribeStop,
 });
 
+export const scribeSetCapture = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:scribe:set-capture",
+  tag: WS_METHODS.scribeSetCapture,
+});
+
 export const scribeRetry = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:scribe:retry",
   tag: WS_METHODS.scribeRetry,
