@@ -454,6 +454,44 @@ export const make = Effect.gen(function* () {
   const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
     input: ProjectWriteFileInput,
   ) {
+    // An absolute path edits a host file the panel opened in place. It must already
+    // exist (realpath fails otherwise), so a write never creates files outside the root.
+    const hostPath = input.relativePath.trim();
+    if (path.isAbsolute(hostPath)) {
+      const realTargetPath = yield* Effect.tryPromise({
+        try: () => NodeFSP.realpath(hostPath),
+        catch: (cause) =>
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath: hostPath,
+            operationPath: hostPath,
+            operation: "realpath-target",
+            cause,
+          }),
+      });
+      const inGit = yield* Effect.tryPromise({
+        try: async () => (await isInGitFolder(realTargetPath)) || (await isInGitFolder(hostPath)),
+        catch: (cause) =>
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath: realTargetPath,
+            operationPath: hostPath,
+            operation: "stat",
+            cause,
+          }),
+      });
+      if (inGit) {
+        return yield* new WorkspaceFilePathEscapeError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
+          resolvedWorkspaceRoot: path.dirname(realTargetPath),
+          resolvedPath: realTargetPath,
+        });
+      }
+      return { relativePath: hostPath, realTargetPath };
+    }
     const target = yield* workspacePaths.resolveRelativePathWithinRoot({
       workspaceRoot: input.cwd,
       relativePath: input.relativePath,

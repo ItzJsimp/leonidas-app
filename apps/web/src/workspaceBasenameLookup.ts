@@ -1,3 +1,4 @@
+import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { isAbsolutePath, isWindowsAbsolutePath } from "@t3tools/shared/path";
 
 export const WORKSPACE_BASENAME_LOOKUP_LIMIT = 25;
@@ -78,4 +79,18 @@ export function pickStrippedWorkspaceMatch(
   };
   const files = entries.filter((entry) => entry.kind === "file");
   return files.find((entry) => key(entry.path) === key(strippedPath))?.path ?? null;
+}
+
+// Agents often write paths relative to the repo root while the thread runs in a
+// subfolder project, so a miss in the workspace tries each parent folder.
+export function parentFolderLinkCandidates(relativePath: string, cwd: string): string[] {
+  const trimmed = relativePath.trim();
+  if (needsWorkspaceBasenameLookup(trimmed) || !trimmed || trimmed.startsWith("~")) return [];
+  if (isAbsolutePath(trimmed)) return [];
+  const depth = cwd.split(/[\\/]+/).filter(Boolean).length - (isWindowsAbsolutePath(cwd) ? 1 : 0);
+  const candidates: string[] = [];
+  for (let level = 1; level <= depth; level++) {
+    candidates.push(resolvePathLinkTarget(`${"../".repeat(level)}${trimmed}`, cwd));
+  }
+  return [...new Set(candidates)];
 }
