@@ -237,8 +237,8 @@ import {
 } from "./chat/timelineScrollAnchoring";
 import {
   buildPendingUserInputAnswers,
-  buildRecommendedPendingUserInputDraftAnswer,
   buildSkippedPendingUserInputAnswers,
+  buildSkippedPendingUserInputDraftAnswer,
   derivePendingUserInputProgress,
   setPendingUserInputInlineCustomAnswer,
   togglePendingUserInputOptionSelection,
@@ -1184,6 +1184,10 @@ export default function ChatView(props: ChatViewProps) {
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
+  const [pendingUserInputSubmitError, setPendingUserInputSubmitError] = useState<{
+    requestId: RuntimeRequestId;
+    message: string;
+  } | null>(null);
   // Kept in a module store, not useState: ChatView remounts when you open another
   // chat and come back, and that used to wipe the question progress.
   const pendingUserInputAnswersByRequestId = usePendingUserInputDraftStore(
@@ -9669,6 +9673,9 @@ export default function ChatView(props: ChatViewProps) {
       }
       userInputResponsesInFlight.current.add(responseKey);
 
+      setPendingUserInputSubmitError((existing) =>
+        existing?.requestId === requestId ? null : existing,
+      );
       setRespondingUserInputRequestIds((existing) =>
         existing.includes(requestId) ? existing : [...existing, requestId],
       );
@@ -9687,16 +9694,26 @@ export default function ChatView(props: ChatViewProps) {
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        setThreadError(
-          activeThreadId,
-          error instanceof Error ? error.message : "Could not submit user input.",
+        const message = error instanceof Error ? error.message : "Could not submit user input.";
+        setPendingUserInputSubmitError({ requestId, message });
+        setThreadError(activeThreadId, message);
+      } else {
+        setPendingUserInputSubmitError((existing) =>
+          existing?.requestId === requestId ? null : existing,
         );
       }
       userInputResponsesInFlight.current.delete(responseKey);
       setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
       return result;
     },
-    [activeThreadId, environmentId, pendingUserInputs, respondToThreadUserInput, setThreadError],
+    [
+      activeThreadId,
+      environmentId,
+      pendingUserInputs,
+      respondToThreadUserInput,
+      setPendingUserInputSubmitError,
+      setThreadError,
+    ],
   );
 
   // Closes an async question without messaging the agent. The server records
@@ -9846,7 +9863,7 @@ export default function ChatView(props: ChatViewProps) {
       const skippedDraft =
         optionValue !== null
           ? { selectedOptionValues: [optionValue], customAnswer: "" }
-          : buildRecommendedPendingUserInputDraftAnswer(question);
+          : buildSkippedPendingUserInputDraftAnswer();
       setPendingUserInputAnswersByRequestId((existing) => ({
         ...existing,
         [activePendingRequestKey]: {
@@ -11451,6 +11468,16 @@ export default function ChatView(props: ChatViewProps) {
                               activePendingDraftAnswers={activePendingDraftAnswers}
                               activePendingQuestionIndex={activePendingQuestionIndex}
                               activePendingAdditionalContext={activePendingAdditionalContext}
+                              activePendingSubmitError={
+                                activePendingUserInput &&
+                                pendingUserInputSubmitError?.requestId ===
+                                  activePendingUserInput.requestId
+                                  ? pendingUserInputSubmitError.message
+                                  : null
+                              }
+                              onClearActivePendingSubmitError={() =>
+                                setPendingUserInputSubmitError(null)
+                              }
                               respondingRequestIds={respondingRequestIds}
                               showPlanFollowUpPrompt={showPlanFollowUpPrompt}
                               activeProposedPlan={activeProposedPlan}

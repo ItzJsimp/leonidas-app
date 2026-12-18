@@ -659,6 +659,14 @@ describe("OpenCodeAdapterV2", () => {
                   { label: "Water", description: "Cold" },
                 ],
               },
+              {
+                header: "Notes",
+                question: "Any preference?",
+                options: [
+                  { label: "Hot", description: "Warm" },
+                  { label: "Iced", description: "Chilled" },
+                ],
+              },
             ],
           },
         }),
@@ -675,11 +683,12 @@ describe("OpenCodeAdapterV2", () => {
         throw new Error("Native question missing");
       assert.equal(item.turnItem.questions[0]?.multiSelect, true);
       assert.equal(item.turnItem.questions[0]?.allowCustomAnswer, false);
+      assert.notEqual(item.turnItem.questions[1]?.allowCustomAnswer, false);
       yield* harness.runtime.respondToRuntimeRequest({
         requestId: request.runtimeRequest.id,
-        answers: { "question-0-drinks": ["Tea", "Water"] },
+        answers: { "question-0-drinks": ["Tea", "Water"], "question-1-notes": "Hot" },
       });
-      assert.deepInclude(delivered, { answers: [["Tea", "Water"]] });
+      assert.deepInclude(delivered, { answers: [["Tea", "Water"], ["Hot"]] });
     }).pipe(
       Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
       Effect.scoped,

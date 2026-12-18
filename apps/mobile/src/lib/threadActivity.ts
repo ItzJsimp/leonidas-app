@@ -79,6 +79,7 @@ export type PendingUserInput = ThreadPendingUserInput;
 export interface PendingUserInputDraftAnswer {
   readonly selectedOptionValues?: ReadonlyArray<string>;
   readonly customAnswer?: string;
+  readonly skipped?: boolean;
   readonly attachmentCount?: number;
   readonly attachmentsBlocked?: boolean;
 }
@@ -404,12 +405,27 @@ function normalizeSelectedOptionValues(
 }
 
 const NOTE_PREFIX = "Note: ";
+export const SKIPPED_ANSWER =
+  "Skipped: the user chose not to answer. Use your best judgment and continue.";
+
+export function isPendingUserInputDraftSkipped(
+  draft: PendingUserInputDraftAnswer | undefined,
+): boolean {
+  if (!draft) return false;
+  if (draft.skipped === true) return true;
+  return (draft.selectedOptionValues?.length ?? 0) === 0 && draft.customAnswer === SKIPPED_ANSWER;
+}
+
+export function buildSkippedPendingUserInputDraftAnswer(): PendingUserInputDraftAnswer {
+  return { skipped: true, customAnswer: "" };
+}
 
 function resolvePendingUserInputAnswer(
   question: ThreadUserInputQuestion,
   draft: PendingUserInputDraftAnswer | undefined,
 ): string | ReadonlyArray<string> | null {
   if (draft?.attachmentsBlocked) return null;
+  if (draft?.skipped === true) return SKIPPED_ANSWER;
   const customAnswer =
     question.allowCustomAnswer === false
       ? null

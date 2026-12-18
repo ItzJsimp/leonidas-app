@@ -29,8 +29,16 @@ export function threadContextsReferencedByAnswer(
 export interface PendingUserInputDraftAnswer {
   selectedOptionValues?: string[];
   customAnswer?: string;
+  skipped?: boolean;
   attachmentCount?: number;
   attachmentsBlocked?: boolean;
+}
+
+export interface PendingUserInputAnswerBreakdown {
+  readonly answered: number;
+  readonly skipped: number;
+  readonly unanswered: number;
+  readonly firstUnansweredIndex: number;
 }
 
 export interface PendingUserInputProgress {
@@ -41,7 +49,10 @@ export interface PendingUserInputProgress {
   customAnswer: string;
   resolvedAnswer: string | string[] | null;
   usingCustomAnswer: boolean;
+  isSkipped: boolean;
   answeredQuestionCount: number;
+  answeredNonSkippedCount: number;
+  skippedQuestionCount: number;
   isLastQuestion: boolean;
   isComplete: boolean;
   canAdvance: boolean;
@@ -66,14 +77,30 @@ function normalizeSelectedOptionValues(value: string[] | undefined): string[] {
 }
 
 const NOTE_PREFIX = "Note: ";
-const SKIPPED_ANSWER =
+export const SKIPPED_ANSWER =
   "Skipped: the user chose not to answer. Use your best judgment and continue.";
+
+export function isPendingUserInputDraftSkipped(
+  draft: PendingUserInputDraftAnswer | undefined,
+): boolean {
+  if (!draft) return false;
+  if (draft.skipped === true) return true;
+  return (
+    normalizeSelectedOptionValues(draft.selectedOptionValues).length === 0 &&
+    draft.customAnswer === SKIPPED_ANSWER
+  );
+}
+
+export function buildSkippedPendingUserInputDraftAnswer(): PendingUserInputDraftAnswer {
+  return { skipped: true, customAnswer: "" };
+}
 
 export function resolvePendingUserInputAnswer(
   question: UserInputQuestion,
   draft: PendingUserInputDraftAnswer | undefined,
 ): string | string[] | null {
   if (draft?.attachmentsBlocked) return null;
+  if (draft?.skipped === true) return SKIPPED_ANSWER;
   const customAnswer =
     question.allowCustomAnswer === false
       ? null
@@ -180,15 +207,41 @@ export function buildPendingUserInputAnswers(
   return answers;
 }
 
+export function countPendingUserInputAnswerBreakdown(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): PendingUserInputAnswerBreakdown {
+  let answered = 0;
+  let skipped = 0;
+  let unanswered = 0;
+  let firstUnansweredIndex = -1;
+
+  for (let index = 0; index < questions.length; index += 1) {
+    const question = questions[index];
+    if (!question) continue;
+    const draft = draftAnswers[question.id];
+    const resolved = resolvePendingUserInputAnswer(question, draft);
+    if (resolved === null) {
+      unanswered += 1;
+      if (firstUnansweredIndex === -1) {
+        firstUnansweredIndex = index;
+      }
+    } else if (isPendingUserInputDraftSkipped(draft)) {
+      skipped += 1;
+    } else {
+      answered += 1;
+    }
+  }
+
+  return { answered, skipped, unanswered, firstUnansweredIndex };
+}
+
 export function countAnsweredPendingUserInputQuestions(
   questions: ReadonlyArray<UserInputQuestion>,
   draftAnswers: Record<string, PendingUserInputDraftAnswer>,
 ): number {
-  return questions.reduce((count, question) => {
-    return resolvePendingUserInputAnswer(question, draftAnswers[question.id]) !== null
-      ? count + 1
-      : count;
-  }, 0);
+  const breakdown = countPendingUserInputAnswerBreakdown(questions, draftAnswers);
+  return breakdown.answered + breakdown.skipped;
 }
 
 export function findFirstUnansweredPendingUserInputQuestionIndex(
@@ -216,7 +269,8 @@ export function derivePendingUserInputProgress(
     : null;
   const customAnswer =
     activeQuestion?.allowCustomAnswer === false ? "" : (activeDraft?.customAnswer ?? "");
-  const answeredQuestionCount = countAnsweredPendingUserInputQuestions(questions, draftAnswers);
+  const breakdown = countPendingUserInputAnswerBreakdown(questions, draftAnswers);
+  const answeredQuestionCount = breakdown.answered + breakdown.skipped;
   const isLastQuestion =
     questions.length === 0 ? true : normalizedQuestionIndex >= questions.length - 1;
 
@@ -229,7 +283,10 @@ export function derivePendingUserInputProgress(
     resolvedAnswer,
     usingCustomAnswer:
       (activeQuestion?.initialAnswer !== undefined ? customAnswer : customAnswer.trim()).length > 0,
+    isSkipped: isPendingUserInputDraftSkipped(activeDraft),
     answeredQuestionCount,
+    answeredNonSkippedCount: breakdown.answered,
+    skippedQuestionCount: breakdown.skipped,
     isLastQuestion,
     isComplete: buildPendingUserInputAnswers(questions, draftAnswers) !== null,
     canAdvance: resolvedAnswer !== null,
@@ -298,8 +355,8 @@ export function setPendingUserInputInlineCustomAnswer(
   };
 }
 
-/** Identifies the recommended option value (explicit flag, "(Recommended)" suffix, or option 0 fallback). */
-export function resolveRecommendedPendingUserInputOptionValue(
+/** Identifies an explicitly recommended option value without falling back to option 0. */
+export function resolveExplicitRecommendedPendingUserInputOptionValue(
   question: UserInputQuestion,
 ): string | null {
   if (question.options.length === 0) {
@@ -315,8 +372,16 @@ export function resolveRecommendedPendingUserInputOptionValue(
   }
   const presented = deriveUserQuestionPresentation(question);
   const presentedRecommended = presented.options.find((option) => option.recommended);
-  if (presentedRecommended) {
-    return presentedRecommended.value;
+  return presentedRecommended ? presentedRecommended.value : null;
+}
+
+/** Identifies the recommended option value (explicit flag, "(Recommended)" suffix, or option 0 fallback). */
+export function resolveRecommendedPendingUserInputOptionValue(
+  question: UserInputQuestion,
+): string | null {
+  const explicit = resolveExplicitRecommendedPendingUserInputOptionValue(question);
+  if (explicit !== null) {
+    return explicit;
   }
   const firstOption = question.options[0];
   return firstOption ? (firstOption.value ?? firstOption.label) : null;

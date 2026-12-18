@@ -1,11 +1,14 @@
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import { describe, expect, it } from "vite-plus/test";
 
+import { SKIPPED_ANSWER } from "./threadActivity";
 import {
   areAllPendingUserInputQuestionsAnswered,
+  buildPendingUserInputSendLabel,
   buildPendingUserInputSubmitPayload,
   clampPendingUserInputStepIndex,
   countAnsweredPendingUserInputQuestions,
+  countPendingUserInputAnswerBreakdown,
   derivePendingUserInputPrimaryAction,
   findNextUnansweredQuestionIndex,
   getRecommendedOptionValue,
@@ -131,9 +134,9 @@ describe("pendingUserInputStepper", () => {
       expect(transition.nextDrafts.q1?.selectedOptionValues).toEqual(["first"]);
     });
 
-    it("auto-submits on a 1-question single-select card when no pause guard is active", () => {
+    it("stays on a 1-question single-select card for explicit Send and allows toggle-deselect", () => {
       const questions = [makeQuestion({ id: "q1" })];
-      const transition = resolveOptionSelectionTransition({
+      const selected = resolveOptionSelectionTransition({
         questions,
         drafts: {},
         activeIndex: 0,
@@ -144,11 +147,26 @@ describe("pendingUserInputStepper", () => {
         canAutoSubmit: true,
       });
 
-      expect(transition.kind).toBe("auto-submit");
-      expect(transition.answers).toEqual({ q1: "second" });
+      expect(selected.kind).toBe("stay");
+      expect(selected.answers).toEqual({ q1: "second" });
+
+      const deselected = resolveOptionSelectionTransition({
+        questions,
+        drafts: selected.nextDrafts,
+        activeIndex: 0,
+        optionValue: "second",
+        customInputOpen: false,
+        contextExpanded: false,
+        additionalContext: "",
+        canAutoSubmit: true,
+      });
+
+      expect(deselected.kind).toBe("stay");
+      expect(deselected.nextDrafts.q1?.selectedOptionValues ?? []).toEqual([]);
+      expect(deselected.answers).toBeNull();
     });
 
-    it("auto-submits on the final unanswered single-select question of a multi-question card", () => {
+    it("stays on the final question of a multi-question card so the user confirms with Send", () => {
       const questions = [makeQuestion({ id: "q1" }), makeQuestion({ id: "q2" })];
       const transition = resolveOptionSelectionTransition({
         questions,
@@ -161,7 +179,8 @@ describe("pendingUserInputStepper", () => {
         canAutoSubmit: true,
       });
 
-      expect(transition.kind).toBe("auto-submit");
+      expect(transition.kind).toBe("stay");
+      expect(transition.nextIndex).toBe(1);
       expect(transition.answers).toEqual({ q1: "first", q2: "second" });
     });
 
@@ -331,8 +350,8 @@ describe("pendingUserInputStepper", () => {
     });
   });
 
-  describe("resolveSkipQuestionTransition - per-question Skip", () => {
-    it("skips only the active question with its recommended option and advances one step", () => {
+  describe("resolveSkipQuestionTransition - honest per-question Skip", () => {
+    it("marks only the active question as skipped (never picking Option A) and advances one step", () => {
       const questions = [
         makeQuestion({ id: "q1" }),
         makeQuestion({
@@ -357,11 +376,12 @@ describe("pendingUserInputStepper", () => {
       expect(transition).not.toBeNull();
       expect(transition?.kind).toBe("advance");
       expect(transition?.nextIndex).toBe(1);
-      expect(transition?.nextDrafts.q1?.selectedOptionValues).toEqual(["second"]);
+      expect(transition?.nextDrafts.q1?.skipped).toBe(true);
+      expect(transition?.nextDrafts.q1?.selectedOptionValues).toBeUndefined();
       expect(transition?.nextDrafts.q2).toBeUndefined();
     });
 
-    it("auto-submits when skipping the final unanswered question without pause guard", () => {
+    it("stays on the final step when skipping it so the user confirms with Send", () => {
       const questions = [
         makeQuestion({ id: "q1" }),
         makeQuestion({
@@ -383,27 +403,12 @@ describe("pendingUserInputStepper", () => {
         canAutoSubmit: true,
       });
 
-      expect(transition?.kind).toBe("auto-submit");
-      expect(transition?.answers).toEqual({ q1: "first", q2: "fallback" });
-    });
-
-    it("respects the pause guard when skipping the last question with context open", () => {
-      const questions = [makeQuestion({ id: "q1" })];
-      const transition = resolveSkipQuestionTransition({
-        questions,
-        drafts: {},
-        activeIndex: 0,
-        customInputOpen: false,
-        contextExpanded: true,
-        additionalContext: "",
-        canAutoSubmit: true,
-      });
-
       expect(transition?.kind).toBe("stay");
-      expect(transition?.answers).toEqual({ q1: "second" });
+      expect(transition?.nextDrafts.q2?.skipped).toBe(true);
+      expect(transition?.answers).toEqual({ q1: "first", q2: SKIPPED_ANSWER });
     });
 
-    it("returns null when the active question has no options", () => {
+    it("allows honestly skipping free-text questions with no options", () => {
       const questions = [makeQuestion({ id: "q1", options: [] })];
       const transition = resolveSkipQuestionTransition({
         questions,
@@ -415,7 +420,10 @@ describe("pendingUserInputStepper", () => {
         canAutoSubmit: true,
       });
 
-      expect(transition).toBeNull();
+      expect(transition).not.toBeNull();
+      expect(transition?.kind).toBe("stay");
+      expect(transition?.nextDrafts.q1?.skipped).toBe(true);
+      expect(transition?.answers).toEqual({ q1: SKIPPED_ANSWER });
     });
   });
 
@@ -538,14 +546,37 @@ describe("pendingUserInputStepper", () => {
     });
   });
 
+  describe("countPendingUserInputAnswerBreakdown & buildPendingUserInputSendLabel", () => {
+    it("counts answered, skipped, and unanswered separately and formats dynamic Send labels", () => {
+      const questions = [
+        makeQuestion({ id: "q1" }),
+        makeQuestion({ id: "q2" }),
+        makeQuestion({ id: "q3" }),
+      ];
+
+      expect(
+        countPendingUserInputAnswerBreakdown(questions, {
+          q1: { selectedOptionValues: ["first"] },
+          q2: { skipped: true, customAnswer: "" },
+        }),
+      ).toEqual({ answered: 1, skipped: 1, unanswered: 1, firstUnansweredIndex: 2 });
+
+      expect(buildPendingUserInputSendLabel(1, 1, 0)).toBe("Send answer");
+      expect(buildPendingUserInputSendLabel(3, 3, 0)).toBe("Send 3 answers");
+      expect(buildPendingUserInputSendLabel(3, 2, 1)).toBe("Send 2 answers · 1 skipped");
+      expect(buildPendingUserInputSendLabel(3, 0, 3)).toBe("Send skipped");
+    });
+  });
+
   describe("derivePendingUserInputPrimaryAction", () => {
-    it("hides primary button in 1-tap single-select mode and shows Next/Submit when explicit action is needed", () => {
-      const single = makeQuestion({ id: "q1" });
+    it("hides primary button on unanswered single-select steps, shows Next/Review/Send when appropriate", () => {
+      const q1 = makeQuestion({ id: "q1" });
+      const q2 = makeQuestion({ id: "q2" });
       const multi = makeQuestion({ id: "q1", multiSelect: true });
 
       expect(
         derivePendingUserInputPrimaryAction({
-          activeQuestion: single,
+          activeQuestion: q1,
           questionCount: 2,
           activeQuestionAnswered: false,
           nextUnansweredIndex: 1,
@@ -573,7 +604,35 @@ describe("pendingUserInputStepper", () => {
 
       expect(
         derivePendingUserInputPrimaryAction({
-          activeQuestion: single,
+          questions: [q1, q2],
+          drafts: { q2: { selectedOptionValues: ["second"] } },
+          activeIndex: 1,
+          activeQuestion: q2,
+          questionCount: 2,
+          activeQuestionAnswered: true,
+          nextUnansweredIndex: 0,
+          customInputVisible: false,
+          hasCompleteAnswers: false,
+          canOperateThread: true,
+          responseDisabled: false,
+          isAutoSubmitting: false,
+        }),
+      ).toEqual({
+        kind: "review-missing",
+        label: "Review 1 unanswered",
+        targetIndex: 0,
+        enabled: true,
+      });
+
+      expect(
+        derivePendingUserInputPrimaryAction({
+          questions: [q1, q2],
+          drafts: {
+            q1: { selectedOptionValues: ["first"] },
+            q2: { selectedOptionValues: ["second"] },
+          },
+          activeIndex: 1,
+          activeQuestion: q2,
           questionCount: 2,
           activeQuestionAnswered: true,
           nextUnansweredIndex: -1,
@@ -583,11 +642,14 @@ describe("pendingUserInputStepper", () => {
           responseDisabled: false,
           isAutoSubmitting: false,
         }),
-      ).toEqual({ kind: "submit", label: "Submit answers", enabled: true });
+      ).toEqual({ kind: "submit", label: "Send 2 answers", enabled: true });
 
       expect(
         derivePendingUserInputPrimaryAction({
-          activeQuestion: single,
+          questions: [q1],
+          drafts: { q1: { selectedOptionValues: ["first"] } },
+          activeIndex: 0,
+          activeQuestion: q1,
           questionCount: 1,
           activeQuestionAnswered: true,
           nextUnansweredIndex: -1,
@@ -597,7 +659,7 @@ describe("pendingUserInputStepper", () => {
           responseDisabled: false,
           isAutoSubmitting: false,
         }),
-      ).toEqual({ kind: "submit", label: "Submit answers", enabled: false });
+      ).toEqual({ kind: "submit", label: "Send answer", enabled: false });
     });
   });
 });
