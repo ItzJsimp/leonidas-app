@@ -145,6 +145,10 @@ export const ServerProviderSkill = Schema.Struct({
   category: Schema.optional(TrimmedNonEmptyString),
   /** Where the skill came from, from its `source` frontmatter (usually a GitHub URL). */
   source: Schema.optional(TrimmedNonEmptyString),
+  /** Menu group from `metadata.job` (ask, write, plan, life, business, build, leonidas). */
+  job: Schema.optional(TrimmedNonEmptyString),
+  /** Main-flow step from `metadata.flow` (sharpen, spec, tickets, build, review, ship...). */
+  flow: Schema.optional(TrimmedNonEmptyString),
 });
 export type ServerProviderSkill = typeof ServerProviderSkill.Type;
 

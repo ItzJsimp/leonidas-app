@@ -161,7 +161,6 @@
   "apps/web/src/components/chat/ComposerPlusMenu.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/chat/ComposerPlusMenu.test.tsx\tt3code(require-disposable-render)": 3,
   "apps/web/src/components/chat/ComposerPromptLibrary.tsx\tt3code(no-manual-memo)": 3,
-  "apps/web/src/components/chat/ComposerSkillsPanel.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/chat/ComposerSnipButton.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/chat/ComposerSnipButton.test.tsx\tt3code(require-disposable-render)": 3,
   "apps/web/src/components/chat/ContextHandoffNudge.test.tsx\tt3code(no-dom-test-environment)": 1,

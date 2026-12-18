@@ -55,7 +55,7 @@ describe("ComposerCommandMenu", () => {
     expect(markup).toContain("Switch response model for this thread");
   });
 
-  it("shows the app source for an app skill", () => {
+  it("shows no source badge for a plain skill", () => {
     const markup = renderToStaticMarkup(
       <ComposerCommandMenu
         listId="test-suggestions"
@@ -83,14 +83,46 @@ describe("ComposerCommandMenu", () => {
       />,
     );
 
-    expect(markup).toContain("Browser");
-    expect(markup).toContain('data-slot="badge"');
-    expect(markup).toContain(">App Skill</span>");
+    expect(markup).toContain("browser");
+    expect(markup).not.toContain('data-slot="badge"');
     expect(markup).toContain("Open and control the in-app browser");
-    expect(markup).toContain("<svg");
   });
 
-  it("shows the repo source for a slash skill", () => {
+  it("shows the Project badge only when a project skill replaces a core skill", () => {
+    const render = (extra: { job?: string }) =>
+      renderToStaticMarkup(
+        <ComposerCommandMenu
+          listId="test-suggestions"
+          items={[
+            {
+              id: "skill:codex:to-spec",
+              type: "skill",
+              provider: ProviderDriverKind.make("codex"),
+              skill: {
+                name: "to-spec",
+                path: "/repo/.agents/skills/to-spec/SKILL.md",
+                scope: "repo",
+                enabled: true,
+                ...extra,
+              },
+              label: "to-spec",
+              description: "Write the spec",
+            },
+          ]}
+          resolvedTheme="dark"
+          isLoading={false}
+          triggerKind="skill"
+          activeItemId="skill:codex:to-spec"
+          onHighlightedItemChange={() => {}}
+          onSelect={() => {}}
+        />,
+      );
+
+    expect(render({ job: "plan" })).toContain(">Project</span>");
+    expect(render({})).not.toContain('data-slot="badge"');
+  });
+
+  it("shows a slash skill with its prefix and no source badge", () => {
     const markup = renderToStaticMarkup(
       <ComposerCommandMenu
         listId="test-suggestions"
@@ -120,9 +152,7 @@ describe("ComposerCommandMenu", () => {
     );
 
     expect(markup).toContain('<span class="text-secondary-label">/skill:</span>Ask Matt');
-    expect(markup).toContain('data-slot="badge"');
-    expect(markup).toContain("lucide-folder");
-    expect(markup).toContain(">Repo</span>");
+    expect(markup).not.toContain('data-slot="badge"');
     expect(markup).toContain("Find the right skill or workflow");
   });
 });
