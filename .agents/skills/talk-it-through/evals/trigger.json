@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "I'm really stressed about my job and need to vent for a minute",
+      "should_trigger": true
+    },
+    {
+      "query": "can we talk through something, me and my sister had a huge fight",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i tell my best friend i'm upset with her without ruining it",
+      "should_trigger": true
+    },
+    {
+      "query": "i can't decide whether to move to another city for a job, help me think",
+      "should_trigger": true
+    },
+    {
+      "query": "feeling overwhelmed lately and i dont know where to start",
+      "should_trigger": true
+    },
+    {
+      "query": "should i lease or buy a car? i keep going back and forth",
+      "should_trigger": true
+    },
+    {
+      "query": "my boss criticized me in front of everyone and i'm still shaking",
+      "should_trigger": true
+    },
+    {
+      "query": "help me prepare for a hard talk with my dad about money",
+      "should_trigger": true
+    },
+    {
+      "query": "i just need someone to listen right now",
+      "should_trigger": true
+    },
+    {
+      "query": "weighing two job offers, one pays more, one feels better, ugh",
+      "should_trigger": true
+    },
+    {
+      "query": "what could cause a headache for three days",
+      "should_trigger": false
+    },
+    {
+      "query": "my python script throws a keyerror on line 40",
+      "should_trigger": false
+    },
+    {
+      "query": "poke holes in my plan for the new app before we build it",
+      "should_trigger": false
+    },
+    {
+      "query": "write a resignation email, two weeks notice, polite",
+      "should_trigger": false
+    },
+    {
+      "query": "teach me how compound interest works",
+      "should_trigger": false
+    },
+    {
+      "query": "find the cheapest flights to denver in march",
+      "should_trigger": false
+    },
+    {
+      "query": "my printer won't connect to wifi",
+      "should_trigger": false
+    },
+    {
+      "query": "break this project into tickets",
+      "should_trigger": false
+    },
+    {
+      "query": "summarize this article for me",
+      "should_trigger": false
+    },
+    {
+      "query": "make a packing list for a three day trip",
+      "should_trigger": false
+    }
+  ]
+}

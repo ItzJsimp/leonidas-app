@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "I've had a headache for three days, what could it be",
+      "should_trigger": true
+    },
+    {
+      "query": "is it ok to take ibuprofen and tylenol together",
+      "should_trigger": true
+    },
+    {
+      "query": "my blood test says ldl 162, is that bad? what do i ask my doctor",
+      "should_trigger": true
+    },
+    {
+      "query": "woke up with a sore throat and swollen glands, should i see a doctor",
+      "should_trigger": true
+    },
+    {
+      "query": "what could cause chest tightness when i climb stairs",
+      "should_trigger": true
+    },
+    {
+      "query": "my 2 year old has a fever of 102 since last night, what should i do",
+      "should_trigger": true
+    },
+    {
+      "query": "can i drink alcohol while on amoxicillin",
+      "should_trigger": true
+    },
+    {
+      "query": "there's a weird mole on my back that got bigger, how worried should i be",
+      "should_trigger": true
+    },
+    {
+      "query": "lower back pain for a week after lifting, what helps and when is it serious",
+      "should_trigger": true
+    },
+    {
+      "query": "my dad's lab report says creatinine 1.6, what does that mean",
+      "should_trigger": true
+    },
+    {
+      "query": "my laptop fan is loud and it keeps freezing",
+      "should_trigger": false
+    },
+    {
+      "query": "help me build a monthly budget from my paycheck",
+      "should_trigger": false
+    },
+    {
+      "query": "I'm so stressed about work I can't sleep, can we just talk",
+      "should_trigger": false
+    },
+    {
+      "query": "write a get well soon message for my coworker",
+      "should_trigger": false
+    },
+    {
+      "query": "summarize this 30 page clinical trial pdf into five bullets",
+      "should_trigger": false
+    },
+    {
+      "query": "fix the null pointer error in checkout.ts",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a 4 week beginner running plan",
+      "should_trigger": false
+    },
+    {
+      "query": "translate this prescription label from spanish",
+      "should_trigger": false
+    },
+    {
+      "query": "what's the capital of australia",
+      "should_trigger": false
+    },
+    {
+      "query": "help me decide between two job offers",
+      "should_trigger": false
+    }
+  ]
+}
