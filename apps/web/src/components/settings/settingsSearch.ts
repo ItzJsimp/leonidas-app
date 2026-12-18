@@ -449,6 +449,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["subagent spawn tier free confirm card approval premium model haiku opus cost"],
   },
   {
+    id: "subagent-agent-starts",
+    title: "Let agents start helpers on their own",
+    to: "/settings/threads",
+    searchTerms: ["subagent helper agent spawn switch off stop automatic delegate on their own"],
+  },
+  {
+    id: "subagent-max-running",
+    title: "Helpers at once",
+    to: "/settings/threads",
+    searchTerms: ["subagent helper limit cap at once parallel running maximum children"],
+  },
+  {
     id: "subagent-banned-models",
     title: "Models agents never start as helpers",
     to: "/settings/threads",

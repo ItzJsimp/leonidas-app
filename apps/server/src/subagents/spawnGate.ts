@@ -7,7 +7,9 @@
 import { resolveSpawnTier, type AiosModelTiers } from "./spawnTiers.ts";
 
 /** Children that may run at once for one parent chat (spawn rules grill, 2026-12-12). */
-export const MAX_RUNNING_CHILDREN = 2;
+const MAX_RUNNING_CHILDREN = 2;
+/** Most children at once when the user asked for them in the chat. */
+const USER_REQUEST_MAX_CHILDREN = 8;
 const CAP_WARNING_FRACTION = 0.8;
 
 export interface SpawnGateInput {
@@ -25,7 +27,21 @@ export interface SpawnGateInput {
   /** Subagent run cost today for the account that would pay, in USD. */
   readonly todaySpendUsd: number;
   readonly dailyCapUsd: number;
+  /** Settings switch: false stops helpers that an agent starts on its own. Default true. */
+  readonly agentStartsAllowed?: boolean;
+  /** Settings value for children at once. Default `MAX_RUNNING_CHILDREN`. */
+  readonly maxRunningChildren?: number;
+  /** The agent says the user asked for this helper in the chat. It passes the switch and raises the cap. */
+  readonly userRequested?: boolean;
 }
+
+/** Children that may run at once for this spawn. */
+export const runningChildrenLimit = (
+  input: Pick<SpawnGateInput, "maxRunningChildren" | "userRequested">,
+): number =>
+  input.userRequested === true
+    ? Math.max(USER_REQUEST_MAX_CHILDREN, input.maxRunningChildren ?? 0)
+    : (input.maxRunningChildren ?? MAX_RUNNING_CHILDREN);
 
 export type SpawnGateDecision =
   | { readonly kind: "start" | "card"; readonly capWarning: boolean }
@@ -38,10 +54,18 @@ export function decideSpawn(input: SpawnGateInput): SpawnGateDecision {
       reason: "This agent cannot start subagents. Only a top-level chat or an orchestrator can.",
     };
   }
-  if (input.runningChildren >= MAX_RUNNING_CHILDREN) {
+  if (input.agentStartsAllowed === false && input.userRequested !== true) {
     return {
       kind: "reject",
-      reason: `${MAX_RUNNING_CHILDREN} subagents already run for this parent. Wait for one to finish.`,
+      reason:
+        "Agent-started helpers are off in Settings. Do the work yourself, or start a helper only when the user asks for one in the chat (set userRequested).",
+    };
+  }
+  const limit = runningChildrenLimit(input);
+  if (input.runningChildren >= limit) {
+    return {
+      kind: "reject",
+      reason: `${limit} subagents already run for this parent. Wait for one to finish.`,
     };
   }
   if (input.todaySpendUsd >= input.dailyCapUsd) {

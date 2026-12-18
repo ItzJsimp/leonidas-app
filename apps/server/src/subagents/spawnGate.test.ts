@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { decideSpawn, type SpawnGateInput } from "./spawnGate.ts";
+import { decideSpawn, runningChildrenLimit, type SpawnGateInput } from "./spawnGate.ts";
 
 const base: SpawnGateInput = {
   model: "claude-haiku-5-5",
@@ -35,6 +35,25 @@ describe("spawn gate", () => {
       kind: "reject",
       reason: expect.stringContaining("2 subagents"),
     });
+  });
+
+  it("the off switch refuses an agent-started spawn, and a user request still runs", () => {
+    expect(decideSpawn({ ...base, agentStartsAllowed: false })).toMatchObject({
+      kind: "reject",
+      reason: expect.stringContaining("off in Settings"),
+    });
+    expect(decideSpawn({ ...base, agentStartsAllowed: false, userRequested: true }).kind).toBe(
+      "start",
+    );
+    expect(decideSpawn({ ...base, agentStartsAllowed: true }).kind).toBe("start");
+  });
+
+  it("the cap comes from Settings, and a user request raises it for that chat", () => {
+    expect(decideSpawn({ ...base, maxRunningChildren: 4, runningChildren: 3 }).kind).toBe("start");
+    expect(decideSpawn({ ...base, maxRunningChildren: 4, runningChildren: 4 }).kind).toBe("reject");
+    expect(decideSpawn({ ...base, runningChildren: 2, userRequested: true }).kind).toBe("start");
+    expect(decideSpawn({ ...base, runningChildren: 8, userRequested: true }).kind).toBe("reject");
+    expect(runningChildrenLimit({ maxRunningChildren: 3 })).toBe(3);
   });
 
   it("decision 4: warns at 80 percent of the daily cap and rejects at the cap, free tier too", () => {
