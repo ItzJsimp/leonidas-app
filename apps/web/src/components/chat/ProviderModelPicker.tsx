@@ -27,6 +27,7 @@ import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { TraitsSpeedIcon } from "./TraitsSpeed";
 import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
+import { claimProviderCheck } from "./providerCheckThrottle";
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   environmentId: EnvironmentId | null;
@@ -89,6 +90,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     let refreshing = false;
     async function check() {
       if (disposed || refreshing || document.visibilityState === "hidden") return;
+      if (!claimProviderCheck(`${environmentId}:${activeInstanceId}`, Date.now())) return;
       refreshing = true;
       try {
         await refresh({ environmentId, input: { instanceId: activeInstanceId } });
