@@ -954,6 +954,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["mcp tools server reui boardui plugin connector token provider claude codex"],
   },
   {
+    id: "image-approval",
+    title: "Image approval",
+    to: "/settings/tools",
+    searchTerms: ["ask before agent makes image images approval leo_images"],
+  },
+  {
     id: "device-hosts",
     title: "Computers that run devices",
     to: "/settings/devices",

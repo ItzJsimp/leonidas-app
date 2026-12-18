@@ -98,11 +98,18 @@ export const ImagesSetupState = Schema.Struct({
 });
 export type ImagesSetupState = typeof ImagesSetupState.Type;
 
+export const ImageInstallModelId = Schema.Literals([
+  "flux2klein",
+  "zimage",
+  "qwen",
+  "hidream",
+  "birefnet",
+]);
+export type ImageInstallModelId = typeof ImageInstallModelId.Type;
+
 export const ImagesSetupInput = Schema.Struct({
   folder: TrimmedNonEmptyString.check(Schema.isMaxLength(1000)),
-  modelId: Schema.optional(
-    Schema.Literals(["flux2klein", "zimage", "qwen", "hidream", "birefnet"]),
-  ),
+  modelId: Schema.optional(ImageInstallModelId),
   existingFolders: Schema.optional(
     Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(8)),
   ),

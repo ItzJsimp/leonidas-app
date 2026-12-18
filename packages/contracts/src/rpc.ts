@@ -933,6 +933,7 @@ export const WS_METHODS = {
   imagesImportReference: "images.importReference",
   imagesDelete: "images.delete",
   imagesSetRetention: "images.setRetention",
+  imagesGetAgentApproval: "images.getAgentApproval",
   imagesSetAgentApproval: "images.setAgentApproval",
   imagesSetCloud: "images.setCloud",
   imagesImprovePrompt: "images.improvePrompt",
@@ -2349,6 +2350,13 @@ const WsImagesRetentionRpc = defineWsRpc(WS_METHODS.imagesSetRetention, {
   category: "workspace",
   payload: ImagesRetentionInput,
   success: Schema.Struct({ enabled: Schema.Boolean }),
+  error: ImagesRpcError,
+});
+const WsImagesGetAgentApprovalRpc = defineWsRpc(WS_METHODS.imagesGetAgentApproval, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: Schema.Struct({}),
+  success: ImagesAgentApproval,
   error: ImagesRpcError,
 });
 const WsImagesAgentApprovalRpc = defineWsRpc(WS_METHODS.imagesSetAgentApproval, {
@@ -5042,6 +5050,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsImagesImportReferenceRpc,
   WsImagesDeleteRpc,
   WsImagesRetentionRpc,
+  WsImagesGetAgentApprovalRpc,
   WsImagesAgentApprovalRpc,
   WsImagesSetCloudRpc,
   WsImagesImprovePromptRpc,

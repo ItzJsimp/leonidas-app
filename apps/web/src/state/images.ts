@@ -1,5 +1,6 @@
 import {
   createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { WS_METHODS } from "@t3tools/contracts";
@@ -57,6 +58,11 @@ export const imagesDelete = createEnvironmentRpcCommand(connectionAtomRuntime, {
 export const imagesSetCloud = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:images:set-cloud",
   tag: WS_METHODS.imagesSetCloud,
+});
+export const imagesAgentApproval = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:images:agent-approval",
+  tag: WS_METHODS.imagesGetAgentApproval,
+  staleTimeMs: 0,
 });
 export const imagesSetAgentApproval = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:images:set-agent-approval",

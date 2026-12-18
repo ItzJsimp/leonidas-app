@@ -42,6 +42,11 @@ describe("T3 orchestration provider instructions", () => {
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "separate worktrees");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "preview_status");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "inspect it again");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "offer an image when a task fits");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "leo_images_library");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "leo_images_compare");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "leo_images_install");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "spend caps");
   });
 
   it("lists the 5 spawn triggers, the review rule, the cheap tier and the cap", () => {
