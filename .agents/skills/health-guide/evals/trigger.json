@@ -42,11 +42,11 @@
       "should_trigger": true
     },
     {
-      "query": "give me a chicken soup recipe",
+      "query": "write a limerick about a cat",
       "should_trigger": false
     },
     {
-      "query": "convert 180 C to F",
+      "query": "give me ten names for a bakery",
       "should_trigger": false
     },
     {
@@ -54,7 +54,7 @@
       "should_trigger": false
     },
     {
-      "query": "what's the longest river in europe",
+      "query": "brainstorm gift ideas for my mom",
       "should_trigger": false
     },
     {
@@ -62,23 +62,23 @@
       "should_trigger": false
     },
     {
-      "query": "how many ounces in a cup",
+      "query": "pretend you are a pirate and talk to me",
       "should_trigger": false
     },
     {
-      "query": "summarize the plot of hamlet",
+      "query": "continue this story: the door creaked open",
       "should_trigger": false
     },
     {
-      "query": "who won the world cup in 2010",
+      "query": "play twenty questions with me",
       "should_trigger": false
     },
     {
-      "query": "how do i make a pdf smaller",
+      "query": "write a haiku about the ocean",
       "should_trigger": false
     },
     {
-      "query": "what rhymes with orange",
+      "query": "make up a bedtime story about a dragon",
       "should_trigger": false
     }
   ]

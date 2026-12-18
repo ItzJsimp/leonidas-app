@@ -54,7 +54,7 @@
       "should_trigger": false
     },
     {
-      "query": "what's 15% of 240",
+      "query": "suggest a name for my gym",
       "should_trigger": false
     },
     {
@@ -62,15 +62,15 @@
       "should_trigger": false
     },
     {
-      "query": "how do i convert a pdf to word",
+      "query": "brainstorm gift ideas for my mom",
       "should_trigger": false
     },
     {
-      "query": "what time is it in tokyo",
+      "query": "pretend you are a pirate and talk to me",
       "should_trigger": false
     },
     {
-      "query": "tell me a fun fact about octopuses",
+      "query": "continue this story: the door creaked open",
       "should_trigger": false
     },
     {
@@ -78,7 +78,7 @@
       "should_trigger": false
     },
     {
-      "query": "list the planets in order",
+      "query": "play twenty questions with me",
       "should_trigger": false
     }
   ]
