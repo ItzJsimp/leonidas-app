@@ -6,7 +6,7 @@ Every UI change in this app follows this file. Values live in one token file; th
 - **Token wiring (type, space, radius, motion, color roles to CSS):** [`apps/web/src/index.css`](./apps/web/src/index.css), `@theme` and `:root` blocks.
 - **Boot copy:** [`apps/web/index.html`](./apps/web/index.html) keeps 4 splash colors per built-in theme. [`themeBoot.test.ts`](./apps/web/src/themeBoot.test.ts) fails when they drift from the token file.
 - **Generated:** [`apps/mobile/generated-uniwind-themes.css`](./apps/mobile/generated-uniwind-themes.css). Run `node scripts/generate-uniwind-themes.mts` in `apps/mobile` after a token change.
-- **Design canvas:** Doop, canvas "Leonidas default theme" (`pNsLpULSWA`) holds the approved default theme.
+- **Design canvas:** Doop, canvas "Leonidas app" (`B6wLKwpAtC`) holds the approved default theme on its `Design system` page.
 
 ## Principles
 
@@ -136,7 +136,7 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 
 Labels are one plain word. Business tabs follow the workspace template flag; Developer follows the builder flag.
 
-- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
+- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Home always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
 - **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
 - **Bottom:** Usage and Settings stay fixed, with their names.
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.
@@ -169,7 +169,7 @@ Jake's pick: Doop `9S7bhAMQ5E` (A, one ranked table of chats). The **Quota** tab
 ## Doop workflow
 
 Every visible change follows the Doop reference. Reuse an approved frame for small edits.
-Follow the [design review limits](.agents/skills/design-build/references/review-budget.md) across all design skills.
+Follow the [design review limits](../../.agents/skills/design/references/design-build/references/review-budget.md) (in the operator AIOS) across all design skills.
 
 1. **Capture.** The agent inspects the live screen and reuses the relevant frame in the "Leonidas app" Doop canvas, on the page for its surface (Composer, Model picker, Command Center). Page 1, "Design system", holds the tokens and the theme. Frames are `<Surface> · <state>` and layers are `<Role> · <label>` (the doop skill, "Naming").
 2. **Design.** Reuse the approved frame for a small edit. For an unresolved layout, compare two directions. Add a third only when asked.
