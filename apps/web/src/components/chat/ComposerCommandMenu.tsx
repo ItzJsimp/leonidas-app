@@ -13,7 +13,7 @@ import {
   FolderIcon,
   MessagesSquareIcon,
 } from "lucide-react";
-import { memo, useLayoutEffect, useRef } from "react";
+import { Fragment, memo, useLayoutEffect, useRef } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
 import { cn } from "~/lib/utils";
@@ -59,6 +59,8 @@ export type ComposerCommandItem =
       type: "skill";
       provider: ProviderDriverKind;
       skill: ServerProviderSkill;
+      /** Header the skill sits under in the menu ("Starred", "Build"...); a header prints when it changes. */
+      group?: string;
       label: string;
       description: string;
     }
@@ -138,18 +140,36 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="max-h-72 min-h-0 scroll-pb-6"
           >
             <CommandGroup>
-              {props.items.map((item) => (
-                <ComposerCommandMenuItem
-                  key={item.id}
-                  optionId={composerSuggestionOptionId(props.listId, item.id)}
-                  item={item}
-                  triggerKind={props.triggerKind}
-                  resolvedTheme={props.resolvedTheme}
-                  isActive={props.activeItemId === item.id}
-                  onHighlight={props.onHighlightedItemChange}
-                  onSelect={props.onSelect}
-                />
-              ))}
+              {props.items.map((item, index) => {
+                const before = props.items[index - 1];
+                const groupHeader =
+                  item.type === "skill" &&
+                  item.group &&
+                  (before?.type !== "skill" || before.group !== item.group)
+                    ? item.group
+                    : null;
+                return (
+                  <Fragment key={item.id}>
+                    {groupHeader ? (
+                      <div
+                        role="presentation"
+                        className="px-2 pt-2 pb-1 text-secondary-label text-xs first:pt-0"
+                      >
+                        {groupHeader}
+                      </div>
+                    ) : null}
+                    <ComposerCommandMenuItem
+                      optionId={composerSuggestionOptionId(props.listId, item.id)}
+                      item={item}
+                      triggerKind={props.triggerKind}
+                      resolvedTheme={props.resolvedTheme}
+                      isActive={props.activeItemId === item.id}
+                      onHighlight={props.onHighlightedItemChange}
+                      onSelect={props.onSelect}
+                    />
+                  </Fragment>
+                );
+              })}
             </CommandGroup>
           </CommandList>
         ) : (

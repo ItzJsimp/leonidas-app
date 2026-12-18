@@ -1,7 +1,7 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupSkillsForMenu, pickLeadSkills } from "./skillMenu.ts";
+import { buildSkillMenuSections, groupSkillsForMenu, pickLeadSkills } from "./skillMenu.ts";
 
 const skill = (name: string, extra: Partial<ServerProviderSkill> = {}): ServerProviderSkill => ({
   name,
@@ -67,5 +67,39 @@ describe("pickLeadSkills", () => {
     const lead = pickLeadSkills(SKILLS, ["grilling", "implement"], ["implement", "to-spec"], 3);
     expect(lead.starred.map((s) => s.name)).toEqual(["grilling", "implement"]);
     expect(lead.recent.map((s) => s.name)).toEqual(["to-spec"]);
+  });
+});
+
+describe("buildSkillMenuSections", () => {
+  const usage = { starred: ["implement"], recent: ["to-spec"] };
+
+  it("leads with starred and recent, then the view groups", () => {
+    expect(ids(buildSkillMenuSections(SKILLS, "job", usage)).map(([id]) => id)).toEqual([
+      "starred",
+      "recent",
+      "build",
+      "write",
+      "plan",
+      "other",
+    ]);
+  });
+
+  it("drops led skills from the groups when asked, so each skill shows once", () => {
+    const names = buildSkillMenuSections(SKILLS, "job", usage, true).flatMap((group) =>
+      group.skills.map((s) => s.name),
+    );
+    expect(names).toEqual([
+      "implement",
+      "to-spec",
+      "technical-writing",
+      "grilling",
+      "my-project-skill",
+    ]);
+  });
+
+  it("returns the used view as it is", () => {
+    expect(buildSkillMenuSections(SKILLS, "used", usage)).toEqual(
+      groupSkillsForMenu(SKILLS, "used", usage),
+    );
   });
 });
