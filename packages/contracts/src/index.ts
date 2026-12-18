@@ -101,5 +101,6 @@ export * from "./subagentSpawn.ts";
 export * from "./threadSweep.ts";
 export * from "./clientRpcPermissions.ts";
 export * from "./rpcPolicy.ts";
+export * from "./teachStatus.ts";
 export * from "./workspacePictures.ts";
 export * from "./archive.ts";
