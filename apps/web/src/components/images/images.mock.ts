@@ -16,9 +16,15 @@ import { computeFit } from "./catalog.logic";
 
 const GB = 1024 ** 3;
 
-export type GpuProfileId = "6" | "12" | "24";
+export type GpuProfileId = "0" | "6" | "12" | "24";
 
 export const HARDWARE_PROFILES: Record<GpuProfileId, ImageHardwareFit> = {
+  "0": {
+    gpuName: "No graphics card",
+    vramBytes: 0,
+    ramBytes: 8 * GB,
+    freeDiskBytes: 40 * GB,
+  },
   "6": {
     gpuName: "Graphics card, 6 GB",
     vramBytes: 6 * GB,
@@ -653,7 +659,8 @@ export function buildCatalogFor(
 ): ImageCatalogModel[] {
   return specs.map((spec): ImageCatalogModel => {
     const { fit, reason } = computeFit(spec.vramGb * GB, hardware);
-    const cardGb = hardware.vramBytes / GB;
+    // A PC with no graphics card still gets finite sample estimates.
+    const cardGb = Math.max(1, hardware.vramBytes / GB);
     const scale = Math.sqrt(12 / cardGb) * (fit === "runs-slow" ? 3 : fit === "too-big" ? 6 : 1);
     const override = overrides.get(spec.id);
     const state: ImageModelInstallState =
@@ -836,3 +843,22 @@ export const BENCHMARK_SEED = 1234;
 export const ARENA_URL = "https://artificialanalysis.ai/text-to-image/arena";
 export const COMFY_INSTALL_URL = "https://www.comfy.org/download";
 export const COMFY_START_COMMAND = "python main.py --listen 127.0.0.1 --port 8188";
+
+/** One paid cloud model for sample data, so the Create cap states can show. */
+export function sampleCloudModel(base: ImageCatalogModel): ImageCatalogModel {
+  return {
+    ...base,
+    id: "openrouter/flux-pro",
+    label: "FLUX Pro (cloud)",
+    family: "FLUX",
+    cloud: true,
+    priceUsd: 0.04,
+    state: "ready",
+    installProgress: null,
+    fit: "runs-well",
+    fitReason: "Runs in the cloud.",
+    sizeBytes: 0,
+    files: [],
+    vramBytes: 0,
+  };
+}
