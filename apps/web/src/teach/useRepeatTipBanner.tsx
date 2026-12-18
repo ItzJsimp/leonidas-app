@@ -99,8 +99,8 @@ export function useRepeatTipBanner(chat: {
     id: `repeat-tip:${pending.words.join("-")}`,
     variant: "info",
     icon: <LightbulbIcon />,
-    title: "Want this ready each day at 8:00 AM?",
-    description: "You asked this on 3 days. I can have the answer ready for you each morning.",
+    title: "Want this ready each morning?",
+    description: "You asked this on 3 days.",
     actions: (
       <>
         <Button size="xs" onClick={() => void accept()}>
