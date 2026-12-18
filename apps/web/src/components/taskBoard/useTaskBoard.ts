@@ -180,10 +180,7 @@ export function useTaskBoard(input: {
     () => focusedTasks.filter((task) => matchesOwnerLens(task, prefs.owner, viewer, team)),
     [focusedTasks, prefs.owner, viewer, team],
   );
-  const presetTotals = useMemo(
-    () => presetCounts(allTasks, { section: selectedSlug, viewer, team, now }),
-    [allTasks, selectedSlug, viewer, team, now],
-  );
+  const presetTotals = presetCounts(allTasks, { section: selectedSlug, viewer, team, now });
   const visibleTasks = useMemo(() => {
     const found = sortTasks(
       filterTasks(searchBase(allTasks, scopedTasks, query), toTaskFilters(prefs, query, now)),
