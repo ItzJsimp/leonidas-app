@@ -82,6 +82,30 @@ describe("WORDS", () => {
     }
   });
 
+  it("gives every term and form to one entry only", () => {
+    const owner = new Map<string, string>();
+    for (const entry of WORDS) {
+      for (const form of [entry.term, ...(entry.forms ?? [])]) {
+        const key = form.toLowerCase();
+        expect(owner.get(key) ?? entry.id, `${form} in ${entry.id}`).toBe(entry.id);
+        owner.set(key, entry.id);
+      }
+    }
+  });
+
+  it("keeps examples short and avoids long words in meanings", () => {
+    for (const entry of WORDS) {
+      expect(entry.example.split(/\s+/).length, entry.id).toBeLessThanOrEqual(25);
+      const own = new Set(
+        [entry.term, ...(entry.forms ?? [])].flatMap((form) => form.toLowerCase().split(/[\s-]+/)),
+      );
+      const long = (entry.plain.match(/[A-Za-z]+/g) ?? []).filter(
+        (word) => word.length > 12 && !own.has(word.toLowerCase()),
+      );
+      expect(long, entry.id).toEqual([]);
+    }
+  });
+
   it("uses the term in its own example", () => {
     const matcher = buildWordMatcher("new");
     for (const entry of WORDS) {

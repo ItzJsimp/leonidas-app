@@ -5,6 +5,9 @@
  *
  * Levels: "new" words only a new reader needs, "learning" for AI basics, "pro" for advanced terms.
  */
+import { AI_WORDS } from "./words.ai";
+import { TECH_WORDS } from "./words.tech";
+
 export type WordLevel = "new" | "learning" | "pro";
 
 export interface WordEntry {
@@ -17,7 +20,7 @@ export interface WordEntry {
   readonly example: string;
 }
 
-export const WORDS: readonly WordEntry[] = [
+const CORE_WORDS: readonly WordEntry[] = [
   // New
   {
     id: "terminal",
@@ -461,3 +464,5 @@ export const WORDS: readonly WordEntry[] = [
     example: "Sign in with Google uses OAuth.",
   },
 ];
+
+export const WORDS: readonly WordEntry[] = [...CORE_WORDS, ...AI_WORDS, ...TECH_WORDS];
