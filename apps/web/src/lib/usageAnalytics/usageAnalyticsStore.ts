@@ -65,6 +65,8 @@ interface UsageAnalyticsState {
   /** True the first time a feature is marked. */
   markFeatureSeen: (feature: string) => boolean;
   markCohortSent: (day: number) => void;
+  /** Forget this install: new random id, no history. Keeps the Yes or No answers. Returns the old id. */
+  deleteMyData: () => string;
   setFriendLabel: (label: string) => void;
   setLeaderboardConsent: (consent: UsageConsent) => void;
   setBoardProfile: (nickname: string, isPublic: boolean) => void;
@@ -127,6 +129,28 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
         if (get().featuresSeen.includes(feature)) return false;
         set({ featuresSeen: [...get().featuresSeen, feature] });
         return true;
+      },
+      deleteMyData: () => {
+        const oldId = get().installId;
+        set({
+          installId: makeInstallId(),
+          installedAt: Date.now(),
+          friendLabel: "",
+          stuckReports: [],
+          fixedSeen: [],
+          messagesThisWeek: { week: "", count: 0 },
+          firstRunSent: false,
+          setupSent: false,
+          setupDoneAt: null,
+          firstMessageSent: false,
+          lastAppVersion: "",
+          sessionOpen: false,
+          launchCount: 0,
+          featuresSeen: [],
+          cohortsSent: [],
+          dailyEvents: { day: "", count: 0 },
+        });
+        return oldId;
       },
       markCohortSent: (day) => set({ cohortsSent: [...new Set([...get().cohortsSent, day])] }),
       setFriendLabel: (friendLabel) => set({ friendLabel: friendLabel.slice(0, 40) }),

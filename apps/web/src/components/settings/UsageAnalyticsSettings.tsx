@@ -7,6 +7,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
+import { UsageDataViewer } from "./UsageDataViewer";
 
 export function UsageAnalyticsSettings() {
   const consent = useUsageAnalyticsStore((state) => state.consent);
@@ -42,7 +43,7 @@ export function UsageAnalyticsSettings() {
       />
       <SettingsRow
         title="Your install ID and privacy notice"
-        description={`Random ID: ${installId}. To delete your numbers, send this ID with Send feedback.`}
+        description={`Random ID: ${installId}. Use Delete my data below to start fresh.`}
         control={
           <div className="flex gap-2">
             <Button
@@ -62,6 +63,7 @@ export function UsageAnalyticsSettings() {
           </div>
         }
       />
+      <UsageDataViewer />
       {consent === "granted" ? (
         <SettingsRow
           title="Tester name (optional)"
