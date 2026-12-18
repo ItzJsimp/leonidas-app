@@ -7,7 +7,7 @@ export type TurnPerfProjection = Pick<
 > & { readonly thread?: Pick<OrchestrationV2ThreadProjection["thread"], "activeProviderThreadId"> };
 
 /** The numbers the chat's context meter shows. Null fields were not reported. */
-export interface TurnContext {
+interface TurnContext {
   readonly usedTokens: number;
   readonly maxTokens: number | null;
   readonly percentUsed: number | null;
@@ -112,7 +112,7 @@ export function turnContext(projection: TurnPerfProjection): TurnContext | null 
     cacheExpiresAt:
       live?.promptCacheExpiresAt ??
       (anchor !== undefined && live?.promptCacheTtlMs !== undefined
-        ? new Date(Date.parse(anchor) + live.promptCacheTtlMs).toISOString()
+        ? DateTime.formatIso(DateTime.makeUnsafe(Date.parse(anchor) + live.promptCacheTtlMs))
         : null),
     reportedAt: live?.updatedAt ?? null,
   };
