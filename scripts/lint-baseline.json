@@ -429,7 +429,7 @@
   "apps/web/src/components/taskBoard/FocusSection.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/taskBoard/TaskCreateDialog.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/taskBoard/TaskDashboard.tsx\tt3code(no-manual-memo)": 5,
-  "apps/web/src/components/taskBoard/TaskDetail.tsx\tt3code(no-manual-memo)": 5,
+  "apps/web/src/components/taskBoard/TaskDetail.tsx\tt3code(no-manual-memo)": 4,
   "apps/web/src/components/taskBoard/TaskHistory.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/taskBoard/TaskKanban.tsx\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/taskBoard/TaskKanban.tsx\tt3code(no-manual-memo)": 15,
