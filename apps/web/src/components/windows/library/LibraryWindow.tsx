@@ -14,6 +14,8 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 
+import { Starts } from "~/teach/Starts";
+
 import { packRows, skillRows } from "./skillRows";
 
 const TABS: readonly WindowTab[] = [
@@ -65,12 +67,15 @@ function Skills() {
   if (config === undefined) return <WindowLoading label="Reading your skills" />;
   if (total === 0) {
     return (
-      <WindowEmpty
-        icon={SparklesIcon}
-        title="No skills found yet"
-        line="Skills are saved instructions Leonidas can follow. They show here once an agent is connected and your AIOS folder has some."
-        action={{ label: "Connect an agent", to: "/settings/providers" }}
-      />
+      <div className="grid gap-4">
+        <WindowEmpty
+          icon={SparklesIcon}
+          title="No skills found yet"
+          line="Skills are saved instructions Leonidas can follow. They show here once an agent is connected and your AIOS folder has some."
+          action={{ label: "Connect an agent", to: "/settings/providers" }}
+        />
+        <Starts page="skills" className="pb-16" />
+      </div>
     );
   }
   return (

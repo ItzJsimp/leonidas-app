@@ -42,6 +42,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
 import { aiosFolderListQuery } from "~/state/taskBoard";
+import { Starts } from "~/teach/Starts";
 
 import { localDay, shortDay } from "../today/today.logic";
 import { type AreaCard, areaCards } from "./areaCards";
@@ -573,12 +574,15 @@ function Overview({ query }: { readonly query: string }) {
 
 function NoAiosFolder() {
   return (
-    <WindowEmpty
-      icon={BrainIcon}
-      title="No AIOS folder connected yet"
-      line="Connect your AIOS folder and the areas Leonidas keeps notes on show here."
-      action={{ label: "Connect your AIOS folder", to: "/tasks" }}
-    />
+    <div className="grid gap-4">
+      <WindowEmpty
+        icon={BrainIcon}
+        title="No AIOS folder connected yet"
+        line="Connect your AIOS folder and the areas Leonidas keeps notes on show here."
+        action={{ label: "Connect your AIOS folder", to: "/tasks" }}
+      />
+      <Starts page="memory" className="pb-16" />
+    </div>
   );
 }
 

@@ -1,5 +1,7 @@
 import { ClientSettingsSchema, PROVIDER_DISPLAY_NAMES, ServerSettings } from "@t3tools/contracts";
 
+import { START_PAGES, STARTS } from "../../teach/startsData";
+
 /**
  * Usage events: the only data Leonidas can send about how the app is used.
  * Every event has a fixed name and a fixed list of numeric or enum fields, so a
@@ -26,6 +28,7 @@ export const USAGE_EVENT_NAMES = [
   "update_installed",
   "feedback_sent",
   "job_turned_on",
+  "start_pressed",
   "tip_accepted",
   "tip_refused",
   "tour_finished",
@@ -107,6 +110,7 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   update_installed: [],
   feedback_sent: [],
   job_turned_on: [],
+  start_pressed: [],
   tip_accepted: [],
   tip_refused: [],
   // How many stops the user saw. The tour is the same for everyone, so this holds no personal data.
@@ -155,6 +159,17 @@ export function sanitizeUsageProperties(
       clean.element = element as string;
     }
   }
+  if (name === "start_pressed") {
+    // Page and start come from fixed lists, so no typed word can enter the event.
+    const page = properties.page;
+    const start = properties.start;
+    if ((START_PAGES as readonly unknown[]).includes(page)) {
+      clean.page = page as string;
+      if (STARTS[page as (typeof START_PAGES)[number]].some((entry) => entry.id === start)) {
+        clean.start = start as string;
+      }
+    }
+  }
   if (name === "setup_step_completed" || name === "setup_abandoned_at_step") {
     const step = properties.step;
     if ((USAGE_SETUP_STEP_IDS as readonly unknown[]).includes(step)) {
@@ -173,6 +188,7 @@ export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProp
   if (name === "settings_changed") return typeof props.key === "string";
   if (name === "error_shown") return typeof props.kind === "string";
   if (name === "ui_element_clicked") return typeof props.element === "string";
+  if (name === "start_pressed") return typeof props.page === "string";
   if (name === "messages_sent") return typeof props.count === "number" && props.count >= 1;
   if (name === "time_to_first_message") return typeof props.seconds === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;

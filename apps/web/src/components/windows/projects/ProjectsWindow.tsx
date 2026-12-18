@@ -12,6 +12,8 @@ import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { useAiosProjectRoot } from "~/components/workspace/useAiosProjectRoot";
 
+import { Starts } from "~/teach/Starts";
+
 import { RailWindow } from "../../twoState/RailWindow";
 import { activityLabel } from "./projects.logic";
 import { useProjectRows } from "./useProjectRows";
@@ -64,25 +66,28 @@ export function ProjectsWindow() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-12 text-center">
-          <FolderKanbanIcon aria-hidden className="size-6 text-muted-foreground" />
-          <p className="text-sm font-medium">No projects yet</p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            A project is a folder for one topic: its goal, rules and notes. A chat in it reads only
-            that folder, so answers improve and cost less.
-          </p>
-          <div className="mt-1 flex gap-2">
-            {canMakeProject ? (
-              <Button size="sm" onClick={openNewAiosProject}>
-                <PlusIcon aria-hidden />
-                New project
+        <div className="grid gap-4">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-6 py-12 text-center">
+            <FolderKanbanIcon aria-hidden className="size-6 text-muted-foreground" />
+            <p className="text-sm font-medium">No projects yet</p>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              A project is a folder for one topic: its goal, rules and notes. A chat in it reads
+              only that folder, so answers improve and cost less.
+            </p>
+            <div className="mt-1 flex gap-2">
+              {canMakeProject ? (
+                <Button size="sm" onClick={openNewAiosProject}>
+                  <PlusIcon aria-hidden />
+                  New project
+                </Button>
+              ) : null}
+              <Button size="sm" variant="outline" onClick={addProject}>
+                <FolderIcon aria-hidden />
+                Add a folder
               </Button>
-            ) : null}
-            <Button size="sm" variant="outline" onClick={addProject}>
-              <FolderIcon aria-hidden />
-              Add a folder
-            </Button>
+            </div>
           </div>
+          <Starts page="projects" actions={{ "add-folder": addProject }} className="pb-16" />
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">

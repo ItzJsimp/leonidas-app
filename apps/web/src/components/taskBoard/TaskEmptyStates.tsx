@@ -11,6 +11,8 @@ import {
   EmptyTitle,
 } from "~/components/ui/empty";
 
+import { Starts } from "~/teach/Starts";
+
 import { usePlacePrompt } from "./DirectionSection";
 
 export type TasksEmptyContext = {
@@ -42,21 +44,26 @@ export function TasksEmpty(props: TasksEmptyContext & { icon: ReactNode }) {
     : inbox && inbox.open > 0
       ? { label: "Show All tasks", run: inbox.onShowAll }
       : null;
+  // No search, no filter and no Inbox: the board has no tasks at all, so offer the starts.
+  const bare = !query && !onClearFilters && !inbox;
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">{props.icon}</EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      {action ? (
-        <EmptyContent>
-          <Button variant="outline" onClick={action.run}>
-            {action.label}
-          </Button>
-        </EmptyContent>
-      ) : null}
-    </Empty>
+    <div className="grid gap-4">
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">{props.icon}</EmptyMedia>
+          <EmptyTitle>{title}</EmptyTitle>
+          <EmptyDescription>{description}</EmptyDescription>
+        </EmptyHeader>
+        {action ? (
+          <EmptyContent>
+            <Button variant="outline" onClick={action.run}>
+              {action.label}
+            </Button>
+          </EmptyContent>
+        ) : null}
+      </Empty>
+      {bare ? <Starts page="tasks" className="pb-16" /> : null}
+    </div>
   );
 }
 

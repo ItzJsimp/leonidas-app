@@ -28,6 +28,7 @@ import { usePlacePrompt } from "~/components/taskBoard/DirectionSection";
 import { FIRST_PLAN_PROMPT } from "~/components/taskBoard/direction.logic";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { Starts } from "~/teach/Starts";
 
 import { RailWindow, WindowEmpty, WindowError, type WindowTab } from "../../twoState/RailWindow";
 import { Tip } from "../../twoState/Tip";
@@ -409,6 +410,7 @@ function Overview() {
   const now = useNowMs();
   const today = localDay(now);
   const cards = useTaskCards().data;
+  const goals = useGoals();
   const due = useMemo(
     () => (cards ? dueRows(cards.tasks, today, null).length : null),
     [cards, today],
@@ -425,15 +427,20 @@ function Overview() {
   if (data === null) return <OverviewSkeleton />;
   if (data.root === null) {
     return (
-      <WindowEmpty
-        icon={FolderSearchIcon}
-        title="No AIOS folder connected yet"
-        line="Your AIOS is the folder with your notes and tasks. Connect it and your priorities, tasks and goals show here."
-        action={{ label: "Connect your AIOS folder", to: "/tasks" }}
-      />
+      <div className="grid gap-4">
+        <WindowEmpty
+          icon={FolderSearchIcon}
+          title="No AIOS folder connected yet"
+          line="Your AIOS is the folder with your notes and tasks. Connect it and your priorities, tasks and goals show here."
+          action={{ label: "Connect your AIOS folder", to: "/tasks" }}
+        />
+        <Starts page="today" />
+      </div>
     );
   }
   const summary = prioritySummary(data.brief?.priorities);
+  // The starts show only while the page has no priorities and no goals.
+  const bare = summary.total === 0 && goals.data?.goals.length === 0;
   const dateLine = new Date(now).toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -442,6 +449,12 @@ function Overview() {
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">{dateLine}</p>
+      {bare ? (
+        <Starts
+          page="today"
+          prompts={{ "plan-day": planTodayPrompt(today), "set-goals": FIRST_PLAN_PROMPT }}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <Stat
           label="Priorities done"
