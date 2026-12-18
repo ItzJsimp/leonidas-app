@@ -152,7 +152,7 @@ describe("starter pack", () => {
     "../../../../packages/shared/src/subagentStarters",
   );
 
-  it("ships 7 starters that parse and resolve: 5 on, 2 off", () => {
+  it("ships 10 starters that parse and resolve: 5 on, 5 off", () => {
     const root = makeRoot();
     const directory = NodePath.join(root, ".agents", "subagents");
     NodeFs.mkdirSync(directory, { recursive: true });
@@ -163,7 +163,7 @@ describe("starter pack", () => {
 
     const specs = files.map((file) => resolveSubagentSpec(NodePath.join(directory, file)));
 
-    expect(specs).toHaveLength(7);
+    expect(specs).toHaveLength(10);
     expect(
       specs
         .filter((spec) => spec.enabled)
