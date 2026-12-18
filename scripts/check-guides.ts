@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - Release checks run before dependency installation, with Node built-ins only.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
@@ -13,6 +14,8 @@ interface GuideLike {
   readonly about?: unknown;
   readonly moves?: unknown;
   readonly questions?: unknown;
+  readonly introducedIn?: unknown;
+  readonly news?: unknown;
 }
 
 export interface GuideCheck {
@@ -35,6 +38,8 @@ export function groupIds(railSource: string): string[] {
 export function checkGuides(input: {
   railSource: string;
   guides: ReadonlyArray<GuideLike>;
+  /** Guide ids on `origin/main`. A guide not in this list is new and needs `introducedIn` and `news`. */
+  baseIds?: ReadonlyArray<string>;
 }): GuideCheck {
   const reasons: string[] = [];
   const byId = new Map(input.guides.map((g) => [String(g.id), g]));
@@ -64,7 +69,33 @@ export function checkGuides(input: {
         );
     }
   }
+  for (const guide of input.guides) {
+    const id = String(guide.id);
+    if (!input.baseIds || input.baseIds.includes(id)) continue;
+    if (typeof guide.introducedIn !== "string" || !guide.news)
+      reasons.push(
+        `New guide "${id}" needs introducedIn and news, so the update spotlight shows it`,
+      );
+  }
   return { ok: reasons.length === 0, reasons };
+}
+
+/** The ids in a guides source: the first argument of every `guide(...)` call. */
+export function guideIds(source: string): string[] {
+  return [...source.matchAll(/^\s*guide\(\s*"([a-z-]+)"/gm)].map((m) => m[1]!);
+}
+
+/** Guide ids on origin/main, or undefined when Git cannot show that file (the new-guide rule is skipped). */
+function baseGuideIds(): string[] | undefined {
+  try {
+    const source = NodeChildProcess.execFileSync("git", ["show", `origin/main:${GUIDES_FILE}`], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return guideIds(source);
+  } catch {
+    return undefined;
+  }
 }
 
 async function main() {
@@ -73,7 +104,7 @@ async function main() {
   const module = (await import(NodeURL.pathToFileURL(NodePath.join(root, GUIDES_FILE)).href)) as {
     GUIDES: ReadonlyArray<GuideLike>;
   };
-  const result = checkGuides({ railSource, guides: module.GUIDES });
+  const result = checkGuides({ railSource, guides: module.GUIDES, baseIds: baseGuideIds() });
   if (result.ok) {
     console.log("PASS");
     return;

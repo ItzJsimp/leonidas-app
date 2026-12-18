@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off - Tests exercise the dependency-free guide check.
 import * as NodeFS from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { checkGuides, groupIds, tabIds } from "./check-guides.ts";
+import { checkGuides, groupIds, guideIds, tabIds } from "./check-guides.ts";
 
 const RAIL = `
 export const RAIL_GROUP_LABELS = {
@@ -81,6 +81,25 @@ describe("guide check", () => {
   it("does not ask a group heading for Help questions", () => {
     const heading = guide("group-brain", { questions: undefined });
     expect(checkGuides({ railSource: RAIL, guides: [...ALL.slice(0, 3), heading] }).ok).toBe(true);
+  });
+
+  it("fails for a guide added since origin/main with no introducedIn and news", () => {
+    const baseIds = ["chat", "memory", "group-home", "group-brain"];
+    const added = [...ALL, guide("group-extra")];
+    const result = checkGuides({ railSource: RAIL, guides: added, baseIds });
+    expect(result.reasons).toEqual([
+      'New guide "group-extra" needs introducedIn and news, so the update spotlight shows it',
+    ]);
+    const news = { title: "T", line: "L", picture: [] };
+    const full = [...ALL, guide("group-extra", { introducedIn: "1.2.0", news })];
+    expect(checkGuides({ railSource: RAIL, guides: full, baseIds }).ok).toBe(true);
+    // An old guide needs neither, and no base list skips the rule.
+    expect(checkGuides({ railSource: RAIL, guides: ALL, baseIds }).ok).toBe(true);
+    expect(checkGuides({ railSource: RAIL, guides: added }).ok).toBe(true);
+  });
+
+  it("reads guide ids from one-line and multi-line calls", () => {
+    expect(guideIds('  guide("a", 1),\n  guide(\n    "b-c",\n    2),')).toEqual(["a", "b-c"]);
   });
 
   it("fails when the rail source cannot be read", () => {
