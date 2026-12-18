@@ -110,6 +110,22 @@ export const ImagesToolkit = Toolkit.make(
     }),
     success: ImagesGenerateResult,
   }),
+  Tool.make("leo_images_edit", {
+    ...common,
+    description:
+      "Edit a past image from the library. Pass its id as referenceItemId and the change as prompt. maskPng limits the edit. Same approval rule as leo_images_generate.",
+    parameters: Schema.Struct({
+      ...ImagesGenerateInput.fields,
+      projectId: Schema.optional(ProjectId),
+      referenceItemId: TrimmedNonEmptyString,
+      modelIds: Schema.optional(ImagesGenerateInput.fields.modelIds),
+      count: Schema.optional(ImagesGenerateInput.fields.count),
+      clientRequestId: ClientRequestId,
+      userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
+    }),
+    success: ImagesGenerateResult,
+  }),
   Tool.make("leo_images_compare", {
     ...common,
     description:

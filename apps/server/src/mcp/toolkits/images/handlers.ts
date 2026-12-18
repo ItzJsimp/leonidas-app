@@ -4,7 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, type ImagesGenerateInput } from "@t3tools/contracts";
 import * as ImageService from "#server/images/ImageService.ts";
 import { IMAGES_FOLDER, readStoredImages } from "#server/images/recipe.ts";
 import * as ProjectService from "#server/project/ProjectService.ts";
@@ -97,6 +97,41 @@ const hashRequestId = (chatKey: string, clientRequestId: string) =>
   NodeCrypto.createHash("sha256")
     .update(`${chatKey.length}:${chatKey}${clientRequestId}`)
     .digest("hex");
+
+// An edit is a generate that names a reference image, so both tools share this handler.
+type GenerateParams = Omit<
+  ImagesGenerateInput,
+  "projectId" | "modelIds" | "count" | "clientRequestId"
+> & {
+  readonly projectId?: Parameters<typeof project>[0];
+  readonly modelIds?: ImagesGenerateInput["modelIds"] | undefined;
+  readonly count?: number | undefined;
+  readonly clientRequestId: string;
+  readonly userApproved?: boolean | undefined;
+  readonly turnOffApproval?: boolean | undefined;
+};
+
+const generateImage = Effect.fn("ImagesMcp.generateImage")(function* (input: GenerateParams) {
+  const chatKey = yield* requireImageApproval(input);
+  const target = yield* project(input.projectId);
+  const state = yield* readProjectState(target);
+  const modelIds = input.modelIds ?? state.setup?.installedModelIds?.slice(0, 1) ?? [];
+  if (!modelIds.length)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "Set up a local image model in Images before generation.",
+    });
+  yield* recordImageApproval(chatKey, input);
+  return yield* (yield* ImageService.ImageService)
+    .generate(target, {
+      ...input,
+      clientRequestId: hashRequestId(chatKey, input.clientRequestId),
+      projectId: target.id,
+      modelIds,
+      count: input.count ?? 1,
+    })
+    .pipe(Effect.mapError(imageFailure));
+});
 
 export const layer = McpToolAccess.toLayer(ImagesToolkit, {
   leo_images_status: McpToolAccess.reads((input) =>
@@ -194,29 +229,8 @@ export const layer = McpToolAccess.toLayer(ImagesToolkit, {
       };
     }),
   ),
-  leo_images_generate: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const chatKey = yield* requireImageApproval(input);
-      const target = yield* project(input.projectId);
-      const state = yield* readProjectState(target);
-      const modelIds = input.modelIds ?? state.setup?.installedModelIds?.slice(0, 1) ?? [];
-      if (!modelIds.length)
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message: "Set up a local image model in Images before generation.",
-        });
-      yield* recordImageApproval(chatKey, input);
-      return yield* (yield* ImageService.ImageService)
-        .generate(target, {
-          ...input,
-          clientRequestId: hashRequestId(chatKey, input.clientRequestId),
-          projectId: target.id,
-          modelIds,
-          count: input.count ?? 1,
-        })
-        .pipe(Effect.mapError(imageFailure));
-    }),
-  ),
+  leo_images_generate: McpToolAccess.writes(generateImage),
+  leo_images_edit: McpToolAccess.writes(generateImage),
   leo_images_compare: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const chatKey = yield* requireImageApproval(input);

@@ -352,6 +352,20 @@ describe("Images MCP", () => {
     }).pipe(Effect.provide(server));
   });
 
+  it.effect("leo_images_edit forwards the reference image", () => {
+    const { server, submitted, call } = setup(["flux2klein"]);
+    return Effect.gen(function* () {
+      const ok = yield* call("leo_images_edit", {
+        prompt: "make it blue",
+        referenceItemId: "item-1",
+        clientRequestId: "edit-1",
+        userApproved: true,
+      });
+      expect(ok.isError).toBe(false);
+      expect(submitted[0]).toMatchObject({ prompt: "make it blue", referenceItemId: "item-1" });
+    }).pipe(Effect.provide(server));
+  });
+
   it.effect("requires approval for leo_images_compare and forwards caps failures", () => {
     const { server, submitted, call } = setup(["flux2klein", "zimage"]);
     return Effect.gen(function* () {
