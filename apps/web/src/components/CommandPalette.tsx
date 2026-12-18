@@ -1533,6 +1533,7 @@ function OpenCommandPaletteDialog(props: {
                 query: threadSearch.query,
                 matchCount: match.matchCount,
                 secondMatch: match.secondMatch,
+                thirdMatch: match.thirdMatch,
               }
             : undefined;
         },

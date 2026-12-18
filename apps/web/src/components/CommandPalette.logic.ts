@@ -142,6 +142,9 @@ export interface CommandPaletteThreadContentMatch {
   readonly secondMatch?:
     | { readonly source: "user" | "assistant"; readonly snippet: string }
     | undefined;
+  readonly thirdMatch?:
+    | { readonly source: "user" | "assistant"; readonly snippet: string }
+    | undefined;
 }
 
 export interface CommandPaletteItem {
