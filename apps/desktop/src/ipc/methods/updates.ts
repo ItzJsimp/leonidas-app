@@ -7,6 +7,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
@@ -57,6 +58,12 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
   result: DesktopUpdateActionResultSchema,
   handler: Effect.fn("desktop.ipc.updates.install")(function* () {
     const updates = yield* DesktopUpdates.DesktopUpdates;
+    const state = yield* updates.getState;
+    if (state.localUpdateSha !== undefined && state.status !== "downloaded") {
+      // A staged local build is applied by a plain relaunch, not by the installer.
+      yield* (yield* DesktopLifecycle.DesktopLifecycle).relaunch("local-runtime-update");
+      return { accepted: true, completed: false, failed: false, state };
+    }
     return yield* updates.install;
   }),
 });

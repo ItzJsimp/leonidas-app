@@ -26,6 +26,7 @@ import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
+import * as DesktopLocalRuntimeWatcher from "./DesktopLocalRuntimeWatcher.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
@@ -410,6 +411,9 @@ const startup = Effect.gen(function* () {
 
   yield* appIdentity.configure;
   yield* lifecycle.register;
+  yield* Effect.forkScoped(
+    DesktopLocalRuntimeWatcher.watchLocalRuntime(environment, updates, lifecycle),
+  );
   yield* clerk.configure;
 
   yield* electronApp.whenReady.pipe(
