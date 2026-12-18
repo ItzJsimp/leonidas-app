@@ -119,9 +119,13 @@ const levelOf = (state: DutyState, duty: Duty) =>
 
 /** One wake of the Duty loop: settle finished runs, then pick up waiting cards. */
 export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
+  let state = readDutyState(ports.stateFile);
+  // Duties are off by default: with no Duty and no run in flight, nothing else is read.
+  if (state.duties.length === 0 && Object.keys(state.active).length === 0) {
+    return { kind: "ran", started: 0, settled: 0 } as const;
+  }
   const gate = yield* ports.enabled;
   if (!gate.ok) return { kind: "disabled", reason: gate.reason } as const;
-  let state = readDutyState(ports.stateFile);
   const save = (next: DutyState) => {
     state = next;
     writeDutyState(ports.stateFile, state);
@@ -350,6 +354,14 @@ export function noteCreatedCard(
   if (agentId === null) return;
   writeDutyState(stateFile, {
     ...state,
-    created: { ...state.created, [slug]: { by: agentId, at: now.toISOString() } },
+    // Only today's cards count against the cap, so older entries are dropped and the map stays small.
+    created: {
+      ...Object.fromEntries(
+        Object.entries(state.created).filter(([, made]) =>
+          made.at.startsWith(now.toISOString().slice(0, 10)),
+        ),
+      ),
+      [slug]: { by: agentId, at: now.toISOString() },
+    },
   });
 }

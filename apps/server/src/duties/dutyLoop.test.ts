@@ -99,12 +99,16 @@ describe("dutyTick", () => {
     }),
   );
 
-  it.effect("starts nothing with no Duty, because Duties are off by default", () =>
-    Effect.gen(function* () {
-      const off = setup({}, [card("a")]);
-      yield* run(off.ports);
-      expect(off.calls.starts).toEqual([]);
-    }),
+  it.effect(
+    "starts nothing and reads no board with no Duty, because Duties are off by default",
+    () =>
+      Effect.gen(function* () {
+        const off = setup({}, [card("a")]);
+        let reads = 0;
+        yield* run({ ...off.ports, cards: Effect.sync(() => ((reads += 1), [card("a")])) });
+        expect(off.calls.starts).toEqual([]);
+        expect(reads).toBe(0);
+      }),
   );
 
   it.effect("shows a disabled state with the reason when there is no AIOS", () =>
