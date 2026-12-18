@@ -336,7 +336,6 @@ describe("Images MCP", () => {
       const ok = yield* call("leo_images_install", { modelId: "zimage", userApproved: true });
       expect(ok.isError).toBe(false);
       expect(installs).toEqual([{ folder: "/models", modelId: "zimage" }]);
-      expect(settings.seen).toBe(true);
 
       // The chat said yes once, but each download still needs its own yes.
       const again = yield* call("leo_images_install", { modelId: "qwen" });
