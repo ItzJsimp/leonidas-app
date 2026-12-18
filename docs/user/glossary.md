@@ -28,6 +28,7 @@ Code names (`thread`, `providerInstance`, `worktree`, `turn`, `T3CODE_*`, `@t3to
 | waiting messages      | Messages you sent while the AI was busy. They go out in order when it stops.                                          | queue, queued prompts                              |
 | send now              | Give the AI a new message while it works, without waiting for it to stop.                                             | steer, interrupt-and-send                          |
 | stop                  | End the reply now.                                                                                                    | interrupt, cancel turn, abort                      |
+| word help             | Marks hard words in AI replies. Hover or tap one to see what it means.                                                | glossary, jargon help                              |
 | go back               | Return the project files to how they were at one point in the chat.                                                   | rewind, revert to checkpoint, restore checkpoint   |
 | changes               | The lines the AI added, changed or removed in your files.                                                             | diff, patch, delta                                 |
 | usage                 | How much of your AI account limit you used.                                                                           | quota, tokens (in labels), credits                 |

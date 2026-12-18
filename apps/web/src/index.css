@@ -2228,6 +2228,28 @@ code {
   display: inline-block;
 }
 
+/* Word help: a quiet dotted underline. Links use color and no underline, so the two never look alike. */
+.chat-markdown .word-help-term {
+  cursor: help;
+  border-radius: 2px;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  transition: text-decoration-color 150ms ease-out;
+}
+
+.chat-markdown .word-help-term:hover,
+.chat-markdown .word-help-term[data-popup-open] {
+  text-decoration-color: color-mix(in oklab, currentColor 85%, transparent);
+}
+
+.chat-markdown .word-help-term:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .chat-markdown a {
   text-decoration: none;
 }

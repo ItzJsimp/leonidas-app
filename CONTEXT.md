@@ -49,6 +49,12 @@ One record per feature in `apps/web/src/teach/guides.ts`: id, page, name, line, 
 **Hover card**:
 The short guide line shows first on a tab, a sidebar heading or a named feature. The full card grows 1 second later, by hover or by keyboard focus. A small button keeps the plain short tooltip.
 
+**Word help**:
+Marks hard words in an AI reply and explains each one in a card, at the reader level the user picks: New, Learning or Pro.
+
+**Word entry**:
+One hard word in the shipped list: the term, its other forms, the lowest reader level that needs it, a plain meaning and one example.
+
 ### Orchestration
 
 **Command**:

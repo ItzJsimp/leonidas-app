@@ -349,6 +349,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["latex tex katex equations formulas markdown"],
   },
   {
+    id: "word-help",
+    title: "Word help",
+    to: "/settings/appearance",
+    searchTerms: ["explain words jargon glossary dictionary terms meaning learn underline"],
+  },
+  {
     id: "calm-motion",
     title: "Calm motion",
     to: "/settings/appearance",

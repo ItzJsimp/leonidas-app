@@ -118,6 +118,8 @@ import {
   renderCodexFileCitationsAsMarkdown,
 } from "@t3tools/shared/codexMarkdownDirectives";
 import { renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
+import { rehypeWordHelp } from "../wordHelp/wordHelp.logic";
+import { WordHelpTerm } from "../wordHelp/WordHelpTerm";
 import {
   resolveMarkdownMediaPreview,
   type ExpandedImagePreview,
@@ -256,6 +258,8 @@ interface ChatMarkdownProps {
       text nests under the heading that introduces it, such as a chat message's
       author. Rendered tags and their styling are unchanged. */
   headingLevelOffset?: number | undefined;
+  /** Marks hard words at the Word help level in Settings once the reply finishes. */
+  wordHelp?: boolean | undefined;
 }
 
 export interface ChatMarkdownContextReference {
@@ -2771,6 +2775,11 @@ const CHAT_MARKDOWN_COMPONENTS = {
     }
     return <div {...props}>{children}</div>;
   },
+  abbr: function MarkdownAbbr({ node, children, ...props }) {
+    const wordId = node?.properties?.dataWordHelp;
+    if (typeof wordId === "string") return <WordHelpTerm id={wordId}>{children}</WordHelpTerm>;
+    return <abbr {...props}>{children}</abbr>;
+  },
   p: function MarkdownParagraph({ node: _node, children, ...props }) {
     const { skills, subagents } = use(ChatMarkdownRendererContext);
     return <p {...props}>{renderSkillInlineMarkdownChildren(children, skills, subagents)}</p>;
@@ -3412,6 +3421,7 @@ function ChatMarkdown({
   lineBreaks = false,
   parseRawHtml = true,
   extraRemarkPlugins = EMPTY_REMARK_PLUGINS,
+  wordHelp,
   ...props
 }: ChatMarkdownProps) {
   const {
@@ -3438,6 +3448,16 @@ function ChatMarkdown({
     return plugins;
   }, [extraRemarkPlugins, incrementalParsing, lineBreaks, mathEnabled]);
 
+  const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
+  const markWords = wordHelp === true && props.isStreaming !== true;
+  const baseRehypePlugins = parseRawHtml
+    ? CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
+    : CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS;
+  const rehypePlugins: NonNullable<ReactMarkdownOptions["rehypePlugins"]> =
+    markWords && wordHelpLevel !== "off"
+      ? [...baseRehypePlugins, [rehypeWordHelp, { level: wordHelpLevel }]]
+      : baseRehypePlugins;
+
   // react-markdown converts unparsed HTML nodes to text when skipHtml is false.
   // Keep that behavior explicit because literal mode depends on escaping the
   // complete source token instead of dropping it from the rendered message.
@@ -3457,11 +3477,7 @@ function ChatMarkdown({
       <ChatMarkdownRendererContext value={componentState}>
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
-          rehypePlugins={
-            parseRawHtml
-              ? CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
-              : CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS
-          }
+          rehypePlugins={rehypePlugins}
           skipHtml={false}
           components={CHAT_MARKDOWN_COMPONENTS}
           urlTransform={markdownUrlTransform}
