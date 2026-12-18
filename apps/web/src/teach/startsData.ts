@@ -248,27 +248,6 @@ export const STARTS: Readonly<Record<StartPage, readonly Start[]>> = {
       action: "connect-mail",
       until: "mail",
     },
-    {
-      id: "sort-inbox",
-      name: "Sort my inbox",
-      line: "{ai} drafts labels. I approve each one.",
-      prompt: `Look at my inbox. Suggest labels for my mail. Do not change any email. I will approve each label first.`,
-      needs: "mail",
-    },
-    {
-      id: "draft-replies",
-      name: "Draft replies",
-      line: "{ai} drafts 3 replies. I read them before I send.",
-      prompt: `Draft 3 replies to the emails that need an answer. Save them as drafts only. Do not send anything.`,
-      needs: "mail",
-    },
-    {
-      id: "morning-mail",
-      name: "Morning mail summary",
-      line: "A short summary of new mail at 8:00 AM.",
-      route: "/automations",
-      needs: "mail",
-    },
   ],
   scribe: [
     {

@@ -52,7 +52,7 @@ it("runs the control of the page and leaves out a start the page cannot wire", a
   expect(bare.getByRole("button", { name: /Add a folder I work in/ }).elements()).toHaveLength(0);
 });
 
-it("shows only the connect step on Mail until Mail is connected", async () => {
+it("shows the connect step on Mail and nothing once Mail is connected", async () => {
   vi.clearAllMocks();
   mocks.providers = signedIn;
   const connect = vi.fn();
@@ -60,8 +60,6 @@ it("shows only the connect step on Mail until Mail is connected", async () => {
     <Starts page="mail" actions={{ "connect-mail": connect }} connected={{ mail: false }} />,
   );
   await expect.element(screen.getByRole("button", { name: /Connect Gmail/ })).toBeVisible();
-  expect(screen.getByRole("button", { name: /Sort my inbox/ }).elements()).toHaveLength(0);
   await using after = await render(<Starts page="mail" connected={{ mail: true }} />);
-  await expect.element(after.getByRole("button", { name: /Sort my inbox/ })).toBeVisible();
   expect(after.getByRole("button", { name: /Connect Gmail/ }).elements()).toHaveLength(0);
 });

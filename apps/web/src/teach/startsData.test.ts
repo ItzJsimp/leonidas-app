@@ -13,7 +13,7 @@ const COUNTS: Record<(typeof START_PAGES)[number], number> = {
   agents: 4,
   images: 3,
   files: 3,
-  mail: 4,
+  mail: 1,
   scribe: 3,
   marketing: 3,
   content: 3,
