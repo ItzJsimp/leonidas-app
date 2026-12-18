@@ -3187,6 +3187,7 @@ const make = Effect.gen(function* () {
           dailyCapUsd: subagentCapFor(targetProvider, delegationSettings.subagentDailyCapUsd),
           agentStartsAllowed: delegationSettings.subagentAgentStartsEnabled,
           maxRunningChildren: delegationSettings.subagentMaxRunningChildren,
+          bannedModels: delegationSettings.subagentBannedModels,
           ...(input.userRequested === undefined ? {} : { userRequested: input.userRequested }),
           rate:
             usageService.rateFor === undefined
