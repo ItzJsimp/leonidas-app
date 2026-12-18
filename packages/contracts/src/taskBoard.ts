@@ -313,7 +313,11 @@ export type TaskBoardWorkspaceSnapshot = typeof TaskBoardWorkspaceSnapshot.Type;
 export const AiosWorkspaceId = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const workspaceScope = { workspaceId: Schema.optional(AiosWorkspaceId) };
 
-export const TaskBoardWorkspaceInput = Schema.Struct({ ...workspaceScope });
+export const TaskBoardWorkspaceInput = Schema.Struct({
+  ...workspaceScope,
+  // Only the cards linked to this chat. An older server ignores it and sends the whole board.
+  threadId: Schema.optional(TrimmedNonEmptyString),
+});
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
 
 // Patches one AIOS card in place. `projectSlug: null` unlinks it from its project.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { taskChats, taskPresence } from "./taskPresence.ts";
+import { onlyCardsLinkedTo, taskChats, taskPresence } from "./taskPresence.ts";
 
 const shell = (id: string, activityRunStatus: string | null | undefined) =>
   [
@@ -85,5 +85,20 @@ describe("taskChats", () => {
       ["c", "waiting"],
       ["a", "idle"],
     ]);
+  });
+});
+
+describe("onlyCardsLinkedTo", () => {
+  it("keeps cards that list the chat or claim it", () => {
+    const cards = [
+      { id: "a", threadIds: ["t1", "t2"], claimedAgent: null },
+      { id: "b", threadIds: [], claimedAgent: { threadId: "t1" } },
+      { id: "c", threadIds: ["t3"], claimedAgent: null },
+    ] as unknown as Parameters<typeof onlyCardsLinkedTo>[0];
+    expect(onlyCardsLinkedTo(cards, "t1").map((card) => (card as { id: string }).id)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(onlyCardsLinkedTo(cards, "none")).toEqual([]);
   });
 });
