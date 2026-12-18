@@ -2,7 +2,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, TaskBoardTaskPriority, TaskBoardTaskStatus } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  TaskBoardTaskPriority,
+  TaskBoardTaskStatus,
+  TaskBoardTeamMember,
+} from "@t3tools/contracts";
 import { useState } from "react";
 
 import { workspaceScopeInput } from "~/components/workspace/aiosWorkspace.logic";
@@ -12,7 +17,14 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/compone
 import { taskBoardApplyChangeSet } from "~/state/taskBoard";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { bulkChanges, summarizeChangeSet, type BulkAction } from "./bulkSelect.logic";
+import {
+  BULK_DUE_PRESETS,
+  bulkChanges,
+  bulkDueFor,
+  summarizeChangeSet,
+  type BulkAction,
+} from "./bulkSelect.logic";
+import { ownerPickerItems } from "./owner.logic";
 import { priorityLabel, statusLabel } from "./taskBoard.logic";
 import { capBadge, type RailEntry } from "./tasksPage.logic";
 import { failureText } from "./useTaskActions.logic";
@@ -33,6 +45,8 @@ export function TaskBulkBar(props: {
   readonly member: string;
   readonly checked: ReadonlySet<string>;
   readonly entries: ReadonlyArray<RailEntry>;
+  readonly team: ReadonlyArray<TaskBoardTeamMember>;
+  readonly now: number;
   readonly onClear: () => void;
   readonly onChanged: () => void;
 }) {
@@ -118,6 +132,39 @@ export function TaskBulkBar(props: {
                   {priorityLabel(priority)}
                 </MenuItem>
               ))}
+            </MenuPopup>
+          </Menu>
+          <Menu>
+            <MenuTrigger render={<Button size="xs" variant="outline" disabled={busy} />}>
+              Set due
+            </MenuTrigger>
+            <MenuPopup align="start">
+              {BULK_DUE_PRESETS.map((preset) => (
+                <MenuItem
+                  key={preset.label}
+                  onClick={() => apply({ kind: "due", due: bulkDueFor(preset.days, props.now) })}
+                >
+                  {preset.label}
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+          <Menu>
+            <MenuTrigger render={<Button size="xs" variant="outline" disabled={busy} />}>
+              Assign to
+            </MenuTrigger>
+            <MenuPopup align="start">
+              {ownerPickerItems(props.team, null).map((item) => (
+                <MenuItem
+                  key={item.value}
+                  onClick={() => apply({ kind: "assignee", assignee: item.value })}
+                >
+                  {item.label}
+                </MenuItem>
+              ))}
+              <MenuItem onClick={() => apply({ kind: "assignee", assignee: null })}>
+                Anyone (available to take)
+              </MenuItem>
             </MenuPopup>
           </Menu>
           <Button
