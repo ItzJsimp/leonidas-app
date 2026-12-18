@@ -15,12 +15,16 @@ export interface EnvironmentThreadSearchMatch extends OrchestrationThreadSearchM
 export interface ThreadSearchResultsState {
   readonly matches: ReadonlyArray<EnvironmentThreadSearchMatch>;
   readonly isLoading: boolean;
+  /** Chats that match across all environments, before the limit. */
+  readonly totalCount: number;
 }
 
 const ThreadSearchFilters = Schema.Struct({
   projectIds: OrchestrationSearchThreadsInput.fields.projectIds,
   after: OrchestrationSearchThreadsInput.fields.after,
   before: OrchestrationSearchThreadsInput.fields.before,
+  sort: OrchestrationSearchThreadsInput.fields.sort,
+  limit: OrchestrationSearchThreadsInput.fields.limit,
 });
 export type ThreadSearchFilters = typeof ThreadSearchFilters.Type;
 
@@ -40,10 +44,7 @@ export function makeThreadSearchKey(
 ): string {
   const sortedEnvironmentIds = [...environmentIds].sort((left, right) => left.localeCompare(right));
   const hasFilters =
-    filters !== undefined &&
-    (filters.projectIds !== undefined ||
-      filters.after !== undefined ||
-      filters.before !== undefined);
+    filters !== undefined && Object.values(filters).some((value) => value !== undefined);
   return JSON.stringify(
     hasFilters
       ? [
@@ -86,18 +87,20 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
     Atom.make((get): ThreadSearchResultsState => {
       const parsedKey = parseThreadSearchKey(key);
       if (Option.isNone(parsedKey)) {
-        return { matches: [], isLoading: false };
+        return { matches: [], isLoading: false, totalCount: 0 };
       }
 
       const [environmentIds, query, filters] = parsedKey.value;
       const matches: EnvironmentThreadSearchMatch[] = [];
       let isLoading = false;
+      let totalCount = 0;
 
       for (const environmentId of environmentIds) {
         const result = get(options.getSearchAtom(environmentId, query, filters));
         isLoading ||= result.waiting;
         const value = Option.getOrNull(AsyncResult.value(result));
         if (value !== null) {
+          totalCount += value.totalCount ?? value.matches.length;
           matches.push(
             ...value.matches.map((match) => ({
               ...match,
@@ -107,7 +110,7 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
         }
       }
 
-      return { matches, isLoading };
+      return { matches, isLoading, totalCount };
     }).pipe(Atom.withLabel(`${options.labelPrefix}:${key}`)),
   );
 }

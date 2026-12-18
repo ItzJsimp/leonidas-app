@@ -86,8 +86,8 @@ it("ignores invalid search keys", () => {
     const state = registry.get(searchAtom(makeThreadSearchKey([envA], "a".repeat(201))));
     const malformedState = registry.get(searchAtom("not json{{"));
 
-    expect(state).toEqual({ matches: [], isLoading: false });
-    expect(malformedState).toEqual({ matches: [], isLoading: false });
+    expect(state).toEqual({ matches: [], isLoading: false, totalCount: 0 });
+    expect(malformedState).toEqual({ matches: [], isLoading: false, totalCount: 0 });
     expect(searchCount).toBe(0);
   } finally {
     registry.dispose();
@@ -123,6 +123,7 @@ it("merges successful environments and silently ignores failures", () => {
   expect(state).toEqual({
     matches: [{ ...result.matches[0], environmentId: envA }],
     isLoading: false,
+    totalCount: 1,
   });
   expect(threadSearchMatchKey(state.matches[0]!)).toBe('["env-a","thread-a"]');
 
@@ -158,4 +159,11 @@ it("passes the filters from the key to the search", () => {
 
   expect(seen).toEqual([filters, undefined]);
   registry.dispose();
+});
+
+it("keys the search by sort and limit", () => {
+  const base = makeThreadSearchKey([envA], "needle");
+  const newest = makeThreadSearchKey([envA], "needle", { sort: "newest", limit: 50 });
+  expect(newest).not.toBe(base);
+  expect(newest).not.toBe(makeThreadSearchKey([envA], "needle", { sort: "newest", limit: 100 }));
 });

@@ -90,4 +90,5 @@ it("counts the matching messages a result row does not show", () => {
   expect(threadSearchMoreCount({ matchCount: 3 })).toBe(2);
   expect(threadSearchMoreCount({ matchCount: 3, secondMatch: {} })).toBe(1);
   expect(threadSearchMoreCount({ matchCount: 2, secondMatch: {} })).toBe(0);
+  expect(threadSearchMoreCount({ matchCount: 5, secondMatch: {}, thirdMatch: {} })).toBe(2);
 });

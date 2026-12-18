@@ -114,7 +114,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { InlineButton } from "../ui/button";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 
-function compactSidebarTimeLabel(label: string): string {
+export function compactSidebarTimeLabel(label: string): string {
   if (label === "just now") return "now";
   return label.endsWith(" ago") ? label.slice(0, -4) : label;
 }

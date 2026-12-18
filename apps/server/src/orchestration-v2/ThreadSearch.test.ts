@@ -288,6 +288,50 @@ it.layer(layerTest)("ThreadSearch", (it) => {
     }),
   );
 
+  it.effect("sorts newest or by relevance, counts every chat", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const search = yield* ThreadSearch.ThreadSearch;
+      const project = ProjectId.make("project:sort");
+      yield* createProject(project);
+      const partialOld = ThreadId.make("thread:sort-partial-old");
+      const whole = ThreadId.make("thread:sort-whole");
+      const partialNew = ThreadId.make("thread:sort-partial-new");
+      const many = ThreadId.make("thread:sort-many");
+      yield* Effect.forEach(
+        [
+          thread(partialOld, project),
+          message(partialOld, "sort-partial-old", "user", "marmosetset overview", { minute: 10 }),
+          thread(whole, project),
+          message(whole, "sort-whole", "user", "the marmoset.md list", { minute: 5 }),
+          thread(partialNew, project),
+          message(partialNew, "sort-partial-new", "user", "marmosets audit", { minute: 20 }),
+          thread(many, project),
+          message(many, "many-1", "user", "wombat one", { minute: 1 }),
+          message(many, "many-2", "user", "wombat two", { minute: 2 }),
+          message(many, "many-3", "user", "wombat three", { minute: 3 }),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const ids = (input: { readonly sort?: "newest" | "relevance"; readonly limit?: number }) =>
+        search
+          .search({ query: "marmoset", ...input })
+          .pipe(Effect.map((result) => result.matches.map((match) => match.threadId)));
+
+      // A whole word beats a partial hit even though it is the oldest message.
+      assert.equal((yield* ids({ sort: "relevance" }))[0], whole);
+      assert.deepEqual(yield* ids({ sort: "newest" }), [partialNew, partialOld, whole]);
+      const page = yield* search.search({ query: "marmoset", sort: "newest", limit: 2 });
+      assert.deepEqual([page.matches.length, page.totalCount], [2, 3]);
+      const wombat = (yield* search.search({ query: "wombat", sort: "newest" })).matches[0];
+      assert.deepEqual(
+        [wombat?.snippet, wombat?.secondMatch?.snippet, wombat?.thirdMatch?.snippet],
+        ["wombat three", "wombat two", "wombat one"],
+      );
+    }),
+  );
+
   it.effect("keeps the index current as messages stream, finish and are removed", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

@@ -50,6 +50,7 @@ import {
 
 import { ChevronDownIcon, CheckIcon, FolderIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -114,7 +115,6 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
 import {
   useEnvironmentIdentities,
-  useConnectedEnvironmentIds,
   useEnvironmentMachines,
   usePrimaryEnvironmentId,
 } from "../state/environments";
@@ -128,7 +128,6 @@ import { environmentServerConfigsAtom, primaryServerKeybindingsAtom } from "../s
 
 import { threadEnvironment } from "../state/threads";
 
-import { useThreadSearch } from "../state/queries";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
 import {
@@ -175,7 +174,6 @@ import {
   resolveSidebarThreadStatus,
   floatThreadsNeedingUser,
   resolveThreadLastVisitedAt,
-  searchSidebarThreads,
   shouldCreateNewThreadInCurrentProject,
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
@@ -237,8 +235,7 @@ import { groupSidebarThreads, sidebarStatusLane } from "./sidebar/sidebarView.lo
 import { useSidebarViewStore } from "./sidebar/sidebarViewStore";
 import { useArchiveMerge } from "./sidebar/useArchiveMerge";
 import { SidebarSearchFilters } from "./sidebar/SidebarSearchFilters";
-import { searchRangeAfter, type SidebarSearchRange } from "./sidebar/SidebarSearchFilters.logic";
-
+import { useSidebarThreadSearch } from "./sidebar/useSidebarThreadSearch";
 import { TooltipProvider } from "./ui/tooltip";
 
 import { composerDraftHasUserContent, DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -1023,41 +1020,19 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   );
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  // Search ignores the project scope and other sidebar filters: it covers every chat.
-  const searchableThreads = useMemo(() => filterSidebarV2VisibleThreads(threads, null), [threads]);
-  const searchEnvironmentIds = useConnectedEnvironmentIds();
-  const [searchRange, setSearchRange] = useState<SidebarSearchRange>("any");
-  const searchFilters = useMemo(() => {
-    const after = searchRangeAfter(searchRange, new Date());
-    return after === undefined ? {} : { after };
-  }, [searchRange]);
-  // useThreadSearch owns the debounce and the two-character floor.
-  const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery, searchFilters);
-  const threadSearchMatchByKey = useMemo(
-    () =>
-      new Map(threadSearch.matches.map((match) => [threadSearchMatchKey(match), match] as const)),
-    [threadSearch.matches],
-  );
-  const threadSearchResults = useMemo(() => {
-    const after = searchFilters.after;
-    // Title matches have no message time, so the range applies to the thread's last activity.
-    const inRange =
-      after === undefined
-        ? searchableThreads
-        : searchableThreads.filter((thread) => (thread.updatedAt ?? thread.createdAt) >= after);
-    return searchSidebarThreads(
-      inRange,
-      threadSearchQuery,
-      new Set(threadSearchMatchByKey.keys()),
-      (thread) => projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title,
-    );
-  }, [
-    searchableThreads,
-    searchFilters.after,
-    threadSearchQuery,
+  const {
+    searchRange,
+    setSearchRange,
+    searchSort,
+    setSearchSort,
+    matches: threadSearchMatches,
+    totalCount: threadSearchTotalCount,
+    isThreadSearchPending,
     threadSearchMatchByKey,
-    projectByKey,
-  ]);
+    threadSearchResults,
+    searchDateGroupByIndex,
+    showMore: showMoreSearchResults,
+  } = useSidebarThreadSearch(threads, threadSearchQuery, projectByKey);
   const threadSearchResultOrderKey = threadSearchResults
     .map((thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)))
     .join("\0");
@@ -3672,7 +3647,12 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           >
             <SidebarGroup className="flex-1" role="presentation">
               {isSearchingThreads ? (
-                <SidebarSearchFilters range={searchRange} onRangeChange={setSearchRange} />
+                <SidebarSearchFilters
+                  range={searchRange}
+                  onRangeChange={setSearchRange}
+                  sort={searchSort}
+                  onSortChange={setSearchSort}
+                />
               ) : null}
               {isSearchingThreads ? (
                 threadSearchResults.length > 0 ? (
@@ -3692,56 +3672,76 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                         const threadKey = scopedThreadKey(
                           scopeThreadRef(thread.environmentId, thread.id),
                         );
+                        const dateGroup = searchDateGroupByIndex.get(index);
                         return (
-                          <SidebarSearchResultRow
-                            isSettled={settledThreadKeys.has(threadKey)}
-                            key={threadKey}
-                            thread={thread}
-                            project={
-                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
-                              null
-                            }
-                            projectDisplayName={
-                              projectDisplayNameByKey.get(
-                                `${thread.environmentId}:${thread.projectId}`,
-                              ) ?? null
-                            }
-                            environmentLabel={
-                              environmentLabelById.get(thread.environmentId) ?? null
-                            }
-                            environmentMachine={
-                              environmentMachineById.get(thread.environmentId) ?? "server"
-                            }
-                            providerEntryByInstanceId={
-                              providerEntriesByEnvironment.get(thread.environmentId) ??
-                              EMPTY_PROVIDER_ENTRIES
-                            }
-                            isHighlighted={activeSearchResultIndex === index}
-                            isRouteActive={routeThreadKey === threadKey}
-                            resultId={`sidebar-thread-search-result-${index}`}
-                            searchMatch={
-                              threadSearchMatchByKey.get(
-                                threadSearchMatchKey({
-                                  environmentId: thread.environmentId,
-                                  threadId: thread.id,
-                                }),
-                              ) ?? null
-                            }
-                            searchQuery={threadSearchQuery}
-                            onHighlight={() => setActiveSearchResultIndex(index)}
-                            onSelect={() => selectThreadSearchResult(thread)}
-                            onFileDropThreads={handleThreadFileDrop}
-                          />
+                          <Fragment key={threadKey}>
+                            {dateGroup === undefined ? null : (
+                              <li
+                                role="presentation"
+                                className="list-none px-2.5 pt-2 pb-1 text-xs font-medium text-muted-foreground first:pt-0"
+                              >
+                                {dateGroup}
+                              </li>
+                            )}
+                            <SidebarSearchResultRow
+                              isSettled={settledThreadKeys.has(threadKey)}
+                              thread={thread}
+                              project={
+                                projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                                null
+                              }
+                              projectDisplayName={
+                                projectDisplayNameByKey.get(
+                                  `${thread.environmentId}:${thread.projectId}`,
+                                ) ?? null
+                              }
+                              environmentLabel={
+                                environmentLabelById.get(thread.environmentId) ?? null
+                              }
+                              environmentMachine={
+                                environmentMachineById.get(thread.environmentId) ?? "server"
+                              }
+                              providerEntryByInstanceId={
+                                providerEntriesByEnvironment.get(thread.environmentId) ??
+                                EMPTY_PROVIDER_ENTRIES
+                              }
+                              isHighlighted={activeSearchResultIndex === index}
+                              isRouteActive={routeThreadKey === threadKey}
+                              resultId={`sidebar-thread-search-result-${index}`}
+                              searchMatch={
+                                threadSearchMatchByKey.get(
+                                  threadSearchMatchKey({
+                                    environmentId: thread.environmentId,
+                                    threadId: thread.id,
+                                  }),
+                                ) ?? null
+                              }
+                              searchQuery={threadSearchQuery}
+                              onHighlight={() => setActiveSearchResultIndex(index)}
+                              onSelect={() => selectThreadSearchResult(thread)}
+                              onFileDropThreads={handleThreadFileDrop}
+                            />
+                          </Fragment>
                         );
                       })}
                     </ul>
+                    {threadSearchTotalCount > threadSearchMatches.length ? (
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+                        <span role="status">
+                          Showing {threadSearchMatches.length} of {threadSearchTotalCount} chats
+                        </span>
+                        <Button size="xs" variant="outline" onClick={showMoreSearchResults}>
+                          Show more
+                        </Button>
+                      </div>
+                    ) : null}
                   </TooltipProvider>
                 ) : (
                   <p
                     role="status"
                     className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
                   >
-                    {threadSearch.isPending ? "Searching chat messages…" : "No chats found"}
+                    {isThreadSearchPending ? "Searching chat messages…" : "No chats found"}
                   </p>
                 )
               ) : null}
