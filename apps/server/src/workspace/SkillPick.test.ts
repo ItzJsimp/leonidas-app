@@ -63,6 +63,8 @@ const chatModel = () => {
     },
   };
 };
+/** A text service with no chat model, so "auto" skips straight to the free engines. */
+const noChat = {};
 const groqKey = Effect.succeed(Option.some("gsk-test"));
 const noGroqKey = Effect.succeed(Option.none<string>());
 
@@ -72,7 +74,7 @@ it.effect("auto asks the OpenRouter free model first, with the saved key", () =>
       "openrouter.ai": () => reply([{ name: "diagnosing-bugs", reason: "find the cause" }]),
     });
     const chat = chatModel();
-    const result = yield* make(chat.service as never, settings(OPENROUTER), {
+    const result = yield* make(noChat as never, settings(OPENROUTER), {
       groqKey,
       fetch: fetcher,
     }).pick(request);
@@ -103,7 +105,7 @@ it.effect(
         "openrouter.ai": () => new Response("", { status: 429 }),
         "groq.com": () => reply([{ name: "tdd", reason: "test first" }]),
       });
-      const service = make(chatModel().service as never, settings(OPENROUTER), {
+      const service = make(noChat as never, settings(OPENROUTER), {
         groqKey,
         fetch: fetcher,
         now: () => clock,
@@ -126,33 +128,53 @@ it.effect(
     }),
 );
 
-it.effect("auto never uses the paid chat model, even when every free engine is missing", () =>
+it.effect("auto asks the chat model first and stops there when it answers", () =>
+  Effect.gen(function* () {
+    const { calls, fetcher } = fakeFetch({ "openrouter.ai": () => reply([]) });
+    const chat = chatModel();
+    const result = yield* make(chat.service as never, settings(OPENROUTER), {
+      groqKey,
+      fetch: fetcher,
+    }).pick(request);
+    expect(result).toMatchObject({ engine: "chat", modelUsed: true });
+    expect(chat.seen.calls).toBe(1);
+    expect(calls).toHaveLength(0);
+  }),
+);
+
+it.effect(
+  "auto moves to the free engines when the chat model fails, and skips chat next time",
+  () =>
+    Effect.gen(function* () {
+      const { calls, fetcher } = fakeFetch({
+        "openrouter.ai": () => reply([{ name: "tdd", reason: "free model" }]),
+      });
+      const seen = { calls: 0 };
+      const failing = {
+        pickSkills: () => {
+          seen.calls += 1;
+          return Effect.fail(new Error("no provider signed in"));
+        },
+      };
+      const picker = make(failing as never, settings(OPENROUTER), { groqKey, fetch: fetcher });
+      const first = yield* picker.pick(request);
+      const second = yield* picker.pick(request);
+      expect(first).toMatchObject({ engine: "openrouter", modelUsed: true });
+      expect(second).toMatchObject({ engine: "openrouter", modelUsed: true });
+      expect(seen.calls).toBe(1);
+      expect(calls).toHaveLength(2);
+    }),
+);
+
+it.effect("auto with no chat model and no free engine answers nothing", () =>
   Effect.gen(function* () {
     const { calls, fetcher } = fakeFetch({});
-    const chat = chatModel();
-    const result = yield* make(chat.service as never, settings(), {
+    const result = yield* make({} as never, settings(), {
       groqKey: noGroqKey,
       fetch: fetcher,
     }).pick(request);
     expect(result).toEqual({ picks: [], modelUsed: false });
     expect(calls).toHaveLength(0);
-    expect(chat.seen.calls).toBe(0);
-  }),
-);
-
-it.effect("auto never uses the paid chat model when every free engine fails", () =>
-  Effect.gen(function* () {
-    const { fetcher } = fakeFetch({
-      "openrouter.ai": () => new Response("", { status: 500 }),
-      "groq.com": () => new Response("not json", { status: 200 }),
-    });
-    const chat = chatModel();
-    const result = yield* make(chat.service as never, settings(OPENROUTER), {
-      groqKey,
-      fetch: fetcher,
-    }).pick({ ...request, localModel: "gemma4:12b" });
-    expect(result.modelUsed).toBe(false);
-    expect(chat.seen.calls).toBe(0);
   }),
 );
 
@@ -161,7 +183,7 @@ it.effect("a local model joins auto only when the user names one, and sends no k
     const { calls, fetcher } = fakeFetch({
       "127.0.0.1:11434": () => reply([{ name: "tdd", reason: "local" }]),
     });
-    const service = make(chatModel().service as never, settings(), {
+    const service = make(noChat as never, settings(), {
       groqKey: noGroqKey,
       fetch: fetcher,
     });
@@ -185,7 +207,7 @@ it.effect("an explicit engine runs alone", () =>
   }),
 );
 
-it.effect("chat is the only choice that uses the chat model", () =>
+it.effect("choosing chat asks only the chat model", () =>
   Effect.gen(function* () {
     const { calls, fetcher } = fakeFetch({});
     const chat = chatModel();
@@ -223,7 +245,7 @@ it.effect("drops invented and repeated skill names from a model reply", () =>
           { name: "tdd", reason: "again" },
         ]),
     });
-    const result = yield* make(chatModel().service as never, settings(OPENROUTER), {
+    const result = yield* make(noChat as never, settings(OPENROUTER), {
       groqKey: noGroqKey,
       fetch: fetcher,
     }).pick(request);
@@ -248,14 +270,14 @@ it.effect(
           }),
         );
       const a = fakeFetch({ "openrouter.ai": wrapped });
-      const r1 = yield* make(chatModel().service as never, settings(OPENROUTER), {
+      const r1 = yield* make(noChat as never, settings(OPENROUTER), {
         groqKey: noGroqKey,
         fetch: a.fetcher,
       }).pick(request);
       expect(r1.picks.map((p) => p.name)).toEqual(["tdd"]);
 
       const b = fakeFetch({ "openrouter.ai": () => reply([]) });
-      const r2 = yield* make(chatModel().service as never, settings(OPENROUTER), {
+      const r2 = yield* make(noChat as never, settings(OPENROUTER), {
         groqKey: noGroqKey,
         fetch: b.fetcher,
       }).pick(request);

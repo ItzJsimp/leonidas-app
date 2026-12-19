@@ -21,6 +21,8 @@ class SkillPickRequestError extends Data.TaggedError("SkillPickRequestError")<{
 const SKILL_PICK_TOTAL_MS = 12_000;
 /** One engine gets at most this long, so a slow free model cannot use the whole budget. */
 const PER_ENGINE_MS = 7_000;
+/** The chat model gets this long, so the free engines behind it still have time if it fails. */
+const CHAT_ENGINE_MS = 8_000;
 /** Below this much time left, trying another engine is pointless. */
 const MIN_ATTEMPT_MS = 1_500;
 /** A rate-limited or unauthorised engine is skipped for this long; a network error for less. */
@@ -105,10 +107,11 @@ function openRouterKey(
 }
 
 /**
- * Asks a model which of the shortlisted skills fit the request. Free engines come first and
- * the paid chat model only runs when the user picks it, so "auto" never spends a plan.
- * Engines run in order, each with its own time cap; any failure moves on to the next, and
- * the caller falls back to keywords when none answers.
+ * Asks a model which of the listed skills fit the request. "auto" asks the chat model first,
+ * which is the small low-effort text model set in Settings (it also names threads), because
+ * it is the one path measured at 95 percent. One click is one call of about 5k input tokens.
+ * Free engines are the backup. Engines run in order, each with its own time cap; any failure
+ * moves on to the next, and the caller falls back to keywords when none answers.
  */
 export function make(
   textGeneration: TextGeneration["Service"],
@@ -180,7 +183,7 @@ export function make(
           : [];
         const steps: Step[] =
           input.engine === "auto"
-            ? [...openrouter, ...groqSteps, ...local]
+            ? [{ engine: "chat" }, ...openrouter, ...groqSteps, ...local]
             : input.engine === "openrouter"
               ? openrouter
               : input.engine === "groq"
@@ -202,8 +205,12 @@ export function make(
             const result = yield* generate({
               ...input,
               modelSelection: settings.textGenerationModelSelection,
-            }).pipe(Effect.timeout(Math.min(left, SKILL_PICK_TOTAL_MS)), Effect.option);
-            if (Option.isNone(result)) continue;
+            }).pipe(Effect.timeout(Math.min(left, CHAT_ENGINE_MS)), Effect.option);
+            if (Option.isNone(result)) {
+              // No provider, a sign-in problem or a timeout: skip chat for a while, not for every click.
+              blockedUntil.set("chat", now() + COOLDOWN_FAILED_MS);
+              continue;
+            }
             return {
               picks: result.value.picks,
               modelUsed: true,
