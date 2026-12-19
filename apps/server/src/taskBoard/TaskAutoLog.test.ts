@@ -16,6 +16,7 @@ import * as NodePath from "node:path";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
+import { PROOF_CLOSE_MARK, proofComplete } from "./proofClose.ts";
 import * as TaskBoardServiceModule from "./TaskBoardService.ts";
 import {
   explicitTaskId,
@@ -639,4 +640,102 @@ describe("TaskAutoLog stopping point", () => {
       }),
     ),
   );
+});
+
+describe("TaskAutoLog proof close", () => {
+  /** A card a chat works on, with two gates. `ticked` gates are ticked and `verified` is set. */
+  const gated = (
+    board: TaskBoardServiceModule.TaskBoardService["Service"],
+    project: Project,
+    options: { ticked: number; verified: boolean },
+  ) =>
+    Effect.gen(function* () {
+      const card = yield* board.cardCreate(
+        {
+          title: "Proof card",
+          actor: "Mob",
+          projectSlug: "leonidas-code",
+          description: "Do it.\n\n## Done when\n\n- [ ] one\n- [ ] two\n",
+        },
+        [project],
+      );
+      return yield* board.cardUpdate(
+        {
+          taskId: card.id,
+          actor: "Mob",
+          agent: { threadId: "thread-1" },
+          status: "in_progress",
+          ...(options.ticked > 0
+            ? { check: [1, 2].slice(0, options.ticked).map((item) => ({ item, done: true })) }
+            : {}),
+          ...(options.verified ? { verified: true } : {}),
+        },
+        [project],
+      );
+    });
+
+  const outcome = (landed: boolean, options: { ticked: number; verified: boolean }) =>
+    withBoard(({ board, project }) =>
+      Effect.gen(function* () {
+        const log = makeAutoLog({
+          taskBoard: board,
+          allProjects: Effect.succeed([project]),
+          landedOf: () => Effect.succeed(landed),
+        });
+        yield* gated(board, project, options);
+        yield* log.handle(runEvent("thread-1", "run-1", "completed"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        return task!;
+      }),
+    );
+
+  it.effect("closes a card when every gate is ticked, verified is set and the code landed", () =>
+    Effect.gen(function* () {
+      const task = yield* outcome(true, { ticked: 2, verified: true });
+      expect(task.status).toBe("done");
+      expect(notes(task).some((note) => note.startsWith(PROOF_CLOSE_MARK))).toBe(true);
+    }),
+  );
+
+  it.effect("keeps a card in review when any one proof item is missing", () =>
+    Effect.gen(function* () {
+      for (const [landed, options] of [
+        [false, { ticked: 2, verified: true }],
+        [true, { ticked: 2, verified: false }],
+        [true, { ticked: 1, verified: true }],
+      ] as const) {
+        expect((yield* outcome(landed, options)).status).toBe("review");
+      }
+    }),
+  );
+
+  it.effect("never closes a card on the agent's claim alone", () =>
+    Effect.gen(function* () {
+      const task = yield* outcome(true, { ticked: 0, verified: true });
+      expect(task.status).toBe("review");
+      expect(task.verified).toBe(true);
+    }),
+  );
+
+  it.effect("sends a card with no landed check to review", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        yield* gated(board, project, { ticked: 2, verified: true });
+        yield* newLog().handle(runEvent("thread-1", "run-1", "completed"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        expect(task!.status).toBe("review");
+      }),
+    ),
+  );
+
+  it("returns true only when all four proof items hold", () => {
+    const done = { checklist: { done: 2, total: 2 }, verified: true };
+    expect(proofComplete(done, true)).toBe(true);
+    expect(proofComplete(done, true, true)).toBe(true);
+    expect(proofComplete(done, true, false)).toBe(false);
+    expect(proofComplete(done, false)).toBe(false);
+    expect(proofComplete({ ...done, verified: false }, true)).toBe(false);
+    expect(proofComplete({ ...done, checklist: { done: 1, total: 2 } }, true)).toBe(false);
+    expect(proofComplete({ verified: true }, true)).toBe(false);
+  });
 });

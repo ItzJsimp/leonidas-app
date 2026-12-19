@@ -22,6 +22,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { PROOF_CLOSE_MARK, gitRunLanded, proofComplete } from "./proofClose.ts";
 import { stoppingPointFromReply, stoppingPointSetSince } from "./stoppingPointFill.ts";
 import { TaskBoardService } from "./TaskBoardService.ts";
 import {
@@ -125,6 +126,14 @@ export const makeAutoLog = (deps: {
   }) => Effect.Effect<
     { readonly commits: ReadonlyArray<string>; readonly shared: boolean } | undefined
   >;
+  /**
+   * True when every commit the run made is on main (a run with no commits counts). Absent or
+   * failing means no proof, so the card goes to review.
+   */
+  readonly landedOf?: (input: {
+    readonly threadId: ThreadId;
+    readonly run: AutoLogRun;
+  }) => Effect.Effect<boolean>;
 }) => {
   const { taskBoard } = deps;
 
@@ -215,6 +224,16 @@ export const makeAutoLog = (deps: {
               .pipe(Effect.catchCause(() => Effect.succeed(undefined)))
           : undefined;
       const point = stoppingPointFromReply(reply, run.status);
+      // Proof closes a finished card with no human look. Gates and the agent's verified flag are
+      // checked first, so Git runs only when a card could close.
+      const finishes = (task: TaskBoardTask) =>
+        run.status === "completed" && task.status === "in_progress";
+      const landed =
+        deps.landedOf && linked.some((task) => finishes(task) && proofComplete(task, true))
+          ? yield* deps
+              .landedOf({ threadId, run })
+              .pipe(Effect.catchCause(() => Effect.succeed(false)))
+          : false;
       for (const task of linked) {
         const after = ledgerAfter?.get(task.id);
         const endedBeforeLink =
@@ -223,23 +242,26 @@ export const makeAutoLog = (deps: {
           run.completedAt !== undefined &&
           DateTime.toEpochMillis(run.completedAt) < after;
         if (deps.worked && !endedBeforeLink) yield* deps.worked({ task, threadId, run });
-        const finishing = run.status === "completed" && task.status === "in_progress";
+        const finishing = finishes(task);
+        const closing = finishing && proofComplete(task, landed);
         const updated = yield* taskBoard.cardUpdate(
           {
             taskId: task.id,
             actor: ACTOR,
-            ...(finishing ? { status: "review" as const } : {}),
+            ...(finishing ? { status: closing ? ("done" as const) : ("review" as const) } : {}),
             ...(point !== null && needsPoint(task) ? { stoppingPoint: point } : {}),
-            note: finishing
-              ? `Run completed. Moved to review because the agent did not mark it done.${listed} ${marker}`
-              : `Run ${run.status}.${listed} ${marker}`,
+            note: closing
+              ? `${PROOF_CLOSE_MARK} Every gate is ticked, verified is set and the code is on main.${listed} ${marker}`
+              : finishing
+                ? `Run completed. Moved to review because the agent did not mark it done.${listed} ${marker}`
+                : `Run ${run.status}.${listed} ${marker}`,
           },
           projects,
         );
         // A card made from the request itself ends with every chat, so it would only repeat the
         // chat-finished notice. A real card in review needs the person.
         const draft =
-          finishing && task.kind !== "agent_run" && deps.notify
+          finishing && !closing && task.kind !== "agent_run" && deps.notify
             ? taskMoveDraft({
                 task: updated,
                 from: task.status,
@@ -375,6 +397,19 @@ export const make = Effect.gen(function* () {
         return { commits, shared: !shell?.worktreePath };
       },
       Effect.catchCause(() => Effect.succeed(undefined)),
+    ),
+    landedOf: Effect.fn("TaskAutoLog.landedOf")(
+      function* ({ threadId, run }) {
+        const shell = yield* projections.getThreadShell(threadId);
+        const projects = (yield* projectService.snapshot).projects;
+        const cwd =
+          shell?.worktreePath ??
+          projects.find((item) => item.id === shell?.projectId)?.workspaceRoot;
+        const startedAt = iso(run.startedAt);
+        if (cwd === undefined || startedAt === null) return false;
+        return yield* gitRunLanded(runner, cwd, startedAt, iso(run.completedAt));
+      },
+      Effect.catchCause(() => Effect.succeed(false)),
     ),
     worked: ({ task, threadId, run }) =>
       Effect.gen(function* () {
