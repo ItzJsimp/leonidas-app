@@ -244,8 +244,14 @@ function Invoke-Restore($applied) {
   Restore-Game
 }
 
+# One item per task. Windows PowerShell 5.1 passes a JSON array down the pipe as one object.
+function Read-TaskList {
+  if (-not (Test-Path -LiteralPath $TasksFile)) { return @() }
+  @(Get-Content -LiteralPath $TasksFile -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+}
+
 function Disable-Tasks {
-  $done = @(); if (Test-Path -LiteralPath $TasksFile) { $done = @(Get-Content -LiteralPath $TasksFile -Raw | ConvertFrom-Json) }
+  $done = @(Read-TaskList)
   foreach ($t in Get-ScheduledTask -TaskName $TaskPatterns) {
     if ($t.State -eq 'Disabled' -or $TaskKeep -contains $t.TaskName) { continue }
     if (Disable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName) {
@@ -255,10 +261,14 @@ function Disable-Tasks {
   }
 }
 
+# A task still disabled stays in the list for the next pass: a deleted list leaves it off for good.
 function Enable-Tasks {
   if (-not (Test-Path -LiteralPath $TasksFile)) { return }
-  foreach ($t in @(Get-Content -LiteralPath $TasksFile -Raw | ConvertFrom-Json)) { [void](Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name) }
-  Remove-Item -LiteralPath $TasksFile -Force
+  $left = @(foreach ($t in Read-TaskList) {
+    [void](Enable-ScheduledTask -TaskPath $t.Path -TaskName $t.Name)
+    if ((Get-ScheduledTask -TaskPath $t.Path -TaskName $t.Name).State -eq 'Disabled') { $t }
+  })
+  if ($left.Count) { ConvertTo-Json @($left) | Set-Content -LiteralPath $TasksFile -Encoding UTF8 } else { Remove-Item -LiteralPath $TasksFile -Force }
 }
 
 # ---- Game tuning ----
@@ -346,6 +356,18 @@ if ($SelfTest) {
     Stop-Process -Id $d.Id -Force
     Check "throttle $profile" $r
   }
+  # Task restore with fake task cmdlets: no real task changes.
+  $realTasksFile = $TasksFile; $TasksFile = Join-Path $env:TEMP "lgm-selftest-tasks-$PID.json"
+  function Get-ScheduledTask($TaskPath, $TaskName) { if ($TaskName -eq 'Stuck') { [pscustomobject]@{ State = 'Disabled' } } }
+  function Enable-ScheduledTask { }
+  ConvertTo-Json @([pscustomobject]@{ Path = '\'; Name = 'Gone' }, [pscustomobject]@{ Path = '\'; Name = 'Stuck' }) | Set-Content -LiteralPath $TasksFile -Encoding UTF8
+  Check 'task list reads one item per task' (@(Read-TaskList).Count -eq 2)
+  Enable-Tasks
+  Check 'restore keeps a task still disabled' ((@(Read-TaskList | ForEach-Object { $_.Name }) -join ',') -eq 'Stuck')
+  ConvertTo-Json @([pscustomobject]@{ Path = '\'; Name = 'Gone' }) | Set-Content -LiteralPath $TasksFile -Encoding UTF8
+  Enable-Tasks
+  Check 'restore deletes the list when all are back' (-not (Test-Path -LiteralPath $TasksFile))
+  Remove-Item -LiteralPath $TasksFile, function:Get-ScheduledTask, function:Enable-ScheduledTask -Force; $TasksFile = $realTasksFile
   foreach ($c in '"C:/x/pnpm/bin/pnpm.cjs" install --frozen-lockfile', '"D:/x/vite-plus/bin/vp" i --frozen-lockfile', 'npm ci', '"C:/x/npm-cli.js" install', 'bun add zod') { Check "install match: $c" ($c -match $InstallRx) }
   foreach ($c in 'git add .', 'pnpm run build', 'vp test run a.ts', 'node src/bin.ts', 'vp i18n', 'pnpm-lock install') { Check "install no match: $c" (-not ($c -match $InstallRx)) }
   if ($ok) { 'SELFTEST PASS' } else { 'SELFTEST FAIL' }
