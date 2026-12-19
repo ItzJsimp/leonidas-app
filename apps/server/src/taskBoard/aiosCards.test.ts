@@ -1184,3 +1184,24 @@ describe("editable gates and body fields", () => {
     expect(next).toContain("added gate 3, moved gate 3 to 1");
   });
 });
+
+describe("stopping point patch", () => {
+  const card = `---\nid: sp\ntitle: "Stop"\nstatus: in-progress\npriority: P1\n---\n\n## Goal\nShip it.\n\n## Activity\n\n- 2026-10-11 14:00 jake: made\n`;
+  it("writes the section above Activity and logs one line", () => {
+    const out = applyCardPatch(
+      card,
+      { actor: "jake", stoppingPoint: "Next: wire the button." },
+      NOW,
+    );
+    expect(out).toContain("## Stopping point\n\nNext: wire the button.");
+    expect(out.indexOf("## Stopping point")).toBeLessThan(out.indexOf("## Activity"));
+    expect(out).toMatch(/jake: stopping point\n?$/);
+  });
+  it("replaces the old text and leaves an empty text alone", () => {
+    const once = applyCardPatch(card, { actor: "jake", stoppingPoint: "first" }, NOW);
+    const twice = applyCardPatch(once, { actor: "jake", stoppingPoint: "second" }, NOW);
+    expect(twice).toContain("second");
+    expect(twice).not.toContain("first");
+    expect(applyCardPatch(card, { actor: "jake", stoppingPoint: "  " }, NOW)).toBe(card);
+  });
+});

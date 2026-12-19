@@ -217,7 +217,7 @@ const BoardTaskGetTool = Tool.make("leo_board_task_get", {
 
 const BoardTaskUpdateTool = Tool.make("leo_board_task_update", {
   description:
-    "Update a task card the user can see in the Tasks view. Keeping cards current is your job, not the user's: set in_progress when you start, add a note on meaningful progress, and always finish with review (needs a human check) or done, putting the verification result in note. Never leave a card for the user to close. Tick each Done when item you prove with check. Only the fields you pass change; claim=true takes the task for the current user. A warning in the result means another live chat holds the card.",
+    "Update a task card the user can see in the Tasks view. Keeping cards current is your job, not the user's: set in_progress when you start, add a note on meaningful progress, and always finish with review (needs a human check) or done, putting the verification result in note. Never leave a card for the user to close. Tick each Done when item you prove with check. After work that changed the card, set stoppingPoint. Only the fields you pass change; claim=true takes the task for the current user. A warning in the result means another live chat holds the card.",
   parameters: OrchestratorMcpBoardTaskUpdateInput,
   success: OrchestratorMcpBoardTaskRow,
   failure: OrchestratorMcpFailure,

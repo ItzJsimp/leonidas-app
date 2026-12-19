@@ -103,6 +103,10 @@
       "types": "./src/agentAwareness.ts",
       "import": "./src/agentAwareness.ts"
     },
+    "./stoppingPoint": {
+      "types": "./src/stoppingPoint.ts",
+      "import": "./src/stoppingPoint.ts"
+    },
     "./taskPresence": {
       "types": "./src/taskPresence.ts",
       "import": "./src/taskPresence.ts"

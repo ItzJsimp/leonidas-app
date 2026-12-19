@@ -12,6 +12,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { editDoneWhen, type GateEdit } from "./doneWhenEdit.ts";
+import { withStoppingPoint } from "@t3tools/shared/stoppingPoint";
 
 type FrontmatterFields = Record<string, string | ReadonlyArray<string>>;
 
@@ -46,6 +47,8 @@ export interface AiosCardPatch {
   readonly threadId?: string | null | undefined;
   /** Ticks (`done: true`) or clears `## Done when` items, numbered from 1 in file order. */
   readonly check?: ReadonlyArray<{ readonly item: number; readonly done: boolean }> | undefined;
+  /** Replaces the card's `## Stopping point` section: where to restart this work. */
+  readonly stoppingPoint?: string | undefined;
   /** Edits to the `## Done when` list, applied before `check`. */
   readonly gates?: ReadonlyArray<GateEdit> | undefined;
   readonly energy?: string | null | undefined;
@@ -1225,6 +1228,15 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
     if (ticked.summary.length > 0) {
       body = ticked.body;
       other.push(...ticked.summary);
+      changed = true;
+    }
+  }
+
+  if (patch.stoppingPoint !== undefined && patch.stoppingPoint.trim()) {
+    const next = withStoppingPoint(body, patch.stoppingPoint, eol);
+    if (next !== body) {
+      body = next;
+      other.push("stopping point");
       changed = true;
     }
   }

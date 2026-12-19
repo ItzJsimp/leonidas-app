@@ -2328,6 +2328,7 @@ const make = Effect.gen(function* () {
               ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
               ...(input.note === undefined ? {} : { note: input.note }),
               ...(input.check === undefined ? {} : { check: input.check }),
+              ...(input.stoppingPoint === undefined ? {} : { stoppingPoint: input.stoppingPoint }),
               ...(input.claim === true
                 ? { claimedBy: workspace.member }
                 : input.release === true

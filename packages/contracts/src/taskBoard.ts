@@ -318,6 +318,8 @@ export const TaskBoardWorkspaceInput = Schema.Struct({
   // Only the cards linked to this chat, and no projects, roadmaps or team. An older server
   // ignores it and sends the whole board.
   threadId: Schema.optional(TrimmedNonEmptyString),
+  // The same for many chats at once, so a sidebar makes one read and not one per row.
+  threadIds: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(100))),
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
 
@@ -359,6 +361,8 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
   // task changed since, so an edit made from an old view never overwrites a newer one.
   expectedUpdatedAt: Schema.optional(Schema.Number),
   effort: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  // Replaces the card's `## Stopping point` section: where to restart this work.
+  stoppingPoint: Schema.optional(Schema.String.check(Schema.isMaxLength(600))),
   // Replaces the card's tags.
   labels: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   // Business workspace: the Area slug that makes the task private, or `null` to make it public.

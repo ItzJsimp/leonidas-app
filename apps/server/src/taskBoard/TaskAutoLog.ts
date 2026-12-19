@@ -22,6 +22,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { stoppingPointFromReply, stoppingPointSetSince } from "./stoppingPointFill.ts";
 import { TaskBoardService } from "./TaskBoardService.ts";
 import {
   gitRunCommits,
@@ -109,6 +110,11 @@ export const makeAutoLog = (deps: {
   }) => Effect.Effect<void, FeedEventError>;
   /** Writes a notice to the event feed. A failure is logged, never retried. */
   readonly notify?: (draft: FeedEventDraft) => Effect.Effect<void>;
+  /** The text of the run's last assistant reply. It feeds the stopping point the agent did not write. */
+  readonly lastReplyOf?: (input: {
+    readonly threadId: ThreadId;
+    readonly run: AutoLogRun;
+  }) => Effect.Effect<string | null | undefined>;
   /**
    * Short SHA and subject of the commits made during a run, newest first. `shared` means the folder
    * is the project root, where other sessions also commit. Absent or failing adds nothing.
@@ -195,6 +201,20 @@ export const makeAutoLog = (deps: {
         found === undefined || found.commits.length === 0
           ? ""
           : ` ${found.shared ? "Commits in this folder during the run" : "Commits"}: ${found.commits.join("; ")}`;
+      // A real open card whose agent wrote no stopping point in this run gets one from the reply.
+      const runStart = run.startedAt ? DateTime.toEpochMillis(run.startedAt) : null;
+      const needsPoint = (task: TaskBoardTask) =>
+        runStart !== null &&
+        task.kind !== "agent_run" &&
+        task.status !== "done" &&
+        !stoppingPointSetSince(task, runStart);
+      const reply =
+        deps.lastReplyOf && linked.some(needsPoint)
+          ? yield* deps
+              .lastReplyOf({ threadId, run })
+              .pipe(Effect.catchCause(() => Effect.succeed(undefined)))
+          : undefined;
+      const point = stoppingPointFromReply(reply, run.status);
       for (const task of linked) {
         const after = ledgerAfter?.get(task.id);
         const endedBeforeLink =
@@ -209,6 +229,7 @@ export const makeAutoLog = (deps: {
             taskId: task.id,
             actor: ACTOR,
             ...(finishing ? { status: "review" as const } : {}),
+            ...(point !== null && needsPoint(task) ? { stoppingPoint: point } : {}),
             note: finishing
               ? `Run completed. Moved to review because the agent did not mark it done.${listed} ${marker}`
               : `Run ${run.status}.${listed} ${marker}`,
@@ -332,6 +353,14 @@ export const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Effect.logWarning("task review notice skipped", { cause: Cause.pretty(cause) }),
         ),
+      ),
+    lastReplyOf: ({ threadId, run }) =>
+      projections.getThreadRecords(threadId, ["messages"]).pipe(
+        Effect.map(
+          (records) =>
+            records.messages.findLast((m) => m.role === "assistant" && m.runId === run.id)?.text,
+        ),
+        Effect.catchCause(() => Effect.succeed(undefined)),
       ),
     commitsOf: Effect.fn("TaskAutoLog.commitsOf")(
       function* ({ threadId, run }) {
