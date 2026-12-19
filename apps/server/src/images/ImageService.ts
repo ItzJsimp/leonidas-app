@@ -383,6 +383,7 @@ const make = Effect.gen(function* () {
               ? {}
               : { referenceItemId: input.referenceItemId }),
             ...(input.maskPng === undefined ? {} : { maskPng: input.maskPng }),
+            ...(input.expand === undefined ? {} : { expand: input.expand }),
             ...(input.clientRequestId === undefined
               ? {}
               : { clientRequestId: input.clientRequestId }),
