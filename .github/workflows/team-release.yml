@@ -289,7 +289,9 @@ jobs:
           EXPECTED_PREVIOUS: ${{ needs.windows.outputs.previous }}
         run: |
           TIP=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          if [ "$TIP" != "$GITHUB_SHA" ]; then
+          # A batch or Ship now release publishes the commit it built, even when main moved: with a
+          # landing every few minutes, a 25 minute build would never be the newest commit.
+          if [ "$TIP" != "$GITHUB_SHA" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
             git fetch --no-tags --depth=1 origin main
             if git diff --name-only "$GITHUB_SHA" FETCH_HEAD | grep -qvE '[.]md$'; then
               echo "Superseded by newer app changes; skipping publication."
