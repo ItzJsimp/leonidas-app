@@ -16,6 +16,9 @@ export interface ComposerContextSlice {
   /** Fork the chat into a light copy. Unavailable until a reply has finished. */
   readonly lightCopyUnavailable: boolean;
   readonly onLightCopy: () => void;
+  /** Hand the chat off to a fresh session that starts from a brief. */
+  readonly handoffUnavailable: boolean;
+  readonly onHandoff: () => void;
 }
 
 export interface ComposerContextSliceInput {
@@ -26,6 +29,9 @@ export interface ComposerContextSliceInput {
   readonly onCompact: () => void;
   readonly lightCopyUnavailable: boolean;
   readonly onLightCopy: () => void;
+  /** Hand the chat off to a fresh session that starts from a brief. */
+  readonly handoffUnavailable: boolean;
+  readonly onHandoff: () => void;
 }
 
 /**
@@ -39,12 +45,14 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
   });
   const onCompact = useCallback(() => onCompactRef.current(), []);
   const onLightCopy = useStableCallback(input.onLightCopy);
+  const onHandoff = useStableCallback(input.onHandoff);
   const {
     contextWindow,
     velocity,
     compactUnavailable,
     compactDisabledReason,
     lightCopyUnavailable,
+    handoffUnavailable,
   } = input;
   return useMemo(
     () => ({
@@ -55,6 +63,8 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
       onCompact,
       lightCopyUnavailable,
       onLightCopy,
+      handoffUnavailable,
+      onHandoff,
     }),
     [
       contextWindow,
@@ -64,6 +74,8 @@ export function useComposerContextSlice(input: ComposerContextSliceInput): Compo
       onCompact,
       lightCopyUnavailable,
       onLightCopy,
+      handoffUnavailable,
+      onHandoff,
     ],
   );
 }

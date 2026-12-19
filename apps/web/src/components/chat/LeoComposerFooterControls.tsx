@@ -189,6 +189,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   onCompactContext?: (() => void) | undefined;
   onLightCopy?: (() => void) | undefined;
   lightCopyDisabled?: boolean | undefined;
+  onHandoff?: (() => void) | undefined;
+  handoffDisabled?: boolean | undefined;
   compactDisabled: boolean;
   compactDisabledReason: string | null;
   compactBeforeSendTokens: number | null;
@@ -205,6 +207,8 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         onCompact={props.onCompactContext}
         onLightCopy={props.onLightCopy}
         lightCopyDisabled={props.lightCopyDisabled}
+        onHandoff={props.onHandoff}
+        handoffDisabled={props.handoffDisabled}
         compactDisabled={props.compactDisabled}
         compactDisabledReason={props.compactDisabledReason}
       />
