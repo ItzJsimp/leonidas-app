@@ -5,6 +5,7 @@ import type {
   Project,
   TaskBoardTask,
 } from "@t3tools/contracts";
+import { readStoppingPoint } from "@t3tools/shared/stoppingPoint";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -589,6 +590,52 @@ describe("TaskAutoLog shared folder commits", () => {
         const note = notes(task!).find((entry) => entry.includes("[run run-1]"))!;
         expect(note).toContain("Commits in this folder during the run: abc1234 Fix login");
         expect(note).not.toMatch(/ Commits: /);
+      }),
+    ),
+  );
+});
+
+describe("TaskAutoLog stopping point", () => {
+  const started = (threadId: string, id: string) =>
+    ({
+      type: "run.updated",
+      threadId,
+      payload: { id, status: "completed", startedAt: DateTime.makeUnsafe(0) },
+    }) as unknown as AutoLogEvent;
+
+  it.effect("fills the card from the run's last reply when the agent wrote none", () =>
+    withBoard(({ board, project }) =>
+      Effect.gen(function* () {
+        const log = makeAutoLog({
+          taskBoard: board,
+          allProjects: Effect.succeed([project]),
+          lastReplyOf: () => Effect.succeed("Built the helper. Next: wire the sidebar row."),
+        });
+        yield* linkedCard(board, project, "thread-1");
+        yield* log.handle(started("thread-1", "run-1"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        expect(readStoppingPoint(task!.description)).toBe(
+          "Built the helper. Next: wire the sidebar row.",
+        );
+      }),
+    ),
+  );
+
+  it.effect("leaves a card alone when the agent set the stopping point in the run", () =>
+    withBoard(({ board, project }) =>
+      Effect.gen(function* () {
+        const log = makeAutoLog({
+          taskBoard: board,
+          allProjects: Effect.succeed([project]),
+          lastReplyOf: () => Effect.succeed("App text."),
+        });
+        const card = yield* linkedCard(board, project, "thread-1");
+        yield* board.cardUpdate({ taskId: card.id, actor: "agent", stoppingPoint: "Agent text." }, [
+          project,
+        ]);
+        yield* log.handle(started("thread-1", "run-1"));
+        const [task] = (yield* board.workspace([project])).tasks;
+        expect(readStoppingPoint(task!.description)).toBe("Agent text.");
       }),
     ),
   );

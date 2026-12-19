@@ -359,6 +359,8 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
   // task changed since, so an edit made from an old view never overwrites a newer one.
   expectedUpdatedAt: Schema.optional(Schema.Number),
   effort: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  // Replaces the card's `## Stopping point` section: where to restart this work.
+  stoppingPoint: Schema.optional(Schema.String.check(Schema.isMaxLength(600))),
   // Replaces the card's tags.
   labels: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   // Business workspace: the Area slug that makes the task private, or `null` to make it public.

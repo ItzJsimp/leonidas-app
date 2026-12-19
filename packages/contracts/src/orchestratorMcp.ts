@@ -1014,6 +1014,11 @@ export const OrchestratorMcpBoardTaskUpdateInput = Schema.Struct({
         "Done when items to tick (done: true) or clear (done: false), by the item number from board_task_get.",
     }),
   ),
+  stoppingPoint: Schema.optional(
+    Schema.String.check(Schema.isMaxLength(600)).annotate({
+      description: "Where to restart: done, next, blocked. Replaces the old text.",
+    }),
+  ),
   claim: Schema.optional(
     Schema.Boolean.annotate({
       description:

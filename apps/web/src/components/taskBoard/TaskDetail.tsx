@@ -26,7 +26,9 @@ import { Spinner } from "~/components/ui/spinner";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
+import { dropStoppingPoint, readStoppingPoint } from "@t3tools/shared/stoppingPoint";
 import { TaskChats } from "./TaskChats";
+import { TaskStoppingPoint } from "./TaskStoppingPoint";
 import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
@@ -94,7 +96,8 @@ function TaskDetailBody(props: {
     () => task.history.toSorted((a, b) => b.timestamp - a.timestamp),
     [task.history],
   );
-  const body = useMemo(() => splitDoneWhen(task.description), [task.description]);
+  const stoppingPoint = readStoppingPoint(task.description);
+  const body = splitDoneWhen(dropStoppingPoint(task.description));
 
   const statusItems = useMemo(
     () =>
@@ -342,6 +345,9 @@ function TaskDetailBody(props: {
           </Section>
         ) : null}
 
+        {stoppingPoint ? (
+          <TaskStoppingPoint text={stoppingPoint} task={task} actions={actions} />
+        ) : null}
         <TaskChats task={task} actions={actions} />
 
         <Section title="Note">
