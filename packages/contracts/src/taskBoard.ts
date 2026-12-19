@@ -105,6 +105,8 @@ export const TaskBoardTask = Schema.Struct({
   due: Schema.optional(Schema.NullOr(Schema.String)),
   milestone: Schema.optional(Schema.NullOr(TaskBoardMilestoneVersion)),
   verify: Schema.optional(Schema.NullOr(Schema.String)),
+  // True after an agent reported the card's Verify check as passed.
+  verified: Schema.optional(Schema.Boolean),
   startFiles: Schema.optional(Schema.Array(Schema.String)),
   blockedBy: Schema.optional(Schema.Array(Schema.String)),
   checklist: Schema.optional(Schema.Struct({ done: Schema.Number, total: Schema.Number })),
@@ -363,6 +365,8 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
   effort: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   // Replaces the card's `## Stopping point` section: where to restart this work.
   stoppingPoint: Schema.optional(Schema.String.check(Schema.isMaxLength(600))),
+  // Records that the card's Verify check passed. Unticking a gate clears it.
+  verified: Schema.optional(Schema.Boolean),
   // Replaces the card's tags.
   labels: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   // Business workspace: the Area slug that makes the task private, or `null` to make it public.

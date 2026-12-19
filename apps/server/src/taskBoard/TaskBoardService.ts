@@ -498,6 +498,7 @@ function cardPatchFor(input: TaskBoardCardUpdateInput, card: TaskBoardTask): Aio
     threadId: input.agent?.threadId,
     check: input.check,
     stoppingPoint: input.stoppingPoint,
+    verified: input.verified,
     gates: input.gates,
     energy: input.energy,
     verify: input.verify,

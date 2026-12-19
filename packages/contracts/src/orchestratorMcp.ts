@@ -1019,6 +1019,11 @@ export const OrchestratorMcpBoardTaskUpdateInput = Schema.Struct({
       description: "Where to restart: done, next, blocked. Replaces the old text.",
     }),
   ),
+  verified: Schema.optional(
+    Schema.Boolean.annotate({
+      description: "True only after the card's Verify check passed. Unticking a gate clears it.",
+    }),
+  ),
   claim: Schema.optional(
     Schema.Boolean.annotate({
       description:

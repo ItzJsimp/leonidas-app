@@ -49,6 +49,8 @@ export interface AiosCardPatch {
   readonly check?: ReadonlyArray<{ readonly item: number; readonly done: boolean }> | undefined;
   /** Replaces the card's `## Stopping point` section: where to restart this work. */
   readonly stoppingPoint?: string | undefined;
+  /** `true` records that the card's Verify check passed. Unticking a gate clears it. */
+  readonly verified?: boolean | undefined;
   /** Edits to the `## Done when` list, applied before `check`. */
   readonly gates?: ReadonlyArray<GateEdit> | undefined;
   readonly energy?: string | null | undefined;
@@ -589,6 +591,7 @@ export function cardToTask(input: {
   const verify = field(fields, "verify");
   const shared = field(fields, "shared").toLowerCase() === "true";
   const sharedBy = shared ? field(fields, "shared_by") : "";
+  const verified = field(fields, "verified").toLowerCase() === "true";
   const assignee = game
     ? (gameOwner(field(fields, "owner")) ?? "")
     : field(fields, "assignee") || assigneeFromLane(buildLane);
@@ -630,6 +633,7 @@ export function cardToTask(input: {
       ? field(fields, "milestone")
       : null,
     verify: verify || null,
+    ...(verified ? { verified } : {}),
     startFiles: listField(fields, "start_files"),
     blockedBy: listField(fields, game ? "depends" : "blocked_by"),
     ...(checklist ? { checklist } : {}),
@@ -1230,6 +1234,18 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
       other.push(...ticked.summary);
       changed = true;
     }
+  }
+
+  // An agent claim goes stale when a gate is reopened, so a cleared box clears `verified` too.
+  const reopened = patch.check?.some((tick) => !tick.done) === true;
+  const verifiedNow = patch.verified ?? (reopened ? false : undefined);
+  if (
+    verifiedNow !== undefined &&
+    verifiedNow !== (field(fields, "verified").toLowerCase() === "true")
+  ) {
+    setKey("verified", verifiedNow ? "true" : null);
+    other.push(verifiedNow ? "verified" : "cleared verified");
+    changed = true;
   }
 
   if (patch.stoppingPoint !== undefined && patch.stoppingPoint.trim()) {
