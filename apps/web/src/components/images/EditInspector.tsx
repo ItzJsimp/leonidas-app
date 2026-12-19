@@ -12,8 +12,8 @@ import type { EditTool } from "./EditToolStrip";
 const LABEL = "text-xs font-medium text-muted-foreground";
 
 export type ExpandSide = "left" | "top" | "right" | "bottom";
-export const EXPAND_SIDES: readonly ExpandSide[] = ["left", "top", "right", "bottom"];
-export const EXPAND_AMOUNTS: readonly number[] = [64, 128, 256, 512];
+const EXPAND_SIDES: readonly ExpandSide[] = ["left", "top", "right", "bottom"];
+const EXPAND_AMOUNTS: readonly number[] = [64, 128, 256, 512];
 
 export type EditInspectorProps = {
   readonly expandSides: ReadonlySet<ExpandSide>;
