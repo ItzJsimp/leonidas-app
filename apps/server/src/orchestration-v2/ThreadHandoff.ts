@@ -4,8 +4,8 @@
  * thread, and seed it with a short brief instead of the full history (ADR-0004).
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
 
 import type {
   OrchestrationV2HandoffBrief,
@@ -182,9 +182,9 @@ export async function writeHandoffDoc(input: {
 }): Promise<string> {
   const pad = (value: number) => String(value).padStart(2, "0");
   const day = `${input.now.getFullYear()}-${pad(input.now.getMonth() + 1)}-${pad(input.now.getDate())}`;
-  const dir = join(input.aiosRoot, "handoff-docs");
-  const file = join(dir, `${day}-${handoffDocSlug(input.title)}.md`);
-  await mkdir(dir, { recursive: true });
-  await writeFile(file, `${input.brief.trim()}\n`, "utf8");
+  const dir = NodePath.join(input.aiosRoot, "handoff-docs");
+  const file = NodePath.join(dir, `${day}-${handoffDocSlug(input.title)}.md`);
+  await NodeFSP.mkdir(dir, { recursive: true });
+  await NodeFSP.writeFile(file, `${input.brief.trim()}\n`, "utf8");
   return file;
 }
