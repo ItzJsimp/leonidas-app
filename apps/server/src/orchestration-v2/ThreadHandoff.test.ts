@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off - the test builds a throwaway folder.
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
 
@@ -38,7 +38,7 @@ describe("splitBriefReply", () => {
 
 describe("writeHandoffDoc", () => {
   it("writes the brief under handoff-docs with a date and title slug", async () => {
-    const root = await mkdtemp(join(tmpdir(), "aios-"));
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "aios-"));
     try {
       const file = await writeHandoffDoc({
         aiosRoot: root,
@@ -46,24 +46,24 @@ describe("writeHandoffDoc", () => {
         brief: "## Goal\nShip.\n",
         now: new Date(2026, 11, 18, 10),
       });
-      expect(file).toBe(join(root, "handoff-docs", "2026-12-18-fix-the-login-bug.md"));
-      expect(await readFile(file, "utf8")).toBe("## Goal\nShip.\n");
+      expect(file).toBe(NodePath.join(root, "handoff-docs", "2026-12-18-fix-the-login-bug.md"));
+      expect(await NodeFSP.readFile(file, "utf8")).toBe("## Goal\nShip.\n");
       expect(handoffDocSlug("   ")).toBe("chat");
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await NodeFSP.rm(root, { recursive: true, force: true });
     }
   });
 
   it("rejects when the folder cannot be created, so the caller can log it", async () => {
-    const root = await mkdtemp(join(tmpdir(), "aios-"));
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "aios-"));
     try {
-      const blocker = join(root, "file");
-      await writeFile(blocker, "x");
+      const blocker = NodePath.join(root, "file");
+      await NodeFSP.writeFile(blocker, "x");
       await expect(
         writeHandoffDoc({ aiosRoot: blocker, title: "t", brief: "b", now: new Date() }),
       ).rejects.toThrow();
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await NodeFSP.rm(root, { recursive: true, force: true });
     }
   });
 });

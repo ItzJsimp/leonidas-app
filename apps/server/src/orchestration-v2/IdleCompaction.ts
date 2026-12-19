@@ -169,7 +169,7 @@ export function archiveRetroDue(records: IdleCompactionRecords, nowMs: number): 
 }
 
 /** Early save: a warm-cache brief turn for a chat whose context is at least this full. */
-export const EARLY_SAVE_MIN_CONTEXT_USE = 0.45;
+const EARLY_SAVE_MIN_CONTEXT_USE = 0.45;
 /** Auto handoff: a finished run leaves a context at least this full. */
 export const AUTO_HANDOFF_MIN_CONTEXT_USE = 0.55;
 const EARLY_SAVE_LEAD_MS = 5 * 60_000;

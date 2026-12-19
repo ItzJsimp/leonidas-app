@@ -24,8 +24,8 @@ export const HANDOFF_TURN_MESSAGE_PREFIX = "handoff-turn:";
 
 const HANDOFF_BRIEF_MAX_WORDS = 2_500;
 
-export const HANDOFF_DEEP_NOTES_HEADING = "## Deep notes";
-export const HANDOFF_DEEP_NOTES_MAX_WORDS = 6_000;
+const HANDOFF_DEEP_NOTES_HEADING = "## Deep notes";
+const HANDOFF_DEEP_NOTES_MAX_WORDS = 6_000;
 
 export const HANDOFF_BRIEF_PROMPT = [
   "Write a handoff brief so a fresh session can continue this work. Reply with the brief, then the deep notes.",
