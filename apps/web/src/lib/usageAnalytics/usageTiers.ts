@@ -9,6 +9,7 @@ const PERFORMANCE_EVENTS: ReadonlySet<UsageEventName> = new Set([
   "app_startup",
   "ui_smoothness",
   "resource_sample",
+  "turn_latency",
 ]);
 
 export function tierOf(name: UsageEventName): UsageTier {

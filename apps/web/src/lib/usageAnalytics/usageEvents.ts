@@ -37,6 +37,7 @@ export const USAGE_EVENT_NAMES = [
   "app_startup",
   "ui_smoothness",
   "resource_sample",
+  "turn_latency",
   "feature_first_use",
   "rage_click",
   "cohort_return",
@@ -86,6 +87,8 @@ export type UsageUiElementId = (typeof USAGE_UI_ELEMENT_IDS)[number];
 /** Days after install that a return is counted for (day 1, 7 and 30 retention). */
 export const USAGE_COHORT_DAYS = [1, 7, 30] as const;
 
+export const USAGE_TURN_STATUSES = ["completed", "failed", "interrupted"] as const;
+
 export const USAGE_ERROR_KINDS = ["chunk_load", "server_unreachable", "other"] as const;
 export type UsageErrorKind = (typeof USAGE_ERROR_KINDS)[number];
 
@@ -132,6 +135,8 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   app_startup: ["ms", "ms_dom_ready", "ms_first_paint"],
   ui_smoothness: ["seconds", "long_tasks", "ms", "longest_task_ms"],
   resource_sample: ["heap_mb", "dom_nodes"],
+  // One finished turn: whole turn, wait for first output, time in tools, tool call count.
+  turn_latency: ["ms", "ms_first_output", "ms_tools", "tool_calls"],
   // Usage switch. The feature is always a fixed id; the cohort day is 1, 7 or 30.
   feature_first_use: [],
   rage_click: [],
@@ -168,6 +173,14 @@ export function sanitizeUsageProperties(
   if (name === "error_shown") {
     const kind = properties.kind;
     if ((USAGE_ERROR_KINDS as readonly unknown[]).includes(kind)) clean.kind = kind as string;
+  }
+  if (name === "turn_latency") {
+    if (USAGE_PROVIDER_IDS.includes(properties.provider as string)) {
+      clean.provider = properties.provider as string;
+    }
+    if ((USAGE_TURN_STATUSES as readonly unknown[]).includes(properties.status)) {
+      clean.status = properties.status as string;
+    }
   }
   if (name === "settings_changed") {
     const key = properties.key;
@@ -216,6 +229,8 @@ export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProp
   if (name === "time_to_first_message") return typeof props.seconds === "number";
   if (name === "app_startup") return typeof props.ms === "number";
   if (name === "ui_smoothness") return typeof props.seconds === "number" && props.seconds >= 1;
+  if (name === "turn_latency")
+    return typeof props.ms === "number" && typeof props.status === "string";
   if (name === "resource_sample") return typeof props.heap_mb === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "setup_completed") return typeof props.seconds_to_setup === "number";
