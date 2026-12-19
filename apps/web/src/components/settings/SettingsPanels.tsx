@@ -76,6 +76,7 @@ import * as Schema from "effect/Schema";
 import { APP_VERSION_LABEL, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { IS_NIGHTLY_BUILD, NightlyMobileBetaRow } from "../NightlyMobileBeta";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+import { ReleaseBatchRow } from "./ReleaseBatchRow";
 import { DictationTriggerSettings } from "./DictationTriggerSettings";
 import { VoiceSettingsRow } from "./VoiceSettingsRow";
 import { ShowTabsSection } from "./ShowTabsSection";
@@ -559,6 +560,7 @@ function AboutVersionSection() {
           </Tooltip>
         }
       />
+      <ReleaseBatchRow />
       <SettingsRow
         title="What is new"
         description="Read the latest update notes. Open a guided chat for any change."
