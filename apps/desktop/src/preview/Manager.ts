@@ -8,6 +8,7 @@
 import * as NodeZlib from "node:zlib";
 import {
   DesktopPreviewRecordingInputSchema,
+  PreviewDesignXRayReportSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
 } from "@t3tools/contracts";
 import type {
@@ -19,6 +20,7 @@ import type {
   PreviewAnnotationPayload,
   PreviewAnnotationRect,
   PreviewAnnotationSubmissionResult,
+  PreviewDesignXRayReport,
   DesktopPreviewRecordingArtifact,
   DesktopPreviewRecordingFrame,
   DesktopPreviewRecordingInputEvent,
@@ -80,6 +82,8 @@ import {
   RECORDING_CONTROLLER_CHANNEL,
   RECORDING_POINTER_CHANNEL,
   START_PICK_CHANNEL,
+  XRAY_REPORT_CHANNEL,
+  XRAY_SET_CHANNEL,
 } from "./GuestProtocol.ts";
 import { isPreviewAnnotationPayload } from "./PickedElementPayload.ts";
 import { captureFavicon, safeHttpOrigin, selectFaviconCandidates } from "./FaviconCapture.ts";
@@ -130,6 +134,8 @@ const PICTURE_IN_PICTURE_JPEG_QUALITY = 80;
 const CAPTURE_PAGE_RETRY_ATTEMPTS = 3;
 const CAPTURE_PAGE_RETRY_DELAY_MS = 120;
 const CAPTURE_PAGE_ATTEMPT_TIMEOUT_MS = 1_000;
+const DESIGN_XRAY_REPORT_TIMEOUT_MS = 5_000;
+const isDesignXRayReport = Schema.is(PreviewDesignXRayReportSchema);
 const PICTURE_IN_PICTURE_INITIAL_WIDTH = 480;
 const PICTURE_IN_PICTURE_INITIAL_HEIGHT = 320;
 const PICTURE_IN_PICTURE_MIN_WIDTH = 240;
@@ -2160,6 +2166,63 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     });
   });
 
+  const setDesignXRay = Effect.fn("PreviewManager.setDesignXRay")(function* (
+    tabId: string,
+    enabled: boolean,
+  ) {
+    const wc = yield* requireWebContents(tabId);
+    if (!enabled) {
+      yield* attempt({ operation: "setDesignXRay.disable", tabId, webContentsId: wc.id }, () =>
+        wc.send(XRAY_SET_CHANNEL, false),
+      );
+      return null;
+    }
+    const report = yield* Effect.callback<PreviewDesignXRayReport | null, PreviewManagerError>(
+      (resume) => {
+        let settled = false;
+        const cleanup = (): void => {
+          if (wc.isDestroyed()) return;
+          wc.ipc.removeListener(XRAY_REPORT_CHANNEL, onReport);
+          wc.off("destroyed", onEnd);
+          wc.off("did-start-navigation", onNavigated);
+        };
+        const finish = (value: PreviewDesignXRayReport | null): void => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resume(Effect.succeed(value));
+        };
+        const onReport = (_event: Electron.IpcMainEvent, payload: unknown): void =>
+          finish(isDesignXRayReport(payload) ? payload : null);
+        const onEnd = (): void => finish(null);
+        const onNavigated = (
+          event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
+        ): void => {
+          if (event.isMainFrame) finish(null);
+        };
+        wc.ipc.on(XRAY_REPORT_CHANNEL, onReport);
+        wc.once("destroyed", onEnd);
+        wc.on("did-start-navigation", onNavigated);
+        try {
+          wc.send(XRAY_SET_CHANNEL, true);
+        } catch {
+          finish(null);
+        }
+        return Effect.sync(() => {
+          settled = true;
+          cleanup();
+        });
+      },
+    ).pipe(Effect.timeoutOption(DESIGN_XRAY_REPORT_TIMEOUT_MS), Effect.map(Option.getOrNull));
+    if (report === null && !wc.isDestroyed()) {
+      // No report arrived (timeout or navigation): make sure no overlay stays behind.
+      yield* attempt({ operation: "setDesignXRay.reset", tabId, webContentsId: wc.id }, () =>
+        wc.send(XRAY_SET_CHANNEL, false),
+      ).pipe(Effect.ignore);
+    }
+    return report;
+  });
+
   const pickElement = Effect.fn("PreviewManager.pickElement")(function* (tabId: string) {
     const wc = yield* requireWebContents(tabId);
     yield* cancelPickElement(tabId);
@@ -3400,6 +3463,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     openPictureInPicture,
     openDevTools,
     pickElement,
+    setDesignXRay,
     prepareWebview,
     reapplyZoom,
     refresh,
@@ -3638,6 +3702,10 @@ export class PreviewManager extends Context.Service<
       tabId: string,
       enabled: boolean,
     ) => Effect.Effect<void, PreviewManagerError>;
+    readonly setDesignXRay: (
+      tabId: string,
+      enabled: boolean,
+    ) => Effect.Effect<PreviewDesignXRayReport | null, PreviewManagerError>;
     readonly pickElement: (
       tabId: string,
     ) => Effect.Effect<PreviewAnnotationSubmissionResult | null, PreviewManagerError>;
@@ -3792,6 +3860,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     ),
     setAnnotationTheme: operations.setAnnotationTheme,
     setAnnotationSendEnabled: operations.setAnnotationSendEnabled,
+    setDesignXRay: operations.setDesignXRay,
     pickElement: operations.pickElement,
     cancelPickElement: operations.cancelPickElement,
     captureScreenshot: operations.captureScreenshot,

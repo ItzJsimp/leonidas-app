@@ -385,6 +385,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
         tabId,
         enabled,
       }),
+    setDesignXRay: (tabId, enabled) =>
+      ipcRenderer.invoke(IpcChannels.PREVIEW_SET_DESIGN_XRAY_CHANNEL, { tabId, enabled }),
     pickElement: (tabId) => ipcRenderer.invoke(IpcChannels.PREVIEW_PICK_ELEMENT_CHANNEL, { tabId }),
     cancelPickElement: (tabId) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_CANCEL_PICK_ELEMENT_CHANNEL, { tabId }),

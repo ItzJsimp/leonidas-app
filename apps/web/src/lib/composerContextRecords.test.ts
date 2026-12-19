@@ -353,6 +353,57 @@ describe("composerContextRecords", () => {
     ).toBe(false);
   });
 
+  describe("preview annotation chip label without a comment", () => {
+    const uncommented = (
+      elements: PreviewAnnotationPayload["elements"],
+    ): PreviewAnnotationPayload => ({
+      ...annotation,
+      comment: "   ",
+      elements,
+    });
+    const target = (
+      id: string,
+      overrides: Partial<PreviewAnnotationPayload["elements"][number]["element"]>,
+    ) => ({
+      id,
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+      element: { ...annotation.elements[0]!.element, ...overrides },
+    });
+
+    it("names the component, its text and its source line", () => {
+      const picked = target("el_1", {
+        componentName: "Button",
+        htmlPreview: "<button><span>Save</span></button>",
+        source: {
+          functionName: "ChatHeader",
+          fileName: "C:\\repo\\src\\ChatHeader.tsx",
+          lineNumber: 48,
+          columnNumber: 3,
+        },
+      });
+      expect(previewAnnotationContextLabel(uncommented([picked]))).toBe(
+        "Button Save ChatHeader.tsx:48",
+      );
+    });
+
+    it("falls back to the tag name and counts the other elements", () => {
+      const first = target("el_1", {
+        componentName: null,
+        tagName: "DIV",
+        htmlPreview: "<div></div>",
+      });
+      const label = previewAnnotationContextLabel(
+        uncommented([first, target("el_2", {}), target("el_3", {})]),
+      );
+      expect(label).toBe("div +2 more");
+    });
+
+    it("keeps the page title when nothing was picked and the comment when there is one", () => {
+      expect(previewAnnotationContextLabel(uncommented([]))).toBe("Checkout");
+      expect(previewAnnotationContextLabel(annotation)).toBe("Make this bigger");
+    });
+  });
+
   it("builds a preview annotation record with element details and readable style changes", () => {
     expect(previewAnnotationContextLabel(annotation)).toBe("Make this bigger");
     expect(previewAnnotationContextRecord(annotation, { screenshotContextId: "ann_1" })).toEqual({

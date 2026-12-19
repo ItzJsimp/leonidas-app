@@ -334,8 +334,6 @@
   "apps/web/src/components/onboarding/WelcomeWizard.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/permissions/usePermissionStatus.ts\treact(exhaustive-effect-dependencies)": 1,
   "apps/web/src/components/permissions/usePermissionStatus.ts\treact(refs)": 1,
-  "apps/web/src/components/preview/PreviewChromeRow.test.tsx\tt3code(no-dom-test-environment)": 1,
-  "apps/web/src/components/preview/PreviewChromeRow.test.tsx\tt3code(require-disposable-render)": 3,
   "apps/web/src/components/preview/PreviewDevCopyCard.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/pullRequest/LeonidasPullRequestsPage.tsx\treact(exhaustive-effect-dependencies)": 4,
   "apps/web/src/components/pullRequest/LeonidasPullRequestsPage.tsx\treact(immutability)": 1,

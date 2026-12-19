@@ -3,6 +3,7 @@ import {
   DesktopPreviewAnnotationThemeInputSchema,
   DesktopPreviewArtifactInputSchema,
   DesktopPreviewConfigInputSchema,
+  DesktopPreviewDesignXRayInputSchema,
   DesktopPreviewNavigateInputSchema,
   DesktopPreviewRecordingArtifactSchema,
   DesktopPreviewRecordingSaveInputSchema,
@@ -19,6 +20,7 @@ import {
   DesktopPreviewTabInputSchema,
   DesktopPreviewWebviewConfigSchema,
   PreviewAnnotationSubmissionResultSchema,
+  PreviewDesignXRayReportSchema,
   PreviewCaptureFailure,
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
@@ -381,6 +383,16 @@ export const pickElement = DesktopIpc.makeIpcMethod({
   }),
 });
 
+export const setDesignXRay = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SET_DESIGN_XRAY_CHANNEL,
+  payload: DesktopPreviewDesignXRayInputSchema,
+  result: Schema.NullOr(PreviewDesignXRayReportSchema),
+  handler: Effect.fn("desktop.ipc.preview.setDesignXRay")(function* ({ tabId, enabled }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.setDesignXRay(tabId, enabled);
+  }),
+});
+
 export const setAnnotationSendEnabled = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PREVIEW_SET_ANNOTATION_SEND_ENABLED_CHANNEL,
   payload: DesktopPreviewAnnotationSendEnabledInputSchema,
@@ -458,6 +470,7 @@ export const methods = [
   getPreviewConfig,
   setAnnotationTheme,
   setAnnotationSendEnabled,
+  setDesignXRay,
   pickElement,
   cancelPickElement,
   captureScreenshot,

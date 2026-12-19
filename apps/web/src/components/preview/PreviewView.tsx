@@ -13,6 +13,7 @@ import {
   SHARED_BROWSER_PROFILE_ID,
   FILL_PREVIEW_VIEWPORT,
   type PreviewAnnotationPayload,
+  type PreviewDesignXRayReport,
   type PreviewViewportSetting,
   type ScopedThreadRef,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
@@ -34,7 +35,11 @@ import {
   setTitleForThreadUrl,
   useThreadRecentHistory,
 } from "~/browserHistoryStore";
-import { type ComposerImageAttachment, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  type ComposerImageAttachment,
+  readComposerPrompt,
+  useComposerDraftStore,
+} from "~/composerDraftStore";
 import { capturePreviewAnnotationScreenshot } from "~/lib/previewAnnotation";
 import { ensureLocalApi } from "~/localApi";
 import { getClientSettings } from "~/hooks/useSettings";
@@ -67,6 +72,13 @@ import { closePreviewSession } from "./closePreviewSession";
 import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
 import { PreviewChromeRow } from "./PreviewChromeRow";
+import { PreviewDesignXRayDock } from "./PreviewDesignXRayDock";
+import {
+  appendFixPrompt,
+  buildFixAllDriftPrompt,
+  fixAllDriftLabel,
+  nextMirrorViewport,
+} from "./previewDesignXRay.logic";
 import { PreviewEmptyState } from "./PreviewEmptyState";
 import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu";
 import {
@@ -160,6 +172,10 @@ export function PreviewView({
 }: Props) {
   const [focusUrlNonce, setFocusUrlNonce] = useState<number | undefined>(undefined);
   const [pickActive, setPickActive] = useState(false);
+  const [xRayActive, setXRayActive] = useState(false);
+  const [xRayPageUrl, setXRayPageUrl] = useState("");
+  const [xRayScanning, setXRayScanning] = useState(false);
+  const [xRayReport, setXRayReport] = useState<PreviewDesignXRayReport | null>(null);
   const canSendAnnotation =
     useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) &&
     Boolean(onSendAnnotation);
@@ -176,6 +192,7 @@ export function PreviewView({
   );
   const addPreviewAnnotation = useComposerDraftStore((store) => store.addPreviewAnnotation);
   const addImage = useComposerDraftStore((store) => store.addImage);
+  const setComposerPrompt = useComposerDraftStore((store) => store.setPrompt);
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(threadRef.environmentId);
   const environmentHostname = environmentHttpBaseUrl
     ? new URL(environmentHttpBaseUrl).hostname
@@ -231,6 +248,7 @@ export function PreviewView({
   const layoutZoomFactor = useBrowserLayoutZoomFactor(desktopOverlay?.zoomFactor ?? 1);
   const navStatus = snapshot?.navStatus ?? { _tag: "Idle" as const };
   const url = navStatus._tag === "Idle" ? "" : navStatus.url;
+  const xRayShown = xRayActive && xRayPageUrl === url;
   const loading = desktopOverlay?.loading ?? navStatus._tag === "Loading";
   const canGoBack = desktopOverlay?.canGoBack ?? snapshot?.canGoBack ?? false;
   const canGoForward = desktopOverlay?.canGoForward ?? snapshot?.canGoForward ?? false;
@@ -770,8 +788,68 @@ export function PreviewView({
     );
   };
 
+  const xRayScanIdRef = useRef(0);
+  const scanXRay = (enabledTabId: string) => {
+    const bridge = previewBridge;
+    if (!bridge?.setDesignXRay) return Promise.resolve();
+    const scanId = ++xRayScanIdRef.current;
+    setXRayScanning(true);
+    const isCurrent = () => scanId === xRayScanIdRef.current && isMountedRef.current;
+    // A promise chain, not try/finally: the React Compiler skips components with one.
+    return bridge
+      .setDesignXRay(enabledTabId, true)
+      .then(
+        (report) => {
+          if (isCurrent()) setXRayReport(report);
+        },
+        () => {
+          if (isCurrent()) setXRayReport(null);
+        },
+      )
+      .then(() => {
+        if (isCurrent()) setXRayScanning(false);
+      });
+  };
+
+  const handleToggleXRay = () => {
+    if (!runtimeTabId || !previewBridge?.setDesignXRay) return;
+    if (xRayShown) {
+      setXRayActive(false);
+      return;
+    }
+    // Lasso and X-Ray share the page, so turning one on turns the other off.
+    if (pickActiveRef.current) {
+      pickActiveRef.current.cancelled = true;
+      void previewBridge.cancelPickElement(runtimeTabId).catch(() => undefined);
+    }
+    setXRayPageUrl(url);
+    setXRayActive(true);
+    void scanXRay(runtimeTabId);
+  };
+
+  const handleSelectXRayWidth = (mirror: Parameters<typeof nextMirrorViewport>[1]) => {
+    if (!runtimeTabId) return;
+    const tabForScan = runtimeTabId;
+    // The page lays out again at the new width, so scan once the resize lands.
+    void commitBrowserViewportChange(tabForScan, nextMirrorViewport(viewport, mirror))
+      .catch(() => undefined)
+      .then(() => scanXRay(tabForScan));
+  };
+
+  const handleFixAllDrift = () => {
+    if (!xRayReport || xRayReport.findings.length === 0) return;
+    const fixPrompt = buildFixAllDriftPrompt(xRayReport);
+    setComposerPrompt(threadRef, appendFixPrompt(readComposerPrompt(threadRef), fixPrompt));
+    toastManager.add({
+      type: "success",
+      title: fixAllDriftLabel(xRayReport.findings.length),
+      description: "Added the drift list to your message. Review it, then send.",
+    });
+  };
+
   const handlePickElement = () => {
     if (!previewBridge || !runtimeTabId) return;
+    if (xRayActive) setXRayActive(false);
     if (pickActiveRef.current) {
       pickActiveRef.current.cancelled = true;
       void previewBridge.cancelPickElement(runtimeTabId).catch(() => undefined);
@@ -866,6 +944,20 @@ export function PreviewView({
     }).then(finishPick);
   };
 
+  // X-Ray belongs to one page. Turning it off, a new tab and unmount all
+  // run this cleanup, which resets the dock and removes the overlay from the page.
+  useEffect(() => {
+    if (!xRayActive || !runtimeTabId) return;
+    const disabledTabId = runtimeTabId;
+    return () => {
+      xRayScanIdRef.current += 1;
+      setXRayActive(false);
+      setXRayScanning(false);
+      setXRayReport(null);
+      void previewBridge?.setDesignXRay?.(disabledTabId, false).catch(() => undefined);
+    };
+  }, [xRayActive, runtimeTabId]);
+
   useEffect(() => {
     if (!pickActive || !previewBridge || !runtimeTabId) return;
     void previewBridge
@@ -945,6 +1037,11 @@ export function PreviewView({
         }
         onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
         pickActive={pickActive}
+        onToggleXRay={
+          previewBridge?.setDesignXRay && tabId && !isServerTab ? handleToggleXRay : undefined
+        }
+        xRayActive={xRayShown}
+        xRayDisabled={!tabId || isUnreachable}
         pickDisabled={!tabId || isUnreachable}
         pickDisabledReason={
           isUnreachable
@@ -1098,6 +1195,29 @@ export function PreviewView({
           </div>
         ) : null}
       </div>
+      {xRayShown ? (
+        <PreviewDesignXRayDock
+          report={xRayReport}
+          scanning={xRayScanning}
+          viewport={viewport}
+          onSelectWidth={handleSelectXRayWidth}
+          onRescan={() => runtimeTabId && void scanXRay(runtimeTabId)}
+          onFixAll={handleFixAllDrift}
+        />
+      ) : null}
+      {pickActive ? (
+        <div
+          role="status"
+          data-testid="preview-lasso-hint"
+          className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border bg-background px-4 py-1.5 text-xs text-muted-foreground"
+        >
+          <span>Click to pick</span>
+          <span aria-hidden>·</span>
+          <span>Drag to lasso several</span>
+          <span aria-hidden>·</span>
+          <span>Esc to leave</span>
+        </div>
+      ) : null}
     </div>
   );
 }

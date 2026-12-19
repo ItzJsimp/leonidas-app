@@ -4,10 +4,12 @@ import {
   ArrowRight,
   Camera,
   ExternalLink,
-  MousePointerClick,
+  LassoSelect,
   PictureInPicture2,
+  ScanSearch,
 } from "lucide-react";
 import {
+  type ComponentProps,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -44,11 +46,37 @@ interface Props {
   pickActive?: boolean | undefined;
   pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
+  onToggleXRay?: (() => void) | undefined;
+  xRayActive?: boolean | undefined;
+  xRayDisabled?: boolean | undefined;
   trailingActions?: ReactNode;
   leadingActions?: ReactNode;
 }
 
 const NOOP = () => {};
+
+// A mode pill is a toggle. Active uses the state color (solid fill, white text).
+// The 44 px floor is for a phone tap, and compact height returns from sm up.
+function ModePill({
+  active,
+  children,
+  ...props
+}: { active: boolean | undefined } & Omit<ComponentProps<"button">, "className" | "type">) {
+  return (
+    <button
+      {...props}
+      type="button"
+      aria-pressed={active ? "true" : "false"}
+      className={
+        active
+          ? "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-state bg-state px-2.5 text-xs font-medium text-state-foreground outline-none transition-colors hover:bg-state/90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground disabled:opacity-50 sm:min-h-0 sm:h-7 [&_svg]:size-3.5"
+          : "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-input px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 sm:min-h-0 sm:h-7 [&_svg]:size-3.5"
+      }
+    >
+      {children}
+    </button>
+  );
+}
 
 export function PreviewChromeRow({
   url,
@@ -73,6 +101,9 @@ export function PreviewChromeRow({
   pickActive,
   pickDisabled,
   pickDisabledReason,
+  onToggleXRay,
+  xRayActive,
+  xRayDisabled,
   trailingActions,
   leadingActions,
 }: Props) {
@@ -235,25 +266,35 @@ export function PreviewChromeRow({
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant={pickActive ? "secondary" : "ghost"}
-                  size="icon-xs"
-                  onClick={onPickElement}
-                  disabled={pickDisabled}
-                  aria-label={pickActive ? "Cancel the note" : "Add a note to the preview"}
-                  aria-pressed={pickActive ? "true" : "false"}
-                  type="button"
-                />
+                <ModePill active={pickActive} onClick={onPickElement} disabled={pickDisabled} />
               }
             >
-              <MousePointerClick className={cn(pickActive && "text-primary")} />
+              <LassoSelect />
+              <span>Lasso</span>
             </TooltipTrigger>
             <TooltipPopup>
               {pickDisabled && pickDisabledReason
                 ? pickDisabledReason
                 : pickActive
-                  ? "Cancel the note (Esc)"
-                  : "Add a note to an element, an area or a drawing"}
+                  ? "Leave Lasso (Esc)"
+                  : "Point at the page to pick one element or drag to lasso several"}
+            </TooltipPopup>
+          </Tooltip>
+        ) : null}
+        {onToggleXRay ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <ModePill active={xRayActive} onClick={onToggleXRay} disabled={xRayDisabled} />
+              }
+            >
+              <ScanSearch />
+              <span>X-Ray</span>
+            </TooltipTrigger>
+            <TooltipPopup>
+              {xRayActive
+                ? "Turn X-Ray off"
+                : "Find low contrast, typed colors and off-grid gaps on this page"}
             </TooltipPopup>
           </Tooltip>
         ) : null}
