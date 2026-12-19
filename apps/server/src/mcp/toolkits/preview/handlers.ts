@@ -57,7 +57,7 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
   timeoutMs?: number,
   tabId?: PreviewTabId,
 ): Effect.fn.Return<
-  { result: A; toolIcon?: ToolActivityIcon },
+  { result: A; toolIcon?: ToolActivityIcon; page: PreviewAutomationStatus | null },
   import("@t3tools/contracts").PreviewAutomationError,
   McpInvocationContext.McpInvocationContext | PreviewAutomationBroker.PreviewAutomationBroker
 > {
@@ -74,7 +74,9 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
     ...(tabId === undefined ? {} : { tabId }),
   });
-  if (["status", "open", "navigate", "snapshot"].includes(operation)) return { result };
+  if (["status", "open", "navigate", "snapshot"].includes(operation)) {
+    return { result, page: null };
+  }
   const statusTabId =
     (operation !== "evaluate" && typeof result === "object" && result !== null
       ? (result as { tabId?: PreviewTabId }).tabId
@@ -91,6 +93,7 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
     .pipe(Effect.orElseSucceed(() => null));
   return {
     result,
+    page,
     ...(page?.url && /^https?:\/\//i.test(page.url) && page.url.length <= 4096
       ? { toolIcon: { _tag: "website" as const, pageUrl: page.url } }
       : {}),
@@ -109,6 +112,32 @@ const invokeTargeted = <A extends object>(
   return invoke<A>(operation, operationInput, timeoutMs, tabId).pipe(
     Effect.map(({ result, toolIcon }) => ({
       ...result,
+      ...(toolIcon ? { toolIcon } : {}),
+    })),
+  );
+};
+
+/** Omits unknown fields: an `undefined` value would fail the whole result. */
+const pageState = (page: PreviewAutomationStatus) => {
+  const { url, title, loading, dialog, loadError } = page;
+  return Object.fromEntries(
+    Object.entries({ url, title, loading, dialog, loadError }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+};
+
+/** Action and wait results also carry the page state from the status read above. */
+const invokeWithPageState = (
+  operation: PreviewAutomationOperation,
+  input: { readonly tabId?: PreviewTabId | undefined; readonly [key: string]: unknown },
+  timeoutMs?: number,
+) => {
+  const { tabId, ...operationInput } = input;
+  return invoke<object | undefined>(operation, operationInput, timeoutMs, tabId).pipe(
+    Effect.map(({ result, toolIcon, page }) => ({
+      ...result,
+      ...(page ? pageState(page) : {}),
       ...(toolIcon ? { toolIcon } : {}),
     })),
   );
@@ -220,7 +249,7 @@ const handlers = {
         (cause) => new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message }),
       ),
       Effect.flatMap((decoded) =>
-        invokeTargeted<object>(
+        invokeWithPageState(
           action,
           decoded,
           "timeoutMs" in decoded ? decoded.timeoutMs : undefined,
@@ -237,7 +266,7 @@ const handlers = {
     ),
   ),
   leo_preview_wait_for: McpToolAccess.readsAsCaller((input) =>
-    invokeTargeted<object>("waitFor", input, input.timeoutMs),
+    invokeWithPageState("waitFor", input, input.timeoutMs),
   ),
   leo_preview_recording_start: McpToolAccess.actsAsCaller((input) =>
     invokeTargeted<PreviewAutomationRecordingStatus>("recordingStart", input ?? {}),
