@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { announcement, barShows } from "./taskBar.logic";
+import { announcement, barShows, barText } from "./taskBar.logic";
 
 describe("barShows", () => {
   it("shows every open status and hides closed ones", () => {
@@ -13,6 +13,24 @@ describe("barShows", () => {
 
   it("shows a card that was just approved", () => {
     expect(barShows("done", true)).toBe(true);
+  });
+});
+
+describe("barText", () => {
+  const gate = (item: number, done: boolean) => ({ item, text: `step ${item}`, done });
+  const card = { title: "Wire the button", gates: [gate(1, true), gate(2, false), gate(3, false)] };
+
+  it("shows the current gate while the chat works", () => {
+    expect(barText(card, true)).toBe("Gate 2 of 3: step 2");
+  });
+  it("moves to the next gate when one is ticked", () => {
+    const ticked = { ...card, gates: [gate(1, true), gate(2, true), gate(3, false)] };
+    expect(barText(ticked, true)).toBe("Gate 3 of 3: step 3");
+  });
+  it("keeps the title when the chat is idle, the card has no gates or every gate is done", () => {
+    expect(barText(card, false)).toBe("Wire the button");
+    expect(barText({ title: "Wire the button" }, true)).toBe("Wire the button");
+    expect(barText({ ...card, gates: [gate(1, true)] }, true)).toBe("Wire the button");
   });
 });
 
