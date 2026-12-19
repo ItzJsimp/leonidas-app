@@ -273,8 +273,8 @@ export const ChatHeader = memo(function ChatHeader({
         rightPanelOpen
           ? "[--chat-header-cluster:2.5rem]"
           : hostsShellCorner
-            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:7rem]"
-            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:7rem]",
+            ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:8.5rem]"
+            : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:8.5rem]",
       )}
       style={
         {
@@ -364,8 +364,18 @@ export const ChatHeader = memo(function ChatHeader({
         </div>
 
         {sessionPillLabel(sessionCount) ? (
-          <Badge variant="solid-info" size="chip" data-session-pill>
-            {sessionPillLabel(sessionCount)}
+          <Badge
+            variant="solid-info"
+            size="chip"
+            className="shrink-0"
+            aria-label={sessionPillLabel(sessionCount)!}
+            data-session-pill
+          >
+            {/* A phone header has no room for the words. */}
+            <span className="sm:hidden">
+              S{sessionCount}/{sessionCount}
+            </span>
+            <span className="max-sm:hidden">{sessionPillLabel(sessionCount)}</span>
           </Badge>
         ) : null}
         {goalControls}
