@@ -590,7 +590,7 @@ describe("CodexAdapterV2 runtime policy", () => {
       assert.equal(params.collaborationMode?.mode, "default");
       assert.include(
         orchestrationContext(params.additionalContext),
-        "Use `leo_delegate_task` for another provider",
+        "start every helper with `leo_delegate_task`",
       );
       assert.include(
         orchestrationContext(params.additionalContext),
