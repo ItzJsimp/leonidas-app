@@ -456,6 +456,18 @@ describe("buildTaskPrompt", () => {
     due: "2026-10-15",
   });
 
+  it("asks for Gate N: to-do lines, and for gates only when the card has none", () => {
+    const ctx = { aiosRoot: null, member: "Jake" };
+    const gated = buildTaskPrompt(full, ctx);
+    expect(gated).toContain('Start each line of your to-do list with "Gate N:"');
+    expect(gated).not.toContain("has no Done when items");
+    const bare = buildTaskPrompt(task("bare", {}), ctx);
+    expect(bare).toContain('"Gate N:"');
+    expect(bare).toContain("add 2 to 6 testable ones");
+    const empty = buildTaskPrompt(task("empty", { checklist: { done: 0, total: 0 } }), ctx);
+    expect(empty).toContain("add 2 to 6 testable ones");
+  });
+
   it("includes everything the agent needs to start", () => {
     const prompt = buildTaskPrompt(full, { aiosRoot: "D:\\Leonidas AIOS\\", member: "Jake" });
     expect(prompt).toContain("You are picking up task 0042: Ship the board.");

@@ -573,6 +573,12 @@ export function buildTaskPrompt(
     "1. Set the card status to in_progress when you start.",
     "2. Add a note on each meaningful step of progress.",
     "3. When finished, set the status to review (or done if nothing needs a human check) and put the verification result in the note.",
+    'Start each line of your to-do list with "Gate N:" for the Done when item you work on.',
+    ...(task.checklist && task.checklist.total > 0
+      ? []
+      : [
+          "This card has no Done when items. Before other work, add 2 to 6 testable ones with the gates edit of board_task_update.",
+        ]),
   );
 
   const rest = lines.join("\n");
