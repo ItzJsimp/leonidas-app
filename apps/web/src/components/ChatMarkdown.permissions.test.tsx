@@ -308,3 +308,65 @@ it.each(["link-to-thread", "unlink-from-thread"])(
     });
   },
 );
+
+// The thread folder is /work, so a link relative to / reaches the file only
+// through the parent-folder lookup.
+function existingPaths(entries: Record<string, "file" | "directory">) {
+  state.search.mockImplementation(async (target: { input: { path?: string } }) => {
+    const path = target.input.path;
+    if (path === undefined) return AsyncResult.success({ entries: [] });
+    const kind = entries[path];
+    return AsyncResult.success(kind ? { kind } : null);
+  });
+}
+
+async function clickLink() {
+  // A plain click reads the platform to tell it from an open-in-editor click.
+  vi.stubGlobal("navigator", { clipboard: { writeText: state.copy }, platform: "Linux x86_64" });
+  await act(async () => anchor().props.onClick(menuEvent()));
+}
+
+it("opens a repo-root link from the nearest parent folder that has it", async () => {
+  existingPaths({ "/handoff-docs/x.md": "file" });
+  await renderMarkdown("[Handoff](handoff-docs/x.md)");
+  await clickLink();
+  expect(state.openFile).toHaveBeenCalledExactlyOnceWith(
+    threadRef,
+    "/handoff-docs/x.md",
+    undefined,
+  );
+});
+
+it("keeps the workspace path when the file exists in the thread folder", async () => {
+  existingPaths({ "/work/handoff-docs/x.md": "file", "/handoff-docs/x.md": "file" });
+  await renderMarkdown("[Handoff](handoff-docs/x.md)");
+  await clickLink();
+  expect(state.openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "handoff-docs/x.md", undefined);
+});
+
+it("opens the link as written when no folder has the file", async () => {
+  existingPaths({});
+  await renderMarkdown("[Handoff](handoff-docs/x.md)");
+  await clickLink();
+  expect(state.openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "handoff-docs/x.md", undefined);
+});
+
+it("reveals a parent-folder directory in the system file manager", async () => {
+  existingPaths({ "/notes/handoff": "directory" });
+  await renderMarkdown("[Notes](notes/handoff)");
+  await clickLink();
+  expect(state.openEditor).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: { cwd: "/notes/handoff", editor: "file-manager", reveal: true },
+  });
+  expect(state.openFile).not.toHaveBeenCalled();
+});
+
+it("opens a parent-folder directory in the panel without host actions", async () => {
+  state.allowed = false;
+  existingPaths({ "/notes/handoff": "directory" });
+  await renderMarkdown("[Notes](notes/handoff)");
+  await clickLink();
+  expect(state.openEditor).not.toHaveBeenCalled();
+  expect(state.openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "/notes/handoff", undefined);
+});

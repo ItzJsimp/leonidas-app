@@ -198,6 +198,8 @@ import { projectEnvironment } from "../state/projects";
 import {
   claimWorkspaceBasenameLookup,
   needsWorkspaceBasenameLookup,
+  parentFolderLinkCandidates,
+  pickParentFolderHit,
   pickWorkspaceBasenameMatch,
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
 } from "../workspaceBasenameLookup";
@@ -2275,6 +2277,9 @@ function useChatMarkdownState({
   const searchProjectEntries = useAtomQueryRunner(projectEnvironment.searchEntries, {
     reportFailure: false,
   });
+  const readFileMetadata = useAtomQueryRunner(projectEnvironment.fileMetadata, {
+    reportFailure: false,
+  });
   const openPreview = useAtomCommand(previewEnvironment.open, {
     reportFailure: false,
   });
@@ -2543,6 +2548,28 @@ function useChatMarkdownState({
     },
     [cwd, environmentId, searchProjectEntries],
   );
+  // A repo-root-relative path misses in a subfolder project. Returns the nearest
+  // parent-folder hit, or null when the workspace path exists or nothing matches.
+  const findParentFolderMatch = async (rawPath: string) => {
+    const relativePath = rawPath.trim();
+    const candidates = cwd ? parentFolderLinkCandidates(relativePath, cwd) : [];
+    if (
+      !cwd ||
+      candidates.length === 0 ||
+      environmentId === null ||
+      !readEnvironmentScope(environmentId, AuthFilesystemReadScope)
+    ) {
+      return null;
+    }
+    const paths = [resolvePathLinkTarget(relativePath, cwd), ...candidates];
+    const found = await Promise.all(
+      paths.map((path) => readFileMetadata({ environmentId, input: { path } })),
+    );
+    return pickParentFolderHit(
+      paths,
+      found.map((result) => (result._tag === "Success" ? result.value : null)),
+    );
+  };
   // A bare filename resolves to the workspace root, which is rarely where the
   // file is, so ask the index before opening. Absolute host paths open as-is.
   const openFileInPanel = useCallback(
@@ -2553,17 +2580,34 @@ function useChatMarkdownState({
       const isLatestLookup = claimWorkspaceBasenameLookup();
       const openAt = (path: string) =>
         useRightPanelStore.getState().openFile(threadRef, path, line);
-      if (!cwd || !needsWorkspaceBasenameLookup(panelPath)) {
+      if (
+        !cwd ||
+        (!needsWorkspaceBasenameLookup(panelPath) &&
+          parentFolderLinkCandidates(panelPath, cwd).length === 0)
+      ) {
         openAt(panelPath);
         return;
       }
       void (async () => {
         const match = await findWorkspaceBasenameMatch(panelPath);
+        const parent = match ? null : await findParentFolderMatch(panelPath);
         if (!isLatestLookup()) return;
-        openAt(match ?? panelPath);
+        // The workspace tree cannot show a folder above the project; the system file manager can.
+        if (parent?.kind === "directory" && canUseShellActions) {
+          void revealFileInFileManager(parent.path);
+          return;
+        }
+        openAt(match ?? parent?.path ?? panelPath);
       })();
     },
-    [cwd, findWorkspaceBasenameMatch, threadRef],
+    [
+      canUseShellActions,
+      cwd,
+      findParentFolderMatch,
+      findWorkspaceBasenameMatch,
+      revealFileInFileManager,
+      threadRef,
+    ],
   );
   const revealMarkdownFileInFileManager = useCallback(
     async (fileLinkMeta: MarkdownFileLinkMeta) => {
@@ -2571,10 +2615,14 @@ function useChatMarkdownState({
       const match = workspaceRelativePath
         ? await findWorkspaceBasenameMatch(workspaceRelativePath)
         : null;
-      const filePath = match && cwd ? resolvePathLinkTarget(match, cwd) : fileLinkMeta.filePath;
+      const parentMatch =
+        workspaceRelativePath && !match ? await findParentFolderMatch(workspaceRelativePath) : null;
+      const filePath =
+        parentMatch?.path ??
+        (match && cwd ? resolvePathLinkTarget(match, cwd) : fileLinkMeta.filePath);
       return revealFileInFileManager(filePath);
     },
-    [cwd, findWorkspaceBasenameMatch, revealFileInFileManager],
+    [cwd, findParentFolderMatch, findWorkspaceBasenameMatch, revealFileInFileManager],
   );
   const fileLinkChip = useCallback(
     (fileLinkMeta: MarkdownFileLinkMeta, copyMarkdown: string, mediaSource?: string) => {

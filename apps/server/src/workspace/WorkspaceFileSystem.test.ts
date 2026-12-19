@@ -464,9 +464,33 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       }),
     );
 
-    it.effect("rejects writes by absolute path", () =>
+    it.effect("edits an existing host file by absolute path", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const outsideDir = yield* makeTempDir;
+        yield* writeTextFile(outsideDir, "handoff docs/ü report.md", "# Draft\n");
+        const absolutePath = path.join(outsideDir, "handoff docs/ü report.md");
+
+        const result = yield* workspaceFileSystem.writeFile({
+          cwd,
+          relativePath: absolutePath,
+          contents: "# Edited\r\n",
+        });
+
+        expect(result).toEqual({ relativePath: absolutePath });
+        expect(yield* fileSystem.readFileString(absolutePath).pipe(Effect.orDie)).toBe(
+          "# Edited\r\n",
+        );
+      }),
+    );
+
+    it.effect("rejects creating a missing file by absolute path", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const cwd = yield* makeTempDir;
         const outsideDir = yield* makeTempDir;
@@ -476,7 +500,59 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           .writeFile({ cwd, relativePath: absolutePath, contents: "# Edited\n" })
           .pipe(Effect.flip);
 
-        expect(error).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceFileSystemOperationError);
+        expect(yield* fileSystem.readDirectory(outsideDir)).toEqual([]);
+      }),
+    );
+
+    it.effect("rejects writes to a folder by absolute path", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        const outsideDir = yield* makeTempDir;
+
+        const error = yield* workspaceFileSystem
+          .writeFile({ cwd, relativePath: outsideDir, contents: "# nope\n" })
+          .pipe(Effect.flip);
+
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspacePathNotFileError);
+      }),
+    );
+
+    it.effect("rejects writes to a network share path", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+
+        for (const sharePath of [
+          "\\\\leonidas-test-host\\share\\x.md",
+          "//leonidas-test-host/share/x.md",
+        ]) {
+          const error = yield* workspaceFileSystem
+            .writeFile({ cwd, relativePath: sharePath, contents: "# nope\n" })
+            .pipe(Effect.flip);
+          expect(error).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
+        }
+      }),
+    );
+
+    it.effect("rejects writes into a .git folder by absolute path", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const outsideDir = yield* makeTempDir;
+        yield* writeTextFile(outsideDir, ".git/config", "[core]\n");
+
+        const error = yield* workspaceFileSystem
+          .writeFile({
+            cwd,
+            relativePath: path.join(outsideDir, ".git/config"),
+            contents: "[evil]\n",
+          })
+          .pipe(Effect.flip);
+
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceFilePathEscapeError);
       }),
     );
 

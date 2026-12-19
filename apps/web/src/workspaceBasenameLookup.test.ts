@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   claimWorkspaceBasenameLookup,
   needsWorkspaceBasenameLookup,
+  parentFolderLinkCandidates,
+  pickParentFolderHit,
   pickWorkspaceBasenameMatch,
 } from "./workspaceBasenameLookup";
 
@@ -88,5 +90,56 @@ describe("claimWorkspaceBasenameLookup", () => {
   it("stays valid while it is the only claim", () => {
     const only = claimWorkspaceBasenameLookup();
     expect(only()).toBe(true);
+  });
+});
+
+describe("parentFolderLinkCandidates", () => {
+  it("lists each parent folder of a Windows workspace, nearest first", () => {
+    expect(
+      parentFolderLinkCandidates("handoff-docs/x.md", "D:\\Leonidas AIOS\\projects\\leonidas-app"),
+    ).toEqual([
+      "D:\\Leonidas AIOS\\projects\\handoff-docs\\x.md",
+      "D:\\Leonidas AIOS\\handoff-docs\\x.md",
+      "D:\\handoff-docs\\x.md",
+    ]);
+  });
+
+  it("lists each parent folder of a POSIX workspace and stops at the root", () => {
+    expect(parentFolderLinkCandidates("docs/a b/ü.md", "/home/me/repo/app")).toEqual([
+      "/home/me/repo/docs/a b/ü.md",
+      "/home/me/docs/a b/ü.md",
+      "/home/docs/a b/ü.md",
+      "/docs/a b/ü.md",
+    ]);
+  });
+
+  it("returns nothing for absolute, home, bare or empty paths", () => {
+    expect(parentFolderLinkCandidates("/etc/hosts", "/home/me/repo")).toEqual([]);
+    expect(parentFolderLinkCandidates("~/notes/a.md", "/home/me/repo")).toEqual([]);
+    expect(parentFolderLinkCandidates("README.md", "/home/me/repo")).toEqual([]);
+    expect(parentFolderLinkCandidates("  ", "/home/me/repo")).toEqual([]);
+  });
+});
+
+describe("pickParentFolderHit", () => {
+  const paths = ["/w/app/docs", "/w/docs", "/docs"];
+
+  it("returns null when the workspace path exists", () => {
+    expect(pickParentFolderHit(paths, [{ kind: "file" }, { kind: "file" }, null])).toBeNull();
+  });
+
+  it("returns the nearest parent hit with its kind", () => {
+    expect(pickParentFolderHit(paths, [null, null, { kind: "directory" }])).toEqual({
+      path: "/docs",
+      kind: "directory",
+    });
+    expect(pickParentFolderHit(paths, [null, { kind: "file" }, { kind: "file" }])).toEqual({
+      path: "/w/docs",
+      kind: "file",
+    });
+  });
+
+  it("returns null when nothing exists", () => {
+    expect(pickParentFolderHit(paths, [null, null, null])).toBeNull();
   });
 });

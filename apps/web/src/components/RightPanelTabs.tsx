@@ -1532,7 +1532,16 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            {...(props.onAddActivity ? { onAddActivity: props.onAddActivity } : {})}
+            {...(props.onAddVault ? { onAddVault: props.onAddVault } : {})}
+            {...(props.onAddGraph ? { onAddGraph: props.onAddGraph } : {})}
             browserAvailable={props.browserAvailable}
+            {...(props.vaultAvailable !== undefined
+              ? { vaultAvailable: props.vaultAvailable }
+              : {})}
+            {...(props.graphAvailable !== undefined
+              ? { graphAvailable: props.graphAvailable }
+              : {})}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
