@@ -37,7 +37,9 @@ export function buildWordMatcher(
       byForm.set(form.toLowerCase(), { entry, exact: ALL_CAPS.test(form) ? form : null });
     }
   }
-  const alternatives = [...byForm.keys()].sort((a, b) => b.length - a.length).map(escape);
+  const alternatives = [...byForm.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((form) => escape(form));
   // Not inside a longer word, a path, a file name or an @mention.
   const regex = new RegExp(
     `(?<![\\p{L}\\p{N}_\\-/.@#])(${alternatives.join("|") || "(?!)"})(?:es|s)?(?![\\p{L}\\p{N}_\\-/@]|\\.[\\p{L}\\p{N}])`,
