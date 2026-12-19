@@ -318,6 +318,8 @@ export const TaskBoardWorkspaceInput = Schema.Struct({
   // Only the cards linked to this chat, and no projects, roadmaps or team. An older server
   // ignores it and sends the whole board.
   threadId: Schema.optional(TrimmedNonEmptyString),
+  // The same for many chats at once, so a sidebar makes one read and not one per row.
+  threadIds: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(100))),
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
 

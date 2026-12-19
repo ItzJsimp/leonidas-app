@@ -372,7 +372,7 @@ import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
-import { onlyCardsLinkedTo } from "@t3tools/shared/taskPresence";
+import { onlyCardsLinkedToAny } from "@t3tools/shared/taskPresence";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
@@ -3472,7 +3472,7 @@ export const layerWsRpc = (
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.workspace(projects, input.workspaceId)),
             Effect.map((snapshot) =>
-              input.threadId === undefined
+              input.threadId === undefined && input.threadIds === undefined
                 ? snapshot
                 : {
                     member: snapshot.member,
@@ -3480,7 +3480,10 @@ export const layerWsRpc = (
                     aiosConnected: snapshot.aiosConnected,
                     checkedAt: snapshot.checkedAt,
                     projects: [],
-                    tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId),
+                    tasks: onlyCardsLinkedToAny(
+                      snapshot.tasks,
+                      input.threadIds ?? (input.threadId === undefined ? [] : [input.threadId]),
+                    ),
                   },
             ),
           ),

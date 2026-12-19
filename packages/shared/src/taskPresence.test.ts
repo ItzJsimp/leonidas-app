@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import type { TaskBoardTask } from "@t3tools/contracts";
 
-import { onlyCardsLinkedTo, taskChats, taskPresence } from "./taskPresence.ts";
+import { onlyCardsLinkedToAny, taskChats, taskPresence } from "./taskPresence.ts";
 
 const shell = (id: string, activityRunStatus: string | null | undefined) =>
   [
@@ -90,7 +90,7 @@ describe("taskChats", () => {
   });
 });
 
-describe("onlyCardsLinkedTo", () => {
+describe("onlyCardsLinkedToAny", () => {
   it("keeps cards that list the chat or claim it", () => {
     type Card = { id: string } & Pick<TaskBoardTask, "threadIds" | "claimedAgent">;
     const cards = [
@@ -98,7 +98,13 @@ describe("onlyCardsLinkedTo", () => {
       { id: "b", threadIds: [], claimedAgent: { threadId: "t1" } },
       { id: "c", threadIds: ["t3"], claimedAgent: null },
     ] as unknown as ReadonlyArray<Card>;
-    expect(onlyCardsLinkedTo(cards, "t1").map((card) => card.id)).toEqual(["a", "b"]);
-    expect(onlyCardsLinkedTo(cards, "none")).toEqual([]);
+    expect(onlyCardsLinkedToAny(cards, ["t1"]).map((card) => card.id)).toEqual(["a", "b"]);
+    expect(onlyCardsLinkedToAny(cards, ["t1", "t3"]).map((card) => card.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(onlyCardsLinkedToAny(cards, ["none"])).toEqual([]);
+    expect(onlyCardsLinkedToAny(cards, [])).toEqual([]);
   });
 });
