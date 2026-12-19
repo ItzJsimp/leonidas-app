@@ -22,6 +22,8 @@ import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { MessageCaptureButton } from "./MessageCaptureButton";
 import { ProposedPlanCard } from "./ProposedPlanCard";
+import { AssistantSkillUses } from "./AssistantSkillUses";
+import { dedupeSkillUses, splitSkillAnnouncements } from "./assistantSkillUses.logic";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { type RunId } from "@t3tools/contracts";
@@ -36,7 +38,16 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     useAtomValue(serverEnvironment.settingsValueAtom(ctx.activeThreadEnvironmentId))?.aiLevel ??
     "new";
   const undoTarget = row.undoTarget;
-  const messageText = row.message.text || (row.message.streaming ? "" : "(empty response)");
+  const rawText = row.message.text || (row.message.streaming ? "" : "(empty response)");
+  // Only a reply that opens with "Using " can hold an announcement, so other rows skip the work.
+  const { text: messageText, uses: announcedSkills } = rawText.startsWith("Using ")
+    ? splitSkillAnnouncements(
+        rawText,
+        new Set(ctx.skills.map((skill) => skill.name.toLowerCase())),
+        Boolean(row.message.streaming),
+      )
+    : { text: rawText, uses: [] };
+  const skillUses = dedupeSkillUses(announcedSkills);
 
   return (
     <>
@@ -75,6 +86,12 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           routeThreadKey={ctx.routeThreadKey}
           resolvedTheme={ctx.resolvedTheme}
           onOpenTurnDiff={ctx.onOpenTurnDiff}
+        />
+        <AssistantSkillUses
+          uses={skillUses}
+          messageId={String(row.message.id)}
+          threadKey={ctx.routeThreadKey}
+          onFillMessage={ctx.onDockReply}
         />
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
