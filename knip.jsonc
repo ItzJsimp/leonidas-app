@@ -27,6 +27,7 @@
         "setup-worktree.ts",
         "build-normal-words.ts",
         "dev-health.mjs",
+        "dev-fake-llm.mjs",
         "extract-prompt-style-standard.ts",
         "generate-aios-folders.ts",
         "harness-acceptance.mjs",
