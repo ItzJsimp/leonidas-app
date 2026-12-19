@@ -1,3 +1,4 @@
+import { isRecord } from "@t3tools/shared/Struct";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import "culori/css";
@@ -110,10 +111,6 @@ function setThemePreviewAppearance(appearance: ThemeAppearance | null): void {
   if (themePreviewAppearance === appearance) return;
   themePreviewAppearance = appearance;
   for (const listener of themePreviewListeners) listener();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isThemeAppearance(value: unknown): value is ThemeAppearance {

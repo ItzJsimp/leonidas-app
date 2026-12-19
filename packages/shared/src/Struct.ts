@@ -21,3 +21,6 @@ export function deepMerge<T extends Record<string, unknown>>(current: T, patch: 
 
   return next as T;
 }
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);

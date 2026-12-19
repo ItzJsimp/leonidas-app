@@ -1,3 +1,4 @@
+import { isRecord } from "@t3tools/shared/Struct";
 import { sha256 } from "@noble/hashes/sha2";
 import JSZip from "jszip";
 import { parse, type ParseError } from "jsonc-parser";
@@ -109,10 +110,6 @@ export type OpenVsxThemeSearchOptions = {
 };
 
 type ThemeContribution = { label?: unknown; uiTheme?: unknown; path?: unknown };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function shortHash(value: string): string {
   return [...sha256(new TextEncoder().encode(value))]

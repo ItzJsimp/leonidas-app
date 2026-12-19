@@ -1,3 +1,4 @@
+import { isRecord } from "@t3tools/shared/Struct";
 import {
   createVividThemeColors,
   getStandardThemeColors,
@@ -14,10 +15,6 @@ import {
 
 type VsCodeRgba = { r: number; g: number; b: number; a: number };
 type VsCodeRgb = { r: number; g: number; b: number };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function decodeGamma(value: number): number {
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

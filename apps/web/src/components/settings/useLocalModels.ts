@@ -1,7 +1,4 @@
-import {
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+import { errorText, unwrap } from "../../lib/atomCommand";
 import type { LocalModelsState } from "@t3tools/contracts";
 import { useCallback } from "react";
 
@@ -19,13 +16,6 @@ import {
 } from "~/state/localModels";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-
-function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-  return result.value;
-}
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Live Models tab state and its five actions. The subscription lives only while the tab is open. */
 export function useLocalModels() {

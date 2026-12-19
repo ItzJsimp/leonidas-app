@@ -1,8 +1,5 @@
+import { errorText, unwrap } from "../../lib/atomCommand";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
 import type { HardwareHistoryRange, HardwareSample } from "@t3tools/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -17,13 +14,6 @@ import { toastManager } from "~/components/ui/toast";
 
 import { appendSample } from "./systemCare.logic";
 import { useActiveAiosWorkspace } from "../workspace/useActiveAiosWorkspace";
-
-function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-  return result.value;
-}
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Live status, alerts and a rolling sample buffer; the stream only runs while the page is mounted. */
 export function useSystemCareLive() {

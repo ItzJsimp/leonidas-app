@@ -1,7 +1,4 @@
-import {
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+import { errorText, unwrap } from "../../lib/atomCommand";
 import type {
   ImageItem,
   ImagesSetCloudInput,
@@ -55,13 +52,6 @@ const EMPTY_MEMORY: FormMemory = {
   count: 2,
   seed: "",
 };
-
-function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-  return result.value;
-}
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Everything the Images panel needs: form memory, live state and the four actions. */
 export function useImages() {

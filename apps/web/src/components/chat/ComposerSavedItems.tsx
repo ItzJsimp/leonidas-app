@@ -1,3 +1,4 @@
+import { errorText, unwrap } from "../../lib/atomCommand";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -29,10 +30,7 @@ import {
   type SavedItemStatus,
   type ThreadId,
 } from "@t3tools/contracts";
-import {
-  type AtomCommandResult,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { parseSavedItemMarkdown, renderSavedItemMarkdown } from "@t3tools/shared/savedItemMarkdown";
 import {
   useComposerDraftStore,
@@ -96,14 +94,6 @@ type Props = {
   /** Another control opens the sheet, so the bar with Save and Saved messages stays hidden. */
   sheet?: { open: boolean; onOpenChange: (open: boolean) => void };
 };
-
-function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-  return result.value;
-}
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Server-backed saves are separate from the composer's local attachment-capable stash. */
 export function ComposerSavedItems(props: Props) {

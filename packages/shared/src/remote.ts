@@ -51,7 +51,7 @@ export class RemotePairingTokenMissingError extends Schema.TaggedError<RemotePai
   }
 }
 
-export class RemotePairingCodeMissingError extends Schema.TaggedError<RemotePairingCodeMissingError>()(
+class RemotePairingCodeMissingError extends Schema.TaggedError<RemotePairingCodeMissingError>()(
   "RemotePairingCodeMissingError",
   { host: Schema.String },
 ) {
@@ -59,15 +59,6 @@ export class RemotePairingCodeMissingError extends Schema.TaggedError<RemotePair
     return "Enter a connection code.";
   }
 }
-
-export const RemotePairingTargetError = Schema.Union([
-  RemoteBackendUrlMissingError,
-  RemotePairingUrlInvalidError,
-  RemoteBackendUrlInvalidError,
-  RemotePairingTokenMissingError,
-  RemotePairingCodeMissingError,
-]);
-export type RemotePairingTargetError = typeof RemotePairingTargetError.Type;
 
 const hasSupportedRemoteBackendProtocol = (url: URL): boolean =>
   SUPPORTED_REMOTE_BACKEND_PROTOCOLS.has(url.protocol);

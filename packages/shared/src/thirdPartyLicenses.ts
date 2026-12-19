@@ -1,3 +1,4 @@
+import { isRecord } from "./Struct.ts";
 export interface ThirdPartyLicenseEntry {
   readonly bundles: ReadonlyArray<string>;
   readonly kind: "custom" | "package";
@@ -11,10 +12,6 @@ export interface ThirdPartyLicenseEntry {
 export interface ThirdPartyLicenseManifest {
   readonly schemaVersion: 1;
   readonly entries: ReadonlyArray<ThirdPartyLicenseEntry>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isStringArray(value: unknown): value is ReadonlyArray<string> {
