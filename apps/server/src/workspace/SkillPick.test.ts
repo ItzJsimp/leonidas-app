@@ -1,4 +1,5 @@
 import { it, expect } from "@effect/vitest";
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -65,6 +66,7 @@ const chatModel = () => {
 };
 /** A text service with no chat model, so "auto" skips straight to the free engines. */
 const noChat = {};
+class NoProviderError extends Data.TaggedError("NoProviderError")<{}> {}
 const groqKey = Effect.succeed(Option.some("gsk-test"));
 const noGroqKey = Effect.succeed(Option.none<string>());
 
@@ -153,7 +155,7 @@ it.effect(
       const failing = {
         pickSkills: () => {
           seen.calls += 1;
-          return Effect.fail(new Error("no provider signed in"));
+          return Effect.fail(new NoProviderError());
         },
       };
       const picker = make(failing as never, settings(OPENROUTER), { groqKey, fetch: fetcher });
