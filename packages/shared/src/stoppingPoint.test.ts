@@ -5,7 +5,7 @@ import {
   readStoppingPoint,
   STOPPING_POINT_MAX,
   withStoppingPoint,
-} from "./stoppingPoint";
+} from "./stoppingPoint.ts";
 
 const card = "## Done when\n\n- [ ] a\n\n## Activity\n\n- 2026-12-18 Jake: made\n";
 
