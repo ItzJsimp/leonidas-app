@@ -137,6 +137,7 @@ export function usePracticeActions(): PracticeState {
       },
       addNote: (task, note) => patch([task.id], { note }),
       // Practice tasks have no Done when items to edit.
+      offline: { count: 0, retrying: false, retry: () => {}, discard: () => {} },
       conflict: null,
       resolveConflict: () => {},
       openChat: () => {},

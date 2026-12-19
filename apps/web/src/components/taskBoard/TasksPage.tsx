@@ -39,6 +39,7 @@ import { TaskPresenceProvider } from "./TaskPresence";
 import { RoadmapEmpty } from "./TaskEmptyStates";
 import { TaskBulkBar } from "./TaskBulkBar";
 import { TaskConflictBanner } from "./TaskConflictBanner";
+import { TaskOfflineBanner } from "./TaskOfflineBanner";
 import { TaskListView } from "./TaskList";
 import { NeedsYouView } from "./NeedsYouView";
 import { RequestPanel } from "./RequestPanel";
@@ -625,6 +626,7 @@ export function TasksPage() {
             <AiosConfirmCard environmentId={board.environmentId} onConfirmed={board.refresh} />
           )}
           <TaskConflictBanner tasks={board.allTasks} actions={actions} />
+          <TaskOfflineBanner actions={actions} />
           {inPractice ? (
             <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">
