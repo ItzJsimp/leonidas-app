@@ -88,6 +88,16 @@ describe("every event keeps private text out", () => {
     "message",
     "path",
     "title",
+    // Number slots: a string here must be dropped, not rounded or passed through.
+    "ms",
+    "seconds",
+    "day",
+    "count",
+    "heap_mb",
+    "dom_nodes",
+    "long_tasks",
+    "tool_calls",
+    "cores_bucket",
   ];
 
   it.each(USAGE_EVENT_NAMES)("%s never carries a hostile string", (name) => {
