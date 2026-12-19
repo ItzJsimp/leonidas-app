@@ -1,4 +1,5 @@
 node scripts/guard-unchecked-commit.mjs
 node scripts/guard-staged-policy.mjs
 node scripts/check-avoid-terms.ts
+git diff --cached --name-only | grep -qE "^apps/web/src/(teach/guides|components/twoState/railItems)\.ts$" && node scripts/check-guides.ts
 vp staged
