@@ -1,3 +1,5 @@
+import { Badge } from "../ui/badge";
+import { sessionPillLabel } from "./handoffSessions.logic";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -39,6 +41,8 @@ interface ChatHeaderProps {
   goalControls?: ReactNode;
   /** The keep-warm menu, shown beside the title when the cache lasts long enough. */
   keepWarmControls?: ReactNode;
+  /** Sessions in this chat, counting each handoff. The pill shows from 2. */
+  sessionCount?: number;
   hasGoal?: boolean;
   onOpenGoal?: (() => void) | undefined;
   /** True when this header's layout cluster also holds the bell and split toggle. */
@@ -89,6 +93,7 @@ export const ChatHeader = memo(function ChatHeader({
   onOpenProjectSettings,
   goalControls,
   keepWarmControls,
+  sessionCount = 1,
   hasGoal = false,
   onOpenGoal,
   hostsShellCorner = false,
@@ -358,6 +363,11 @@ export const ChatHeader = memo(function ChatHeader({
           )}
         </div>
 
+        {sessionPillLabel(sessionCount) ? (
+          <Badge variant="solid-info" size="chip" data-session-pill>
+            {sessionPillLabel(sessionCount)}
+          </Badge>
+        ) : null}
         {goalControls}
         {keepWarmControls}
         {isServerThread && aiDesktopOpen ? (

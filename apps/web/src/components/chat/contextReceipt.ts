@@ -23,6 +23,7 @@ const HANDOFF_STRATEGY_LABEL: Record<HandoffStrategy, string> = {
   fork_delta_summary: "Summary of the changes in the copy",
   checkpoint_summary: "Summary from a checkpoint",
   manual_context: "Context added by hand",
+  agent_brief: "Short brief for a new session",
 };
 
 export function handoffStrategyLabel(strategy: HandoffStrategy): string {

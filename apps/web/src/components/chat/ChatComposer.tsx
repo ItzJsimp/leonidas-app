@@ -747,6 +747,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onCompact: onCompactContext,
     lightCopyUnavailable,
     onLightCopy,
+    handoffUnavailable,
+    onHandoff,
   } = context;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
@@ -1678,6 +1680,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           command: "model",
           label: "/model",
           description: "Change the model for this chat",
+        },
+        {
+          id: "slash:handoff",
+          type: "slash-command",
+          command: "handoff",
+          label: "/handoff",
+          description: "Continue in a fresh session that starts from a short brief",
         },
         ...(planModeUiEnabled
           ? ([
@@ -2964,6 +2973,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           }
           return;
         }
+        if (item.command === "handoff") {
+          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+            focusEditorAfterReplace: false,
+          });
+          if (applied) {
+            setComposerHighlightedItemId(null);
+            if (!handoffUnavailable && !isSendBusy && !isConnecting) onHandoff();
+          }
+          return;
+        }
         if (!planModeUiEnabled) return;
         void handleInteractionModeChange(item.command === "plan" ? "plan" : "default");
         const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
@@ -3102,6 +3122,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       applyPromptReplacement,
       composerDraftTarget,
       handleInteractionModeChange,
+      handoffUnavailable,
+      isConnecting,
+      isSendBusy,
+      onHandoff,
       planModeUiEnabled,
       onUsageLimitsCommand,
       markSkillUsed,
@@ -6856,6 +6880,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           : {})}
                         onLightCopy={onLightCopy}
                         lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
+                        onHandoff={onHandoff}
+                        handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
                       />
                     </div>
                   </div>

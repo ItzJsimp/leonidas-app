@@ -925,6 +925,7 @@ export default function ChatView(props: ChatViewProps) {
   const forkThreadFromRun = useAtomCommand(threadEnvironment.forkFromRun, {
     reportFailure: false,
   });
+  const handoffThread = useAtomCommand(threadEnvironment.handoff, { reportFailure: false });
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
   const { environments } = useEnvironments();
@@ -8669,6 +8670,32 @@ export default function ChatView(props: ChatViewProps) {
     if (lightCopyUnavailable || !activeThread) return;
     void onForkFromRun({ sourceThreadId: activeThread.id, runId: lightCopyRunId, light: true });
   };
+  const handoffSessionCount = useMemo(
+    () =>
+      1 +
+      timelineEntries.filter(
+        (entry) =>
+          entry.kind === "event" &&
+          entry.projectedItem.item.type === "handoff" &&
+          entry.projectedItem.item.strategy === "agent_brief",
+      ).length,
+    [timelineEntries],
+  );
+  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffUnavailable =
+    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
+  const onHandoff = () => {
+    if (handoffUnavailable || !activeThread) return;
+    const threadId = activeThread.id;
+    void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
+      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+      const error = squashAtomCommandFailure(result);
+      setThreadError(
+        threadId,
+        error instanceof Error ? error.message : "Could not hand off the chat.",
+      );
+    });
+  };
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -8718,6 +8745,8 @@ export default function ChatView(props: ChatViewProps) {
     onCompact: onCompactContext,
     lightCopyUnavailable,
     onLightCopy,
+    handoffUnavailable,
+    onHandoff,
   });
 
   const onResume = async () => {
@@ -11015,6 +11044,7 @@ export default function ChatView(props: ChatViewProps) {
           {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
           {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
           <ChatHeader
+            sessionCount={handoffSessionCount}
             keepWarmControls={
               isServerThread ? (
                 <KeepWarmControl

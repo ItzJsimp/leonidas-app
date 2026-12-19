@@ -234,6 +234,10 @@ export interface ForkThreadFromRunInput extends CommandMetadata {
   readonly light?: boolean;
 }
 
+export interface HandoffThreadInput extends ThreadCommandInput {
+  readonly trigger: "manual" | "auto";
+}
+
 export interface MergeThreadBackInput extends CommandMetadata {
   readonly sourceThreadId: ThreadId;
   readonly targetThreadId: ThreadId;
@@ -1011,6 +1015,19 @@ export const forkThreadFromRun = Effect.fn("EnvironmentCommands.forkThreadFromRu
     sourcePoint: { type: "run", runId: input.runId },
     ...(input.title === undefined ? {} : { title: input.title }),
     ...(input.light === true ? { light: true } : {}),
+  });
+});
+
+export const handoffThread = Effect.fn("EnvironmentCommands.handoffThread")(function* (
+  input: HandoffThreadInput,
+) {
+  return yield* dispatch({
+    type: "thread.handoff",
+    commandId: yield* allocateCommandId(input),
+    createdBy: "user",
+    creationSource: input.creationSource ?? "web",
+    threadId: input.threadId,
+    trigger: input.trigger,
   });
 });
 
