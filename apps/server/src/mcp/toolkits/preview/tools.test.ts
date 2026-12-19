@@ -48,7 +48,12 @@ it("exports exact object result schemas for preview actions", () => {
     // unmodeled result keys open.
     expect(Tool.getJsonSchemaFromSchema(PreviewToolkit.tools[name].successSchema)).toEqual({
       type: "object",
-      properties: { toolIcon: expect.any(Object) },
+      properties: Object.fromEntries(
+        ["url", "title", "loading", "dialog", "loadError", "toolIcon"].map((key) => [
+          key,
+          expect.any(Object),
+        ]),
+      ),
       additionalProperties: true,
     });
   }

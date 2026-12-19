@@ -2518,3 +2518,27 @@ it.live.each([
     }),
   ).pipe(Effect.provide(layer)),
 );
+
+it.live("status reports why the last page load failed, until a new load starts", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, tabId } = yield* ready;
+      const page = contexts[0]!.page;
+      const navigation = {
+        url: () => "https://example.com/down",
+        method: () => "GET",
+        isNavigationRequest: () => true,
+        frame: () => page,
+        failure: () => ({ errorText: "net::ERR_CONNECTION_REFUSED" }),
+      };
+      const status = () =>
+        broker.invoke<PreviewAutomationStatus>({ scope, tabId, operation: "status", input: {} });
+      page.emit("request", navigation);
+      page.emit("requestfailed", navigation);
+      while ((yield* status()).loading) yield* Effect.sleep("5 millis");
+      expect((yield* status()).loadError?.description).toContain("ERR_CONNECTION_REFUSED");
+      page.emit("request", navigation);
+      expect((yield* status()).loadError).toBeNull();
+    }),
+  ).pipe(Effect.provide(layer)),
+);

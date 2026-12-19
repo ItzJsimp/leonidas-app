@@ -255,10 +255,13 @@ it.effect.each([{}, { includeImage: false }])(
 );
 
 it.effect.each([
-  { args: {}, advice: "No active preview tab was found for snapshot. Call preview_open first." },
+  {
+    args: {},
+    advice: "No active preview tab was found for snapshot. Call leo_preview_open first.",
+  },
   {
     args: { tabId: alternateTabId },
-    advice: `Preview tab ${alternateTabId} was not found for snapshot. Omit tabId to use the current tab, or call preview_open.`,
+    advice: `Preview tab ${alternateTabId} was not found for snapshot. Omit tabId to use the current tab, or call leo_preview_open.`,
   },
 ])("tells the agent to open a tab when the snapshot has none $args", ({ args, advice }) =>
   Effect.scoped(
@@ -296,7 +299,7 @@ it.effect("tells the agent how to recover when no preview host can run the snaps
     expect(snapshot.isError).toBe(true);
     const [text] = snapshot.content;
     expect(text?.type === "text" ? text.text : "").toContain(
-      "Retry preview_status, then call preview_open",
+      "Retry leo_preview_status, then call leo_preview_open",
     );
     expect(snapshot.structuredContent).toMatchObject({
       error: { _tag: "PreviewAutomationNoAvailableHostError" },
@@ -378,7 +381,7 @@ it.effect.each([
         expect(snapshot.isError).toBe(false);
         expect(snapshot.structuredContent).toEqual({
           ...boundedMetadata,
-          omitted: ["accessibilityTree (use interactiveElements locators or preview_evaluate)"],
+          omitted: ["accessibilityTree (use interactiveElements locators or leo_preview_evaluate)"],
         });
         const [identity, text, ...rest] = snapshot.content;
         expect(identity?.type === "text" ? decodeJsonText(identity.text) : null).toEqual({
@@ -388,7 +391,7 @@ it.effect.each([
         expect(rest).toEqual([
           {
             type: "text",
-            text: "Snapshot text was bounded. Omitted: accessibilityTree (use interactiveElements locators or preview_evaluate).",
+            text: "Snapshot text was bounded. Omitted: accessibilityTree (use interactiveElements locators or leo_preview_evaluate).",
           },
           ...(images
             ? [
@@ -1103,10 +1106,11 @@ it.effect("registers annotated tools and preserves authenticated request context
             Effect.provideService(McpSchema.McpServerClient, client),
           );
         expect(result.isError).toBe(false);
-        expect(result.structuredContent).toEqual({ toolIcon });
+        const expected = { url: "http://example.test/", loading: false, toolIcon };
+        expect(result.structuredContent).toMatchObject(expected);
         expect(routedRequests.at(-1)?.operation).toBe("status");
         const text = result.content[0];
-        expect(text?.type === "text" ? decodeJsonText(text.text) : null).toEqual({ toolIcon });
+        expect(text?.type === "text" ? decodeJsonText(text.text) : null).toMatchObject(expected);
       }
     }),
   ).pipe(Effect.provide(layerTest)),
@@ -1231,4 +1235,29 @@ it.effect("admits provider and OAuth client credentials and points only clients 
       expect(deadProvider.headers["www-authenticate"]).toBe('Bearer error="invalid_token"');
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect.each([
+  { name: "leo_preview_act", args: { action: "click", locator: "text=Send" } },
+  { name: "leo_preview_wait_for", args: { text: "Sent" } },
+])("returns the page state from $name", ({ name, args }) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const page = {
+        available: true,
+        visible: false,
+        tabId,
+        url: "http://example.test/sent",
+        title: "Sent",
+        loading: false,
+        dialog: { type: "alert", message: "Saved", defaultValue: "" },
+        loadError: null,
+      };
+      yield* serveSnapshots("client-page-state", page);
+      const result = yield* callTool(name, args);
+      expect(result.isError).toBe(false);
+      const { url, title, loading, dialog, loadError } = page;
+      expect(result.structuredContent).toMatchObject({ url, title, loading, dialog, loadError });
+    }),
+  ).pipe(Effect.provide(layerTest)),
 );

@@ -289,6 +289,7 @@ interface ServerTab {
   readonly networkEntries: Array<PreviewAutomationNetworkEntry>;
   readonly actionTimeline: Array<PreviewAutomationActionEvent>;
   readonly control: SessionControl;
+  loadError?: { readonly code: number; readonly description: string } | null;
   agentOperating: boolean;
   fileChooserIntercepted: boolean;
   readonly onFileChooser: (chooser: FileChooser) => void;
@@ -563,6 +564,10 @@ const make = Effect.gen(function* () {
   };
 
   const report = (tab: ServerTab, navStatus: PreviewNavStatus) => {
+    tab.loadError =
+      navStatus._tag === "LoadFailed"
+        ? { code: navStatus.code, description: navStatus.description }
+        : null;
     void tab.cdp
       .send("Page.getNavigationHistory")
       .catch(() => null)
@@ -1286,7 +1291,7 @@ const make = Effect.gen(function* () {
   const assertTabCapacity = (agentSessionId: string) => {
     if (atTabLimit(agentSessionId))
       throw new BrowserControlInterrupted(
-        `Too many server browser tabs are open (${AGENT_TAB_LIMIT} per agent session, ${SERVER_TAB_LIMIT} per server). Close one with leo_preview_close or reuse one from preview_status tabs.`,
+        `Too many server browser tabs are open (${AGENT_TAB_LIMIT} per agent session, ${SERVER_TAB_LIMIT} per server). Close one with leo_preview_close or reuse one from leo_preview_status tabs.`,
         "tabLimit",
       );
   };
@@ -1410,6 +1415,7 @@ const make = Effect.gen(function* () {
       url: url === "about:blank" ? null : url,
       title: null,
       loading: tab.loading,
+      loadError: tab.loading ? null : (tab.loadError ?? null),
       control: {
         owner: tabOwner(tab),
         ownedByCaller: tab.control.agentId === agentSessionId,
@@ -1482,7 +1488,7 @@ const make = Effect.gen(function* () {
       if (message.includes("Download is starting")) {
         throw new ServerBrowserPage.ServerBrowserOperationError(
           "PreviewAutomationExecutionError",
-          `${url} is a file this browser cannot show, so it was downloaded instead. preview_status lists it under downloads.`,
+          `${url} is a file this browser cannot show, so it was downloaded instead. leo_preview_status lists it under downloads.`,
         );
       }
       if (/ERR_[A-Z_]+/.test(message)) {
@@ -1717,7 +1723,7 @@ const make = Effect.gen(function* () {
     );
     if (!request.tabIdExplicit && owned.length > 1)
       throw new BrowserControlInterrupted(
-        "Multiple tabs belong to this agent session. Pass a tabId from preview_open or preview_status tabs.",
+        "Multiple tabs belong to this agent session. Pass a tabId from leo_preview_open or leo_preview_status tabs.",
         "tabRequired",
       );
     const tab =
@@ -1729,7 +1735,7 @@ const make = Effect.gen(function* () {
     if (!tab) {
       throw new ServerBrowserPage.ServerBrowserOperationError(
         "PreviewAutomationTabNotFoundError",
-        "No server preview tab is open for this thread. Call preview_open first.",
+        "No server preview tab is open for this thread. Call leo_preview_open first.",
       );
     }
     // Any tab in the thread can be read; acting is checked by its control.
@@ -1854,7 +1860,7 @@ const make = Effect.gen(function* () {
           ));
         if (existing?.dialog)
           throw new BrowserControlInterrupted(
-            "A browser dialog is pending. Read preview_status and use preview_dialog first.",
+            "A browser dialog is pending. Read leo_preview_status and use leo_preview_dialog first.",
             "dialogPending",
           );
         return tab.control.agent(
@@ -1863,7 +1869,7 @@ const make = Effect.gen(function* () {
             await assertSharedBrowserAccess(tab.profileId);
             if (tab.dialog)
               throw new BrowserControlInterrupted(
-                "A browser dialog is pending. Read preview_status and use preview_dialog first.",
+                "A browser dialog is pending. Read leo_preview_status and use leo_preview_dialog first.",
                 "dialogPending",
               );
             if (existing) {
@@ -1902,7 +1908,7 @@ const make = Effect.gen(function* () {
           ).length > 1
         )
           throw new BrowserControlInterrupted(
-            "Multiple tabs belong to this agent session. Pass a tabId from preview_open or preview_status tabs.",
+            "Multiple tabs belong to this agent session. Pass a tabId from leo_preview_open or leo_preview_status tabs.",
             "tabRequired",
           );
         const recordings = [...tabs.values()].filter(
@@ -1960,7 +1966,7 @@ const make = Effect.gen(function* () {
       return tab.control.observe(async () => {
         if (tab.dialog)
           throw new BrowserControlInterrupted(
-            "A browser dialog is pending. Read preview_status.",
+            "A browser dialog is pending. Read leo_preview_status.",
             "dialogPending",
           );
         return executeTabOperation(tab, request);
@@ -1971,7 +1977,7 @@ const make = Effect.gen(function* () {
       async () => {
         if (tab.dialog)
           throw new BrowserControlInterrupted(
-            "A browser dialog is pending. Read preview_status and use preview_dialog first.",
+            "A browser dialog is pending. Read leo_preview_status and use leo_preview_dialog first.",
             "dialogPending",
           );
         const generation = tab.control.generation;
