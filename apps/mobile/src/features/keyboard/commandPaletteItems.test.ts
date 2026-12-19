@@ -98,3 +98,30 @@ describe("nextPaletteIndex", () => {
     expect(keys("zzz -notes", new Set(["c"]))).toEqual([]);
   });
 });
+
+describe("chat order in filterCommandPaletteItems", () => {
+  const chat = (key: string, title: string, recency: number): CommandPaletteItem => ({
+    ...item(key, title, "thread", ["Mac"]),
+    recency,
+  });
+  const chats = [chat("a", "Alpha", 3_000), chat("b", "Beta", 2_000), chat("c", "Gamma", 1_000)];
+  const keys = (matchTimes?: ReadonlyMap<string, number>) =>
+    filterCommandPaletteItems(chats, "mac", new Set(["a", "b", "c"]), matchTimes).map(
+      (entry) => entry.key,
+    );
+
+  it("lists chats by their last message, newest first", () => {
+    expect(keys()).toEqual(["a", "b", "c"]);
+  });
+
+  it("lists chats by the time of the matching message when there is one", () => {
+    expect(
+      keys(
+        new Map([
+          ["c", 9_000],
+          ["a", 500],
+        ]),
+      ),
+    ).toEqual(["c", "b", "a"]);
+  });
+});

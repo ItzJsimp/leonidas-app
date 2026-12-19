@@ -65,6 +65,48 @@ describe("linked pull request chat navigation", () => {
   });
 });
 
+describe("chat order in the command palette", () => {
+  const chat = (
+    id: string,
+    title: string,
+    searchRecency: number,
+    contentSnippet?: string,
+  ): CommandPaletteActionItem => ({
+    kind: "action",
+    value: `thread:${id}`,
+    searchTerms: [title, contentSnippet ?? ""],
+    title,
+    icon: null,
+    searchRecency,
+    threadMatchFields: [title],
+    ...(contentSnippet === undefined
+      ? {}
+      : {
+          threadContentMatch: { source: "user" as const, snippet: contentSnippet, query: "skill" },
+        }),
+    run: async () => {},
+  });
+
+  it("keeps a title match first, then lists content matches newest first", () => {
+    const titleHit = chat("title", "Skill audit", 1_000);
+    const olderContent = chat("older", "Plan the launch", 2_000, "the skill list looks cramped");
+    const newerContent = chat("newer", "Fix the spacing", 3_000, "skill rows need padding");
+    const [group] = filterCommandPaletteGroups({
+      activeGroups: [],
+      query: "skill",
+      isInSubmenu: false,
+      projectSearchItems: [],
+      settingsSearchItems: [],
+      threadSearchItems: [olderContent, titleHit, newerContent],
+    });
+    expect(group?.items.map((item) => item.value)).toEqual([
+      "thread:title",
+      "thread:newer",
+      "thread:older",
+    ]);
+  });
+});
+
 describe("buildCommandPaletteProjectMetadata", () => {
   const localEnvironmentId = EnvironmentId.make("environment-local");
   const remoteEnvironmentId = EnvironmentId.make("environment-build-box");
