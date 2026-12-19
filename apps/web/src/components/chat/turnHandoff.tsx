@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
-import type { OrchestrationV2Run, SavedItem } from "@t3tools/contracts";
+import type { OrchestrationV2Run } from "@t3tools/contracts";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -19,20 +19,6 @@ export function countHandoffTurns(runs: ReadonlyArray<CountedRun>) {
       !run.workStartedAt &&
       !run.restartContinuationOfRunId,
   ).length;
-}
-
-export function selectHandoffPrompt(
-  items: ReadonlyArray<Pick<SavedItem, "title" | "body" | "status">>,
-) {
-  return (
-    items.find(
-      (item) =>
-        item.status !== "archived" &&
-        item.title.trim().toLowerCase() === "handoff now" &&
-        item.body.trim(),
-    )?.body ??
-    "Use the session-handoff skill to write a handoff for this chat so I can continue in a fresh session."
-  );
 }
 
 export function useTurnHandoffBanner({
@@ -76,7 +62,8 @@ export function useTurnHandoffBanner({
       priority: "note",
       icon: <ArrowRightIcon />,
       title: `${turnCount} turns in this thread`,
-      description: "Save a handoff at a good stopping point to continue in a fresh thread.",
+      description:
+        "Hand off at a good stopping point to continue in a fresh session with a short brief.",
       dismissLabel: "Dismiss handoff reminder",
       onDismiss: dismiss,
       actions: (
@@ -100,7 +87,7 @@ export function useTurnHandoffBanner({
             }
           }}
         >
-          {busy ? "Starting..." : "Handoff now"}
+          {busy ? "Starting..." : "Handoff"}
         </Button>
       ),
     };

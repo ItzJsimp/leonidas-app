@@ -538,7 +538,6 @@ import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
-import { readHandoffPrompt } from "./chat/readHandoffPrompt";
 import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -7724,17 +7723,32 @@ export default function ChatView(props: ChatViewProps) {
     () => countHandoffTurns(serverProjection?.runs ?? []),
     [serverProjection?.runs],
   );
+  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffUnavailable =
+    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
+  const onHandoff = () => {
+    if (handoffUnavailable || !activeThread) return;
+    const threadId = activeThread.id;
+    void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
+      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+      const error = squashAtomCommandFailure(result);
+      setThreadError(
+        threadId,
+        error instanceof Error ? error.message : "Could not hand off the chat.",
+      );
+    });
+  };
   const handleTurnHandoff = useCallback(
     async (stillCurrent: () => boolean) => {
-      const prompt = await readHandoffPrompt(environmentId);
       if (!stillCurrent()) return false;
-      return sendStandaloneCommand(prompt, "Failed to start the handoff.");
+      onHandoff();
+      return true;
     },
-    [environmentId, sendStandaloneCommand],
+    [onHandoff],
   );
   const turnHandoffBanner = useTurnHandoffBanner({
     chatKey: routeThreadKey,
-    turnCount: isServerThread ? handoffTurnCount : 0,
+    turnCount: handoffUnavailable ? 0 : handoffTurnCount,
     disabled: !canOperateThread || isWorking || isSendBusy || activeEnvironmentUnavailable,
     onHandoff: handleTurnHandoff,
   });
@@ -8681,21 +8695,6 @@ export default function ChatView(props: ChatViewProps) {
       ).length,
     [timelineEntries],
   );
-  // A handoff starts a fresh session from a brief. It waits while a reply runs.
-  const handoffUnavailable =
-    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
-  const onHandoff = () => {
-    if (handoffUnavailable || !activeThread) return;
-    const threadId = activeThread.id;
-    void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
-      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-      const error = squashAtomCommandFailure(result);
-      setThreadError(
-        threadId,
-        error instanceof Error ? error.message : "Could not hand off the chat.",
-      );
-    });
-  };
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -11107,12 +11106,7 @@ export default function ChatView(props: ChatViewProps) {
             key={routeThreadKey}
             chatKey={routeThreadKey}
             contextWindow={activeContextWindow}
-            onHandoff={() =>
-              void sendStandaloneCommand(
-                "Use the session-handoff skill to write a handoff for this chat so I can continue in a fresh session.",
-                "Could not start the handoff.",
-              )
-            }
+            {...(handoffUnavailable ? {} : { onHandoff })}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

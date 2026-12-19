@@ -741,7 +741,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = layout;
   const {
     contextWindow: activeContextWindow,
-    compactUnavailable: compactThreadUnavailable,
     compactUnavailable: compactDisabled,
     compactDisabledReason,
     onCompact: onCompactContext,
@@ -1559,16 +1558,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     cwd: isPathTrigger ? gitCwd : null,
     query: isPathTrigger ? pathTriggerQuery : null,
   });
-  const compactSlashCommandAvailable =
-    composerTrigger?.kind === "slash-command" &&
-    prompt.slice(0, composerTrigger.rangeStart).trim() === "" &&
-    !compactThreadUnavailable &&
-    prompt.slice(composerTrigger.rangeEnd).trim() === "" &&
-    composerImages.length + composerFiles.length === 0 &&
-    composerDraft.persistedAttachments.length === 0 &&
-    composerTerminalContexts.length === 0 &&
-    composerPreviewAnnotations.length === 0 &&
-    composerReviewComments.length === 0;
 
   const pullRequestListTargets = useMemo(
     () =>
@@ -1688,6 +1677,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           label: "/handoff",
           description: "Continue in a fresh session that starts from a short brief",
         },
+        {
+          id: "slash:compact",
+          type: "slash-command",
+          command: "compact",
+          label: "/compact",
+          description: "Hand off to a fresh session with a short brief",
+        },
         ...(planModeUiEnabled
           ? ([
               {
@@ -1735,7 +1731,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           (skill.scope ? `${skill.scope} skill` : ""),
       }));
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
-        (item) => item.command.name !== "compact" || compactSlashCommandAvailable,
+        (item) => item.command.name !== "compact",
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
@@ -1828,7 +1824,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return [];
   }, [
     activeThreadId,
-    compactSlashCommandAvailable,
     composerTrigger,
     environmentId,
     environmentThreadShells,
@@ -2060,7 +2055,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const collapsedComposerPrimaryActionLabel = showResumeAction
     ? "Resume chat"
     : props.resumeCompactionTokens !== null && !props.keepFullHistory
-      ? "Open the message box to shorten history and send"
+      ? "Open the message box to hand off and send"
       : "Send message";
   // The desktop app has the engine's own rewrite hotkey and picker.
   const showRewriteBar =
@@ -2973,7 +2968,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           }
           return;
         }
-        if (item.command === "handoff") {
+        if (item.command === "handoff" || item.command === "compact") {
           const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
             expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
             focusEditorAfterReplace: false,
