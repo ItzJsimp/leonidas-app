@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -19,6 +20,7 @@ import {
   readThread,
   unavailable,
 } from "../../threadAccess.ts";
+import { ThreadDigestRepository } from "#server/persistence/ThreadDigests.ts";
 import * as ThreadSearch from "#server/orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "#server/scheduledTasks/ScheduledTaskService.ts";
 import { queuedRunsInDeliveryOrder } from "#server/orchestration-v2/QueuedRunOrder.ts";
@@ -126,18 +128,41 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   ),
   leo_thread_log_search: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
-      const { projection } = yield* readThread(input.threadId, ["messages"]);
-      return {
-        matches: searchLog(
-          projection.messages.map((message) => ({
-            role: message.role,
-            text: message.text,
-            createdAt: DateTime.formatIso(message.createdAt),
-          })),
-          input.query,
-          input.limit,
+      const { projection } = yield* readThread(
+        input.threadId,
+        ["messages", "turnItems"],
+        ["reasoning"],
+      );
+      const digests = yield* Effect.serviceOption(ThreadDigestRepository);
+      const deepNotes = Option.isSome(digests)
+        ? yield* digests.value
+            .listDeepNotes(projection.thread.id)
+            .pipe(Effect.orElseSucceed(() => []))
+        : [];
+      const entries = [
+        ...projection.messages.map((message) => ({
+          role: message.role,
+          text: message.text,
+          createdAt: DateTime.formatIso(message.createdAt),
+        })),
+        ...projection.turnItems.flatMap((item) =>
+          item.type === "reasoning"
+            ? [
+                {
+                  role: "reasoning",
+                  text: item.text,
+                  createdAt: DateTime.formatIso(item.updatedAt),
+                },
+              ]
+            : [],
         ),
-      };
+        ...deepNotes.map((notes) => ({
+          role: "deep_notes",
+          text: notes.text,
+          createdAt: notes.createdAt,
+        })),
+      ].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
+      return { matches: searchLog(entries, input.query, input.limit) };
     }),
   ),
   leo_thread_transfer: McpToolAccess.either(

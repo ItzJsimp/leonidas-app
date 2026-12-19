@@ -17,6 +17,17 @@ export interface ThreadDigestRow {
   readonly updatedAt: string;
 }
 
+export interface ThreadDeepNotesRow {
+  readonly threadId: string;
+  /** The last run ordinal the handoff covered. */
+  readonly upToRunOrdinal: number;
+  readonly text: string;
+  readonly createdAt: string;
+}
+
+/** The engine of a digest row that the agent wrote from a warm-cache brief turn. */
+export const EARLY_SAVE_ENGINE = "agent-early-save";
+
 export class ThreadDigestRepository extends Context.Service<
   ThreadDigestRepository,
   {
@@ -25,6 +36,11 @@ export class ThreadDigestRepository extends Context.Service<
     ) => Effect.Effect<Option.Option<ThreadDigestRow>, PersistenceSqlError>;
     readonly put: (row: ThreadDigestRow) => Effect.Effect<void, PersistenceSqlError>;
     readonly remove: (threadId: string) => Effect.Effect<void, PersistenceSqlError>;
+    readonly putDeepNotes: (row: ThreadDeepNotesRow) => Effect.Effect<void, PersistenceSqlError>;
+    /** Oldest first. */
+    readonly listDeepNotes: (
+      threadId: string,
+    ) => Effect.Effect<ReadonlyArray<ThreadDeepNotesRow>, PersistenceSqlError>;
   }
 >()("t3/persistence/ThreadDigests/ThreadDigestRepository") {}
 
@@ -68,9 +84,23 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.mapError(failed("putThreadDigest")), Effect.asVoid),
     remove: (threadId) =>
       sql`DELETE FROM thread_digests WHERE thread_id = ${threadId}`.pipe(
+        Effect.andThen(sql`DELETE FROM thread_deep_notes WHERE thread_id = ${threadId}`),
         Effect.mapError(failed("removeThreadDigest")),
         Effect.asVoid,
       ),
+    putDeepNotes: (row) =>
+      sql`
+        INSERT INTO thread_deep_notes (thread_id, up_to_run_ordinal, notes_text, created_at)
+        VALUES (${row.threadId}, ${row.upToRunOrdinal}, ${row.text}, ${row.createdAt})
+        ON CONFLICT (thread_id, up_to_run_ordinal) DO UPDATE SET
+          notes_text = excluded.notes_text, created_at = excluded.created_at
+      `.pipe(Effect.mapError(failed("putThreadDeepNotes")), Effect.asVoid),
+    listDeepNotes: (threadId) =>
+      sql<ThreadDeepNotesRow>`
+        SELECT thread_id AS "threadId", up_to_run_ordinal AS "upToRunOrdinal",
+               notes_text AS "text", created_at AS "createdAt"
+        FROM thread_deep_notes WHERE thread_id = ${threadId} ORDER BY up_to_run_ordinal
+      `.pipe(Effect.mapError(failed("listThreadDeepNotes"))),
   });
 });
 

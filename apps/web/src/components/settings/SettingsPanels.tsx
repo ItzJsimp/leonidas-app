@@ -780,6 +780,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
         ? ["Pause chats that reach a usage limit"]
         : []),
+      ...(settings.autoHandoff !== DEFAULT_UNIFIED_SETTINGS.autoHandoff
+        ? ["Hand off full chats automatically"]
+        : []),
       ...(!Equal.equals(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
         ? ["Snooze options"]
         : []),
@@ -930,6 +933,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.sidebarAutoSettleOnMerge,
       settings.autoResumeLimitedThreads,
       settings.snoozeLimitedThreads,
+      settings.autoHandoff,
       settings.snoozePresets,
       settings.threadTitleInstructions,
       settings.sidebarProjectGroupingMode,
@@ -1056,6 +1060,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      autoHandoff: DEFAULT_UNIFIED_SETTINGS.autoHandoff,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -3570,6 +3575,20 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     updateSettings({ snoozeLimitedThreads: Boolean(checked) })
                   }
                   aria-label="Pause chats that reach a usage limit"
+                />
+              }
+            />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("auto-handoff")}
+              description="When a reply ends with the context 55% full, hand the chat off to a fresh session with a short brief. Off unless you turn it on."
+              settingKeys={["autoHandoff"]}
+              control={
+                <ScopedSwitch
+                  settingKeys={["autoHandoff"]}
+                  checked={settings.autoHandoff}
+                  onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
+                  aria-label="Hand off full chats automatically"
                 />
               }
             />
