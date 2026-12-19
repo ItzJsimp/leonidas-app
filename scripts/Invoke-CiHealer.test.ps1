@@ -37,6 +37,14 @@ $dir = New-State
 & $healer -StateDir $dir -DryRun -MaxRunsPerDay 1 | Out-Null
 $out = & $healer -StateDir $dir -DryRun -MaxRunsPerDay 1
 if ($out) { throw "The daily cap must stop a second run: $out" }
+# The cap toasts once a day, and a healed try does not count against it.
+& $healer -StateDir $dir -DryRun -MaxRunsPerDay 1 | Out-Null
+& $healer -StateDir $dir -DryRun -MaxRunsPerDay 1 | Out-Null
+if (@(Select-String -Path (Join-Path $dir 'healer.log') -Pattern 'used its 1 fix runs today').Count -ne 1) { throw 'The cap must toast once a day.' }
+$dir = New-State
+@{ 'CI@oldsha' = @{ workflow = 'CI'; sha = 'oldsha'; runId = 6; tries = 1; state = 'fixed'; lastTry = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') } } | ConvertTo-Json | Set-Content (Join-Path $dir 'ledger.json')
+$out = & $healer -StateDir $dir -DryRun -MaxRunsPerDay 1
+if ("$out" -notmatch 'try 1|try 2') { throw "A healed try must not use up the cap: $out" }
 # Logged out: no run, one toast a day, and the ledger records the day.
 $global:healerTestLoggedOut = $true
 $dir = New-State
