@@ -22,7 +22,10 @@ const card = (threadId: string, title: string, status: string) => ({
 });
 
 // Two machines, each with its own task board.
-const boards: Record<string, ReturnType<typeof card>[]> = {
+type Card = ReturnType<typeof card> & {
+  gates?: ReadonlyArray<{ item: number; text: string; done: boolean }>;
+};
+const boards: Record<string, Card[]> = {
   "primary-env": [card("local-thread", "Local card", "review")],
   "remote-env": [
     card("remote-thread", "Remote card", "review"),
@@ -30,6 +33,14 @@ const boards: Record<string, ReturnType<typeof card>[]> = {
     card("idle-thread", "Idle card", "in_progress"),
     card("todo-thread", "Waiting card", "todo"),
     card("done-thread", "Done card", "done"),
+    {
+      ...card("gate-thread", "Gated card", "in_progress"),
+      gates: [
+        { item: 1, text: "write the code", done: true },
+        { item: 2, text: "wire the button", done: false },
+      ],
+    },
+    card("bare-thread", "Bare card", "in_progress"),
     { ...card("auto-thread", "Auto card", "in_progress"), kind: "agent_run" as const },
   ],
 };
@@ -44,7 +55,9 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("~/state/entities", () => ({
   useThreadShells: () => [],
   useQuietThreadShell: (ref: { threadId: string }) =>
-    ref.threadId === "busy-thread" ? { runtime: { status: "running" } } : null,
+    ["busy-thread", "gate-thread", "bare-thread"].includes(ref.threadId)
+      ? { runtime: { status: "running" } }
+      : null,
 }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "primary-env" }));
 vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
@@ -88,6 +101,18 @@ describe("TaskBar collapsed", () => {
 
   it("shows a card that has not started", () => {
     expect(renderAt(false, "remote-env", "todo-thread")).toContain("Waiting card");
+  });
+
+  it("shows the current gate in place of the title while the chat runs a gated card", () => {
+    const html = renderAt(false, "remote-env", "gate-thread");
+    expect(html).toContain("Gate 2 of 2: wire the button");
+    expect(html).not.toContain(">Gated card<");
+  });
+
+  it("keeps the title while the chat runs a card with no gates", () => {
+    const html = renderAt(false, "remote-env", "bare-thread");
+    expect(html).toContain(">Bare card<");
+    expect(html).not.toContain("Gate ");
   });
 
   it("says Working now while the chat runs", () => {

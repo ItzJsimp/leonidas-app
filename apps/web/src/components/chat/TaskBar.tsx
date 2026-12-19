@@ -14,7 +14,7 @@ import { priorityLabel } from "../taskBoard/taskBoard.logic";
 import { lastNote } from "./linkedTask.logic";
 import { ComposerBanner } from "./ComposerBanner";
 import { startSendBackDraft } from "./sendBackDraft";
-import { announcement, barShows } from "./taskBar.logic";
+import { announcement, barShows, barText } from "./taskBar.logic";
 import { useTaskBarStore } from "./taskBarStore";
 import { useLinkedTask } from "./useLinkedTask";
 
@@ -135,7 +135,7 @@ export function TaskBar(props: {
                 open ? "text-muted-foreground" : "font-medium text-foreground",
               )}
             >
-              {open ? meta : task.title}
+              {open ? meta : barText(task, working)}
             </span>
           </ComposerBanner.Content>
           {isDone ? null : (
