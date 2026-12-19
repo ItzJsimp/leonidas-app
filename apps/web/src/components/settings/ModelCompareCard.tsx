@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/atomCommand";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
   EnvironmentId,
@@ -12,8 +13,6 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function ModelSelect({
   label,

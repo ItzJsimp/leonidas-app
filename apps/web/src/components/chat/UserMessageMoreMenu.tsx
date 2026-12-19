@@ -1,10 +1,7 @@
+import { errorText, unwrap } from "../../lib/atomCommand";
 import { BookmarkPlusIcon, InboxIcon, MoreHorizontalIcon } from "lucide-react";
 import { use, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type AtomCommandResult,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import { type SavedItemCreateInput } from "@t3tools/contracts";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -18,15 +15,6 @@ import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
-
-function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
-  if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-  return result.value;
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Saves this user message as a prompt or adds it to the notepad. */
 export function UserMessageMoreMenu({ text }: { readonly text: string }) {
