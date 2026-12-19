@@ -96,13 +96,22 @@ function makeInstallId(): string {
 }
 
 /** Per machine. The store lives in local storage; nothing leaves it until consent is granted. */
+/**
+ * A dev server starts with both consent answers declined, so browser tests see the app, not two
+ * dialogs, and dev sends no usage data. `dev-isolated.ps1 -FirstRun` sets VITE_SHOW_CONSENT=1 to show them.
+ */
+const DEV_CONSENT: UsageConsent =
+  import.meta.env.MODE === "development" && import.meta.env.VITE_SHOW_CONSENT !== "1"
+    ? "declined"
+    : "unknown";
+
 export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
   persist(
     (set, get) => ({
       installId: makeInstallId(),
       installedAt: Date.now(),
-      consent: "unknown",
-      performanceConsent: "unknown",
+      consent: DEV_CONSENT,
+      performanceConsent: DEV_CONSENT,
       dailyEvents: { day: "", count: 0 },
       featuresSeen: [],
       cohortsSent: [],

@@ -87,6 +87,10 @@ export interface ChatMessage {
   readonly text: string;
   readonly attachments?: ReadonlyArray<ChatAttachment> | undefined;
   readonly runId: RunId | null;
+  /**
+   * True only while text arrives. Streaming text renders in another row, so a finished assistant
+   * row mounts with false: watch `updatedAt`, not a change of this flag, to catch a new reply.
+   */
   readonly streaming: boolean;
   readonly createdBy?: OrchestrationV2Actor;
   readonly creationSource?: OrchestrationV2CreationSource;

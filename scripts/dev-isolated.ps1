@@ -42,11 +42,14 @@ $isolatedEnv = @{
     VITE_DEV_SERVER_URL = $null
     VITE_HTTP_URL = $null
     VITE_WS_URL = $null
+    VITE_SHOW_CONSENT = $null
     PATH = "$(Join-Path $repoRoot 'node_modules/.bin');$env:PATH"
 }
 if ($FirstRun) {
     # The cwd project would lead the server to a parent AIOS. The real profile holds AI sign-ins.
     $isolatedEnv.T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = 'false'
+    # A new user sees both consent dialogs. A normal dev server declines them.
+    $isolatedEnv.VITE_SHOW_CONSENT = '1'
     $isolatedEnv.LEONIDAS_AIOS_ROOT = $null
     $isolatedEnv.AIOS_ROOT = $null
     $isolatedEnv.USERPROFILE = $userHome
