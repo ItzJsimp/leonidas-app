@@ -488,6 +488,32 @@ export const GUIDES: readonly Guide[] = [
     },
   ),
   guide(
+    "words",
+    "/words",
+    "Words",
+    "Practice the hard words you opened in chat.",
+    ["Press I know this on a word you have down. Chat stops underlining it."],
+    {
+      introducedIn: "0.124.316",
+      news: {
+        title: "Practice hard words",
+        line: "Each underlined word you open in chat joins a short quiz. Practice until it sticks.",
+        picture: ["What does token mean?", "4 answers to pick from"],
+      },
+      questions: [
+        qa(
+          "What is this page for?",
+          "Words keeps every underlined word you opened in a chat. Practice them here until they stick.",
+        ),
+        qa("How do I add a word?", "Hover or tap an underlined word in a chat reply."),
+        qa(
+          "How do I see more or fewer underlines?",
+          "Open Settings, then Appearance, then Word help. New underlines the most words.",
+        ),
+      ],
+    },
+  ),
+  guide(
     "files",
     "/files",
     "Attachments",

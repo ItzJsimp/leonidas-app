@@ -1,0 +1,85 @@
+{
+  "description_sha256": "911289c19d7e99f3fb2cf727a2a4f6667b77aea5a6984ada9ea5b2305c24e4eb",
+  "queries": [
+    {
+      "query": "send me a windows notification when the build finishes",
+      "should_trigger": true
+    },
+    {
+      "query": "show a desktop toast with a button i can click",
+      "should_trigger": true
+    },
+    {
+      "query": "pop up an alert with a text box so i can reply",
+      "should_trigger": true
+    },
+    {
+      "query": "play a sound with a windows notification",
+      "should_trigger": true
+    },
+    {
+      "query": "make a toast that asks me yes or no",
+      "should_trigger": true
+    },
+    {
+      "query": "notify me on my desktop when this long task ends",
+      "should_trigger": true
+    },
+    {
+      "query": "add action buttons to a windows toast",
+      "should_trigger": true
+    },
+    {
+      "query": "route the reply from a notification back to the script",
+      "should_trigger": true
+    },
+    {
+      "query": "send an interactive action center message",
+      "should_trigger": true
+    },
+    {
+      "query": "remind me with a native windows toast at 3 pm",
+      "should_trigger": true
+    },
+    {
+      "query": "invent a new flavor of ice cream",
+      "should_trigger": false
+    },
+    {
+      "query": "give my houseplant a funny name",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    },
+    {
+      "query": "write a knock knock joke about cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    },
+    {
+      "query": "complete this rhyme: roses are red",
+      "should_trigger": false
+    },
+    {
+      "query": "narrate my morning walk like a nature documentary",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a cat say if it could talk",
+      "should_trigger": false
+    }
+  ]
+}

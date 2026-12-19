@@ -56,9 +56,10 @@ import { PullRequestMergeMethod } from "./pullRequest.ts";
 // ── Client Settings (local-only) ───────────────────────────────
 
 /**
- * Which engine the composer Auto-pick skills button asks. "auto" tries free ones in order
- * (OpenRouter free model, the Groq key Scribe uses, a local model) and never the paid chat
- * model; "chat" is the only choice that uses the chat model's plan.
+ * Which engine the composer Auto-pick skills button asks. "auto" asks the chat model first (the
+ * small text model from Settings, about 5k input tokens a click), then the free ones in order
+ * (OpenRouter free model, the Groq key Scribe uses, a local model). "chat" asks only the chat
+ * model. "keyword" asks no model.
  */
 export const AutoPickEngine = Schema.Literals([
   "auto",

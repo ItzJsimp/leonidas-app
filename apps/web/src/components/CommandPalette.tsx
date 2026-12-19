@@ -293,6 +293,7 @@ import { userErrorToastFields } from "~/lib/userErrorToast";
 import { openGuide } from "~/components/onboarding/guideEvents";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
+const NEWEST_FIRST_SEARCH = { sort: "newest" } as const;
 
 function getEnvironmentBrowsePlatform(os: string | null | undefined): string {
   if (os === "windows") {
@@ -838,7 +839,7 @@ function OpenCommandPaletteDialog(props: {
     [environments],
   );
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
-  const threadSearch = useThreadSearch(environmentIds, threadSearchQuery);
+  const threadSearch = useThreadSearch(environmentIds, threadSearchQuery, NEWEST_FIRST_SEARCH);
   const threadContentMatchByKey = useMemo(
     () =>
       new Map(
@@ -1530,6 +1531,7 @@ function OpenCommandPaletteDialog(props: {
             ? {
                 source: match.source,
                 snippet: match.snippet,
+                messageCreatedAt: match.messageCreatedAt,
                 query: threadSearch.query,
                 matchCount: match.matchCount,
                 secondMatch: match.secondMatch,

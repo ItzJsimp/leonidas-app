@@ -718,7 +718,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Rows before the newest handoff brief fold behind its card until the user opens them.
   const [unfoldedThreadKey, setUnfoldedThreadKey] = useState<string | null>(null);
   const showPreviousSession = unfoldedThreadKey === listIdentityKey;
-  const foldScrollPendingRef = useRef(false);
+  // The fold state a toggle asked for; the effect scrolls once the list shows it.
+  const foldScrollPendingRef = useRef<boolean | null>(null);
   const handoffSessions = useMemo(
     () =>
       deriveHandoffSessions(
@@ -742,7 +743,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       showPrevious: showPreviousSession,
       hiddenCount: hiddenSessionRows,
       onTogglePrevious: () => {
-        foldScrollPendingRef.current = true;
+        foldScrollPendingRef.current = !showPreviousSession;
         setUnfoldedThreadKey((current) => (current === listIdentityKey ? null : listIdentityKey));
       },
     }),
@@ -751,8 +752,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // The list stays pinned to the end, so jump to row 0 after a toggle: the first earlier row
   // after an unfold, the handoff card after a fold.
   useEffect(() => {
-    if (!foldScrollPendingRef.current) return;
-    foldScrollPendingRef.current = false;
+    if (foldScrollPendingRef.current !== showPreviousSession) return;
+    foldScrollPendingRef.current = null;
     onManualNavigation();
     requestAnimationFrame(() => void listRef.current?.scrollToIndex({ index: 0, animated: false }));
   }, [showPreviousSession, onManualNavigation, listRef]);

@@ -32,6 +32,7 @@ import * as AutomationService from "./automations/AutomationService.ts";
 import * as DutyService from "./duties/DutyService.ts";
 import { makeFreeStepsReader } from "./automations/freeSteps.ts";
 import { answerHelp } from "./help/helpAnswer.ts";
+import { answerWords } from "./help/wordsAnswer.ts";
 import * as PushService from "./push/PushService.ts";
 import * as MarketingRpc from "./marketing/marketingRpc.ts";
 import * as ContentRpc from "./content/contentRpc.ts";
@@ -3318,6 +3319,10 @@ export const layerWsRpc = (
         [WS_METHODS.helpAsk]: (input) =>
           Effect.flatMap(freeSteps, (onlineSteps) =>
             Effect.promise(() => answerHelp(input, { onlineSteps })),
+          ),
+        [WS_METHODS.wordsAsk]: (input) =>
+          Effect.flatMap(freeSteps, (onlineSteps) =>
+            Effect.promise(() => answerWords(input, { onlineSteps })),
           ),
         [WS_METHODS.eventsAppend]: (input) =>
           allTaskBoardProjects.pipe(

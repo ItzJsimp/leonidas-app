@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, ReleaseControlResult } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
@@ -50,4 +50,25 @@ const LocalModelsRunTool = Tool.make("leo_local_models_run", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false);
 
-export const ActionToolkit = Toolkit.make(ScribeDictionaryAddTool, LocalModelsRunTool);
+const ReleaseControlTool = Tool.make("leo_release_control", {
+  ...shared,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+  description:
+    "Steer the Leonidas Code release batch. `status` reads the pause flag and the commits waiting. `pause` and `resume` set the flag. `ship_now` starts a release at once. The repo is fixed.",
+  parameters: Schema.Struct({
+    action: Schema.Literals(["status", "pause", "resume", "ship_now"]),
+  }),
+  success: ReleaseControlResult,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false);
+
+export const ActionToolkit = Toolkit.make(
+  ScribeDictionaryAddTool,
+  LocalModelsRunTool,
+  ReleaseControlTool,
+);

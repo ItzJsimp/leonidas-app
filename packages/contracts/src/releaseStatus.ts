@@ -34,3 +34,13 @@ export const ReleaseStatus = Schema.Struct({
   error: Schema.NullOr(Schema.String),
 });
 export type ReleaseStatus = typeof ReleaseStatus.Type;
+
+export const ReleaseControlAction = Schema.Literals(["status", "pause", "resume", "ship_now"]);
+export type ReleaseControlAction = typeof ReleaseControlAction.Type;
+
+export const ReleaseControlResult = Schema.Struct({
+  paused: Schema.Boolean,
+  waiting: Schema.NullOr(Schema.Number),
+  message: Schema.String,
+});
+export type ReleaseControlResult = typeof ReleaseControlResult.Type;

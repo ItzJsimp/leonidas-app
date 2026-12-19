@@ -8,7 +8,7 @@ const LOCAL_MODELS_URL = "http://127.0.0.1:11434/v1/models";
  * The first model on this PC that can answer. A "cloud" tag runs on a server, and an embedding
  * model cannot chat, so neither counts.
  */
-async function localStep(fetcher: typeof fetch): Promise<FreeStep | null> {
+export async function localStep(fetcher: typeof fetch): Promise<FreeStep | null> {
   try {
     const response = await fetcher(LOCAL_MODELS_URL, { signal: AbortSignal.timeout(3_000) });
     if (!response.ok) return null;

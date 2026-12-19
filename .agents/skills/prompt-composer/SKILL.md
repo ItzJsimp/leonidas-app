@@ -1,6 +1,6 @@
 ---
 name: "prompt-composer"
-description: "Write, audit and grade prompts, briefs and agent instructions that one agent hands to another: pick the skills the receiving agent can load, score the prompt out of 100 and revise it until it passes. Use when writing or improving a prompt, handoff or instruction. Not for a vague request that needs questions first."
+description: "Write, audit and grade prompts and briefs one agent hands to another: pick skills the receiver can load, score out of 100, revise until it passes. Use when writing or improving a prompt or handoff."
 license: MIT
 metadata:
   scope: structural

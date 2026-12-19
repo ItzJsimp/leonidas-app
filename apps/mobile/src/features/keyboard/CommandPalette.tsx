@@ -179,6 +179,15 @@ export function CommandPalette(props: {
       ),
     [search.matches],
   );
+  const matchTimes = useMemo(
+    () =>
+      new Map(
+        [...contentMatchByKey].flatMap(([key, match]) =>
+          match.messageCreatedAt ? [[key, Date.parse(match.messageCreatedAt)] as const] : [],
+        ),
+      ),
+    [contentMatchByKey],
+  );
   const items = useMemo(() => {
     const actions: CommandPaletteItem[] = [
       {
@@ -353,6 +362,7 @@ export function CommandPalette(props: {
           ],
           // The computer name also matches here, because each row shows it.
           threadMatchFields: [...threadSearchFields(thread, project?.title), environment],
+          recency: Date.parse(thread.latestUserMessageAt ?? thread.updatedAt),
           run: () => selectThread(thread),
         };
       });
@@ -368,8 +378,8 @@ export function CommandPalette(props: {
     threads,
   ]);
   const results = useMemo(
-    () => filterCommandPaletteItems(items, query, matchedThreadKeys),
-    [items, matchedThreadKeys, query],
+    () => filterCommandPaletteItems(items, query, matchedThreadKeys, matchTimes),
+    [items, matchedThreadKeys, matchTimes, query],
   );
   const selectedIndex = Math.max(
     0,

@@ -231,6 +231,9 @@ export const layer = McpToolAccess.toLayer(ImagesToolkit, {
   ),
   leo_images_generate: McpToolAccess.writes(generateImage),
   leo_images_edit: McpToolAccess.writes(generateImage),
+  leo_images_upscale: McpToolAccess.writes((input) =>
+    generateImage({ ...input, prompt: "Upscale 2x", modelIds: ["upscale"], count: 1 }),
+  ),
   leo_images_compare: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const chatKey = yield* requireImageApproval(input);

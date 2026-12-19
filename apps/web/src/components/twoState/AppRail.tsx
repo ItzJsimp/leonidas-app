@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "@tanstack/react-router";
 import {
   AudioLinesIcon,
   BellIcon,
+  BookAIcon,
   BotIcon,
   MailIcon,
   BrainIcon,
@@ -96,6 +97,7 @@ export const ICONS: Readonly<Record<string, LucideIcon>> = {
   deals: ClapperboardIcon,
   images: ImageIcon,
   files: PaperclipIcon,
+  words: BookAIcon,
   automations: ZapIcon,
   subagents: BotIcon,
   team: UsersIcon,

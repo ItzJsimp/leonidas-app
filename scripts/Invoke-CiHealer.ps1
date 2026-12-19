@@ -46,6 +46,36 @@ function Get-CiFailureClass($jobs) {
     return 'outage'
 }
 
+# Culprit: the one first-parent commit between the last green CI run and the failing one. Two or more
+# commits give no safe pick (shortcut: no per-commit test bisect, upgrade when a window holds several).
+function Find-Culprit([string]$failingSha) {
+    $runs = @(& gh run list -R $Repo -w CI -b main -L 40 --json headSha,conclusion | ConvertFrom-Json)
+    $green = $runs | Where-Object { $_.conclusion -eq 'success' } | Select-Object -First 1
+    if (-not $green) { return $null }
+    $commits = @(& git -C $repoRoot log --first-parent --format=%H "$($green.headSha)..$failingSha")
+    if ($commits.Count -ne 1) { return $null }
+    $subject = (& git -C $repoRoot log -1 --format=%s $commits[0])
+    if ($subject -like 'Revert*') { return $null }
+    return $commits[0]
+}
+
+# Revert the culprit through the merge queue. The queue gate still runs, so a bad revert cannot land.
+function Invoke-OffMainRevert([string]$culprit) {
+    $slug = "ci-revert-$($culprit.Substring(0, 8))"
+    $claim = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Start-AgentTask.ps1') -Task $slug 2>&1 | Out-String
+    if ($claim -notmatch 'claimed: \S+ by \S+ in (\S+) on') { Write-Log "revert claim failed: $claim"; return $false }
+    $tree = $Matches[1]
+    $parents = @((& git -C $tree log -1 --format=%P $culprit) -split ' ' | Where-Object { $_ })
+    $mainline = if ($parents.Count -gt 1) { @('-m', '1') } else { @() }
+    & git -C $tree revert --no-edit @mainline $culprit 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { & git -C $tree revert --abort 2>&1 | Out-Null; Write-Log "revert conflict for $culprit"; return $false }
+    $msg = "Revert: take $($culprit.Substring(0, 10)) off main until it passes CI`n`nThe CI healer could not fix it in $MaxTriesPerCommit tries.`n`nRelease-Note: none"
+    & git -C $tree commit --amend -q -m $msg 2>&1 | Out-Null
+    $result = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1') -Branch "task/$slug" -Task $slug -Wait 2>&1 | Select-Object -Last 1
+    Write-Log "revert of ${culprit}: $result"
+    return ("$result" -like 'result: landed*')
+}
+
 function Save-Ledger($ledger) { $ledger | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ledgerPath }
 
 # A crashed run leaves its lock behind; ignore locks older than 3 hours.
@@ -92,6 +122,14 @@ foreach ($workflow in $Workflows) {
     if ($entry.tries -ge $MaxTriesPerCommit) {
         $entry.state = 'gave-up'; Save-Ledger $ledger
         $summary = "$workflow is still red on $short after $($entry.tries) fix tries."
+        if ($workflow -eq 'CI' -and -not $DryRun) {
+            $culprit = Find-Culprit $run.headSha
+            if ($culprit -and (Invoke-OffMainRevert $culprit)) {
+                $entry.state = 'reverted'; $entry.culprit = $culprit; Save-Ledger $ledger
+                Send-HealerToast "CI was red on $short. I reverted $($culprit.Substring(0, 10)) off main. A task card holds the details."
+                $summary = "$summary Reverted $culprit off main."
+            }
+        }
         Send-HealerToast $summary
         $newTask = Join-Path $repoRoot '../../scripts/New-Task.ps1'
         if (-not $DryRun -and (Test-Path -LiteralPath $newTask)) {
@@ -113,7 +151,8 @@ GitHub Actions run $($run.databaseId) of workflow "$workflow" failed on main at 
 3. Reproduce each failure with scoped checks (vp test run <files>, vp lint <files>, vp run knip:check, node scripts/lint-ratchet.ts).
 4. Fix the root cause. Never weaken, skip or delete a test, guard or budget to pass. Update a test only when git log shows the code change was intended, and name that commit in the message.
 5. Commit on task/$slug. Subject: fix(ci): <what>. Add Release-Note: none for internal work, or a real note for a user-visible fix. Add a Phone-Web: trailer when the guard asks.
-6. Land: pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/$slug -Task $slug -Wait. When the gate is red, fix the cause and land again.
+6. Add one immune guard: a deterministic check (a scoped test or a guard rule) that fails on this failure signature. Register it in scripts/immune-guards.json with id, signature, check, created_at (today) and last_triggered (null). Then run node scripts/prune-immune-guards.ts.
+7. Land: pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/$slug -Task $slug -Wait. When the gate is red, fix the cause and land again.
 Never git push yourself. Never use mouse or keyboard automation. Last line: HEALED <sha> or NOT HEALED: <reason>.
 "@
     $allowed = @(

@@ -284,6 +284,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   setAutoInstall: (enabled) =>
     ipcRenderer.invoke(IpcChannels.UPDATE_SET_AUTO_INSTALL_CHANNEL, enabled),
   checkForUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
+  releaseControl: (action) => ipcRenderer.invoke(IpcChannels.RELEASE_CONTROL_CHANNEL, action),
   downloadUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_DOWNLOAD_CHANNEL),
   installUpdate: () => ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL),
   loginItem: {

@@ -22,7 +22,7 @@ export const HANDOFF_BRIEF_MESSAGE_PREFIX = "handoff-brief:";
 /** Message id prefix of the first turn in the new session. */
 export const HANDOFF_TURN_MESSAGE_PREFIX = "handoff-turn:";
 
-export const HANDOFF_BRIEF_MAX_WORDS = 2_500;
+const HANDOFF_BRIEF_MAX_WORDS = 2_500;
 
 export const HANDOFF_DEEP_NOTES_HEADING = "## Deep notes";
 export const HANDOFF_DEEP_NOTES_MAX_WORDS = 6_000;
@@ -84,7 +84,7 @@ export const isHandoffTurnMessageId = (messageId: string): boolean =>
   messageId.startsWith(HANDOFF_TURN_MESSAGE_PREFIX);
 
 /** A brief is about four characters per token. */
-export const estimateBriefTokens = (text: string): number => Math.round(text.length / 4);
+const estimateBriefTokens = (text: string): number => Math.round(text.length / 4);
 
 type HandoffProjection = Pick<
   OrchestrationV2ThreadProjection,

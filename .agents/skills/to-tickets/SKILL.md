@@ -21,7 +21,7 @@ Break a spec, plan or conversation into **tickets**: tracer-bullet vertical slic
 
 ## 1. Gather context
 
-Work from the conversation. If the user passes a reference (a spec path, an issue number or a URL), read its full body and comments. If the goal is still foggy, stop and suggest `/grill-with-docs` first. When `idea-to-ship` runs this step, the spec must carry Gate 1 approval.
+Work from the conversation. If the user passes a reference (a spec path, an issue number or a URL), read its full body and comments. If the goal is still foggy, stop and suggest `/grill-me` first. When `idea-to-ship` runs this step, the spec must carry Gate 1 approval.
 
 ## 2. Survey, read only
 

@@ -42,35 +42,7 @@
       "should_trigger": true
     },
     {
-      "query": "write a poem about autumn",
-      "should_trigger": false
-    },
-    {
-      "query": "translate good morning into french",
-      "should_trigger": false
-    },
-    {
-      "query": "write a limerick about a cat",
-      "should_trigger": false
-    },
-    {
-      "query": "give me ten names for a bakery",
-      "should_trigger": false
-    },
-    {
-      "query": "recommend a sci-fi novel for the weekend",
-      "should_trigger": false
-    },
-    {
-      "query": "suggest a name for my gym",
-      "should_trigger": false
-    },
-    {
-      "query": "brainstorm gift ideas for my mom",
-      "should_trigger": false
-    },
-    {
-      "query": "spell necessary",
+      "query": "give my houseplant a funny name",
       "should_trigger": false
     },
     {
@@ -78,7 +50,35 @@
       "should_trigger": false
     },
     {
-      "query": "continue this story: the door creaked open",
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    },
+    {
+      "query": "write a knock knock joke about cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "guess what animal i am thinking of",
+      "should_trigger": false
+    },
+    {
+      "query": "complete this rhyme: roses are red",
+      "should_trigger": false
+    },
+    {
+      "query": "narrate my morning walk like a nature documentary",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a cat say if it could talk",
+      "should_trigger": false
+    },
+    {
+      "query": "pick a random number between one and ten",
       "should_trigger": false
     }
   ]

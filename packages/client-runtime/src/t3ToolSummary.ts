@@ -363,6 +363,9 @@ export function summarizeT3ToolCalls(
     case "release-status":
       label = phrase("Checked", "check", `the release ${times}`);
       break;
+    case "release-control":
+      label = phrase("Steered", "steer", `the release batch ${times}`);
+      break;
     case "environment-read":
       label = phrase("Checked", "check", `computer settings ${times}`);
       break;

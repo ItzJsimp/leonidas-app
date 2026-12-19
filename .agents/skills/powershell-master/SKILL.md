@@ -1,6 +1,6 @@
 ---
 name: powershell-master
-description: "Expert PowerShell 7+ automation: robust cmdlets, pipeline tuning, -LiteralPath safety, and AST parsing."
+description: "Expert PowerShell 7+ automation: robust cmdlets, pipeline tuning, -LiteralPath safety, and AST parsing. Use when writing, fixing or speeding up PowerShell scripts."
 category: pc
 scope: structural
 distribution: core

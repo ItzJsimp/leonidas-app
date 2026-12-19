@@ -1,0 +1,85 @@
+{
+  "description_sha256": "bb8258c5a6732695dcae90efe5bbc4868ca7cb7a0aaa308cc4bb4aab3a033ec5",
+  "queries": [
+    {
+      "query": "my game stutters, how do i fix it",
+      "should_trigger": true
+    },
+    {
+      "query": "get more fps in this game on my pc",
+      "should_trigger": true
+    },
+    {
+      "query": "what settings should i use in this unreal game",
+      "should_trigger": true
+    },
+    {
+      "query": "find the config file for this game and tune it",
+      "should_trigger": true
+    },
+    {
+      "query": "low 1 percent fps in my shooter, what helps",
+      "should_trigger": true
+    },
+    {
+      "query": "benchmark my game before and after a change",
+      "should_trigger": true
+    },
+    {
+      "query": "which graphics settings cost the most fps here",
+      "should_trigger": true
+    },
+    {
+      "query": "the game stutters after a new patch",
+      "should_trigger": true
+    },
+    {
+      "query": "tune this unity game for a mid range gpu",
+      "should_trigger": true
+    },
+    {
+      "query": "set launch options to improve frame rate",
+      "should_trigger": true
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about penguins",
+      "should_trigger": false
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    },
+    {
+      "query": "roleplay as a grumpy medieval innkeeper",
+      "should_trigger": false
+    },
+    {
+      "query": "sing happy birthday in the voice of a robot",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a new flavor of ice cream",
+      "should_trigger": false
+    },
+    {
+      "query": "give my houseplant a funny name",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "argue with me about whether pineapple belongs on pizza",
+      "should_trigger": false
+    }
+  ]
+}

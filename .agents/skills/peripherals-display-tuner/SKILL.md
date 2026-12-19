@@ -36,6 +36,8 @@ Two settings matter: actuation point (how far a key moves before it registers) a
 | Mixed | 1.2 to 1.5 mm | 0.25 to 0.35 mm |
 | Competitive shooters | 0.8 to 1.2 mm | 0.10 to 0.20 mm |
 
+These ranges are common starting points, not tested values. Check the keyboard maker's guide, and let the user's feel decide.
+
 Below about 0.8 mm, resting fingers start to trigger keys. Features that resolve opposing keys (SOCD) are banned or limited in some games. Say that the rule may have changed, and tell the user to check the game's rules.
 
 ## Mouse
@@ -57,7 +59,7 @@ The path is: microphone, Windows input device, one processing step, app. Use onl
 ## Risk
 
 - Green: device profile values, DPI, polling rate, refresh rate, Windows sound settings.
-- Yellow: firmware updates, beta channels, monitor factory reset.
+- Yellow: firmware updates, beta channels, monitor factory reset. Ask first. Note the current firmware version and the vendor's rollback path before you start.
 
 ## Never
 

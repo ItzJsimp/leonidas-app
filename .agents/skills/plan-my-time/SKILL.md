@@ -30,7 +30,7 @@ Turn what the user must do into a short, realistic plan. Fewer items, clear orde
 
 ## Hand off
 
-- A complex project with many steps and files: use `grilling`, then `to-spec`.
+- A complex project with many steps and files: use `grill-me`, then `to-spec`.
 - Notes and reference, not tasks: use `notes-keeper`.
 - A stressful choice behind the plan: use `talk-it-through`.
 

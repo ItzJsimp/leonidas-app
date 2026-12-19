@@ -1,0 +1,31 @@
+# 0001: Decoupled Quiet-Window Releases, Self-Healing CI, and Staged Hot-Apply
+
+- **Status:** active
+- **Date:** 2026-12-17
+
+We decouple `main` landings from public release cuts, move macOS builds out of `team-release.yml`, run a local self-healing CI watcher with self-compiling preventative guards, and add a verified staged `web + server` runtime slot to `apps/desktop` that powers both instant local hot-apply and future ~60-second signed cross-platform JS delta releases.
+
+## Context
+
+Every push to `main` previously started a full Windows and macOS release build. Bursts of agent landings queued 20 runs in 20 hours, cancelled in-flight builds, and failed 14 of 20 runs because GitHub hosted `macos-latest` arm64 runners timed out after 15 minutes without acquiring a host. Meanwhile, `ci.yml` drifted red (`knip:check`, mobile dependency graph, web and server tests) because the local landing gate (`scripts/Test-DevTip.ps1`) skipped those checks. Finally, testing a server change locally required either a separate dev profile or a full GitHub release cycle, even though `apps/server` already supported UI hot-reload (`LEONIDAS_WEB_DIST`) and safe restart continuation.
+
+## Decision
+
+1. **Landing vs. release cut:** Merging a verified branch onto `main` never auto-publishes an installer. A 2-hour quiet-window batcher cuts a public release 24/7 once `main` has unreleased commits, `CI` is green, no healer run is active, `Pause batch` is off, and the local dogfood soak shield reports zero crashes, rollbacks, or latency regressions. Both operators (in-app Flight Deck / CLI) and agents (`Release-Urgent` trailer or `leo_release_control` MCP tool) can cut an `Urgent release` immediately.
+2. **Decoupled macOS workflow:** `macOS arm64 app` and `Attach Mac files` move from `team-release.yml` into a standalone `mac-release.yml` triggered after Windows publishes, with quiet scheduled retries. Windows releases stay green and stop emitting Mac runner-outage failure emails.
+3. **Local CI auto-healer with self-compiling immune guards:** A zero-cost local watcher classifies failures into `Code regression` vs. `Runner outage`. Runner outages escalate immediately without code retries. Code regressions get up to 3 bounded fix attempts with commit-blame culprit attribution (and off-main revert-to-green if a fast fix fails). Every code fix must log to the `Failure ledger` and compile a deterministic preventative check into `scripts/agent-guard.mjs` or `scripts/Test-DevTip.ps1` with a 60-day unused TTL so checks stay fast.
+4. **Staged local hot-apply and local unpack:** `apps/desktop` gains a verified staged `web + server` slot beside `resources/server.asar`. After landing, a local builder compiles and smoke-tests (`check-web-boot.mjs`, `smoke.mjs`) the staged slot, auto-reloads UI, swaps the server automatically when no agent turns are active (or shows a one-click banner when busy), and automatically rolls back to `resources/server.asar` if boot or readiness fails. Electron main or Rust changes trigger a local unpacked build (~90 s) and one-click relaunch. Legacy live scripts (`Start-LeonidasLive.ps1` and the `dev-live` sync stack) retire; isolated `Leonidas (Dev)` stays only for browser tests.
+5. **Cross-platform signed JS delta releases:** Once the staged slot proves stable locally, releases that change only `apps/web` and `apps/server` (~90% of releases) publish a ~4 MB signed delta bundle built on `ubuntu-latest` in ~60 s for both Windows and macOS, bypassing macOS runner queues and Windows SmartScreen. Full native installers build only when `apps/desktop`, Electron, Rust (`scribe-engine` / `resource-monitor`), or native dependencies change.
+
+## Considered Options
+
+- **Keep per-push releases with separate Mac:** Still spams users with rapid installers and wastes CI minutes during bursts.
+- **Official `nightly` prerelease channel instead of local hot-apply:** Reuses existing `DesktopUpdates.ts` channel support, but still imposes a 10–15 minute GitHub round-trip for every local iteration.
+- **GitHub Actions CI healer instead of local watcher:** Runs while the local workstation is off, but cannot directly update local landing gates or avoid hosted-runner overhead.
+- **UI-only `LEONIDAS_WEB_DIST` reload:** Avoids backend swap complexity, but leaves server changes stuck behind full installers and blocks the delta-bundle path.
+
+## Consequences
+
+- **Positive:** Immediate end to Mac queue failure emails; sub-minute local iteration on web and server with zero-risk `server.asar` fallback; permanent elimination of recurring CI failure classes; ~30x smaller public JS updates (~4 MB vs. ~150 MB) and ~60 s cross-platform release cuts once Phase 5 ships.
+- **Tradeoffs:** 24/7 quiet-window batching can publish overnight unless `Pause batch` is on. Local hot-apply tests on the primary workstation only; other devices receive batched `latest` releases. The local healer pauses while the workstation is off and catches up on wake.
+- **Security constraint:** Public delta bundles in Phase 5 require detached cryptographic signature verification and macOS Gatekeeper / notarization verification before rollout, and must never bypass integrity checks on `server.asar` fallback.

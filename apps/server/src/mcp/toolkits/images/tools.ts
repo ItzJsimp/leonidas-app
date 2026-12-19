@@ -126,6 +126,19 @@ export const ImagesToolkit = Toolkit.make(
     }),
     success: ImagesGenerateResult,
   }),
+  Tool.make("leo_images_upscale", {
+    ...common,
+    description:
+      "Upscale a library image 2x with the local upscale model. Pass its id as referenceItemId. The source must be 2048 pixels or smaller on each side. Same approval rule as leo_images_generate.",
+    parameters: Schema.Struct({
+      projectId: Schema.optional(ProjectId),
+      referenceItemId: TrimmedNonEmptyString,
+      clientRequestId: ClientRequestId,
+      userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
+    }),
+    success: ImagesGenerateResult,
+  }),
   Tool.make("leo_images_compare", {
     ...common,
     description:

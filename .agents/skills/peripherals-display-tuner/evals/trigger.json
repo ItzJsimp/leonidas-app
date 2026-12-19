@@ -1,0 +1,85 @@
+{
+  "description_sha256": "418f237d5a34589f67b9e7721f8df44cf4cf1610549860e75f7ed2de82666e2f",
+  "queries": [
+    {
+      "query": "set the actuation point and rapid trigger on my hall effect keyboard for typing",
+      "should_trigger": true
+    },
+    {
+      "query": "set the actuation point on my hall effect keyboard",
+      "should_trigger": true
+    },
+    {
+      "query": "what polling rate should my mouse use",
+      "should_trigger": true
+    },
+    {
+      "query": "calibrate my monitor colour and refresh rate settings on windows",
+      "should_trigger": true
+    },
+    {
+      "query": "is my monitor running at its full refresh rate",
+      "should_trigger": true
+    },
+    {
+      "query": "my microphone sounds noisy on calls",
+      "should_trigger": true
+    },
+    {
+      "query": "tune rapid trigger for a competitive shooter",
+      "should_trigger": true
+    },
+    {
+      "query": "tune my microphone and headset audio chain on my pc, it sounds noisy",
+      "should_trigger": true
+    },
+    {
+      "query": "the mouse feels floaty, what dpi should i pick",
+      "should_trigger": true
+    },
+    {
+      "query": "calibrate my display for gaming",
+      "should_trigger": true
+    },
+    {
+      "query": "rate my sandwich name: the crunchy professor",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate and talk to me",
+      "should_trigger": false
+    },
+    {
+      "query": "continue this story: the door creaked open",
+      "should_trigger": false
+    },
+    {
+      "query": "play twenty questions with me",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a bedtime story about a dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a joke about penguins",
+      "should_trigger": false
+    },
+    {
+      "query": "what is your favorite color and why",
+      "should_trigger": false
+    },
+    {
+      "query": "roleplay as a grumpy medieval innkeeper",
+      "should_trigger": false
+    },
+    {
+      "query": "sing happy birthday in the voice of a robot",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a new flavor of ice cream",
+      "should_trigger": false
+    }
+  ]
+}

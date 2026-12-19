@@ -138,6 +138,8 @@ export interface CommandPaletteThreadContentMatch {
   readonly source: "user" | "assistant";
   readonly snippet: string;
   readonly query: string;
+  /** When the best matching message was sent; the Chats group sorts on it. */
+  readonly messageCreatedAt?: string | null | undefined;
   readonly matchCount?: number | undefined;
   readonly secondMatch?:
     | { readonly source: "user" | "assistant"; readonly snippet: string }
@@ -436,7 +438,9 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         timestamp: formatRelativeTimeLabel(
           thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt,
         ),
-        searchRecency: getThreadSortTimestamp(thread, "updated_at"),
+        searchRecency: contentMatch?.messageCreatedAt
+          ? Date.parse(contentMatch.messageCreatedAt)
+          : getThreadSortTimestamp(thread, "updated_at"),
         icon: input.icon,
       },
       leadingContent ? { titleLeadingContent: leadingContent } : {},

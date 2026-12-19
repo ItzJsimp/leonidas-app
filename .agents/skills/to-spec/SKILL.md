@@ -15,7 +15,7 @@ license: MIT
 
 # To Spec
 
-Turn the conversation and your codebase understanding into a **spec**. Main-flow step 2: after `grilling`, before `to-tickets`. `/ask-leonidas` shows the whole flow. Do NOT interview the user: synthesize what you already know. If the goal is still foggy, stop and suggest `/grill-with-docs` first.
+Turn the conversation and your codebase understanding into a **spec**. Main-flow step 2: after `grill-me`, before `to-tickets`. `/ask-leonidas` shows the whole flow. Do NOT interview the user: synthesize what you already know. If the goal is still foggy, stop and suggest `/grill-me` first.
 
 **Tracker:** read the Tracker section of the repo's [workflow profile](../../workflow-profile.md) (`.agents/workflow-profile.md`). With no profile, write one local file `.scratch/<feature-slug>/spec.md` and tell the user once. Task cards in an AIOS: follow [references/tracker-task-cards.md](references/tracker-task-cards.md).
 

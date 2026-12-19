@@ -162,7 +162,7 @@ Submit-BTNotification -Content $content
 
 ## 6. Maintenance & Verification
 
-- **Register Protocol:** `pwsh -File scripts/Register-ToastProtocol.ps1`
+- **Register Protocol:** ask the user first, because it writes to the HKCU registry hive. `pwsh -File scripts/Register-ToastProtocol.ps1`
 - **Unregister Protocol:** `pwsh -File scripts/Register-ToastProtocol.ps1 -Unregister`
 - **Test Audio Profiles:** `pwsh -File scripts/Test-ToastSounds.ps1 -Sound All`
 - **Test Interactive Toasts:** `pwsh -File scripts/Test-InteractiveToast.ps1 -Engine Native`
