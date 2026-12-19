@@ -1551,6 +1551,8 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
   ),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Hand a chat off to a fresh session when a run ends with its context 55% full. */
+  autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
   limitAutoResumeReset: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1953,6 +1955,7 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
+  autoHandoff: Schema.optionalKey(Schema.Boolean),
   subagentFreeTierModels: Schema.optionalKey(Schema.Array(Schema.String)),
   subagentAgentStartsEnabled: Schema.optionalKey(Schema.Boolean),
   subagentMaxRunningChildren: Schema.optionalKey(

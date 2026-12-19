@@ -557,12 +557,15 @@ describe("earlySaveWindow", () => {
 });
 
 describe("early save", () => {
-  const earlySaveService = (saved: unknown) =>
+  const earlySaveService = (
+    saved: unknown,
+    options: { readonly usedTokens?: number; readonly autoHandoff?: boolean } = {},
+  ) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
       const value = records({
         maxTokens: 200_000,
-        usedTokens: 100_000,
+        usedTokens: options.usedTokens ?? 100_000,
         cacheExpiresInMs: 4 * MINUTE_MS,
       });
       yield* seed(value);
@@ -601,7 +604,10 @@ describe("early save", () => {
                   .pipe(Effect.tap(() => Queue.offer(reads, undefined))),
         }),
         Layer.mock(ServerSettings.ServerSettingsService)({
-          getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+          getSettings: Effect.succeed({
+            ...DEFAULT_SERVER_SETTINGS,
+            autoHandoff: options.autoHandoff ?? false,
+          }),
         }),
         Layer.mock(Orchestrator.OrchestratorV2)({
           streamDomainEvents: Stream.fromQueue(events),
@@ -687,6 +693,60 @@ describe("early save", () => {
         yield* Queue.take(reads);
         yield* TestClock.adjust("1 minute");
         expect(yield* Queue.size(commands)).toBe(0);
+      }).pipe(Effect.provide(dependencies));
+    }).pipe(
+      Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+      Effect.scoped,
+    ),
+  );
+
+  it.effect.each([
+    { name: "at 55% with the setting on", usedTokens: 110_000, autoHandoff: true, handoff: true },
+    { name: "at 54%", usedTokens: 108_000, autoHandoff: true, handoff: false },
+    {
+      name: "at 55% with the setting off",
+      usedTokens: 110_000,
+      autoHandoff: false,
+      handoff: false,
+    },
+  ])("auto handoff $name", ({ usedTokens, autoHandoff, handoff }) =>
+    Effect.gen(function* () {
+      // 45% to 55% is the early-save band: the brief is also asked for, so skip it with a saved row.
+      const saved = Option.some({
+        threadId,
+        upToRunOrdinal: 1,
+        text: "saved",
+        stateJson: "{}",
+        engine: EARLY_SAVE_ENGINE,
+        model: "m",
+        updatedAt: "2026-10-19T12:00:00.000Z",
+      });
+      const { value, events, commands, reads, dependencies } = yield* earlySaveService(saved, {
+        usedTokens,
+        autoHandoff,
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* Queue.offer(events, {
+          id: EventId.make("completed"),
+          type: "run.updated",
+          threadId,
+          occurredAt: at(),
+          payload: value.runs[0]!,
+        });
+        yield* Queue.take(reads);
+        yield* TestClock.adjust("1 minute");
+        if (handoff) {
+          expect(yield* Queue.take(commands)).toMatchObject({
+            type: "thread.handoff",
+            commandId: "server:auto-handoff:run-1",
+            threadId,
+            trigger: "auto",
+          });
+        } else {
+          expect(yield* Queue.size(commands)).toBe(0);
+        }
       }).pipe(Effect.provide(dependencies));
     }).pipe(
       Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),

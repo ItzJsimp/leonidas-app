@@ -17,6 +17,8 @@ import { EARLY_SAVE_ENGINE, ThreadDigestRepository } from "../persistence/Thread
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  AUTO_HANDOFF_MIN_CONTEXT_USE,
+  contextUse,
   earlySaveWindow,
   idleCompactionWindow,
   RETRO_COMMAND,
@@ -28,6 +30,8 @@ import {
   finalAssistantText,
   HANDOFF_BRIEF_MESSAGE_PREFIX,
   HANDOFF_BRIEF_PROMPT,
+  isHandoffBriefMessageId,
+  isHandoffTurnMessageId,
   splitBriefReply,
 } from "./ThreadHandoff.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -221,6 +225,32 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  /** Auto handoff: a run just ended with a full context, so move the chat to a fresh session. */
+  const handOffWhenFull = Effect.fn("IdleCompactionService.handOffWhenFull")(
+    function* (threadId: ThreadId, run: { readonly id: RunId; readonly userMessageId: string }) {
+      if (!(yield* settings.getSettings).autoHandoff) return;
+      // The brief and first turns of a handoff end runs too, and must not start another one.
+      if (isHandoffBriefMessageId(run.userMessageId) || isHandoffTurnMessageId(run.userMessageId))
+        return;
+      const records = yield* projections.getThreadRecords(threadId, ["runs", "providerTurns"]);
+      if (records.thread.lineage.relationshipToParent === "subagent") return;
+      if (contextUse(records) < AUTO_HANDOFF_MIN_CONTEXT_USE) return;
+      yield* orchestrator.dispatch({
+        type: "thread.handoff",
+        // One handoff per run, even across duplicate events.
+        commandId: CommandId.make(`server:auto-handoff:${run.id}`),
+        threadId,
+        trigger: "auto",
+        createdBy: "agent",
+        creationSource: "server",
+      });
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catch((cause) => Effect.logWarning("auto handoff skipped", { threadId, cause })),
+      ),
+  );
+
   const start = Effect.fn("IdleCompactionService.start")(function* () {
     // Keyed by job and thread: a newer completed run replaces the waiting timer.
     const timers = yield* FiberMap.make<string>();
@@ -247,6 +277,7 @@ export const make = Effect.gen(function* () {
               earlySaveWhenDue(event.threadId, event.payload.id),
             ),
           ),
+          Effect.andThen(handOffWhenFull(event.threadId, event.payload)),
         );
       }),
     );
