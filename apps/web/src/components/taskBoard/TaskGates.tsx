@@ -1,4 +1,5 @@
 import type { TaskBoardGateEdit } from "@t3tools/contracts";
+import { firstOpenGate, groupSubSteps } from "@t3tools/shared/livePlan";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -8,6 +9,7 @@ import { Input } from "~/components/ui/input";
 
 import type { TaskView } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
+import { useLiveSubSteps } from "./useLiveSubSteps";
 
 /**
  * The Done when list of an AIOS card: tick, rewrite, reorder, remove and add. Reorder uses buttons,
@@ -20,6 +22,15 @@ export function TaskGates(props: {
 }) {
   const { task, actions, busy } = props;
   const gates = task.gates ?? [];
+  // Read here, not in TaskDetail: a streaming chat updates this thread state many times a second,
+  // and only this list should render again.
+  const openGate = firstOpenGate(gates);
+  const liveSteps = useLiveSubSteps(task);
+  const subSteps =
+    openGate && liveSteps.length > 0
+      ? groupSubSteps(liveSteps, gates.length, openGate.item)
+      : undefined;
+  const currentGate = openGate?.item;
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -42,7 +53,11 @@ export function TaskGates(props: {
     <div className="flex flex-col gap-1">
       <ul className="flex flex-col gap-0.5" aria-label="Done when items">
         {gates.map((gate, index) => (
-          <li key={gate.item} className="group flex items-center gap-2 py-0.5">
+          <li
+            key={gate.item}
+            aria-current={subSteps && gate.item === currentGate ? "step" : undefined}
+            className="group flex flex-wrap items-center gap-2 py-0.5"
+          >
             <Checkbox
               size="touch"
               checked={gate.done}
@@ -110,6 +125,22 @@ export function TaskGates(props: {
                 <XIcon />
               </Button>
             </span>
+            {subSteps?.get(gate.item)?.length ? (
+              <ul
+                className="flex basis-full flex-col pl-8 gap-0.5 text-xs text-muted-foreground"
+                aria-label={`Live steps for item ${gate.item}`}
+              >
+                {subSteps.get(gate.item)?.map((step) => (
+                  <li
+                    key={step.text}
+                    className={`[overflow-wrap:anywhere] ${step.status === "completed" ? "line-through" : ""}`}
+                  >
+                    {step.status === "inProgress" ? "Now: " : ""}
+                    {step.text}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ul>
