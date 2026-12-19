@@ -126,6 +126,7 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 | Brain         | Skills                          | Open, edit, create and switch skills                   |
 | Brain         | Agents (Subagents plus Helpers) | Build your agent team, see every run                   |
 | Brain         | Automations                     | See and control everything that runs alone             |
+| Brain         | Words                           | Practice the hard words opened in chat                 |
 | Create        | Scribe                          | Dictation and rewrite                                  |
 | Create        | Meetings                        | Record, read and share calls                           |
 | Create        | Images                          | Make pictures locally                                  |

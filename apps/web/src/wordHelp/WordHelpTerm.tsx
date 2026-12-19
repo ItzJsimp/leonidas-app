@@ -18,9 +18,10 @@ export function WordHelpTerm({
   const entry = wordById(id);
   const known = useWordHelpStore((state) => state.known.includes(id));
   const markKnown = useWordHelpStore((state) => state.markKnown);
+  const markOpened = useWordHelpStore((state) => state.markOpened);
   if (!entry || known) return <>{children}</>;
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && markOpened(id)}>
       <PopoverTrigger
         openOnHover
         delay={350}
