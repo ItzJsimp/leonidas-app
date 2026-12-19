@@ -257,6 +257,10 @@ _Avoid_: deleted task
 The short "where work stopped and what comes next" section on a task. The agent writes it. When the agent did not, it is filled from the thread's digest when the thread goes idle.
 _Avoid_: handoff (a transfer prompt), digest (a thread summary), status
 
+**Live plan**:
+A card's gates plus the agent's live to-do sub-steps. The first open gate is the current step. The agent starts each to-do line with "Gate N:", and a line with no prefix goes under the first open gate.
+_Avoid_: checklist, steps, progress
+
 **Proof close**:
 A task closes with no human look when every gate is ticked with evidence, its verify check passes, and its code is on the main branch.
 _Avoid_: auto-done, auto-approve
