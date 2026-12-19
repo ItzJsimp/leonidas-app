@@ -195,6 +195,44 @@ describe("ImagesEngine", () => {
       engine.enqueue({ ...input, modelIds: ["upscale"], referenceItemId: reference.id }),
     ).toThrow("2048 pixels");
   });
+  it("expands a completed image and sizes the result to the padded canvas", async () => {
+    const fake = fakeSource();
+    const requests: GenerateRequest[] = [];
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGNgaGD4TxEeNWDUgFED/g8TAwDrCH8Qy9YD6gAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const engine = new ImagesEngine({
+      source: {
+        ...fake.source,
+        generate: async (request) => {
+          requests.push(request);
+          return { bytes: png, mimeType: "image/png", settings: {} };
+        },
+      },
+    });
+    const input = { workspaceRoot: root, prompt: "p", modelIds: ["flux2klein"], seed: 1, count: 1 };
+    engine.enqueue(input);
+    await settle(engine);
+    const reference = engine.snapshot(root).items[0]!;
+    const expand = { left: 64, top: 0, right: 64, bottom: 128 };
+    const job = engine.enqueue({ ...input, referenceItemId: reference.id, expand });
+    await settle(engine);
+    const made = engine.snapshot(root).items.find((item) => item.jobId === job.jobId)!;
+    expect([made.width, made.height]).toEqual([1024 + 128, 1024 + 128]);
+    expect(requests.at(-1)).toMatchObject({ width: 1152, height: 1152, expand });
+    expect(() =>
+      engine.enqueue({
+        ...input,
+        referenceItemId: reference.id,
+        expand: { ...expand, left: 1024, right: 1024 },
+      }),
+    ).toThrow("2048 pixels");
+    expect(() =>
+      engine.enqueue({ ...input, modelIds: ["upscale"], referenceItemId: reference.id, expand }),
+    ).toThrow("Expand needs");
+    expect(() => engine.enqueue({ ...input, expand })).toThrow("Expand needs");
+  });
   it("edits a completed image from the same project without replacing the original", async () => {
     const fake = fakeSource();
     const requests: GenerateRequest[] = [];

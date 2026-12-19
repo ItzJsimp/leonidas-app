@@ -181,7 +181,17 @@ export type ImagesState = typeof ImagesState.Type;
 export const ImagesSubscribeInput = Schema.Struct({ projectId: ProjectId });
 export type ImagesSubscribeInput = typeof ImagesSubscribeInput.Type;
 
+/** Pixels to add on each side of a reference image. Each side is a multiple of 64. */
+export const ImageExpand = Schema.Struct({
+  left: NonNegativeInt.check(Schema.isMultipleOf(64), Schema.isLessThanOrEqualTo(1024)),
+  top: NonNegativeInt.check(Schema.isMultipleOf(64), Schema.isLessThanOrEqualTo(1024)),
+  right: NonNegativeInt.check(Schema.isMultipleOf(64), Schema.isLessThanOrEqualTo(1024)),
+  bottom: NonNegativeInt.check(Schema.isMultipleOf(64), Schema.isLessThanOrEqualTo(1024)),
+});
+export type ImageExpand = typeof ImageExpand.Type;
+
 export const ImagesGenerateInput = Schema.Struct({
+  expand: Schema.optional(ImageExpand),
   maskPng: Schema.optional(
     TrimmedNonEmptyString.check(
       Schema.isMaxLength(349528),

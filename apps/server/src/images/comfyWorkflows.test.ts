@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { flux2kleinExpand } from "./comfyEdits.ts";
 import {
   COMFY_MODEL_IDS,
   COMFY_WORKFLOWS,
@@ -143,5 +144,24 @@ describe("workflow table", () => {
     expect(COMFY_WORKFLOW_SETTINGS.qwen.cfg).toBe(4.0);
     expect(COMFY_WORKFLOW_SETTINGS.qwen21.steps).toBe(25);
     expect(COMFY_WORKFLOW_SETTINGS.zimage.steps).toBe(8);
+  });
+});
+
+describe("flux2kleinExpand", () => {
+  const expand = { left: 64, top: 0, right: 128, bottom: 0 };
+  const graph = flux2kleinExpand({ ...input, image: "ref.png", expand });
+
+  it("pads the reference and pastes the result over the padded original", () => {
+    expect(graph["30"]).toMatchObject({
+      class_type: "ImagePadForOutpaint",
+      inputs: { image: ["4", 0], ...expand },
+    });
+    expect(graph["18"]?.inputs.image).toEqual(["30", 0]);
+    expect(graph["31"]?.inputs).toMatchObject({
+      destination: ["30", 0],
+      source: ["13", 0],
+      mask: ["30", 1],
+    });
+    expect(graph["14"]?.inputs.images).toEqual(["31", 0]);
   });
 });

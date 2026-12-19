@@ -15,7 +15,7 @@ import {
   type ComfyWorkflow,
 } from "./comfyWorkflows.ts";
 import { COMFY_MODELS } from "./imageModels.ts";
-import { flux2kleinEdit } from "./comfyEdits.ts";
+import { flux2kleinEdit, flux2kleinExpand } from "./comfyEdits.ts";
 import {
   ImageCancelledError,
   type GenerateHooks,
@@ -326,17 +326,21 @@ export function createComfyAdapter(options: ComfyAdapterOptions): ImageSource {
     const maskName = request.maskImage
       ? await uploadImage(request.maskImage, "mask", hooks.signal)
       : undefined;
+    if (request.expand && (!referenceName || request.modelId !== "flux2klein" || maskName))
+      throw new Error("Expand needs a reference image and FLUX.2 klein 4B, and no brush mask.");
     const workflow: ComfyWorkflow =
-      referenceName && request.modelId === "flux2klein"
-        ? flux2kleinEdit({
-            ...workflowInput,
-            image: referenceName,
-            ...(maskName ? { mask: maskName } : {}),
-          })
-        : COMFY_WORKFLOWS[request.modelId]({
-            ...workflowInput,
-            ...(referenceName ? { referenceImageName: referenceName } : {}),
-          });
+      referenceName && request.modelId === "flux2klein" && request.expand
+        ? flux2kleinExpand({ ...workflowInput, image: referenceName, expand: request.expand })
+        : referenceName && request.modelId === "flux2klein"
+          ? flux2kleinEdit({
+              ...workflowInput,
+              image: referenceName,
+              ...(maskName ? { mask: maskName } : {}),
+            })
+          : COMFY_WORKFLOWS[request.modelId]({
+              ...workflowInput,
+              ...(referenceName ? { referenceImageName: referenceName } : {}),
+            });
     let promptId: string | null = null;
     let progress: ProgressSocket | null = null;
     const earlyEvents: string[] = [];

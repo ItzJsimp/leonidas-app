@@ -9,6 +9,8 @@ import type { WorkflowSettings } from "./comfyWorkflows.ts";
 export interface GenerateRequest {
   readonly referenceImage?: Uint8Array;
   readonly maskImage?: Uint8Array;
+  /** Pixels to add around the reference image. width and height already include them. */
+  readonly expand?: { left: number; top: number; right: number; bottom: number };
   readonly modelId: string;
   readonly prompt: string;
   readonly seed: number;

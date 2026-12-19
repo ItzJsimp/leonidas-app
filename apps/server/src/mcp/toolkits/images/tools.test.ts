@@ -379,6 +379,22 @@ describe("Images MCP", () => {
     }).pipe(Effect.provide(server));
   });
 
+  it.effect("leo_images_expand forwards the padding to klein", () => {
+    const { server, submitted, call } = setup(["flux2klein"]);
+    return Effect.gen(function* () {
+      const expand = { left: 64, top: 0, right: 64, bottom: 0 };
+      const ok = yield* call("leo_images_expand", {
+        referenceItemId: "item-1",
+        expand,
+        prompt: "more sky",
+        clientRequestId: "ex-1",
+        userApproved: true,
+      });
+      expect(ok.isError).toBe(false);
+      expect(submitted[0]).toMatchObject({ modelIds: ["flux2klein"], expand });
+    }).pipe(Effect.provide(server));
+  });
+
   it.effect("requires approval for leo_images_compare and forwards caps failures", () => {
     const { server, submitted, call } = setup(["flux2klein", "zimage"]);
     return Effect.gen(function* () {
