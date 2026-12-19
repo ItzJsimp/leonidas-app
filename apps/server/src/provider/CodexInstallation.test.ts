@@ -21,6 +21,10 @@ import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as CodexInstallation from "./CodexInstallation.ts";
 
+// Skipped on Windows: these simulate a Unix host with a /bin/sh or cc-built Codex and check
+// execute bits. Windows can run neither, and reports no execute bits.
+const windows = process.platform === "win32";
+
 const archive = Buffer.from(
   "H4sIAAAAAAAC/+3W0W6DIBQGYB/FcD0sKNSkD7J7aom6tmAQtzXL3n3QZM3qdWVt+n8XoCckJp78wLY3q8bu9Ge2HBbUUp7nYD4H8s9zrNdSsCxnWQLT6JULn8ye09K9h/u2/c0/jSM9xqGzo0+bf3Gdf15WQiD/Kdy61/CA+z8dlO9Wrv2387+c5Z9VZY38p7BY0+Gh8t/sVauLt9Ga9Pnnop7ln1e4/6fxRQ7qZCf/qt3YW0M2OX/JyfvljbCCy3XBSaiGH9VqH4tKuaZbC6qG4aDpTrmP3sQV2nh3Gmxvzqsud0vyjaABAAAAAAAAAAAAAAAk8gOq19rvACgAAA==",
   "base64",
@@ -167,6 +171,7 @@ it.effect.each(["0.156.0", "0.156.1", "0.156.2", "0.157.0"])(
       expect(yield* h.fs.exists(h.localBinaryPath)).toBe(true);
       expect((yield* h.installation.state).source).toBe("local");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  { skip: windows },
 );
 it.effect.each([
   { version: "0.128.9" },
@@ -177,30 +182,35 @@ it.effect.each([
   { version: "unknown" },
   { version: "0.156.1", appServerFails: true },
   { version: "0.156.1", versionFails: true },
-])("downloads the pinned release when the local CLI is unsupported or broken: %j", (local) =>
-  Effect.gen(function* () {
-    const h = yield* makeHarness({ local });
-    expect((yield* h.installation.state).installedVersion).toBeNull();
-    yield* h.installation.start;
-    const installed = yield* terminalState(h.installation);
-    expect(installed.phase).toBe("succeeded");
-    const executable = yield* h.installation.resolve();
-    expect(executable.source).toBe("managed");
-    expect(installed.executablePath).toBe(executable.executablePath);
-    expect(h.downloads()).toBe(1);
-    expect(yield* h.fs.exists(h.localBinaryPath)).toBe(true);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+])(
+  "downloads the pinned release when the local CLI is unsupported or broken: %j",
+  (local) =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({ local });
+      expect((yield* h.installation.state).installedVersion).toBeNull();
+      yield* h.installation.start;
+      const installed = yield* terminalState(h.installation);
+      expect(installed.phase).toBe("succeeded");
+      const executable = yield* h.installation.resolve();
+      expect(executable.source).toBe("managed");
+      expect(installed.executablePath).toBe(executable.executablePath);
+      expect(h.downloads()).toBe(1);
+      expect(yield* h.fs.exists(h.localBinaryPath)).toBe(true);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  { skip: windows },
 );
-it.effect("falls back to a managed download when the reused local executable disappears", () =>
-  Effect.gen(function* () {
-    const h = yield* makeHarness({ local: { version: "0.156.1" } });
-    expect((yield* h.installation.resolve()).source).toBe("local");
-    yield* h.fs.remove(h.localBinaryPath);
-    yield* h.installation.start;
-    expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
-    expect((yield* h.installation.resolve()).source).toBe("managed");
-    expect(h.downloads()).toBe(1);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.skipIf(windows)(
+  "falls back to a managed download when the reused local executable disappears",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({ local: { version: "0.156.1" } });
+      expect((yield* h.installation.resolve()).source).toBe("local");
+      yield* h.fs.remove(h.localBinaryPath);
+      yield* h.installation.start;
+      expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
+      expect((yield* h.installation.resolve()).source).toBe("managed");
+      expect(h.downloads()).toBe(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 const compileNative = Effect.fn("test.compileNative")(function* (
@@ -223,15 +233,17 @@ it.effect.each([
   { withHost: true, marker: null },
   { withHost: false, marker: ".bunx" },
   { withHost: false, marker: ".shim" },
-])("requires the native host or a known package-manager launcher: %j", ({ withHost, marker }) =>
-  Effect.gen(function* () {
-    const h = yield* makeHarness({
-      local: { version: "0.156.1" },
-      platform: marker ? "win32" : "darwin",
-    });
-    yield* compileNative(
-      h.localBinaryPath,
-      `#include <stdio.h>
+])(
+  "requires the native host or a known package-manager launcher: %j",
+  ({ withHost, marker }) =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({
+        local: { version: "0.156.1" },
+        platform: marker ? "win32" : "darwin",
+      });
+      yield* compileNative(
+        h.localBinaryPath,
+        `#include <stdio.h>
 #include <string.h>
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--version") == 0) {
@@ -241,36 +253,40 @@ int main(int argc, char **argv) {
   return !(argc == 3 && strcmp(argv[1], "app-server") == 0 && strcmp(argv[2], "--help") == 0);
 }
 `,
-    );
-    if (withHost) {
-      const packageDirectory = `${h.baseDir}/package`;
-      yield* h.fs.makeDirectory(packageDirectory);
-      yield* h.fs.rename(h.localBinaryPath, `${packageDirectory}/codex`);
-      yield* h.fs.copyFile(`${packageDirectory}/codex`, `${packageDirectory}/codex-code-mode-host`);
-      yield* h.fs.symlink(`${packageDirectory}/codex`, h.localBinaryPath);
-    }
-    if (marker) {
-      yield* h.fs.writeFileString(
-        h.localBinaryPath.replace(/\.exe$/u, marker),
-        "launcher metadata",
       );
-    }
-    const reusesLocal = withHost || marker !== null;
-    const started = yield* h.installation.start;
-    if (reusesLocal) {
-      expect(started).toMatchObject({
-        source: "local",
-        phase: "succeeded",
-        executablePath: h.localBinaryPath,
-      });
-    }
-    expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
-    expect((yield* h.installation.resolve()).source).toBe(reusesLocal ? "local" : "managed");
-    expect(h.downloads()).toBe(reusesLocal ? 0 : 1);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      if (withHost) {
+        const packageDirectory = `${h.baseDir}/package`;
+        yield* h.fs.makeDirectory(packageDirectory);
+        yield* h.fs.rename(h.localBinaryPath, `${packageDirectory}/codex`);
+        yield* h.fs.copyFile(
+          `${packageDirectory}/codex`,
+          `${packageDirectory}/codex-code-mode-host`,
+        );
+        yield* h.fs.symlink(`${packageDirectory}/codex`, h.localBinaryPath);
+      }
+      if (marker) {
+        yield* h.fs.writeFileString(
+          h.localBinaryPath.replace(/\.exe$/u, marker),
+          "launcher metadata",
+        );
+      }
+      const reusesLocal = withHost || marker !== null;
+      const started = yield* h.installation.start;
+      if (reusesLocal) {
+        expect(started).toMatchObject({
+          source: "local",
+          phase: "succeeded",
+          executablePath: h.localBinaryPath,
+        });
+      }
+      expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
+      expect((yield* h.installation.resolve()).source).toBe(reusesLocal ? "local" : "managed");
+      expect(h.downloads()).toBe(reusesLocal ? 0 : 1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  { skip: windows },
 );
 
-it.effect("rechecks compatibility after the local executable is replaced", () =>
+it.effect.skipIf(windows)("rechecks compatibility after the local executable is replaced", () =>
   Effect.gen(function* () {
     const h = yield* makeHarness({ local: { version: "0.156.1" } });
     expect((yield* h.installation.resolve()).source).toBe("local");
@@ -285,50 +301,54 @@ it.effect("rechecks compatibility after the local executable is replaced", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("rechecks a cached local executable when the shared manifest policy changes", () =>
-  Effect.gen(function* () {
-    let manifest = ModelManifest.BUNDLED_MODEL_MANIFEST;
-    const h = yield* makeHarness({
-      local: { version: "0.156.0" },
-      manifestCurrent: Effect.sync(() => manifest),
-    });
-    expect((yield* h.installation.resolve()).source).toBe("local");
-    manifest = {
-      ...manifest,
-      compatibility: [
-        {
-          driver: "codex",
-          t3CodeRange: ">=0.0.42",
-          ranges: [
-            { range: ">=0.156.1", status: "supported" },
-            { range: "<0.156.1", status: "broken" },
-          ],
-        },
-      ],
-    };
-    yield* h.installation.start;
-    expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
-    expect((yield* h.installation.resolve()).source).toBe("managed");
-    expect(h.downloads()).toBe(1);
-    expect((yield* h.fs.readFileString(h.probeLog)).trim().split("\n")).toEqual([
-      "--version",
-      "app-server --help",
-    ]);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.skipIf(windows)(
+  "rechecks a cached local executable when the shared manifest policy changes",
+  () =>
+    Effect.gen(function* () {
+      let manifest = ModelManifest.BUNDLED_MODEL_MANIFEST;
+      const h = yield* makeHarness({
+        local: { version: "0.156.0" },
+        manifestCurrent: Effect.sync(() => manifest),
+      });
+      expect((yield* h.installation.resolve()).source).toBe("local");
+      manifest = {
+        ...manifest,
+        compatibility: [
+          {
+            driver: "codex",
+            t3CodeRange: ">=0.0.42",
+            ranges: [
+              { range: ">=0.156.1", status: "supported" },
+              { range: "<0.156.1", status: "broken" },
+            ],
+          },
+        ],
+      };
+      yield* h.installation.start;
+      expect((yield* terminalState(h.installation)).phase).toBe("succeeded");
+      expect((yield* h.installation.resolve()).source).toBe("managed");
+      expect(h.downloads()).toBe(1);
+      expect((yield* h.fs.readFileString(h.probeLog)).trim().split("\n")).toEqual([
+        "--version",
+        "app-server --help",
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("uses bundled Codex compatibility when the remote manifest omits its policy", () =>
-  Effect.gen(function* () {
-    const h = yield* makeHarness({
-      local: { version: "0.156.0" },
-      manifestCurrent: Effect.succeed({
-        ...ModelManifest.BUNDLED_MODEL_MANIFEST,
-        compatibility: [],
-      }),
-    });
-    expect((yield* h.installation.start).source).toBe("local");
-    expect(h.downloads()).toBe(0);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.skipIf(windows)(
+  "uses bundled Codex compatibility when the remote manifest omits its policy",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({
+        local: { version: "0.156.0" },
+        manifestCurrent: Effect.succeed({
+          ...ModelManifest.BUNDLED_MODEL_MANIFEST,
+          compatibility: [],
+        }),
+      });
+      expect((yield* h.installation.start).source).toBe("local");
+      expect(h.downloads()).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([
@@ -336,16 +356,18 @@ it.effect.each([
   { kind: "native", name: "volta-shim" },
   { kind: "native", name: "mise" },
   { kind: "native", name: "aqua-proxy" },
-])("preserves the invoked name of $kind $name launcher symlinks", ({ kind, name }) =>
-  Effect.gen(function* () {
-    const h = yield* makeHarness({ local: { version: "0.156.1" } });
-    const launcher = `${h.baseDir}/${name}`;
-    if (kind === "native") {
-      const payload = `${h.baseDir}/codex.js`;
-      yield* h.fs.rename(h.localBinaryPath, payload);
-      yield* compileNative(
-        launcher,
-        `#include <string.h>
+])(
+  "preserves the invoked name of $kind $name launcher symlinks",
+  ({ kind, name }) =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({ local: { version: "0.156.1" } });
+      const launcher = `${h.baseDir}/${name}`;
+      if (kind === "native") {
+        const payload = `${h.baseDir}/codex.js`;
+        yield* h.fs.rename(h.localBinaryPath, payload);
+        yield* compileNative(
+          launcher,
+          `#include <string.h>
 #include <unistd.h>
 int main(int argc, char **argv) {
   const char *name = strrchr(argv[0], '/');
@@ -354,23 +376,24 @@ int main(int argc, char **argv) {
   return 1;
 }
 `,
-      );
-    } else {
-      yield* h.fs.writeFileString(
-        launcher,
-        '#!/bin/sh\ncase "$0" in */codex) ;; *) exit 1;; esac\ncase "$1" in --version) printf "codex-cli 0.156.1\\n";; app-server) exit 0;; esac\n',
-        { mode: 0o755 },
-      );
-      yield* h.fs.remove(h.localBinaryPath);
-    }
-    yield* h.fs.symlink(launcher, h.localBinaryPath);
-    expect(yield* h.installation.start).toMatchObject({ source: "local", phase: "succeeded" });
-    expect((yield* h.installation.resolve()).executablePath).toBe(h.localBinaryPath);
-    expect(h.downloads()).toBe(0);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+        );
+      } else {
+        yield* h.fs.writeFileString(
+          launcher,
+          '#!/bin/sh\ncase "$0" in */codex) ;; *) exit 1;; esac\ncase "$1" in --version) printf "codex-cli 0.156.1\\n";; app-server) exit 0;; esac\n',
+          { mode: 0o755 },
+        );
+        yield* h.fs.remove(h.localBinaryPath);
+      }
+      yield* h.fs.symlink(launcher, h.localBinaryPath);
+      expect(yield* h.installation.start).toMatchObject({ source: "local", phase: "succeeded" });
+      expect((yield* h.installation.resolve()).executablePath).toBe(h.localBinaryPath);
+      expect(h.downloads()).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  { skip: windows },
 );
 
-it.effect(
+it.effect.skipIf(windows)(
   "installs the complete verified package in tools/codex/version and survives a restart",
   () =>
     Effect.gen(function* () {
@@ -390,34 +413,36 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("requires an update before running an older activated managed installation", () =>
-  Effect.gen(function* () {
-    const first = yield* makeHarness();
-    yield* first.installation.start;
-    yield* terminalState(first.installation);
-    const executable = yield* first.installation.resolve();
-    const oldDirectory = `${first.installation.managedDirectory}/0.155.1`;
-    yield* first.fs.rename(executable.managedVersionDirectory!, oldDirectory);
-    for (const name of ["codex-package.json", ".install-complete.json"]) {
-      const file = `${oldDirectory}/${name}`;
+it.effect.skipIf(windows)(
+  "requires an update before running an older activated managed installation",
+  () =>
+    Effect.gen(function* () {
+      const first = yield* makeHarness();
+      yield* first.installation.start;
+      yield* terminalState(first.installation);
+      const executable = yield* first.installation.resolve();
+      const oldDirectory = `${first.installation.managedDirectory}/0.155.1`;
+      yield* first.fs.rename(executable.managedVersionDirectory!, oldDirectory);
+      for (const name of ["codex-package.json", ".install-complete.json"]) {
+        const file = `${oldDirectory}/${name}`;
+        yield* first.fs.writeFileString(
+          file,
+          (yield* first.fs.readFileString(file)).replaceAll("0.156.1", "0.155.1"),
+        );
+      }
       yield* first.fs.writeFileString(
-        file,
-        (yield* first.fs.readFileString(file)).replaceAll("0.156.1", "0.155.1"),
+        `${first.installation.managedDirectory}/active.json`,
+        '{"version":"0.155.1"}',
       );
-    }
-    yield* first.fs.writeFileString(
-      `${first.installation.managedDirectory}/active.json`,
-      '{"version":"0.155.1"}',
-    );
-    const restarted = yield* makeHarness({ baseDir: first.baseDir });
-    expect((yield* Effect.flip(restarted.installation.resolve())).detail).toContain(
-      "outside the supported range",
-    );
-    yield* restarted.installation.start;
-    expect((yield* terminalState(restarted.installation)).phase).toBe("succeeded");
-    expect((yield* restarted.installation.resolve()).version).toBe("0.156.1");
-    expect(restarted.downloads()).toBe(1);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      const restarted = yield* makeHarness({ baseDir: first.baseDir });
+      expect((yield* Effect.flip(restarted.installation.resolve())).detail).toContain(
+        "outside the supported range",
+      );
+      yield* restarted.installation.start;
+      expect((yield* terminalState(restarted.installation)).phase).toBe("succeeded");
+      expect((yield* restarted.installation.resolve()).version).toBe("0.156.1");
+      expect(restarted.downloads()).toBe(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("rejects corrupted downloads without publishing a runtime", () =>
@@ -453,23 +478,25 @@ it.effect("cancels an in-flight download and cleans the staging directory", () =
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("protects active process leases and removes the runtime after release", () =>
-  Effect.gen(function* () {
-    const { installation, fs } = yield* makeHarness();
-    yield* installation.start;
-    yield* terminalState(installation);
-    const leaseScope = yield* Scope.make();
-    yield* installation.acquire().pipe(Effect.provideService(Scope.Scope, leaseScope));
-    expect((yield* Effect.flip(installation.remove())).detail).toContain("Stop Codex sessions");
-    yield* Scope.close(leaseScope, Exit.void);
-    yield* installation.remove();
-    expect(yield* fs.exists(installation.managedDirectory)).toBe(false);
-    expect((yield* installation.state).installedVersion).toBeNull();
-    expect((yield* installation.state).executablePath).toBeNull();
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.skipIf(windows)(
+  "protects active process leases and removes the runtime after release",
+  () =>
+    Effect.gen(function* () {
+      const { installation, fs } = yield* makeHarness();
+      yield* installation.start;
+      yield* terminalState(installation);
+      const leaseScope = yield* Scope.make();
+      yield* installation.acquire().pipe(Effect.provideService(Scope.Scope, leaseScope));
+      expect((yield* Effect.flip(installation.remove())).detail).toContain("Stop Codex sessions");
+      yield* Scope.close(leaseScope, Exit.void);
+      yield* installation.remove();
+      expect(yield* fs.exists(installation.managedDirectory)).toBe(false);
+      expect((yield* installation.state).installedVersion).toBeNull();
+      expect((yield* installation.state).executablePath).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("keeps an activated runtime when a later update fails verification", () =>
+it.effect.skipIf(windows)("keeps an activated runtime when a later update fails verification", () =>
   Effect.gen(function* () {
     const first = yield* makeHarness();
     yield* first.installation.start;

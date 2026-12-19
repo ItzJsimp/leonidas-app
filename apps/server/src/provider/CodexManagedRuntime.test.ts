@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - checks the host's default Codex directory without writing to it.
 import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { CodexSettings, EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
@@ -44,8 +45,8 @@ it.effect("managed home defaults to the global Codex home and honors configured 
       ProviderInstanceId.make("codex-work"),
       decodeSettings({ homePath: "/custom/shared", shadowHomePath: "/custom/shadow" }),
     );
-    assert.equal(configured.sharedHomePath, "/custom/shared");
-    assert.equal(configured.effectiveHomePath, "/custom/shadow");
+    assert.equal(configured.sharedHomePath, NodePath.resolve("/custom/shared"));
+    assert.equal(configured.effectiveHomePath, NodePath.resolve("/custom/shadow"));
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 it.effect.each(
@@ -137,7 +138,10 @@ it.effect.each(
             assert.equal(runtime.homeLayout.mode, "direct");
           } else {
             assert.include(effective.config.homePath, instanceId);
-            assert.include(effective.config.homePath, "userdata/providers/codex");
+            assert.include(
+              effective.config.homePath,
+              NodePath.join("userdata", "providers", "codex"),
+            );
             assert.equal(runtime.homeLayout.mode, "authOverlay");
             assert.equal(
               yield* fs.readLink(path.join(effective.config.homePath, "sessions")),

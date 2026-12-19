@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - builds host-native paths.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -7,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
+import * as NodeURL from "node:url";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe } from "vite-plus/test";
 
@@ -22,7 +24,7 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const newerServerStream = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const recorded = (yield* fs.readFileString(RECORDING.pathname))
+  const recorded = (yield* fs.readFileString(NodeURL.fileURLToPath(RECORDING)))
     .split("\n")
     .filter((line) => line.length > 0)
     .map((line) => decodeEntry(line))

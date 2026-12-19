@@ -1,4 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - builds host-native paths.
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -14,7 +16,10 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { browserCommand } from "./browser.ts";
 
-const BROWSER = "/t3/tools/chrome-headless-shell/linux64/154/chrome-headless-shell";
+// The command resolves the base directory, so the fake file system needs the host's path form.
+const BROWSER = NodePath.resolve(
+  "/t3/tools/chrome-headless-shell/linux64/154/chrome-headless-shell",
+);
 const FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf";
 
 /**

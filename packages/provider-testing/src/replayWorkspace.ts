@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off - retries the removal of a busy folder.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -67,8 +69,11 @@ const makeCheckpointWorkspaceEffect = Effect.fn("makeCheckpointWorkspace")(funct
 const removeCheckpointWorkspaceEffect = Effect.fn("removeCheckpointWorkspace")(function* (
   cwd: string,
 ) {
-  const fs = yield* FileSystem.FileSystem;
-  yield* fs.remove(cwd, { recursive: true });
+  // Windows keeps a folder busy for a moment after a child process that used it exits.
+  // Node retries on real time, which the test clock does not hold back.
+  yield* Effect.tryPromise(() =>
+    NodeFSP.rm(cwd, { recursive: true, maxRetries: 10, retryDelay: 100 }),
+  );
 });
 
 export const checkpointWorkspace = (fixtureName: string, files?: ReplayWorkspaceFiles) =>
