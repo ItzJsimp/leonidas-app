@@ -537,6 +537,7 @@ import { useRepeatTipStore } from "../teach/repeatTipStore";
 import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
+import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
 import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -8690,17 +8691,17 @@ export default function ChatView(props: ChatViewProps) {
     if (lightCopyUnavailable || !activeThread) return;
     void onForkFromRun({ sourceThreadId: activeThread.id, runId: lightCopyRunId, light: true });
   };
-  const handoffSessionCount = useMemo(
+  const briefHandoffs = useMemo(
     () =>
-      1 +
       timelineEntries.filter(
         (entry) =>
           entry.kind === "event" &&
           entry.projectedItem.item.type === "handoff" &&
           entry.projectedItem.item.strategy === "agent_brief",
-      ).length,
+      ),
     [timelineEntries],
   );
+  const handoffSessionCount = 1 + briefHandoffs.length;
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -11111,7 +11112,11 @@ export default function ChatView(props: ChatViewProps) {
           <ContextHandoffNudge
             key={routeThreadKey}
             chatKey={routeThreadKey}
-            contextWindow={activeContextWindow}
+            session={handoffSessionCount}
+            contextWindow={usageSinceHandoff(
+              activeContextWindow,
+              briefHandoffs.at(-1)?.createdAt ?? null,
+            )}
             {...(handoffUnavailable ? {} : { onHandoff })}
           />
         ) : null}

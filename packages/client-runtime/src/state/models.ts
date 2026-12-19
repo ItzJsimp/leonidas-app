@@ -117,6 +117,8 @@ export interface EnvironmentThreadShell {
     NonNullable<OrchestrationV2ThreadShell["pendingBackgroundTasks"]>[number]
   >;
   readonly providerInstanceHistory: ReadonlyArray<ProviderInstanceId>;
+  /** User handoffs in this chat; absent when there are none. */
+  readonly handoffCount?: number;
   readonly goal: OrchestrationV2ProviderGoal | null;
   /** Token totals for the sidebar hover card; null or absent when the provider reported none. */
   readonly contextUsage?: OrchestrationV2ThreadShell["contextUsage"];
@@ -281,6 +283,7 @@ export function presentThreadShell(
     hasActionableProposedPlan: thread.hasActionableProposedPlan,
     pendingBackgroundTasks: thread.pendingBackgroundTasks ?? [],
     providerInstanceHistory: thread.providerInstanceHistory ?? [],
+    ...(thread.handoffCount === undefined ? {} : { handoffCount: thread.handoffCount }),
     goal: thread.goal ?? null,
     contextUsage: thread.contextUsage ?? null,
     itemCount: thread.itemCount,

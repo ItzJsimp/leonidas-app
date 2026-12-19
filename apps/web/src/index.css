@@ -2963,6 +2963,12 @@ footer[aria-label="System status"] {
 html[data-thread-details-popover] .leo-help:not(.leo-help-panel) {
   visibility: hidden;
 }
+/* A phone has no free corner beside a handoff card, so the ? waits until the card scrolls away. */
+@media (max-width: 639.98px) {
+  html[data-handoff-card-visible] .leo-help:not(.leo-help-panel) {
+    visibility: hidden;
+  }
+}
 .leo-help-panel {
   top: 8px;
   margin-top: auto;

@@ -5,6 +5,8 @@ import {
   foldBeforeNewestHandoff,
   formatBriefTokens,
   sessionPillLabel,
+  splitBriefSections,
+  usageSinceHandoff,
 } from "./handoffSessions.logic";
 
 const msg = (id: string) => ({ id, isBriefHandoff: false });
@@ -52,5 +54,31 @@ describe("formatBriefTokens", () => {
     expect(formatBriefTokens(312_000)).toBe("312k");
     expect(formatBriefTokens(9_400)).toBe("9.4k");
     expect(formatBriefTokens(850)).toBe("850");
+  });
+});
+
+describe("splitBriefSections", () => {
+  it("turns headings into short row labels and keeps a fenced heading as text", () => {
+    expect(
+      splitBriefSections(
+        "## Goal\nShip it.\n\n## Next steps\n```\n## not a heading\n```\n## Files\n",
+      ),
+    ).toEqual([
+      { label: "Goal", body: "Ship it." },
+      { label: "Next", body: "```\n## not a heading\n```" },
+    ]);
+  });
+
+  it("keeps a brief without headings as one unlabeled row", () => {
+    expect(splitBriefSections("Plain digest.")).toEqual([{ label: null, body: "Plain digest." }]);
+  });
+});
+
+describe("usageSinceHandoff", () => {
+  it("ignores the report of the session that ended", () => {
+    const usage = { updatedAt: "2026-12-18T10:00:00Z" };
+    expect(usageSinceHandoff(usage, null)).toBe(usage);
+    expect(usageSinceHandoff(usage, "2026-12-18T10:00:01Z")).toBeNull();
+    expect(usageSinceHandoff(usage, "2026-12-18T09:59:59Z")).toBe(usage);
   });
 });

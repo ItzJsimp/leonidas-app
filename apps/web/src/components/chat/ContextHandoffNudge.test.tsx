@@ -20,12 +20,13 @@ it("reminds once per chat across dismissals and remounts, and explains missing s
       updatedAt: "2026-10-14T00:00:00Z",
     });
   const onHandoff = vi.fn();
-  const render = (chatKey: string, usedTokens: number, maxTokens?: number) =>
+  const render = (chatKey: string, usedTokens: number, maxTokens?: number, session = 1) =>
     act(async () => {
       root.render(
         <ContextHandoffNudge
           key={chatKey}
           chatKey={chatKey}
+          session={session}
           contextWindow={usage(usedTokens, maxTokens)}
           onHandoff={onHandoff}
         />,
@@ -58,6 +59,13 @@ it("reminds once per chat across dismissals and remounts, and explains missing s
     expect(toast.add).toHaveBeenCalledTimes(1);
     await render("codex", 50_000, 100_000);
     expect(toast.add).toHaveBeenCalledTimes(2);
+    // A handoff closes the open reminder. The new session gets its own at 45%.
+    toast.close.mockClear();
+    await render("codex", 11_000, 100_000, 2);
+    expect(toast.close).toHaveBeenCalledWith("nudge");
+    expect(toast.add).toHaveBeenCalledTimes(2);
+    await render("codex", 46_000, 100_000, 2);
+    expect(toast.add).toHaveBeenCalledTimes(3);
   } finally {
     await act(async () => root.unmount());
     localStorage.clear();
