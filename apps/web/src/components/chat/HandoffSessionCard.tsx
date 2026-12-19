@@ -1,3 +1,4 @@
+import { downloadPlanAsTextFile } from "../../proposedPlan";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { DownloadIcon, LinkIcon } from "lucide-react";
 import { createContext, use, useState } from "react";
@@ -22,15 +23,6 @@ export interface HandoffFoldState {
 }
 
 export const HandoffFoldCtx = createContext<HandoffFoldState | null>(null);
-
-function downloadBrief(summary: string, session: number) {
-  const url = URL.createObjectURL(new Blob([summary], { type: "text/markdown;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `session-${session}-brief.md`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /** The card a user handoff leaves in the chat: the brief that started the new session. */
 export function HandoffSessionCard(props: {
@@ -83,7 +75,7 @@ export function HandoffSessionCard(props: {
             size="compact"
             variant="outline"
             disabled={summary.length === 0}
-            onClick={() => downloadBrief(summary, session)}
+            onClick={() => downloadPlanAsTextFile(`session-${session}-brief.md`, summary)}
           >
             <DownloadIcon aria-hidden="true" />
             Export

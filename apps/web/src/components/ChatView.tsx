@@ -7730,8 +7730,9 @@ export default function ChatView(props: ChatViewProps) {
     if (!activeThread) return;
     const threadId = activeThread.id;
     if (handoffUnavailable) {
+      // A plain notice: the thread error banner would show this as an unknown error.
       if (phase === "running")
-        setThreadError(threadId, "Wait for the reply to finish, then hand off.");
+        toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
       return;
     }
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {

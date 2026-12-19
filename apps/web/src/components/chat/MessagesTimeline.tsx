@@ -718,6 +718,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Rows before the newest handoff brief fold behind its card until the user opens them.
   const [unfoldedThreadKey, setUnfoldedThreadKey] = useState<string | null>(null);
   const showPreviousSession = unfoldedThreadKey === listIdentityKey;
+  const foldScrollPendingRef = useRef(false);
   const handoffSessions = useMemo(
     () =>
       deriveHandoffSessions(
@@ -740,11 +741,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
       sessions: handoffSessions,
       showPrevious: showPreviousSession,
       hiddenCount: hiddenSessionRows,
-      onTogglePrevious: () =>
-        setUnfoldedThreadKey((current) => (current === listIdentityKey ? null : listIdentityKey)),
+      onTogglePrevious: () => {
+        foldScrollPendingRef.current = true;
+        setUnfoldedThreadKey((current) => (current === listIdentityKey ? null : listIdentityKey));
+      },
     }),
     [handoffSessions, showPreviousSession, hiddenSessionRows, listIdentityKey],
   );
+  // The list stays pinned to the end, so jump to row 0 after a toggle: the first earlier row
+  // after an unfold, the handoff card after a fold.
+  useEffect(() => {
+    if (!foldScrollPendingRef.current) return;
+    foldScrollPendingRef.current = false;
+    onManualNavigation();
+    requestAnimationFrame(() => void listRef.current?.scrollToIndex({ index: 0, animated: false }));
+  }, [showPreviousSession, onManualNavigation, listRef]);
 
   // Open whatever hides the requested tool call (a folded turn, an attempt, a group),
   // one level per render, then scroll to its row and open it.

@@ -2975,7 +2975,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           });
           if (applied) {
             setComposerHighlightedItemId(null);
-            if (!handoffUnavailable && !isSendBusy && !isConnecting) onHandoff();
+            if (!isSendBusy && !isConnecting) onHandoff();
           }
           return;
         }
@@ -3117,7 +3117,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       applyPromptReplacement,
       composerDraftTarget,
       handleInteractionModeChange,
-      handoffUnavailable,
       isConnecting,
       isSendBusy,
       onHandoff,
