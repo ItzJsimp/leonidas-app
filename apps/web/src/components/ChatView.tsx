@@ -7727,8 +7727,13 @@ export default function ChatView(props: ChatViewProps) {
   const handoffUnavailable =
     phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
   const onHandoff = () => {
-    if (handoffUnavailable || !activeThread) return;
+    if (!activeThread) return;
     const threadId = activeThread.id;
+    if (handoffUnavailable) {
+      if (phase === "running")
+        setThreadError(threadId, "Wait for the reply to finish, then hand off.");
+      return;
+    }
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
