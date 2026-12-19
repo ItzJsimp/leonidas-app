@@ -1692,7 +1692,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
               <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                 <ListChecksIcon aria-hidden className="size-3 shrink-0" />
                 <InlineButton
-                  className="min-w-0"
+                  // A phone tap target is 44 px; the negative margin keeps the row's height.
+                  className="-my-3.5 flex min-h-11 min-w-0 items-center sm:my-0 sm:min-h-0"
                   title={`Open task: ${card.title}`}
                   onClick={(event) => {
                     event.stopPropagation();

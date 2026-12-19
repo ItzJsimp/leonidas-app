@@ -26,7 +26,7 @@ export function TaskStoppingPoint(props: {
           type="button"
           size="sm"
           variant="outline"
-          className="mt-2 self-start"
+          className="mt-2 min-h-11 self-start sm:min-h-8"
           onClick={() => props.actions.openChat(target.threadId)}
         >
           <PlayIcon className="size-4" aria-hidden />
