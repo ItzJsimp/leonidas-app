@@ -2,16 +2,18 @@
 import * as NodeFS from "node:fs";
 
 const TTL_MS = 60 * 24 * 60 * 60 * 1000;
-export function pruneGuards(guards, now = Date.now()) {
+interface Guard {
+  readonly created_at: string;
+  readonly last_triggered?: string | null;
+}
+
+export function pruneGuards<T extends Guard>(guards: readonly T[], now = Date.now()): T[] {
   return guards.filter(
     (guard) => now - Date.parse(guard.last_triggered ?? guard.created_at) < TTL_MS,
   );
 }
 
-if (
-  import.meta.url === `file://${process.argv[1].replaceAll("\\", "/")}` ||
-  process.argv[1]?.endsWith("prune-immune-guards.mjs")
-) {
+if (process.argv[1]?.endsWith("prune-immune-guards.ts")) {
   const file = new URL("./immune-guards.json", import.meta.url);
   const kept = pruneGuards(JSON.parse(NodeFS.readFileSync(file, "utf8")));
   NodeFS.writeFileSync(file, `${JSON.stringify(kept, null, 2)}\n`);

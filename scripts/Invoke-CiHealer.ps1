@@ -151,7 +151,7 @@ GitHub Actions run $($run.databaseId) of workflow "$workflow" failed on main at 
 3. Reproduce each failure with scoped checks (vp test run <files>, vp lint <files>, vp run knip:check, node scripts/lint-ratchet.ts).
 4. Fix the root cause. Never weaken, skip or delete a test, guard or budget to pass. Update a test only when git log shows the code change was intended, and name that commit in the message.
 5. Commit on task/$slug. Subject: fix(ci): <what>. Add Release-Note: none for internal work, or a real note for a user-visible fix. Add a Phone-Web: trailer when the guard asks.
-6. Add one immune guard: a deterministic check (a scoped test or a guard rule) that fails on this failure signature. Register it in scripts/immune-guards.json with id, signature, check, created_at (today) and last_triggered (null). Then run node scripts/prune-immune-guards.mjs.
+6. Add one immune guard: a deterministic check (a scoped test or a guard rule) that fails on this failure signature. Register it in scripts/immune-guards.json with id, signature, check, created_at (today) and last_triggered (null). Then run node scripts/prune-immune-guards.ts.
 7. Land: pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/$slug -Task $slug -Wait. When the gate is red, fix the cause and land again.
 Never git push yourself. Never use mouse or keyboard automation. Last line: HEALED <sha> or NOT HEALED: <reason>.
 "@
