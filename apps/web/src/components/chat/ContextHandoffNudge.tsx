@@ -27,12 +27,12 @@ export function ContextHandoffNudge({
     shown.current = true;
     const toastId = toastManager.add({
       type: "info",
-      title: "Think about starting a new chat",
+      title: "Think about a handoff",
       description: (
         <span className="flex flex-col items-start gap-2">
           <span>
-            This chat has used at least 45% of its memory. Move to a new chat when you reach a good
-            place to stop.
+            This chat has used at least 45% of its memory. Hand off to a fresh session when you
+            reach a good place to stop.
           </span>
           {onHandoff ? (
             <Button
@@ -43,7 +43,7 @@ export function ContextHandoffNudge({
                 onHandoff();
               }}
             >
-              Move to a new chat
+              Handoff
             </Button>
           ) : null}
         </span>

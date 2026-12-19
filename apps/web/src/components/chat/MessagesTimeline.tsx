@@ -3,6 +3,8 @@ import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 import { useStableHandoffRuns, type TimelineRun } from "./useStableHandoffRuns";
 import { ThreadFindTimelineContext } from "./ThreadFindProvider";
 
+import { HandoffFoldCtx, type HandoffFoldState } from "./HandoffSessionCard";
+import { deriveHandoffSessions, foldBeforeNewestHandoff } from "./handoffSessions.logic";
 import { MarkdownFindContext } from "./markdownFindContext";
 
 import { useChatCanvas } from "./ChatCanvasContext";
@@ -712,7 +714,49 @@ const ConversationTimeline = memo(function ConversationTimeline({
     worktreeSetup,
     showStepUpdates,
   ]);
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const allRows = useStableRows(rawRows, listIdentityKey);
+  // Rows before the newest handoff brief fold behind its card until the user opens them.
+  const [unfoldedThreadKey, setUnfoldedThreadKey] = useState<string | null>(null);
+  const showPreviousSession = unfoldedThreadKey === listIdentityKey;
+  // The fold state a toggle asked for; the effect scrolls once the list shows it.
+  const foldScrollPendingRef = useRef<boolean | null>(null);
+  const handoffSessions = useMemo(
+    () =>
+      deriveHandoffSessions(
+        allRows.map((row) => ({
+          id: row.kind === "event" ? row.projectedItem.item.id : row.id,
+          isBriefHandoff:
+            row.kind === "event" &&
+            row.projectedItem.item.type === "handoff" &&
+            row.projectedItem.item.strategy === "agent_brief",
+        })),
+      ),
+    [allRows],
+  );
+  const { visible: rows, hiddenCount: hiddenSessionRows } = useMemo(
+    () => foldBeforeNewestHandoff(allRows, handoffSessions, showPreviousSession),
+    [allRows, handoffSessions, showPreviousSession],
+  );
+  const handoffFold = useMemo<HandoffFoldState>(
+    () => ({
+      sessions: handoffSessions,
+      showPrevious: showPreviousSession,
+      hiddenCount: hiddenSessionRows,
+      onTogglePrevious: () => {
+        foldScrollPendingRef.current = !showPreviousSession;
+        setUnfoldedThreadKey((current) => (current === listIdentityKey ? null : listIdentityKey));
+      },
+    }),
+    [handoffSessions, showPreviousSession, hiddenSessionRows, listIdentityKey],
+  );
+  // The list stays pinned to the end, so jump to row 0 after a toggle: the first earlier row
+  // after an unfold, the handoff card after a fold.
+  useEffect(() => {
+    if (foldScrollPendingRef.current !== showPreviousSession) return;
+    foldScrollPendingRef.current = null;
+    onManualNavigation();
+    requestAnimationFrame(() => void listRef.current?.scrollToIndex({ index: 0, animated: false }));
+  }, [showPreviousSession, onManualNavigation, listRef]);
 
   // Open whatever hides the requested tool call (a folded turn, an attempt, a group),
   // one level per render, then scroll to its row and open it.
@@ -1502,84 +1546,86 @@ const ConversationTimeline = memo(function ConversationTimeline({
   return (
     <MarkdownFindContext value={findActive}>
       <TimelineRowCtx value={sharedState}>
-        <TimelineRevealCtx value={revealedEntry}>
-          <TimelineRowActivityCtx value={activityState}>
-            <TooltipScrollDismissArea
-              ref={setTimelineViewportElement}
-              className="relative h-full min-h-0"
-              data-assistant-citation-viewport="true"
-            >
-              {onCiteAssistantText && citationThreadRef ? (
-                <AssistantSelectionToolbar
-                  viewport={timelineViewportElement}
-                  threadRef={citationThreadRef}
-                  onCite={onCiteAssistantText}
+        <HandoffFoldCtx value={handoffFold}>
+          <TimelineRevealCtx value={revealedEntry}>
+            <TimelineRowActivityCtx value={activityState}>
+              <TooltipScrollDismissArea
+                ref={setTimelineViewportElement}
+                className="relative h-full min-h-0"
+                data-assistant-citation-viewport="true"
+              >
+                {onCiteAssistantText && citationThreadRef ? (
+                  <AssistantSelectionToolbar
+                    viewport={timelineViewportElement}
+                    threadRef={citationThreadRef}
+                    onCite={onCiteAssistantText}
+                  />
+                ) : null}
+                <LegendList<MessagesTimelineRow>
+                  ref={setTimelineList}
+                  data={rows}
+                  extraData={`${listIdentityKey}:${rows.length}`}
+                  keyExtractor={keyExtractor}
+                  getItemType={getItemType}
+                  renderItem={renderItem}
+                  estimatedItemSize={90}
+                  initialScrollAtEnd={
+                    !findActive && citationRequest === null && rememberedPosition?.atEnd !== false
+                  }
+                  // Legend needs a data refresh to mount new pins without a scroll event.
+                  dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRender?.keys?.join(",") ?? ""}`}
+                  {...(alwaysRender ? { alwaysRender } : {})}
+                  onLoad={handleListLoad}
+                  {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+                  contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
+                  maintainScrollAtEnd={
+                    citationPositioning ||
+                    (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
+                    anchoredEndSpace ||
+                    !liveFollowEnabled ||
+                    fullscreenAppRowId !== null ||
+                    disclosureToggleSettling
+                      ? false
+                      : isWorking && !prefersReducedMotion && settlingListIdentity === null
+                        ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
+                        : TIMELINE_MAINTAIN_SCROLL_AT_END
+                  }
+                  maintainVisibleContentPosition={
+                    findActive ||
+                    citationPositioning ||
+                    (restoringThreadPosition && rememberedPosition?.atEnd === false)
+                      ? false
+                      : maintainVisibleContentPosition
+                  }
+                  maintainScrollAtEndThreshold={1}
+                  onScroll={onListScroll}
+                  onItemSizeChanged={handleItemSizeChanged}
+                  className={cn(
+                    "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain",
+                    topFadeEnabled && "topbar-scroll-fade",
+                  )}
+                  ListHeaderComponent={listHeader}
+                  ListFooterComponent={timelineListFooter}
                 />
-              ) : null}
-              <LegendList<MessagesTimelineRow>
-                ref={setTimelineList}
-                data={rows}
-                extraData={`${listIdentityKey}:${rows.length}`}
-                keyExtractor={keyExtractor}
-                getItemType={getItemType}
-                renderItem={renderItem}
-                estimatedItemSize={90}
-                initialScrollAtEnd={
-                  !findActive && citationRequest === null && rememberedPosition?.atEnd !== false
-                }
-                // Legend needs a data refresh to mount new pins without a scroll event.
-                dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRender?.keys?.join(",") ?? ""}`}
-                {...(alwaysRender ? { alwaysRender } : {})}
-                onLoad={handleListLoad}
-                {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
-                contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-                maintainScrollAtEnd={
-                  citationPositioning ||
-                  (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
-                  anchoredEndSpace ||
-                  !liveFollowEnabled ||
-                  fullscreenAppRowId !== null ||
-                  disclosureToggleSettling
-                    ? false
-                    : isWorking && !prefersReducedMotion && settlingListIdentity === null
-                      ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
-                      : TIMELINE_MAINTAIN_SCROLL_AT_END
-                }
-                maintainVisibleContentPosition={
-                  findActive ||
-                  citationPositioning ||
-                  (restoringThreadPosition && rememberedPosition?.atEnd === false)
-                    ? false
-                    : maintainVisibleContentPosition
-                }
-                maintainScrollAtEndThreshold={1}
-                onScroll={onListScroll}
-                onItemSizeChanged={handleItemSizeChanged}
-                className={cn(
-                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain",
-                  topFadeEnabled && "topbar-scroll-fade",
-                )}
-                ListHeaderComponent={listHeader}
-                ListFooterComponent={timelineListFooter}
-              />
-              <TimelineMinimap
-                items={minimapItems}
-                hasPersistentGutter={minimapHasPersistentGutter}
-                hitStripWidth={minimapHitStripWidth}
-                currentIndex={minimapCurrentIndex}
-                stripMap={minimapStripMap}
-                onSelect={(item) => {
-                  onManualNavigation();
-                  void listRef.current?.scrollToIndex({
-                    index: item.rowIndex,
-                    animated: true,
-                    viewOffset: 24,
-                  });
-                }}
-              />
-            </TooltipScrollDismissArea>
-          </TimelineRowActivityCtx>
-        </TimelineRevealCtx>
+                <TimelineMinimap
+                  items={minimapItems}
+                  hasPersistentGutter={minimapHasPersistentGutter}
+                  hitStripWidth={minimapHitStripWidth}
+                  currentIndex={minimapCurrentIndex}
+                  stripMap={minimapStripMap}
+                  onSelect={(item) => {
+                    onManualNavigation();
+                    void listRef.current?.scrollToIndex({
+                      index: item.rowIndex,
+                      animated: true,
+                      viewOffset: 24,
+                    });
+                  }}
+                />
+              </TooltipScrollDismissArea>
+            </TimelineRowActivityCtx>
+          </TimelineRevealCtx>
+        </HandoffFoldCtx>
       </TimelineRowCtx>
     </MarkdownFindContext>
   );

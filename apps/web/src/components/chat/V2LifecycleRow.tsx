@@ -53,6 +53,7 @@ import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
+import { HandoffSessionCard } from "./HandoffSessionCard";
 import { compactionReceiptDetail, handoffStrategyLabel } from "./contextReceipt";
 
 const LIFECYCLE_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
@@ -128,6 +129,9 @@ export function V2LifecycleRow(props: {
         icon={MinusIcon}
       />
     );
+  }
+  if (item.type === "handoff" && item.strategy === "agent_brief") {
+    return <HandoffSessionCard item={item} createdAt={props.createdAt} />;
   }
   if (item.type === "handoff") {
     const { from: fromEndpoints, to } = resolveHandoffEndpoints(item, props.runs);

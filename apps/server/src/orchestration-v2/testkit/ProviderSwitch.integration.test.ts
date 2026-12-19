@@ -3790,3 +3790,292 @@ describe("orchestration v2 provider switching", () => {
     ),
   );
 });
+
+describe("orchestration v2 thread handoff", () => {
+  const BRIEF = "## Goal\nShip the handoff.\n## Next steps\n1. Run the tests.";
+  const handoffLayer = (
+    name: string,
+    adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>,
+  ) =>
+    ProviderReplayHarness.layerWithRegistry(
+      { name },
+      ProviderAdapterRegistry.layerFromAdapters(adapters),
+    );
+
+  const startHandoffThread = Effect.fn("HandoffTest.start")(function* (
+    id: ThreadId,
+    selection: ModelSelection,
+  ) {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make(`handoff:create:${id}`),
+      threadId: id,
+      projectId: ProjectId.make(`project:${id}`),
+      createdBy: "user",
+      creationSource: "web",
+      title: "Handoff",
+      modelSelection: selection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`handoff:first:${id}`),
+      threadId: id,
+      messageId: MessageId.make(`handoff:first:${id}`),
+      createdBy: "user",
+      creationSource: "web",
+      text: "Build the feature",
+      attachments: [],
+      modelSelection: selection,
+      dispatchMode: { type: "start_immediately" },
+    });
+    yield* waitForRunOrdinal(id, 1);
+  });
+
+  const waitForRunOrdinal = Effect.fn("HandoffTest.waitForRun")(function* (
+    id: ThreadId,
+    ordinal: number,
+  ) {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    for (let attempt = 0; attempt < 1_000; attempt += 1) {
+      const projection = yield* orchestrator.getThreadProjection(id);
+      const run = projection.runs.find((candidate) => candidate.ordinal === ordinal);
+      if (run !== undefined && ["completed", "failed", "interrupted"].includes(run.status)) {
+        return projection;
+      }
+      yield* Effect.sleep("10 millis");
+    }
+    return yield* Effect.die(new Error(`Timed out waiting for run ${ordinal}`));
+  });
+
+  const dispatchHandoff = Effect.fn("HandoffTest.handoff")(function* (
+    id: ThreadId,
+    modelSelection?: ModelSelection,
+  ) {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    return yield* orchestrator.dispatch({
+      type: "thread.handoff",
+      commandId: CommandId.make(`handoff:command:${id}`),
+      threadId: id,
+      trigger: "manual",
+      createdBy: "user",
+      creationSource: "web",
+      ...(modelSelection === undefined ? {} : { modelSelection }),
+    });
+  });
+
+  it.live.each([
+    { name: "agent brief", failBrief: false },
+    { name: "digest fallback", failBrief: true },
+  ])("hands off to a new provider thread with $name", ({ name, failBrief }) =>
+    Effect.gen(function* () {
+      const id = ThreadId.make(`thread:handoff:${name}`);
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const injectedHistory = yield* Ref.make<ReadonlyArray<unknown>>([]);
+      const nativeThreadGeneration = yield* Ref.make(0);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CODEX_MODEL_SELECTION);
+        yield* dispatchHandoff(id);
+        const projection = yield* waitForRunOrdinal(id, 3);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type, "handoff");
+        if (handoff?.type !== "handoff") return;
+        assert.equal(handoff.strategy, "agent_brief");
+        assert.equal(handoff.brief?.author, failBrief ? "digest" : "agent");
+        assert.equal(handoff.brief?.tokensBefore, 40_000);
+        assert.equal(handoff.brief?.turnCount, 1);
+        assert.equal(handoff.brief?.briefTokens, Math.round((handoff.summary ?? "").length / 4));
+        if (failBrief) {
+          assert.include(handoff.summary ?? "", "Build the feature");
+        } else {
+          assert.equal(handoff.summary, BRIEF);
+        }
+        // The brief prompt is never a user message in the timeline.
+        assert.isFalse(
+          projection.turnItems.some(
+            (item) => item.type === "user_message" && item.messageId.startsWith("handoff-brief:"),
+          ),
+        );
+        const turns = yield* Ref.get(capturedTurns);
+        assert.equal(turns.length, 3);
+        assert.include(turns[1]!.text, "## Settled decisions");
+        assert.equal(turns[1]!.providerThreadId, turns[0]!.providerThreadId);
+        assert.equal(
+          turns[2]!.text,
+          "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop.",
+        );
+        // The next run starts a new provider thread, and the brief reaches it.
+        assert.notEqual(turns[2]!.providerThreadId, turns[0]!.providerThreadId);
+        assert.notEqual(turns[2]!.nativeThreadId, turns[0]!.nativeThreadId);
+        assert.include(
+          JSON.stringify(yield* Ref.get(injectedHistory)),
+          JSON.stringify(handoff.summary ?? "").slice(1, -1),
+        );
+      }).pipe(
+        Effect.provide(
+          handoffLayer(`handoff-${name}`, [
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: { 1: "First reply", 2: BRIEF, 3: "Verified" },
+              tokenUsageByRunOrdinal: { 1: { usedTokens: 40_000, maxTokens: 200_000 } },
+              ...(failBrief ? { failedRunOrdinals: new Set([2]) } : {}),
+              capturedTurns,
+              injectedHistory,
+              nativeThreadGeneration,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
+  it.live("hands off on the same Claude instance after two replies", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:same-claude");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CLAUDE_MODEL_SELECTION);
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("handoff:second:same-claude"),
+          threadId: id,
+          messageId: MessageId.make("handoff:second:same-claude"),
+          createdBy: "user",
+          creationSource: "web",
+          text: "Second",
+          attachments: [],
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* waitForRunOrdinal(id, 2);
+        yield* dispatchHandoff(id);
+        const projection = yield* waitForRunOrdinal(id, 4);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type, "handoff");
+        const turns = yield* Ref.get(capturedTurns);
+        assert.equal(turns.length, 4);
+        assert.notEqual(turns[3]!.providerThreadId, turns[0]!.providerThreadId);
+      }).pipe(
+        Effect.provide(
+          handoffLayer("handoff-same-claude", [
+            makeTestAdapter({
+              instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+              driver: CLAUDE_DRIVER,
+              capabilities: ClaudeProviderCapabilitiesV2,
+              modelSelection: CLAUDE_MODEL_SELECTION,
+              responseByRunOrdinal: { 1: "First", 2: "Second reply", 3: BRIEF, 4: "Verified" },
+              capturedTurns,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
+  it.live("starts the new session on the model and provider the command names", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:cross-provider");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CODEX_MODEL_SELECTION);
+        yield* dispatchHandoff(id, CLAUDE_MODEL_SELECTION);
+        const projection = yield* waitForRunOrdinal(id, 3);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type === "handoff" ? handoff.strategy : null, "agent_brief");
+        assert.equal(
+          handoff?.type === "handoff" ? handoff.toProviderInstanceId : null,
+          CLAUDE_MODEL_SELECTION.instanceId,
+        );
+        assert.deepEqual(projection.thread.modelSelection, CLAUDE_MODEL_SELECTION);
+        const turns = yield* Ref.get(capturedTurns);
+        assert.deepEqual(
+          turns.map((turn) => turn.driver),
+          [CODEX_DRIVER, CODEX_DRIVER, CLAUDE_DRIVER],
+        );
+      }).pipe(
+        Effect.provide(
+          handoffLayer("handoff-cross-provider", [
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: { 1: "First reply", 2: BRIEF },
+              capturedTurns,
+            }),
+            makeTestAdapter({
+              instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+              driver: CLAUDE_DRIVER,
+              capabilities: ClaudeProviderCapabilitiesV2,
+              modelSelection: CLAUDE_MODEL_SELECTION,
+              responseByRunOrdinal: { 3: "Verified" },
+              capturedTurns,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
+  it.live("rejects a handoff while a reply is running", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:busy");
+      const started = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("handoff:busy:create"),
+          threadId: id,
+          projectId: ProjectId.make("project:handoff:busy"),
+          createdBy: "user",
+          creationSource: "web",
+          title: "Busy",
+          modelSelection: CODEX_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("handoff:busy:message"),
+          threadId: id,
+          messageId: MessageId.make("handoff:busy:message"),
+          createdBy: "user",
+          creationSource: "web",
+          text: "Long task",
+          attachments: [],
+          modelSelection: CODEX_MODEL_SELECTION,
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* Deferred.await(started);
+        const error = yield* dispatchHandoff(id).pipe(Effect.flip);
+        assert.instanceOf(error, Orchestrator.OrchestratorDispatchError);
+        assert.equal(error.cause, "Wait for the reply to finish, then hand off.");
+      }).pipe(
+        Effect.provide(
+          handoffLayer("handoff-busy", [
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: {},
+              capturedTurns: yield* Ref.make<ReadonlyArray<CapturedTurn>>([]),
+              holdFirstTurn: started,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+});

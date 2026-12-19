@@ -16,6 +16,8 @@ const base = {
   compactDisabledReason: null,
   lightCopyUnavailable: false,
   onLightCopy: () => {},
+  handoffUnavailable: false,
+  onHandoff: () => {},
 };
 
 async function mount() {

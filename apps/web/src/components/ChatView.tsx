@@ -538,7 +538,6 @@ import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
-import { readHandoffPrompt } from "./chat/readHandoffPrompt";
 import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -925,6 +924,7 @@ export default function ChatView(props: ChatViewProps) {
   const forkThreadFromRun = useAtomCommand(threadEnvironment.forkFromRun, {
     reportFailure: false,
   });
+  const handoffThread = useAtomCommand(threadEnvironment.handoff, { reportFailure: false });
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");
   const { environments } = useEnvironments();
@@ -7723,17 +7723,38 @@ export default function ChatView(props: ChatViewProps) {
     () => countHandoffTurns(serverProjection?.runs ?? []),
     [serverProjection?.runs],
   );
+  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffUnavailable =
+    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
+  const onHandoff = () => {
+    if (!activeThread) return;
+    const threadId = activeThread.id;
+    if (handoffUnavailable) {
+      // A plain notice: the thread error banner would show this as an unknown error.
+      if (phase === "running")
+        toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
+      return;
+    }
+    void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
+      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+      const error = squashAtomCommandFailure(result);
+      setThreadError(
+        threadId,
+        error instanceof Error ? error.message : "Could not hand off the chat.",
+      );
+    });
+  };
   const handleTurnHandoff = useCallback(
     async (stillCurrent: () => boolean) => {
-      const prompt = await readHandoffPrompt(environmentId);
       if (!stillCurrent()) return false;
-      return sendStandaloneCommand(prompt, "Failed to start the handoff.");
+      onHandoff();
+      return true;
     },
-    [environmentId, sendStandaloneCommand],
+    [onHandoff],
   );
   const turnHandoffBanner = useTurnHandoffBanner({
     chatKey: routeThreadKey,
-    turnCount: isServerThread ? handoffTurnCount : 0,
+    turnCount: handoffUnavailable ? 0 : handoffTurnCount,
     disabled: !canOperateThread || isWorking || isSendBusy || activeEnvironmentUnavailable,
     onHandoff: handleTurnHandoff,
   });
@@ -8669,6 +8690,17 @@ export default function ChatView(props: ChatViewProps) {
     if (lightCopyUnavailable || !activeThread) return;
     void onForkFromRun({ sourceThreadId: activeThread.id, runId: lightCopyRunId, light: true });
   };
+  const handoffSessionCount = useMemo(
+    () =>
+      1 +
+      timelineEntries.filter(
+        (entry) =>
+          entry.kind === "event" &&
+          entry.projectedItem.item.type === "handoff" &&
+          entry.projectedItem.item.strategy === "agent_brief",
+      ).length,
+    [timelineEntries],
+  );
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -8718,6 +8750,8 @@ export default function ChatView(props: ChatViewProps) {
     onCompact: onCompactContext,
     lightCopyUnavailable,
     onLightCopy,
+    handoffUnavailable,
+    onHandoff,
   });
 
   const onResume = async () => {
@@ -11015,6 +11049,7 @@ export default function ChatView(props: ChatViewProps) {
           {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
           {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
           <ChatHeader
+            sessionCount={handoffSessionCount}
             keepWarmControls={
               isServerThread ? (
                 <KeepWarmControl
@@ -11077,12 +11112,7 @@ export default function ChatView(props: ChatViewProps) {
             key={routeThreadKey}
             chatKey={routeThreadKey}
             contextWindow={activeContextWindow}
-            onHandoff={() =>
-              void sendStandaloneCommand(
-                "Use the session-handoff skill to write a handoff for this chat so I can continue in a fresh session.",
-                "Could not start the handoff.",
-              )
-            }
+            {...(handoffUnavailable ? {} : { onHandoff })}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

@@ -125,6 +125,8 @@ export function countDiffLines(diff: string): { additions: number; deletions: nu
 export function projectTurnItemForWire(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {
   switch (item.type) {
     case "handoff": {
+      // The session card of a user handoff shows and exports its brief, so that brief stays.
+      if (item.strategy === "agent_brief") return item;
       const { summary: _summary, ...projected } = item;
       return projected;
     }

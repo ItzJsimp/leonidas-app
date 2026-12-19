@@ -75,6 +75,7 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -100,6 +101,24 @@ import { CommandReceiptStoreV2 } from "./CommandReceiptStore.ts";
 import { ThreadDigestRepository, type ThreadDigestRow } from "../persistence/ThreadDigests.ts";
 import { ContextHandoffServiceV2 } from "./ContextHandoffService.ts";
 import { buildLightSeedPreface, decodeDigestState, LIGHT_FORK_TOKEN_CAP } from "./ThreadDigest.ts";
+import {
+  briefFacts,
+  fallbackBrief,
+  finalAssistantText,
+  HANDOFF_BRIEF_DRAIN_MS,
+  HANDOFF_BRIEF_MESSAGE_PREFIX,
+  HANDOFF_BRIEF_PROMPT,
+  HANDOFF_BRIEF_POLL_MS,
+  HANDOFF_BRIEF_TIMEOUT_MS,
+  HANDOFF_BUSY_MESSAGE,
+  HANDOFF_FIRST_TURN_TEXT,
+  HANDOFF_TURN_MESSAGE_PREFIX,
+  hasActiveRun,
+  isHandoffBriefMessageId,
+  isHandoffTurnMessageId,
+  sessionFacts,
+  type HandoffSessionFacts,
+} from "./ThreadHandoff.ts";
 import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
 import {
   cancelledBeforeStart,
@@ -498,6 +517,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.background-work.settle":
     case "thread.stop":
     case "provider.switch":
+    case "thread.handoff":
       return command.threadId;
     case "delegated_task.request":
     case "delegated_task.wake-policy":
@@ -925,6 +945,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }),
     });
   });
+  // A handoff in flight: the brief that seeds the next session, read by the first turn's dispatch.
+  const pendingHandoffs = new Map<
+    ThreadId,
+    {
+      readonly brief: string;
+      readonly author: "agent" | "digest";
+      readonly session: HandoffSessionFacts;
+    }
+  >();
+  const startedHandoffs = new Set<CommandId>();
   const eventSink = yield* EventSinkV2;
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
@@ -4183,6 +4213,143 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
+  const dispatchThreadHandoff = Effect.fn("orchestrationV2.dispatch.threadHandoff")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "thread.handoff" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const projection = yield* getProjectionWithPendingEvents(command.threadId, events);
+    const reject = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    if (hasActiveRun(projection)) return yield* reject(HANDOFF_BUSY_MESSAGE);
+    if (!projection.runs.some((run) => run.status === "completed")) {
+      return yield* reject("There is nothing to hand off yet.");
+    }
+    if (pendingHandoffs.has(command.threadId)) return yield* reject(HANDOFF_BUSY_MESSAGE);
+  });
+
+  /**
+   * Ends the thread's provider session and starts a new one in the same app thread. The brief
+   * comes from one hidden turn on the current session: its prompt is no user message. A failed
+   * brief turn, a usage limit or an expired prompt cache falls back to the thread digest.
+   */
+  const runThreadHandoff = Effect.fn("orchestrationV2.handoff.run")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "thread.handoff" }>,
+  ) {
+    const threadId = command.threadId;
+    // The command projection leaves out assistant text, which the brief and its fallback need.
+    const readFullProjection = (id: ThreadId) =>
+      projectionStore
+        .getThreadProjection(id)
+        .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId: id, cause })));
+    const before = yield* readFullProjection(threadId);
+    const session = sessionFacts(before);
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    const cacheExpired = session.cacheExpiresAtMs !== null && nowMs >= session.cacheExpiresAtMs;
+
+    const briefMessageId = MessageId.make(`${HANDOFF_BRIEF_MESSAGE_PREFIX}${command.commandId}`);
+    const askForBrief = Effect.gen(function* () {
+      yield* dispatchLockedWithReceipt({
+        type: "message.dispatch",
+        commandId: CommandId.make(`server:${briefMessageId}`),
+        messageId: briefMessageId,
+        threadId,
+        text: HANDOFF_BRIEF_PROMPT,
+        attachments: [],
+        createdBy: "agent",
+        creationSource: "server",
+        dispatchMode: { type: "start_immediately" },
+      });
+      let deadlineMs = DateTime.toEpochMillis(yield* DateTime.now) + HANDOFF_BRIEF_TIMEOUT_MS;
+      let interrupted = false;
+      // A run parked at "waiting" already wrote its brief, so that text survives an interrupt.
+      let drainStartedMs: number | null = null;
+      let drainedBrief: string | null = null;
+      while (true) {
+        const current = yield* readFullProjection(threadId);
+        const run = current.runs.find((candidate) => candidate.userMessageId === briefMessageId);
+        if (run?.status === "completed") return finalAssistantText(current, run.id);
+        if (
+          run?.status === "failed" ||
+          run?.status === "interrupted" ||
+          run?.status === "cancelled" ||
+          run?.status === "rolled_back"
+        )
+          return drainedBrief;
+        const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+        if (run?.status === "waiting" && !interrupted) {
+          const text = finalAssistantText(current, run.id);
+          if (text !== null) {
+            drainStartedMs ??= nowMs;
+            if (nowMs - drainStartedMs >= HANDOFF_BRIEF_DRAIN_MS) {
+              interrupted = true;
+              drainedBrief = text;
+              deadlineMs = nowMs + 15_000;
+              yield* dispatchLockedWithReceipt({
+                type: "run.interrupt",
+                commandId: CommandId.make(`server:${briefMessageId}:drain`),
+                threadId,
+                runId: run.id,
+                reason: "The handoff brief is written.",
+              }).pipe(Effect.ignore);
+            }
+          }
+        }
+        if (nowMs >= deadlineMs) {
+          // A slow brief turn must stop, or the new session's first turn queues behind it.
+          if (run === undefined || interrupted) return drainedBrief;
+          interrupted = true;
+          deadlineMs = nowMs + 15_000;
+          yield* dispatchLockedWithReceipt({
+            type: "run.interrupt",
+            commandId: CommandId.make(`server:${briefMessageId}:interrupt`),
+            threadId,
+            runId: run.id,
+            reason: "The handoff brief took too long.",
+          }).pipe(Effect.ignore);
+        }
+        yield* Effect.sleep(Duration.millis(HANDOFF_BRIEF_POLL_MS));
+      }
+    });
+    const agentBrief = cacheExpired
+      ? null
+      : yield* askForBrief.pipe(Effect.catch(() => Effect.succeed(null)));
+
+    let brief = agentBrief;
+    if (brief === null) {
+      const digest = Option.isSome(digestRepository)
+        ? yield* digestRepository.value
+            .get(threadId)
+            .pipe(Effect.orElseSucceed(() => Option.none<ThreadDigestRow>()))
+        : Option.none<ThreadDigestRow>();
+      brief = fallbackBrief({
+        digestText: Option.match(digest, { onNone: () => null, onSome: (row) => row.text }),
+        projection: yield* readFullProjection(threadId),
+      });
+    }
+    pendingHandoffs.set(threadId, {
+      brief,
+      author: agentBrief === null ? "digest" : "agent",
+      session,
+    });
+    const turnMessageId = MessageId.make(`${HANDOFF_TURN_MESSAGE_PREFIX}${command.commandId}`);
+    yield* dispatchLockedWithReceipt({
+      type: "message.dispatch",
+      commandId: CommandId.make(`server:${turnMessageId}`),
+      messageId: turnMessageId,
+      threadId,
+      text: HANDOFF_FIRST_TURN_TEXT,
+      attachments: [],
+      createdBy: "agent",
+      creationSource: "server",
+      dispatchMode: { type: "start_immediately" },
+      ...(command.modelSelection === undefined ? {} : { modelSelection: command.modelSelection }),
+    });
+  });
+
   const dispatchThreadMergeBack = Effect.fn("orchestrationV2.dispatch.threadMergeBack")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "thread.merge_back" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -5889,13 +6056,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection.thread.historyOrigin === "v1_import"
         ? yield* readHandoffItems(command.threadId, [null])
         : [];
+    // The first turn of a handoff always opens a new provider thread, on any provider.
+    const pendingHandoff = isHandoffTurnMessageId(command.messageId)
+      ? pendingHandoffs.get(command.threadId)
+      : undefined;
     const isProviderSwitch =
-      activeProviderThread !== undefined &&
-      activeProviderThread.providerInstanceId !== modelSelection.instanceId;
+      pendingHandoff !== undefined ||
+      (activeProviderThread !== undefined &&
+        activeProviderThread.providerInstanceId !== modelSelection.instanceId);
     // Account overlays share native history. Selection commands may already
     // have updated the app thread, so classify against the native thread's owner.
     const canResumeAcrossInstances =
+      pendingHandoff === undefined &&
       isProviderSwitch &&
+      activeProviderThread !== undefined &&
       activeProviderThread.nativeThreadRef !== null &&
       (yield* providerSwitchService
         .plan({
@@ -6210,15 +6384,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: message,
       });
-      yield* emitEvent({
-        type: "turn-item.updated",
-        threadId: command.threadId,
-        runId,
-        nodeId: rootNodeId,
-        providerInstanceId: modelSelection.instanceId,
-        occurredAt: now,
-        payload: notificationTurnItem(turnItem, message, projection.subagents),
-      });
+      // The handoff brief prompt is the agent's instruction, never a user message in the timeline.
+      if (!isHandoffBriefMessageId(command.messageId)) {
+        yield* emitEvent({
+          type: "turn-item.updated",
+          threadId: command.threadId,
+          runId,
+          nodeId: rootNodeId,
+          providerInstanceId: modelSelection.instanceId,
+          occurredAt: now,
+          payload: notificationTurnItem(turnItem, message, projection.subagents),
+        });
+      }
       if (preparationTurnItem !== null) {
         yield* emitEvent({
           type: "turn-item.updated",
@@ -6306,9 +6483,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
     const targetProviderThread =
-      isProviderSwitch && !canResumeAcrossInstances
-        ? rootProviderThreadsForProvider(projection, modelSelection.instanceId)[0]
-        : activeProviderThread;
+      pendingHandoff !== undefined
+        ? undefined
+        : isProviderSwitch && !canResumeAcrossInstances
+          ? rootProviderThreadsForProvider(projection, modelSelection.instanceId)[0]
+          : activeProviderThread;
     const providerSessionId =
       (canResumeAcrossInstances ? undefined : targetProviderThread?.providerSessionId) ??
       (yield* mapDispatchError(command)(
@@ -6480,7 +6659,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               run.ordinal <= latestHandoffRun.ordinal,
           );
     const providerSwitchItems =
-      providerSwitchCoveredRuns.length === 0
+      providerSwitchCoveredRuns.length === 0 || pendingHandoff !== undefined
         ? []
         : [
             ...(latestCompletedRun !== undefined &&
@@ -6516,7 +6695,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
       );
     }
-    const providerSwitchHandoff =
+    const preparedProviderSwitchHandoff =
       providerSwitchTransferId === null || latestHandoffRun === undefined
         ? null
         : yield* contextHandoffService
@@ -6557,6 +6736,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   }),
               ),
             );
+    // A handoff delivers the brief alone, not the history the default switch would carry.
+    const providerSwitchHandoff: OrchestrationV2ContextHandoff | null =
+      pendingHandoff === undefined || preparedProviderSwitchHandoff === null
+        ? preparedProviderSwitchHandoff
+        : (({ history: _history, ...rest }): OrchestrationV2ContextHandoff => ({
+            ...rest,
+            strategy: "agent_brief",
+            summaryText: pendingHandoff.brief,
+          }))(preparedProviderSwitchHandoff);
     const legacyImportRecoveryHandoff =
       isProviderSwitch &&
       !canResumeAcrossInstances &&
@@ -6861,7 +7049,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               portableForkHandoff !== null
                 ? "Fork context"
                 : providerSwitchHandoff !== null
-                  ? "Provider handoff"
+                  ? pendingHandoff === undefined
+                    ? "Provider handoff"
+                    : "Handoff"
                   : "Merge-back context",
             startedAt: now,
             completedAt: now,
@@ -6878,6 +7068,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             toModel: modelSelection.model,
             strategy: activeHandoff.strategy,
             summary: activeHandoff.summaryText,
+            ...(pendingHandoff === undefined || activeHandoff.strategy !== "agent_brief"
+              ? {}
+              : {
+                  brief: briefFacts({
+                    author: pendingHandoff.author,
+                    text: pendingHandoff.brief,
+                    session: pendingHandoff.session,
+                  }),
+                }),
           };
     const nativeForkResolution: OrchestrationV2ContextTransferResolution | null =
       !canResolveForkNatively || providerThread.nativeThreadRef === null
@@ -6985,7 +7184,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         status: "consumed",
         resolution: {
           strategy:
-            providerSwitchHandoff.strategy === "full_thread_summary"
+            providerSwitchHandoff.strategy === "full_thread_summary" ||
+            providerSwitchHandoff.strategy === "agent_brief"
               ? "portable_context"
               : "delta_context",
           contextHandoffId: providerSwitchHandoff.id,
@@ -7022,6 +7222,41 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: mergeBackHandoff,
       });
+    }
+    // A handoff stops the session it ends, unless the new provider thread shares that session.
+    const endedProviderSession =
+      pendingHandoff === undefined
+        ? undefined
+        : projection.providerSessions.find(
+            (candidate) =>
+              candidate.id === activeProviderThread?.providerSessionId &&
+              candidate.id !== providerSessionId &&
+              candidate.status !== "stopped" &&
+              candidate.status !== "error",
+          );
+    if (endedProviderSession !== undefined) {
+      const reason = "Handed off to a new session.";
+      yield* emitEvent({
+        type: "provider-session.detached",
+        threadId: command.threadId,
+        driver: endedProviderSession.driver,
+        providerInstanceId: endedProviderSession.providerInstanceId,
+        occurredAt: now,
+        payload: { providerSessionId: endedProviderSession.id, detachedAt: now, reason },
+      });
+      yield* Ref.update(effects, (existing) => [
+        ...existing,
+        {
+          id: `effect:${command.commandId}:provider-session.detach:${endedProviderSession.id}`,
+          commandId: command.commandId,
+          threadId: command.threadId,
+          request: {
+            type: "provider-session.detach",
+            providerSessionId: endedProviderSession.id,
+            detail: reason,
+          },
+        } satisfies PendingOrchestrationEffectV2,
+      ]);
     }
     for (const supersededTransfer of supersededMergeBackTransfers) {
       yield* emitEvent({
@@ -12106,6 +12341,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.merge_back":
         yield* dispatchThreadMergeBack(command, events);
         break;
+      case "thread.handoff":
+        yield* dispatchThreadHandoff(command, events);
+        break;
       case "delegated_task.request":
         yield* dispatchDelegatedTaskRequest(command, events, effects);
         break;
@@ -12214,6 +12452,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.type === "thread.background-work.settle" ||
         command.type === "thread.stop" ||
         command.type === "subagent.stop" ||
+        command.type === "thread.handoff" ||
         command.type === "user_input_request.record"
           ? Effect.succeed(planned)
           : Effect.fail(
@@ -12337,7 +12576,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   });
 
   // dispatchWithReceiptEffect owns the dispatch span; this wrapper selects the thread locks.
-  const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
+  const dispatchLockedWithReceipt = Effect.fnUntraced(function* (
+    command: OrchestrationV2ServerCommand,
+  ) {
     const dispatch = threadDispatch.withLock(
       commandThreadId(command),
       dispatchWithReceiptEffect(command),
@@ -12356,6 +12597,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return yield* parentThreadId === undefined
       ? dispatch
       : threadDispatch.withLock(parentThreadId, dispatch);
+  });
+
+  // A handoff takes the thread lock only for its checks. The brief turn and the first turn
+  // of the new session then run as ordinary dispatches, so this starts after the lock is free.
+  const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
+    const result = yield* dispatchLockedWithReceipt(command);
+    if (command.type === "thread.handoff" && !startedHandoffs.has(command.commandId)) {
+      startedHandoffs.add(command.commandId);
+      yield* Effect.forkDetach(
+        runThreadHandoff(command).pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("handoff failed", { threadId: command.threadId, cause }),
+          ),
+          Effect.ensuring(Effect.sync(() => pendingHandoffs.delete(command.threadId))),
+        ),
+      );
+    }
+    return result;
   });
 
   const handleRunUpdate = Effect.fn("Orchestrator.handleRunUpdate")(

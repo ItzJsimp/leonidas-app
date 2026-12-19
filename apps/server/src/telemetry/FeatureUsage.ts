@@ -32,6 +32,7 @@ const COMMAND_FEATURES: Partial<
   }),
   "thread.fork": () => ({ feature: "thread.fork" }),
   "thread.merge_back": () => ({ feature: "thread.merge_back" }),
+  "thread.handoff": (command) => use("thread.handoff", literal(command, "trigger")),
   "provider.switch": () => ({ feature: "provider.switch" }),
   "thread.archive": () => ({ feature: "thread.archive" }),
   "thread.snooze": () => ({ feature: "thread.snooze" }),
