@@ -15,7 +15,10 @@ export type HandoffTimelineRun = Pick<
   "id" | "ordinal" | "providerInstanceId" | "modelSelection"
 >;
 
-export type HandoffEndpoints = ReturnType<typeof resolveHandoffEndpoints>;
+export interface HandoffEndpoints {
+  readonly from: ReadonlyArray<HandoffEndpoint>;
+  readonly to: HandoffEndpoint;
+}
 
 export function resolvePendingHandoff(
   projection: OrchestrationV2ThreadProjection | null | undefined,
@@ -46,38 +49,56 @@ export function resolveHandoffEndpoints(
     "runId" | "fromModelSelections" | "fromProviderInstanceIds" | "toModel" | "toProviderInstanceId"
   >,
   runs: ReadonlyArray<HandoffTimelineRun>,
-) {
+): HandoffEndpoints {
   const handoffRun = item.runId === null ? undefined : runs.find((run) => run.id === item.runId);
-  const toModel =
-    item.toModel ??
-    (handoffRun !== undefined && handoffRun.providerInstanceId === item.toProviderInstanceId
-      ? handoffRun.modelSelection.model
-      : undefined);
-  const fromEndpoints: ReadonlyArray<{
-    readonly instanceId: ProviderInstanceId;
-    readonly model?: string | undefined;
-  }> =
+  const toRun =
+    handoffRun !== undefined && handoffRun.providerInstanceId === item.toProviderInstanceId
+      ? handoffRun
+      : undefined;
+  const fromEndpoints: ReadonlyArray<HandoffEndpoint> =
     item.fromModelSelections !== undefined && item.fromModelSelections.length > 0
-      ? item.fromModelSelections
-      : item.fromProviderInstanceIds.map((instanceId) => ({
-          instanceId,
-          model: latestRunModelBefore(runs, instanceId, handoffRun?.ordinal),
-        }));
-  return { from: fromEndpoints, to: { instanceId: item.toProviderInstanceId, model: toModel } };
+      ? item.fromModelSelections.map((selection) => ({
+          instanceId: selection.instanceId,
+          model: selection.model,
+          selection,
+        }))
+      : item.fromProviderInstanceIds.map((instanceId) => {
+          const run = latestRunBefore(runs, instanceId, handoffRun?.ordinal);
+          return { instanceId, model: run?.modelSelection.model, selection: run?.modelSelection };
+        });
+  return {
+    from: fromEndpoints,
+    to: {
+      instanceId: item.toProviderInstanceId,
+      model: item.toModel ?? toRun?.modelSelection.model,
+      // The run's effort belongs to the shown model only when the stamped model is the run's model.
+      selection:
+        item.toModel === undefined || item.toModel === toRun?.modelSelection.model
+          ? toRun?.modelSelection
+          : undefined,
+    },
+  };
 }
 
-function latestRunModelBefore(
+export interface HandoffEndpoint {
+  readonly instanceId: ProviderInstanceId;
+  readonly model?: string | undefined;
+  /** Carries the effort option, so the timeline can show the effort level. */
+  readonly selection?: ModelSelection | undefined;
+}
+
+function latestRunBefore(
   runs: ReadonlyArray<HandoffTimelineRun>,
   instanceId: ProviderInstanceId,
   beforeOrdinal: number | undefined,
-): string | undefined {
+): HandoffTimelineRun | undefined {
   let latest: HandoffTimelineRun | undefined;
   for (const run of runs) {
     if (run.providerInstanceId !== instanceId) continue;
     if (beforeOrdinal !== undefined && run.ordinal >= beforeOrdinal) continue;
     if (latest === undefined || run.ordinal > latest.ordinal) latest = run;
   }
-  return latest?.modelSelection.model;
+  return latest;
 }
 
 export interface ModelSwitchChange {
@@ -109,7 +130,7 @@ export function resolveModelSwitchChange(
   return modelChanged || effort ? { modelChanged, effort } : null;
 }
 
-function resolveEffort(
+export function resolveEffort(
   selection: ModelSelection,
   models: ReadonlyArray<ServerProviderModel> | undefined,
 ): { readonly value: string; readonly label: string } | undefined {

@@ -41,7 +41,7 @@ describe("handoff endpoints shared by web and mobile", () => {
         run("target", 2, to, "later-model"),
       ]),
     ).toEqual({
-      from: fromModelSelections,
+      from: fromModelSelections.map((selection) => ({ ...selection, selection })),
       to: { instanceId: to, model: "destination" },
     });
   });
@@ -54,9 +54,31 @@ describe("handoff endpoints shared by web and mobile", () => {
       run("source", 2, from, "source-model"),
     ];
     expect(resolveHandoffEndpoints(item, runs)).toEqual({
-      from: [{ instanceId: from, model: "source-model" }],
-      to: { instanceId: to, model: "destination" },
+      from: [
+        {
+          instanceId: from,
+          model: "source-model",
+          selection: { instanceId: from, model: "source-model" },
+        },
+      ],
+      to: {
+        instanceId: to,
+        model: "destination",
+        selection: { instanceId: to, model: "destination" },
+      },
     });
+  });
+
+  it("keeps the model selection of both sides so the effort level can show", () => {
+    const options = [{ id: "effort", value: "high" }];
+    const target = {
+      ...run("target", 3, to, "destination"),
+      modelSelection: { instanceId: to, model: "destination", options },
+    };
+    const source = { instanceId: from, model: "source", options };
+    const result = resolveHandoffEndpoints({ ...item, fromModelSelections: [source] }, [target]);
+    expect(result.to.selection?.options).toEqual(options);
+    expect(result.from[0]?.selection?.options).toEqual(options);
   });
 
   it("retains provider identities when historical runs are not loaded", () => {
