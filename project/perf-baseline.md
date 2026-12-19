@@ -64,9 +64,9 @@ The server has no backend here, so the page shows the "Something went wrong. Pri
 
 The preview browser does not throttle the CPU or the network. Treat the numbers as a local base, not as phone numbers.
 
-## Problem found: the build fails in the main checkout
+## Problem found and fixed: the build failed in a path with a space
 
-In the main checkout (its path has a space), `vp build` and `vpr build` both fail. The two runs took 2m 21s and 1m 50s.
+Fixed in commit `c31abbee2c9`. Before the fix, in the main checkout (its path has a space), `vp build` and `vpr build` both failed. The two runs took 2m 21s and 1m 50s.
 
 ```text
 ✓ 9517 modules transformed.
@@ -77,8 +77,9 @@ Error: ENOENT: no such file or directory, scandir '<main checkout>\apps\web\dist
 ```
 
 - **Location:** `precompressBrotliPlugin().closeBundle` in `apps/web/vite.config.ts` (line 217).
-- **Cause (likely, not proven):** the space in the folder name of the main checkout. The `builtin:vite-alias` plugin warns that `@betteroffice/fonts-cjk` rewrites to a path that starts with `/D:/` and holds `%20`. The same code builds in a worktree with no space in its path.
-- **Fix:** tracked on the card `fix-apps-web-build-then-record-perf-baseline`.
+- **Cause:** the alias for `@betteroffice/fonts-cjk` used `new URL(...).pathname`. On Windows that gives a path that starts with `/D:/` and holds `%20`. The bundler could not resolve it, and the brotli plugin hid the real error.
+- **Fix:** the alias now uses `fileURLToPath`. In a worktree with a space in its path, `vpr build` fails without the fix and passes with it (1m 53s).
+- **Baseline not re-measured:** the build numbers above come from a path with no space, before the fix. The sizes after the fix were not compared.
 
 ## Other limits
 
