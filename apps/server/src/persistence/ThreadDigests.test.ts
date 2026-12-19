@@ -34,4 +34,28 @@ describe("ThreadDigestRepository", () => {
       assert.isTrue(Option.isNone(yield* digests.get("thread-1")));
     }).pipe(Effect.provide(layer)),
   );
+
+  it.effect(
+    "keeps one deep-notes row per handoff, oldest first, and removes them with the thread",
+    () =>
+      Effect.gen(function* () {
+        yield* runMigrations();
+        const digests = yield* ThreadDigests.ThreadDigestRepository;
+        const notes = (upToRunOrdinal: number, text: string) => ({
+          threadId: "thread-1",
+          upToRunOrdinal,
+          text,
+          createdAt: "2026-12-04T00:00:00.000Z",
+        });
+        yield* digests.putDeepNotes(notes(4, "later"));
+        yield* digests.putDeepNotes(notes(2, "first"));
+        yield* digests.putDeepNotes(notes(2, "first, replaced"));
+        assert.deepStrictEqual(
+          (yield* digests.listDeepNotes("thread-1")).map((found) => found.text),
+          ["first, replaced", "later"],
+        );
+        yield* digests.remove("thread-1");
+        assert.deepStrictEqual(yield* digests.listDeepNotes("thread-1"), []);
+      }).pipe(Effect.provide(layer)),
+  );
 });

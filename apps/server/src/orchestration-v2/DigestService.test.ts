@@ -202,6 +202,8 @@ const run = (usedTokens: number, overrides: Record<string, unknown> = {}) =>
           get: () => Effect.succeed(Option.none()),
           put: (row) => Queue.offer(puts, row).pipe(Effect.asVoid),
           remove: () => Effect.void,
+          putDeepNotes: () => Effect.void,
+          listDeepNotes: () => Effect.succeed([]),
         }),
       ),
     );

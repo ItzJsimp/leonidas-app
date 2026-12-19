@@ -136,6 +136,7 @@ describe("runMigrations", () => {
         [71, "WebhookDedupe"],
         [72, "ThreadSearchIndex"],
         [73, "ThreadDigests"],
+        [74, "ThreadDeepNotes"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
       const created = yield* sql<{ readonly name: string }>`

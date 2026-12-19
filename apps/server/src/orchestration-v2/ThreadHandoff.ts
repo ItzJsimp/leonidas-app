@@ -20,8 +20,11 @@ export const HANDOFF_TURN_MESSAGE_PREFIX = "handoff-turn:";
 
 export const HANDOFF_BRIEF_MAX_WORDS = 2_500;
 
+export const HANDOFF_DEEP_NOTES_HEADING = "## Deep notes";
+export const HANDOFF_DEEP_NOTES_MAX_WORDS = 6_000;
+
 export const HANDOFF_BRIEF_PROMPT = [
-  "Write a handoff brief so a fresh session can continue this work. Reply with the brief only.",
+  "Write a handoff brief so a fresh session can continue this work. Reply with the brief, then the deep notes.",
   `Write at most ${HANDOFF_BRIEF_MAX_WORDS} words. Use exactly these Markdown headings, in this order:`,
   "## Goal",
   "## Settled decisions",
@@ -30,10 +33,22 @@ export const HANDOFF_BRIEF_PROMPT = [
   "## Files",
   "## Open questions",
   "Be specific: paths, commands, branch names and results. Never invent a fact.",
+  `After the brief, write a section that starts with the exact line ${HANDOFF_DEEP_NOTES_HEADING}. It holds decisions with their reasons, dead ends, and open doubts. Write at most ${HANDOFF_DEEP_NOTES_MAX_WORDS} words there. The brief itself ends before that line.`,
 ].join("\n");
 
 export const HANDOFF_FIRST_TURN_TEXT =
-  "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop.";
+  "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop. To recall earlier sessions of this chat, including reasoning and deep notes, call leo_thread_log_search.";
+
+/** Splits the brief turn's reply at the deep-notes heading. Without the heading, all of it is the brief. */
+export function splitBriefReply(reply: string): {
+  readonly brief: string;
+  readonly deepNotes: string | null;
+} {
+  const match = new RegExp(`^${HANDOFF_DEEP_NOTES_HEADING}[ \\t]*$`, "m").exec(reply);
+  if (match === null) return { brief: reply.trim(), deepNotes: null };
+  const notes = reply.slice(match.index + match[0].length).trim();
+  return { brief: reply.slice(0, match.index).trim(), deepNotes: notes === "" ? null : notes };
+}
 
 /** How often the server checks whether the brief turn finished. */
 export const HANDOFF_BRIEF_POLL_MS = 1_000;

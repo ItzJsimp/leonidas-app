@@ -32,6 +32,7 @@ import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { HANDOFF_FIRST_TURN_TEXT } from "../ThreadHandoff.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { CommandPolicyCapabilityUnsupportedError } from "../CommandPolicy.ts";
 import {
@@ -3802,6 +3803,20 @@ describe("orchestration v2 thread handoff", () => {
       ProviderAdapterRegistry.layerFromAdapters(adapters),
     );
 
+  // The test reads the same in-memory database the orchestrator writes to.
+  const sharedDatabase = (
+    name: string,
+    adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>,
+  ) =>
+    Layer.mergeAll(
+      ProviderReplayHarness.layerWithRegistry(
+        { name },
+        ProviderAdapterRegistry.layerFromAdapters(adapters),
+        { databaseLayer: SqlitePersistence.layerMemory },
+      ),
+      SqlitePersistence.layerMemory,
+    );
+
   const startHandoffThread = Effect.fn("HandoffTest.start")(function* (
     id: ThreadId,
     selection: ModelSelection,
@@ -3904,10 +3919,7 @@ describe("orchestration v2 thread handoff", () => {
         assert.equal(turns.length, 3);
         assert.include(turns[1]!.text, "## Settled decisions");
         assert.equal(turns[1]!.providerThreadId, turns[0]!.providerThreadId);
-        assert.equal(
-          turns[2]!.text,
-          "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop.",
-        );
+        assert.equal(turns[2]!.text, HANDOFF_FIRST_TURN_TEXT);
         // The next run starts a new provider thread, and the brief reaches it.
         assert.notEqual(turns[2]!.providerThreadId, turns[0]!.providerThreadId);
         assert.notEqual(turns[2]!.nativeThreadId, turns[0]!.nativeThreadId);
@@ -3929,6 +3941,48 @@ describe("orchestration v2 thread handoff", () => {
               capturedTurns,
               injectedHistory,
               nativeThreadGeneration,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
+  it.live("stores the deep notes on the server and keeps them out of the brief", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:deep-notes");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CODEX_MODEL_SELECTION);
+        yield* dispatchHandoff(id);
+        const projection = yield* waitForRunOrdinal(id, 3);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type === "handoff" ? handoff.summary : null, BRIEF);
+        assert.isFalse(JSON.stringify(handoff).includes("Dead end: Postgres"));
+        const sql = yield* SqlClient.SqlClient;
+        const rows = yield* sql<{
+          readonly notes_text: string;
+          readonly up_to_run_ordinal: number;
+        }>`
+          SELECT notes_text, up_to_run_ordinal FROM thread_deep_notes WHERE thread_id = ${id}
+        `;
+        assert.deepEqual(rows, [
+          { notes_text: "Dead end: Postgres needs a daemon.", up_to_run_ordinal: 1 },
+        ]);
+      }).pipe(
+        Effect.provide(
+          sharedDatabase("handoff-deep-notes", [
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: {
+                1: "First reply",
+                2: `${BRIEF}\n## Deep notes\nDead end: Postgres needs a daemon.`,
+                3: "Verified",
+              },
+              capturedTurns,
             }),
           ]),
         ),

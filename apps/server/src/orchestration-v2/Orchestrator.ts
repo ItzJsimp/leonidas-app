@@ -98,7 +98,11 @@ import {
   resolveMessageDispatchIntent,
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2 } from "./CommandReceiptStore.ts";
-import { ThreadDigestRepository, type ThreadDigestRow } from "../persistence/ThreadDigests.ts";
+import {
+  EARLY_SAVE_ENGINE,
+  ThreadDigestRepository,
+  type ThreadDigestRow,
+} from "../persistence/ThreadDigests.ts";
 import { ContextHandoffServiceV2 } from "./ContextHandoffService.ts";
 import { buildLightSeedPreface, decodeDigestState, LIGHT_FORK_TOKEN_CAP } from "./ThreadDigest.ts";
 import {
@@ -112,6 +116,7 @@ import {
   HANDOFF_BRIEF_TIMEOUT_MS,
   HANDOFF_BUSY_MESSAGE,
   HANDOFF_FIRST_TURN_TEXT,
+  splitBriefReply,
   HANDOFF_TURN_MESSAGE_PREFIX,
   hasActiveRun,
   isHandoffBriefMessageId,
@@ -4314,27 +4319,41 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* Effect.sleep(Duration.millis(HANDOFF_BRIEF_POLL_MS));
       }
     });
-    const agentBrief = cacheExpired
+    const reply = cacheExpired
       ? null
       : yield* askForBrief.pipe(Effect.catch(() => Effect.succeed(null)));
+    const split = reply === null ? null : splitBriefReply(reply);
+    const agentBrief = split === null || split.brief === "" ? null : split.brief;
+    // Deep notes stay on the server for recall. They never enter the timeline or the next session.
+    if (agentBrief !== null && split?.deepNotes != null && Option.isSome(digestRepository)) {
+      yield* digestRepository.value
+        .putDeepNotes({
+          threadId,
+          upToRunOrdinal: Math.max(0, ...before.runs.map((run) => run.ordinal)),
+          text: split.deepNotes,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+        })
+        .pipe(
+          Effect.catch((cause) => Effect.logWarning("deep notes not saved", { threadId, cause })),
+        );
+    }
 
     let brief = agentBrief;
+    // An early save is the agent's own brief, saved while the cache was warm.
+    let author: "agent" | "digest" = agentBrief === null ? "digest" : "agent";
     if (brief === null) {
       const digest = Option.isSome(digestRepository)
         ? yield* digestRepository.value
             .get(threadId)
             .pipe(Effect.orElseSucceed(() => Option.none<ThreadDigestRow>()))
         : Option.none<ThreadDigestRow>();
+      if (Option.isSome(digest) && digest.value.engine === EARLY_SAVE_ENGINE) author = "agent";
       brief = fallbackBrief({
         digestText: Option.match(digest, { onNone: () => null, onSome: (row) => row.text }),
         projection: yield* readFullProjection(threadId),
       });
     }
-    pendingHandoffs.set(threadId, {
-      brief,
-      author: agentBrief === null ? "digest" : "agent",
-      session,
-    });
+    pendingHandoffs.set(threadId, { brief, author, session });
     const turnMessageId = MessageId.make(`${HANDOFF_TURN_MESSAGE_PREFIX}${command.commandId}`);
     yield* dispatchLockedWithReceipt({
       type: "message.dispatch",
