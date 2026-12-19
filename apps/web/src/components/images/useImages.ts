@@ -156,6 +156,7 @@ export function useImages() {
       readonly height?: number;
       readonly referenceItemId?: string;
       readonly maskPng?: string;
+      readonly expand?: { left: number; top: number; right: number; bottom: number };
     }) => {
       try {
         if (environmentId === null || project === null) {

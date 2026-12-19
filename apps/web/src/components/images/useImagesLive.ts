@@ -161,6 +161,7 @@ export function useImagesLive(): ImagesApi {
           ? {}
           : { referenceItemId: request.referenceItemId }),
         ...(request.maskPng === undefined ? {} : { maskPng: request.maskPng }),
+        ...(request.expand === undefined ? {} : { expand: request.expand }),
       }),
     [start],
   );

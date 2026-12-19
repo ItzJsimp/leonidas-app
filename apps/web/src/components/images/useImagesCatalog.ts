@@ -53,6 +53,7 @@ const DEFAULT_PREVIEW: PreviewSettings = {
 
 export interface GenerateRequest {
   readonly maskPng?: string;
+  readonly expand?: { left: number; top: number; right: number; bottom: number };
   readonly referenceItemId?: string;
   readonly prompt: string;
   readonly modelIds: ReadonlyArray<string>;

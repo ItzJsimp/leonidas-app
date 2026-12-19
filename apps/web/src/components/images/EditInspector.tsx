@@ -11,7 +11,15 @@ import type { EditTool } from "./EditToolStrip";
 
 const LABEL = "text-xs font-medium text-muted-foreground";
 
+export type ExpandSide = "left" | "top" | "right" | "bottom";
+export const EXPAND_SIDES: readonly ExpandSide[] = ["left", "top", "right", "bottom"];
+export const EXPAND_AMOUNTS: readonly number[] = [64, 128, 256, 512];
+
 export type EditInspectorProps = {
+  readonly expandSides: ReadonlySet<ExpandSide>;
+  readonly onExpandSide: (side: ExpandSide) => void;
+  readonly expandAmount: number;
+  readonly onExpandAmount: (amount: number) => void;
   readonly tool: EditTool;
   readonly onSubmit: (event: FormEvent) => void;
   readonly prompt: string;
@@ -38,12 +46,14 @@ const APPLY: Record<EditTool, string> = {
   brush: "Fill selection",
   instruct: "Apply",
   upscale: "Upscale 2x",
+  expand: "Expand",
 };
 
 const TITLE: Record<EditTool, string> = {
   brush: "Fill a selection",
   instruct: "Edit with words",
   upscale: "Upscale",
+  expand: "Expand the picture",
 };
 
 /** The Edit inspector (Doop `oZU7lU2BqM`): the tool's settings on top, cost and the run button below. */
@@ -134,7 +144,57 @@ export function EditInspector(props: EditInspectorProps) {
             </Toggle>
           </div>
         ) : null}
-        {tool === "upscale" ? (
+        {tool === "expand" ? (
+          <>
+            <div role="group" aria-label="Sides to expand" className="flex flex-col gap-2">
+              <span className={LABEL}>Sides</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EXPAND_SIDES.map((side) => (
+                  <Toggle
+                    key={side}
+                    variant="chip"
+                    size="chip"
+                    pressed={props.expandSides.has(side)}
+                    onPressedChange={() => props.onExpandSide(side)}
+                  >
+                    {side[0]!.toUpperCase() + side.slice(1)}
+                  </Toggle>
+                ))}
+              </div>
+            </div>
+            <div role="group" aria-label="Pixels to add" className="flex flex-col gap-2">
+              <span className={LABEL}>Add per side</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EXPAND_AMOUNTS.map((amount) => (
+                  <Toggle
+                    key={amount}
+                    variant="chip"
+                    size="chip"
+                    pressed={props.expandAmount === amount}
+                    onPressedChange={() => props.onExpandAmount(amount)}
+                  >
+                    {amount} px
+                  </Toggle>
+                ))}
+              </div>
+            </div>
+            <p className="text-sm tabular-nums">{props.size}</p>
+            <div className="flex flex-col gap-2">
+              <label htmlFor="edit-prompt" className={LABEL}>
+                Fill with
+              </label>
+              <Textarea
+                id="edit-prompt"
+                aria-label="What to draw in the new area"
+                placeholder="More sky and distant hills"
+                value={props.prompt}
+                maxLength={4000}
+                onChange={(event) => props.onPrompt(event.target.value)}
+                className="min-h-20"
+              />
+            </div>
+          </>
+        ) : tool === "upscale" ? (
           <>
             <div className="flex flex-col gap-2">
               <span className={LABEL}>Scale</span>

@@ -4,10 +4,10 @@ import type { ComponentType } from "react";
 import { cn } from "~/lib/utils";
 import { Hint } from "./Hint";
 
-export type EditTool = "brush" | "instruct" | "upscale";
+export type EditTool = "brush" | "instruct" | "upscale" | "expand";
 
 type StripTool = {
-  readonly id: EditTool | "expand";
+  readonly id: EditTool;
   readonly label: string;
   readonly Icon: ComponentType<{ className?: string }>;
 };
@@ -21,7 +21,6 @@ const TOOLS: readonly StripTool[] = [
 
 /**
  * The Edit tool strip (Doop `oZU7lU2BqM`). A column of 72 px on a wide window, a row on a phone.
- * Expand has no model yet, so it stays disabled and says why.
  */
 export function EditToolStrip({
   tool,
@@ -39,12 +38,7 @@ export function EditToolStrip({
       className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2 min-[728px]:w-18 min-[728px]:flex-col min-[728px]:items-center min-[728px]:overflow-visible min-[728px]:border-r min-[728px]:border-b-0 min-[728px]:py-3"
     >
       {TOOLS.map(({ id, label, Icon }) => {
-        const reason =
-          id === "expand"
-            ? "Expand needs a model that is not installed yet"
-            : id === "brush"
-              ? brushReason
-              : null;
+        const reason = id === "brush" ? brushReason : null;
         const active = id === tool;
         const button = (
           <button
@@ -53,7 +47,7 @@ export function EditToolStrip({
             aria-pressed={active}
             aria-disabled={reason ? true : undefined}
             onClick={() => {
-              if (!reason && id !== "expand") onSelect(id);
+              if (!reason) onSelect(id);
             }}
             className={cn(
               "flex w-14 shrink-0 flex-col items-center gap-1 rounded-lg py-2 text-2xs font-medium text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
