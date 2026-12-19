@@ -62,6 +62,11 @@ describe("shortlistSkills for the model stage", () => {
     expect(list).not.toContain("grilling");
   });
 
+  it("sends a pool up to the cap whole, so a skill with no shared word still reaches the model", () => {
+    const pool = skills.slice(0, SHORTLIST_SIZE);
+    expect(shortlist("zebra quantum marmalade", pool)).toHaveLength(pool.length);
+  });
+
   it("sends a small pool whole, and nothing for an empty draft", () => {
     const small = skills.slice(0, 5);
     expect(shortlist("anything at all", small)).toHaveLength(5);

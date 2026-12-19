@@ -243,11 +243,11 @@ const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string>
 const isSidebarProjectSortOrder = Schema.is(SidebarProjectSortOrder);
 
 const AUTO_PICK_ENGINE_LABELS = [
-  { value: "auto", label: "Automatic (free first)" },
+  { value: "auto", label: "Automatic (chat model, then free)" },
   { value: "openrouter", label: "OpenRouter" },
   { value: "groq", label: "Groq" },
   { value: "local", label: "Local model" },
-  { value: "chat", label: "My chat model (uses my plan)" },
+  { value: "chat", label: "My chat model only (uses my plan)" },
   { value: "keyword", label: "Keywords only" },
 ] as const;
 

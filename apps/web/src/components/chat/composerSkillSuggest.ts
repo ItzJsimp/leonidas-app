@@ -25,8 +25,12 @@ const MIN_MATCHES = 2;
 const PROJECT_SKILL_BOOST = 1.2;
 /** Project words only break ties: a project name matches many skills. */
 const PROJECT_WEIGHT = 0.25;
-/** How many skills the model stage sees. A pool this small goes to the model whole. */
-export const SHORTLIST_SIZE = 40;
+/**
+ * How many skills the model stage sees. The model reads the whole pool, because a skill that
+ * shares no word with the request is exactly the one a keyword shortlist would hide. Only a
+ * pool beyond this size is cut by keyword rank.
+ */
+export const SHORTLIST_SIZE = 150;
 
 const STOPWORDS = new Set(
   "a an and are as at be but by can do does for from has have how i if in is it its me my of on or our so that the this to up us we what when which will with you your".split(
@@ -169,8 +173,8 @@ export function rankSkills(input: {
 /**
  * The skills worth showing the model: the best keyword matches, or the whole pool when it
  * is small. Skills the draft already names are left out.
- * shortcut: a skill that shares no word with the request never reaches the model;
- * widen to the full pool if misses show up in use.
+ * shortcut: a pool over SHORTLIST_SIZE is cut by keyword rank, so a skill with no shared word
+ * can drop out; raise the size if a library grows past it.
  */
 export function shortlistSkills(input: {
   readonly prompt: string;
