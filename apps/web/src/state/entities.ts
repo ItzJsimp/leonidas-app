@@ -401,8 +401,12 @@ const relationshipShellsAtomFamily = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`web-thread-relationship-shells:${key}`));
 });
 
+const EMPTY_RELATIONSHIP_SHELLS_ATOM = Atom.make<ReadonlyArray<OrchestrationV2ThreadShell>>([]);
+
 export function useThreadRelationshipShells(
-  ref: ScopedThreadRef,
+  ref: ScopedThreadRef | null,
 ): ReadonlyArray<OrchestrationV2ThreadShell> {
-  return useAtomValue(relationshipShellsAtomFamily(threadKey(ref)));
+  return useAtomValue(
+    ref === null ? EMPTY_RELATIONSHIP_SHELLS_ATOM : relationshipShellsAtomFamily(threadKey(ref)),
+  );
 }

@@ -333,6 +333,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { resolveChatShortcutCommand, shortcutLabelForCommand } from "../keybindings";
 import {
   AlarmClockIcon,
+  GitForkIcon,
   CheckCircle2Icon,
   MessageCircleIcon,
   PaperclipIcon,
@@ -462,6 +463,7 @@ import {
   useThreadStatus,
   useThreadHistory,
   useThreadShell,
+  useThreadRelationshipShells,
   useChildThreadInputs,
   useThreadRefs,
   useThreadVisibleTurnItems,
@@ -1574,6 +1576,18 @@ export default function ChatView(props: ChatViewProps) {
     widthStorageKey: `t3code:preview-panel-width:${activeThreadKey}`,
   });
   const activeThreadShell = useThreadShell(isServerThread ? activeThreadRef : null);
+  const relationshipShells = useThreadRelationshipShells(isServerThread ? activeThreadRef : null);
+  // The original chat links to its newest copy. shortcut: the list is in creation order, so the
+  // last match is the newest; sort by createdAt if that order ever changes.
+  const copyThreadLink = useMemo(() => {
+    const copy = relationshipShells.findLast(
+      (thread) =>
+        thread.lineage.relationshipToParent === "fork" &&
+        thread.forkedFrom?.type === "run" &&
+        thread.forkedFrom.threadId === activeThreadRef?.threadId,
+    );
+    return copy === undefined ? null : { threadId: copy.id, title: copy.title };
+  }, [activeThreadRef?.threadId, relationshipShells]);
   const timelineThreadError =
     serverRuntime?.status === "failed" &&
     serverRuntime.lastErrorClass === "usage_limit" &&
@@ -7432,6 +7446,20 @@ export default function ChatView(props: ChatViewProps) {
     isUnsnoozing,
     nowMinute,
   ]);
+  const timelineFooter =
+    threadStatusLine === null && copyThreadLink === null ? null : (
+      <>
+        {copyThreadLink === null ? null : (
+          <ThreadStatusLine
+            icon={<GitForkIcon />}
+            label="Copied to a new chat"
+            actionLabel="Open copy"
+            onAction={() => onOpenRelatedThread(copyThreadLink.threadId)}
+          />
+        )}
+        {threadStatusLine}
+      </>
+    );
   const activeThreadHasCompactableConversation = serverVisibleTurnItems.some(
     ({ item }) =>
       item.type === "user_message" &&
@@ -11108,6 +11136,7 @@ export default function ChatView(props: ChatViewProps) {
             hostsShellCorner={reserveTitleBarControlInset}
             activeProject={activeProject ?? null}
             parentThreadLink={parentThreadLink}
+            copyThreadLink={copyThreadLink}
             onOpenThread={onOpenRelatedThread}
             rightPanelOpen={inlineRightPanelOwnsTitleBar}
             centerBesidePanel={threadPanelOpen && threadPanelPresentation === "inline"}
@@ -11207,7 +11236,7 @@ export default function ChatView(props: ChatViewProps) {
                 (paintOnlyDisplayedTimeline ? null : worktreeSetup) === null &&
                 (paintOnlyDisplayedTimeline ? null : parentThreadLink) === null &&
                 (paintOnlyDisplayedTimeline || threadHistoryControls === undefined) &&
-                (paintOnlyDisplayedTimeline ? null : threadStatusLine) === null &&
+                (paintOnlyDisplayedTimeline ? null : timelineFooter) === null &&
                 runlessWorkStartedAt === null ? (
                   isDraftHeroState || threadDetailLoading ? (
                     <div className="h-full min-h-0" data-timeline-loading="true" />
@@ -11254,7 +11283,7 @@ export default function ChatView(props: ChatViewProps) {
                       {...(draftId ? { onWorktreeSetupWorkLocally } : {})}
                       {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                       isPreparingWorktree={!paintOnlyDisplayedTimeline && isPreparingWorktree}
-                      footer={paintOnlyDisplayedTimeline ? null : threadStatusLine}
+                      footer={paintOnlyDisplayedTimeline ? null : timelineFooter}
                       listRef={legendListRef}
                       timelineEntries={displayedTimeline.entries}
                       providerStatuses={
