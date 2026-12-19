@@ -11,7 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, GitForkIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -53,6 +53,8 @@ interface ChatHeaderProps {
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
+  /** The newest light copy or fork of this chat, so the original links forward. */
+  copyThreadLink?: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
   /** The chat details panel is open beside the chat: center the title in the space left of it. */
@@ -85,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
   isServerThread,
   activeProject,
   parentThreadLink,
+  copyThreadLink = null,
   onOpenThread,
   rightPanelOpen,
   centerBesidePanel = false,
@@ -377,6 +380,24 @@ export const ChatHeader = memo(function ChatHeader({
             </span>
             <span className="max-sm:hidden">{sessionPillLabel(sessionCount)}</span>
           </Badge>
+        ) : null}
+        {copyThreadLink ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  aria-label="Open the copy of this chat"
+                  onClick={() => onOpenThread(copyThreadLink.threadId)}
+                />
+              }
+            >
+              <GitForkIcon aria-hidden className="size-3" />
+              <span className="max-sm:hidden">Copy</span>
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">{copyThreadLink.title}</TooltipPopup>
+          </Tooltip>
         ) : null}
         {goalControls}
         {keepWarmControls}
