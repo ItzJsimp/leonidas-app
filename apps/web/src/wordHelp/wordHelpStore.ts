@@ -3,6 +3,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "~/lib/storage";
 
+import type { FoundWords } from "./wordHelp.logic";
+import type { WordEntry } from "./words";
 import type { WordPractice } from "./wordQuiz.logic";
 
 interface WordHelpState {
@@ -10,6 +12,9 @@ interface WordHelpState {
   readonly known: readonly string[];
   /** Every word whose card the reader opened. These feed the quiz on the Words page. */
   readonly practice: Readonly<Record<string, WordPractice>>;
+  /** Words the AI found, cached forever so each one costs one model call only once. */
+  readonly found: FoundWords;
+  readonly addFound: (entries: readonly WordEntry[]) => void;
   readonly markKnown: (id: string) => void;
   readonly unmarkKnown: (id: string) => void;
   readonly markOpened: (id: string, now?: number) => void;
@@ -21,6 +26,13 @@ export const useWordHelpStore = create<WordHelpState>()(
     (set) => ({
       known: [],
       practice: {},
+      found: {},
+      addFound: (entries) =>
+        set((state) => {
+          const fresh = entries.filter((entry) => !state.found[entry.id]);
+          if (fresh.length === 0) return state;
+          return { found: { ...state.found, ...Object.fromEntries(fresh.map((e) => [e.id, e])) } };
+        }),
       markKnown: (id) =>
         set((state) => (state.known.includes(id) ? state : { known: [...state.known, id] })),
       unmarkKnown: (id) => set((state) => ({ known: state.known.filter((entry) => entry !== id) })),

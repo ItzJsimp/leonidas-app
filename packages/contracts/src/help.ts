@@ -17,3 +17,15 @@ export const HelpAskResult = Schema.Struct({
   answer: Schema.NullOr(Schema.String),
 });
 export type HelpAskResult = typeof HelpAskResult.Type;
+
+/**
+ * A Word help request for a free AI. "scan" finds hard words in a finished reply, "explain"
+ * explains the selected `term`, "more" answers more about `term`. `text` is the reply.
+ */
+export const WordsAskInput = Schema.Struct({
+  kind: Schema.Literals(["scan", "explain", "more"]),
+  level: Schema.Literals(["new", "learning", "pro"]),
+  term: HelpText(100),
+  text: HelpText(8000),
+});
+export type WordsAskInput = typeof WordsAskInput.Type;

@@ -31,6 +31,8 @@ import { useUiStateStore } from "~/uiStateStore";
 import { useThreadShell, useProject } from "../../state/entities";
 import { useFileContextMenuHandler } from "../../fileContextMenu";
 import { ChangedFilesCard } from "./ChangedFilesTree";
+import { useClientSettings } from "~/hooks/useSettings";
+import { useWordScan } from "~/wordHelp/wordsAsk";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -48,6 +50,16 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
       )
     : { text: rawText, uses: [] };
   const skillUses = dedupeSkillUses(announcedSkills);
+  const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
+  useWordScan(
+    {
+      id: row.message.id,
+      text: messageText,
+      streaming: Boolean(row.message.streaming),
+      updatedAt: row.message.updatedAt,
+    },
+    wordHelpLevel === "off" ? null : wordHelpLevel,
+  );
 
   return (
     <>

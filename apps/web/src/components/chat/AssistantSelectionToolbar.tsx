@@ -4,7 +4,7 @@ import {
   type AssistantCitation,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { QuoteIcon } from "lucide-react";
+import { BookOpenIcon, QuoteIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -17,7 +17,20 @@ import {
   resolveSelectionActionPosition,
   type SelectionActionPoint,
 } from "~/lib/selectionActions";
+import { useClientSettings } from "~/hooks/useSettings";
+import { wordMatcherFor, parseFoundWords } from "~/wordHelp/wordHelp.logic";
+import { WordCardBody } from "~/wordHelp/WordHelpTerm";
+import { useWordHelpStore } from "~/wordHelp/wordHelpStore";
+import type { WordEntry } from "~/wordHelp/words";
+import { useWordsAsk } from "~/wordHelp/wordsAsk";
 import { Button } from "../ui/button";
+
+/** Explain shows for a short selection only: a word or a short phrase. */
+const EXPLAIN_MAX_CHARS = 60;
+const EXPLAIN_MAX_WORDS = 5;
+const EXPLAIN_FAILED = "No explanation came back. Try again in a moment.";
+const EXPLAIN_NOT_SET_UP =
+  "Explain needs a free AI. Install a local model, or add a free key in Settings.";
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -33,7 +46,11 @@ export function AssistantSelectionToolbar({
     position: SelectionActionPoint;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
-  const toolbarRef = useRef<HTMLButtonElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [explained, setExplained] = useState<WordEntry | string | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
+  const askWords = useWordsAsk();
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
 
   useLayoutEffect(() => {
@@ -42,11 +59,14 @@ export function AssistantSelectionToolbar({
     const rect = toolbar.getBoundingClientRect();
     toolbar.style.left = `${Math.max(8, Math.min(selection.position.x, window.innerWidth - rect.width - 8))}px`;
     toolbar.style.top = `${Math.max(8, Math.min(selection.position.y, window.innerHeight - rect.height - 8))}px`;
-  }, [selection]);
+  }); // Every render: the Explain card changes the height after the selection is set.
 
   useEffect(() => {
     if (!viewport) return;
-    const clear = () => setSelection(null);
+    const clear = () => {
+      setSelection(null);
+      setExplained(null);
+    };
     const update = (pointer: SelectionActionPoint | null) => {
       const nativeSelection = window.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
@@ -156,10 +176,11 @@ export function AssistantSelectionToolbar({
       ) {
         return;
       }
-      if (toolbar.disabled) return;
+      const first = toolbar.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      if (!first) return;
       event.preventDefault();
       event.stopPropagation();
-      toolbar.focus({ preventScroll: true });
+      first.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", focusActions, true);
     document.addEventListener("selectionchange", actions.selectionChanged);
@@ -176,6 +197,43 @@ export function AssistantSelectionToolbar({
   const dismiss = () => {
     actionsRef.current?.cancel();
     setSelection(null);
+    setExplained(null);
+  };
+  const phrase = selection.citation.text.trim();
+  const canExplain =
+    wordHelpLevel !== "off" &&
+    phrase.length > 0 &&
+    phrase.length <= EXPLAIN_MAX_CHARS &&
+    phrase.split(/\s+/).length <= EXPLAIN_MAX_WORDS;
+  const explain = async () => {
+    if (wordHelpLevel === "off") return;
+    const { found, addFound, markOpened } = useWordHelpStore.getState();
+    const matcher = wordMatcherFor(wordHelpLevel, found);
+    const show = (entry: WordEntry) => {
+      markOpened(entry.id);
+      setExplained(entry);
+    };
+    // A listed or cached word needs no model call.
+    const listed = matcher.byForm.get(phrase.toLowerCase());
+    if (listed) return show(listed.entry);
+    setExplaining(true);
+    const result = await askWords({
+      kind: "explain",
+      level: wordHelpLevel,
+      term: phrase,
+      text: selection.sourceAnchor.source.textContent ?? "",
+    });
+    setExplaining(false);
+    const entry =
+      result.status === "answered" && result.answer
+        ? parseFoundWords(result.answer, wordHelpLevel, matcher)[0]
+        : undefined;
+    if (!entry) {
+      setExplained(result.status === "not-set-up" ? EXPLAIN_NOT_SET_UP : EXPLAIN_FAILED);
+      return;
+    }
+    addFound([entry]);
+    show(entry);
   };
   const cite = () => {
     if (tooLong || !onCite(selection.citation, selection.sourceAnchor)) return false;
@@ -184,17 +242,12 @@ export function AssistantSelectionToolbar({
     return true;
   };
   return createPortal(
-    <Button
+    <div
       ref={toolbarRef}
-      type="button"
-      size="xs"
-      variant="glass"
-      disabled={tooLong}
-      aria-label={tooLong ? "This text is too long to quote" : "Quote this text in your message"}
-      className="fixed z-50 max-w-[calc(100vw-1rem)]"
+      className="fixed z-50 flex max-w-[calc(100vw-1rem)] flex-col items-start gap-2"
       style={{ left: selection.position.x, top: selection.position.y }}
+      // Keep the text selected while the user works in the toolbar or the card.
       onPointerDown={(event) => event.preventDefault()}
-      onClick={cite}
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -203,9 +256,52 @@ export function AssistantSelectionToolbar({
         }
       }}
     >
-      <QuoteIcon aria-hidden="true" className="size-3.5" />
-      {tooLong ? "Select less text" : "Quote"}
-    </Button>,
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          size="xs"
+          variant="glass"
+          disabled={tooLong}
+          aria-label={
+            tooLong ? "This text is too long to quote" : "Quote this text in your message"
+          }
+          onClick={cite}
+        >
+          <QuoteIcon aria-hidden="true" className="size-3.5" />
+          {tooLong ? "Select less text" : "Quote"}
+        </Button>
+        {canExplain && (
+          <Button
+            type="button"
+            size="xs"
+            variant="glass"
+            disabled={explaining}
+            aria-label={`Explain ${phrase}`}
+            onClick={() => void explain()}
+          >
+            <BookOpenIcon aria-hidden="true" className="size-3.5" />
+            {explaining ? "Explaining..." : "Explain"}
+          </Button>
+        )}
+      </div>
+      {explained !== null && (
+        <div
+          role="dialog"
+          aria-label={typeof explained === "string" ? "Explain" : explained.term}
+          className="dropdown-glass w-80 max-w-[calc(100vw-2rem)] rounded-lg p-3 text-popover-foreground shadow-lg"
+        >
+          {typeof explained === "string" ? (
+            <p className="text-sm">{explained}</p>
+          ) : (
+            <WordCardBody
+              entry={explained}
+              reply={selection.sourceAnchor.source.textContent ?? ""}
+              title={<p className="font-semibold text-sm leading-none">{explained.term}</p>}
+            />
+          )}
+        </div>
+      )}
+    </div>,
     document.body,
   );
 }

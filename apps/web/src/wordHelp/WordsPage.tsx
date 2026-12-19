@@ -38,8 +38,8 @@ interface Question {
 }
 
 function ask(skip?: string): Question | null {
-  const { practice, known } = useWordHelpStore.getState();
-  const entry = wordById(nextQuizWord(practice, known, skip) ?? "");
+  const { practice, known, found } = useWordHelpStore.getState();
+  const entry = wordById(nextQuizWord(practice, known, skip) ?? "", found);
   return entry ? { entry, choices: quizChoices(entry, WORDS) } : null;
 }
 
@@ -139,8 +139,9 @@ function YourWords() {
   const known = useWordHelpStore((state) => state.known);
   const markKnown = useWordHelpStore((state) => state.markKnown);
   const unmarkKnown = useWordHelpStore((state) => state.unmarkKnown);
+  const found = useWordHelpStore((state) => state.found);
   const entries = Object.keys(practice)
-    .map(wordById)
+    .map((id) => wordById(id, found))
     .filter((entry): entry is WordEntry => entry !== undefined)
     .toSorted((a, b) => a.term.localeCompare(b.term));
 
