@@ -58,6 +58,8 @@ interface UsageAnalyticsState {
   lastAppVersion: string;
   /** True while a session is open; still true at next launch means it did not close cleanly. */
   sessionOpen: boolean;
+  /** The owner's own install: sends no events at all. Set once with ?internal=1 in the page link. */
+  internal: boolean;
   launchCount: number;
   setConsent: (consent: UsageConsent) => void;
   setPerformanceConsent: (consent: UsageConsent) => void;
@@ -80,6 +82,7 @@ interface UsageAnalyticsState {
   markFirstMessageSent: () => void;
   setLastAppVersion: (version: string) => void;
   setSessionOpen: (open: boolean) => void;
+  setInternal: (internal: boolean) => void;
   countLaunch: () => number;
 }
 
@@ -130,6 +133,7 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
       firstMessageSent: false,
       lastAppVersion: "",
       sessionOpen: false,
+      internal: false,
       launchCount: 0,
       setConsent: (consent) => set({ consent }),
       setPerformanceConsent: (performanceConsent) => set({ performanceConsent }),
@@ -181,6 +185,7 @@ export const useUsageAnalyticsStore = create<UsageAnalyticsState>()(
       markFirstMessageSent: () => set({ firstMessageSent: true }),
       setLastAppVersion: (lastAppVersion) => set({ lastAppVersion }),
       setSessionOpen: (sessionOpen) => set({ sessionOpen }),
+      setInternal: (internal) => set({ internal }),
       countLaunch: () => {
         const launchCount = get().launchCount + 1;
         set({ launchCount });

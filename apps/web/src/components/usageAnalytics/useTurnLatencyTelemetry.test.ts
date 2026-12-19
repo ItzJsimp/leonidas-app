@@ -108,3 +108,13 @@ describe("effort, retry and error kinds", () => {
     }
   });
 });
+
+describe("token bucket", () => {
+  it("puts a finished turn's input and output tokens into one coarse step", () => {
+    const withTokens = turn("t9", { turnTokenUsage: { inputTokens: 4000, outputTokens: 2500 } });
+    const [props] = collectTurnLatency([withTokens], [], "codex", null, new Set(), NOW);
+    expect(props?.tokens_bucket).toBe("1k_10k");
+    const [none] = collectTurnLatency([turn("t10")], [], "codex", null, new Set(), NOW);
+    expect(none?.tokens_bucket).toBeUndefined();
+  });
+});

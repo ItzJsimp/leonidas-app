@@ -24,6 +24,7 @@ function readApiKey(): string {
  */
 export function sendUsageEvent(name: UsageEventName, properties?: Record<string, unknown>): void {
   const state = useUsageAnalyticsStore.getState();
+  if (state.internal) return;
   const apiKey = readApiKey();
   const consent = tierOf(name) === "performance" ? state.performanceConsent : state.consent;
   if (consent !== "granted" || apiKey.length === 0) return;

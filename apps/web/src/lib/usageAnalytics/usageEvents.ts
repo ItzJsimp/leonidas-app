@@ -38,6 +38,7 @@ export const USAGE_EVENT_NAMES = [
   "ui_smoothness",
   "resource_sample",
   "turn_latency",
+  "turn_tokens",
   "retry_pressed",
   "feature_first_use",
   "rage_click",
@@ -111,6 +112,23 @@ export const USAGE_EFFORT_LEVELS = [
 
 /** What a retry press tried again: the computer connection or the workspace set-up. */
 export const USAGE_RETRY_TARGETS = ["reconnect", "workspace"] as const;
+
+/** Tokens in one turn (input plus output) in coarse steps, so no exact count leaves the machine. */
+export const USAGE_TOKEN_BUCKETS = [
+  "under_1k",
+  "1k_10k",
+  "10k_100k",
+  "100k_1m",
+  "over_1m",
+] as const;
+
+export function tokenBucket(total: number): string | undefined {
+  if (!Number.isFinite(total) || total <= 0) return undefined;
+  if (total < 1_000) return USAGE_TOKEN_BUCKETS[0];
+  if (total < 10_000) return USAGE_TOKEN_BUCKETS[1];
+  if (total < 100_000) return USAGE_TOKEN_BUCKETS[2];
+  return total < 1_000_000 ? USAGE_TOKEN_BUCKETS[3] : USAGE_TOKEN_BUCKETS[4];
+}
 export type UsageErrorKind = (typeof USAGE_ERROR_KINDS)[number];
 
 export const USAGE_SETUP_STEP_IDS = [
@@ -159,6 +177,7 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   // One finished turn: whole turn, wait for first output, time in tools, tool call count.
   turn_latency: ["ms", "ms_first_output", "ms_tools", "tool_calls"],
   retry_pressed: [],
+  turn_tokens: [],
   // Usage switch. The feature is always a fixed id; the cohort day is 1, 7 or 30.
   feature_first_use: [],
   rage_click: [],
@@ -205,6 +224,14 @@ export function sanitizeUsageProperties(
     }
     if ((USAGE_EFFORT_LEVELS as readonly unknown[]).includes(properties.effort)) {
       clean.effort = properties.effort as string;
+    }
+  }
+  if (name === "turn_tokens") {
+    if ((USAGE_TOKEN_BUCKETS as readonly unknown[]).includes(properties.tokens_bucket)) {
+      clean.tokens_bucket = properties.tokens_bucket as string;
+    }
+    if (USAGE_PROVIDER_IDS.includes(properties.provider as string)) {
+      clean.provider = properties.provider as string;
     }
   }
   if (name === "retry_pressed") {
@@ -262,6 +289,7 @@ export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProp
   if (name === "turn_latency")
     return typeof props.ms === "number" && typeof props.status === "string";
   if (name === "retry_pressed") return typeof props.target === "string";
+  if (name === "turn_tokens") return typeof props.tokens_bucket === "string";
   if (name === "resource_sample") return typeof props.heap_mb === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "setup_completed") return typeof props.seconds_to_setup === "number";
