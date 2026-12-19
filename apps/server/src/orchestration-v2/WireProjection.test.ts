@@ -91,6 +91,21 @@ describe("orchestration V2 wire projection", () => {
     expect(item.summary).toBe("PRIVATE_HANDOFF_TRANSCRIPT");
   });
 
+  it("keeps the brief of a user handoff for its session card", () => {
+    const item = {
+      ...base,
+      type: "handoff" as const,
+      contextHandoffId: ContextHandoffId.make("handoff:brief"),
+      fromProviderThreadIds: [],
+      toProviderThreadId: ProviderThreadId.make("target"),
+      fromProviderInstanceIds: [],
+      toProviderInstanceId: ProviderInstanceId.make("claudeAgent"),
+      strategy: "agent_brief" as const,
+      summary: "## Goal\nShip it.",
+    };
+    expect(projectTurnItemForWire(item)).toMatchObject({ summary: "## Goal\nShip it." });
+  });
+
   it("preserves image metadata through wire and JSON contracts while redacting output", () => {
     const item = {
       ...base,

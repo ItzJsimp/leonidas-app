@@ -41,6 +41,12 @@ export const HANDOFF_BRIEF_POLL_MS = 1_000;
 /** How long the server waits for the brief turn before it falls back to the digest. */
 export const HANDOFF_BRIEF_TIMEOUT_MS = 5 * 60_000;
 
+/**
+ * How long a finished brief may sit in a run parked at "waiting" (background work still
+ * draining) before the server takes the brief and stops the run.
+ */
+export const HANDOFF_BRIEF_DRAIN_MS = 10_000;
+
 const ACTIVE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "preparing",
   "queued",

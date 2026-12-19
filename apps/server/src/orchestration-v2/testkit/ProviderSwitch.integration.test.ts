@@ -3936,6 +3936,50 @@ describe("orchestration v2 thread handoff", () => {
     }),
   );
 
+  it.live("hands off on the same Claude instance after two replies", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:same-claude");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CLAUDE_MODEL_SELECTION);
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("handoff:second:same-claude"),
+          threadId: id,
+          messageId: MessageId.make("handoff:second:same-claude"),
+          createdBy: "user",
+          creationSource: "web",
+          text: "Second",
+          attachments: [],
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* waitForRunOrdinal(id, 2);
+        yield* dispatchHandoff(id);
+        const projection = yield* waitForRunOrdinal(id, 4);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type, "handoff");
+        const turns = yield* Ref.get(capturedTurns);
+        assert.equal(turns.length, 4);
+        assert.notEqual(turns[3]!.providerThreadId, turns[0]!.providerThreadId);
+      }).pipe(
+        Effect.provide(
+          handoffLayer("handoff-same-claude", [
+            makeTestAdapter({
+              instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+              driver: CLAUDE_DRIVER,
+              capabilities: ClaudeProviderCapabilitiesV2,
+              modelSelection: CLAUDE_MODEL_SELECTION,
+              responseByRunOrdinal: { 1: "First", 2: "Second reply", 3: BRIEF, 4: "Verified" },
+              capturedTurns,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
   it.live("starts the new session on the model and provider the command names", () =>
     Effect.gen(function* () {
       const id = ThreadId.make("thread:handoff:cross-provider");

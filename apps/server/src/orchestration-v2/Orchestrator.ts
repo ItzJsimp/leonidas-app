@@ -105,6 +105,7 @@ import {
   briefFacts,
   fallbackBrief,
   finalAssistantText,
+  HANDOFF_BRIEF_DRAIN_MS,
   HANDOFF_BRIEF_MESSAGE_PREFIX,
   HANDOFF_BRIEF_PROMPT,
   HANDOFF_BRIEF_POLL_MS,
@@ -4264,6 +4265,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       let deadlineMs = DateTime.toEpochMillis(yield* DateTime.now) + HANDOFF_BRIEF_TIMEOUT_MS;
       let interrupted = false;
+      // A run parked at "waiting" already wrote its brief, so that text survives an interrupt.
+      let drainStartedMs: number | null = null;
+      let drainedBrief: string | null = null;
       while (true) {
         const current = yield* readFullProjection(threadId);
         const run = current.runs.find((candidate) => candidate.userMessageId === briefMessageId);
@@ -4274,11 +4278,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           run?.status === "cancelled" ||
           run?.status === "rolled_back"
         )
-          return null;
+          return drainedBrief;
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+        if (run?.status === "waiting" && !interrupted) {
+          const text = finalAssistantText(current, run.id);
+          if (text !== null) {
+            drainStartedMs ??= nowMs;
+            if (nowMs - drainStartedMs >= HANDOFF_BRIEF_DRAIN_MS) {
+              interrupted = true;
+              drainedBrief = text;
+              deadlineMs = nowMs + 15_000;
+              yield* dispatchLockedWithReceipt({
+                type: "run.interrupt",
+                commandId: CommandId.make(`server:${briefMessageId}:drain`),
+                threadId,
+                runId: run.id,
+                reason: "The handoff brief is written.",
+              }).pipe(Effect.ignore);
+            }
+          }
+        }
         if (nowMs >= deadlineMs) {
           // A slow brief turn must stop, or the new session's first turn queues behind it.
-          if (run === undefined || interrupted) return null;
+          if (run === undefined || interrupted) return drainedBrief;
           interrupted = true;
           deadlineMs = nowMs + 15_000;
           yield* dispatchLockedWithReceipt({
