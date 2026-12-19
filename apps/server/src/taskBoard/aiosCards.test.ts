@@ -1205,3 +1205,22 @@ describe("stopping point patch", () => {
     expect(applyCardPatch(card, { actor: "jake", stoppingPoint: "  " }, NOW)).toBe(card);
   });
 });
+
+describe("verified patch", () => {
+  const card = `---\nid: vf\ntitle: "Verify"\nstatus: in-progress\npriority: P1\n---\n\n## Done when\n\n- [x] one\n- [ ] two\n\n## Activity\n\n- 2026-10-11 14:00 jake: made\n`;
+  it("writes the frontmatter scalar, logs one line and clears it again", () => {
+    const set = applyCardPatch(card, { actor: "jake", verified: true }, NOW);
+    expect(set).toMatch(/^verified: true$/m);
+    expect(set).toMatch(/jake: verified\n?$/);
+    expect(applyCardPatch(set, { actor: "jake", verified: true }, NOW)).toBe(set);
+    const cleared = applyCardPatch(set, { actor: "jake", verified: false }, NOW);
+    expect(cleared).not.toMatch(/^verified:/m);
+  });
+  it("clears the claim when a gate is unticked", () => {
+    const set = applyCardPatch(card, { actor: "jake", verified: true }, NOW);
+    const next = applyCardPatch(set, { actor: "jake", check: [{ item: 1, done: false }] }, NOW);
+    expect(next).not.toMatch(/^verified:/m);
+    const kept = applyCardPatch(set, { actor: "jake", check: [{ item: 2, done: true }] }, NOW);
+    expect(kept).toMatch(/^verified: true$/m);
+  });
+});
