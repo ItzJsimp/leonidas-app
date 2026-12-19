@@ -1,6 +1,17 @@
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off - the test builds a throwaway folder.
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "@effect/vitest";
 
-import { HANDOFF_BRIEF_PROMPT, HANDOFF_FIRST_TURN_TEXT, splitBriefReply } from "./ThreadHandoff.ts";
+import {
+  HANDOFF_BRIEF_PROMPT,
+  HANDOFF_FIRST_TURN_TEXT,
+  handoffDocSlug,
+  splitBriefReply,
+  writeHandoffDoc,
+} from "./ThreadHandoff.ts";
 
 describe("splitBriefReply", () => {
   it("splits at the exact deep-notes heading", () => {
@@ -22,5 +33,37 @@ describe("splitBriefReply", () => {
   it("asks for the section and names the recall tool", () => {
     expect(HANDOFF_BRIEF_PROMPT).toContain("\n## Deep notes".slice(1));
     expect(HANDOFF_FIRST_TURN_TEXT).toContain("leo_thread_log_search");
+  });
+});
+
+describe("writeHandoffDoc", () => {
+  it("writes the brief under handoff-docs with a date and title slug", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aios-"));
+    try {
+      const file = await writeHandoffDoc({
+        aiosRoot: root,
+        title: "Fix the Login Bug!",
+        brief: "## Goal\nShip.\n",
+        now: new Date(2026, 11, 18, 10),
+      });
+      expect(file).toBe(join(root, "handoff-docs", "2026-12-18-fix-the-login-bug.md"));
+      expect(await readFile(file, "utf8")).toBe("## Goal\nShip.\n");
+      expect(handoffDocSlug("   ")).toBe("chat");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects when the folder cannot be created, so the caller can log it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aios-"));
+    try {
+      const blocker = join(root, "file");
+      await writeFile(blocker, "x");
+      await expect(
+        writeHandoffDoc({ aiosRoot: blocker, title: "t", brief: "b", now: new Date() }),
+      ).rejects.toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

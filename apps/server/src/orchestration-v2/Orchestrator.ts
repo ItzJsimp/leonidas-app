@@ -117,6 +117,7 @@ import {
   HANDOFF_BUSY_MESSAGE,
   HANDOFF_FIRST_TURN_TEXT,
   splitBriefReply,
+  writeHandoffDoc,
   HANDOFF_TURN_MESSAGE_PREFIX,
   hasActiveRun,
   isHandoffBriefMessageId,
@@ -4367,6 +4368,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       dispatchMode: { type: "start_immediately" },
       ...(command.modelSelection === undefined ? {} : { modelSelection: command.modelSelection }),
     });
+    // With an AIOS connected, keep a copy of the brief there. A write error never fails the handoff.
+    const aiosRoot = (yield* serverSettings.getSettings.pipe(Effect.orDie)).aiosRoot;
+    if (aiosRoot !== "") {
+      const now = DateTime.toDate(yield* DateTime.now);
+      yield* Effect.tryPromise(() =>
+        writeHandoffDoc({ aiosRoot, title: before.thread.title, brief, now }),
+      ).pipe(
+        Effect.catch((cause) => Effect.logWarning("handoff doc not written", { threadId, cause })),
+      );
+    }
   });
 
   const dispatchThreadMergeBack = Effect.fn("orchestrationV2.dispatch.threadMergeBack")(function* (

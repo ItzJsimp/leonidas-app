@@ -1,7 +1,11 @@
+// @effect-diagnostics nodeBuiltinImport:off - the AIOS mirror is one plain file write.
 /**
  * Pure helpers for `thread.handoff`: end the provider session, start a fresh one in the same app
  * thread, and seed it with a short brief instead of the full history (ADR-0004).
  */
+
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import type {
   OrchestrationV2HandoffBrief,
@@ -155,4 +159,32 @@ export function briefFacts(input: {
     briefTokens: estimateBriefTokens(input.text),
     turnCount: input.session.turnCount,
   };
+}
+
+/** File name part of a chat title: lowercase words joined by dashes, never empty. */
+export const handoffDocSlug = (title: string): string =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/, "") || "chat";
+
+/**
+ * Copies a handoff brief into the user's AIOS as `<aiosRoot>/handoff-docs/<date>-<title>.md`.
+ * Rejects on a write error: the caller logs it and goes on, so a mirror never fails a handoff.
+ */
+export async function writeHandoffDoc(input: {
+  readonly aiosRoot: string;
+  readonly title: string;
+  readonly brief: string;
+  readonly now: Date;
+}): Promise<string> {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const day = `${input.now.getFullYear()}-${pad(input.now.getMonth() + 1)}-${pad(input.now.getDate())}`;
+  const dir = join(input.aiosRoot, "handoff-docs");
+  const file = join(dir, `${day}-${handoffDocSlug(input.title)}.md`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, `${input.brief.trim()}\n`, "utf8");
+  return file;
 }
