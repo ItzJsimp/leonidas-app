@@ -41,7 +41,7 @@ export const HANDOFF_BRIEF_PROMPT = [
 ].join("\n");
 
 export const HANDOFF_FIRST_TURN_TEXT =
-  "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop. To recall earlier sessions of this chat, including reasoning and deep notes, call leo_thread_log_search.";
+  "Verify that git and files match the handoff brief. Then continue with the first next step. If something does not match, say what and stop. To recall earlier sessions of this chat, including reasoning and deep notes, call leo_thread_log_search. When a question asks for a fact the brief does not state, search earlier sessions with leo_thread_log_search before answering, and never guess.";
 
 /** Splits the brief turn's reply at the deep-notes heading. Without the heading, all of it is the brief. */
 export function splitBriefReply(reply: string): {

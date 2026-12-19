@@ -1126,6 +1126,7 @@ type ShellThreadRow = {
   readonly has_actionable_proposed_plan: number;
   readonly item_count: number;
   readonly runless_item_count: number;
+  readonly handoff_count: number;
 };
 
 type ShellRunRow = {
@@ -1718,6 +1719,9 @@ export function threadShellFromProjection(
       projection.thread.activeProviderThreadId,
       newestTurnTokenUsageForShell(projection.providerTurns),
     ),
+    ...handoffCountField(
+      projection.contextHandoffs.filter((handoff) => handoff.strategy === "agent_brief").length,
+    ),
     itemCount: activeLocalTurnItems(projection).length,
     visibleItemCount: projection.visibleTurnItems.length,
     createdAt: projection.thread.createdAt,
@@ -1743,6 +1747,11 @@ export function threadShellFromProjection(
     limitRecovery: projection.thread.limitRecovery ?? null,
     deletedAt: projection.thread.deletedAt,
   };
+}
+
+/** Most chats never hand off, so their shell rows carry no field. */
+function handoffCountField(count: number): { readonly handoffCount?: number } {
+  return count > 0 ? { handoffCount: count } : {};
 }
 
 function providerInstanceHistoryForShell(input: {
@@ -1889,6 +1898,7 @@ type ShellThreadState = {
   readonly contextUsage: OrchestrationV2ThreadShell["contextUsage"];
   readonly itemCount: number;
   readonly runlessItemCount: number;
+  readonly handoffCount: number;
   readonly updatedAt: OrchestrationV2ThreadProjection["updatedAt"];
   readonly runOrdinalById: ReadonlyMap<RunId, number>;
   readonly itemCountByRunId: ReadonlyMap<RunId, number>;
@@ -2044,6 +2054,7 @@ function shellFromState(input: {
     providerInstanceHistory: input.state.providerInstanceHistory,
     goal: input.state.goal,
     contextUsage: input.state.contextUsage,
+    ...handoffCountField(input.state.handoffCount),
     itemCount: input.state.itemCount,
     visibleItemCount: input.visibleItemCount,
     createdAt: input.state.thread.createdAt,
@@ -6029,7 +6040,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 FROM orchestration_v2_projection_turn_items i
                 WHERE i.thread_id = t.thread_id
                   AND i.run_id IS NULL
-              ) AS runless_item_count
+              ) AS runless_item_count,
+              (
+                SELECT COUNT(*)
+                FROM orchestration_v2_projection_context_handoffs handoff
+                WHERE handoff.thread_id = t.thread_id
+                  AND handoff.strategy = 'agent_brief'
+              ) AS handoff_count
             FROM orchestration_v2_projection_threads t
             LEFT JOIN orchestration_v2_projection_runs active ON active.run_id = (
               SELECT r.run_id
@@ -6583,6 +6600,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
             thread.activeProviderThreadId,
             liveTokenUsageByThreadId.get(thread.id) ?? null,
           ),
+          handoffCount: row.handoff_count,
           itemCount: row.item_count,
           runlessItemCount: row.runless_item_count,
           updatedAt: thread.updatedAt,
