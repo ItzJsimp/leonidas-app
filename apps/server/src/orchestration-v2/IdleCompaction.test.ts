@@ -17,6 +17,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -25,11 +26,15 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   archiveRetroDue,
+  contextUse,
+  earlySaveWindow,
   idleCompactionWindow,
   RETRO_COMMAND,
   RETRO_WINDOW,
   type IdleCompactionRecords,
 } from "./IdleCompaction.ts";
+import { EARLY_SAVE_ENGINE, ThreadDigestRepository } from "../persistence/ThreadDigests.ts";
+import { HANDOFF_BRIEF_PROMPT } from "./ThreadHandoff.ts";
 import * as ArchiveRetro from "./ArchiveRetro.ts";
 import * as IdleCompactionService from "./IdleCompactionService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -45,7 +50,11 @@ const providerThreadId = ProviderThreadId.make("provider-thread");
 const modelSelection = { instanceId, model: "claude-opus-5-5" };
 
 function records(
-  usage: { readonly usedTokens?: number; readonly cacheExpiresInMs?: number } = {},
+  usage: {
+    readonly usedTokens?: number;
+    readonly maxTokens?: number;
+    readonly cacheExpiresInMs?: number;
+  } = {},
 ): { -readonly [Key in keyof IdleCompactionRecords]: IdleCompactionRecords[Key] } {
   const messageId = MessageId.make("message-1");
   const nodeId = NodeId.make("root-node");
@@ -141,6 +150,7 @@ function records(
         completedAt: at(),
         tokenUsage: {
           usedTokens: usage.usedTokens ?? 250_000,
+          ...(usage.maxTokens === undefined ? {} : { maxTokens: usage.maxTokens }),
           ...(usage.cacheExpiresInMs === undefined
             ? {}
             : { promptCacheExpiresAt: DateTime.formatIso(at(usage.cacheExpiresInMs)) }),
@@ -516,3 +526,171 @@ it.effect("an archive archives at once with the setting off or a cold cache", ()
     Effect.scoped,
   ),
 );
+
+describe("earlySaveWindow", () => {
+  const big = { maxTokens: 200_000, usedTokens: 100_000 };
+
+  it("opens five minutes before the cache expires, for a chat 45% full", () => {
+    expect(contextUse(records(big))).toBe(0.5);
+    expect(earlySaveWindow(records({ ...big, cacheExpiresInMs: 4 * MINUTE_MS }), NOW_MS)).toEqual({
+      runId,
+      startMs: NOW_MS - MINUTE_MS,
+      endMs: NOW_MS + 4 * MINUTE_MS,
+    });
+    expect(
+      earlySaveWindow(records({ ...big, cacheExpiresInMs: 30 * MINUTE_MS }), NOW_MS),
+    ).toMatchObject({
+      startMs: NOW_MS + 25 * MINUTE_MS,
+    });
+  });
+
+  it("skips a chat under 45% full, an unknown window size, and the brief turn itself", () => {
+    const cache = { cacheExpiresInMs: 4 * MINUTE_MS };
+    expect(earlySaveWindow(records({ ...cache, ...big, usedTokens: 89_000 }), NOW_MS)).toBeNull();
+    expect(earlySaveWindow(records({ ...cache, usedTokens: 100_000 }), NOW_MS)).toBeNull();
+    const brief = records({ ...cache, ...big });
+    brief.runs = [
+      { ...brief.runs[0]!, userMessageId: MessageId.make("handoff-brief:early-save:t:1") },
+    ];
+    expect(earlySaveWindow(brief, NOW_MS)).toBeNull();
+  });
+});
+
+describe("early save", () => {
+  const earlySaveService = (saved: unknown) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const value = records({
+        maxTokens: 200_000,
+        usedTokens: 100_000,
+        cacheExpiresInMs: 4 * MINUTE_MS,
+      });
+      yield* seed(value);
+      const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+      const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
+      const reads = yield* Queue.unbounded<void>();
+      const puts = yield* Queue.unbounded<{ readonly engine: string; readonly text: string }>();
+      const notes = yield* Queue.unbounded<string>();
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const brief = {
+        ...value.runs[0]!,
+        id: RunId.make("brief-run"),
+        ordinal: 2,
+        userMessageId: MessageId.make(`handoff-brief:early-save:${threadId}:1`),
+      };
+      const dependencies = Layer.mergeAll(
+        Layer.succeed(ProjectionStore.ProjectionStoreV2, {
+          ...store,
+          getThreadRecords: (id, fields, filter) =>
+            filter?.turnItemRunId === brief.id
+              ? store.getThreadRecords(id, fields, filter).pipe(
+                  Effect.map((found) => ({
+                    ...found,
+                    turnItems: [
+                      {
+                        type: "assistant_message",
+                        runId: brief.id,
+                        ordinal: 1,
+                        text: "## Goal\nShip.\n## Deep notes\nDead end: X.",
+                      },
+                    ] as never,
+                  })),
+                )
+              : store
+                  .getThreadRecords(id, fields, filter)
+                  .pipe(Effect.tap(() => Queue.offer(reads, undefined))),
+        }),
+        Layer.mock(ServerSettings.ServerSettingsService)({
+          getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+        }),
+        Layer.mock(Orchestrator.OrchestratorV2)({
+          streamDomainEvents: Stream.fromQueue(events),
+          dispatch: (command) =>
+            Queue.offer(commands, command).pipe(Effect.as({ sequence: 1, storedEvents: [] })),
+        }),
+        Layer.succeed(
+          ThreadDigestRepository,
+          ThreadDigestRepository.of({
+            get: () => Effect.succeed(saved as never),
+            put: (row) => Queue.offer(puts, row).pipe(Effect.asVoid),
+            remove: () => Effect.void,
+            putDeepNotes: (row) => Queue.offer(notes, row.text).pipe(Effect.asVoid),
+            listDeepNotes: () => Effect.succeed([]),
+          }),
+        ),
+      );
+      return { value, events, commands, reads, puts, notes, brief, dependencies };
+    });
+
+  it.effect("asks for the brief once the cache is near expiry, then stores it as the digest", () =>
+    Effect.gen(function* () {
+      const { value, events, commands, reads, puts, notes, brief, dependencies } =
+        yield* earlySaveService(Option.none());
+      yield* Effect.gen(function* () {
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* Queue.offer(events, {
+          id: EventId.make("completed"),
+          type: "run.updated",
+          threadId,
+          occurredAt: at(),
+          payload: value.runs[0]!,
+        });
+        yield* Queue.take(reads);
+        expect(yield* Queue.take(commands)).toMatchObject({
+          type: "message.dispatch",
+          messageId: `handoff-brief:early-save:${threadId}:1`,
+          text: HANDOFF_BRIEF_PROMPT,
+          createdBy: "agent",
+        });
+        yield* Queue.offer(events, {
+          id: EventId.make("brief-done"),
+          type: "run.updated",
+          threadId,
+          occurredAt: at(),
+          payload: brief,
+        });
+        expect(yield* Queue.take(puts)).toMatchObject({
+          engine: EARLY_SAVE_ENGINE,
+          text: "## Goal\nShip.",
+        });
+        expect(yield* Queue.take(notes)).toBe("Dead end: X.");
+      }).pipe(Effect.provide(dependencies));
+    }).pipe(
+      Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+      Effect.scoped,
+    ),
+  );
+
+  it.effect("does not ask again for a run ordinal that already has an early save", () =>
+    Effect.gen(function* () {
+      const saved = Option.some({
+        threadId,
+        upToRunOrdinal: 1,
+        text: "saved",
+        stateJson: "{}",
+        engine: EARLY_SAVE_ENGINE,
+        model: "m",
+        updatedAt: "2026-10-19T12:00:00.000Z",
+      });
+      const { value, events, commands, reads, dependencies } = yield* earlySaveService(saved);
+      yield* Effect.gen(function* () {
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* Queue.offer(events, {
+          id: EventId.make("completed"),
+          type: "run.updated",
+          threadId,
+          occurredAt: at(),
+          payload: value.runs[0]!,
+        });
+        yield* Queue.take(reads);
+        yield* TestClock.adjust("1 minute");
+        expect(yield* Queue.size(commands)).toBe(0);
+      }).pipe(Effect.provide(dependencies));
+    }).pipe(
+      Effect.provide(ProjectionStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
+      Effect.scoped,
+    ),
+  );
+});

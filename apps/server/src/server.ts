@@ -605,7 +605,7 @@ const layerThreadSettlementWorker = Layer.effectDiscard(
 
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
-).pipe(Layer.provide(ProjectionStoreV2.layer));
+).pipe(Layer.provide(ProjectionStoreV2.layer), Layer.provide(ThreadDigests.layer));
 
 const layerKeepWarmWorker = Layer.effectDiscard(
   KeepWarmService.make.pipe(Effect.flatMap((service) => service.start())),

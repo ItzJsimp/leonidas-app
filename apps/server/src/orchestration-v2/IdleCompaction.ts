@@ -3,6 +3,8 @@ import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompacti
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 
+import { isHandoffBriefMessageId } from "./ThreadHandoff.ts";
+
 // Claude Code's idleCompaction defaults to 200K and won't go below 100K. Below
 // that a cold re-read is cheap, so compacting mostly loses context for little
 // saving.
@@ -164,4 +166,45 @@ export function archiveRetroDue(records: IdleCompactionRecords, nowMs: number): 
     { ...RETRO_WINDOW, leadMs: 0, minTtlMs: 0 },
   );
   return window !== null && window.endMs - nowMs >= ARCHIVE_RETRO_MIN_REMAINING_MS;
+}
+
+/** Early save: a warm-cache brief turn for a chat whose context is at least this full. */
+export const EARLY_SAVE_MIN_CONTEXT_USE = 0.45;
+/** Auto handoff: a finished run leaves a context at least this full. */
+export const AUTO_HANDOFF_MIN_CONTEXT_USE = 0.55;
+const EARLY_SAVE_LEAD_MS = 5 * 60_000;
+const EARLY_SAVE_WINDOW: IdleWindowOptions = {
+  minTokens: 0,
+  skipText: "",
+  leadMs: EARLY_SAVE_LEAD_MS,
+  minTtlMs: 0,
+};
+
+/** Share of the context window the active session uses, or 0 when the window size is unknown. */
+export function contextUse({
+  thread,
+  providerTurns,
+}: Pick<IdleCompactionRecords, "thread" | "providerTurns">): number {
+  const usage = providerTurns
+    .filter(
+      (turn) =>
+        turn.providerThreadId === thread.activeProviderThreadId && turn.tokenUsage !== undefined,
+    )
+    .map((turn) => turn.tokenUsage!)
+    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+  return usage?.maxTokens ? usage.usedTokens / usage.maxTokens : 0;
+}
+
+/**
+ * When to write an early-save brief: the chat is idle, 45% full, and its prompt cache expires
+ * within five minutes. Null otherwise, and for the brief turn itself.
+ */
+export function earlySaveWindow(records: IdleCompactionRecords, nowMs: number) {
+  const latestRun = records.runs.reduce<(typeof records.runs)[number] | null>(
+    (latest, run) => (latest === null || run.ordinal > latest.ordinal ? run : latest),
+    null,
+  );
+  if (latestRun === null || isHandoffBriefMessageId(latestRun.userMessageId)) return null;
+  if (contextUse(records) < EARLY_SAVE_MIN_CONTEXT_USE) return null;
+  return idleCompactionWindow(records, nowMs, EARLY_SAVE_WINDOW);
 }

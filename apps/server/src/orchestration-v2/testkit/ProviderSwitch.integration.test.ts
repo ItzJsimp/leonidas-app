@@ -3990,6 +3990,41 @@ describe("orchestration v2 thread handoff", () => {
     }),
   );
 
+  it.live("a handoff without a fresh brief uses the early save and counts it as the agent's", () =>
+    Effect.gen(function* () {
+      const id = ThreadId.make("thread:handoff:early-save");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      yield* Effect.gen(function* () {
+        yield* startHandoffThread(id, CODEX_MODEL_SELECTION);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          INSERT INTO thread_digests
+            (thread_id, up_to_run_ordinal, digest_text, state_json, engine, model, updated_at)
+          VALUES (${id}, 1, ${"## Goal\nSaved early."}, '{}', 'agent-early-save', 'm', '2026-12-18T00:00:00.000Z')
+        `;
+        yield* dispatchHandoff(id);
+        const projection = yield* waitForRunOrdinal(id, 3);
+        const handoff = projection.turnItems.find((item) => item.type === "handoff");
+        assert.equal(handoff?.type === "handoff" ? handoff.summary : null, "## Goal\nSaved early.");
+        assert.equal(handoff?.type === "handoff" ? handoff.brief?.author : null, "agent");
+      }).pipe(
+        Effect.provide(
+          sharedDatabase("handoff-early-save", [
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: { 1: "First reply", 2: "x", 3: "Verified" },
+              failedRunOrdinals: new Set([2]),
+              capturedTurns,
+            }),
+          ]),
+        ),
+      );
+    }),
+  );
+
   it.live("hands off on the same Claude instance after two replies", () =>
     Effect.gen(function* () {
       const id = ThreadId.make("thread:handoff:same-claude");
