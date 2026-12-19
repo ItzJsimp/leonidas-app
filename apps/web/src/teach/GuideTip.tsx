@@ -24,15 +24,31 @@ export function useGrownAfter(open: boolean, delayMs: number = GUIDE_CARD_DELAY_
   return open && grownFor;
 }
 
-/** The full card: name, line, what a term means, a small drawing, and one pro move. */
+/** The size of each picture that `scripts/make-guide-pictures.py` writes. It stops layout shift. */
+const PICTURE_WIDTH = 640;
+const PICTURE_HEIGHT = 400;
+
+/** The full card: name, line, what a term means, a picture, and one pro move. */
 export function GuideCard({ guide, ai }: { readonly guide: Guide; readonly ai: string | null }) {
   const move = guide.moves[0];
+  // The real picture shows first. The old drawing stays for a guide with no file.
+  const [pictureMissing, setPictureMissing] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-1.5 py-1 text-left" data-slot="guide-card">
       <p className="text-sm font-semibold wrap-anywhere">{guideName(guide, ai)}</p>
       <p>{fillAi(guide.line, ai)}</p>
       {guide.about ? <p>{fillAi(guide.about, ai)}</p> : null}
-      {guide.picture ? (
+      {!pictureMissing ? (
+        <img
+          src={`/guides/${guide.id}.webp`}
+          alt=""
+          width={PICTURE_WIDTH}
+          height={PICTURE_HEIGHT}
+          decoding="async"
+          className="h-auto w-full rounded-md border border-border"
+          onError={() => setPictureMissing(true)}
+        />
+      ) : guide.picture ? (
         <div aria-hidden className="flex flex-col gap-1 rounded-md border border-border p-1.5">
           {guide.picture.map((row, index) => (
             <div

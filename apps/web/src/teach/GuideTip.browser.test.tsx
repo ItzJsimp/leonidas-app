@@ -25,7 +25,24 @@ describe("GuideTip", () => {
     expect(card()).toBeNull();
     await vi.waitFor(() => expect(card()).not.toBeNull(), { timeout: 3000 });
     expect(card()?.textContent).toContain("Pro move.");
-    expect(card()?.textContent).toContain("Every weekday at 8:00 AM");
+    const image = card()?.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("/guides/automations.webp");
+    expect(image?.getAttribute("width")).toBe("640");
+    expect(image?.getAttribute("height")).toBe("400");
+  });
+
+  it("keeps the old drawing for a guide with no picture file", async () => {
+    ai.name = null;
+    await using screen = await render(
+      <GuideTip guideId="trading-dashboard">
+        <button type="button">Dashboard</button>
+      </GuideTip>,
+    );
+    await screen.getByRole("button").hover();
+    await vi.waitFor(() => expect(card()?.textContent).toContain("Net return over time"), {
+      timeout: 5000,
+    });
+    expect(card()?.querySelector("img")).toBeNull();
   });
 
   it("opens the full card for keyboard focus too, with the AI name", async () => {
