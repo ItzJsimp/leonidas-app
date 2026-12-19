@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
+import { runReleaseControl } from "#server/releaseStatus/releaseControl.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
 import { addReplacement } from "#server/scribe/scribeSummary.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -26,6 +27,16 @@ export const layer = McpToolAccess.toLayer(ActionToolkit, {
         meant: meant.trim(),
       });
       return { added: true, correct: meant.trim() };
+    }),
+  ),
+  leo_release_control: McpToolAccess.writes(({ action }) =>
+    Effect.tryPromise({
+      try: () => runReleaseControl(action),
+      catch: (error) =>
+        failure(
+          "orchestration_error",
+          `Release control failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
     }),
   ),
   leo_local_models_run: McpToolAccess.writes(({ model, prompt }) =>

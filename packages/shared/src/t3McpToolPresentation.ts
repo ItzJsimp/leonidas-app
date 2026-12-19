@@ -87,6 +87,7 @@ export type T3McpToolSummaryAction =
   | "memory-search"
   | "usage-status"
   | "release-status"
+  | "release-control"
   | "hardware-status"
   | "review-diff"
   | "perf-report"
@@ -436,6 +437,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   leo_usage_status: tool(["Check", "Checking", "Checked", "account usage"], "usage-status"),
   leo_chat_quota: tool(["Check", "Checking", "Checked", "quota per chat"], "usage-status"),
   leo_release_status: tool(["Check", "Checking", "Checked", "the release"], "release-status"),
+  leo_release_control: tool(
+    ["Steer", "Steering", "Steered", "the release batch"],
+    "release-control",
+  ),
   leo_hardware_status: tool(["Check", "Checking", "Checked", "computer health"], "hardware-status"),
   leo_review_diff_get: tool(["Read", "Reading", "Read", "code changes"], "review-diff"),
   leo_calendar_events: tool(["Read", "Reading", "Read", "your calendar"], "calendar-events"),
