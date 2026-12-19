@@ -857,6 +857,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive
         ? ["Archive confirmation"]
         : []),
+      ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
+        ? ["Retro before archive"]
+        : []),
       ...(settings.confirmThreadDelete !== DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete
         ? ["Delete confirmation"]
         : []),
@@ -892,6 +895,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.confirmQuit,
       settings.showStepUpdates,
       settings.confirmThreadArchive,
+      settings.retroBeforeArchive,
       settings.confirmThreadDelete,
       settings.confirmThreadUnpin,
       settings.composerCollapseOnScroll,
@@ -1066,6 +1070,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       showStepUpdates: DEFAULT_UNIFIED_SETTINGS.showStepUpdates,
       confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
+      retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
       confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
       confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
@@ -2882,6 +2887,32 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     updateSettings({ confirmThreadArchive: Boolean(checked) })
                   }
                   aria-label="Confirm chat archiving"
+                />
+              }
+            />
+
+            <SettingsRow
+              {...searchableSetting("retro-before-archive")}
+              description="Run a retro in a big chat before it archives, while its prompt cache is warm. Skip stops it."
+              resetAction={
+                settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive ? (
+                  <SettingResetButton
+                    label="retro before archive"
+                    onClick={() =>
+                      updateSettings({
+                        retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.retroBeforeArchive}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ retroBeforeArchive: Boolean(checked) })
+                  }
+                  aria-label="Run a retro before archiving"
                 />
               }
             />

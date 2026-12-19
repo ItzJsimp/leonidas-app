@@ -785,6 +785,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["ask before thread second click inline action"],
   },
   {
+    id: "retro-before-archive",
+    title: "Retro before archive",
+    to: "/settings/general",
+    searchTerms: ["auto retro big chat prompt cache skip"],
+  },
+  {
     id: "show-step-updates",
     title: "Show step updates",
     to: "/settings/general",
