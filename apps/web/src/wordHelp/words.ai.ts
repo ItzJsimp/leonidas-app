@@ -890,7 +890,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     id: "open-model",
     term: "open model",
     level: "learning",
-    plain: "An AI that anyone may download and use, often with some licence rules.",
+    plain: "An AI that anyone may download and use, often with some license rules.",
     example: "An open model is a good choice if you want to keep control.",
   },
   {

@@ -19,6 +19,7 @@ export type RailTo =
   | "/projects"
   | "/memory"
   | "/library"
+  | "/words"
   | "/marketing"
   | "/content"
   | "/images"
@@ -100,6 +101,7 @@ const MAIN: readonly RailItem[] = [
   item("brain", "library", "Skills", "/library"),
   item("brain", "subagents", "Agents", "/subagents"),
   item("brain", "automations", "Automations", "/automations", ["/system-care"]),
+  item("brain", "words", "Words", "/words"),
   item("create", "scribe", "Scribe", "/scribe"),
   item("create", "meetings", "Meetings", "/meetings"),
   item("create", "images", "Images", "/images"),

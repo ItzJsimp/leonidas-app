@@ -15,6 +15,7 @@ import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ChatRouteImport } from './routes/_chat'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
+import { Route as ChatWordsRouteImport } from './routes/_chat.words'
 import { Route as ChatWelcomeRouteImport } from './routes/_chat.welcome'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatTodayRouteImport } from './routes/_chat.today'
@@ -106,6 +107,11 @@ const ProjectsProjectKeyRoute = ProjectsProjectKeyRouteImport.update({
   id: '/projects/$projectKey',
   path: '/projects/$projectKey',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ChatWordsRoute = ChatWordsRouteImport.update({
+  id: '/words',
+  path: '/words',
+  getParentRoute: () => ChatRoute,
 } as any)
 const ChatWelcomeRoute = ChatWelcomeRouteImport.update({
   id: '/welcome',
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/today': typeof ChatTodayRoute
   '/usage': typeof ChatUsageRoute
   '/welcome': typeof ChatWelcomeRoute
+  '/words': typeof ChatWordsRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
   '/draft/$draftId': typeof ChatDraftDraftIdRoute
@@ -523,6 +530,7 @@ export interface FileRoutesByTo {
   '/today': typeof ChatTodayRoute
   '/usage': typeof ChatUsageRoute
   '/welcome': typeof ChatWelcomeRoute
+  '/words': typeof ChatWordsRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/': typeof ChatIndexRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
@@ -594,6 +602,7 @@ export interface FileRoutesById {
   '/_chat/today': typeof ChatTodayRoute
   '/_chat/usage': typeof ChatUsageRoute
   '/_chat/welcome': typeof ChatWelcomeRoute
+  '/_chat/words': typeof ChatWordsRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/_chat/': typeof ChatIndexRoute
   '/_chat/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
@@ -666,6 +675,7 @@ export interface FileRouteTypes {
     | '/today'
     | '/usage'
     | '/welcome'
+    | '/words'
     | '/projects/$projectKey'
     | '/$environmentId/$threadId'
     | '/draft/$draftId'
@@ -734,6 +744,7 @@ export interface FileRouteTypes {
     | '/today'
     | '/usage'
     | '/welcome'
+    | '/words'
     | '/projects/$projectKey'
     | '/'
     | '/$environmentId/$threadId'
@@ -804,6 +815,7 @@ export interface FileRouteTypes {
     | '/_chat/today'
     | '/_chat/usage'
     | '/_chat/welcome'
+    | '/_chat/words'
     | '/projects/$projectKey'
     | '/_chat/'
     | '/_chat/$environmentId/$threadId'
@@ -895,6 +907,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectKey'
       preLoaderRoute: typeof ProjectsProjectKeyRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_chat/words': {
+      id: '/_chat/words'
+      path: '/words'
+      fullPath: '/words'
+      preLoaderRoute: typeof ChatWordsRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/_chat/welcome': {
       id: '/_chat/welcome'
@@ -1424,6 +1443,7 @@ interface ChatRouteChildren {
   ChatTodayRoute: typeof ChatTodayRoute
   ChatUsageRoute: typeof ChatUsageRoute
   ChatWelcomeRoute: typeof ChatWelcomeRoute
+  ChatWordsRoute: typeof ChatWordsRoute
   ChatIndexRoute: typeof ChatIndexRoute
   ChatEnvironmentIdThreadIdRoute: typeof ChatEnvironmentIdThreadIdRoute
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
@@ -1463,6 +1483,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatTodayRoute: ChatTodayRoute,
   ChatUsageRoute: ChatUsageRoute,
   ChatWelcomeRoute: ChatWelcomeRoute,
+  ChatWordsRoute: ChatWordsRoute,
   ChatIndexRoute: ChatIndexRoute,
   ChatEnvironmentIdThreadIdRoute: ChatEnvironmentIdThreadIdRoute,
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
