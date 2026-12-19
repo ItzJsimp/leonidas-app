@@ -2,6 +2,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { useClientSettings, useClientSettingsHydrationStatus } from "../../hooks/useSettings";
+import { sendEssentialPing } from "../../lib/usageAnalytics/essentialPing";
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
 import { useUsageAnalyticsStore } from "../../lib/usageAnalytics/usageAnalyticsStore";
 import { daysSince, featureIdFromPathname } from "../../lib/usageAnalytics/usageEvents";
@@ -18,6 +19,16 @@ import { useTourStore } from "../../teach/tourStore";
 import { usePerformanceTelemetry } from "./usePerformanceTelemetry";
 import { PerformanceConsentDialog } from "./PerformanceConsentDialog";
 import { shouldAskUsageConsent } from "./usageConsentGate";
+
+// ?internal=1 marks this install as the owner's own (no events leave it); ?internal=0 clears it.
+// Read at load, before the router can drop the query.
+const internalParam =
+  typeof window === "undefined"
+    ? null
+    : new URLSearchParams(window.location.search).get("internal");
+if (internalParam === "1" || internalParam === "0") {
+  useUsageAnalyticsStore.getState().setInternal(internalParam === "1");
+}
 
 /** Sends the five core usage events once the user has said Yes. */
 export function UsageAnalyticsCoordinator() {
@@ -75,6 +86,12 @@ export function UsageAnalyticsCoordinator() {
       memory_files_present: aiosShape.memoryFilesPresent ? 1 : 0,
     });
   }, [consent, aiosShape]);
+
+  // Essential ping: once per launch, before the effect below marks this session open. A build
+  // without VITE_ESSENTIAL_PING=on sends nothing. It only knows a crash for users who allow events.
+  useEffect(() => {
+    sendEssentialPing(useUsageAnalyticsStore.getState().sessionOpen);
+  }, []);
 
   // install_first_run and app_opened: once per consented launch. The crash check also runs
   // for a user who allows only Performance; sendUsageEvent drops each event the user did not allow.

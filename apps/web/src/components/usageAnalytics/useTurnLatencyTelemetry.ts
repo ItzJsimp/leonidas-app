@@ -8,6 +8,7 @@ import {
   parseTimestamp,
 } from "../chat/AgentVelocityMeter.logic";
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
+import { tokenBucket } from "../../lib/usageAnalytics/usageEvents";
 
 /** A turn that ended longer ago than this was loaded from history, not just finished. */
 const FRESH_MS = 60_000;
@@ -46,6 +47,9 @@ export function collectTurnLatency(
       provider,
       effort,
       status: turn.status,
+      tokens_bucket: tokenBucket(
+        (turn.turnTokenUsage?.inputTokens ?? 0) + (turn.turnTokenUsage?.outputTokens ?? 0),
+      ),
     });
   }
   return out;
@@ -78,6 +82,8 @@ export function useTurnLatencyTelemetry(
     const now = Date.now();
     for (const props of collectTurnLatency(turns, items, provider, effort, seen.current, now)) {
       sendUsageEvent("turn_latency", props);
+      // Token size is Usage data, so it travels apart from the Performance timings.
+      sendUsageEvent("turn_tokens", props);
       if (props.status === "failed") {
         sendUsageEvent("error_shown", {
           kind: failureClass === "provider_error" ? "provider_error" : "turn_failed",

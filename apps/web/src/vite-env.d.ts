@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;
   /** "1" shows the consent dialogs on a dev server (first-run walks). */
   readonly VITE_SHOW_CONSENT?: string;
+  /** "on" turns the Essential ping on (ADR-0108). Off until counsel confirms it. */
+  readonly VITE_ESSENTIAL_PING?: string;
   readonly VITE_WS_URL: string;
   readonly VITE_HOSTED_APP_URL: string;
   readonly VITE_HOSTED_APP_CHANNEL: string;
