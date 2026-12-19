@@ -12,23 +12,23 @@ export const firstOpenGate = (gates: ReadonlyArray<PlanGate>): PlanGate | undefi
   gates.find((gate) => !gate.done);
 
 /**
- * Groups an agent's live to-do lines under their gate. A line that starts with "Gate N:" goes
- * under gate N, with the prefix removed. A line with no prefix, or a gate number outside
- * `1..gateCount`, goes under `firstOpen`.
+ * Groups an agent's live to-do steps under their gate. A step whose text starts with "Gate N:"
+ * goes under gate N, with the prefix removed. A step with no prefix, or a gate number outside
+ * `1..gateCount`, goes under `firstOpen`. Other fields of the step (such as its status) are kept.
  */
-export function groupSubSteps(
-  lines: ReadonlyArray<string>,
+export function groupSubSteps<T extends { readonly text: string }>(
+  steps: ReadonlyArray<T>,
   gateCount: number,
   firstOpen: number,
-): ReadonlyMap<number, ReadonlyArray<string>> {
-  const groups = new Map<number, string[]>();
-  for (const line of lines) {
-    const match = GATE_PREFIX.exec(line);
+): ReadonlyMap<number, ReadonlyArray<T>> {
+  const groups = new Map<number, T[]>();
+  for (const step of steps) {
+    const match = GATE_PREFIX.exec(step.text);
     const named = match ? Number(match[1]) : 0;
     const gate = named >= 1 && named <= gateCount ? named : firstOpen;
-    const text = (match ? line.slice(match[0].length) : line).trim();
+    const text = (match ? step.text.slice(match[0].length) : step.text).trim();
     if (text === "") continue;
-    groups.set(gate, [...(groups.get(gate) ?? []), text]);
+    groups.set(gate, [...(groups.get(gate) ?? []), { ...step, text }]);
   }
   return groups;
 }
