@@ -540,6 +540,7 @@ import type {
 import { useRepeatTipStore } from "../teach/repeatTipStore";
 import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
+import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
@@ -8702,17 +8703,25 @@ export default function ChatView(props: ChatViewProps) {
         params: buildThreadRouteParams(targetThreadRef),
       });
       if (input.light === true) {
-        toastManager.add({
-          type: "info",
-          title: "Light copy ready",
-          description: draftMoved
-            ? "Your unsent text moved here. The old chat stays open."
-            : "The old chat stays open.",
-          actionProps: {
-            children: "Archive old chat",
-            onClick: () => void archiveThread(sourceThreadRef),
-          },
-        });
+        // A centered dialog, so the offer to archive is not missed in the corner.
+        const archiveAsk = requestConfirmDialog(
+          `Archive the old chat?\n${draftMoved ? "Your unsent text moved to the copy. " : ""}Your light copy is ready. Confirm to archive the old chat, or cancel to keep it open.`,
+        );
+        if (archiveAsk === undefined) {
+          toastManager.add({
+            type: "info",
+            title: "Light copy ready",
+            description: draftMoved
+              ? "Your unsent text moved here. The old chat stays open."
+              : "The old chat stays open.",
+            actionProps: {
+              children: "Archive old chat",
+              onClick: () => void archiveThread(sourceThreadRef),
+            },
+          });
+        } else if (await archiveAsk) {
+          void archiveThread(sourceThreadRef);
+        }
       }
     },
     [
