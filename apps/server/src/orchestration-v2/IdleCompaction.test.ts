@@ -606,6 +606,8 @@ describe("early save", () => {
         Layer.mock(ServerSettings.ServerSettingsService)({
           getSettings: Effect.succeed({
             ...DEFAULT_SERVER_SETTINGS,
+            // Early save runs only for users who opted into idle work.
+            compactIdleThreads: true,
             autoHandoff: options.autoHandoff ?? false,
           }),
         }),

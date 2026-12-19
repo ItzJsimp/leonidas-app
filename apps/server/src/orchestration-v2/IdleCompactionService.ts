@@ -140,6 +140,9 @@ export const make = Effect.gen(function* () {
   const earlySaveWhenDue = Effect.fn("IdleCompactionService.earlySaveWhenDue")(
     function* (threadId: ThreadId, runId: RunId) {
       if (Option.isNone(digests)) return;
+      // A hidden brief turn spends quota, so it runs only for users who opted into idle work.
+      const opted = yield* settings.getSettings;
+      if (!opted.compactIdleThreads && !opted.autoHandoff) return;
       while (true) {
         const records = yield* projections.getThreadRecords(
           threadId,
