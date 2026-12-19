@@ -20,7 +20,15 @@ function excerptAround(flat: string, at: number, queryLength: number): string {
   return `${start > 0 ? "..." : ""}${piece}${start + LOG_SEARCH_EXCERPT_CHARS < flat.length ? "..." : ""}`;
 }
 
-/** Newest-first case-insensitive text matches over user and assistant messages. */
+/** Roles searched: chat text, the agent's saved reasoning, and the deep notes of a handoff. */
+const SEARCHED_ROLES: ReadonlySet<string> = new Set([
+  "user",
+  "assistant",
+  "reasoning",
+  "deep_notes",
+]);
+
+/** Newest-first case-insensitive text matches over messages, reasoning and deep notes. */
 export function searchLog(
   messages: ReadonlyArray<LogSearchMessage>,
   query: string,
@@ -31,7 +39,7 @@ export function searchLog(
   const cap = Math.min(limit, LOG_SEARCH_MAX_MATCHES);
   const found: LogSearchMatch[] = [];
   for (const message of messages.toReversed()) {
-    if (message.role !== "user" && message.role !== "assistant") continue;
+    if (!SEARCHED_ROLES.has(message.role)) continue;
     const flat = message.text.replace(/\s+/g, " ").trim();
     const at = flat.toLowerCase().indexOf(needle);
     if (at === -1) continue;

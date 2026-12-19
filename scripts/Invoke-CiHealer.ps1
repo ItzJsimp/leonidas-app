@@ -96,8 +96,9 @@ if ($LASTEXITCODE -ne 0) {
     Write-Log 'skip: gh is logged out'
     return
 }
+# Counts failed tries only: the try that healed an entry does not use up the cap.
 # shortcut: counts every try of an entry last tried today, upgrade to a per-try list if the cap misfires.
-$runsToday = (@($ledger.Values | Where-Object { $_ -is [hashtable] } | Where-Object { "$($_.lastTry)" -like "$today*" } | ForEach-Object { [int]$_.tries }) | Measure-Object -Sum).Sum
+$runsToday = (@($ledger.Values | Where-Object { $_ -is [hashtable] } | Where-Object { "$($_.lastTry)" -like "$today*" } | ForEach-Object { [int]$_.tries - [int]($_.state -eq 'fixed') }) | Measure-Object -Sum).Sum
 
 foreach ($workflow in $Workflows) {
     $json = & gh run list -R $Repo -w $workflow -b main -L 1 --json databaseId,headSha,status,conclusion 2>&1
@@ -141,7 +142,14 @@ foreach ($workflow in $Workflows) {
         }
         continue
     }
-    if ($runsToday -ge $MaxRunsPerDay) { Write-Log "skip: $MaxRunsPerDay fix runs already today"; break }
+    if ($runsToday -ge $MaxRunsPerDay) {
+        Write-Log "skip: $MaxRunsPerDay fix runs already today"
+        if ($ledger['cap-toast'] -ne $today) {
+            $ledger['cap-toast'] = $today; Save-Ledger $ledger
+            Send-HealerToast "$workflow is red on $short, but the healer used its $MaxRunsPerDay fix runs today. It resumes tomorrow. Fix it by hand or raise -MaxRunsPerDay."
+        }
+        break
+    }
 
     $slug = "ci-heal-$($run.headSha.Substring(0, 8))-$($entry.tries + 1)"
     $prompt = @"

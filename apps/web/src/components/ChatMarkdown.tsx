@@ -119,7 +119,8 @@ import {
 } from "@t3tools/shared/codexMarkdownDirectives";
 import { renderSkillInlineMarkdownChildren } from "./chat/SkillInlineText";
 import { rehypeWordHelp } from "../wordHelp/wordHelp.logic";
-import { WordHelpTerm } from "../wordHelp/WordHelpTerm";
+import { WordHelpTerm, WordReplyText } from "../wordHelp/WordHelpTerm";
+import { useWordHelpStore } from "../wordHelp/wordHelpStore";
 import {
   resolveMarkdownMediaPreview,
   type ExpandedImagePreview,
@@ -3450,12 +3451,13 @@ function ChatMarkdown({
 
   const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
   const markWords = wordHelp === true && props.isStreaming !== true;
+  const foundWords = useWordHelpStore((state) => state.found);
   const baseRehypePlugins = parseRawHtml
     ? CHAT_MARKDOWN_RENDER_REHYPE_PLUGINS
     : CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS;
   const rehypePlugins: NonNullable<ReactMarkdownOptions["rehypePlugins"]> =
     markWords && wordHelpLevel !== "off"
-      ? [...baseRehypePlugins, [rehypeWordHelp, { level: wordHelpLevel }]]
+      ? [...baseRehypePlugins, [rehypeWordHelp, { level: wordHelpLevel, found: foundWords }]]
       : baseRehypePlugins;
 
   // react-markdown converts unparsed HTML nodes to text when skipHtml is false.
@@ -3475,15 +3477,17 @@ function ChatMarkdown({
       onCopy={handleCopy}
     >
       <ChatMarkdownRendererContext value={componentState}>
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          rehypePlugins={rehypePlugins}
-          skipHtml={false}
-          components={CHAT_MARKDOWN_COMPONENTS}
-          urlTransform={markdownUrlTransform}
-        >
-          {text}
-        </ReactMarkdown>
+        <WordReplyText value={text}>
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins}
+            rehypePlugins={rehypePlugins}
+            skipHtml={false}
+            components={CHAT_MARKDOWN_COMPONENTS}
+            urlTransform={markdownUrlTransform}
+          >
+            {text}
+          </ReactMarkdown>
+        </WordReplyText>
       </ChatMarkdownRendererContext>
       {localMediaPreview ? (
         <ExpandedImageDialog

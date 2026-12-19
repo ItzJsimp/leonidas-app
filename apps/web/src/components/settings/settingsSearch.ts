@@ -443,6 +443,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["snooze limited threads usage quota rate limit reset wake recover continue"],
   },
   {
+    id: "auto-handoff",
+    title: "Hand off full chats automatically",
+    to: "/settings/threads",
+    searchTerms: ["auto handoff context full compact brief fresh session new session tokens"],
+  },
+  {
     id: "auto-resume-limited-threads",
     title: "Auto-continue after a usage limit",
     to: "/settings/threads",
@@ -783,6 +789,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Archive confirmation",
     to: "/settings/general",
     searchTerms: ["ask before thread second click inline action"],
+  },
+  {
+    id: "retro-before-archive",
+    title: "Retro before archive",
+    to: "/settings/general",
+    searchTerms: ["auto retro big chat prompt cache skip"],
   },
   {
     id: "show-step-updates",

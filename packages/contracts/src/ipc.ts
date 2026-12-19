@@ -24,6 +24,7 @@ import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
+import type { ReleaseControlAction, ReleaseControlResult } from "./releaseStatus.ts";
 import type { PreviewForwardedShortcut } from "./keybindings.ts";
 
 import type {
@@ -1191,6 +1192,8 @@ export interface DesktopBridge {
   /** Install a downloaded update when the app quits. The web app mirrors its automatic-update setting here. */
   setAutoInstall: (enabled: boolean) => Promise<void>;
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
+  /** Dev only: steer the release batch. Refused unless a staged local build runs. */
+  releaseControl?: (action: ReleaseControlAction) => Promise<ReleaseControlResult>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
   installUpdate: () => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;

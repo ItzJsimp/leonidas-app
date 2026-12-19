@@ -46,7 +46,7 @@ import {
   AutomationsSetScheduleInput,
   AutomationEntry,
 } from "./automations.ts";
-import { HelpAskInput, HelpAskResult } from "./help.ts";
+import { HelpAskInput, HelpAskResult, WordsAskInput } from "./help.ts";
 import {
   McpAppCallToolInput,
   McpAppCallToolResult,
@@ -937,6 +937,7 @@ export const WS_METHODS = {
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
   helpAsk: "help.ask",
+  wordsAsk: "words.ask",
   marketingList: "marketing.list",
   marketingDecide: "marketing.decide",
   contentList: "content.list",
@@ -3330,6 +3331,15 @@ const WsHelpAskRpc = defineWsRpc(WS_METHODS.helpAsk, {
   error: EnvironmentAuthorizationError,
 });
 
+/** Asks a free AI to find or explain hard words for Word help. It never uses a paid model. */
+const WsWordsAskRpc = defineWsRpc(WS_METHODS.wordsAsk, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: WordsAskInput,
+  success: HelpAskResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Reads the Marketing screens: the queue, the posts and the metrics of the open workspace. */
 const WsMarketingListRpc = defineWsRpc(WS_METHODS.marketingList, {
   scope: AuthOrchestrationReadScope,
@@ -5113,6 +5123,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,
   WsHelpAskRpc,
+  WsWordsAskRpc,
   WsMarketingListRpc,
   WsMarketingDecideRpc,
   WsContentListRpc,

@@ -12,7 +12,7 @@ import {
   contextSeverity,
   shouldSuggestLightCopy,
 } from "./ContextWindowMeter.logic";
-import { ChevronRightIcon, FeatherIcon, Minimize2Icon } from "lucide-react";
+import { ChevronRightIcon, FeatherIcon, LinkIcon, Minimize2Icon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { formatTpsLabel } from "./AgentVelocityMeter.logic";
 import { composerFloatingLayerProps } from "./composerEventScope";
@@ -186,15 +186,23 @@ export function ContextWindowMeter(props: {
   threadTarget?: ThreadTarget | null | undefined;
   onLightCopy?: (() => void) | undefined;
   lightCopyDisabled?: boolean | undefined;
+  onHandoff?: (() => void) | undefined;
+  handoffDisabled?: boolean | undefined;
 }) {
   const { modelDisplayName, onCompact, compactDisabled, compactDisabledReason } = props;
-  const { onLightCopy, lightCopyDisabled } = props;
+  const { onLightCopy, lightCopyDisabled, onHandoff, handoffDisabled } = props;
   const [open, setOpen] = useState(false);
   // The copy opens another chat, so close the card instead of leaving it over that chat.
   const startLightCopy = onLightCopy
     ? () => {
         setOpen(false);
         onLightCopy();
+      }
+    : undefined;
+  const startHandoff = onHandoff
+    ? () => {
+        setOpen(false);
+        onHandoff();
       }
     : undefined;
   const { usage, velocity } = props;
@@ -369,7 +377,7 @@ export function ContextWindowMeter(props: {
                 </FoldRow>
               ) : null}
             </div>
-            {onCompact || (onLightCopy && !suggestLightCopy) ? (
+            {onCompact || onHandoff || (onLightCopy && !suggestLightCopy) ? (
               <div className="mt-0.5 flex flex-col border-t pt-1">
                 {onCompact ? (
                   <ActionRow
@@ -382,6 +390,19 @@ export function ContextWindowMeter(props: {
                     }
                     disabled={compactDisabled}
                     onClick={compact}
+                  />
+                ) : null}
+                {onHandoff ? (
+                  <ActionRow
+                    icon={<LinkIcon aria-hidden="true" />}
+                    label="Handoff"
+                    description={
+                      handoffDisabled
+                        ? "Available after the reply finishes."
+                        : "Continue in a fresh session that starts from a short brief."
+                    }
+                    disabled={handoffDisabled}
+                    onClick={startHandoff}
                   />
                 ) : null}
                 {onLightCopy && !suggestLightCopy ? (

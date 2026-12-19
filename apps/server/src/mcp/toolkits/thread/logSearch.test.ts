@@ -21,6 +21,21 @@ describe("searchLog", () => {
     expect(found.map((match) => match.role)).toEqual(["assistant", "user"]);
   });
 
+  it("recalls reasoning and deep notes from earlier sessions", () => {
+    const found = searchLog(
+      [
+        message("reasoning", "Session 1 chose SQLite because WAL fits one writer", 1),
+        message("deep_notes", "Dead end: Postgres needs a daemon", 2),
+        message("tool", "sqlite in tool output", 3),
+      ],
+      "sqlite",
+    );
+    expect(found.map((match) => match.role)).toEqual(["reasoning"]);
+    expect(searchLog([message("deep_notes", "Dead end: Postgres")], "postgres")[0]?.role).toBe(
+      "deep_notes",
+    );
+  });
+
   it("caps matches and excerpt size so one call stays near 1,000 tokens", () => {
     const messages = Array.from({ length: 50 }, (_, index) =>
       message("user", `${"x ".repeat(2_000)}needle ${"y ".repeat(2_000)}`, index % 10),

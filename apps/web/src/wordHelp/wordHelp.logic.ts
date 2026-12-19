@@ -16,7 +16,12 @@ export interface WordMatch {
 }
 
 const BY_ID = new Map(WORDS.map((entry) => [entry.id, entry]));
-export const wordById = (id: string): WordEntry | undefined => BY_ID.get(id);
+/** Words the AI found, cached on this device by id. */
+export type FoundWords = Readonly<Record<string, WordEntry>>;
+const NO_FOUND: FoundWords = {};
+
+export const wordById = (id: string, found: FoundWords = NO_FOUND): WordEntry | undefined =>
+  BY_ID.get(id) ?? found[id];
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -42,7 +47,19 @@ export function buildWordMatcher(
 }
 
 const matcherCache = new Map<WordLevel, WordMatcher>();
-export function wordMatcherFor(level: WordLevel): WordMatcher {
+let foundCache: { level: WordLevel; found: FoundWords; matcher: WordMatcher } | null = null;
+/** The shipped list plus the words the AI found. The store keeps `found` stable until it changes. */
+export function wordMatcherFor(level: WordLevel, found: FoundWords = NO_FOUND): WordMatcher {
+  if (found !== NO_FOUND && Object.keys(found).length > 0) {
+    if (foundCache?.level !== level || foundCache.found !== found) {
+      foundCache = {
+        level,
+        found,
+        matcher: buildWordMatcher(level, [...WORDS, ...Object.values(found)]),
+      };
+    }
+    return foundCache.matcher;
+  }
   let matcher = matcherCache.get(level);
   if (!matcher) {
     matcher = buildWordMatcher(level);
@@ -127,11 +144,63 @@ function markChildren(parent: HastNode, matcher: WordMatcher, seen: Set<string>)
 }
 
 /** Rehype plugin: wraps the first use of each listed word in one message in `<abbr data-word-help>`. */
-export function rehypeWordHelp(options: { level: WordLevel }) {
-  const matcher = wordMatcherFor(options.level);
+export function rehypeWordHelp(options: { level: WordLevel; found?: FoundWords }) {
+  const matcher = wordMatcherFor(options.level, options.found);
   return (tree: HastNode) => markChildren(tree, matcher, new Set());
 }
 
 /** A web search for the word, phrased the way a new reader would ask. */
 export const wordSearchUrl = (entry: WordEntry) =>
   `https://www.google.com/search?q=${encodeURIComponent(`what is ${entry.term} in tech`)}`;
+
+/** A scan is skipped when less than this much text is left after listed words and code. */
+export const MIN_SCAN_CHARS = 80;
+
+/** The reply without code and without words the matcher already explains. Only this goes to the AI. */
+export function uncoveredText(text: string, matcher: WordMatcher): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`\n]*`/g, " ")
+    .replace(new RegExp(matcher.regex), " ")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
+const FOUND_TERM = /^[\p{L}\p{N}][\p{L}\p{N} .+#'/-]{1,39}$/u;
+const MAX_FOUND_TEXT = 220;
+const textField = (value: unknown) =>
+  typeof value === "string" && value.trim() && value.length <= MAX_FOUND_TEXT ? value.trim() : null;
+
+/**
+ * Reads AI-found words out of a model answer. Model text is untrusted: a bad entry is dropped, and a
+ * word the matcher already covers is skipped. Each entry gets the reader's level.
+ */
+export function parseFoundWords(
+  answer: string,
+  level: WordLevel,
+  matcher: WordMatcher,
+): WordEntry[] {
+  let words: unknown;
+  try {
+    words = (
+      JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as {
+        words?: unknown;
+      }
+    ).words;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(words)) return [];
+  const entries: WordEntry[] = [];
+  for (const word of words.slice(0, 5) as Array<Record<string, unknown>>) {
+    const term = textField(word?.term);
+    const plain = textField(word?.plain);
+    const example = textField(word?.example);
+    if (!term || !plain || !example || !FOUND_TERM.test(term)) continue;
+    if (matcher.byForm.has(term.toLowerCase())) continue;
+    const id = `ai-${term.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-")}`;
+    if (entries.some((entry) => entry.id === id)) continue;
+    entries.push({ id, term, level, plain, example });
+  }
+  return entries;
+}

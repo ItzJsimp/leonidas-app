@@ -200,7 +200,7 @@ const ThreadSearchTool = Tool.make("leo_thread_search", {
 const ThreadLogSearchTool = Tool.make("leo_thread_log_search", {
   ...commandTool,
   description:
-    "Find messages in one chat by text. Returns up to 10 short excerpts, newest first. Searches user and assistant text only, not command or tool output.",
+    "Find messages in one chat by text. Returns up to 10 short excerpts, newest first. Searches user and assistant text, saved reasoning and handoff deep notes, across every session of the chat. Not command or tool output. Role is user, assistant, reasoning or deep_notes.",
   parameters: Schema.Struct({
     threadId: ThreadId,
     query: TrimmedString.check(Schema.isMinLength(2), Schema.isMaxLength(200)),

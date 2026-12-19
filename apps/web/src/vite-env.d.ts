@@ -4,6 +4,8 @@ import type { DesktopBridge } from "@t3tools/contracts";
 
 interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;
+  /** "1" shows the consent dialogs on a dev server (first-run walks). */
+  readonly VITE_SHOW_CONSENT?: string;
   readonly VITE_WS_URL: string;
   readonly VITE_HOSTED_APP_URL: string;
   readonly VITE_HOSTED_APP_CHANNEL: string;

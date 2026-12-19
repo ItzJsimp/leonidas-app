@@ -32,6 +32,13 @@ the parent AIOS and this computer's AI sign-ins. Open the pairing URL with
 `preview_open` and `profileId: "incognito"`, because the default profile keeps
 old settings for the same origin.
 
+## Free-AI features
+
+A dev server has no local model and no free key. To test Help answers, Auto-pick
+or Word help, run `node scripts/dev-fake-llm.mjs [rules.json]` in the background.
+It serves fixed answers on the local-model port and counts calls at `/calls`.
+Its header lists the rules format.
+
 ## Use the Browser panel
 
 If the page returns status 431 (header too large), the default profile holds too many

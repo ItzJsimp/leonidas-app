@@ -35,6 +35,9 @@ export const ReleaseStatus = Schema.Struct({
 });
 export type ReleaseStatus = typeof ReleaseStatus.Type;
 
+export const ReleaseControlAction = Schema.Literals(["status", "pause", "resume", "ship_now"]);
+export type ReleaseControlAction = typeof ReleaseControlAction.Type;
+
 export const ReleaseControlResult = Schema.Struct({
   paused: Schema.Boolean,
   waiting: Schema.NullOr(Schema.Number),
