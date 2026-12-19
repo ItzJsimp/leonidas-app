@@ -8,6 +8,7 @@ import { toastManager } from "../ui/toast";
 import { ImagesSetup } from "./ImagesSetup";
 import { EditInspector } from "./EditInspector";
 import { EditToolStrip, type EditTool } from "./EditToolStrip";
+import type { ExpandSide } from "./EditInspector";
 import type { CreateMemory } from "./useCreateMemory";
 import type { ImagesApi, GenerateRequest } from "./useImagesCatalog";
 import { ImageMaskCanvas } from "./ImageMaskCanvas";
@@ -40,6 +41,10 @@ export function WorkbenchView({
   const [exporting, setExporting] = useState(false);
   const [exportFormat, setExportFormat] = useState<ImageExportFormat>("png");
   const [editPrompt, setEditPrompt] = useState("");
+  const [expandSides, setExpandSides] = useState<ReadonlySet<ExpandSide>>(
+    new Set<ExpandSide>(["left", "right"]),
+  );
+  const [expandAmount, setExpandAmount] = useState(256);
   const [importing, setImporting] = useState(false);
   const importController = useRef<AbortController | null>(null);
   useEffect(() => () => importController.current?.abort(), []);
@@ -92,6 +97,16 @@ export function WorkbenchView({
   const fluxModel = api.catalog.find((model) => model.id === "flux2klein");
   const fluxReady = fluxModel?.state === "ready";
   const modelReady = activeTool === "upscale" || fluxReady;
+  const expandBy = (side: ExpandSide) => (expandSides.has(side) ? expandAmount : 0);
+  const expandPixels = {
+    left: expandBy("left"),
+    top: expandBy("top"),
+    right: expandBy("right"),
+    bottom: expandBy("bottom"),
+  };
+  const expandedWidth = (selected?.width ?? 0) + expandPixels.left + expandPixels.right;
+  const expandedHeight = (selected?.height ?? 0) + expandPixels.top + expandPixels.bottom;
+  const expandFits = expandSides.size > 0 && expandedWidth <= 2048 && expandedHeight <= 2048;
   const maskPending = masking && mask?.itemId !== selected?.id;
   const tooLarge = !selected || selected.width > 2048 || selected.height > 2048;
   const canApply =
@@ -99,7 +114,9 @@ export function WorkbenchView({
     !!selected &&
     (activeTool === "upscale"
       ? !tooLarge
-      : !!editPrompt.trim() && !maskBusy && !maskPending && fluxReady);
+      : activeTool === "expand"
+        ? expandFits && !!editPrompt.trim() && fluxReady
+        : !!editPrompt.trim() && !maskBusy && !maskPending && fluxReady);
   const pickTool = (next: EditTool) => {
     setTool(next);
     setMask(null);
@@ -122,14 +139,24 @@ export function WorkbenchView({
     void generate(
       activeTool === "upscale"
         ? { ...base, prompt: "Enlarge the image 2x", modelIds: ["upscale"], seed: selected.seed }
-        : {
-            ...base,
-            prompt: editPrompt.trim(),
-            modelIds: ["flux2klein"],
-            seed:
-              activeTool === "instruct" && editMode === "variation" ? randomSeed() : selected.seed,
-            ...(masking && mask?.itemId === selected.id ? { maskPng: mask.png } : {}),
-          },
+        : activeTool === "expand"
+          ? {
+              ...base,
+              prompt: editPrompt.trim(),
+              modelIds: ["flux2klein"],
+              seed: selected.seed,
+              expand: expandPixels,
+            }
+          : {
+              ...base,
+              prompt: editPrompt.trim(),
+              modelIds: ["flux2klein"],
+              seed:
+                activeTool === "instruct" && editMode === "variation"
+                  ? randomSeed()
+                  : selected.seed,
+              ...(masking && mask?.itemId === selected.id ? { maskPng: mask.png } : {}),
+            },
     );
   };
   const exportSelected = async () => {
@@ -353,10 +380,26 @@ export function WorkbenchView({
         }}
         editMode={editMode}
         onEditMode={setEditMode}
+        expandSides={expandSides}
+        onExpandSide={(side) =>
+          setExpandSides((current) => {
+            const next = new Set(current);
+            if (!next.delete(side)) next.add(side);
+            return next;
+          })
+        }
+        expandAmount={expandAmount}
+        onExpandAmount={setExpandAmount}
         size={
-          selected
-            ? `${selected.width} x ${selected.height} to ${selected.width * 2} x ${selected.height * 2}`
-            : "No image"
+          !selected
+            ? "No image"
+            : activeTool === "expand"
+              ? expandFits
+                ? `${selected.width} x ${selected.height} to ${expandedWidth} x ${expandedHeight}`
+                : expandSides.size === 0
+                  ? "Pick a side"
+                  : "Too large: 2048 px per side at most"
+              : `${selected.width} x ${selected.height} to ${selected.width * 2} x ${selected.height * 2}`
         }
         modelLabel={
           activeTool === "upscale"
