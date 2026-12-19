@@ -56,6 +56,13 @@ export type TaskActions = {
     changes: ReadonlyArray<{ task: TaskView; suggestion: TriageSuggestion }>,
   ) => void;
   readonly addNote: (task: TaskView, note: string) => void;
+  /** Edits that could not reach the server, sent again when the connection returns. */
+  readonly offline: {
+    readonly count: number;
+    readonly retrying: boolean;
+    readonly retry: () => void;
+    readonly discard: () => void;
+  };
   /** The last edit the server refused as out of date; null when there is none. */
   readonly conflict: TaskConflict | null;
   /** Saves the refused change over the newer card (`true`) or drops it (`false`). */

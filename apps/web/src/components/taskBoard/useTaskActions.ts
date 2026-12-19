@@ -33,7 +33,9 @@ import {
   type TriageSuggestion,
 } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
+import { isOfflineFailure, replayPatch, type QueuedEdit } from "./offlineQueue.logic";
 import { canReapply, isStaleFailure, type TaskConflict } from "./taskConflict.logic";
+import { useOfflineQueue } from "./useOfflineQueue";
 import { claimPatch, failureText, pickLaunchProject, planSend } from "./useTaskActions.logic";
 
 type CardPatch = Omit<TaskBoardCardUpdateInput, "taskId" | "projectId" | "actor">;
@@ -136,10 +138,10 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     [],
   );
 
-  const updateCard = useCallback(
-    (task: TaskView, patch: CardPatch, failureTitle: string) => {
+  const sendCard = useCallback(
+    (task: TaskView, patch: CardPatch) => {
       const { input: current, runCardUpdate: run } = latest.current;
-      if (!current.environmentId) return Promise.resolve(false);
+      if (!current.environmentId) return Promise.resolve(null);
       const environmentId = current.environmentId;
       const projectId = sectionProjectId(task);
       return run({
@@ -151,21 +153,50 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
           ...(projectId ? { projectId } : {}),
           ...patch,
         },
-      }).then((result) => {
-        // An out-of-date edit is kept for the user to settle, not lost behind a toast.
-        if (
-          result._tag !== "Success" &&
-          patch.expectedUpdatedAt !== undefined &&
-          isStaleFailure(squashAtomCommandFailure(result))
-        ) {
-          const { expectedUpdatedAt: _seen, ...rest } = patch;
-          setConflict({ task, patch: rest });
-          return false;
-        }
-        return reportResult(result, failureTitle);
       });
     },
-    [reportResult, sectionProjectId],
+    [sectionProjectId],
+  );
+
+  // A refused or lost edit is kept for the user to settle, not lost behind a toast. One the server
+  // refused as out of date becomes a conflict. One that never arrived waits in the offline queue.
+  const settleFailure = useCallback(
+    (result: AtomCommandResult<unknown, unknown>, task: TaskView, patch: CardPatch) => {
+      if (result._tag === "Success") return "sent" as const;
+      const failure = squashAtomCommandFailure(result);
+      if (isOfflineFailure(failure)) return "offline" as const;
+      if (patch.expectedUpdatedAt !== undefined && isStaleFailure(failure)) {
+        const { expectedUpdatedAt: _seen, ...rest } = patch;
+        setConflict({ task, patch: rest });
+        return "handled" as const;
+      }
+      return "failed" as const;
+    },
+    [],
+  );
+
+  const offlineQueue = useOfflineQueue(
+    async (edit, written) => {
+      const patch = replayPatch(edit, written);
+      const result = await sendCard(edit.task, patch);
+      if (!result) return "offline";
+      const outcome = settleFailure(result, edit.task, patch);
+      if (outcome === "failed") reportResult(result, edit.failureTitle);
+      return outcome === "sent" || outcome === "offline" ? outcome : "handled";
+    },
+    () => latest.current.input.refresh(),
+  );
+  const { enqueue } = offlineQueue;
+  const updateCard = useCallback(
+    (task: TaskView, patch: CardPatch, failureTitle: string) =>
+      sendCard(task, patch).then((result) => {
+        if (!result) return false;
+        const outcome = settleFailure(result, task, patch);
+        if (outcome === "offline") enqueue({ task, patch, failureTitle });
+        if (outcome === "sent") return true;
+        return outcome === "failed" ? reportResult(result, failureTitle) : false;
+      }),
+    [enqueue, reportResult, sendCard, settleFailure],
   );
 
   // Edits carry the version the user saw, so one made from an old view is refused rather than
@@ -390,6 +421,12 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       sendBatchToAgent: (tasks) => void sendBatchToAgent(tasks),
       organize: (changes) => void (changes.length > 0 && organize(changes)),
       addNote: (task, note) => void patchAction(task, { note }, "Could not add the note"),
+      offline: {
+        count: offlineQueue.queue.length,
+        retrying: offlineQueue.retrying,
+        retry: offlineQueue.retryNow,
+        discard: offlineQueue.discard,
+      },
       conflict,
       resolveConflict: (apply) => {
         if (!conflict) return;
@@ -425,6 +462,10 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       answerRequest,
       busy,
       conflict,
+      offlineQueue.queue.length,
+      offlineQueue.retrying,
+      offlineQueue.retryNow,
+      offlineQueue.discard,
       track,
       updateCard,
       canEdit,
