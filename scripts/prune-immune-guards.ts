@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off - Small CLI script that edits one JSON file with Node built-ins.
 // Drops immune guards that nothing triggered in 60 days. The check file stays; only its register entry goes.
 import * as NodeFS from "node:fs";
 
