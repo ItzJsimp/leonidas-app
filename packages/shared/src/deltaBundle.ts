@@ -17,7 +17,7 @@ export interface DeltaManifest {
 const signedText = (m: Omit<DeltaManifest, "signature">) =>
   ["leonidas-delta-v1", m.version, m.nativeBase, m.sha512, String(m.size)].join("\n");
 
-export const sha512Hex = (bytes: Uint8Array) =>
+const sha512Hex = (bytes: Uint8Array) =>
   NodeCrypto.createHash("sha512").update(bytes).digest("hex");
 
 export function makeManifest(
