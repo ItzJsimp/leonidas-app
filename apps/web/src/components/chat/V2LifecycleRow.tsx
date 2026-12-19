@@ -12,7 +12,12 @@ import { environmentThreadDetails } from "../../state/threads";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow } from "./WorkLog";
-import { resolveHandoffEndpoints, type HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
+import {
+  resolveEffort,
+  resolveHandoffEndpoints,
+  type HandoffEndpoint as HandoffEndpointData,
+  type HandoffTimelineRun,
+} from "@t3tools/client-runtime/handoff";
 import { Fragment } from "react";
 import {
   formatSubagentDisplayTitle,
@@ -140,6 +145,7 @@ export function V2LifecycleRow(props: {
         item={item}
         fromEndpoints={fromEndpoints}
         toModel={to.model}
+        toSelection={to.selection}
         providerStatuses={props.providerStatuses}
       />
     ) : null;
@@ -164,6 +170,7 @@ export function V2LifecycleRow(props: {
                   providers={props.providerStatuses}
                   instanceId={endpoint.instanceId}
                   model={endpoint.model}
+                  selection={endpoint.selection}
                 />
               </Fragment>
             ))}
@@ -174,6 +181,7 @@ export function V2LifecycleRow(props: {
               providers={props.providerStatuses}
               instanceId={item.toProviderInstanceId}
               model={to.model}
+              selection={to.selection}
             />
             <span className="text-muted-foreground/70">
               · {handoffStrategyLabel(item.strategy)}
@@ -629,14 +637,12 @@ function SubagentTimelineTooltip(
 
 function HandoffPreviewCard(props: {
   readonly item: Extract<OrchestrationV2TurnItem, { type: "handoff" }>;
-  readonly fromEndpoints: ReadonlyArray<{
-    readonly instanceId: ProviderInstanceId;
-    readonly model?: string | undefined;
-  }>;
+  readonly fromEndpoints: ReadonlyArray<HandoffEndpointData>;
   readonly toModel?: string | undefined;
+  readonly toSelection?: ModelSelection | undefined;
   readonly providerStatuses: ReadonlyArray<ServerProvider>;
 }) {
-  const { item, fromEndpoints, toModel, providerStatuses } = props;
+  const { item, fromEndpoints, toModel, toSelection, providerStatuses } = props;
   return (
     <div className="flex max-w-full flex-col gap-2.5 text-left text-xs text-foreground">
       <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
@@ -676,6 +682,7 @@ function HandoffPreviewCard(props: {
               providers={providerStatuses}
               instanceId={endpoint.instanceId}
               model={endpoint.model}
+              selection={endpoint.selection}
             />
           </Fragment>
         ))}
@@ -686,6 +693,7 @@ function HandoffPreviewCard(props: {
           providers={providerStatuses}
           instanceId={item.toProviderInstanceId}
           model={toModel}
+          selection={toSelection}
         />
       </div>
 
@@ -716,6 +724,7 @@ function HandoffEndpoint(props: {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly instanceId: ProviderInstanceId;
   readonly model?: string | undefined;
+  readonly selection?: ModelSelection | undefined;
 }) {
   const entry = getProviderInstanceEntry(props.providers, props.instanceId);
   const model = props.model?.trim();
@@ -729,6 +738,10 @@ function HandoffEndpoint(props: {
       : model !== undefined && model.length > 0
         ? model
         : (entry?.displayName ?? props.instanceId);
+  const effort =
+    props.selection === undefined
+      ? undefined
+      : resolveEffort(props.selection, entry?.models)?.label;
   const labelColor = providerTextColor(
     entry?.driverKind ?? ProviderDriverKind.make(props.instanceId),
   );
@@ -753,11 +766,13 @@ function HandoffEndpoint(props: {
             >
               {label}
             </span>
+            {effort ? <span className="shrink-0 text-muted-foreground/70">{effort}</span> : null}
           </span>
         }
       />
       <TooltipPopup>
         {entry?.displayName ?? props.instanceId} · {label}
+        {effort ? ` · ${effort}` : ""}
       </TooltipPopup>
     </Tooltip>
   );
