@@ -27,6 +27,10 @@ import * as VcsDriverRegistry from "./VcsDriverRegistry.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 import { runVcsDriverContractSuite } from "./testing/VcsDriverContractHarness.ts";
 
+// The developer's git config must not reach these tests: a hook template or a push URL
+// rewrite there changes what git does in each temporary repository.
+process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
   prefix: "t3-git-vcs-contract-",
 });

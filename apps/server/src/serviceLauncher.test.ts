@@ -29,6 +29,10 @@ import {
   SERVICE_STOP_MARKER_FILE,
 } from "./cloud/serviceProtocol.ts";
 
+// Skipped on Windows: background setup supports only systemd and launchd, and these tests
+// start a fake runtime through a shebang line, which Windows cannot execute.
+const windows = process.platform === "win32";
+
 const spawnedChildren = vi.hoisted((): Array<NodeChildProcess.ChildProcess> => []);
 
 vi.mock("node:child_process", async (importOriginal) => {
@@ -191,7 +195,7 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
     }),
   );
 
-  it.effect("a fresh launcher clears a restart deferred by t3 update", () =>
+  it.effect.skipIf(windows)("a fresh launcher clears a restart deferred by t3 update", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -231,47 +235,52 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
     }),
   );
 
-  it.effect("stays idle instead of exiting when another server owns the T3 home", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-refused-" });
-      const statePath = path.join(root, "runtime", "service-state.json");
-      yield* writeFakeRuntime(
-        fs,
-        path,
-        path.join(root, "runtime", "versions", "1.0.0"),
-        `process.exit(${SERVER_EXIT_CODE_STATE_DIR_OWNED});\n`,
-      );
-      yield* Effect.promise(() =>
-        writeServiceState(statePath, {
-          protocol: SERVICE_LAUNCHER_PROTOCOL,
-          activeVersion: "1.0.0",
-        }),
-      );
-      const refused = Promise.withResolvers<void>();
-      yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-            if (String(chunk).includes("owns this T3 home")) refused.resolve();
-            return true;
+  it.effect.skipIf(windows)(
+    "stays idle instead of exiting when another server owns the T3 home",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-refused-" });
+        const statePath = path.join(root, "runtime", "service-state.json");
+        yield* writeFakeRuntime(
+          fs,
+          path,
+          path.join(root, "runtime", "versions", "1.0.0"),
+          `process.exit(${SERVER_EXIT_CODE_STATE_DIR_OWNED});\n`,
+        );
+        yield* Effect.promise(() =>
+          writeServiceState(statePath, {
+            protocol: SERVICE_LAUNCHER_PROTOCOL,
+            activeVersion: "1.0.0",
           }),
-        ),
-        (spy) => Effect.sync(() => spy.mockRestore()),
-      );
-      const launcher = new Launcher(root, yield* Effect.promise(() => readServiceState(statePath)));
-      let completed = false;
-      const running = launcher.run().finally(() => {
-        completed = true;
-      });
-      yield* Effect.promise(() => refused.promise);
-      assert.isFalse(completed);
-      yield* Effect.promise(() => launcher.stop("SIGTERM"));
-      yield* Effect.promise(() => running);
-    }),
+        );
+        const refused = Promise.withResolvers<void>();
+        yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+              if (String(chunk).includes("owns this T3 home")) refused.resolve();
+              return true;
+            }),
+          ),
+          (spy) => Effect.sync(() => spy.mockRestore()),
+        );
+        const launcher = new Launcher(
+          root,
+          yield* Effect.promise(() => readServiceState(statePath)),
+        );
+        let completed = false;
+        const running = launcher.run().finally(() => {
+          completed = true;
+        });
+        yield* Effect.promise(() => refused.promise);
+        assert.isFalse(completed);
+        yield* Effect.promise(() => launcher.stop("SIGTERM"));
+        yield* Effect.promise(() => running);
+      }),
   );
 
-  it.effect("serializes shutdown with launcher recovery", () =>
+  it.effect.skipIf(windows)("serializes shutdown with launcher recovery", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -299,7 +308,7 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
     }),
   );
 
-  it.effect("commits only after the trial reports prepared", () =>
+  it.effect.skipIf(windows)("commits only after the trial reports prepared", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -352,7 +361,7 @@ if (context.update?.status === "pending") {
     }),
   );
 
-  it.effect("rolls back invalid trials with the startup environment", () =>
+  it.effect.skipIf(windows)("rolls back invalid trials with the startup environment", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -502,6 +511,7 @@ setInterval(() => {}, 1_000);
           );
         }
       }),
+    { skip: windows },
   );
 
   it.effect.each(["file", "symlink", "dangling symlink"] as const)(
@@ -581,6 +591,7 @@ if (context.update?.status === "pending") {
         assert.isDefined(updateId);
         assert.isFalse(yield* fs.exists(path.join(root, "runtime", "db-backup", updateId)));
       }),
+    { skip: windows },
   );
 
   const requestRejectedUpdate = (backupSpaceProbe: Partial<BackupSpaceProbe>) =>
@@ -597,6 +608,7 @@ if (context.update?.status === "pending") {
       const encoded = JSON.stringify({ databasePath, replyPath, trialMarker });
       const childSource = `
 import { writeFileSync } from "node:fs";
+
 const paths = ${encoded};
 const context = JSON.parse(process.env.T3_SERVICE_LAUNCHER_CONTEXT);
 if (context.update?.status === "pending") {
@@ -649,7 +661,7 @@ if (context.update?.status === "pending") {
       };
     });
 
-  it.effect("refuses a backup that cannot fit and leaves the server running", () =>
+  it.effect.skipIf(windows)("refuses a backup that cannot fit and leaves the server running", () =>
     Effect.gen(function* () {
       const { reason, trialStarted, state } = yield* requestRejectedUpdate({
         readFreeBytes: () => Promise.resolve(0),
@@ -664,7 +676,7 @@ if (context.update?.status === "pending") {
     }),
   );
 
-  it.effect("refuses the update when free space cannot be checked", () =>
+  it.effect.skipIf(windows)("refuses the update when free space cannot be checked", () =>
     Effect.gen(function* () {
       const { reason, trialStarted, state } = yield* requestRejectedUpdate({
         readFreeBytes: () => Promise.reject(new Error("statfs unavailable")),
@@ -680,7 +692,7 @@ if (context.update?.status === "pending") {
     }),
   );
 
-  it.effect("records no update when the server exits during the backup check", () =>
+  it.effect.skipIf(windows)("records no update when the server exits during the backup check", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

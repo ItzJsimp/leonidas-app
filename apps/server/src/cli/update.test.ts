@@ -23,6 +23,9 @@ import {
   updateCommand,
 } from "./update.ts";
 
+// Skipped on Windows: this simulates a Unix PATH, split on ":", and a temp path holds a drive colon.
+const windows = process.platform === "win32";
+
 afterEach(() => vi.restoreAllMocks());
 
 it.effect.each([
@@ -132,7 +135,7 @@ it.layer(NodeServices.layer)("t3 update launcher", (it) => {
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  it.effect("finds the launcher a bare command name resolved to on PATH", () =>
+  it.effect.skipIf(windows)("finds the launcher a bare command name resolved to on PATH", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
