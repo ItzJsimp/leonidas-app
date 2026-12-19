@@ -1103,6 +1103,7 @@ function renderFeedEntry(
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
         surfaceColor={props.screenColor}
+        renderBrief={props.renderReasoning}
       />
     );
   }

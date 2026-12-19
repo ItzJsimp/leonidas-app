@@ -13,8 +13,9 @@ import type {
   ProviderInstanceId,
   ServerProvider,
 } from "@t3tools/contracts";
+import { DateTime } from "effect";
 import { Atom } from "effect/reactivity";
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -22,6 +23,7 @@ import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIco
 import { environmentThreadDetails } from "../../state/threads";
 import { serverEnvironment } from "../../state/server";
 import { ThreadContextDivider } from "./thread-context-divider";
+import { formatHandoffTokens, resolveHandoffSessionPosition } from "./thread-handoff-session";
 
 type HandoffProvider = ServerProvider & {
   readonly driverKind: ServerProvider["driver"];
@@ -44,11 +46,100 @@ function handoffEndpointsAtom(
   });
 }
 
+function handoffPositionAtom(
+  environmentId: EnvironmentId,
+  { item, sourceThreadId }: OrchestrationV2ProjectedTurnItem,
+) {
+  let previous: ReturnType<typeof resolveHandoffSessionPosition> | null = null;
+  const ref = scopeThreadRef(environmentId, sourceThreadId);
+  return Atom.make((get) => {
+    const items = get(environmentThreadDetails.threadAtom(ref))?.projection?.turnItems ?? [];
+    const next = resolveHandoffSessionPosition(
+      items.map((entry) => ({
+        id: entry.id,
+        type: entry.type,
+        ...("strategy" in entry && typeof entry.strategy === "string"
+          ? { strategy: entry.strategy }
+          : {}),
+      })),
+      item.id,
+    );
+    if (
+      previous === null ||
+      previous.fromSession !== next.fromSession ||
+      previous.totalSessions !== next.totalSessions
+    ) {
+      previous = next;
+    }
+    return previous;
+  });
+}
+
+function formatHandoffTime(item: { completedAt: DateTime.Utc | null; updatedAt: DateTime.Utc }) {
+  const date = new Date(DateTime.formatIso(item.completedAt ?? item.updatedAt));
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+
+function HandoffSessionCard(props: {
+  projectedItem: OrchestrationV2ProjectedTurnItem;
+  environmentId: EnvironmentId;
+  iconColor: ColorValue;
+  renderBrief: (markdown: string) => ReactNode;
+}) {
+  const { item } = props.projectedItem;
+  const positionAtom = useMemo(
+    () => handoffPositionAtom(props.environmentId, props.projectedItem),
+    [props.environmentId, props.projectedItem],
+  );
+  const position = useAtomValue(positionAtom);
+  const [open, setOpen] = useState(true);
+  if (item.type !== "handoff") return null;
+  const brief = item.brief;
+  const meta = [
+    brief ? `${brief.turnCount} turns` : null,
+    brief
+      ? `${formatHandoffTokens(brief.tokensBefore)} to ${formatHandoffTokens(brief.briefTokens)} tokens`
+      : null,
+    `handed off at ${formatHandoffTime(item)}`,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+  const summary = item.summary?.trim() ?? "";
+  return (
+    <View className="mb-3 w-full max-w-full gap-2 rounded-lg bg-subtle px-3 py-2">
+      <View className="flex-row items-center gap-2">
+        <SymbolView
+          name="arrow.left.arrow.right"
+          size={12}
+          tintColor={props.iconColor}
+          type="monochrome"
+        />
+        <Text className="min-w-0 flex-1 font-t3-medium text-sm text-foreground">
+          Continued from session {position.fromSession} of {position.totalSessions}
+        </Text>
+        {summary.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            onPress={() => setOpen((current) => !current)}
+          >
+            <Text className="text-xs text-foreground-muted">{open ? "Hide" : "Show"}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text className="text-xs text-foreground-muted">{meta}</Text>
+      {open && summary.length > 0 ? <View>{props.renderBrief(summary)}</View> : null}
+    </View>
+  );
+}
+
 export function ThreadHandoffRow(props: {
   environmentId: EnvironmentId;
   projectedItem: OrchestrationV2ProjectedTurnItem;
   iconColor: ColorValue;
   surfaceColor: string;
+  renderBrief: (markdown: string) => ReactNode;
 }) {
   const { item } = props.projectedItem;
   const endpointsAtom = useMemo(
@@ -56,6 +147,16 @@ export function ThreadHandoffRow(props: {
     [props.environmentId, props.projectedItem],
   );
   const endpoints = useAtomValue(endpointsAtom);
+  if (item.type === "handoff" && item.strategy === "agent_brief") {
+    return (
+      <HandoffSessionCard
+        projectedItem={props.projectedItem}
+        environmentId={props.environmentId}
+        iconColor={props.iconColor}
+        renderBrief={props.renderBrief}
+      />
+    );
+  }
   if (item.type !== "handoff" || endpoints === null) return null;
   const color = item.status === "failed" ? "#e11d48" : props.iconColor;
   return (
