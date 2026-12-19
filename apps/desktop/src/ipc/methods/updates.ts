@@ -3,12 +3,15 @@ import {
   DesktopUpdateChannelSchema,
   DesktopUpdateCheckResultSchema,
   DesktopUpdateStateSchema,
+  ReleaseControlAction,
+  ReleaseControlResult,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
+import { runReleaseControl, type Gh } from "../../updates/releaseControl.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 
@@ -76,4 +79,35 @@ export const checkForUpdate = DesktopIpc.makeIpcMethod({
     const updates = yield* DesktopUpdates.DesktopUpdates;
     return yield* updates.check("web-ui");
   }),
+});
+
+export class ReleaseControlError extends Schema.TaggedError<ReleaseControlError>()(
+  "ReleaseControlError",
+  { message: Schema.String },
+) {}
+
+/** Dev only: refuses unless
+ this app runs a staged local build. `gh` is a seam for tests. */
+export const releaseControlWith = (gh?: Gh) =>
+  Effect.fn("desktop.ipc.updates.releaseControl")(function* (action: ReleaseControlAction) {
+    const state = yield* (yield* DesktopUpdates.DesktopUpdates).getState;
+    if (state.runningLocalSha === undefined) {
+      return yield* Effect.fail(
+        new ReleaseControlError({ message: "Release controls need a staged local build." }),
+      );
+    }
+    return yield* Effect.tryPromise({
+      try: () => runReleaseControl(action, gh),
+      catch: (cause) =>
+        new ReleaseControlError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+  });
+
+export const releaseControl = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.RELEASE_CONTROL_CHANNEL,
+  payload: ReleaseControlAction,
+  result: ReleaseControlResult,
+  handler: releaseControlWith(),
 });
