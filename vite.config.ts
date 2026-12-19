@@ -221,6 +221,11 @@ export default defineConfig({
         rules: { "t3code/require-disposable-render": "error" },
       },
       {
+        // Ratchet: widen folder by folder. A bare `.map(fn)` passes the index as fn's 2nd argument.
+        files: ["apps/web/src/wordHelp/**"],
+        rules: { "unicorn/no-array-callback-reference": "error" },
+      },
+      {
         files: ["apps/web/src/**/*.tsx"],
         excludeFiles: ["**/*.test.tsx"],
         rules: { "t3code/require-group-keyboard": "error" },
