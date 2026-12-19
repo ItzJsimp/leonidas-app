@@ -75,7 +75,20 @@ describe("health events", () => {
 
 describe("every event keeps private text out", () => {
   const hostile = ["C:/Users/x", "my prompt", "sk-123", "a@b.com", "/home/me/code.ts"];
-  const fields = ["step", "feature", "element", "kind", "providers", "message", "path", "title"];
+  const fields = [
+    "step",
+    "feature",
+    "element",
+    "kind",
+    "providers",
+    "provider",
+    "target",
+    "effort",
+    "status",
+    "message",
+    "path",
+    "title",
+  ];
 
   it.each(USAGE_EVENT_NAMES)("%s never carries a hostile string", (name) => {
     for (const text of hostile) {

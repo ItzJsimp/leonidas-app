@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 
 import {
   IMAGE_SOURCE_CHECKING,
+  type ImageExpand,
   type ImageItem,
   type ImageSourceStatus,
   type ImagesState,
@@ -32,6 +33,7 @@ const HYDRATE_LIMIT = 60;
 
 interface Entry {
   maskPng: string | null;
+  readonly expand: ImageExpand | null;
   readonly referenceName: string | null;
   readonly id: string;
   readonly jobId: string;
@@ -150,6 +152,7 @@ export class ImagesEngine {
         id: `disk-${image.name}`,
         referenceName: null,
         maskPng: null,
+        expand: null,
         jobId: "disk",
         workspaceRoot,
         prompt: image.recipe.prompt,
@@ -258,6 +261,7 @@ export class ImagesEngine {
     readonly clientRequestId?: string;
     readonly referenceItemId?: string;
     readonly maskPng?: string;
+    readonly expand?: ImageExpand;
   }): { readonly jobId: string; readonly queued: number } {
     const requestKey = input.clientRequestId
       ? `${input.workspaceRoot}\0${input.clientRequestId}`
@@ -270,6 +274,7 @@ export class ImagesEngine {
       width: input.width ?? 1024,
       height: input.height ?? 1024,
       referenceItemId: input.referenceItemId ?? null,
+      expand: input.expand ?? null,
       mask: input.maskPng
         ? NodeCrypto.createHash("sha256").update(input.maskPng).digest("hex")
         : null,
@@ -310,6 +315,18 @@ export class ImagesEngine {
       input.modelIds.some((id) => id !== "flux2klein" && id !== "birefnet" && id !== "upscale")
     )
       throw new Error("Image edits need FLUX.2 klein 4B.");
+    const expand = input.expand;
+    const expandTotal = expand ? expand.left + expand.top + expand.right + expand.bottom : 0;
+    if (expand && expandTotal > 0) {
+      if (!reference || input.maskPng || input.modelIds.some((id) => id !== "flux2klein"))
+        throw new Error("Expand needs a reference image and FLUX.2 klein 4B, and no brush mask.");
+      if (
+        reference.width + expand.left + expand.right > 2048 ||
+        reference.height + expand.top + expand.bottom > 2048
+      )
+        throw new Error("The expanded image can be 2048 pixels on each side at most.");
+    }
+    const expandSize = expand && expandTotal > 0 ? expand : null;
     if (!reference && input.modelIds.includes("birefnet"))
       throw new Error("Choose an image before removing its background.");
     if (
@@ -325,6 +342,7 @@ export class ImagesEngine {
         id: `${jobId}-${String(index)}`,
         referenceName: reference?.name ?? null,
         maskPng: input.maskPng ?? null,
+        expand: expandSize,
         jobId,
         workspaceRoot: input.workspaceRoot,
         prompt: input.prompt,
@@ -336,11 +354,15 @@ export class ImagesEngine {
         width:
           reference && (planned.modelId === "birefnet" || planned.modelId === "upscale")
             ? reference.width
-            : (input.width ?? 1024),
+            : expandSize && reference
+              ? reference.width + expandSize.left + expandSize.right
+              : (input.width ?? 1024),
         height:
           reference && (planned.modelId === "birefnet" || planned.modelId === "upscale")
             ? reference.height
-            : (input.height ?? 1024),
+            : expandSize && reference
+              ? reference.height + expandSize.top + expandSize.bottom
+              : (input.height ?? 1024),
         createdAt,
         status: "waiting",
         startedAt: null,
@@ -536,6 +558,7 @@ export class ImagesEngine {
           height: entry.height,
           ...(referenceImage ? { referenceImage } : {}),
           ...(maskImage ? { maskImage } : {}),
+          ...(entry.expand ? { expand: entry.expand } : {}),
         },
         {
           signal: this.abort.signal,

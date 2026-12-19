@@ -24,6 +24,9 @@ import { TaskPeek } from "./TaskPeek";
 import { TaskCapPill, TaskScopePicker } from "./TaskScopePicker";
 import { TaskShortcutMap } from "./TaskShortcutMap";
 import { TaskSkeleton } from "./TaskSkeleton";
+import { SavedViewTabs } from "./SavedViewTabs";
+import { activeSavedView, savedViewPrefs } from "./savedViews.logic";
+import { useSavedViews } from "./useSavedViews";
 import { TaskPresetTabs, TaskPropertiesMenu, TaskViewSwitcher } from "./TaskViewBar";
 import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
@@ -187,6 +190,7 @@ export function TasksPage() {
   });
 
   const actions = inPractice ? practice.actions : realActions;
+  const saved = useSavedViews(board.environmentId, board.member);
 
   useEffect(() => {
     try {
@@ -322,7 +326,8 @@ export function TasksPage() {
   const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
   const openInLens = board.scopedTasks.filter(isOpen).length;
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
-  const preset = prefs.view === "needs-you" ? null : activePreset(prefs);
+  const savedActive = activeSavedView(saved.views, prefs);
+  const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
   const changeView = (view: TasksView) => {
     patchPrefs(
       view === "roadmap"
@@ -542,7 +547,7 @@ export function TasksPage() {
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border pr-3 pl-1">
+          <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-border pr-3 pl-1 [scrollbar-width:none]">
             <TaskPresetTabs
               active={preset}
               counts={board.presetCounts}
@@ -553,6 +558,19 @@ export function TasksPage() {
                 onOpen: () => changeView("needs-you"),
               }}
             />
+            {saved.enabled && board.aiosRoot && !inPractice ? (
+              <SavedViewTabs
+                views={saved.views}
+                activeId={savedActive?.id ?? null}
+                onPick={(view) => {
+                  setQuery("");
+                  setPrefs(savedViewPrefs(view));
+                  setSelectedId(null);
+                }}
+                onRemove={(view) => saved.remove(view.id)}
+                onSave={(name) => saved.save(name, prefs)}
+              />
+            ) : null}
             {prefs.view !== "roadmap" ? (
               <div className="ml-auto hidden shrink-0 @2xl/tasks:block">{ownerPicker}</div>
             ) : null}

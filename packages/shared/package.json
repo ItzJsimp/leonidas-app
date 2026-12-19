@@ -571,6 +571,10 @@
       "types": "./src/atomicWrite.ts",
       "import": "./src/atomicWrite.ts"
     },
+    "./deltaBundle": {
+      "types": "./src/deltaBundle.ts",
+      "import": "./src/deltaBundle.ts"
+    },
     "./mcpResponsePayloads": {
       "types": "./src/mcpResponsePayloads.ts",
       "import": "./src/mcpResponsePayloads.ts"

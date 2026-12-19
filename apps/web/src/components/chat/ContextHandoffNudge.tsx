@@ -5,26 +5,36 @@ import { Button } from "../ui/button";
 
 export function ContextHandoffNudge({
   chatKey,
+  session,
   contextWindow,
   onHandoff,
 }: {
   readonly chatKey: string;
+  /** The session this chat is in. Each handoff starts the next one. */
+  readonly session: number;
   readonly contextWindow: ContextWindowSnapshot | null;
   readonly onHandoff?: () => void;
 }) {
-  const shown = useRef(false);
+  const shown = useRef<{ readonly session: number; toastId?: string }>(null);
   const shouldNudge = shouldNudgeContextHandoff(contextWindow);
 
+  // A handoff answers the nudge of the session before it.
   useEffect(() => {
-    if (!shouldNudge || shown.current) return;
-    const storageKey = `context-handoff-nudge:${chatKey}`;
+    const open = shown.current;
+    if (open?.toastId && open.session !== session) toastManager.close(open.toastId);
+  }, [session]);
+
+  useEffect(() => {
+    if (!shouldNudge || shown.current?.session === session) return;
+    const storageKey = `context-handoff-nudge:${chatKey}${session > 1 ? `:${session}` : ""}`;
     try {
       if (window.localStorage.getItem(storageKey) === "shown") return;
       window.localStorage.setItem(storageKey, "shown");
     } catch {
       // Storage can be disabled; still show only once while this chat is mounted.
     }
-    shown.current = true;
+    const open: { session: number; toastId?: string } = { session };
+    shown.current = open;
     const toastId = toastManager.add({
       type: "info",
       title: "Think about a handoff",
@@ -54,7 +64,8 @@ export function ContextHandoffNudge({
         onClick: () => toastManager.close(toastId),
       },
     });
-  }, [chatKey, shouldNudge, onHandoff]);
+    open.toastId = toastId;
+  }, [chatKey, session, shouldNudge, onHandoff]);
 
   // No line when the service hides its memory size: the user cannot act on it.
   return null;

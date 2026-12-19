@@ -3508,6 +3508,14 @@ export const layerWsRpc = (
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.capSet(projects, input)),
           ),
+        [WS_METHODS.taskBoardViews]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => taskBoard.viewsList(projects, input)),
+          ),
+        [WS_METHODS.taskBoardViewsSet]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => taskBoard.viewsSet(projects, input)),
+          ),
         [WS_METHODS.aiosLimits]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.aiosLimits(projects, input.workspaceId)),

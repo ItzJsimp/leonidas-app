@@ -82,6 +82,7 @@ import {
   TriangleAlertIcon,
   ListChecksIcon,
 } from "lucide-react";
+import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { cn } from "~/lib/utils";
 import { type SnoozePreset, resolveSnoozePresets, pickSnoozePreset } from "../Sidebar.snooze";
@@ -1262,6 +1263,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
     />
   ) : null;
 
+  const session = 1 + (thread.handoffCount ?? 0);
+  const sessionChip =
+    session > 1 ? (
+      <Badge variant="solid-info" size="chip" className="shrink-0">
+        Session {session}
+      </Badge>
+    ) : null;
+
   if (variant === "slim") {
     return (
       <li
@@ -1319,6 +1328,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
             </span>
             {draftIndicator}
             {title}
+            {sessionChip}
             {pinIndicator}
             {starIndicator}
             {terminalStatusIcon}
@@ -1445,6 +1455,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   const diff = latestRunDiff(thread);
   // Only the provider icon would remain, so the row drops the line instead of leaving it blank.
   const metaLineEmpty =
+    !sessionChip &&
     !props.projectDisplayName &&
     !thread.branch &&
     !showsScratchMachine &&
@@ -1710,6 +1721,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                 metaLineEmpty && "hidden",
               )}
             >
+              {sessionChip}
               {props.project ? (
                 <ProjectFavicon project={props.project} className="size-4 shrink-0" />
               ) : null}

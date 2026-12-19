@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import {
+  ImageExpand,
   ImageInstallModelId,
   ImagesCancelInput,
   ImagesGenerateInput,
@@ -133,6 +134,21 @@ export const ImagesToolkit = Toolkit.make(
     parameters: Schema.Struct({
       projectId: Schema.optional(ProjectId),
       referenceItemId: TrimmedNonEmptyString,
+      clientRequestId: ClientRequestId,
+      userApproved: Schema.optional(Schema.Boolean),
+      turnOffApproval: Schema.optional(Schema.Boolean),
+    }),
+    success: ImagesGenerateResult,
+  }),
+  Tool.make("leo_images_expand", {
+    ...common,
+    description:
+      "Expand a library image past its edges with FLUX.2 klein. Pass its id as referenceItemId, pixels to add per side in expand (multiples of 64), and prompt for what to draw in the new area. The result can be 2048 pixels per side at most. Same approval rule as leo_images_generate.",
+    parameters: Schema.Struct({
+      projectId: Schema.optional(ProjectId),
+      referenceItemId: TrimmedNonEmptyString,
+      expand: ImageExpand,
+      prompt: ImagesGenerateInput.fields.prompt,
       clientRequestId: ClientRequestId,
       userApproved: Schema.optional(Schema.Boolean),
       turnOffApproval: Schema.optional(Schema.Boolean),

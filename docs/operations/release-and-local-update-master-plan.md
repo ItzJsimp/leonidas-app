@@ -106,3 +106,19 @@ flowchart LR
 - Zero AIOS or developer files required: normal users never see the Dev Flight Deck, local hot-apply slots, or healer tooling.
 - Fallback safety: packaged `resources/server.asar` always remains intact and bootable as the ultimate rollback target.
 - No personal data or machine-specific paths committed into this repository.
+
+## Phase 5 status
+
+Slice 1 is built: `packages/shared/src/deltaBundle.ts` (sign, verify, classify), `scripts/build-delta-bundle.ts` and the manual `delta-bundle.yml` workflow. Not built yet:
+
+- The app does not download, verify or apply a bundle. The slot loader still requires the slot `appVersion` to equal the installed version, so it must compare the bundle's `nativeBase` instead.
+- The workflow is not wired into `team-release.yml`, and the full Windows installer still builds for every release.
+- Gatekeeper and SmartScreen checks have not run. The staged slot stays Windows-only until they do.
+
+Signing key: Ed25519. The private half is the `DELTA_SIGNING_KEY` repo secret and exists nowhere else. To rotate, generate a new pair, set the secret and replace this public key in the app.
+
+```
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAFNr7m2enOjVwU1dEkJ/wB4Rt3FG1RKTLzPFN2UaXFyc=
+-----END PUBLIC KEY-----
+```

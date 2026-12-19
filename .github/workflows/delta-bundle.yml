@@ -1,0 +1,47 @@
+name: Delta bundle
+
+# Builds and signs a JS-only bundle for a release and attaches it. Nothing downloads it yet:
+# the app checks bundles only behind a dev setting (phase 5, slice 1).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the bundle to, such as v0.125.0"
+        required: true
+      native_base:
+        description: "Installer version whose native files the bundle runs on"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: Build and sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INPUT_TAG: ${{ inputs.tag }}
+      INPUT_BASE: ${{ inputs.native_base }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check the change is JS only
+        run: |
+          set -euo pipefail
+          KIND=$(node scripts/build-delta-bundle.ts classify "v${INPUT_BASE}")
+          echo "Change since v${INPUT_BASE}: $KIND"
+          [ "$KIND" = "js-only" ] || { echo "::error::Native files changed, so this release needs a full installer."; exit 1; }
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+      - name: Build the server and client
+        run: vp run build
+        working-directory: apps/server
+      - name: Pack and sign
+        env:
+          DELTA_SIGNING_KEY: ${{ secrets.DELTA_SIGNING_KEY }}
+        run: node scripts/build-delta-bundle.ts build "${INPUT_TAG#v}" "${INPUT_BASE}" delta-out
+      - name: Attach to the release
+        run: gh release upload "${INPUT_TAG}" delta-out/* --clobber

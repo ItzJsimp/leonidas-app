@@ -2002,6 +2002,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   ),
   itemCount: NonNegativeInt,
   visibleItemCount: NonNegativeInt,
+  /** User handoffs in this chat, for the sidebar session chip. Omitted when there are none. */
+  handoffCount: Schema.optional(NonNegativeInt),
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
   archivedAt: Schema.NullOr(Schema.DateTimeUtc),

@@ -3,7 +3,7 @@
   "name": "Leonidas Code",
   "currentVersion": "0.34.0",
   "targetVersion": "1.0.0",
-  "releaseDefinition": "One Leonidas app for beginner and aspiring vibe coders: harness, personalized AIOS, dictation and clipboard as one supported workflow on Windows, with remote web access (Mac follows launch, per Jake 2026-10-13). V1.0 is the explicit public launch and needs Jake's approval after the five-user and 20-user gates pass.",
+  "releaseDefinition": "One Leonidas app for beginner and aspiring vibe coders: harness, personalized AIOS, dictation and clipboard as one supported workflow on Windows, with remote web access (Mac follows launch, per Jake 2026-10-13). V1.0 is the explicit public launch and needs Jake's approval. The five-user and 20-user test gates are waived (Jake 2026-12-18): no test users available.",
   "milestones": [
     {
       "version": "0.35.0",

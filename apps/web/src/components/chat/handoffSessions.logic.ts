@@ -54,6 +54,52 @@ export function sessionPillLabel(total: number): string | null {
   return total >= 2 ? `Session ${total} of ${total}` : null;
 }
 
+interface BriefSection {
+  /** Short row label, or null for text before the first heading. */
+  readonly label: string | null;
+  readonly body: string;
+}
+
+const BRIEF_LABELS: Record<string, string> = {
+  "settled decisions": "Settled",
+  "current state": "State",
+  "next steps": "Next",
+  "open questions": "Open",
+};
+
+/** The brief's `##` sections as label-and-text rows. A `##` inside a code fence stays text. */
+export function splitBriefSections(brief: string): ReadonlyArray<BriefSection> {
+  const sections: Array<{ label: string | null; lines: Array<string> }> = [
+    { label: null, lines: [] },
+  ];
+  let fenced = false;
+  for (const line of brief.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    const heading = fenced ? null : /^##[ \t]+(.+?)\s*$/.exec(line);
+    if (heading === null) sections.at(-1)!.lines.push(line);
+    else {
+      const title = heading[1]!;
+      sections.push({ label: BRIEF_LABELS[title.toLowerCase()] ?? title, lines: [] });
+    }
+  }
+  return sections.flatMap(({ label, lines }) => {
+    const body = lines.join("\n").trim();
+    return body === "" ? [] : [{ label, body }];
+  });
+}
+
+/**
+ * The usage of the newest session. A report from before the newest handoff belongs to the
+ * session that ended, so it counts as no report.
+ */
+export function usageSinceHandoff<T extends { readonly updatedAt: string }>(
+  usage: T | null,
+  handoffAt: string | null,
+): T | null {
+  if (usage === null || handoffAt === null) return usage;
+  return Date.parse(usage.updatedAt) > Date.parse(handoffAt) ? usage : null;
+}
+
 /** "handed off at 3:42 PM" time, 12-hour. */
 export function formatHandoffTime(iso: string): string {
   const date = new Date(iso);

@@ -178,7 +178,10 @@ Never git push yourself. Never use mouse or keyboard automation. Last line: HEAL
         Write-Log "healing $key (try $($entry.tries))"
         Push-Location $repoRoot
         try { $output = & claude @claudeArgs 2>&1 | Out-String } finally { Pop-Location }
-        $last = (($output.Trim() -split "`n") | Select-Object -Last 1).Trim()
+        # A SessionEnd hook may print after the agent's verdict, so look for the verdict line, not the last line.
+        $lines = @(($output.Trim() -split "`n") | ForEach-Object { $_.Trim() })
+        $last = @($lines | Where-Object { $_ -match '^(NOT )?HEALED' } | Select-Object -Last 1)[0]
+        if (-not $last) { $last = $lines[-1] }
         Write-Log "agent finished ${key}: $last"
         if ($last -like 'HEALED*') { $entry.state = 'fixed'; Save-Ledger $ledger }
     } catch {

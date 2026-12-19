@@ -42,6 +42,19 @@ export const taskBoardCapSet = createEnvironmentRpcCommand(connectionAtomRuntime
   tag: WS_METHODS.taskBoardCapSet,
 });
 
+/** The member's saved Tasks views, kept on the server so they follow the member to every device. */
+export const taskBoardViewsQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:task-board:views",
+  tag: WS_METHODS.taskBoardViews,
+  staleTimeMs: 3_000,
+  idleTtlMs: 30_000,
+});
+
+export const taskBoardViewsSet = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:task-board:views-set",
+  tag: WS_METHODS.taskBoardViewsSet,
+});
+
 export const aiosLimitsQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:aios-limits",
   tag: WS_METHODS.aiosLimits,

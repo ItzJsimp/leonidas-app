@@ -47,3 +47,39 @@ export function flux2kleinEdit(
       : {}),
   };
 }
+
+/**
+ * Pads the reference with ComfyUI's outpaint node, lets klein fill the new border,
+ * then pastes the result back so the original pixels stay as they were.
+ */
+export function flux2kleinExpand(
+  input: WorkflowInput & {
+    readonly image: string;
+    readonly expand: { left: number; top: number; right: number; bottom: number };
+  },
+): ComfyWorkflow {
+  const edit = flux2kleinEdit(input);
+  return {
+    ...edit,
+    "30": {
+      class_type: "ImagePadForOutpaint",
+      inputs: { image: ["4", 0], ...input.expand, feathering: 0 },
+    },
+    "18": {
+      class_type: "ImageScaleToTotalPixels",
+      inputs: { image: ["30", 0], upscale_method: "lanczos", megapixels: 1, resolution_steps: 64 },
+    },
+    "31": {
+      class_type: "ImageCompositeMasked",
+      inputs: {
+        destination: ["30", 0],
+        source: ["13", 0],
+        x: 0,
+        y: 0,
+        resize_source: true,
+        mask: ["30", 1],
+      },
+    },
+    "14": { class_type: "PreviewImage", inputs: { images: ["31", 0] } },
+  };
+}

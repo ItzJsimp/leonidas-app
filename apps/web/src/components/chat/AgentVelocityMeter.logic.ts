@@ -49,7 +49,7 @@ export interface TurnSpeedSample {
   readonly timestamp: number;
 }
 
-function parseTimestamp(timestamp: unknown): number | null {
+export function parseTimestamp(timestamp: unknown): number | null {
   if (!timestamp) return null;
   if (typeof timestamp === "string") {
     const ms = Date.parse(timestamp);
@@ -131,7 +131,7 @@ export function calculateRollingVelocity(
 /**
  * Checks if a turn item represents an active tool call or system action.
  */
-function isToolCallItem(item: OrchestrationV2TurnItem): boolean {
+export function isToolCallItem(item: OrchestrationV2TurnItem): boolean {
   return (
     item.type === "command_execution" ||
     item.type === "file_change" ||
@@ -232,7 +232,7 @@ export function analyzeToolCallCadence(
  * a call with no end is clipped to the window end, and only this turn's items count. Stream
  * timestamps are item-level, so rates built on this are approximations, not token-level timings.
  */
-function measureTurnTiming(
+export function measureTurnTiming(
   turnId: string,
   items: ReadonlyArray<OrchestrationV2TurnItem>,
   startMs: number,

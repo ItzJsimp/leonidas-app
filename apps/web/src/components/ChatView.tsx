@@ -5,6 +5,8 @@ import { resolveThreadDetailsModelSelection } from "./chat/threadDetailsModelSel
 import { useComposerOutputActions } from "./chat/useComposerOutputActions";
 import { deriveAgentActivity } from "../agentActivity";
 import { reportMessageSent } from "../lib/usageAnalytics/reportMessageSent";
+import { sendUsageEvent } from "../lib/usageAnalytics/sendUsageEvent";
+import { selectionEffort, useTurnLatencyTelemetry } from "./usageAnalytics/useTurnLatencyTelemetry";
 import { setFeedbackActiveModel } from "./feedback/feedbackContext";
 import { deriveVelocitySummary } from "./chat/AgentVelocityMeter.logic";
 import { ThreadGoalControls } from "./chat/ThreadGoalControls";
@@ -537,6 +539,7 @@ import { useRepeatTipStore } from "../teach/repeatTipStore";
 import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
+import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
 import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
@@ -2060,6 +2063,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const handleReconnectActiveEnvironment = useCallback(
     async (environmentId: EnvironmentId) => {
+      sendUsageEvent("retry_pressed", { target: "reconnect" });
       const result = await retryEnvironment(environmentId);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
@@ -2077,6 +2081,10 @@ export default function ChatView(props: ChatViewProps) {
   const disconnectDelayElapsed = useEnvironmentDisconnectDelay(
     activeEnvironmentUnavailable ? activeEnvironment.environmentId : null,
   );
+  // Only after the 20 s delay, so a short blip is not counted. Fires once for each outage.
+  useEffect(() => {
+    if (disconnectDelayElapsed) sendUsageEvent("error_shown", { kind: "connection_lost" });
+  }, [disconnectDelayElapsed]);
   const canDisconnectActiveEnvironment =
     disconnectDelayElapsed &&
     activeEnvironment !== null &&
@@ -3052,13 +3060,20 @@ export default function ChatView(props: ChatViewProps) {
       ),
     [activeThreadLiveTokenUsage, serverVisibleTurnItems, serverProjection],
   );
+  const activeTurnItems = useMemo(
+    () => serverVisibleTurnItems?.map((row) => row.item) ?? [],
+    [serverVisibleTurnItems],
+  );
   const activeVelocitySummary = useMemo(
-    () =>
-      deriveVelocitySummary(
-        serverProjection?.providerTurns ?? [],
-        serverVisibleTurnItems?.map((row) => row.item) ?? [],
-      ),
-    [serverProjection?.providerTurns, serverVisibleTurnItems],
+    () => deriveVelocitySummary(serverProjection?.providerTurns ?? [], activeTurnItems),
+    [serverProjection?.providerTurns, activeTurnItems],
+  );
+  useTurnLatencyTelemetry(
+    serverProjection?.providerTurns,
+    activeTurnItems,
+    selectedProvider,
+    selectionEffort(activeThread?.modelSelection.options),
+    serverRuntime?.lastErrorClass,
   );
   const pendingBackgroundTasks = useMemo(() => {
     if (serverProjection === null || serverProjection === undefined) {
@@ -3508,6 +3523,7 @@ export default function ChatView(props: ChatViewProps) {
       // One retry per failed run: a second click lands after the run is preparing again.
       if (!activeThreadRef || retryingWorkspacePreparationRunIds.has(runId)) return;
       retryingWorkspacePreparationRunIds.add(runId);
+      sendUsageEvent("retry_pressed", { target: "workspace" });
       void retryWorkspacePreparation({
         environmentId: activeThreadRef.environmentId,
         input: { threadId: activeThreadRef.threadId, runId },
@@ -8690,17 +8706,17 @@ export default function ChatView(props: ChatViewProps) {
     if (lightCopyUnavailable || !activeThread) return;
     void onForkFromRun({ sourceThreadId: activeThread.id, runId: lightCopyRunId, light: true });
   };
-  const handoffSessionCount = useMemo(
+  const briefHandoffs = useMemo(
     () =>
-      1 +
       timelineEntries.filter(
         (entry) =>
           entry.kind === "event" &&
           entry.projectedItem.item.type === "handoff" &&
           entry.projectedItem.item.strategy === "agent_brief",
-      ).length,
+      ),
     [timelineEntries],
   );
+  const handoffSessionCount = 1 + briefHandoffs.length;
   const onCompactContext = () => {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
@@ -11111,7 +11127,11 @@ export default function ChatView(props: ChatViewProps) {
           <ContextHandoffNudge
             key={routeThreadKey}
             chatKey={routeThreadKey}
-            contextWindow={activeContextWindow}
+            session={handoffSessionCount}
+            contextWindow={usageSinceHandoff(
+              activeContextWindow,
+              briefHandoffs.at(-1)?.createdAt ?? null,
+            )}
             {...(handoffUnavailable ? {} : { onHandoff })}
           />
         ) : null}
