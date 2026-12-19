@@ -6,7 +6,7 @@ export type Gh = (args: ReadonlyArray<string>) => Promise<string>;
 
 const REPO = "ItzJsimp/leonidas-app";
 
-export const runGh: Gh = (args) =>
+const runGh: Gh = (args) =>
   new Promise((resolve, reject) => {
     NodeChildProcess.execFile(
       "gh",
