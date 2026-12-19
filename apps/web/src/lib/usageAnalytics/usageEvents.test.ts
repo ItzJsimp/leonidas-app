@@ -82,6 +82,8 @@ describe("every event keeps private text out", () => {
     "kind",
     "providers",
     "provider",
+    "target",
+    "effort",
     "status",
     "message",
     "path",

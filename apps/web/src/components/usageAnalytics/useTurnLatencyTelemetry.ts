@@ -1,4 +1,5 @@
 import type { OrchestrationV2ProviderTurn, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
 import { useEffect, useRef } from "react";
 
 import {
@@ -22,6 +23,7 @@ export function collectTurnLatency(
   turns: ReadonlyArray<OrchestrationV2ProviderTurn>,
   items: ReadonlyArray<OrchestrationV2TurnItem>,
   provider: string | null,
+  effort: string | null,
   seen: Set<string>,
   now: number,
 ): Array<Record<string, unknown>> {
@@ -42,23 +44,45 @@ export function collectTurnLatency(
       ms_tools: toolWaitMs,
       tool_calls: own.filter(isToolCallItem).length,
       provider,
+      effort,
       status: turn.status,
     });
   }
   return out;
 }
 
-/** Performance switch: one `turn_latency` event for each turn of the open chat that finishes. */
+/** The effort word in a thread's model options, if any. The event keeps only known levels. */
+export function selectionEffort(
+  options: ReadonlyArray<{ readonly id: string; readonly value: unknown }> | undefined,
+): string | null {
+  const found = options?.find(
+    (option) => REASONING_EFFORT_OPTION_IDS.includes(option.id) && typeof option.value === "string",
+  );
+  return typeof found?.value === "string" ? found.value : null;
+}
+
+/**
+ * Performance switch: one `turn_latency` event for each turn of the open chat that finishes, and
+ * one `error_shown` for a failed turn. `failureClass` is the run's fixed failure class.
+ */
 export function useTurnLatencyTelemetry(
   turns: ReadonlyArray<OrchestrationV2ProviderTurn> | undefined,
   items: ReadonlyArray<OrchestrationV2TurnItem>,
   provider: string | null,
+  effort: string | null,
+  failureClass: string | null | undefined,
 ): void {
   const seen = useRef(new Set<string>());
   useEffect(() => {
     if (!turns) return;
-    for (const props of collectTurnLatency(turns, items, provider, seen.current, Date.now())) {
+    const now = Date.now();
+    for (const props of collectTurnLatency(turns, items, provider, effort, seen.current, now)) {
       sendUsageEvent("turn_latency", props);
+      if (props.status === "failed") {
+        sendUsageEvent("error_shown", {
+          kind: failureClass === "provider_error" ? "provider_error" : "turn_failed",
+        });
+      }
     }
-  }, [turns, items, provider]);
+  }, [turns, items, provider, effort, failureClass]);
 }

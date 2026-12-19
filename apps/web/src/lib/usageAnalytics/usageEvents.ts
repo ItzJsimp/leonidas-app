@@ -38,6 +38,7 @@ export const USAGE_EVENT_NAMES = [
   "ui_smoothness",
   "resource_sample",
   "turn_latency",
+  "retry_pressed",
   "feature_first_use",
   "rage_click",
   "cohort_return",
@@ -89,7 +90,27 @@ export const USAGE_COHORT_DAYS = [1, 7, 30] as const;
 
 export const USAGE_TURN_STATUSES = ["completed", "failed", "interrupted"] as const;
 
-export const USAGE_ERROR_KINDS = ["chunk_load", "server_unreachable", "other"] as const;
+export const USAGE_ERROR_KINDS = [
+  "chunk_load",
+  "server_unreachable",
+  "provider_error",
+  "turn_failed",
+  "connection_lost",
+  "other",
+] as const;
+
+export const USAGE_EFFORT_LEVELS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+/** What a retry press tried again: the computer connection or the workspace set-up. */
+export const USAGE_RETRY_TARGETS = ["reconnect", "workspace"] as const;
 export type UsageErrorKind = (typeof USAGE_ERROR_KINDS)[number];
 
 export const USAGE_SETUP_STEP_IDS = [
@@ -137,6 +158,7 @@ const NUMERIC_FIELDS: Readonly<Record<UsageEventName, readonly string[]>> = {
   resource_sample: ["heap_mb", "dom_nodes"],
   // One finished turn: whole turn, wait for first output, time in tools, tool call count.
   turn_latency: ["ms", "ms_first_output", "ms_tools", "tool_calls"],
+  retry_pressed: [],
   // Usage switch. The feature is always a fixed id; the cohort day is 1, 7 or 30.
   feature_first_use: [],
   rage_click: [],
@@ -180,6 +202,14 @@ export function sanitizeUsageProperties(
     }
     if ((USAGE_TURN_STATUSES as readonly unknown[]).includes(properties.status)) {
       clean.status = properties.status as string;
+    }
+    if ((USAGE_EFFORT_LEVELS as readonly unknown[]).includes(properties.effort)) {
+      clean.effort = properties.effort as string;
+    }
+  }
+  if (name === "retry_pressed") {
+    if ((USAGE_RETRY_TARGETS as readonly unknown[]).includes(properties.target)) {
+      clean.target = properties.target as string;
     }
   }
   if (name === "settings_changed") {
@@ -231,6 +261,7 @@ export function isCompleteUsageEvent(name: UsageEventName, props: UsageEventProp
   if (name === "ui_smoothness") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "turn_latency")
     return typeof props.ms === "number" && typeof props.status === "string";
+  if (name === "retry_pressed") return typeof props.target === "string";
   if (name === "resource_sample") return typeof props.heap_mb === "number";
   if (name === "session_duration") return typeof props.seconds === "number" && props.seconds >= 1;
   if (name === "setup_completed") return typeof props.seconds_to_setup === "number";
