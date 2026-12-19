@@ -5,6 +5,7 @@ import { resolveThreadDetailsModelSelection } from "./chat/threadDetailsModelSel
 import { useComposerOutputActions } from "./chat/useComposerOutputActions";
 import { deriveAgentActivity } from "../agentActivity";
 import { reportMessageSent } from "../lib/usageAnalytics/reportMessageSent";
+import { useTurnLatencyTelemetry } from "./usageAnalytics/useTurnLatencyTelemetry";
 import { setFeedbackActiveModel } from "./feedback/feedbackContext";
 import { deriveVelocitySummary } from "./chat/AgentVelocityMeter.logic";
 import { ThreadGoalControls } from "./chat/ThreadGoalControls";
@@ -3053,14 +3054,15 @@ export default function ChatView(props: ChatViewProps) {
       ),
     [activeThreadLiveTokenUsage, serverVisibleTurnItems, serverProjection],
   );
-  const activeVelocitySummary = useMemo(
-    () =>
-      deriveVelocitySummary(
-        serverProjection?.providerTurns ?? [],
-        serverVisibleTurnItems?.map((row) => row.item) ?? [],
-      ),
-    [serverProjection?.providerTurns, serverVisibleTurnItems],
+  const activeTurnItems = useMemo(
+    () => serverVisibleTurnItems?.map((row) => row.item) ?? [],
+    [serverVisibleTurnItems],
   );
+  const activeVelocitySummary = useMemo(
+    () => deriveVelocitySummary(serverProjection?.providerTurns ?? [], activeTurnItems),
+    [serverProjection?.providerTurns, activeTurnItems],
+  );
+  useTurnLatencyTelemetry(serverProjection?.providerTurns, activeTurnItems, selectedProvider);
   const pendingBackgroundTasks = useMemo(() => {
     if (serverProjection === null || serverProjection === undefined) {
       return [];
