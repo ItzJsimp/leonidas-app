@@ -304,6 +304,26 @@ Models with an output price under $5 per million tokens at low or medium effort.
 **Model ranking**:
 The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_rank_models`. The user bans or pins models in Settings or in the AIOS `model-tiers.json`.
 
+**Pareto line**:
+The model and effort pairs where no other pair scores higher for the same or lower cost.
+_Avoid_: best value, sweet spot
+
+**Auto-pick**:
+A model picker choice that sets the model and effort for a new chat from its first prompt and the Pareto line.
+_Avoid_: smart model, auto model, router
+
+**Drift alert**:
+A notice that a chat has outgrown its model and effort. It offers a fresh chat on a stronger pick, with a handoff.
+_Avoid_: escalation, model switch
+
+**Start load**:
+The input tokens a chat holds before the agent's first reply: system prompt, instruction files, tool lists and hooks.
+_Avoid_: harness overhead, system prompt size
+
+**Quality loop**:
+A loop inside one run: the builder agent finishes, checks and a cheap critic score the work against a checklist, and the builder fixes the top findings without a human.
+_Avoid_: review loop (Reviewer is a board stage), self-review, QA pass
+
 ### Agents & board
 
 **Agent**:
