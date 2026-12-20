@@ -370,3 +370,15 @@ _Avoid_: ghost text, live transcript, interim preview
 **Composer capture**:
 The short-lived focus lease held by Leonidas Chat when the chat route is in focus and no other editable control owns the cursor, claiming a Scribe dictation take so it streams into the composer and suppresses OS paste.
 _Avoid_: focus lock, dictation hijack
+
+**Surface**:
+One pane in a thread's right panel, such as a browser, a diff, a terminal or a file. You add a Surface from the plus button.
+_Avoid_: tab, panel
+
+**Browser**:
+The Surface that shows a web page in real Chromium, with an address bar and tabs. It exists to preview your app and to pick elements for chat. It does not replace your daily browser.
+_Avoid_: preview, web view
+
+**Clean session**:
+A browser session with no saved logins or cookies, deleted when you close the app. Agents use it for first-run tests. The app calls it Incognito.
+_Avoid_: private mode

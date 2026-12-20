@@ -1,4 +1,8 @@
-import { pullRequestHostOf, type SourceControlProviderKind } from "@t3tools/contracts";
+import {
+  INCOGNITO_BROWSER_PROFILE_ID,
+  pullRequestHostOf,
+  type SourceControlProviderKind,
+} from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useProjects, useServerConfigs, useThreadShells } from "~/state/entities";
 import {
@@ -545,14 +549,26 @@ function RightPanelEmptyState(props: {
                       <ChevronDown className="size-3.5" />
                     </MenuTrigger>
                     <MenuPopup align="end" side="bottom" sideOffset={6} className="max-w-56">
-                      {props.browserProfiles.map((profile) => (
-                        <MenuItem
-                          key={profile.id}
-                          onClick={() => props.onAddBrowserInProfile(profile.id)}
-                        >
-                          <span className="min-w-0 truncate">{profile.name}</span>
-                        </MenuItem>
-                      ))}
+                      {props.browserProfiles.map((profile) => {
+                        const item = (
+                          <MenuItem
+                            key={profile.id}
+                            onClick={() => props.onAddBrowserInProfile(profile.id)}
+                          >
+                            <span className="min-w-0 truncate">{profile.name}</span>
+                          </MenuItem>
+                        );
+                        return profile.id === INCOGNITO_BROWSER_PROFILE_ID ? (
+                          <Tooltip key={profile.id}>
+                            <TooltipTrigger render={item} />
+                            <TooltipPopup side="left">
+                              A clean, signed-out session. Agents use it for first-run tests.
+                            </TooltipPopup>
+                          </Tooltip>
+                        ) : (
+                          item
+                        );
+                      })}
                     </MenuPopup>
                   </Menu>
                 ) : null}
