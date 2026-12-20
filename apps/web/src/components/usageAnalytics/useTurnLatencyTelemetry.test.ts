@@ -48,6 +48,13 @@ describe("collectTurnLatency", () => {
     expect(collectTurnLatency([turn("t1")], items, "claudeAgent", "high", seen, NOW)).toEqual([]);
   });
 
+  it("carries a token bucket, never the exact count", () => {
+    const withTokens = turn("t9", { turnTokenUsage: { inputTokens: 4000, outputTokens: 1500 } });
+    const [event] = collectTurnLatency([withTokens], [], "codex", null, new Set(), NOW);
+    expect(event?.tokens_bucket).toBe("1k_10k");
+    expect(JSON.stringify(event)).not.toContain("5500");
+  });
+
   it("sends nothing for a turn that never started, is running, or ended long ago", () => {
     const seen = new Set<string>();
     const turns = [
