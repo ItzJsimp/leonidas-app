@@ -1,0 +1,85 @@
+{
+  "description_sha256": "eb1794a52057e42aacb5c90051ccc319d3dfaf9e7f56af092a94a066c039ecf2",
+  "queries": [
+    {
+      "query": "look into whether this library supports streaming and cite the docs",
+      "should_trigger": true
+    },
+    {
+      "query": "investigate what the docs say about this api rate limit",
+      "should_trigger": true
+    },
+    {
+      "query": "find out if this claim about sqlite write speed is true, check primary sources",
+      "should_trigger": true
+    },
+    {
+      "query": "research how other tools handle offline sync and keep the findings",
+      "should_trigger": true
+    },
+    {
+      "query": "dig into the official docs for this sdk and tell me what is supported",
+      "should_trigger": true
+    },
+    {
+      "query": "check whether this npm package is still maintained, with sources",
+      "should_trigger": true
+    },
+    {
+      "query": "do some legwork on how oauth device flow works and save notes",
+      "should_trigger": true
+    },
+    {
+      "query": "find primary sources on this claim about websocket limits",
+      "should_trigger": true
+    },
+    {
+      "query": "look up what changed in the latest version of this framework from the changelog",
+      "should_trigger": true
+    },
+    {
+      "query": "investigate this open question about how the cache behaves and keep what you find",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a lonely cloud and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a lonely cloud order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a lonely cloud in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a lonely cloud or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

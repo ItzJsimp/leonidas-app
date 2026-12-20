@@ -1,0 +1,85 @@
+{
+  "description_sha256": "eba8a3f3ec327f2757f634101d40610fb39d6ee594b368ab0fbfb9416f77c3da",
+  "queries": [
+    {
+      "query": "build a script that walks me through setting up the api keys",
+      "should_trigger": true
+    },
+    {
+      "query": "make an interactive guide for the steps only i can do",
+      "should_trigger": true
+    },
+    {
+      "query": "generate a wizard for creating the oauth credentials in the dashboard",
+      "should_trigger": true
+    },
+    {
+      "query": "i need a step by step script for the manual dashboard steps",
+      "should_trigger": true
+    },
+    {
+      "query": "write something that leads me through pasting the secrets one at a time",
+      "should_trigger": true
+    },
+    {
+      "query": "create a walkthrough script for the credentials i have to fetch myself",
+      "should_trigger": true
+    },
+    {
+      "query": "make a wizard for the manual setup steps",
+      "should_trigger": true
+    },
+    {
+      "query": "the setup needs me to click through a console, make a guided script",
+      "should_trigger": true
+    },
+    {
+      "query": "generate an interactive script for the human only steps",
+      "should_trigger": true
+    },
+    {
+      "query": "script a guided flow for me to enter tokens and confirm each one",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are seven snakes and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would seven snakes order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of seven snakes in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight seven snakes or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

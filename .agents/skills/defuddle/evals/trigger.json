@@ -1,0 +1,85 @@
+{
+  "description_sha256": "598b392deaffa1e213b586ebfc75c3807d3d1b0e1dce8999e2d5923e46941d43",
+  "queries": [
+    {
+      "query": "read this article for me https://example.com/blog/post",
+      "should_trigger": true
+    },
+    {
+      "query": "here is a link, pull the clean text from it https://example.com/docs",
+      "should_trigger": true
+    },
+    {
+      "query": "fetch this page as markdown without the menus and ads",
+      "should_trigger": true
+    },
+    {
+      "query": "get the main content of this url so i can cite it",
+      "should_trigger": true
+    },
+    {
+      "query": "grab https://example.com/guide and strip the banners",
+      "should_trigger": true
+    },
+    {
+      "query": "use defuddle on this page",
+      "should_trigger": true
+    },
+    {
+      "query": "read this docs page and give me clean markdown",
+      "should_trigger": true
+    },
+    {
+      "query": "i want the article text from this link without the cookie banner",
+      "should_trigger": true
+    },
+    {
+      "query": "open this url and extract just the content",
+      "should_trigger": true
+    },
+    {
+      "query": "pull the readable text out of https://example.com/news/story",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a pirate goldfish and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a pirate goldfish order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a pirate goldfish",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a pirate goldfish in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a pirate goldfish or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

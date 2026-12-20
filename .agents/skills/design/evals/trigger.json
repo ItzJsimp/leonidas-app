@@ -1,0 +1,85 @@
+{
+  "description_sha256": "5e1d4b40cbc3a24ce0a59aad95e31f5b474473faa5bcd341ad7a158591d74a86",
+  "queries": [
+    {
+      "query": "restyle this landing page so it looks more modern",
+      "should_trigger": true
+    },
+    {
+      "query": "make the app feel better, the ui looks dated",
+      "should_trigger": true
+    },
+    {
+      "query": "critique my interface design and suggest improvements",
+      "should_trigger": true
+    },
+    {
+      "query": "polish this mobile screen, it feels off",
+      "should_trigger": true
+    },
+    {
+      "query": "design a new look for the dashboard",
+      "should_trigger": true
+    },
+    {
+      "query": "the layout looks cluttered, redesign it",
+      "should_trigger": true
+    },
+    {
+      "query": "i want a cleaner visual style for the pricing page",
+      "should_trigger": true
+    },
+    {
+      "query": "redesign this desktop app window to look more professional",
+      "should_trigger": true
+    },
+    {
+      "query": "make this ui look good, it is ugly right now",
+      "should_trigger": true
+    },
+    {
+      "query": "improve the look and feel of the settings screen",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a sleepy walrus and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a sleepy walrus order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a sleepy walrus in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a sleepy walrus or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

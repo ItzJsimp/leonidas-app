@@ -1,0 +1,85 @@
+{
+  "description_sha256": "8f9f6168b27e316d48e410d95938f19c00a1ec0c9d778174cf0067c7405b6a9c",
+  "queries": [
+    {
+      "query": "find a skill that does pdf editing",
+      "should_trigger": true
+    },
+    {
+      "query": "is there an external skill for stripe webhooks, install it",
+      "should_trigger": true
+    },
+    {
+      "query": "search skills.sh for a testing skill",
+      "should_trigger": true
+    },
+    {
+      "query": "look on github for an agent skill about database migrations",
+      "should_trigger": true
+    },
+    {
+      "query": "no local skill fits this, find one to install",
+      "should_trigger": true
+    },
+    {
+      "query": "find and score skills for accessibility audits from outside",
+      "should_trigger": true
+    },
+    {
+      "query": "discover skills i can add for kubernetes",
+      "should_trigger": true
+    },
+    {
+      "query": "how do i find and install a community skill for this",
+      "should_trigger": true
+    },
+    {
+      "query": "search for an external skill that handles changelogs",
+      "should_trigger": true
+    },
+    {
+      "query": "evaluate a skill from github before we install it",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a giant marshmallow and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a giant marshmallow order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a giant marshmallow",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a giant marshmallow in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a giant marshmallow or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

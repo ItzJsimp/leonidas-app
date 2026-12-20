@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 
-import { lintLibrary, MANIFEST_PATH, type LibraryItem } from "./lint-library.ts";
+import { CORE_CAP, lintLibrary, MANIFEST_PATH, type LibraryItem } from "./lint-library.ts";
 
 const item = (overrides: Partial<LibraryItem> = {}): LibraryItem => ({
   name: "demo",
@@ -32,6 +32,7 @@ describe("lint-library", () => {
   const setup = (items: LibraryItem[], skill: string) => {
     write(MANIFEST_PATH, JSON.stringify({ items }));
     write(".agents/skills/demo/SKILL.md", skill);
+    write(".agents/skills/demo/evals/trigger.json", '{"queries":[]}\n');
   };
 
   it("passes the shipped library in this repo", () => {
@@ -102,6 +103,28 @@ describe("lint-library", () => {
       'skill demo: dead link "references/nope.md" in .agents/skills/demo/SKILL.md:5',
       'skill demo: dead link "../../../../standards/foo.md" in .agents/skills/demo/SKILL.md:5',
     ]);
+  });
+
+  it("fails a core skill with no trigger eval, and skips the check outside core", () => {
+    setup([item()], "---\nname: demo\nlicense: MIT\n---\nBody\n");
+    NodeFS.rmSync(NodePath.join(dir, ".agents/skills/demo/evals"), { recursive: true });
+    expect(lintLibrary(dir)).toEqual(["skill demo: core skill has no evals/trigger.json"]);
+    write(MANIFEST_PATH, JSON.stringify({ items: [item({ pack: "extra" })] }));
+    expect(lintLibrary(dir)).toEqual([]);
+  });
+
+  it("fails a core pack over the cap", () => {
+    const at = Array.from({ length: CORE_CAP }, (_, i) => item({ name: `s${i}` }));
+    for (const one of at) {
+      write(`.agents/skills/${one.name}/SKILL.md`, `---\nname: ${one.name}\nlicense: MIT\n---\n`);
+      write(`.agents/skills/${one.name}/evals/trigger.json`, "{}\n");
+    }
+    write(MANIFEST_PATH, JSON.stringify({ items: at }));
+    expect(lintLibrary(dir)).toEqual([]);
+    write(".agents/skills/demo/SKILL.md", "---\nname: demo\nlicense: MIT\n---\n");
+    write(".agents/skills/demo/evals/trigger.json", "{}\n");
+    write(MANIFEST_PATH, JSON.stringify({ items: [...at, item()] }));
+    expect(lintLibrary(dir)).toEqual([`core pack holds ${CORE_CAP + 1} skills (cap ${CORE_CAP})`]);
   });
 
   it("ignores relative links in non-core skills", () => {

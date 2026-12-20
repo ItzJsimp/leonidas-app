@@ -1,0 +1,85 @@
+{
+  "description_sha256": "b3494f344c7482b717810eed84d53be561173eef8fa32acd729776915c2ee850",
+  "queries": [
+    {
+      "query": "review this branch against the spec",
+      "should_trigger": true
+    },
+    {
+      "query": "review my diff for standards and spec match",
+      "should_trigger": true
+    },
+    {
+      "query": "check this pr against the task card",
+      "should_trigger": true
+    },
+    {
+      "query": "review the finished work against the spec with parallel reviewers",
+      "should_trigger": true
+    },
+    {
+      "query": "do a two axis review on my changes",
+      "should_trigger": true
+    },
+    {
+      "query": "review this code for both quality and whether it matches the ticket",
+      "should_trigger": true
+    },
+    {
+      "query": "look over my branch and tell me if it meets the spec and the code standards",
+      "should_trigger": true
+    },
+    {
+      "query": "review the diff, check spec match and coding standards separately",
+      "should_trigger": true
+    },
+    {
+      "query": "i finished the task card, review the work against it",
+      "should_trigger": true
+    },
+    {
+      "query": "can you review this branch, does it do what the spec said",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a polite dragon and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a polite dragon order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a polite dragon in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a polite dragon or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

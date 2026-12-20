@@ -1,0 +1,85 @@
+{
+  "description_sha256": "13fb077c4519cae6ccdb2547af1e602af084118f28c09f72cf328c7b5f4f4101",
+  "queries": [
+    {
+      "query": "rewrite this in simplified technical english",
+      "should_trigger": true
+    },
+    {
+      "query": "use asd-ste100 for this maintenance instruction",
+      "should_trigger": true
+    },
+    {
+      "query": "rewrite these steps so a non native reader cannot misread them",
+      "should_trigger": true
+    },
+    {
+      "query": "make this error message simple technical english",
+      "should_trigger": true
+    },
+    {
+      "query": "write this procedure in stE so every step is one action",
+      "should_trigger": true
+    },
+    {
+      "query": "convert this task card into simplified technical english",
+      "should_trigger": true
+    },
+    {
+      "query": "rewrite my agent prompt with short plain sentences and approved words",
+      "should_trigger": true
+    },
+    {
+      "query": "write the warning text so it can only be read one way",
+      "should_trigger": true
+    },
+    {
+      "query": "simplify this instruction with ste100 rules, one meaning per word",
+      "should_trigger": true
+    },
+    {
+      "query": "rewrite this tool description in controlled english",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a clumsy ninja and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a clumsy ninja order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a clumsy ninja",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a clumsy ninja in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a clumsy ninja or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

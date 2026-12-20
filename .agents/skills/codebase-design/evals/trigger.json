@@ -1,0 +1,85 @@
+{
+  "description_sha256": "4b96e1a341293f1f298ad14d9b57d8802e62033753a1cd6a9981f20dd37fd766",
+  "queries": [
+    {
+      "query": "design a deep module for the payments logic",
+      "should_trigger": true
+    },
+    {
+      "query": "where should the boundary go between the api and the data layer",
+      "should_trigger": true
+    },
+    {
+      "query": "make this module easier to test with a better interface",
+      "should_trigger": true
+    },
+    {
+      "query": "design the seams for this service so it is testable",
+      "should_trigger": true
+    },
+    {
+      "query": "help me shape the interface of a new module so the agent can navigate it",
+      "should_trigger": true
+    },
+    {
+      "query": "i want a simple interface hiding a lot of logic, design it",
+      "should_trigger": true
+    },
+    {
+      "query": "how should i structure this module so changes stay local",
+      "should_trigger": true
+    },
+    {
+      "query": "find where a deep module would help in the notification code",
+      "should_trigger": true
+    },
+    {
+      "query": "decide where to put the seam between parsing and storage",
+      "should_trigger": true
+    },
+    {
+      "query": "design the public interface for a new storage module",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a tiny volcano and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a tiny volcano order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a tiny volcano",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a tiny volcano in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a tiny volcano or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

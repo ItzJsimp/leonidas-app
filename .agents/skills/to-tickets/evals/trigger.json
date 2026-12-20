@@ -1,0 +1,85 @@
+{
+  "description_sha256": "ba1e4fa3d156d0bad2ce4ad6fcde77fff2825c48f8732a940e59ca9bf1bc8ec5",
+  "queries": [
+    {
+      "query": "break this spec into small tickets",
+      "should_trigger": true
+    },
+    {
+      "query": "split the plan into tracer bullet tickets with blockers and publish them",
+      "should_trigger": true
+    },
+    {
+      "query": "/to-tickets",
+      "should_trigger": true
+    },
+    {
+      "query": "the spec is done, now cut it into tickets",
+      "should_trigger": true
+    },
+    {
+      "query": "turn this plan into thin vertical slice tickets and set which blocks which",
+      "should_trigger": true
+    },
+    {
+      "query": "make tickets from the spec and push them to the tracker",
+      "should_trigger": true
+    },
+    {
+      "query": "slice this feature into small tickets with dependency edges",
+      "should_trigger": true
+    },
+    {
+      "query": "i have a spec, create the ticket list for it",
+      "should_trigger": true
+    },
+    {
+      "query": "convert our conversation into tickets that can each ship alone",
+      "should_trigger": true
+    },
+    {
+      "query": "chop the spec up into tickets and mark the blocking order",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a grumpy toaster and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a grumpy toaster order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a grumpy toaster in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a grumpy toaster or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

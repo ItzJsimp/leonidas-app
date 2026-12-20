@@ -64,22 +64,36 @@ const chatModel = () => {
     },
   };
 };
-/** A text service with no chat model, so "auto" skips straight to the free engines. */
+/** A text service with no chat model. */
 const noChat = {};
 class NoProviderError extends Data.TaggedError("NoProviderError")<{}> {}
 const groqKey = Effect.succeed(Option.some("gsk-test"));
 const noGroqKey = Effect.succeed(Option.none<string>());
 
-it.effect("auto asks the OpenRouter free model first, with the saved key", () =>
+it.effect("auto never calls a free engine, even with keys and a local model saved", () =>
+  Effect.gen(function* () {
+    const { calls, fetcher } = fakeFetch({
+      "openrouter.ai": () => reply([{ name: "tdd", reason: "free" }]),
+    });
+    const result = yield* make(noChat as never, settings(OPENROUTER), {
+      groqKey,
+      fetch: fetcher,
+    }).pick({ ...request, localModel: "gemma4:12b" });
+    expect(result).toEqual({ picks: [], modelUsed: false });
+    expect(calls).toHaveLength(0);
+  }),
+);
+
+it.effect("openrouter by name sends the saved key and the free model", () =>
   Effect.gen(function* () {
     const { calls, fetcher } = fakeFetch({
       "openrouter.ai": () => reply([{ name: "diagnosing-bugs", reason: "find the cause" }]),
     });
     const chat = chatModel();
-    const result = yield* make(noChat as never, settings(OPENROUTER), {
+    const result = yield* make(chat.service as never, settings(OPENROUTER), {
       groqKey,
       fetch: fetcher,
-    }).pick(request);
+    }).pick({ ...request, engine: "openrouter" });
     expect(result).toEqual({
       picks: [{ name: "diagnosing-bugs", reason: "find the cause" }],
       modelUsed: true,
@@ -98,36 +112,23 @@ it.effect("auto asks the OpenRouter free model first, with the saved key", () =>
   }),
 );
 
-it.effect(
-  "auto moves to Groq when OpenRouter is rate limited, and skips OpenRouter next time",
-  () =>
-    Effect.gen(function* () {
-      let clock = 1_000;
-      const { calls, fetcher } = fakeFetch({
-        "openrouter.ai": () => new Response("", { status: 429 }),
-        "groq.com": () => reply([{ name: "tdd", reason: "test first" }]),
-      });
-      const service = make(noChat as never, settings(OPENROUTER), {
-        groqKey,
-        fetch: fetcher,
-        now: () => clock,
-      });
-      const first = yield* service.pick(request);
-      expect(first).toMatchObject({ engine: "groq", model: "qwen/qwen3.8-27b", modelUsed: true });
-      expect(calls.map((call) => new URL(call.url).host)).toEqual([
-        "openrouter.ai",
-        "api.groq.com",
-      ]);
-      expect(calls[1]!.headers.Authorization).toBe("Bearer gsk-test");
-
-      clock += 60_000;
-      yield* service.pick(request);
-      expect(calls.map((call) => new URL(call.url).host)).toEqual([
-        "openrouter.ai",
-        "api.groq.com",
-        "api.groq.com",
-      ]);
-    }),
+it.effect("a rate-limited engine is skipped on the next click", () =>
+  Effect.gen(function* () {
+    let clock = 1_000;
+    const { calls, fetcher } = fakeFetch({
+      "openrouter.ai": () => new Response("", { status: 429 }),
+    });
+    const service = make(noChat as never, settings(OPENROUTER), {
+      groqKey,
+      fetch: fetcher,
+      now: () => clock,
+    });
+    const asOpenRouter = { ...request, engine: "openrouter" as const };
+    expect((yield* service.pick(asOpenRouter)).modelUsed).toBe(false);
+    clock += 60_000;
+    expect((yield* service.pick(asOpenRouter)).modelUsed).toBe(false);
+    expect(calls).toHaveLength(1);
+  }),
 );
 
 it.effect("auto asks the chat model first and stops there when it answers", () =>
@@ -144,28 +145,24 @@ it.effect("auto asks the chat model first and stops there when it answers", () =
   }),
 );
 
-it.effect(
-  "auto moves to the free engines when the chat model fails, and skips chat next time",
-  () =>
-    Effect.gen(function* () {
-      const { calls, fetcher } = fakeFetch({
-        "openrouter.ai": () => reply([{ name: "tdd", reason: "free model" }]),
-      });
-      const seen = { calls: 0 };
-      const failing = {
-        pickSkills: () => {
-          seen.calls += 1;
-          return Effect.fail(new NoProviderError());
-        },
-      };
-      const picker = make(failing as never, settings(OPENROUTER), { groqKey, fetch: fetcher });
-      const first = yield* picker.pick(request);
-      const second = yield* picker.pick(request);
-      expect(first).toMatchObject({ engine: "openrouter", modelUsed: true });
-      expect(second).toMatchObject({ engine: "openrouter", modelUsed: true });
-      expect(seen.calls).toBe(1);
-      expect(calls).toHaveLength(2);
-    }),
+it.effect("auto falls back to keywords when the chat model fails, and skips chat next time", () =>
+  Effect.gen(function* () {
+    const { calls, fetcher } = fakeFetch({
+      "openrouter.ai": () => reply([{ name: "tdd", reason: "free model" }]),
+    });
+    const seen = { calls: 0 };
+    const failing = {
+      pickSkills: () => {
+        seen.calls += 1;
+        return Effect.fail(new NoProviderError());
+      },
+    };
+    const picker = make(failing as never, settings(OPENROUTER), { groqKey, fetch: fetcher });
+    expect(yield* picker.pick(request)).toEqual({ picks: [], modelUsed: false });
+    expect(yield* picker.pick(request)).toEqual({ picks: [], modelUsed: false });
+    expect(seen.calls).toBe(1);
+    expect(calls).toHaveLength(0);
+  }),
 );
 
 it.effect("auto with no chat model and no free engine answers nothing", () =>
@@ -180,7 +177,7 @@ it.effect("auto with no chat model and no free engine answers nothing", () =>
   }),
 );
 
-it.effect("a local model joins auto only when the user names one, and sends no key", () =>
+it.effect("the local engine runs only with a named model, and sends no key", () =>
   Effect.gen(function* () {
     const { calls, fetcher } = fakeFetch({
       "127.0.0.1:11434": () => reply([{ name: "tdd", reason: "local" }]),
@@ -189,8 +186,9 @@ it.effect("a local model joins auto only when the user names one, and sends no k
       groqKey: noGroqKey,
       fetch: fetcher,
     });
-    expect((yield* service.pick(request)).modelUsed).toBe(false);
-    const result = yield* service.pick({ ...request, localModel: "gemma4:12b" });
+    const asLocal = { ...request, engine: "local" as const };
+    expect((yield* service.pick(asLocal)).modelUsed).toBe(false);
+    const result = yield* service.pick({ ...asLocal, localModel: "gemma4:12b" });
     expect(result).toMatchObject({ engine: "local", model: "gemma4:12b", modelUsed: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.headers.Authorization).toBeUndefined();
@@ -250,7 +248,7 @@ it.effect("drops invented and repeated skill names from a model reply", () =>
     const result = yield* make(noChat as never, settings(OPENROUTER), {
       groqKey: noGroqKey,
       fetch: fetcher,
-    }).pick(request);
+    }).pick({ ...request, engine: "openrouter" });
     expect(result.picks).toEqual([{ name: "tdd", reason: "ok" }]);
   }),
 );
@@ -275,14 +273,14 @@ it.effect(
       const r1 = yield* make(noChat as never, settings(OPENROUTER), {
         groqKey: noGroqKey,
         fetch: a.fetcher,
-      }).pick(request);
+      }).pick({ ...request, engine: "openrouter" });
       expect(r1.picks.map((p) => p.name)).toEqual(["tdd"]);
 
       const b = fakeFetch({ "openrouter.ai": () => reply([]) });
       const r2 = yield* make(noChat as never, settings(OPENROUTER), {
         groqKey: noGroqKey,
         fetch: b.fetcher,
-      }).pick(request);
+      }).pick({ ...request, engine: "openrouter" });
       expect(r2).toMatchObject({ picks: [], modelUsed: true, engine: "openrouter" });
     }),
 );
