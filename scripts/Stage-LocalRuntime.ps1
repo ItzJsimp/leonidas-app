@@ -23,6 +23,8 @@ $root = Join-Path $StateDir 'local-runtime'
 if (-not (Test-Path -LiteralPath (Join-Path $root 'enabled'))) { exit 0 }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+# A scheduled task starts in System32: every bare git call below needs the repo as cwd.
+Set-Location -LiteralPath $repo
 $log = Join-Path $root 'stage.log'
 function Log($m) {
     $line = "$([DateTime]::UtcNow.ToString('o')) $m"
