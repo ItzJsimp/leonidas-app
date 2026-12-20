@@ -139,7 +139,9 @@ if (-not $NoWorktree) {
         # pwsh runs the .cmd shim; the extensionless vp is a shell script.
         $vpExe = if (Test-Path -LiteralPath "$vp.cmd") { "$vp.cmd" } else { $vp }
         Push-Location $worktree
-        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE } finally { Pop-Location }
+        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE }
+        catch { $installCode = 127 } # vp missing: take the warning branch below, not a crash
+        finally { Pop-Location }
         if ($installCode -eq 0) { "installed: dependencies are ready in $worktree" }
         else { Write-Warning "Install failed (exit $installCode). Run it by hand: $installCommand"; "install: $installCommand" }
     }

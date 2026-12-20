@@ -175,6 +175,38 @@ try {
     Assert ((git -C $repo ls-remote origin refs/heads/main) -match $expectedSha) 'the recorded SHA reached origin'
     Assert ($out -match 'injected directory removal failure') 'the cleanup failure remains visible'
     Assert (@(Get-ChildItem (Split-Path $wtZ) -Directory -Filter 'zeta.landed-*').Count -eq 1) 'failed cleanup retains the directory'
+    # 8. Status names the lander, a repeat branch is not queued twice, and a waiting caller takes over a dead lander.
+    Copy-Item (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1') $queueScript -Force
+    Push-Location $repo
+    try {
+        $st = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Status | Out-String
+        Assert ($st -match 'lander: none') 'status says no lander when the lock is free'
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task iota -Owner agent-8 | Out-Null
+        $wtI = Join-Path $env:LEONIDAS_WORKTREE_ROOT 'iota'
+        Set-Content (Join-Path $wtI 'iota.txt') 'i'; G $wtI add iota.txt; G $wtI commit -q -m 'iota work'
+        $lockPath = Join-Path $repo '.git/leonidas-queue/lander.lock'
+        $held = [System.IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+        try {
+            $st = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Status | Out-String
+            Assert ($st -match 'lander: running') 'status says a lander runs while the lock is held'
+            $o1 = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/iota -Task iota | Out-String
+            $o2 = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/iota -Task iota | Out-String
+            Assert ($o1 -match 'queued: task/iota' -and $o2 -match 'already queued: task/iota') 'a repeat branch is reported, not queued again'
+            $waiting = @(Get-ChildItem (Join-Path $repo '.git/leonidas-queue') -Filter '*.json' -File)
+            Assert ($waiting.Count -eq 1) 'the queue holds one entry for the branch'
+            $job = Start-Job -ArgumentList $repo -ScriptBlock {
+                param($repo)
+                Set-Location $repo
+                $o = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/iota -Task iota -Wait -WaitMinutes 2 | Out-String
+                [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $o }
+            }
+            Start-Sleep -Seconds 5
+        } finally { $held.Dispose() }
+        $r = $job | Wait-Job -Timeout 90 | Receive-Job
+        Remove-Job $job -Force
+        Assert ($r -and $r.Exit -eq 0 -and $r.Out -match 'result: landed') 'a waiting caller takes over after the lander dies'
+        Assert ($r.Out -match 'already queued: task/iota') 'the waiting caller reuses the existing entry'
+    } finally { Pop-Location }
     'PASS'
 } finally {
     Get-Job | Remove-Job -Force
