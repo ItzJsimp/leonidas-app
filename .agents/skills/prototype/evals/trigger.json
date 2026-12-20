@@ -1,0 +1,85 @@
+{
+  "description_sha256": "5158e5d67fd58eff19078a7fb3accbe7d6262335bff52f2b4b2c27af603d029a",
+  "queries": [
+    {
+      "query": "build a throwaway prototype to test this idea",
+      "should_trigger": true
+    },
+    {
+      "query": "prototype the state machine for the checkout before we commit",
+      "should_trigger": true
+    },
+    {
+      "query": "make a quick mock to see what this ui could look like",
+      "should_trigger": true
+    },
+    {
+      "query": "try this logic in a throwaway script before we build it for real",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to explore a few layouts with a disposable prototype",
+      "should_trigger": true
+    },
+    {
+      "query": "spike the sync algorithm to see if it works",
+      "should_trigger": true
+    },
+    {
+      "query": "quick prototype to answer whether this model holds up",
+      "should_trigger": true
+    },
+    {
+      "query": "throw together something to try out the state model",
+      "should_trigger": true
+    },
+    {
+      "query": "prototype two versions of this screen so i can compare",
+      "should_trigger": true
+    },
+    {
+      "query": "build a rough prototype just to learn, we will delete it",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a moon made of cheese and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a moon made of cheese order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a moon made of cheese",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a moon made of cheese in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a moon made of cheese or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

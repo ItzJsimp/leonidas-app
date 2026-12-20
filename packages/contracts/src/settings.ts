@@ -56,10 +56,10 @@ import { PullRequestMergeMethod } from "./pullRequest.ts";
 // ── Client Settings (local-only) ───────────────────────────────
 
 /**
- * Which engine the composer Auto-pick skills button asks. "auto" asks the chat model first (the
- * small text model from Settings, about 5k input tokens a click), then the free ones in order
- * (OpenRouter free model, the Groq key Scribe uses, a local model). "chat" asks only the chat
- * model. "keyword" asks no model.
+ * Which engine the composer Auto-pick skills button asks. "auto" asks the chat model (the small
+ * text model from Settings, about 5k input tokens a click), then falls back to keywords. It never
+ * calls a free engine: they failed the speed gate. "openrouter", "groq" and "local" ask only that
+ * free engine. "chat" asks only the chat model. "keyword" asks no model.
  */
 export const AutoPickEngine = Schema.Literals([
   "auto",

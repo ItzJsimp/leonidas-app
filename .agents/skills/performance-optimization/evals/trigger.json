@@ -1,0 +1,85 @@
+{
+  "description_sha256": "6772bf702d38a8547b4fbea8e9b19e440c684f5ed5e050cdc3c0d6d1c5ed2387",
+  "queries": [
+    {
+      "query": "the page loads too slowly, make it faster",
+      "should_trigger": true
+    },
+    {
+      "query": "profile this endpoint and cut the latency",
+      "should_trigger": true
+    },
+    {
+      "query": "this sql query is slow, optimize it",
+      "should_trigger": true
+    },
+    {
+      "query": "my app uses too much memory, find and reduce it",
+      "should_trigger": true
+    },
+    {
+      "query": "reduce the load time of the dashboard",
+      "should_trigger": true
+    },
+    {
+      "query": "we suspect a performance regression in the list view, investigate with a profiler",
+      "should_trigger": true
+    },
+    {
+      "query": "speed up this api, it takes four seconds",
+      "should_trigger": true
+    },
+    {
+      "query": "optimize the frontend, the first paint is slow",
+      "should_trigger": true
+    },
+    {
+      "query": "the server latency doubled, profile and fix it",
+      "should_trigger": true
+    },
+    {
+      "query": "make the data table render faster with lots of rows",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a disco penguin and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a disco penguin order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a disco penguin",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a disco penguin in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a disco penguin or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

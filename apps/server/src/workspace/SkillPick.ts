@@ -21,7 +21,7 @@ class SkillPickRequestError extends Data.TaggedError("SkillPickRequestError")<{
 const SKILL_PICK_TOTAL_MS = 12_000;
 /** One engine gets at most this long, so a slow free model cannot use the whole budget. */
 const PER_ENGINE_MS = 7_000;
-/** The chat model gets this long, so the free engines behind it still have time if it fails. */
+/** The chat model gets this long before the click falls back to keywords. */
 const CHAT_ENGINE_MS = 8_000;
 /** Below this much time left, trying another engine is pointless. */
 const MIN_ATTEMPT_MS = 1_500;
@@ -110,8 +110,9 @@ function openRouterKey(
  * Asks a model which of the listed skills fit the request. "auto" asks the chat model first,
  * which is the small low-effort text model set in Settings (it also names threads), because
  * it is the one path measured at 95 percent. One click is one call of about 5k input tokens.
- * Free engines are the backup. Engines run in order, each with its own time cap; any failure
- * moves on to the next, and the caller falls back to keywords when none answers.
+ * "auto" never calls a free engine: they failed the speed gate (p95 7.0 s, 5 of 10 timed out).
+ * A free engine runs only when the user picks it by name. When no engine answers, the caller
+ * falls back to keywords.
  */
 export function make(
   textGeneration: TextGeneration["Service"],
@@ -183,7 +184,7 @@ export function make(
           : [];
         const steps: Step[] =
           input.engine === "auto"
-            ? [{ engine: "chat" }, ...openrouter, ...groqSteps, ...local]
+            ? [{ engine: "chat" }]
             : input.engine === "openrouter"
               ? openrouter
               : input.engine === "groq"

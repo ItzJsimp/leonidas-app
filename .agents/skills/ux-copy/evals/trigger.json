@@ -1,0 +1,85 @@
+{
+  "description_sha256": "0dc1b3aedad02e6ed9f678f8db45de58c4b4d96bfb9d30f92e4ab3b6375e7b90",
+  "queries": [
+    {
+      "query": "what should this button say",
+      "should_trigger": true
+    },
+    {
+      "query": "write the empty state text for the inbox",
+      "should_trigger": true
+    },
+    {
+      "query": "reword this error message so it is friendlier",
+      "should_trigger": true
+    },
+    {
+      "query": "write onboarding text for the first screen",
+      "should_trigger": true
+    },
+    {
+      "query": "name the button for deleting an account",
+      "should_trigger": true
+    },
+    {
+      "query": "draft the microcopy for this confirmation dialog",
+      "should_trigger": true
+    },
+    {
+      "query": "review the wording in my ui for clarity",
+      "should_trigger": true
+    },
+    {
+      "query": "write better text for the no results screen",
+      "should_trigger": true
+    },
+    {
+      "query": "what should the cta say on the signup form",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the tooltip and label text in this form",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are my left sock and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would my left sock order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of my left sock in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight my left sock or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}
