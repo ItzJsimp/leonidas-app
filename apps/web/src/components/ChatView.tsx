@@ -300,6 +300,7 @@ import { BrowserSettingsReadError, openUrlInPreview } from "../browser/openFileI
 import { resolveDiscoveredServerUrl } from "../browser/browserTargetResolver";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { addBrowserSurface } from "./preview/addBrowserSurface";
+import { BROWSER_OPEN_BLOCK_TOAST, browserOpenBlock } from "./preview/browserOpenGuard";
 import { closePreviewSession } from "./preview/closePreviewSession";
 
 import { usePreviewSession } from "./preview/usePreviewSession";
@@ -4914,26 +4915,43 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadRef?.environmentId ?? null,
     AuthPreviewOperateScope,
   );
+  const browserOpenInFlightRef = useRef(false);
   const createBrowserSurface = useCallback(
     (profileId?: string) => {
-      if (!activeThreadRef || !canOperatePreview) return;
+      if (!activeThreadRef) return;
+      const openTabCount = selectThreadRightPanelState(
+        useRightPanelStore.getState().byThreadKey,
+        activeThreadRef,
+      ).surfaces.filter((surface) => surface.kind === "preview").length;
+      const block = browserOpenBlock({
+        inFlight: browserOpenInFlightRef.current,
+        canOperatePreview,
+        openTabCount,
+      });
+      if (block === "busy") return;
+      if (block) {
+        toastManager.add({ type: "warning", ...BROWSER_OPEN_BLOCK_TOAST[block] });
+        return;
+      }
+      browserOpenInFlightRef.current = true;
       void addBrowserSurface({
         threadRef: activeThreadRef,
         openPreview,
         ...(profileId === undefined ? {} : { profileId }),
-      }).then((result) => {
-        if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-        const error = squashAtomCommandFailure(result);
-        if (error instanceof BrowserSettingsReadError) {
+      })
+        .then((result) => {
+          if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
           toastManager.add(
             stackedThreadToast({
               type: "error",
               title: "Could not open browser",
-              ...userErrorToastFields(error),
+              ...userErrorToastFields(squashAtomCommandFailure(result)),
             }),
           );
-        }
-      });
+        })
+        .finally(() => {
+          browserOpenInFlightRef.current = false;
+        });
     },
     [activeThreadRef, canOperatePreview, openPreview],
   );
