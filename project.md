@@ -23,8 +23,8 @@ tasks:
   - "tasks/t3-code-rebrand.md"
   - "tasks/t3-code-shared-repo-from-mob-build.md"
   - "tasks/t3-code-synced-task-board.md"
-cap: 150
-warn: 100
+cap: 200
+warn: 160
 ---
 
 # Leonidas: project ledger
