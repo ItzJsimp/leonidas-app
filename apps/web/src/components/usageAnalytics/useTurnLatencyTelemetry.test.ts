@@ -55,6 +55,17 @@ describe("collectTurnLatency", () => {
     expect(JSON.stringify(event)).not.toContain("5500");
   });
 
+  it("carries a cost bucket from the provider's cost, never the exact amount", () => {
+    const priced = turn("t8", {
+      turnTokenUsage: { inputTokens: 10, outputTokens: 5, costUsd: 0.4321 },
+    });
+    const [event] = collectTurnLatency([priced], [], "claudeAgent", null, new Set(), NOW);
+    expect(event?.cost_bucket).toBe("10c_1usd");
+    expect(JSON.stringify(event)).not.toContain("0.4321");
+    const [free] = collectTurnLatency([turn("t7")], [], "codex", null, new Set(), NOW);
+    expect(free?.cost_bucket).toBeUndefined();
+  });
+
   it("sends nothing for a turn that never started, is running, or ended long ago", () => {
     const seen = new Set<string>();
     const turns = [

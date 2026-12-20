@@ -8,7 +8,7 @@ import {
   parseTimestamp,
 } from "../chat/AgentVelocityMeter.logic";
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
-import { tokenBucket } from "../../lib/usageAnalytics/usageEvents";
+import { costBucket, tokenBucket } from "../../lib/usageAnalytics/usageEvents";
 
 /** A turn that ended longer ago than this was loaded from history, not just finished. */
 const FRESH_MS = 60_000;
@@ -50,6 +50,7 @@ export function collectTurnLatency(
       tokens_bucket: tokenBucket(
         (turn.turnTokenUsage?.inputTokens ?? 0) + (turn.turnTokenUsage?.outputTokens ?? 0),
       ),
+      cost_bucket: costBucket(turn.turnTokenUsage?.costUsd),
     });
   }
   return out;

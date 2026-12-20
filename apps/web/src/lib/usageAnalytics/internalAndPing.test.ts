@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { sendUsageEvent } from "./sendUsageEvent";
 import { useUsageAnalyticsStore } from "./usageAnalyticsStore";
 import {
+  USAGE_COST_BUCKETS,
   USAGE_TOKEN_BUCKETS,
+  costBucket,
   isCompleteUsageEvent,
   sanitizeUsageProperties,
   tokenBucket,
@@ -113,6 +115,27 @@ describe("turn_tokens", () => {
       ),
     ).toBe(false);
     expect(USAGE_TOKEN_BUCKETS).toHaveLength(5);
+  });
+
+  it("buckets the cost in coarse steps and drops anything else", () => {
+    expect(costBucket(undefined)).toBeUndefined();
+    expect(costBucket(0)).toBeUndefined();
+    expect(costBucket(Number.NaN)).toBeUndefined();
+    expect(costBucket(0.004)).toBe("under_1c");
+    expect(costBucket(0.05)).toBe("1c_10c");
+    expect(costBucket(0.5)).toBe("10c_1usd");
+    expect(costBucket(5)).toBe("1usd_10usd");
+    expect(costBucket(50)).toBe("over_10usd");
+    const clean = sanitizeUsageProperties("turn_tokens", {
+      tokens_bucket: "1k_10k",
+      cost_bucket: "10c_1usd",
+      cost: 0.4321,
+    });
+    expect(clean).toEqual({ tokens_bucket: "1k_10k", cost_bucket: "10c_1usd" });
+    expect(
+      sanitizeUsageProperties("turn_tokens", { tokens_bucket: "1k_10k", cost_bucket: "sk-123" }),
+    ).toEqual({ tokens_bucket: "1k_10k" });
+    expect(USAGE_COST_BUCKETS).toHaveLength(5);
   });
 
   it("keeps Performance consent apart: declining Usage sends no token event", () => {

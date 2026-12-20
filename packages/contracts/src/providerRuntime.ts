@@ -328,6 +328,8 @@ const TurnTokenUsageCommonFields = {
   cachedInputTokens: Schema.optional(NonNegativeInt),
   cacheCreationTokens: Schema.optional(NonNegativeInt),
   reasoningTokens: Schema.optional(NonNegativeInt),
+  /** Dollar cost the provider reported for this turn. Absent when the provider reports none. */
+  costUsd: Schema.optional(Schema.Number.check(Schema.isGreaterThanOrEqualTo(0))),
   hasSubagents: Schema.Boolean,
 };
 export const TurnTokenUsage = Schema.Union([
