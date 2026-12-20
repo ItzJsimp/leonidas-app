@@ -10,7 +10,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardUpdate, taskBoardWorkspaceQuery } from "~/state/taskBoard";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { pickLinkedCard } from "./linkedTask.logic";
+import { chatCards, pickLinkedCard } from "./linkedTask.logic";
 
 // The Tasks page polls every 5 s; a chat only needs its own card, so it polls at half that rate.
 const LINKED_REFRESH_MS = 10_000;
@@ -62,5 +62,5 @@ export function useLinkedTask(environmentId: EnvironmentId, threadId: string, po
     refresh();
   };
 
-  return { task, update };
+  return { task, cards: chatCards(tasks ?? [], threadId), update };
 }

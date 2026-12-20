@@ -25,6 +25,23 @@ export function pickLinkedCard<T extends Linkable>(
 }
 
 /**
+ * Every card this chat works on or filed, open cards first, newest first. The details panel lists
+ * them all; the bar above the message box shows only `pickLinkedCard`.
+ */
+export function chatCards<T extends Linkable & Pick<TaskBoardTask, "createdByThreadId">>(
+  tasks: ReadonlyArray<T>,
+  threadId: string,
+): T[] {
+  return tasks
+    .filter(
+      (task) =>
+        task.kind !== "agent_run" &&
+        (task.createdByThreadId === threadId || linkedThreadIds(task).includes(threadId)),
+    )
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || b.updatedAt - a.updatedAt);
+}
+
+/**
  * The newest note in the card's activity, where an agent leaves its proof. The change summary
  * ("status → Awaiting Review - ") and the reconciler's `[run …]` and `[idle]` markers are dropped.
  */

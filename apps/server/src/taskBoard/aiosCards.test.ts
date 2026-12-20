@@ -842,6 +842,20 @@ describe("AIOS folder reading", () => {
     });
     expect(plainTask).not.toHaveProperty("parent");
     expect(plainTask).not.toHaveProperty("request");
+    // The filing chat is kept apart from the worked chats, so no run outcome lands on the card.
+    const filed = createCardFile(
+      root,
+      { title: "Filed card", actor: "Jake", createdByThreadId: "t1" },
+      NOW,
+    );
+    const filedTask = cardToTask({
+      fileName: filed.fileName,
+      raw: filed.raw,
+      mtimeMs: NOW,
+      now: NOW,
+    });
+    expect(filedTask?.createdByThreadId).toBe("t1");
+    expect(filedTask).not.toHaveProperty("threadIds");
     // A bad request value and a bad parent are dropped, and a status patch keeps the fields.
     const hand = created.raw.replace("request: review", "request: nonsense");
     expect(

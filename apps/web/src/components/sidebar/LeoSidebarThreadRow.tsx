@@ -80,7 +80,6 @@ import {
   CircleCheckIcon,
   XIcon,
   TriangleAlertIcon,
-  ListChecksIcon,
 } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
@@ -114,8 +113,6 @@ import { draftSurfaceClassName, dropVerbBadge, draftPenClassName } from "./LeoSi
 import { CSS } from "@dnd-kit/utilities";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { InlineButton } from "../ui/button";
-import { useNavigate } from "@tanstack/react-router";
-import { useSidebarCards } from "./sidebarCards";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 
 export function compactSidebarTimeLabel(label: string): string {
@@ -570,8 +567,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
     [thread.environmentId, thread.id],
   );
   const threadKey = scopedThreadKey(threadRef);
-  const card = useSidebarCards((state) => state.byThread.get(thread.id));
-  const navigate = useNavigate();
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   useEffect(() => {
     if (!canOperateThread && isRenaming) onCancelRename();
@@ -1697,22 +1692,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                     {visibleActivityLine.progress}
                   </span>
                 ) : null}
-              </div>
-            ) : null}
-            {card ? (
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                <ListChecksIcon aria-hidden className="size-3 shrink-0" />
-                <InlineButton
-                  // A phone tap target is 44 px; the negative margin keeps the row's height.
-                  className="-my-3.5 flex min-h-11 min-w-0 items-center sm:my-0 sm:min-h-0"
-                  title={`Open task: ${card.title}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void navigate({ to: "/tasks", search: { task: card.id } });
-                  }}
-                >
-                  <span className="block truncate">{card.title}</span>
-                </InlineButton>
               </div>
             ) : null}
             <div

@@ -29,16 +29,19 @@ export const linkedThreadIds = (task: Pick<TaskBoardTask, "threadIds" | "claimed
   ]),
 ];
 
-/** Only the cards that link any of `threadIds`. A chat or a sidebar reads its own cards; the full board can be megabytes. */
-export const onlyCardsLinkedToAny = <
-  Task extends Pick<TaskBoardTask, "threadIds" | "claimedAgent">,
+/**
+ * Only the cards `threadId` works on or filed. A chat polls its own cards; the full board can be
+ * megabytes.
+ */
+export const onlyCardsLinkedTo = <
+  Task extends Pick<TaskBoardTask, "threadIds" | "claimedAgent" | "createdByThreadId">,
 >(
   tasks: ReadonlyArray<Task>,
-  threadIds: ReadonlyArray<string>,
-): Task[] => {
-  const wanted = new Set(threadIds);
-  return tasks.filter((task) => linkedThreadIds(task).some((id) => wanted.has(id)));
-};
+  threadId: string,
+): Task[] =>
+  tasks.filter(
+    (task) => task.createdByThreadId === threadId || linkedThreadIds(task).includes(threadId),
+  );
 
 const STATUS_ORDER = { running: 0, waiting: 1, idle: 2 } as const;
 
