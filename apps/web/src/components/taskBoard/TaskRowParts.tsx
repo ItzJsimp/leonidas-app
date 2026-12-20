@@ -36,13 +36,17 @@ export function OwnerCell({
   task,
   team,
   tooltip = true,
+  hideEmpty = false,
 }: {
   readonly task: TaskView;
   readonly team: ReadonlyArray<TaskBoardTeamMember>;
   /** Rows mount the tooltip only once a pointer reaches them; until then they show the plain label. */
   readonly tooltip?: boolean;
+  /** The Table leaves the cell blank when nobody owns the task. */
+  readonly hideEmpty?: boolean;
 }) {
   const owner = ownerOf(task, team);
+  if (hideEmpty && !owner) return null;
   const agent = hasActiveAgent(task) ? (agentLabel(task.claimedAgent) ?? "an agent") : null;
   const label = owner ?? "Anyone";
   const detail = [

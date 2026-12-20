@@ -11,6 +11,7 @@ import { type TaskSectionGroup, type TaskSort, type TaskView } from "./taskBoard
 import type { TaskActions, TaskContext } from "./taskBoard.types";
 import type { TaskListGroupBy } from "./tasksPage.logic";
 import {
+  fitColumns,
   gridTemplate,
   rowLayoutFor,
   TASK_COLUMNS,
@@ -83,15 +84,18 @@ function HeaderRow(props: {
   readonly sort: TaskSort;
   readonly sortable: boolean;
   readonly onSort: (sort: TaskSort) => void;
+  /** How many columns the width pushed out; the title header says so. */
+  readonly hidden: number;
 }) {
   const head = (id: TaskColumn | "title", label: string) => {
     const sort = SORT_OF[id];
     const active = props.sortable && sort !== undefined && props.sort === sort;
     return (
       <div
+        key={id}
         role="columnheader"
         aria-sort={active ? (sort === "priority" ? "descending" : "ascending") : undefined}
-        className="min-w-0"
+        className="flex min-w-0 items-center gap-2"
       >
         {sort ? (
           <button
@@ -111,6 +115,12 @@ function HeaderRow(props: {
         ) : (
           <span className="font-medium text-muted-foreground text-xs">{label}</span>
         )}
+        {id === "title" && props.hidden > 0 ? (
+          <span className="text-2xs text-muted-foreground">
+            +{props.hidden} hidden
+            <span className="sr-only"> columns. Widen the table to see them.</span>
+          </span>
+        ) : null}
       </div>
     );
   };
@@ -124,11 +134,9 @@ function HeaderRow(props: {
         <span className="sr-only">Select</span>
       </div>
       {head("title", "Title")}
-      {props.columns.map((column) => (
-        <div key={column} role="presentation" className="min-w-0">
-          {head(column, TASK_COLUMNS.find((entry) => entry.id === column)?.label ?? column)}
-        </div>
-      ))}
+      {props.columns.map((column) =>
+        head(column, TASK_COLUMNS.find((entry) => entry.id === column)?.label ?? column),
+      )}
       <div role="columnheader">
         <span className="sr-only">Actions</span>
       </div>
@@ -138,7 +146,7 @@ function HeaderRow(props: {
 
 /**
  * The Table view: sticky column headers, aligned fixed columns, inline edits, and a virtualized
- * list of rows. Under 900 px a row keeps every property on two lines; under 500 px it is a card.
+ * list of rows. Under 680 px a row keeps every property on two lines; under 500 px it is a card.
  */
 export function TaskDataGrid(props: {
   tasks: ReadonlyArray<TaskView>;
@@ -162,8 +170,11 @@ export function TaskDataGrid(props: {
   const { ref: sizeRef, width } = useElementWidth<HTMLDivElement>();
   const layout = rowLayoutFor(width);
   // Grouped by status, the Status column repeats the group name, so it gives its room away.
-  const columns =
+  const wanted =
     groupBy === "status" ? props.columns.filter((column) => column !== "status") : props.columns;
+  // Beside the peek the table keeps its grid and hides columns in a fixed order.
+  const { shown: columns, hidden } =
+    layout === "grid" ? fitColumns(width, wanted) : { shown: wanted, hidden: 0 };
   const template = gridTemplate(columns);
   const listRef = useRef<HTMLDivElement>(null);
   const virtualRef = useRef<LegendListRef | null>(null);
@@ -267,40 +278,43 @@ export function TaskDataGrid(props: {
     );
 
   return (
-    <div ref={sizeRef} className="flex h-full min-h-0 flex-col">
-      {layout === "grid" ? (
-        <div role="presentation" className="shrink-0">
-          <HeaderRow
-            template={template}
-            columns={columns}
-            sort={props.sort}
-            sortable={groupBy !== "state"}
-            onSort={props.onSort}
-          />
-        </div>
-      ) : null}
+    <div ref={sizeRef} className="h-full min-h-0">
       <div
-        className="min-h-0 flex-1"
+        className="flex h-full min-h-0 flex-col"
         onKeyDown={onKeyDown}
         ref={listRef}
         role="table"
         aria-label="Tasks"
         aria-rowcount={items.length}
       >
-        <LegendList<ListItem>
-          // The layout is part of the key, so a resize across a breakpoint measures rows again.
-          key={layout}
-          ref={virtualRef}
-          className="h-full overflow-y-auto"
-          data={items}
-          drawDistance={600}
-          estimatedItemSize={ROW_HEIGHT[layout]}
-          extraData={renderItem}
-          getItemType={(item) => (item.kind === "header" ? "header" : layout)}
-          keyExtractor={(item) => item.key}
-          renderItem={renderItem}
-          stickyHeaderIndices={stickyHeaderIndices}
-        />
+        {layout === "grid" ? (
+          <div role="rowgroup" className="shrink-0">
+            <HeaderRow
+              template={template}
+              columns={columns}
+              sort={props.sort}
+              sortable={groupBy !== "state"}
+              onSort={props.onSort}
+              hidden={hidden}
+            />
+          </div>
+        ) : null}
+        <div role="rowgroup" className="min-h-0 flex-1">
+          <LegendList<ListItem>
+            // The layout is part of the key, so a resize across a breakpoint measures rows again.
+            key={layout}
+            ref={virtualRef}
+            className="h-full overflow-y-auto"
+            data={items}
+            drawDistance={600}
+            estimatedItemSize={ROW_HEIGHT[layout]}
+            extraData={renderItem}
+            getItemType={(item) => (item.kind === "header" ? "header" : layout)}
+            keyExtractor={(item) => item.key}
+            renderItem={renderItem}
+            stickyHeaderIndices={stickyHeaderIndices}
+          />
+        </div>
       </div>
     </div>
   );

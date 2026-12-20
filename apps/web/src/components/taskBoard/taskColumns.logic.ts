@@ -15,12 +15,48 @@ export const COLUMNS_KEY = "leonidas-tasks:columns:v1";
 /** Fixed track widths keep every row aligned: only the title flexes. The ends are the checkbox and the row menu. */
 const TRACK: Record<TaskColumn, string> = {
   status: "7rem",
-  priority: "6rem",
-  project: "9rem",
-  owner: "8rem",
+  priority: "5.5rem",
+  project: "8rem",
+  owner: "7rem",
   due: "7rem",
-  gates: "7rem",
+  gates: "5.5rem",
 };
+const TRACK_REM: Record<TaskColumn, number> = {
+  status: 7,
+  priority: 5.5,
+  project: 8,
+  owner: 7,
+  due: 7,
+  gates: 5.5,
+};
+/** Columns leave in this order when the title would get less than its minimum. */
+const DROP_ORDER: ReadonlyArray<TaskColumn> = ["owner", "gates", "project"];
+/** The title keeps this much room (px) before a column is hidden. */
+export const MIN_TITLE_PX = 240;
+/** The checkbox and menu tracks plus the gap between tracks, in px. */
+const CHROME_PX = 80;
+const GAP_PX = 8;
+
+/**
+ * The columns that fit beside a title of at least 240 px, and how many were hidden. Zero width means
+ * "not measured yet" and keeps every column.
+ */
+export function fitColumns(
+  width: number,
+  visible: ReadonlyArray<TaskColumn>,
+): { readonly shown: ReadonlyArray<TaskColumn>; readonly hidden: number } {
+  if (width === 0) return { shown: visible, hidden: 0 };
+  const need = (columns: ReadonlyArray<TaskColumn>) =>
+    CHROME_PX +
+    MIN_TITLE_PX +
+    columns.reduce((sum, column) => sum + TRACK_REM[column] * 16 + GAP_PX, GAP_PX);
+  let shown = visible;
+  for (const drop of DROP_ORDER) {
+    if (need(shown) <= width) break;
+    shown = shown.filter((column) => column !== drop);
+  }
+  return { shown, hidden: visible.length - shown.length };
+}
 
 export const ALL_COLUMNS: ReadonlyArray<TaskColumn> = TASK_COLUMNS.map((column) => column.id);
 
@@ -63,6 +99,6 @@ export type RowLayout = "grid" | "stacked" | "card";
 export function rowLayoutFor(width: number): RowLayout {
   if (width === 0) return "grid";
   if (width < 500) return "card";
-  if (width < 900) return "stacked";
+  if (width < 680) return "stacked";
   return "grid";
 }

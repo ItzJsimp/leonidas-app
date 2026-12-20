@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   ALL_COLUMNS,
+  fitColumns,
   gridTemplate,
   parseColumns,
   rowLayoutFor,
@@ -38,12 +39,27 @@ describe("rowLayoutFor", () => {
     // A 728 px window leaves about 528 px beside the app rail: still two-line rows, not cards.
     expect(rowLayoutFor(500)).toBe("stacked");
     expect(rowLayoutFor(528)).toBe("stacked");
-    expect(rowLayoutFor(899)).toBe("stacked");
-    expect(rowLayoutFor(900)).toBe("grid");
+    expect(rowLayoutFor(679)).toBe("stacked");
+    expect(rowLayoutFor(680)).toBe("grid");
     expect(rowLayoutFor(1376)).toBe("grid");
   });
 
   it("shows aligned columns before the first measure, so a wide screen never flashes cards", () => {
     expect(rowLayoutFor(0)).toBe("grid");
+  });
+});
+
+describe("fitColumns", () => {
+  it("keeps every column when the table is wide or not measured", () => {
+    expect(fitColumns(1376, ALL_COLUMNS)).toEqual({ shown: ALL_COLUMNS, hidden: 0 });
+    expect(fitColumns(0, ALL_COLUMNS)).toEqual({ shown: ALL_COLUMNS, hidden: 0 });
+  });
+
+  it("hides owner first, then gates, then project, and counts them", () => {
+    expect(fitColumns(920, ALL_COLUMNS).shown).not.toContain("owner");
+    expect(fitColumns(920, ALL_COLUMNS).hidden).toBe(1);
+    const narrow = fitColumns(680, ALL_COLUMNS);
+    expect(narrow.shown).toEqual(["status", "priority", "due"]);
+    expect(narrow.hidden).toBe(3);
   });
 });
