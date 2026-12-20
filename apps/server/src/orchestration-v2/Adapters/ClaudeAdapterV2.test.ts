@@ -10793,6 +10793,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             subtype: "task_progress",
             task_id: TASK_ID,
             description: "Reading the last commits",
+            usage: { total_tokens: 4321, tool_uses: 2, duration_ms: 1_000 },
             uuid: "00000000-0000-4000-8000-000000000956",
             session_id: WAKE_NATIVE_SESSION,
           }),
@@ -10803,6 +10804,13 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           const event = latestToolItem(IDLE_BASH);
           return event?.type === "turn_item.updated" && event.turnItem.status === "running";
         }, "idle Bash call");
+        yield* awaitUntil(
+          () =>
+            harness.events.some(
+              (event) => event.type === "node.updated" && event.node.totalTokens === 4321,
+            ),
+          "helper token total on the child root node",
+        );
         yield* awaitUntil(
           () =>
             harness.events.some(
