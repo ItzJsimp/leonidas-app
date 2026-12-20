@@ -64,13 +64,15 @@ if ($DryRun) {
 }
 if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Log "slot $Sha already staged"; exit 0 }
 
-# One build checkout, so one stage at a time. A lock older than 1 hour is from a crashed run.
+# One build checkout, so one stage at a time. A lock older than 15 minutes is from a stage the watchdog killed.
 $lock = Join-Path $root 'stage.lock'
-if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalHours -lt 1) {
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 15) {
     # shortcut: a landing during a stage is skipped, the next landing stages the newer main.
     Log "skip $Sha`: another stage is running"; exit 0
 }
 Set-Content -LiteralPath $lock -Value $Sha
+# Watchdog: a hung build must not hold the lock. It ends this stage and its children after 15 minutes.
+$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 900; taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
@@ -140,5 +142,6 @@ export async function resolve(s, c, next) {
     Log "stage failed for ${Sha}: $_"
     exit 1
 } finally {
+    Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
 }
