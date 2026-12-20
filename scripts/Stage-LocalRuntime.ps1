@@ -88,8 +88,17 @@ try {
     if (Test-Path -LiteralPath $envFile) { Copy-Item -LiteralPath $envFile -Destination (Join-Path $build '.env') -Force }
     Push-Location $build
     try {
-        & $vp i --frozen-lockfile 2>&1 | Out-Null
-        if ($LASTEXITCODE) { throw 'install failed' }
+        # Install only when the lockfile changed since the last finished install: a no-change install still took 8 to 11 minutes.
+        # The marker is removed first, so an install the watchdog killed is redone.
+        $lockHash = (Get-FileHash -LiteralPath 'pnpm-lock.yaml').Hash
+        $marker = Join-Path $build '.install-ok'
+        $installed = (Test-Path -LiteralPath $marker) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $lockHash) -and (Test-Path -LiteralPath 'node_modules')
+        if (-not $installed) {
+            Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+            & $vp i --frozen-lockfile 2>&1 | Out-Null
+            if ($LASTEXITCODE) { throw 'install failed' }
+            Set-Content -LiteralPath $marker -Value $lockHash
+        }
         # Same channel and defines as a release: the repo build config reads these from the environment.
         Push-Location 'apps/server'
         try { & $vp run build 2>&1 | Out-Null; if ($LASTEXITCODE) { throw 'build failed' } } finally { Pop-Location }
