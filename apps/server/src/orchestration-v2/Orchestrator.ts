@@ -25,7 +25,6 @@ import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
-  type NodeId,
   type ModelSelection,
   OrchestrationV2Command,
   type OrchestrationV2InternalCommand,
@@ -65,7 +64,9 @@ import {
   RuntimeMode,
   ThreadLinkedPullRequest,
   ThreadId,
-  type TurnItemId,
+  NodeId,
+  PlanId,
+  TurnItemId,
 } from "@t3tools/contracts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -176,6 +177,7 @@ import {
   ThreadForkServiceV2,
 } from "./ThreadForkService.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
+import { withPlanStepDurations } from "./ProviderEventIngestor.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 
@@ -533,6 +535,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
       return command.parentThreadId;
     case "secret_request.record":
     case "user_input_request.record":
+    case "plan.record":
       return command.threadId;
     case "thread.fork":
     case "thread.merge_back":
@@ -8438,6 +8441,111 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  const dispatchPlanRecord = Effect.fn("orchestrationV2.dispatch.planRecord")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "plan.record" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const projection = yield* projectionStore
+      .getThreadRecords(command.threadId, ["runs", "attempts", "providerTurns", "turnItems"], {
+        turnItemTypes: ["todo_list"],
+        messageRoles: [],
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+        ),
+      );
+    const run = projection.runs.find((candidate) => candidate.id === command.runId);
+    if (run === undefined || run.rootNodeId !== command.nodeId) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Node ${command.nodeId} is not the root of run ${command.runId}.`,
+      });
+    }
+    // One plan per thread, so each call replaces the thread plan. One timeline row per run.
+    const planId = PlanId.make(`plan:mcp-todo:${command.threadId}`);
+    const planNodeId = NodeId.make(`node:mcp-todo:${command.runId}`);
+    const turnItemId = TurnItemId.make(`turn-item:mcp-todo:${command.runId}`);
+    const previous = yield* projectionStore
+      .getPlan(command.threadId, planId)
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+        ),
+      );
+    const now = yield* DateTime.now;
+    const plan = withPlanStepDurations(
+      {
+        id: planId,
+        threadId: command.threadId,
+        runId: command.runId,
+        nodeId: planNodeId,
+        kind: "todo_list",
+        status: command.steps.every((step) => step.status === "completed") ? "completed" : "active",
+        steps: command.steps.map((step, index) => ({ id: `step-${index + 1}`, ...step })),
+        ...(command.explanation === undefined ? {} : { explanation: command.explanation }),
+      },
+      previous?.kind === "todo_list" ? previous : undefined,
+      now,
+    );
+    const existingItem = projection.turnItems.find((item) => item.id === turnItemId);
+    const providerTurnId = providerTurnForRun(projection, run)?.id ?? null;
+    const base = {
+      threadId: command.threadId,
+      runId: command.runId,
+      nodeId: planNodeId,
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+    };
+    const emitEvent = emit(events, command);
+    yield* emitEvent({
+      ...base,
+      type: "node.updated",
+      payload: {
+        id: planNodeId,
+        threadId: command.threadId,
+        runId: command.runId,
+        parentNodeId: command.nodeId,
+        rootNodeId: command.nodeId,
+        kind: "todo_list",
+        status: "completed",
+        countsForRun: false,
+        providerThreadId: run.providerThreadId,
+        providerTurnId,
+        nativeItemRef: null,
+        runtimeRequestId: null,
+        checkpointScopeId: null,
+        startedAt: now,
+        completedAt: now,
+      },
+    });
+    yield* emitEvent({ ...base, type: "plan.updated", payload: plan });
+    yield* emitEvent({
+      ...base,
+      type: "turn-item.updated",
+      payload: {
+        id: turnItemId,
+        threadId: command.threadId,
+        runId: command.runId,
+        nodeId: planNodeId,
+        providerThreadId: run.providerThreadId,
+        providerTurnId,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: existingItem?.ordinal ?? (yield* nextTurnItemOrdinal(projection)),
+        status: "completed",
+        title: null,
+        startedAt: existingItem?.startedAt ?? now,
+        completedAt: now,
+        updatedAt: now,
+        type: "todo_list",
+        planId,
+        steps: plan.steps,
+      },
+    });
+  });
+
   const dispatchRuntimeRequestRespond = Effect.fn("Orchestrator.dispatchRuntimeRequestRespond")(
     function* (
       command: Extract<OrchestrationV2Command, { readonly type: "runtime-request.respond" }>,
@@ -12392,6 +12500,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "user_input_request.record":
         yield* dispatchUserInputRequestRecord(command, events);
+        break;
+      case "plan.record":
+        yield* dispatchPlanRecord(command, events);
         break;
       default:
         return yield* dispatchUnsupported(command);

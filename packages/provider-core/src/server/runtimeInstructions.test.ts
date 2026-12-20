@@ -26,6 +26,15 @@ describe("buildRuntimeInstructions", () => {
       setSharedBrowserAccess(false);
     }
   });
+  it("tells every harness when to make a step plan and names the fallback tool", () => {
+    for (const harness of ["Codex", "Claude Code", "ACP", "Antigravity"]) {
+      const prompt = buildRuntimeInstructions({ harness });
+      expect(prompt).toContain("<step_plan>");
+      expect(prompt).toContain("3 or more steps or a long run");
+      expect(prompt).toContain("Check again at each new user prompt");
+      expect(prompt).toContain("leo_plan_update");
+    }
+  });
   it("requires explicit registration of every PR and stack layer", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex" });
     expect(instructions).toContain("one link_pull_request per PR, full URL, every stack layer");

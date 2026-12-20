@@ -496,6 +496,7 @@ import {
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { PlanBar } from "./chat/LivePlan";
 import { TaskBar, TaskNotice } from "./chat/TaskBar";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
@@ -10690,7 +10691,10 @@ export default function ChatView(props: ChatViewProps) {
   );
   const composerTaskBar =
     isServerThread && activeThread ? (
-      <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
+      <>
+        <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
+        <PlanBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
+      </>
     ) : null;
   const composerQueuedRunsControl = useMemo(() => {
     if (!isServerThread || !activeThread) return null;

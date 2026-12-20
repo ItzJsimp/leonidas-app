@@ -855,6 +855,29 @@ export const OrchestratorMcpAskUserResult = Schema.Union([
 ]);
 export type OrchestratorMcpAskUserResult = typeof OrchestratorMcpAskUserResult.Type;
 
+export const OrchestratorMcpPlanUpdateInput = Schema.Struct({
+  steps: Schema.Array(
+    Schema.Struct({
+      text: TrimmedNonEmptyString.annotate({ description: "One concrete step, short." }),
+      status: Schema.Literals(["pending", "running", "completed"]).annotate({
+        description: "At most one step is running at a time.",
+      }),
+    }),
+  )
+    .check(Schema.isMinLength(1), Schema.isMaxLength(30))
+    .annotate({ description: "The full step list. Each call replaces the thread plan." }),
+  explanation: Schema.optional(Schema.String).annotate({
+    description: "Optional one-line reason when you rewrite the steps.",
+  }),
+});
+export type OrchestratorMcpPlanUpdateInput = typeof OrchestratorMcpPlanUpdateInput.Type;
+
+export const OrchestratorMcpPlanUpdateResult = Schema.Struct({
+  steps: Schema.Int,
+  completed: Schema.Int,
+});
+export type OrchestratorMcpPlanUpdateResult = typeof OrchestratorMcpPlanUpdateResult.Type;
+
 export const OrchestratorMcpDeleteScheduledTaskInput = Schema.Struct({
   scheduledTaskId: ScheduledTaskId,
 });

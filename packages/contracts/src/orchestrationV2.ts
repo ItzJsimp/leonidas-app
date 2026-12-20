@@ -3320,6 +3320,24 @@ const OrchestrationV2InternalCommand = Schema.Union([
     questions: Schema.Array(OrchestrationV2UserInputQuestion),
     requestStatus: Schema.Literals(["pending", "cancelled"]),
   }),
+  /**
+   * Writes the thread's to-do plan from the Leonidas MCP `leo_plan_update` tool, for providers
+   * with no native plan tool. One plan per thread: each call replaces its steps.
+   */
+  Schema.Struct({
+    type: Schema.Literal("plan.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    nodeId: NodeId,
+    steps: Schema.Array(
+      Schema.Struct({
+        text: TrimmedNonEmptyString,
+        status: Schema.Literals(["pending", "running", "completed"]),
+      }),
+    ),
+    explanation: Schema.optional(Schema.String),
+  }),
 ]);
 export type OrchestrationV2InternalCommand = typeof OrchestrationV2InternalCommand.Type;
 

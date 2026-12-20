@@ -54,6 +54,7 @@ vi.mock("./taskBarStore", () => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("~/state/entities", () => ({
   useThreadShells: () => [],
+  useThreadProjection: () => null,
   useQuietThreadShell: (ref: { threadId: string }) =>
     ["busy-thread", "gate-thread", "bare-thread"].includes(ref.threadId)
       ? { runtime: { status: "running" } }
@@ -66,6 +67,7 @@ vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
 vi.mock("~/state/taskBoard", () => ({
   taskBoardWorkspaceQuery: (target: { environmentId: string }) => target.environmentId,
   taskBoardCardUpdate: {},
+  taskBoardCardCreate: {},
 }));
 vi.mock("~/state/query", () => ({
   useEnvironmentQuery: (environmentId: string | null) => ({

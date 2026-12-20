@@ -19,6 +19,10 @@ Leonidas shows the user when you are waiting on a shell command, a subagent, an 
 A background wake (a task, subagent or monitor that finished) continues the same reply. If work still runs, write 1 to 3 lines: no status line, no summary, no Dock. Write the full reply once, when all work is done or the result needs the user.
 </waiting_handoff>`;
 
+export const STEP_PLAN_INSTRUCTIONS = `<step_plan>
+Make a step plan for work with 3 or more steps or a long run. Check again at each new user prompt. Use your native to-do tool (TodoWrite, update_plan, ACP plan), else leo_plan_update. Keep one step running. Mark steps completed. Rewrite the steps after a detour.
+</step_plan>`;
+
 // shortcut: one level per server process (the install's setting); per-user levels need a session field.
 let aiLevelSetting: { readonly level: AiLevel; readonly since: string } = {
   level: "new",
@@ -77,7 +81,7 @@ export function buildRuntimeInstructions(runtime: {
     modelName && modelName !== model ? `${modelName} (model slug: ${model})` : model;
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
-  return `<runtime_info>In case you're asked: you are running in Leonidas through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio in your response using Markdown image syntax with absolute file paths. Link any other file you produce using its absolute path so the user can open it in Leonidas's files viewer.</runtime_info>\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}\n\n${WAITING_INSTRUCTIONS}\n\n${EFFICIENT_AGENT_RULES}\n\n${SKILL_ROUTING_INSTRUCTIONS}\n\n${HARNESS_AWARENESS}\n\n${leonidasOutputStandard(runtime.replyStyle)}${
+  return `<runtime_info>In case you're asked: you are running in Leonidas through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio in your response using Markdown image syntax with absolute file paths. Link any other file you produce using its absolute path so the user can open it in Leonidas's files viewer.</runtime_info>\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}\n\n${WAITING_INSTRUCTIONS}\n\n${STEP_PLAN_INSTRUCTIONS}\n\n${EFFICIENT_AGENT_RULES}\n\n${SKILL_ROUTING_INSTRUCTIONS}\n\n${HARNESS_AWARENESS}\n\n${leonidasOutputStandard(runtime.replyStyle)}${
     runtime.ponytailPlugin
       ? ""
       : `
