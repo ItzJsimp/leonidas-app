@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, beforeEach, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -168,7 +169,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
   );
 
   // Simulates a Unix PATH, split on ":". A Windows temp path holds a drive colon, so it cannot run here.
-  it.effect.skipIf(process.platform === "win32")(
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "refuses to install behind another t3 that runs first",
     () =>
       Effect.gen(function* () {

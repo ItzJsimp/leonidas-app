@@ -1,4 +1,5 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off - observes the children the launcher spawns with Node built-ins.
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import type * as NodeChildProcess from "node:child_process";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -31,7 +32,7 @@ import {
 
 // Skipped on Windows: background setup supports only systemd and launchd, and these tests
 // start a fake runtime through a shebang line, which Windows cannot execute.
-const windows = process.platform === "win32";
+const windows = HostProcess.Platform.defaultValue() === "win32";
 
 const spawnedChildren = vi.hoisted((): Array<NodeChildProcess.ChildProcess> => []);
 

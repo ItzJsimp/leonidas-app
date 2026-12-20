@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Runs the rendered launcher in a real shell.
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -64,7 +65,7 @@ const fakeAppImage = (canMount = true) => {
 };
 
 // The POSIX launcher is a /bin/sh script. Windows cannot execute it and installs t3.cmd instead.
-const posixIt = it.skipIf(process.platform === "win32");
+const posixIt = it.skipIf(HostProcess.Platform.defaultValue() === "win32");
 
 describe("renderCliShim", () => {
   posixIt("runs the AppImage's bundled CLI with every argument and unmounts after", () => {

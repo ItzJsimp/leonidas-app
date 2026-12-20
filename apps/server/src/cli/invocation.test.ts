@@ -14,7 +14,7 @@ import {
 } from "./invocation.ts";
 
 // Skipped on Windows: these simulate the Unix npm prefix layout, which needs POSIX paths.
-const windows = process.platform === "win32";
+const windows = HostProcess.Platform.defaultValue() === "win32";
 
 it("formats package runner commands from their cache entry paths", () => {
   for (const [entryPath, expected] of [

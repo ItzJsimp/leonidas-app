@@ -23,7 +23,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 
 // Skipped on Windows: this simulates the Unix npm prefix layout, which needs POSIX paths.
-const windows = process.platform === "win32";
+const windows = HostProcess.Platform.defaultValue() === "win32";
 
 const isServerEnvironmentIdPersistenceError = Schema.is(
   ServerEnvironment.ServerEnvironmentIdPersistenceError,

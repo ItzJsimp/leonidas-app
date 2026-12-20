@@ -24,7 +24,7 @@ import {
 } from "./update.ts";
 
 // Skipped on Windows: this simulates a Unix PATH, split on ":", and a temp path holds a drive colon.
-const windows = process.platform === "win32";
+const windows = HostProcess.Platform.defaultValue() === "win32";
 
 afterEach(() => vi.restoreAllMocks());
 
