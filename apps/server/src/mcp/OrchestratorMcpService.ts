@@ -2407,6 +2407,7 @@ const make = Effect.gen(function* () {
             {
               title: input.title,
               actor: workspace.member,
+              ...(scope.thread === undefined ? {} : { createdByThreadId: scope.thread.threadId }),
               ...(checkFailed === undefined ? {} : { checkFailed }),
               ...(input.parent === undefined ? {} : { parent: input.parent }),
               ...(input.request === undefined ? {} : { request: input.request }),

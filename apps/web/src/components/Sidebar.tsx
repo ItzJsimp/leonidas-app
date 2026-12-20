@@ -252,7 +252,6 @@ import {
   type SortableThreadRowBag,
 } from "./sidebar/LeoSidebarListMarkers";
 import { SidebarSearchResultRow } from "./sidebar/SidebarSearchResultRow";
-import { SidebarCardsSync } from "./sidebar/SidebarCardsSync";
 import { SidebarThreadRow } from "./sidebar/LeoSidebarThreadRow";
 import { SidebarDraftBlock } from "./sidebar/LeoSidebarDraftBlock";
 import { WorstCaseToggle } from "../dev/WorstCaseToggle";
@@ -4218,7 +4217,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           </SidebarContent>
         </div>
       </div>
-      <SidebarCardsSync threads={orderedThreads} />
       <SidebarChromeFooter />
     </>
   );

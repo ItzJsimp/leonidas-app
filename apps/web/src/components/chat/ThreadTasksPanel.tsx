@@ -4,11 +4,14 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type { FinishedBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronRightIcon, CircleCheckIcon, CircleXIcon } from "lucide-react";
 import { useState } from "react";
 
+import { StatusBadge } from "../taskBoard/TaskBadges";
 import { BackgroundCommandRows, commandTasks } from "./BackgroundCommandRows";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { useLinkedTask } from "./useLinkedTask";
 
 const KIND_LABEL = {
   command: "Command",
@@ -24,22 +27,49 @@ export interface ThreadBackgroundTasks {
   readonly finished: ReadonlyArray<FinishedBackgroundWork>;
 }
 
-/** Work the agent runs in the background: live items, then a history of finished ones. */
-export function ThreadBackgroundTasksPanel(props: {
+const NO_BACKGROUND: ThreadBackgroundTasks = { running: [], finished: [] };
+
+/**
+ * Everything this chat works on: its task cards, then the work its agent runs in the background.
+ */
+export function ThreadTasksPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly tasks: ThreadBackgroundTasks;
+  readonly tasks?: ThreadBackgroundTasks | undefined;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const { running, finished } = props.tasks;
-  if (running.length === 0 && finished.length === 0) return null;
+  const navigate = useNavigate();
+  // The task bar above the message box polls this read, so the panel adds none.
+  const { cards } = useLinkedTask(props.environmentId, props.threadId, false);
+  const { running, finished } = props.tasks ?? NO_BACKGROUND;
+  const hasBackground = running.length > 0 || finished.length > 0;
+  if (cards.length === 0 && !hasBackground) return null;
   const commands = commandTasks(running);
   const others = running.filter((task) => task.kind !== "command");
   const failed = finished.filter((task) => task.failed).length;
   const Chevron = historyOpen ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <ThreadDetailsSection headingId="thread-details-background-heading" title="Background tasks">
+    <ThreadDetailsSection headingId="thread-details-background-heading" title="Tasks">
       <div className="flex flex-col gap-1 px-2.5">
+        {cards.length > 0 ? (
+          <ul className="m-0 flex max-h-64 list-none flex-col overflow-y-auto p-0">
+            {cards.map((card) => (
+              <li key={card.id}>
+                <button
+                  type="button"
+                  onClick={() => void navigate({ to: "/tasks", search: { task: card.id } })}
+                  className="flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded text-left text-xs text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:min-h-11"
+                >
+                  <span className="min-w-0 flex-1 truncate">{card.title}</span>
+                  <StatusBadge status={card.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {cards.length > 0 && hasBackground ? (
+          <p className="mt-1 text-2xs text-muted-foreground">Background</p>
+        ) : null}
         {commands.length > 0 ? (
           <BackgroundCommandRows
             tasks={commands}

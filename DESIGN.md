@@ -145,7 +145,7 @@ Labels are one plain word. Business tabs follow the workspace template flag; Dev
 
 ## Chat details panel
 
-One card holds **Run**, **Context** and **Limits**, in that order. `Ctrl+Shift+B` (`threadPanel.toggle`) shows or hides it. It opens by default. Decision record: ADR 0100 in the Leonidas AIOS. Doop frames: `dBl8_4S-Tq` (the built 1440 screen) and `eQT4quJsfT` (new chat plus panel at 1280, and the Limits-hidden state).
+One card holds **Run**, **Context** and **Limits**, in that order. `Ctrl+Shift+B` (`threadPanel.toggle`) shows or hides it. It opens by default. Decision record: ADR 0100 in the Leonidas AIOS. Doop frames: `dBl8_4S-Tq` (the built 1440 screen) and `eQT4quJsfT` (new chat plus panel at 1280, and the Limits-hidden state). Further down, **Tasks** lists every task card the chat works on or filed, then its background work. A sidebar chat row shows no task.
 
 - **Placement:** the card sits inline at the top right while the chat keeps at least 480 px beside it (`threadDetailsCardLayout.ts`). With less room it becomes a popover that stays closed until the user opens it. A popover may cover the chat, like a menu.
 - **One chat axis:** the header title, the timeline and the composer share one centre line, in the space left of the card (`chatCanvasLayout.ts`). At 1024 px with both sidebars open, the header buttons need 224 px, so the title may shift 24 px. That is the designed fallback.

@@ -6,7 +6,6 @@ import { DetailsPanelSections } from "./DetailsPanelSections";
 import { OpenInPicker } from "./OpenInPicker";
 import { ProjectInstructionsRow } from "./ProjectInstructionsRow";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
-import { ThreadBackgroundTasksPanel } from "./ThreadBackgroundTasksPanel";
 import { ThreadConnectorsPanel } from "./ThreadConnectorsPanel";
 import { ThreadDetailsContext } from "./ThreadDetailsContext";
 import type { ThreadDetailsPanelProps } from "./ThreadDetailsPanel";
@@ -15,6 +14,7 @@ import { ThreadDetailsLimits } from "./ThreadDetailsUsage";
 import { ThreadMemoryRow } from "./ThreadMemoryRow";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { ThreadTasksPanel } from "./ThreadTasksPanel";
 
 export default function ThreadDetailsPanelBody({
   props,
@@ -126,10 +126,9 @@ export default function ThreadDetailsPanelBody({
         { id: "changes", node: changes },
         {
           id: "background",
-          node:
-            serverThread && props.backgroundTasks ? (
-              <ThreadBackgroundTasksPanel {...scoped} tasks={props.backgroundTasks} />
-            ) : null,
+          node: serverThread ? (
+            <ThreadTasksPanel {...scoped} tasks={props.backgroundTasks} />
+          ) : null,
         },
         { id: "servers", node: serverThread ? <ThreadServersPanel {...scoped} /> : null },
         { id: "subagents", node: serverThread ? <ThreadRelationshipsPanel {...scoped} /> : null },

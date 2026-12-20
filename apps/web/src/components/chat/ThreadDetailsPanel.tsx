@@ -14,7 +14,7 @@ import type { EnvMode, EnvironmentOption } from "../BranchToolbar.logic";
 import type { NewProjectScriptInput, ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import type { ThreadDetailsUsageProps } from "./ThreadDetailsUsage";
-import type { ThreadBackgroundTasks } from "./ThreadBackgroundTasksPanel";
+import type { ThreadBackgroundTasks } from "./ThreadTasksPanel";
 
 const ThreadDetailsPanelBody = lazy(() => import("./ThreadDetailsPanelBody"));
 

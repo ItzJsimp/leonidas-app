@@ -609,6 +609,9 @@ export function cardToTask(input: {
     claimedAt: claimedBy ? (lastClaim?.timestamp ?? lastTouched ?? updatedAt) : null,
     claimedAgent,
     ...(threadIds.length > 0 ? { threadIds } : {}),
+    ...(field(fields, "created_thread_id")
+      ? { createdByThreadId: field(fields, "created_thread_id") }
+      : {}),
     completedBy: completed
       ? (lastCompletion?.actor ??
         (claimedBy ||
@@ -1299,6 +1302,8 @@ export function createCardFile(
     domain?: string | undefined;
     /** The create-check errors. Set when an agent card is saved after its third failed try. */
     checkFailed?: string | undefined;
+    /** The chat that filed the card. */
+    createdByThreadId?: string | undefined;
     actor: string;
   },
   now: number,
@@ -1331,6 +1336,9 @@ export function createCardFile(
         ...(input.milestone ? [`milestone: ${quote(input.milestone)}`] : []),
         ...(input.assignee?.trim() ? [`assignee: ${quote(oneLine(input.assignee))}`] : []),
         ...(input.kind === "agent_run" ? ["kind: agent_run"] : []),
+        ...(input.createdByThreadId
+          ? [`created_thread_id: ${quote(input.createdByThreadId)}`]
+          : []),
         ...(input.parent && ID_PATTERN.test(input.parent) ? [`parent: ${input.parent}`] : []),
         ...(input.request ? [`request: ${input.request}`] : []),
         ...(input.domain?.trim() ? [`domain: ${quote(oneLine(input.domain))}`] : []),

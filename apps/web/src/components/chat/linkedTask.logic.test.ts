@@ -1,7 +1,7 @@
 import type { TaskBoardTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { lastNote, pickLinkedCard } from "./linkedTask.logic";
+import { chatCards, lastNote, pickLinkedCard } from "./linkedTask.logic";
 
 const card = (overrides: Partial<TaskBoardTask> & { id: string }): TaskBoardTask =>
   ({
@@ -41,6 +41,19 @@ describe("pickLinkedCard", () => {
     expect(pickLinkedCard(tasks, "t1")?.id).toBe("done");
     expect(pickLinkedCard(tasks, "t3")?.id).toBe("claimed");
     expect(pickLinkedCard(tasks, "t9")).toBeNull();
+  });
+});
+
+describe("chatCards", () => {
+  it("lists every card the chat works on or filed, open first, and keeps filed cards off the bar", () => {
+    const tasks = [
+      card({ id: "done", threadIds: ["t1"], status: "done", updatedAt: 9_000 }),
+      card({ id: "worked", threadIds: ["t1"], updatedAt: 1_000 }),
+      card({ id: "filed", createdByThreadId: "t1", status: "todo", updatedAt: 5_000 }),
+      card({ id: "other", threadIds: ["t2"] }),
+    ];
+    expect(chatCards(tasks, "t1").map((task) => task.id)).toEqual(["filed", "worked", "done"]);
+    expect(pickLinkedCard(tasks, "t1")?.id).toBe("worked");
   });
 });
 
