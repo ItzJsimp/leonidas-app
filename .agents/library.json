@@ -644,6 +644,15 @@
       "credit": "mattpocock/skills"
     },
     {
+      "name": "catch-up",
+      "kind": "skill",
+      "pack": "core",
+      "needs": [],
+      "version": "1.0.0",
+      "license": "MIT",
+      "credit": "t3dotgg/tstack"
+    },
+    {
       "name": "git-guardrails-claude-code",
       "kind": "skill",
       "pack": "developer",

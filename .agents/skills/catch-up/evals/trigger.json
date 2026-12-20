@@ -1,0 +1,84 @@
+{
+  "queries": [
+    {
+      "query": "catch up",
+      "should_trigger": true
+    },
+    {
+      "query": "catch me up",
+      "should_trigger": true
+    },
+    {
+      "query": "catch me up on this thread",
+      "should_trigger": true
+    },
+    {
+      "query": "ok catch up on this one, i forgot where we were",
+      "should_trigger": true
+    },
+    {
+      "query": "catchup please",
+      "should_trigger": true
+    },
+    {
+      "query": "can you catch me up? been a week",
+      "should_trigger": true
+    },
+    {
+      "query": "catch up on this old PR work",
+      "should_trigger": true
+    },
+    {
+      "query": "im back, catch me up",
+      "should_trigger": true
+    },
+    {
+      "query": "catch up and drop it if its not needed anymore",
+      "should_trigger": true
+    },
+    {
+      "query": "catch me up befor i decide what to do with this branch",
+      "should_trigger": true
+    },
+    {
+      "query": "write a handoff so a fresh agent can continue this",
+      "should_trigger": false
+    },
+    {
+      "query": "recap what changed today and close the chat",
+      "should_trigger": false
+    },
+    {
+      "query": "what should i work on next",
+      "should_trigger": false
+    },
+    {
+      "query": "summarize this article for me",
+      "should_trigger": false
+    },
+    {
+      "query": "review the diff on this branch",
+      "should_trigger": false
+    },
+    {
+      "query": "search my old chats for the postgres decision",
+      "should_trigger": false
+    },
+    {
+      "query": "sweep all my repos for unpushed work",
+      "should_trigger": false
+    },
+    {
+      "query": "ketchup recipe for burgers",
+      "should_trigger": false
+    },
+    {
+      "query": "watch this PR until checks pass",
+      "should_trigger": false
+    },
+    {
+      "query": "plan my week",
+      "should_trigger": false
+    }
+  ]
+}
