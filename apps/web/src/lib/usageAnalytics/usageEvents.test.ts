@@ -85,6 +85,7 @@ describe("every event keeps private text out", () => {
     "target",
     "effort",
     "tokens_bucket",
+    "cost_bucket",
     "status",
     "message",
     "path",

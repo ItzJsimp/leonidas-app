@@ -118,6 +118,20 @@ describe("billable native turn usage", () => {
     });
   });
 
+  it("keeps the cost the Claude result reports, and drops a bad one", () => {
+    const usage = { input_tokens: 10, output_tokens: 5 };
+    const cost = (total_cost_usd: unknown) =>
+      normalizeClaudeTurnTokenUsage(
+        { subtype: "success", usage, total_cost_usd },
+        false,
+        "completed",
+      );
+    expect(cost(0.42)).toMatchObject({ costUsd: 0.42 });
+    expect(cost(-1)).not.toHaveProperty("costUsd");
+    expect(cost("0.4")).not.toHaveProperty("costUsd");
+    expect(cost(undefined)).not.toHaveProperty("costUsd");
+  });
+
   it("does not turn a zeroed Claude crash result into a measured zero-cost turn", () => {
     expect(
       normalizeClaudeTurnTokenUsage(
