@@ -129,7 +129,11 @@ export async function resolve(s, c, next) {
         New-Item -ItemType Directory -Force -Path "$tmp/apps/server" | Out-Null
         Copy-Item -Recurse 'apps/server/dist' "$tmp/apps/server/dist"
     } finally { Pop-Location }
-    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true } |
+    # serverHash lets the app tell a web-only change from a server change: equal hashes mean it can reload without a restart.
+    $serverHash = (Get-ChildItem -LiteralPath "$tmp/apps/server/dist" -File -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '[\\/]client[\\/]' } | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash } | Out-String)
+    $serverHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($serverHash))).Replace('-', '')
+    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true; serverHash = $serverHash } |
         ConvertTo-Json | Set-Content -LiteralPath "$tmp/slot.json" -Encoding utf8
     New-Item -ItemType Directory -Force -Path (Split-Path $slot) | Out-Null
     Move-Item -LiteralPath $tmp -Destination $slot
@@ -143,8 +147,10 @@ export async function resolve(s, c, next) {
     [IO.Directory]::Move($next, $current)
     @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'ready.json') -Encoding utf8
 
+    # The app writes running.json at start: never delete the slot its server runs from.
+    $runningSha = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).sha } catch { '' }
     $keep = @(Get-ChildItem -LiteralPath (Join-Path $root 'slots') -Directory | Where-Object Name -NotLike '*.tmp' |
-        Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha)
+        Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha | Where-Object Name -ne $runningSha)
     $keep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     Log "staged $Sha in $([int]$clock.Elapsed.TotalSeconds)s, removed $($keep.Count) old slot(s)"
 } catch {

@@ -285,6 +285,12 @@ describe("shouldInstallAutomatically", () => {
   it("installs once no AI work runs and the person has been away long enough", () => {
     expect(shouldInstallAutomatically(ready)).toBe(true);
   });
+  it("applies a web-only build while chats run, but still waits for the person to be away", () => {
+    expect(shouldInstallAutomatically({ ...ready, runningCount: 3, webOnly: true })).toBe(true);
+    expect(
+      shouldInstallAutomatically({ ...ready, runningCount: 3, webOnly: true, idleMs: 0 }),
+    ).toBe(false);
+  });
   it.each([
     ["the person was active a moment ago", { idleMs: AUTO_INSTALL_IDLE_MS - 1 }],
     ["a chat is still running", { runningCount: 1 }],

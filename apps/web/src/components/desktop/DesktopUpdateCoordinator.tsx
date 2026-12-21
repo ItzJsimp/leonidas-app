@@ -61,6 +61,11 @@ export function DesktopUpdateCoordinator() {
     sendUsageEvent("update_downloaded");
   }, [downloadedVersion]);
 
+  const webOnlyRef = useRef(false);
+  const webOnly = state?.localUpdateWebOnly === true;
+  useEffect(() => {
+    webOnlyRef.current = webOnly;
+  }, [webOnly]);
   const lastInputAtRef = useRef(0);
   useEffect(() => {
     lastInputAtRef.current = Date.now();
@@ -85,6 +90,7 @@ export function DesktopUpdateCoordinator() {
           hasDownloadedUpdate: true,
           runningCount: runningCountRef.current,
           idleMs: Date.now() - lastInputAtRef.current,
+          webOnly: webOnlyRef.current,
         })
       ) {
         return;

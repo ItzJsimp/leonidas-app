@@ -34,7 +34,13 @@ function toastInstallError(description: string) {
 /** Restarts into the downloaded update. Failures show a toast because the person asked for this or an install failed. */
 export async function installDesktopUpdate(): Promise<void> {
   try {
+    const webOnly = (await window.desktopBridge?.getUpdateState())?.localUpdateWebOnly === true;
     const result = await window.desktopBridge?.installUpdate();
+    // A web-only local build copied new web files into the running server: reload to load them. Agents keep running.
+    if (webOnly && result?.completed) {
+      window.location.reload();
+      return;
+    }
     const actionError = result ? getDesktopUpdateActionError(result) : null;
     if (actionError) toastInstallError(actionError);
   } catch (error) {

@@ -82,6 +82,7 @@ function ReadyPill({
   const showDetails = useUpdateDetailsStore((store) => store.show);
   const summary = summarizeUpdate(state);
   const localSha = state.status === "downloaded" ? undefined : state.localUpdateSha;
+  const webOnly = localSha !== undefined && state.localUpdateWebOnly === true;
   const showMore = summary.moreCount > 0 || summary.spansReleases;
   const moreLabel = summary.moreCount > 0 ? `${summary.moreCount} more changes` : "More changes";
 
@@ -90,7 +91,7 @@ function ReadyPill({
     setConfirming(false);
   };
   const restart = () => {
-    if (runningCount > 0) {
+    if (runningCount > 0 && !webOnly) {
       setConfirming(true);
       return;
     }
@@ -130,7 +131,11 @@ function ReadyPill({
           </span>
           {expanded ? (
             <span className="whitespace-nowrap">
-              {localSha ? `${localBuildLabel(localSha)} ready` : "Update ready"}
+              {webOnly
+                ? "Web update ready"
+                : localSha
+                  ? `${localBuildLabel(localSha)} ready`
+                  : "Update ready"}
             </span>
           ) : null}
         </PopoverTrigger>
@@ -183,14 +188,16 @@ function ReadyPill({
               ) : null}
               <div className="mt-2 flex items-center gap-3 border-t border-border pt-3">
                 <p className="flex-1 text-xs text-muted-foreground">
-                  {localSha && autoInstall
-                    ? "Applies by itself when your AI is done."
-                    : autoInstall
-                      ? "Installs by itself when your AI is done, or when you quit."
-                      : "Automatic install is off. Restart when you are ready."}
+                  {webOnly
+                    ? "Reloads this window. Your AI keeps working."
+                    : localSha && autoInstall
+                      ? "Applies by itself when your AI is done."
+                      : autoInstall
+                        ? "Installs by itself when your AI is done, or when you quit."
+                        : "Automatic install is off. Restart when you are ready."}
                 </p>
                 <Button size="sm" variant="outline" onClick={restart}>
-                  Restart now
+                  {webOnly ? "Reload now" : "Restart now"}
                 </Button>
               </div>
             </div>

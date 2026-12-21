@@ -186,7 +186,7 @@ export class DesktopUpdates extends Context.Service<
     /** Install a downloaded update when the app quits. */
     readonly setAutoInstall: (enabled: boolean) => Effect.Effect<void>;
     /** Publish (or clear) a staged local runtime build that a relaunch would apply. */
-    readonly setLocalUpdate: (sha: string | null) => Effect.Effect<void>;
+    readonly setLocalUpdate: (sha: string | null, webOnly?: boolean) => Effect.Effect<void>;
     readonly check: (reason: string) => Effect.Effect<DesktopUpdateCheckResult>;
     readonly download: Effect.Effect<DesktopUpdateActionResult>;
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
@@ -1085,12 +1085,21 @@ export const make = Effect.gen(function* () {
       }),
     ),
     emitState,
-    setLocalUpdate: (sha) =>
+    setLocalUpdate: (sha, webOnly = false) =>
       Ref.get(updateStateRef).pipe(
         Effect.flatMap((state) => {
-          if (state.localUpdateSha === (sha ?? undefined)) return Effect.void;
-          const { localUpdateSha: _previous, ...rest } = state;
-          return setState(sha === null ? rest : { ...rest, localUpdateSha: sha });
+          if (
+            state.localUpdateSha === (sha ?? undefined) &&
+            (state.localUpdateWebOnly ?? false) === webOnly
+          ) {
+            return Effect.void;
+          }
+          const { localUpdateSha: _previous, localUpdateWebOnly: _web, ...rest } = state;
+          return setState(
+            sha === null
+              ? rest
+              : { ...rest, localUpdateSha: sha, ...(webOnly ? { localUpdateWebOnly: true } : {}) },
+          );
         }),
       ),
     disabledReason: resolveDisabledReason,

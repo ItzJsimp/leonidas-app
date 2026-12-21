@@ -24,22 +24,35 @@ export const watchLocalRuntime = (
   environment.isPackaged && environment.platform === "win32"
     ? Effect.gen(function* () {
         const runningSha = environment.localRuntimeSlotSha;
+        if (runningSha !== null) LocalRuntimeSlot.writeRunningSha(environment.stateDir, runningSha);
         while (true) {
           const files = LocalRuntimeSlot.readLocalRuntimeFiles(environment.stateDir);
           if (LocalRuntimeSlot.shouldRelaunchAfterRollback(runningSha, files.slotJson)) {
             yield* lifecycle.relaunch("local-runtime-rollback");
             return;
           }
-          yield* updates.setLocalUpdate(
+          // Web files already copied into the running slot count as applied.
+          const applied =
+            runningSha === null
+              ? null
+              : LocalRuntimeSlot.readWebAppliedSha(environment.stateDir, runningSha);
+          const sha =
             files.enabled || runningSha !== null
               ? LocalRuntimeSlot.resolveLocalRuntimeUpdate({
-                  runningSha,
+                  runningSha: applied ?? runningSha,
                   appVersion: environment.appVersion,
                   readyJson: files.readyJson,
                   slotJson: files.slotJson,
                 })
-              : null,
-          );
+              : null;
+          const webOnly =
+            sha !== null &&
+            runningSha !== null &&
+            LocalRuntimeSlot.isWebOnlyLocalUpdate(
+              LocalRuntimeSlot.readSlotJson(environment.stateDir, runningSha),
+              files.slotJson,
+            );
+          yield* updates.setLocalUpdate(sha, webOnly);
           yield* Effect.sleep(POLL);
         }
       })

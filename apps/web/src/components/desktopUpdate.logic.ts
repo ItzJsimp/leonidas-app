@@ -170,11 +170,13 @@ export function shouldInstallAutomatically(input: {
   readonly hasDownloadedUpdate: boolean;
   readonly runningCount: number;
   readonly idleMs: number;
+  /** A web-only local build reloads the window and leaves agents running, so running chats do not block it. */
+  readonly webOnly?: boolean;
 }): boolean {
   return (
     input.enabled &&
     input.hasDownloadedUpdate &&
-    input.runningCount === 0 &&
+    (input.webOnly === true || input.runningCount === 0) &&
     input.idleMs >= AUTO_INSTALL_IDLE_MS
   );
 }

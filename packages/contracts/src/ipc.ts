@@ -323,6 +323,8 @@ export interface DesktopUpdateState {
   localUpdateSha?: string;
   /** Sha of the staged local runtime slot this app runs now (opt-in dev feature). */
   runningLocalSha?: string;
+  /** True when the staged build changed only web files: applying reloads the window and keeps agents running. */
+  localUpdateWebOnly?: boolean;
 }
 
 export const DesktopUpdateStateSchema = Schema.Struct({
@@ -346,6 +348,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   notAppliedVersion: Schema.optionalKey(Schema.String),
   localUpdateSha: Schema.optionalKey(Schema.String),
   runningLocalSha: Schema.optionalKey(Schema.String),
+  localUpdateWebOnly: Schema.optionalKey(Schema.Boolean),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({
