@@ -4560,6 +4560,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               outputTokens: 46,
               cachedInputTokens: 11455,
               cacheCreationTokens: 2847,
+              costUsd: 0,
             },
           );
         }
@@ -6124,6 +6125,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             outputTokens: 1,
             cachedInputTokens: 0,
             cacheCreationTokens: 0,
+            costUsd: 0,
           });
         }
       }).pipe(

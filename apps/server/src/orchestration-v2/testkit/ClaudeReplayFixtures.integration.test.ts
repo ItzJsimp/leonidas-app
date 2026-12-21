@@ -34,6 +34,7 @@ import {
   THREAD_MERGE_BACK_SOURCE_MARKER,
 } from "./fixtures/shared.ts";
 import { readProviderReplayTranscript } from "@t3tools/provider-testing/replayTranscript";
+import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
 const readTranscript = Effect.fn("readClaudeReplayFixture")(function* (file: URL) {
   return yield* readProviderReplayTranscript(file);
@@ -147,12 +148,15 @@ describe("Claude Agent SDK replay fixtures", () => {
         driver: ProviderDriverKind.make("claudeAgent"),
         modelSelection: CLAUDE_MODEL_SELECTION,
       }).pipe(Effect.provide(IdAllocator.layer), provideDeterministicTestRuntime);
+      // The default replay cwd is this repository. A checkpoint of it outlasts the wait.
+      const cwd = yield* checkpointWorkspace("subagent");
       const scenario = {
         name: "subagent/claudeAgent:read-only-child",
         transcript,
         commands: materialized.commands,
         steps: materialized.steps,
         projectionThreadIds: materialized.projectionThreadIds,
+        runtimePolicyOverride: { cwd },
       };
       yield* Effect.gen(function* () {
         const result = yield* runOrchestratorV2Scenario(scenario);
