@@ -14,6 +14,7 @@ import {
   hasCompleteProviderWorkspaceSnapshot,
   hasCurrentProviderWorkspaceSnapshot,
   resolveProviderForCwd,
+  withoutSkillsOff,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
   resolveProviderSkillSourceKind,
@@ -367,5 +368,13 @@ describe("resolveProviderForCwd", () => {
     expect(resolveProviderForCwd(catalog, "/workspace/unknown")).toBe(catalog);
     expect(resolveProviderForCwd(catalog, "/workspace/project-a")).toBe(catalog);
     expect(resolveProviderForCwd(catalog, null)).toBe(catalog);
+  });
+});
+
+describe("withoutSkillsOff", () => {
+  it("drops the skills switched off for the project, whatever their case", () => {
+    const skills = ["grill-me", "pr"].map((name) => ({ name, path: name, enabled: true }));
+    expect(withoutSkillsOff(skills, ["Grill-Me"]).map((skill) => skill.name)).toEqual(["pr"]);
+    expect(withoutSkillsOff(skills, undefined)).toBe(skills);
   });
 });

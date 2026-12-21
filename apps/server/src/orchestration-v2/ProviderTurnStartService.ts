@@ -252,11 +252,20 @@ export const layer: Layer.Layer<
         (candidate) => candidate.id === run.providerThreadId,
       );
       const message = projection.messages.find((candidate) => candidate.id === run.userMessageId);
-      const blockedSkills = blockedSkillsFrom(
-        projection.messages
-          .filter((candidate) => candidate.role === "user" && candidate.createdBy === "user")
-          .map((candidate) => candidate.text),
-      );
+      const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
+      // A skill switched off for the project stays off whatever the chat says.
+      const blockedSkills = [
+        ...new Set([
+          ...blockedSkillsFrom(
+            projection.messages
+              .filter((candidate) => candidate.role === "user" && candidate.createdBy === "user")
+              .map((candidate) => candidate.text),
+          ),
+          ...(settings.projectSettingsOverrides[projection.thread.projectId]?.skillsOff ?? []).map(
+            (name) => name.toLowerCase(),
+          ),
+        ]),
+      ];
       const checkpointScope = projection.checkpointScopes.find(
         (candidate) => candidate.id === rootNode?.checkpointScopeId,
       );

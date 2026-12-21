@@ -408,6 +408,7 @@ import {
   hasCurrentProviderWorkspaceSnapshot,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
+  withoutSkillsOff,
 } from "@t3tools/client-runtime/providerSkills";
 import { resolveSkillFolders } from "@t3tools/client-runtime/skillFolders";
 import { buildSkillMenuSections } from "@t3tools/client-runtime/skillMenu";
@@ -1113,10 +1114,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerSubagents = useComposerSubagents(
     routeKind === "draft" && draftId ? draftId : routeThreadRef,
   );
+  const projectSkillsOff = useEnvironmentSettings(environmentId, (s) =>
+    savedItemsProjectId ? s.projectSettingsOverrides[savedItemsProjectId]?.skillsOff : undefined,
+  );
   const selectedProviderSkills = useMemo(
     () =>
-      selectedProviderStatus ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd) : [],
-    [gitCwd, selectedProviderStatus],
+      withoutSkillsOff(
+        selectedProviderStatus ? resolveProviderSkillsForCwd(selectedProviderStatus, gitCwd) : [],
+        projectSkillsOff,
+      ),
+    [gitCwd, projectSkillsOff, selectedProviderStatus],
   );
   const mentionedSkillCount = useMemo(
     () => countMentionedSkills(prompt, new Set(selectedProviderSkills.map((skill) => skill.name))),
