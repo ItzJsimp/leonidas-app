@@ -8,6 +8,7 @@ import {
 import * as DesktopIpc from "./DesktopIpc.ts";
 import { getLoginItemState, setLoginItemOpenAtLogin } from "./methods/loginItem.ts";
 import { setScribeWorkspace } from "./methods/scribeWorkspace.ts";
+import { installDutyTray } from "./methods/dutyTray.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
 import {
@@ -103,6 +104,7 @@ import {
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   yield* installNotificationBadge();
+  yield* installDutyTray();
   yield* ipc.handle(setScribeWorkspace);
   yield* PreviewIpc.installPreviewEventForwarding();
 

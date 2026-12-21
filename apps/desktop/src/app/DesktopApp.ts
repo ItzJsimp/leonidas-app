@@ -9,6 +9,7 @@ import { DEFAULT_CLIENT_SETTINGS, type DesktopServerExposureMode } from "@t3tool
 import * as NetService from "@t3tools/shared/Net";
 import * as Crypto from "effect/Crypto";
 import * as Electron from "electron";
+import { DUTY_PAUSE_ACCELERATOR, DUTY_PAUSE_MENU_ACTION } from "../ipc/methods/dutyTray.ts";
 import { CAPTURE_MENU_ACTION, registerCaptureHotkey } from "../capture/DesktopCaptureHotkey.ts";
 import * as DictationHotkey from "../dictationHotkey/DictationHotkey.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -213,6 +214,17 @@ const bootstrap = Effect.gen(function* () {
         .pipe(Effect.ignoreCause),
     );
   });
+
+  // The OS-wide pause-all chord flips the Duty switch in the renderer. No reveal: it is a quiet switch.
+  registerCaptureHotkey(
+    Electron.globalShortcut,
+    () => {
+      void Effect.runPromise(
+        desktopWindow.dispatchMenuAction(DUTY_PAUSE_MENU_ACTION).pipe(Effect.ignoreCause),
+      );
+    },
+    DUTY_PAUSE_ACCELERATOR,
+  );
 
   // OS-wide dictation trigger: a hidden helper eats the trigger and holds F24 for Discord Push to Mute.
   // On Windows the bundled (or dev) Scribe engine owns every dictation key, so a second hook would

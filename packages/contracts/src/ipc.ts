@@ -1128,6 +1128,13 @@ export interface DesktopBridge {
   getClientPlatform?: () => string;
   setScribeWorkspace?: (workspaceRoot: string | null) => Promise<void>;
   setNotificationBadge?: (badge: { count: number; image: string | null }) => Promise<void>;
+  /** Shows the Duty status in the tray. A null image removes the tray icon. */
+  setDutyTray?: (state: {
+    running: number;
+    blocked: number;
+    paused: boolean;
+    image: string | null;
+  }) => Promise<void>;
   onNotificationBadgeClear?: (listener: () => void) => () => void;
   onTrackpadScrollEnd?: (listener: () => void) => () => void;
   /**

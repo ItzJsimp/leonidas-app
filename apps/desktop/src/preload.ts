@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   setScribeWorkspace: (root) => ipcRenderer.invoke(IpcChannels.SET_SCRIBE_WORKSPACE_CHANNEL, root),
   setNotificationBadge: (badge) =>
     ipcRenderer.invoke(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, badge),
+  setDutyTray: (state) => ipcRenderer.invoke(IpcChannels.DUTY_TRAY_CHANNEL, state),
   onNotificationBadgeClear: (listener) => {
     const handler = () => listener();
     ipcRenderer.on(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, handler);
