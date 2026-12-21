@@ -67,11 +67,13 @@ export function useTaskUndo(): TaskUndo {
     history.current = taken.history;
     running.current = true;
     let applied = false;
+    // try/catch, not try/finally: the React Compiler cannot compile finally without catch.
     try {
       applied = await step.data[direction]();
-    } finally {
-      running.current = false;
+    } catch {
+      applied = false;
     }
+    running.current = false;
     // A step that did not apply (a stale card, a failed save) cannot be repeated over the card.
     if (applied) show(`${direction === "undo" ? "Undone" : "Redone"}: ${step.label}`, null);
     else history.current = dropStep(history.current, step.id);
