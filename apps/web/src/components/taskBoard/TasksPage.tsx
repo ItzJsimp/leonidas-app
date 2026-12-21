@@ -35,7 +35,7 @@ import { TabScroller, TaskPresetTabs } from "./TaskViewBar";
 import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
 import { useTaskColumns } from "./useTaskColumns";
-import { peekModeFor } from "./taskPeek.logic";
+import { adjacentTaskId, peekModeFor } from "./taskPeek.logic";
 import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
 import { TaskControls, TaskFilterChips, TaskSearchField } from "./TaskFilterBar";
 import { TaskKanbanView } from "./TaskKanban";
@@ -57,6 +57,9 @@ import type { TaskContext } from "./taskBoard.types";
 import type { TaskSort, TaskView } from "./taskBoard.logic";
 import {
   DEFAULT_TASKS_PREFS,
+  openModeFor,
+  type OpenMode,
+  withOpenMode,
   TASKS_PREFS_KEY,
   activeFilterCount,
   hasTaskTools,
@@ -238,11 +241,18 @@ export function TasksPage() {
   );
   const selectFocus = useCallback(
     (focus: TaskFocus) => {
-      patchPrefs({ ...DEFAULT_TASKS_PREFS, focus, section: null, sort: "due", groupBy: "none" });
+      patchPrefs({
+        ...DEFAULT_TASKS_PREFS,
+        focus,
+        section: null,
+        sort: "due",
+        groupBy: "none",
+        openIn: prefs.openIn,
+      });
       setQuery("");
       setSelectedId(null);
     },
-    [patchPrefs],
+    [patchPrefs, prefs.openIn],
   );
   const openList = useCallback(
     (list: FocusList) => {
@@ -257,7 +267,6 @@ export function TasksPage() {
     setSelectedId(null);
     setFullPage(false);
   }, []);
-  const toggleFullPage = () => setFullPage((current) => !current);
   const pickPreset = (id: PresetId) => {
     setQuery("");
     patchPrefs({ ...presetPrefs(id), view: hasTaskTools(prefs.view) ? prefs.view : "table" });
@@ -501,8 +510,30 @@ export function TasksPage() {
     open: entry.open,
   }));
   const tableLike = prefs.view === "table" || prefs.view === "list";
-  const peekLayout =
-    peekMode === "sheet" ? undefined : { fullPage, onToggleFullPage: toggleFullPage };
+  // "Open as full page" is for this task only. The saved mode comes back when it closes.
+  const openIn = fullPage ? "full" : openModeFor(prefs, prefs.view);
+  const shownIds = board.visibleTasks.map((task) => task.id);
+  const step = (direction: -1 | 1) => {
+    const id = selectedId ? adjacentTaskId(shownIds, selectedId, direction) : null;
+    if (id) setSelectedId(id);
+  };
+  const peekLayout = {
+    sheet: peekMode === "sheet",
+    fullPage: openIn === "full",
+    openIn: openModeFor(prefs, prefs.view),
+    onOpenInChange: (mode: OpenMode) => {
+      patchPrefs({ openIn: withOpenMode(prefs, prefs.view, mode).openIn });
+      setFullPage(false);
+    },
+    onToggleFullPage: () => {
+      // A view that always opens full has no other mode to go back to but the side peek.
+      if (openModeFor(prefs, prefs.view) === "full") {
+        patchPrefs({ openIn: withOpenMode(prefs, prefs.view, "side").openIn });
+      } else setFullPage((current) => !current);
+    },
+    onPrevious: selectedId && adjacentTaskId(shownIds, selectedId, -1) ? () => step(-1) : null,
+    onNext: selectedId && adjacentTaskId(shownIds, selectedId, 1) ? () => step(1) : null,
+  };
 
   return (
     <TaskPresenceProvider tasks={board.allTasks}>
@@ -672,7 +703,7 @@ export function TasksPage() {
           <div ref={areaRef} className="relative flex min-h-0 min-w-0 flex-1">
             <div
               className={
-                selectedTask && fullPage && peekMode !== "sheet"
+                selectedTask && openIn === "full" && peekMode !== "sheet"
                   ? "hidden"
                   : "relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
               }
@@ -699,11 +730,7 @@ export function TasksPage() {
             </div>
 
             {selectedTask ? (
-              <TaskPeek
-                mode={peekMode}
-                fullPage={fullPage && peekMode !== "sheet"}
-                onClose={closeDetail}
-              >
+              <TaskPeek mode={peekMode} openIn={openIn} onClose={closeDetail} onStep={step}>
                 {prefs.view === "needs-you" && selectedTask.request ? (
                   <RequestPanel
                     key={selectedTask.id}
