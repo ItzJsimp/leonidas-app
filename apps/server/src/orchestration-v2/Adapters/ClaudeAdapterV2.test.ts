@@ -1290,6 +1290,7 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
     verdict: NativeSpawnVerdict,
     runtimeMode: "auto" | "full-access" = "auto",
     agents?: ReadonlyArray<{ readonly name: string; readonly model?: string }>,
+    blockedSkills?: ReadonlyArray<string>,
   ) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1356,8 +1357,8 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
         runtimePolicy,
       });
-      yield* runtime.startTurn(
-        makeClaudeTestTurnInput({
+      yield* runtime.startTurn({
+        ...makeClaudeTestTurnInput({
           threadId,
           providerThread,
           now: yield* DateTime.now,
@@ -1366,7 +1367,8 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
           attachments: [],
           runtimePolicy,
         }),
-      );
+        ...(blockedSkills === undefined ? {} : { blockedSkills }),
+      });
       const canUseTool = openedOptions?.canUseTool;
       assert.isFunction(canUseTool);
       const callAgent = (input: Record<string, unknown>, agentID?: string) =>
@@ -1415,7 +1417,33 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
             { signal: new AbortController().signal },
           ),
         );
-      return { asked, callAgent, callHook, matcher, appSpawnMatcher, callAppSpawnHook };
+      const skillMatcher = openedOptions?.hooks?.PreToolUse?.[2];
+      const callSkillHook = (skill: string) =>
+        Effect.promise(() =>
+          skillMatcher!.hooks[0]!(
+            {
+              hook_event_name: "PreToolUse",
+              session_id: "native-thread-claude-native-spawn",
+              transcript_path: "",
+              cwd: "/workspace",
+              tool_name: "Skill",
+              tool_input: { skill },
+              tool_use_id: "tool-skill-1",
+            },
+            "tool-skill-1",
+            { signal: new AbortController().signal },
+          ),
+        );
+      return {
+        asked,
+        callAgent,
+        callHook,
+        matcher,
+        appSpawnMatcher,
+        callAppSpawnHook,
+        skillMatcher,
+        callSkillHook,
+      };
     }).pipe(
       Effect.provide(
         Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),
@@ -1535,6 +1563,27 @@ describe("ClaudeAdapterV2 native spawn gate", () => {
         });
         assert.equal(asked.length, 1);
         assert.equal(asked[0]?.callerIsSubagent, true);
+      }),
+    ),
+  );
+
+  it.effect("Full access: a stopped skill is refused and the others still load", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { skillMatcher, callSkillHook } = yield* openWithGate(
+          { allow: true },
+          "full-access",
+          undefined,
+          ["grill-me"],
+        );
+        assert.equal(skillMatcher?.matcher, "Skill");
+        const refused = yield* callSkillHook("leonidas-core:grill-me");
+        assert.equal(
+          (refused as { hookSpecificOutput?: { permissionDecision?: string } }).hookSpecificOutput
+            ?.permissionDecision,
+          "deny",
+        );
+        assert.deepEqual(yield* callSkillHook("pr"), {});
       }),
     ),
   );

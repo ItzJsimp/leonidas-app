@@ -1,3 +1,4 @@
+import { blockedSkillsFrom, isSkillBlocked } from "@t3tools/shared/skillBlocks";
 import { MCP_SERVER_NAME, toCurrentMcpToolRule } from "@t3tools/shared/mcpServerName";
 import {
   isServiceCommand,
@@ -4373,6 +4374,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         );
         const interruptedTurns = yield* Ref.make(new Set<OrchestrationV2ProviderTurn["id"]>());
         const steeredTurns = yield* Ref.make(new Set<OrchestrationV2ProviderTurn["id"]>());
+        const blockedSkills = yield* Ref.make<ReadonlyArray<string>>([]);
         const queryContext = yield* Ref.make<ClaudeLiveQueryContext | null>(null);
         // A worktree handoff changes the project settings even within one session.
         let bypassCache: { cwd: string | null; availability: ClaudeBypassAvailability } | null =
@@ -9707,7 +9709,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         const canUseTool: CanUseTool = (toolName, toolInput, callbackOptions) =>
           runPromise(canUseToolEffect(toolName, toolInput, callbackOptions));
 
-        const denySpawn = (reason: string) => ({
+        const denyTool = (reason: string) => ({
           hookSpecificOutput: {
             hookEventName: "PreToolUse" as const,
             permissionDecision: "deny" as const,
@@ -9721,7 +9723,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             Effect.gen(function* () {
               if (hookInput.hook_event_name !== "PreToolUse") return {};
               const context = yield* Ref.get(activeTurn);
-              if (context === null) return denySpawn("No active turn for this subagent call.");
+              if (context === null) return denyTool("No active turn for this subagent call.");
               const toolInput = hookInput.tool_input;
               const verdict = yield* checkNativeSpawn(
                 context,
@@ -9733,10 +9735,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 hookInput.tool_use_id,
                 hookInput.agent_id !== undefined,
               );
-              return verdict === null || verdict.allow ? {} : denySpawn(verdict.message);
+              return verdict === null || verdict.allow ? {} : denyTool(verdict.message);
             }).pipe(
               Effect.catchCause(() =>
-                Effect.succeed(denySpawn("The spawn gate failed, so the subagent did not start.")),
+                Effect.succeed(denyTool("The spawn gate failed, so the subagent did not start.")),
               ),
             ),
           );
@@ -9744,24 +9746,39 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // chat's scope, as if it were the chat, so the depth rule never saw it.
         const subagentAppSpawnHook: HookCallback = async (hookInput) =>
           hookInput.hook_event_name === "PreToolUse" && hookInput.agent_id !== undefined
-            ? denySpawn(
+            ? denyTool(
                 "A subagent cannot start other agents. Return your result to the parent chat, and it can start them.",
               )
             : {};
+        // Hooks run before the permission mode, so a stopped skill stays stopped in Full access.
+        const skillBlockHook: HookCallback = (hookInput) =>
+          runPromise(
+            Ref.get(blockedSkills).pipe(
+              Effect.map((blocked) => {
+                if (hookInput.hook_event_name !== "PreToolUse") return {};
+                const toolInput = hookInput.tool_input as { readonly skill?: unknown } | null;
+                return isSkillBlocked(toolInput?.skill, blocked)
+                  ? denyTool("The user stopped this skill in this chat. Continue without it.")
+                  : {};
+              }),
+            ),
+          );
         // The card waits up to 15 minutes; the hook must not time out and let the call through.
-        const hooks: ClaudeQueryOptions["hooks"] =
-          adapterOptions.nativeSpawnGate === undefined
-            ? undefined
-            : {
-                PreToolUse: [
+        const hooks: ClaudeQueryOptions["hooks"] = {
+          PreToolUse: [
+            ...(adapterOptions.nativeSpawnGate === undefined
+              ? []
+              : [
                   {
                     matcher: CLAUDE_NATIVE_SPAWN_TOOL_MATCHER,
                     hooks: [spawnGateHook],
                     timeout: 20 * 60,
                   },
                   { matcher: CLAUDE_APP_SPAWN_TOOL_MATCHER, hooks: [subagentAppSpawnHook] },
-                ],
-              };
+                ]),
+            { matcher: "Skill", hooks: [skillBlockHook] },
+          ],
+        };
 
         const onUserDialog: NonNullable<ClaudeQueryOptions["onUserDialog"]> = (
           request,
@@ -10169,6 +10186,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         const startTurn = Effect.fn("ClaudeAdapterV2.startTurn")(
           function* (turnInput: ProviderAdapter.ProviderAdapterV2TurnInput) {
             const startedAt = yield* DateTime.now;
+            yield* Ref.set(blockedSkills, turnInput.blockedSkills ?? []);
             const nativeThreadId = yield* getNativeThreadId(turnInput.providerThread);
             const nativeTurnId = `turn:${turnInput.attemptId}`;
             // Fresh for every offer: Claude acks a prompt whose uuid its
@@ -10686,6 +10704,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               next.add(turnInput.providerTurnId);
               return next;
             });
+            if (turnInput.message.createdBy === "user") {
+              yield* Ref.update(blockedSkills, (current) =>
+                blockedSkillsFrom([turnInput.message.text], current),
+              );
+            }
             yield* existing.query.offer(userMessage);
           },
           (effect, turnInput) =>
