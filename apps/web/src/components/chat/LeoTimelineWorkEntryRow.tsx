@@ -40,7 +40,6 @@ import { toolGroupSummaryIconName, WorkingTimer } from "./LeoTimelineWorkGroupRo
 import { use, memo, useState, useRef, useEffect, type KeyboardEvent, useMemo } from "react";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import ChatMarkdown, { ChatMarkdownAssetImage } from "../ChatMarkdown";
-import { useClientSettings } from "../../hooks/useSettings";
 import { remarkThoughtPreview } from "./remarkThoughtPreview";
 import { MESSAGE_HEADING_LEVEL, TimelineRowTimestamp } from "./LeoTimelineRowParts";
 import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
@@ -69,8 +68,6 @@ import {
   turnItemNeedsDetailFetch,
   turnItemHasDetail,
 } from "@t3tools/client-runtime/work-log/item-detail";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { V2ItemInspector, FetchedToolOutput } from "./V2ItemInspector";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { RetryRunButton } from "./RetryRunButton";
@@ -259,17 +256,9 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
 
 const stopRowToggle = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-/** One-line reasoning preview. Formulas typeset only when Render math is on. */
+/** One-line reasoning preview. */
 export function ThoughtPreview({ text, fallback }: { text: string; fallback: string }) {
   const ctx = use(TimelineRowCtx);
-  const mathEnabled = useClientSettings((settings) => settings.mathRenderingEnabled);
-  if (!mathEnabled) {
-    return (
-      <ReactMarkdown remarkPlugins={[remarkGfm, [remarkThoughtPreview, fallback]]}>
-        {text}
-      </ReactMarkdown>
-    );
-  }
   return (
     <ChatMarkdown
       inline

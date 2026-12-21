@@ -64,7 +64,6 @@ describe("serverSettings helpers", () => {
       }).storageCleanup,
     ).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
@@ -199,7 +198,7 @@ describe("serverSettings helpers", () => {
 
   it("inherits automatic pull while preserving legacy opt-ins and explicit overrides", () => {
     const projectId = ProjectId.make("project-pull");
-    expect(resolveProjectAutoPull(DEFAULT_SERVER_SETTINGS, projectId, false)).toBe(false);
+    expect(resolveProjectAutoPull(DEFAULT_SERVER_SETTINGS, projectId, false)).toBe(true);
     expect(resolveProjectAutoPull(DEFAULT_SERVER_SETTINGS, projectId, true)).toBe(true);
     const enabled = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { defaultAutoPull: true });
     expect(resolveProjectAutoPull(enabled, projectId, false)).toBe(true);
@@ -1008,7 +1007,6 @@ describe("team settings defaults", () => {
       worktreeOnMerge: false,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
-      worktreeSettledAfterDays: null,
       browserArtifactsAfterDays: 14,
       logsAfterDays: 30,
     });
@@ -1017,11 +1015,10 @@ describe("team settings defaults", () => {
   it("leaves a key the file sets alone, including one set to the schema default", () => {
     // The caller hands over the decoded file, so its keys already carry the
     // file's values; `fileSettings` only says which keys the file mentioned.
-    const decoded = { ...DEFAULT_SERVER_SETTINGS, continueThreadsAfterServerUpdate: false };
-    const seeded = applyTeamSettingsDefaults(decoded, { continueThreadsAfterServerUpdate: false });
-    expect(seeded.continueThreadsAfterServerUpdate).toBe(false);
+    const decoded = { ...DEFAULT_SERVER_SETTINGS, branchNamingMode: "static" as const };
+    const seeded = applyTeamSettingsDefaults(decoded, { branchNamingMode: "static" });
+    expect(seeded.branchNamingMode).toBe("static");
     // Untouched keys still take the team default.
-    expect(seeded.branchNamingMode).toBe("semantic");
     expect(seeded.storageCleanup.worktreeAfterDays).toBe(14);
   });
 
@@ -1039,7 +1036,6 @@ describe("team settings defaults", () => {
   it("seeds nothing but the allowlisted keys", () => {
     expect(Object.keys(TEAM_SERVER_SETTINGS_DEFAULTS).sort()).toEqual([
       "branchNamingMode",
-      "continueThreadsAfterServerUpdate",
       "storageCleanup",
     ]);
     const seeded = applyTeamSettingsDefaults(DEFAULT_SERVER_SETTINGS, null);
@@ -1048,8 +1044,24 @@ describe("team settings defaults", () => {
         JSON.stringify(seeded[key as keyof typeof seeded]) !==
         JSON.stringify(DEFAULT_SERVER_SETTINGS[key as keyof typeof DEFAULT_SERVER_SETTINGS]),
     );
-    // continueThreadsAfterServerUpdate now defaults to true in the schema, so seeding changes nothing.
     expect(changed.sort()).toEqual(["branchNamingMode", "storageCleanup"]);
+  });
+
+  it("keeps chat resume, update checks and paragraph streaming fixed whatever the file holds", () => {
+    const decoded = {
+      ...DEFAULT_SERVER_SETTINGS,
+      continueThreadsAfterServerUpdate: false,
+      enableProviderUpdateChecks: false,
+      responseStreamingMode: "turn" as const,
+    };
+    const fixed = applyTeamSettingsDefaults(decoded, {
+      continueThreadsAfterServerUpdate: false,
+      enableProviderUpdateChecks: false,
+      responseStreamingMode: "turn",
+    });
+    expect(fixed.continueThreadsAfterServerUpdate).toBe(true);
+    expect(fixed.enableProviderUpdateChecks).toBe(true);
+    expect(fixed.responseStreamingMode).toBe("paragraph");
   });
 
   it("tolerates a file whose top level is not an object", () => {

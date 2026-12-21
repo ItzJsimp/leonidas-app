@@ -93,7 +93,6 @@ describe("searchSettings", () => {
 
   it("finds settings that used to be reachable only through their section", () => {
     expect(searchSettings("pull request template")[0]?.id).toBe("follow-change-request-templates");
-    expect(searchSettings("git security keys")[0]?.id).toBe("git-fetch-interval");
     expect(searchSettings("push notifications")[0]?.id).toBe("publish-agent-activity");
     expect(searchSettings("battery saver")[0]?.id).toBe("background-activity");
     expect(searchSettings("binary path")[0]?.id).toBe("providers");
@@ -104,11 +103,7 @@ describe("searchSettings", () => {
   });
 
   it("lists thread confirmations in panel order", () => {
-    expect(searchSettings("confirmation").map((item) => item.id)).toEqual([
-      "unpin-confirmation",
-      "archive-confirmation",
-      "delete-confirmation",
-    ]);
+    expect(searchSettings("confirmation").map((item) => item.id)).toEqual(["delete-confirmation"]);
   });
 
   it.each(["usage providers", "CLIProxyAPI", "CLI proxy hub", "management key"])(
@@ -173,10 +168,8 @@ describe("searchSettings", () => {
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
-      "git-fetch-interval",
       "network-access",
       "publish-agent-activity",
-      "provider-health-check-interval",
       "cursor-keychain-usage",
       "source-control-writer-model",
       "review-guide-model",
@@ -320,10 +313,6 @@ describe("searchSettings", () => {
       id: "word-wrap",
       to: "/settings/appearance",
     });
-    expect(searchSettings("composer context")[0]).toMatchObject({
-      id: "composer-context",
-      to: "/settings/appearance",
-    });
     expect(searchSettings("environment identification")[0]).toMatchObject({
       id: "environment-identification",
       to: "/settings/appearance",
@@ -350,15 +339,6 @@ describe("searchSettings", () => {
       ["snap-shot-flash", "snap-shot-enabled"],
       ["snap-shot-animations", "snap-shot-enabled"],
     ]);
-  });
-
-  it("routes browser recording quality to the browser page", () => {
-    const result = searchSettings("recording frame rate")[0];
-    expect(result).toMatchObject({
-      id: "browser-recording-frame-rate",
-      to: "/settings/browser",
-    });
-    expect(result).not.toHaveProperty("targetId");
   });
 
   it("routes where links open to the browser page", () => {
@@ -440,8 +420,8 @@ describe("settings search targets", () => {
     expect(isSettingsSearchScopeAvailable(model.scope, "project")).toBe(true);
   });
 
-  it("reaches source control discovery and git fetch interval from the default scope", () => {
-    for (const id of ["source-control", "git-fetch-interval"]) {
+  it("reaches source control discovery from the default scope", () => {
+    for (const id of ["source-control"]) {
       const item = getSettingsSearchTargetScope(id)!;
       expect(isSettingsSearchScopeAvailable(item.scope, "all")).toBe(true);
       expect(isSettingsSearchScopeAvailable(item.scope, "environment")).toBe(true);
@@ -450,17 +430,14 @@ describe("settings search targets", () => {
   });
 
   it("keeps environment-wide settings out of project scopes", () => {
-    const updates = getSettingsSearchTargetScope("provider-update-checks")!;
-    expect(updates.scope).toBe("environment-defaults");
-    expect(isSettingsSearchScopeAvailable(updates.scope, "environment")).toBe(true);
-    expect(isSettingsSearchScopeAvailable(updates.scope, "all")).toBe(true);
-    expect(isSettingsSearchScopeAvailable(updates.scope, "project")).toBe(false);
-    const streaming = getSettingsSearchTargetScope("response-streaming")!;
-    expect(streaming.scope).toBe("project-defaults");
-    expect(isSettingsSearchScopeAvailable(streaming.scope, "project")).toBe(true);
-    for (const id of ["legacy-plan-mode"]) {
-      expect(getSettingsSearchTargetScope(id)!.scope).toBeNull();
-    }
+    const artifacts = getSettingsSearchTargetScope("storage-artifacts")!;
+    expect(artifacts.scope).toBe("environment-defaults");
+    expect(isSettingsSearchScopeAvailable(artifacts.scope, "environment")).toBe(true);
+    expect(isSettingsSearchScopeAvailable(artifacts.scope, "all")).toBe(true);
+    expect(isSettingsSearchScopeAvailable(artifacts.scope, "project")).toBe(false);
+    const worktrees = getSettingsSearchTargetScope("storage-worktrees")!;
+    expect(worktrees.scope).toBe("project-defaults");
+    expect(isSettingsSearchScopeAvailable(worktrees.scope, "project")).toBe(true);
   });
 });
 

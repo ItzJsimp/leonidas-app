@@ -1259,7 +1259,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     reportedModelSelection,
     prompt: ultrathinkPrompt,
     defaultReasoningEffort: settings.defaultReasoningEffort,
-    planModeEnabled: settings.planModeEnabled,
+    planModeEnabled: false,
   });
 
   const selectedPromptEffort = modelTraits.promptEffort;
@@ -1710,10 +1710,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ] as const)
           : []),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
-      const slashMenuSkills = getProviderSkillsForSlashMenu(
-        selectedProviderSkills,
-        settings.showSkillsInSlashMenu,
-      );
+      const slashMenuSkills = getProviderSkillsForSlashMenu(selectedProviderSkills);
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
         slashMenuSkills,
@@ -1847,7 +1844,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderSlashCommands,
     selectedProviderStatus,
     openSkillFolderId,
-    settings.showSkillsInSlashMenu,
     settings.skillFolders,
     skillPrefs.view,
     skillPrefs.starred,
@@ -5688,11 +5684,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     prompt,
     projectText: gitCwd?.split(/[\/]/).findLast(Boolean) ?? "",
     skills: selectedProviderSkills,
-    cap: settings.composerSuggestSkillCap,
-    engine: settings.composerAutoPickEngine,
-    openRouterModel: settings.composerAutoPickOpenRouterModel,
-    groqModel: settings.composerAutoPickGroqModel,
-    localModel: settings.composerAutoPickLocalModel,
+    cap: 3,
+    engine: "auto",
+    openRouterModel: "openrouter/free",
+    groqModel: "qwen/qwen3.8-27b",
+    localModel: "",
     getPrompt: () => promptRef.current,
     setPrompt,
   });

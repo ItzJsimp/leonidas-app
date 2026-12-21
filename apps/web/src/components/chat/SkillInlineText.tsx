@@ -30,7 +30,7 @@ function SubagentInlineText(props: { text: string; subagents: ReadonlyArray<stri
   );
 }
 
-export function SkillInlineText(props: {
+function SkillInlineText(props: {
   text: string;
   skills: ReadonlyArray<InlineSkill>;
   subagents?: ReadonlyArray<string>;

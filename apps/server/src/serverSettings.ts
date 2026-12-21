@@ -691,7 +691,8 @@ const make = Effect.gen(function* () {
     let legacySourceControl: Parameters<typeof migrateLegacySourceControlSettings>[1] = {};
     let parseFailure = Option.none<unknown>();
 
-    if (yield* readConfigExists) {
+    const configExisted = yield* readConfigExists;
+    if (configExisted) {
       const raw = yield* readRawConfig;
       const decoded = decodeServerSettingsJsonExit(raw);
       const legacySettings = decodeLegacyProviderSettingsJsonExit(raw);
@@ -814,11 +815,18 @@ const make = Effect.gen(function* () {
       : folded;
     // Turned off once for everyone: users may not know this switch was on. The flag keeps a
     // later choice in Settings.
-    const current =
+    const resetAutoResume =
       settingsFileTrusted && !migrated.limitAutoResumeReset
         ? { ...migrated, autoResumeLimitedThreads: false, limitAutoResumeReset: true }
         : migrated;
+    // New chats start on Auto only in a file this server creates. A file that already exists
+    // keeps its own value, or Full access when it has none.
+    const seedsNewFile = !configExisted && settingsFileTrusted;
+    const current = seedsNewFile
+      ? { ...resetAutoResume, defaultRuntimeMode: "auto" as const }
+      : resetAutoResume;
     if (
+      seedsNewFile ||
       migrated !== loaded ||
       migrated.autoResumeLimitedThreads !== current.autoResumeLimitedThreads ||
       (settingsFileTrusted && legacyProviders !== undefined) ||

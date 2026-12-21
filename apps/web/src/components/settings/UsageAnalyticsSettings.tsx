@@ -64,7 +64,7 @@ export function UsageAnalyticsSettings() {
         }
       />
       <UsageDataViewer />
-      {consent === "granted" ? (
+      {import.meta.env.DEV && consent === "granted" ? (
         <SettingsRow
           title="Tester name (optional)"
           description="Only for testers helping us: adds this name to your usage so we can tell testers apart."

@@ -166,6 +166,7 @@ Provider-specific extras (only fields that show; hidden ones omitted):
 - What it does: how often the server re-reads provider status, versions and models. Proof: `apps/server/src/serverSettings.ts:216`.
 - Verdict: MERGE with Maintenance "Background activity" (one place for all check times). Keep a link here.
 - Unclear: yes. The tooltip points to "Advanced in General settings", but that control now lives on Maintenance.
+- Phase 1 (2026-12-21): Removed. Standalone row gone. It stays in the Background activity dialog.
 
 ### Refresh and update-all actions
 
@@ -368,6 +369,7 @@ Component: `settings/SourceControlSettings.tsx`. The top section "Git defaults" 
 - What it does: the server pulls the default branch for clean folders on its fetch cycle. Proof: `apps/server/src/vcs/VcsStatusBroadcaster.ts:184`.
 - Verdict: DEFAULT-ON. It only acts on a folder with no changes and no own commits, so the risk is low. A stale default branch costs users time.
 - Unclear: yes. "Default branch" and "no changes or commits" need plain words.
+- Phase 1 (2026-12-21): new default is on (was off).
 
 ### Remove AI credit lines when merging
 
@@ -398,6 +400,7 @@ Component: `settings/SourceControlSettings.tsx`. The top section "Git defaults" 
 - What it does: how often the server runs `git fetch` on tracked folders. Proof: `apps/server/src/serverSettings.ts:216`.
 - Verdict: MERGE with the Maintenance "Background activity" dialog (same key, two homes).
 - Unclear: yes. "Git questions" is odd wording.
+- Phase 1 (2026-12-21): Removed. Standalone row gone. It stays in the Background activity dialog.
 
 ### Git and code host status rows (discovery)
 
@@ -586,6 +589,7 @@ Components: `settings/SettingsPanels.tsx` (page `worktrees`) and `settings/Stora
 - What it does: age-based removal of copies. Proof: `apps/server/src/storageCleanup.ts:486`.
 - Verdict: DEFAULT-CHANGE. Make the on-value 14 to match the shipped default (today the switch turns on at 8).
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 14 days, not 8. It stays off by default.
 
 ### Delete merged separate copies
 
@@ -662,6 +666,7 @@ Purpose: this computer, other computers Leonidas can use, and sharing work betwe
 - What it does: shows what this device may do on the computer.
 - Verdict: KEEP (status).
 - Unclear: no.
+- Phase 1 (2026-12-21): new chats start on Auto in a settings file the server creates new. A saved file without the key keeps Full access.
 
 ### Computers list and "Add computer"
 
@@ -850,6 +855,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: shows or hides the warning in chat when a change would lose the prompt cache (extra cost). Proof: `apps/web/src/components/chat/CacheAwareness.tsx:54`.
 - Verdict: MERGE the six switches into one "Cache warnings" group (one switch plus "Customize").
 - Unclear: yes. Normal users do not know what a prompt cache is.
+- Phase 1 (2026-12-21): replaced by one 'Cache warnings' switch. On means no kind is muted.
 
 ### Pause cache expiry notices
 
@@ -860,6 +866,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: a temporary mute of the expiry reminder. "Don't remind again" adds "expiry" to the muted list, the same as the "Cache expiry notices" switch.
 - Verdict: MERGE with "Cache expiry notices" above (same key twice).
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. The in-chat controls stay. The key `cacheNoticesSnoozedUntil` stays because they use it.
 
 ### AI service update checks
 
@@ -870,6 +877,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: when off, the server skips the version lookup and the model manifest refresh. Proof: `apps/server/src/provider/ModelManifest.ts:274`.
 - Verdict: REMOVE (hardcode on). It is read-only network traffic, and off hides update and new-model news. If an offline mode is wanted, fold it into Background activity.
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. Always on. The key stays in the schema because provider packages read it. The server sets it to true on load.
 
 ### Continue chats after restarts
 
@@ -880,6 +888,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: after a restart the server resumes chats that were running. Proof: `apps/server/src/orchestration-v2/RestartContinuation.ts:203`.
 - Verdict: REMOVE (hardcode on). Off means a restart silently kills a running task. The fork's own comment says so (`packages/shared/src/serverSettings.ts:38`).
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. Always on. The key stays in the schema because restart recovery reads it. The server sets it to true on load.
 
 ### Background activity (profile) and the Advanced dialog
 
@@ -901,6 +910,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: server cleanup removes old capture files. Proof: `apps/server/src/storageCleanup.ts:732`.
 - Verdict: DEFAULT-CHANGE. Make the on-value 14 (the switch says 8).
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 14 days, not 8.
 
 ### Delete old log files
 
@@ -911,6 +921,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: removes rotated logs. Proof: `apps/server/src/storageCleanup.ts:738`.
 - Verdict: MERGE with "Delete old browser artifacts" into one "Delete old files" group.
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 30 days, not 8.
 
 ### Delete now
 
@@ -939,6 +950,8 @@ Purpose: switches for old or experimental features. A folded section "Legacy fea
 - Unclear: yes. "Build/Plan" is not defined for newcomers.
 
 ---
+
+- Phase 1 (2026-12-21): Removed. Hardcoded off. Key `planModeEnabled` deleted. The Labs page now says nothing is there yet.
 
 ## About (`/settings/about`)
 
@@ -983,6 +996,7 @@ Purpose: version, updates and legal links. Component: `settings/SettingsPanels.t
 - What it does: pauses or forces the update batch of this machine.
 - Verdict: MOVE out of user settings (a developer tool), or hide behind a developer flag.
 - Unclear: yes.
+- Phase 1 (2026-12-21): kept. It already shows only when a local hot-apply build runs.
 
 ### What is new
 
@@ -1121,6 +1135,7 @@ Purpose: list archived chats grouped by project, and unarchive or delete them. F
 Keys with no row on these tabs, or rows whose key nothing reads:
 
 - `storageCleanup.worktreeSettledAfterDays` and the project `worktreeCleanup` rule of the same name (`packages/contracts/src/settings.ts:1263`, `:1431`): there is no row on Separate copies, and `apps/server/src/storageCleanup.ts` never reads it. It is only copied around in `packages/shared/src/serverSettings.ts:561` and `packages/shared/src/projectSettings.ts:239`, and counted in the "has rules" check at `settings/StorageSettings.tsx:307`. Orphan. REMOVE it, or wire it up.
+  - Phase 1 (2026-12-21): removed from the schema, the project rule, the resolver and the rows check.
 - `backgroundActivity.overrides.idleClientTtl` (`settings.ts:1211`): resolved in `packages/shared/src/backgroundActivitySettings.ts:94`, but the dialog has no input for it.
 - `backgroundActivityProfile`, `automaticGitFetchInterval` and `providerHealthRefreshInterval` as top-level server keys (`settings.ts:1605` to `:1618`): legacy mirrors of `backgroundActivity`. They are written back for old clients (`apps/server/src/serverSettings.ts:216`, `packages/shared/src/serverSettings.ts:682`). No row edits them. Keep for compatibility, then remove once old clients are gone.
 - `previousWorktreesDirectories` (`settings.ts:1485`): server-maintained, correctly has no row.
