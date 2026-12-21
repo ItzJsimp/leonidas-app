@@ -522,6 +522,42 @@ it.effect("owns native tasks without an AIOS and persists dates, completion and 
   ),
 );
 
+it.effect("creates a native card with status, assignee, due, gates and the override flag", () =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "leonidas tasks create-"))),
+    (stateDir) =>
+      Effect.gen(function* () {
+        const board = yield* TaskBoardService.TaskBoardService;
+        const created = yield* board.cardCreate(
+          {
+            title: "Speed up search",
+            actor: "Jake",
+            status: "in_progress",
+            assignee: "Sam",
+            due: "2026-12-30",
+            gates: ["`vp test run a.test.ts` exits 0", "Search feels faster"],
+            overrideCheck: true,
+          },
+          [],
+        );
+        expect(created.status).toBe("in_progress");
+        expect(created.assignee).toBe("Sam");
+        expect(created.due).toBe("2026-12-30");
+        expect(created.checkFailed).toContain("1 of 2");
+        const listed = yield* board.workspace([]);
+        expect(listed.aiosRoot).toBeNull();
+        expect(listed.tasks.map((item) => item.id)).toContain(created.id);
+      }).pipe(
+        Effect.provide(
+          boardLayer(noGithub).pipe(
+            Layer.provide(Layer.succeed(ServerConfig, { stateDir } as ServerConfig["Service"])),
+          ),
+        ),
+      ),
+    (stateDir) => Effect.sync(() => NodeFS.rmSync(stateDir, { recursive: true, force: true })),
+  ),
+);
+
 it.effect("writes the lane from the AIOS gate script and falls back to grill", () =>
   withAios({}, (root, project) => {
     NodeFS.mkdirSync(NodePath.join(root, "scripts"), { recursive: true });

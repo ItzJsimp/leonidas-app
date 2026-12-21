@@ -481,7 +481,7 @@ function DraftFooter(props: {
   return (
     <footer
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3 pb-safe",
+        "flex shrink-0 flex-wrap items-center gap-2 border-t py-3 pb-safe pl-4 pr-16",
         props.tone === "warn" ? "border-warning/40 bg-warning/8" : "border-border",
       )}
     >
