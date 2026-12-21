@@ -1,21 +1,20 @@
 // Replays synthetic turn-item.updated streams through the real client reducer, one thread, newest state only
 // (as threads.ts keeps it). Samples heap, RSS and GC pauses; writes heap snapshots to --snapdir (never in the repo).
 //   node --expose-gc --experimental-strip-types reducer-stream-bench.mjs --minutes 32 --snapdir <dir> --out samples.jsonl
-import * as fs from "node:fs";
-import * as path from "node:path";
-import * as v8 from "node:v8";
-import { PerformanceObserver, performance } from "node:perf_hooks";
-import { pathToFileURL } from "node:url";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeV8 from "node:v8";
+import * as NodeURL from "node:url";
 
 const argv = process.argv.slice(2);
 const flag = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
 const minutes = Number(flag("--minutes", "32"));
 const evPerSec = Number(flag("--rate", "40"));
-const snapDir = path.resolve(flag("--snapdir", "snaps"));
-const out = path.resolve(flag("--out", "samples.jsonl"));
-const root = path.resolve(flag("--root", "."));
-fs.mkdirSync(snapDir, { recursive: true });
-const imp = (p) => import(pathToFileURL(path.join(root, p)).href);
+const snapDir = NodePath.resolve(flag("--snapdir", "snaps"));
+const out = NodePath.resolve(flag("--out", "samples.jsonl"));
+const root = NodePath.resolve(flag("--root", "."));
+NodeFS.mkdirSync(snapDir, { recursive: true });
+const imp = (p) => import(NodeURL.pathToFileURL(NodePath.join(root, p)).href);
 const { applyOrchestrationV2ProjectionEvent } = await imp(
   "packages/client-runtime/src/state/orchestrationV2Projection.ts",
 );
@@ -142,10 +141,10 @@ const sample = (tag) => {
     gcMaxMs: +Math.max(0, ...pauses).toFixed(2),
     gcTotalMs: +pauses.reduce((a, b) => a + b, 0).toFixed(1),
   };
-  fs.appendFileSync(out, JSON.stringify(row) + "\n");
+  NodeFS.appendFileSync(out, JSON.stringify(row) + "\n");
   return row;
 };
-const snap = (n) => v8.writeHeapSnapshot(path.join(snapDir, `snap-${n}.heapsnapshot`));
+const snap = (n) => NodeV8.writeHeapSnapshot(NodePath.join(snapDir, `snap-${n}.heapsnapshot`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const apply = (payload) => {
   const wire = JSON.parse(JSON.stringify(payload, (k, v) => (v && v._isDateTime ? v : v))); // fresh copy per event, as from the socket
@@ -164,7 +163,7 @@ const apply = (payload) => {
   projection = applyOrchestrationV2ProjectionEvent(projection, ev) ?? projection;
   events += 1;
 };
-fs.writeFileSync(out, "");
+NodeFS.writeFileSync(out, "");
 sample("start");
 snap(0);
 const snapsAt = [minutes / 2, minutes].map((m) => m * 60000);

@@ -1,8 +1,8 @@
 // Diff two .heapsnapshot files by (type,name): count and self size growth. Then print a shortest retaining path
 // for the largest-growth class's biggest node. Usage: node --max-old-space-size=8192 heapdiff-lite.mjs a.heapsnapshot b.heapsnapshot
-import * as fs from "node:fs";
+import * as NodeFS from "node:fs";
 const load = (f) => {
-  const s = JSON.parse(fs.readFileSync(f, "utf8"));
+  const s = JSON.parse(NodeFS.readFileSync(f, "utf8"));
   const m = s.snapshot.meta,
     nf = m.node_fields.length,
     ef = m.edge_fields.length;
