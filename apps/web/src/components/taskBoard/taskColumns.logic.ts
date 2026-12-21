@@ -32,7 +32,7 @@ const TRACK_REM: Record<TaskColumn, number> = {
 /** Columns leave in this order when the title would get less than its minimum. */
 const DROP_ORDER: ReadonlyArray<TaskColumn> = ["owner", "gates", "project"];
 /** The title keeps this much room (px) before a column is hidden. */
-export const MIN_TITLE_PX = 240;
+const MIN_TITLE_PX = 240;
 /** The checkbox and menu tracks plus the gap between tracks, in px. */
 const CHROME_PX = 80;
 const GAP_PX = 8;

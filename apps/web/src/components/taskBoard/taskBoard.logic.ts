@@ -60,13 +60,6 @@ const PRIORITY_LABELS: Record<TaskBoardTaskPriority, string> = {
   low: "Low",
 };
 
-const PRIORITY_TONES: Record<TaskBoardTaskPriority, TaskTone> = {
-  critical: "neutral",
-  high: "neutral",
-  medium: "neutral",
-  low: "muted",
-};
-
 export function isOpen(task: Pick<TaskBoardTask, "status">): boolean {
   return OPEN_STATUSES.has(task.status);
 }
@@ -120,10 +113,6 @@ export function priorityLabel(priority: TaskBoardTaskPriority): string {
 /** Lower is more urgent: critical is 0. */
 export function priorityRank(priority: TaskBoardTaskPriority): number {
   return PRIORITY_ORDER.indexOf(priority);
-}
-
-export function priorityTone(priority: TaskBoardTaskPriority): TaskTone {
-  return PRIORITY_TONES[priority];
 }
 
 function slugify(value: string): string {
