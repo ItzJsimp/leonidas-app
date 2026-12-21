@@ -3794,14 +3794,27 @@ describe("orchestration v2 provider switching", () => {
 
 describe("orchestration v2 thread handoff", () => {
   const BRIEF = "## Goal\nShip the handoff.\n## Next steps\n1. Run the tests.";
+  // The default replay cwd is this repository. A checkpoint of it outlasts the wait.
+  const replayLayer = (
+    name: string,
+    adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>,
+    options?: Parameters<typeof ProviderReplayHarness.layerWithRegistry>[2],
+  ) =>
+    Layer.unwrap(
+      checkpointWorkspace("handoff").pipe(
+        Effect.map((cwd) =>
+          ProviderReplayHarness.layerWithRegistry(
+            { name, runtimePolicyOverride: { cwd } },
+            ProviderAdapterRegistry.layerFromAdapters(adapters),
+            options,
+          ),
+        ),
+      ),
+    );
   const handoffLayer = (
     name: string,
     adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>,
-  ) =>
-    ProviderReplayHarness.layerWithRegistry(
-      { name },
-      ProviderAdapterRegistry.layerFromAdapters(adapters),
-    );
+  ) => replayLayer(name, adapters);
 
   // The test reads the same in-memory database the orchestrator writes to.
   const sharedDatabase = (
@@ -3809,11 +3822,7 @@ describe("orchestration v2 thread handoff", () => {
     adapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]>,
   ) =>
     Layer.mergeAll(
-      ProviderReplayHarness.layerWithRegistry(
-        { name },
-        ProviderAdapterRegistry.layerFromAdapters(adapters),
-        { databaseLayer: SqlitePersistence.layerMemory },
-      ),
+      replayLayer(name, adapters, { databaseLayer: SqlitePersistence.layerMemory }),
       SqlitePersistence.layerMemory,
     );
 
