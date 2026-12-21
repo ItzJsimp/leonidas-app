@@ -7,6 +7,10 @@
       "types": "./src/imageAssets.ts",
       "import": "./src/imageAssets.ts"
     },
+    "./skillBlocks": {
+      "types": "./src/skillBlocks.ts",
+      "import": "./src/skillBlocks.ts"
+    },
     "./answerBlocks": {
       "types": "./src/answerBlocks.ts",
       "import": "./src/answerBlocks.ts"

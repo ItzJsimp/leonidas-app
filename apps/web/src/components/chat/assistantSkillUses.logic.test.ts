@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  allowSkillMessage,
   dedupeSkillUses,
   describeSkillUses,
   splitSkillAnnouncements,
-  stopSkillMessage,
 } from "./assistantSkillUses.logic";
 
 const known = new Set(["grill-me", "pr", "review-two-axis"]);
@@ -75,10 +73,5 @@ describe("skill use words", () => {
         { name: "PR", reason: "second" },
       ]),
     ).toEqual([{ name: "pr", reason: "first" }]);
-  });
-
-  it("asks and allows in plain words", () => {
-    expect(stopSkillMessage("pr")).toBe("Do not use the pr skill in this chat.");
-    expect(allowSkillMessage("pr")).toBe("You may use the pr skill again in this chat.");
   });
 });

@@ -1,3 +1,4 @@
+import { blockedSkillsFrom } from "@t3tools/shared/skillBlocks";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { routeSubagentMentions } from "../subagents/subagentMentions.ts";
 import { isEnabledSubagent } from "../subagents/subagentPersona.ts";
@@ -251,6 +252,11 @@ export const layer: Layer.Layer<
         (candidate) => candidate.id === run.providerThreadId,
       );
       const message = projection.messages.find((candidate) => candidate.id === run.userMessageId);
+      const blockedSkills = blockedSkillsFrom(
+        projection.messages
+          .filter((candidate) => candidate.role === "user" && candidate.createdBy === "user")
+          .map((candidate) => candidate.text),
+      );
       const checkpointScope = projection.checkpointScopes.find(
         (candidate) => candidate.id === rootNode?.checkpointScopeId,
       );
@@ -1275,6 +1281,7 @@ export const layer: Layer.Layer<
         },
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,
+        ...(blockedSkills.length === 0 ? {} : { blockedSkills }),
       });
     });
 

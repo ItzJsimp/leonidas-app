@@ -1,15 +1,11 @@
 import { useState } from "react";
+import { allowSkillMessage, stopSkillMessage } from "@t3tools/shared/skillBlocks";
 import { ChevronDownIcon, ChevronRightIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SkillChipIcon } from "./SkillInlineText";
-import {
-  allowSkillMessage,
-  describeSkillUses,
-  stopSkillMessage,
-  type AssistantSkillUse,
-} from "./assistantSkillUses.logic";
+import { describeSkillUses, type AssistantSkillUse } from "./assistantSkillUses.logic";
 import { useSkillUseFeedback, type SkillThumb } from "./useSkillUseFeedback";
 
 const ROW_ICON_BUTTON =
