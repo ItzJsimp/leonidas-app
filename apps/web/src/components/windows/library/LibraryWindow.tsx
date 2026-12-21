@@ -76,7 +76,7 @@ function Packs() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Starter packs are bundles of skills for what you build. Adding a pack from here is coming.
+        The skill bundles the welcome steps offer, one for each goal.
       </p>
       <ul className="flex flex-col gap-3">
         {packs.map((pack) => (
