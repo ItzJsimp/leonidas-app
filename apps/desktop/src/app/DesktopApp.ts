@@ -9,7 +9,8 @@ import { DEFAULT_CLIENT_SETTINGS, type DesktopServerExposureMode } from "@t3tool
 import * as NetService from "@t3tools/shared/Net";
 import * as Crypto from "effect/Crypto";
 import * as Electron from "electron";
-import { DUTY_PAUSE_ACCELERATOR, DUTY_PAUSE_MENU_ACTION } from "../ipc/methods/dutyTray.ts";
+import { DUTY_PAUSE_ACCELERATOR, toggleDutyPause } from "../ipc/methods/dutyTray.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { CAPTURE_MENU_ACTION, registerCaptureHotkey } from "../capture/DesktopCaptureHotkey.ts";
 import * as DictationHotkey from "../dictationHotkey/DictationHotkey.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -183,6 +184,7 @@ const bootstrap = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
   const snapShot = yield* DesktopSnapShot.DesktopSnapShot;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const appActivation = yield* DesktopAppActivation.DesktopAppActivation;
@@ -220,7 +222,10 @@ const bootstrap = Effect.gen(function* () {
     Electron.globalShortcut,
     () => {
       void Effect.runPromise(
-        desktopWindow.dispatchMenuAction(DUTY_PAUSE_MENU_ACTION).pipe(Effect.ignoreCause),
+        toggleDutyPause({
+          hasMainWindow: electronWindow.main.pipe(Effect.map(Option.isSome)),
+          dispatch: desktopWindow.dispatchMenuAction,
+        }),
       );
     },
     DUTY_PAUSE_ACCELERATOR,

@@ -1,12 +1,15 @@
 import * as Electron from "electron";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
-import { DUTY_TRAY_CHANNEL, MENU_ACTION_CHANNEL } from "../channels.ts";
+import { DUTY_TRAY_CHANNEL } from "../channels.ts";
 
 /** The menu action the renderer turns into the pause-all switch. */
-export const DUTY_PAUSE_MENU_ACTION = "duties-toggle-pause";
+const DUTY_PAUSE_MENU_ACTION = "duties-toggle-pause";
 /** OS-wide chord for the same switch. No other Leonidas shortcut uses it. */
 export const DUTY_PAUSE_ACCELERATOR = "CommandOrControl+Alt+Shift+P";
 
@@ -24,21 +27,44 @@ const DutyTray = Schema.Struct({
   ),
 });
 
-/** The tray tooltip: names the running and blocked counts, or says all agents are paused. */
-export function dutyTrayTooltip(state: { running: number; blocked: number; paused: boolean }) {
-  const counts = `${state.running} running, ${state.blocked} blocked`;
+/**
+ * The tray tooltip: names the running and blocked counts, or says all agents are paused. The counts
+ * come from the open window, so with none the tooltip says they wait for Leonidas to open.
+ */
+export function dutyTrayTooltip(
+  state: { running: number; blocked: number; paused: boolean },
+  windowOpen = true,
+) {
+  const counts = windowOpen
+    ? `${state.running} running, ${state.blocked} blocked`
+    : "counts update while Leonidas is open";
   return state.paused ? `Leonidas agents paused (${counts})` : `Leonidas agents: ${counts}`;
 }
 
-let tray: Electron.Tray | null = null;
+/**
+ * Flips the pause switch. The switch lives in the renderer, so with no main window the window opens
+ * (reveal) and the action goes through; with a window it stays quiet.
+ */
+export const toggleDutyPause = <E>(deps: {
+  readonly hasMainWindow: Effect.Effect<boolean>;
+  readonly dispatch: (
+    action: string,
+    options: { readonly reveal: boolean },
+  ) => Effect.Effect<void, E>;
+}) =>
+  deps.hasMainWindow.pipe(
+    Effect.flatMap((has) => deps.dispatch(DUTY_PAUSE_MENU_ACTION, { reveal: !has })),
+    Effect.ignoreCause,
+  );
 
-const toggleInRenderer = () => {
-  for (const window of Electron.BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send(MENU_ACTION_CHANNEL, DUTY_PAUSE_MENU_ACTION);
-  }
-};
+let tray: Electron.Tray | null = null;
+let last: typeof DutyTray.Type | null = null;
+let onToggle: () => void = () => undefined;
+
+const windowOpen = () => Electron.BrowserWindow.getAllWindows().some((w) => !w.isDestroyed());
 
 function applyDutyTray(state: typeof DutyTray.Type) {
+  last = state;
   if (state.image === null) {
     tray?.destroy();
     tray = null;
@@ -49,17 +75,18 @@ function applyDutyTray(state: typeof DutyTray.Type) {
     .resize({ width: 16, height: 16 });
   tray ??= new Electron.Tray(icon);
   tray.setImage(icon);
-  tray.setToolTip(dutyTrayTooltip(state));
+  const text = dutyTrayTooltip(state, windowOpen());
+  tray.setToolTip(text);
   tray.setContextMenu(
     Electron.Menu.buildFromTemplate([
-      { label: dutyTrayTooltip(state), enabled: false },
+      { label: text, enabled: false },
       { type: "separator" },
       {
         label: "Pause all agents",
         type: "checkbox",
         checked: state.paused,
         accelerator: DUTY_PAUSE_ACCELERATOR,
-        click: toggleInRenderer,
+        click: () => onToggle(),
       },
     ]),
   );
@@ -67,6 +94,23 @@ function applyDutyTray(state: typeof DutyTray.Type) {
 
 export const installDutyTray = Effect.fn("desktop.ipc.installDutyTray")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const deps = {
+    hasMainWindow: electronWindow.main.pipe(Effect.map(Option.isSome)),
+    dispatch: desktopWindow.dispatchMenuAction,
+  };
+  onToggle = () => void Effect.runPromise(toggleDutyPause(deps));
+  // A window opening or closing changes whether the counts are live, so redraw the tooltip.
+  const refresh = () => setImmediate(() => last && applyDutyTray(last));
+  const onCreated = (_event: Electron.Event, window: Electron.BrowserWindow) => {
+    refresh();
+    window.on("closed", refresh);
+  };
+  Electron.app.on("browser-window-created", onCreated);
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => Electron.app.removeListener("browser-window-created", onCreated)),
+  );
   yield* ipc.handle(
     DesktopIpc.makeIpcMethod({
       channel: DUTY_TRAY_CHANNEL,
