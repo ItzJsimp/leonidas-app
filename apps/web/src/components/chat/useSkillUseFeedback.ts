@@ -9,6 +9,13 @@ const BLOCKED = Schema.Record(Schema.String, Schema.Array(Schema.String));
 const NO_FEEDBACK: Readonly<Record<string, "up" | "down">> = {};
 const NO_BLOCKED: Readonly<Record<string, ReadonlyArray<string>>> = {};
 
+/** Oldest records drop first, so the storage cannot grow without end. */
+export const MAX_THUMBS = 500;
+export const MAX_BLOCKED_CHATS = 100;
+
+const keepNewest = <T>(record: Readonly<Record<string, T>>, max: number): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).slice(-max));
+
 export type SkillThumb = "up" | "down";
 
 /**
@@ -27,7 +34,7 @@ export function useSkillUseFeedback(messageId: string, threadKey: string) {
     setFeedback((all) => {
       const key = thumbKey(skill);
       const rest = Object.fromEntries(Object.entries(all).filter(([entry]) => entry !== key));
-      return all[key] === thumb ? rest : { ...rest, [key]: thumb };
+      return all[key] === thumb ? rest : keepNewest({ ...rest, [key]: thumb }, MAX_THUMBS);
     });
 
   const chatBlocked = blocked[threadKey] ?? [];
@@ -38,7 +45,7 @@ export function useSkillUseFeedback(messageId: string, threadKey: string) {
       const next = (all[threadKey] ?? []).filter((entry) => entry !== name);
       if (value) next.push(name);
       const rest = Object.fromEntries(Object.entries(all).filter(([entry]) => entry !== threadKey));
-      return next.length > 0 ? { ...rest, [threadKey]: next } : rest;
+      return next.length > 0 ? keepNewest({ ...rest, [threadKey]: next }, MAX_BLOCKED_CHATS) : rest;
     });
 
   return { thumbOf, toggleThumb, isBlocked, setSkillBlocked };
