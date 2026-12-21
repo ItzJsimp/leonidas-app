@@ -21,7 +21,7 @@ import {
 } from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { Switch } from "~/components/ui/switch";
-import { dutiesConfigure, dutiesDryRun } from "~/state/duties";
+import { dutiesConfigure, dutiesDryRun, dutiesSetPaused } from "~/state/duties";
 import { primaryServerProvidersAtom } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
@@ -33,6 +33,7 @@ import {
   engineOptions,
   type DutyDraft,
 } from "./dutyEditor.logic";
+import { dutyStatusLine } from "./dutyStatus.logic";
 
 const AUTONOMY = [
   { value: "stop-at-review", label: "Stop at review" },
@@ -107,6 +108,7 @@ function DutyForm(props: {
   const ids = useId();
   const configure = useAtomCommand(dutiesConfigure, { reportFailure: false });
   const dryRun = useAtomCommand(dutiesDryRun, { reportFailure: false });
+  const setPaused = useAtomCommand(dutiesSetPaused, { reportFailure: false });
   const providers = useAtomValue(primaryServerProvidersAtom);
   const [saved, setSaved] = useState(() => draftFromStatus(agentId, props.status));
   const [draft, setDraft] = useState<DutyDraft>(saved);
@@ -150,6 +152,8 @@ function DutyForm(props: {
     if (!isAtomCommandInterrupted(result)) setError("The dry run did not work. Try again.");
   };
 
+  const line = dutyStatusLine(props.status, agentId);
+
   return (
     <form
       className="flex flex-col gap-4 text-sm"
@@ -181,6 +185,27 @@ function DutyForm(props: {
           />
         </label>
       </div>
+
+      {line === null ? null : (
+        <p className="text-xs text-muted-foreground" role="status">
+          {line}
+        </p>
+      )}
+
+      <label className="flex items-center justify-between gap-3">
+        Pause all agents
+        <Switch
+          size="sm"
+          checked={props.status.paused}
+          disabled={!props.status.enabled}
+          aria-label="Pause all agents"
+          onCheckedChange={(paused) => {
+            void setPaused({ environmentId: props.environmentId, input: { paused } }).then(
+              props.onSaved,
+            );
+          }}
+        />
+      </label>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Pick
