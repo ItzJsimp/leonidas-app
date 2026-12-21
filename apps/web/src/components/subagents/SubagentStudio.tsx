@@ -48,6 +48,7 @@ import { AgentAvatar } from "./Avatar";
 import { AgentModelValue } from "./AgentModelValue";
 import { NewSubagentDialog } from "./NewSubagentDialog";
 import { DutyEditor } from "./DutyEditor";
+import { DutyFeed } from "./DutyFeed";
 import { SubagentEditor, writeFailureMessage } from "./SubagentEditor";
 import { knownFreeModels } from "./subagentEdit.logic";
 import { formatStartCost, modelDisplayName } from "./spawnApproval.logic";
@@ -646,6 +647,10 @@ function SubagentDetail({
             <section aria-label="Duty" className="rounded-lg border border-border px-3 py-3">
               <DutyEditor environmentId={environmentId} agentId={entry.name} />
             </section>
+          ) : null}
+
+          {canWrite && environmentId !== null && !entry.legacy && entry.error === null ? (
+            <DutyFeed environmentId={environmentId} agentId={entry.name} />
           ) : null}
 
           {entry.instructions === undefined || entry.instructions === "" ? null : (
