@@ -50,6 +50,17 @@ closed. Navigate to the complete startup pairing URL once with
 If the token was consumed or expired, run `node apps/server/src/bin.ts pair`
 for a fresh one. Keep using the same tab.
 
+## Server-down states
+
+To test what a page shows when the server stops, stop only the API server. Keep Vite running.
+
+1. Load the app while the server runs. A reload while it is down shows the root "Still connecting" screen, not the page.
+2. Stop the process that listens on the server port (`node src/bin.ts`). Its `node --watch` parent stays alive.
+3. Open each page with in-app navigation: click a link, or `history.pushState` then a `popstate` event in `preview_evaluate`.
+4. Restart the server: change the modified time of `apps/server/package.json`. `node --watch` starts it again in about 5 s.
+
+`preview_evaluate` stops at 15 s. Check one page for each call.
+
 ## Verify and retain
 
 Exercise the affected flow and capture the state that proves it works. Keep
