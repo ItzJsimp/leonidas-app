@@ -1001,6 +1001,7 @@ export const WS_METHODS = {
   projectsPromptCandidates: "projects.promptCandidates",
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
+  projectsReadSkill: "projects.readSkill",
   projectsCancelPromptPrediction: "projects.cancelPromptPrediction",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -3626,6 +3627,33 @@ const WsProjectsPickSkillsRpc = defineWsRpc(WS_METHODS.projectsPickSkills, {
   error: EnvironmentAuthorizationError,
 });
 
+const WsProjectsReadSkillRpc = defineWsRpc(WS_METHODS.projectsReadSkill, {
+  scope: AuthFilesystemReadScope,
+  category: "workspace",
+  payload: Schema.Struct({
+    /** The AIOS root: `needs` paths resolve against it. */
+    cwd: Schema.String,
+    /** A listed skill's SKILL.md path. Omit it to list the missing `needs` of every skill. */
+    skill: Schema.optionalKey(
+      Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(200)), path: Schema.String }),
+    ),
+  }),
+  success: Schema.Struct({
+    text: Schema.NullOr(Schema.String),
+    library: Schema.NullOr(
+      Schema.Struct({
+        pack: Schema.String,
+        license: Schema.optionalKey(Schema.String),
+        credit: Schema.optionalKey(Schema.String),
+        version: Schema.optionalKey(Schema.String),
+      }),
+    ),
+    needs: Schema.Array(Schema.Struct({ path: Schema.String, found: Schema.Boolean })),
+    missing: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+  }),
+  error: EnvironmentAuthorizationError,
+});
+
 const WsProjectsCancelPromptPredictionRpc = defineWsRpc(WS_METHODS.projectsCancelPromptPrediction, {
   scope: AuthFilesystemReadScope,
   category: "workspace",
@@ -5292,6 +5320,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsPromptCandidatesRpc,
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,
+  WsProjectsReadSkillRpc,
   WsProjectsCancelPromptPredictionRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,

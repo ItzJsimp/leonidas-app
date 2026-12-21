@@ -1,27 +1,16 @@
-import { PackageIcon, ScrollTextIcon, SparklesIcon } from "lucide-react";
-import { useMemo, useState } from "react";
-
-import { Input } from "~/components/ui/input";
+import { PackageIcon } from "lucide-react";
 import { ReplyStyleSettingsRow } from "~/components/settings/ReplyStyleSettingsRow";
 import { SettingsScopeProvider } from "~/components/settings/SettingsScopeContext";
-import {
-  RailWindow,
-  WindowEmpty,
-  WindowLoading,
-  type WindowTab,
-} from "~/components/twoState/RailWindow";
+import { RailWindow, WindowEmpty, type WindowTab } from "~/components/twoState/RailWindow";
 import { usePrimaryEnvironmentId } from "~/state/environments";
-import { useServerConfigs } from "~/state/entities";
-import { useEnvironmentProviders } from "~/state/environments";
 
-import { Starts } from "~/teach/Starts";
-
-import { packRows, skillRows } from "./skillRows";
+import { LibraryHeader } from "./LibraryHeader";
+import { SkillsLibrary } from "./SkillsLibrary";
+import { packRows } from "./skillRows";
 
 const TABS: readonly WindowTab[] = [
-  { id: "skills", label: "All skills" },
+  { id: "skills", label: "Library" },
   { id: "reply-styles", label: "Reply styles" },
-  { id: "rules", label: "Instructions" },
   { id: "packs", label: "Packs" },
 ];
 
@@ -30,94 +19,40 @@ const ignoreScopeChange = () => {};
 /** Library: what Leonidas can use. Each tab reuses the view the app already has for it. */
 export function LibraryWindow() {
   return (
-    <RailWindow title="Skills" tabs={TABS}>
-      {(tab) => {
+    <RailWindow title="Skills" tabs={TABS} bare>
+      {(tab, select) => {
+        const header = (
+          <div className="mb-6">
+            <LibraryHeader tabs={TABS} active={tab} onSelect={select} />
+          </div>
+        );
         switch (tab) {
           case "reply-styles":
-            return <ReplyStyles />;
-          case "rules":
             return (
-              <WindowEmpty
-                icon={ScrollTextIcon}
-                title="Instructions are not listed here yet"
-                line="The instructions Leonidas follows will show here. Today they live in your AIOS folder."
-              />
+              <>
+                {header}
+                <ReplyStyles />
+              </>
             );
           case "packs":
-            return <Packs />;
+            return (
+              <>
+                {header}
+                <Packs />
+              </>
+            );
           default:
-            return <Skills />;
+            return <SkillsLibrary tabs={TABS} onSelectTab={select} />;
         }
       }}
     </RailWindow>
   );
 }
 
-function Skills() {
-  const environmentId = usePrimaryEnvironmentId();
-  const config = useServerConfigs().get(environmentId as never);
-  const providers = useEnvironmentProviders().get(environmentId as never);
-  const [query, setQuery] = useState("");
-  const skills = useMemo(
-    () => (providers ?? []).flatMap((provider) => provider.skills),
-    [providers],
-  );
-  const rows = useMemo(() => skillRows(skills, query), [skills, query]);
-  const total = useMemo(() => skillRows(skills, "").length, [skills]);
-  if (config === undefined) return <WindowLoading label="Reading your skills" />;
-  if (total === 0) {
-    return (
-      <div className="grid gap-4">
-        <WindowEmpty
-          icon={SparklesIcon}
-          title="No skills found yet"
-          line="Skills are saved instructions Leonidas can follow. They show here once an agent is connected and your AIOS folder has some."
-          action={{ label: "Connect an agent", to: "/settings/providers" }}
-        />
-        <Starts page="skills" className="pb-16" />
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      <Input
-        type="search"
-        value={query}
-        placeholder="Search skills"
-        aria-label="Search skills"
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {rows.length === 0 ? (
-        <p role="status" className="px-1 py-6 text-center text-sm text-muted-foreground">
-          No skill matches &ldquo;{query.trim()}&rdquo;. Try other words.
-        </p>
-      ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {rows.map((row) => (
-            <li key={row.key} className="flex flex-col gap-0.5 px-4 py-2.5">
-              <span title={row.name} className="truncate text-sm font-medium">
-                {row.name}
-              </span>
-              <span title={row.line} className="line-clamp-2 text-xs text-muted-foreground">
-                {row.line}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="px-1 text-xs text-muted-foreground tabular-nums">
-        {query.trim() === ""
-          ? `${total} ${total === 1 ? "skill" : "skills"}`
-          : `${rows.length} of ${total} skills`}
-      </p>
-    </div>
-  );
-}
-
 /** The reply style picker reads its computer from the settings scope, so pin that to this computer. */
 function ReplyStyles() {
   const environmentId = usePrimaryEnvironmentId();
-  const search = useMemo(() => ({ machine: environmentId ?? undefined }), [environmentId]);
+  const search = { machine: environmentId ?? undefined };
   return (
     <SettingsScopeProvider search={search} onChange={ignoreScopeChange}>
       <div className="rounded-xl border border-border bg-card px-4">
@@ -128,7 +63,7 @@ function ReplyStyles() {
 }
 
 function Packs() {
-  const packs = useMemo(() => packRows(), []);
+  const packs = packRows();
   if (packs.length === 0) {
     return (
       <WindowEmpty
@@ -157,9 +92,7 @@ function Packs() {
               {pack.skills.map((skill) => (
                 <li key={skill.name} className="flex flex-col">
                   <span className="text-sm">{skill.name}</span>
-                  <span title={skill.line} className="line-clamp-2 text-xs text-muted-foreground">
-                    {skill.line}
-                  </span>
+                  <span className="line-clamp-2 text-xs text-muted-foreground">{skill.line}</span>
                 </li>
               ))}
             </ul>

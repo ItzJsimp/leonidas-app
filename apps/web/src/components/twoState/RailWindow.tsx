@@ -25,6 +25,7 @@ export function RailWindow({
   actions,
   tabs = NO_TABS,
   flushTab,
+  bare = false,
   children,
 }: {
   readonly title: string;
@@ -32,7 +33,11 @@ export function RailWindow({
   readonly tabs?: readonly WindowTab[];
   /** A tab that fills the whole panel and scrolls on its own, with no padding. */
   readonly flushTab?: string;
-  readonly children: ReactNode | ((tab: string | undefined) => ReactNode);
+  /** The body draws its own header, so the window shows none. Tab state still lives here. */
+  readonly bare?: boolean;
+  readonly children:
+    | ReactNode
+    | ((tab: string | undefined, select: (id: string) => void) => ReactNode);
 }) {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { readonly tab?: unknown };
@@ -56,14 +61,16 @@ export function RailWindow({
       aria-label={title}
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
     >
-      <WindowHeader
-        title={title}
-        actions={actions}
-        tabs={tabs}
-        active={active}
-        onSelect={select}
-        idBase={base}
-      />
+      {bare ? null : (
+        <WindowHeader
+          title={title}
+          actions={actions}
+          tabs={tabs}
+          active={active}
+          onSelect={select}
+          idBase={base}
+        />
+      )}
       <div
         role={tabs.length > 0 ? "tabpanel" : undefined}
         id={`${base}-panel`}
@@ -76,7 +83,7 @@ export function RailWindow({
               "min-h-0 flex-1 overflow-y-auto p-4 scrollbar-gutter-stable"
         }
       >
-        {typeof children === "function" ? children(active) : children}
+        {typeof children === "function" ? children(active, select) : children}
       </div>
     </section>
   );
