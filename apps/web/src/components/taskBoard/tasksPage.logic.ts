@@ -37,6 +37,18 @@ export type TaskListGroupBy =
   | "due"
   | "none";
 
+/** Where an open task shows: beside the list, in a card over it, or in place of it. */
+export type OpenMode = "side" | "center" | "full";
+export const OPEN_MODES: ReadonlyArray<OpenMode> = ["side", "center", "full"];
+/** The views that open tasks, each with its own mode. */
+export const OPEN_MODE_VIEWS: ReadonlyArray<TasksView> = [
+  "table",
+  "board",
+  "list",
+  "calendar",
+  "needs-you",
+];
+
 /** What the Tasks page remembers between visits. The search text is deliberately not kept. */
 export type TasksPrefs = {
   view: TasksView;
@@ -55,7 +67,20 @@ export type TasksPrefs = {
   groupBy: TaskListGroupBy;
   /** Keep only stale, or only gateless, open cards. */
   flag: TaskFlag | null;
+  /** Each view's open mode. A view that is missing opens in the side peek. */
+  openIn: Partial<Record<TasksView, OpenMode>>;
 };
+
+export const openModeFor = (prefs: TasksPrefs, view: TasksView): OpenMode =>
+  prefs.openIn[view] ?? "side";
+
+/** The prefs with one view's open mode set. Keys keep a fixed order so saved views compare equal. */
+export function withOpenMode(prefs: TasksPrefs, view: TasksView, mode: OpenMode): TasksPrefs {
+  const next = { ...prefs.openIn, [view]: mode };
+  const openIn: Partial<Record<TasksView, OpenMode>> = {};
+  for (const key of OPEN_MODE_VIEWS) if (next[key]) openIn[key] = next[key];
+  return { ...prefs, openIn };
+}
 
 // v2: the list now groups by state by default, so older saves start fresh once.
 export const TASKS_PREFS_KEY = "leonidas-tasks:prefs:v2";
@@ -86,6 +111,7 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   sort: "priority",
   groupBy: "state",
   flag: null,
+  openIn: {},
 };
 
 const VIEWS: ReadonlyArray<TasksView> = [
@@ -144,6 +170,17 @@ function parseProjects(value: unknown): string[] | null {
   return slugs.length > 0 ? slugs : null;
 }
 
+function parseOpenIn(value: unknown): TasksPrefs["openIn"] {
+  const openIn: TasksPrefs["openIn"] = {};
+  if (typeof value !== "object" || value === null) return openIn;
+  const record = value as Record<string, unknown>;
+  for (const view of OPEN_MODE_VIEWS) {
+    const mode = record[view];
+    if (mode === "center" || mode === "full" || mode === "side") openIn[view] = mode;
+  }
+  return openIn;
+}
+
 /** Reads saved preferences, ignoring anything missing, malformed or from an older shape. */
 export function parseTasksPrefs(raw: string | null): TasksPrefs {
   if (!raw) return DEFAULT_TASKS_PREFS;
@@ -171,6 +208,7 @@ export function parseTasksPrefs(raw: string | null): TasksPrefs {
     sort: pick(SORTS, record.sort, DEFAULT_TASKS_PREFS.sort),
     groupBy: pick(GROUP_BYS, record.groupBy, DEFAULT_TASKS_PREFS.groupBy),
     flag: record.flag === "stale" || record.flag === "noGates" ? record.flag : null,
+    openIn: parseOpenIn(record.openIn),
   };
 }
 

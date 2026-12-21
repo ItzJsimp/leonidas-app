@@ -15,3 +15,13 @@ export function peekModeFor(width: number): PeekMode {
   if (width < 1024) return "overlay";
   return "inline";
 }
+
+/** The task before or after the open one in the shown order. Null at an end or when it is not shown. */
+export function adjacentTaskId(
+  ids: ReadonlyArray<string>,
+  currentId: string,
+  step: -1 | 1,
+): string | null {
+  const index = ids.indexOf(currentId);
+  return index < 0 ? null : (ids[index + step] ?? null);
+}

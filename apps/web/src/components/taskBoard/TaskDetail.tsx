@@ -5,6 +5,8 @@ import {
   RotateCcwIcon,
   SparklesIcon,
   UserCheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   Maximize2Icon,
   Minimize2Icon,
   UserMinusIcon,
@@ -27,6 +29,7 @@ import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { dropStoppingPoint, readStoppingPoint } from "@t3tools/shared/stoppingPoint";
+import { OpenModeMenu } from "./TaskOpenMode";
 import { TaskChats } from "./TaskChats";
 import { TaskStoppingPoint } from "./TaskStoppingPoint";
 import { TaskGates } from "./TaskGates";
@@ -44,6 +47,7 @@ import {
   type TaskView,
 } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
+import type { OpenMode } from "./tasksPage.logic";
 
 // Markdown is a large module; load it only when a task with a description is opened.
 import { ActivityFold, TaskExtraSections } from "./TaskDetailSections";
@@ -66,10 +70,16 @@ function sameName(a: string | null | undefined, b: string): boolean {
   return a != null && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** The Full Page toggle's state and handler, set by the page that hosts the panel. */
+/** What the header needs from the page that hosts the panel: the mode, and the neighbours. */
 export type TaskDetailLayout = {
+  /** A phone sheet shows only previous, next and close, at 44 px. */
+  readonly sheet: boolean;
   readonly fullPage: boolean;
+  readonly openIn: OpenMode;
+  readonly onOpenInChange: (mode: OpenMode) => void;
   readonly onToggleFullPage: () => void;
+  readonly onPrevious: (() => void) | null;
+  readonly onNext: (() => void) | null;
 };
 
 function TaskDetailBody(props: {
@@ -164,18 +174,50 @@ function TaskDetailBody(props: {
             <PresenceChips taskId={task.id} />
           </div>
           {layout ? (
-            <Button
-              variant="ghost-muted"
-              size="icon-sm"
-              aria-label={layout.fullPage ? "Back to the side peek" : "Open as full page"}
-              aria-pressed={layout.fullPage}
-              className="max-sm:hidden"
-              onClick={layout.onToggleFullPage}
-            >
-              {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
+            <>
+              {layout.sheet ? null : (
+                <>
+                  <OpenModeMenu value={layout.openIn} onChange={layout.onOpenInChange} />
+                  <Button
+                    variant="ghost-muted"
+                    size="icon-sm"
+                    aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
+                    aria-pressed={layout.fullPage}
+                    onClick={layout.onToggleFullPage}
+                  >
+                    {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Previous task"
+                className={layout.sheet ? "size-11" : undefined}
+                disabled={!layout.onPrevious}
+                onClick={layout.onPrevious ?? undefined}
+              >
+                <ChevronUpIcon />
+              </Button>
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Next task"
+                className={layout.sheet ? "size-11" : undefined}
+                disabled={!layout.onNext}
+                onClick={layout.onNext ?? undefined}
+              >
+                <ChevronDownIcon />
+              </Button>
+            </>
           ) : null}
-          <Button variant="ghost-muted" size="icon-sm" aria-label="Close task" onClick={onClose}>
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            aria-label="Close task"
+            className={layout?.sheet ? "size-11" : undefined}
+            onClick={onClose}
+          >
             <XIcon />
           </Button>
         </div>

@@ -16,6 +16,7 @@ import { memo, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { OPEN_MODE_LABELS, OpenModeItems } from "./TaskOpenMode";
 import { Kbd } from "~/components/ui/kbd";
 import {
   Menu,
@@ -27,6 +28,9 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
@@ -39,7 +43,10 @@ import {
   DEFAULT_TASKS_PREFS,
   activeFilterCount,
   type TaskListGroupBy,
+  OPEN_MODE_VIEWS,
+  openModeFor,
   type TasksPrefs,
+  withOpenMode,
 } from "./tasksPage.logic";
 import { LayoutItems, TaskLayoutPicker } from "./TaskViewBar";
 import type { TasksView } from "./tasksPage.logic";
@@ -446,6 +453,24 @@ export const TaskControls = memo(function TaskControls(props: {
               ) : null}
               <MenuSeparator />
             </>
+          ) : null}
+          {!props.narrow && OPEN_MODE_VIEWS.includes(props.view) ? (
+            <MenuSub>
+              <MenuSubTrigger>
+                Open tasks in
+                <span className="ms-auto me-1 text-muted-foreground text-xs">
+                  {OPEN_MODE_LABELS[openModeFor(prefs, props.view)]}
+                </span>
+              </MenuSubTrigger>
+              <MenuSubPopup className="min-w-40">
+                <OpenModeItems
+                  value={openModeFor(prefs, props.view)}
+                  onChange={(mode) =>
+                    onPrefsChange({ openIn: withOpenMode(prefs, props.view, mode).openIn })
+                  }
+                />
+              </MenuSubPopup>
+            </MenuSub>
           ) : null}
           {props.showClosedToggle ? (
             <MenuCheckboxItem
