@@ -16,14 +16,6 @@ import { memo, Suspense, useMemo, useState, type KeyboardEvent } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -35,6 +27,8 @@ import { TaskStoppingPoint } from "./TaskStoppingPoint";
 import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
+import { ownerOf, ownerPickerItems, ownerPickerValue } from "./owner.logic";
+import { DateRow, OwnerValue, PROPERTY_ROWS_CLASS, SelectRow } from "./TaskPropertyRows";
 import { useDutyRuns } from "./dutyRuns";
 import { LiveRunSteps } from "./LiveRun";
 import { TaskHistory } from "./TaskHistory";
@@ -62,6 +56,8 @@ const EDITABLE_STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "done",
   "parked",
 ];
+const NO_PROJECT_VALUE = "__no-project__";
+const ANYONE_VALUE = "__anyone__";
 const PRIORITIES: ReadonlyArray<TaskBoardTaskPriority> = ["critical", "high", "medium", "low"];
 
 type ActionKey = "send" | "claim" | "review" | "complete" | "reopen";
@@ -121,6 +117,20 @@ function TaskDetailBody(props: {
     () => PRIORITIES.map((priority) => ({ value: priority, label: priorityLabel(priority) })),
     [],
   );
+  const owner = ownerOf(task, context.team);
+  const ownerItems = ownerPickerItems(context.team, owner).concat({
+    value: ANYONE_VALUE,
+    label: "Anyone (available to take)",
+  });
+  const ownerValue = ownerPickerValue(context.team, owner);
+  const linkedSlug = task.section === "general" ? null : task.section;
+  const projectItems = [
+    { value: NO_PROJECT_VALUE, label: "No project" },
+    ...context.projects.map((project) => ({ value: project.slug, label: project.name })),
+  ];
+  if (linkedSlug !== null && !projectItems.some((item) => item.value === linkedSlug)) {
+    projectItems.push({ value: linkedSlug, label: task.project });
+  }
   const run = (key: ActionKey, action: () => void) => {
     setPressed(key);
     action();
@@ -289,86 +299,71 @@ function TaskDetailBody(props: {
         ) : null}
         <dl
           className={cn(
-            "grid items-center gap-x-3 gap-y-2",
+            PROPERTY_ROWS_CLASS,
             // Full page: two columns of label and value, side by side.
-            layout?.fullPage
-              ? "grid-cols-[6.5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]"
-              : "grid-cols-[6.5rem_minmax(0,1fr)]",
+            layout?.fullPage ? "grid-cols-[7.5rem_minmax(0,1fr)_7.5rem_minmax(0,1fr)]" : "",
           )}
         >
-          <Property label="Status">
-            <Select
-              value={task.status}
-              items={statusItems}
-              onValueChange={(value) => {
-                if (value && value !== task.status) {
-                  actions.setStatus(task, value as TaskBoardTaskStatus);
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="Status" disabled={busy}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {statusItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </Property>
-          <Property label="Priority">
-            <Select
-              value={task.priority}
-              items={priorityItems}
-              onValueChange={(value) => {
-                if (value && value !== task.priority) {
-                  actions.setPriority(task, value as TaskBoardTaskPriority);
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="Priority" disabled={busy}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {priorityItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </Property>
-          <Property label="Due">
-            <div className="flex flex-col gap-1">
-              <Input
-                key={`${task.id}:${task.due ?? ""}`}
-                type="date"
-                aria-label="Due date"
-                defaultValue={task.due ?? ""}
-                disabled={busy || !actions.canEdit}
-                onBlur={(event) => {
-                  const due = event.target.value || null;
-                  if (event.target.validity.valid && due !== (task.due ?? null))
-                    actions.setDue(task, due);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-              {dueText ? (
+          <SelectRow
+            label="Status"
+            value={task.status}
+            items={statusItems}
+            display={<StatusBadge status={task.status} />}
+            disabled={busy}
+            onChange={(value) => {
+              if (value !== task.status) actions.setStatus(task, value as TaskBoardTaskStatus);
+            }}
+          />
+          <SelectRow
+            label="Priority"
+            value={task.priority}
+            items={priorityItems}
+            display={<PriorityBadge priority={task.priority} />}
+            disabled={busy}
+            onChange={(value) => {
+              if (value !== task.priority)
+                actions.setPriority(task, value as TaskBoardTaskPriority);
+            }}
+          />
+          <SelectRow
+            label="Project"
+            value={linkedSlug ?? NO_PROJECT_VALUE}
+            items={projectItems}
+            empty={linkedSlug === null}
+            disabled={busy}
+            onChange={(value) => {
+              const next = value === NO_PROJECT_VALUE ? null : value;
+              if (next !== linkedSlug) actions.linkProject(task, next);
+            }}
+          />
+          <SelectRow
+            label="Owner"
+            value={ownerValue ?? ANYONE_VALUE}
+            items={ownerItems}
+            empty={ownerValue === null}
+            display={ownerValue === null ? undefined : <OwnerValue name={owner ?? ownerValue} />}
+            disabled={busy || !actions.canEdit}
+            onChange={(value) => {
+              const next = value === ANYONE_VALUE ? null : value;
+              if (next !== ownerValue) actions.setAssignee(task, next);
+            }}
+          />
+          <DateRow
+            label="Due"
+            value={task.due ?? ""}
+            display={
+              dueText ? (
                 <span
                   className={dueText.startsWith("Overdue") ? "text-destructive-foreground" : ""}
                 >
                   {dueText}
                   <span className="text-muted-foreground"> · {task.due}</span>
                 </span>
-              ) : (
-                <span className="text-muted-foreground">No due date</span>
-              )}
-            </div>
-          </Property>
+              ) : undefined
+            }
+            disabled={busy || !actions.canEdit}
+            onCommit={(due) => actions.setDue(task, due || null)}
+          />
           {task.labels.length > 0 ? (
             <Property label="Labels">
               <div className="flex flex-wrap gap-1.5">

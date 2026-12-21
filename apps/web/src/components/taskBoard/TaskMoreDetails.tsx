@@ -1,5 +1,4 @@
 import { RotateCcwIcon, UsersIcon } from "lucide-react";
-import { ownerOf, ownerPickerItems, ownerPickerValue } from "./owner.logic";
 import { taskPrivateArea } from "./privateArea.logic";
 
 import { Badge } from "~/components/ui/badge";
@@ -22,8 +21,6 @@ import type { TaskActions, TaskContext } from "./taskBoard.types";
 
 // Markdown is a large module; load it only when a task with a description is opened.
 
-const NO_PROJECT_VALUE = "__no-project__";
-const ANYONE_VALUE = "__anyone__";
 const PUBLIC_VALUE = "__public__";
 
 export function TaskMoreDetails(props: {
@@ -33,12 +30,6 @@ export function TaskMoreDetails(props: {
   readonly busy: boolean;
 }) {
   const { task, context, actions, busy } = props;
-  const owner = ownerOf(task, context.team);
-  const ownerItems = ownerPickerItems(context.team, owner).concat({
-    value: ANYONE_VALUE,
-    label: "Anyone (available to take)",
-  });
-  const ownerValue = ownerPickerValue(context.team, owner);
   const privateArea = taskPrivateArea(task);
   const privateItems = [
     { value: PUBLIC_VALUE, label: "No (every Member reads it)" },
@@ -48,65 +39,13 @@ export function TaskMoreDetails(props: {
       : []),
   ];
   const canShare = actions.canShare(task);
-  const linkedSlug = task.section === "general" ? null : task.section;
   const projectName =
     context.projects.find((project) => project.slug === task.section)?.name ?? task.project;
   const agent = task.claimedAgent;
-  const projectItems = [
-    { value: NO_PROJECT_VALUE, label: "No project" },
-    ...context.projects.map((project) => ({ value: project.slug, label: project.name })),
-  ];
-  if (linkedSlug !== null && !projectItems.some((item) => item.value === linkedSlug)) {
-    projectItems.push({ value: linkedSlug, label: task.project });
-  }
 
   return (
     <Fold title="More details">
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
-        <Property label="Linked project">
-          <Select
-            value={linkedSlug ?? NO_PROJECT_VALUE}
-            items={projectItems}
-            onValueChange={(value) => {
-              if (!value) return;
-              const next = value === NO_PROJECT_VALUE ? null : value;
-              if (next !== linkedSlug) actions.linkProject(task, next);
-            }}
-          >
-            <SelectTrigger size="sm" aria-label="Linked project" disabled={busy}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectPopup>
-              {projectItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </Property>
-        <Property label="Owner">
-          <Select
-            value={ownerValue ?? ANYONE_VALUE}
-            items={ownerItems}
-            onValueChange={(value) => {
-              if (!value) return;
-              const next = value === ANYONE_VALUE ? null : value;
-              if (next !== ownerValue) actions.setAssignee(task, next);
-            }}
-          >
-            <SelectTrigger size="sm" aria-label="Owner" disabled={busy || !actions.canEdit}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectPopup>
-              {ownerItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </Property>
         {context.areas.length > 0 || privateArea ? (
           <Property label="Private">
             <Select

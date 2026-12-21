@@ -16,6 +16,10 @@ import {
 
 const Select = SelectPrimitive.Root;
 
+/** A quiet row value: no border until hover or focus, no chevron. Used by the task property rows. */
+export const ROW_VALUE_CLASS =
+  "w-full min-w-0 justify-start rounded-md border-transparent bg-transparent px-2 text-foreground text-sm shadow-none hover:border-input focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:min-h-11 [&_[data-slot=select-icon]]:hidden";
+
 const selectTriggerVariants = cva(
   "relative inline-flex cursor-pointer select-none items-center justify-between gap-2 border rounded-lg text-left text-base outline-none transition-[color,box-shadow,background-color] data-disabled:pointer-events-none data-disabled:opacity-64 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
   {
@@ -32,6 +36,7 @@ const selectTriggerVariants = cva(
         chip: "w-auto min-w-0 border-input bg-transparent text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         "chip-active":
           "w-auto min-w-0 border-transparent bg-foreground text-background focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_svg]:text-background",
+        row: ROW_VALUE_CLASS,
         ghost:
           "border-transparent text-secondary-label focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-pressed:bg-accent [:hover,[data-pressed]]:bg-accent [:hover,[data-pressed]]:text-foreground",
       },
