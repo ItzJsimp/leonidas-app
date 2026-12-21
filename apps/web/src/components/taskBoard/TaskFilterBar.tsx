@@ -138,7 +138,7 @@ function FacetItems(props: {
         >
           {props.owners.map((option) => (
             <MenuRadioItem key={option.lens} value={option.lens}>
-              {option.label} ({option.count})
+              {option.label}
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>

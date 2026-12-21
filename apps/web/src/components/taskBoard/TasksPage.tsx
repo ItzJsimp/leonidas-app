@@ -24,6 +24,7 @@ import { TaskDetailPanel } from "./TaskDetail";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskDataGrid } from "./TaskDataGrid";
 import { TaskPeek } from "./TaskPeek";
+import { ownerLensLabel } from "./owner.logic";
 import { TaskCapPill, TaskScopePicker } from "./TaskScopePicker";
 import { TaskShortcutMap } from "./TaskShortcutMap";
 import { TaskSkeleton } from "./TaskSkeleton";
@@ -333,6 +334,11 @@ export function TasksPage() {
   const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
   // Before the first answer (or while the server is down) every count would read 0.
   const countsKnown = inPractice || board.loaded;
+  // The label carries the count, so the menu never shows 0 before the board has loaded.
+  const ownerOptions = board.ownerOptions.map((option) => ({
+    ...option,
+    label: ownerLensLabel(option, countsKnown),
+  }));
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
   const savedActive = activeSavedView(saved.views, prefs);
   const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
@@ -609,7 +615,7 @@ export function TasksPage() {
               onFoldAll={(open) => setGroupFold({ [ALL_GROUPS]: open })}
               showClosedToggle={tableLike}
               projects={filterProjects}
-              owners={board.ownerOptions}
+              owners={ownerOptions}
               columns={prefs.view === "table" ? columns : null}
               onColumnsChange={setColumns}
               view={prefs.view}
@@ -629,7 +635,7 @@ export function TasksPage() {
               prefs={prefs}
               onPrefsChange={patchPrefs}
               projects={filterProjects}
-              owners={board.ownerOptions}
+              owners={ownerOptions}
               shown={board.visibleTasks.length}
               total={
                 prefs.includeClosed
