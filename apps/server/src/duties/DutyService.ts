@@ -37,6 +37,7 @@ import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { applyConfigure, brakeProblem } from "./configure.ts";
+import { trayBadge } from "./duty.ts";
 import { dryRun } from "./dryRun.ts";
 import {
   dutyStateFile,
@@ -61,6 +62,8 @@ export class DutyService extends Context.Service<
     readonly status: Effect.Effect<DutiesStatusResult>;
     /** Saves one Duty and the brakes. Dies with the reason when a brake setting is not allowed; the editor checks first. */
     readonly configure: (input: DutiesConfigureInput) => Effect.Effect<DutiesStatusResult>;
+    /** Pauses or resumes every Duty. The next tick starts nothing while paused. */
+    readonly setPaused: (paused: boolean) => Effect.Effect<DutiesStatusResult>;
     readonly dryRun: (input: DutiesDryRunInput) => Effect.Effect<DutiesDryRunResult>;
   }
 >()("t3/duties/DutyService") {}
@@ -375,10 +378,25 @@ const make = Effect.gen(function* () {
   const status = Effect.gen(function* () {
     const state = readDutyState(stateFile);
     const gate = yield* ports.enabled;
+    // Blocked cards an on-duty agent owns or filed: the other blocked cards are not the runner's.
+    const agents = new Set(state.duties.filter((duty) => duty.onDuty).map((duty) => duty.agentId));
+    const blocked =
+      agents.size === 0
+        ? 0
+        : trayBadge(
+            (yield* cards)
+              .filter(
+                (card) =>
+                  (card.assignee !== null && agents.has(card.assignee)) ||
+                  agents.has(state.created[card.slug]?.by ?? ""),
+              )
+              .map((card) => ({ status: card.status === "blocked" ? "blocked" : "open" }) as const),
+          ).blocked;
     return {
       enabled: gate.ok,
       reason: gate.ok ? null : gate.reason,
       paused: state.pausedAll,
+      blocked,
       runs: Object.values(state.active).map((active) => ({
         taskId: active.slug,
         threadId: active.threadId,
@@ -407,6 +425,16 @@ const make = Effect.gen(function* () {
       )
       .pipe(Effect.andThen(status));
   };
+
+  // Same wake semaphore as configure: a running tick finishes first, then no later tick starts a run.
+  const setPaused = (paused: boolean) =>
+    wake
+      .withPermits(1)(
+        Effect.sync(() =>
+          writeDutyState(stateFile, { ...readDutyState(stateFile), pausedAll: paused }),
+        ),
+      )
+      .pipe(Effect.andThen(status));
 
   const dryRunOf = Effect.fn("DutyService.dryRun")(
     function* ({ duty }: DutiesDryRunInput) {
@@ -440,7 +468,7 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ sampled: 0, wouldTake: 0, passRate: null, estimatedCost: 0 })),
   );
 
-  return DutyService.of({ status, configure, dryRun: dryRunOf });
+  return DutyService.of({ status, configure, setPaused, dryRun: dryRunOf });
 });
 
 export const layer = Layer.effect(DutyService, make);

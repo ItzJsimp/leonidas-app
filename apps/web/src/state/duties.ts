@@ -14,3 +14,9 @@ export const dutiesDryRun = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:duties:dry-run",
   tag: WS_METHODS.dutiesDryRun,
 });
+
+/** Pauses or resumes every Duty. */
+export const dutiesSetPaused = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:duties:set-paused",
+  tag: WS_METHODS.dutiesSetPaused,
+});

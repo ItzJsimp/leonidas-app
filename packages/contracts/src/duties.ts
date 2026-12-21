@@ -40,6 +40,8 @@ export const DutiesStatusResult = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
   paused: Schema.Boolean,
   runs: Schema.Array(DutyRun),
+  /** Blocked cards that on-duty agents own or filed, for the tray count. */
+  blocked: Schema.Number,
   /** One line per on-duty agent that is idle: why it started nothing. */
   idle: Schema.Array(Schema.Struct({ agentId: Schema.String, reason: Schema.String })),
   /** Every configured Duty, on or off. */
@@ -57,6 +59,10 @@ export const DutiesConfigureInput = Schema.Struct({
   parallelCap: Schema.NullOr(Schema.Number),
 });
 export type DutiesConfigureInput = typeof DutiesConfigureInput.Type;
+
+/** The one switch that pauses or resumes every Duty. A pause stops new runs at once. */
+export const DutiesSetPausedInput = Schema.Struct({ paused: Schema.Boolean });
+export type DutiesSetPausedInput = typeof DutiesSetPausedInput.Type;
 
 /** Replays a Duty on the last 20 finished cards. No model runs. */
 export const DutiesDryRunInput = Schema.Struct({ duty: DutyConfig });

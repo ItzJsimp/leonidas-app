@@ -105,6 +105,15 @@ describe("dutyTick", () => {
     }),
   );
 
+  it.effect("starts nothing while paused, and records the paused reason", () =>
+    Effect.gen(function* () {
+      const t = setup({ duties: [duty], pausedAll: true }, [card("a")]);
+      yield* run(t.ports);
+      expect(t.calls.starts).toEqual([]);
+      expect(readDutyState(t.stateFile).idle["builder"]).toBe("paused");
+    }),
+  );
+
   it.effect(
     "starts nothing and reads no board with no Duty, because Duties are off by default",
     () =>

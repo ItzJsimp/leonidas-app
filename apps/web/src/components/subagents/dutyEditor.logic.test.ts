@@ -7,6 +7,7 @@ const status: DutiesStatusResult = {
   enabled: true,
   reason: null,
   paused: false,
+  blocked: 0,
   runs: [],
   idle: [],
   duties: [],
