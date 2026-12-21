@@ -35,6 +35,8 @@ import { TabScroller, TaskPresetTabs } from "./TaskViewBar";
 import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
 import { useTaskColumns } from "./useTaskColumns";
+import { useTaskLayouts } from "./useTaskLayout";
+import type { ColumnLayout } from "./taskColumns.logic";
 import { adjacentTaskId, peekModeFor } from "./taskPeek.logic";
 import { draftHasText, newDraft, type TaskDraft } from "./taskDraft.logic";
 import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
@@ -141,6 +143,7 @@ function SyncStatus(props: {
 export function TasksPage() {
   const [prefs, setPrefs] = useState<TasksPrefs>(readSavedPrefs);
   const { columns, setColumns } = useTaskColumns();
+  const { layoutFor, setLayout } = useTaskLayouts();
   const { enabled: shortcutsOn, setEnabled: setShortcutsOn } = useShortcutsEnabled();
   const [shortcutMapOpen, setShortcutMapOpen] = useState(false);
   const [fullPage, setFullPage] = useState(false);
@@ -399,6 +402,16 @@ export function TasksPage() {
     inbox: prefs.focus === "inbox" ? { open: allOpen, onShowAll: () => selectFocus("all") } : null,
   };
 
+  // A width or order change is one undo step, so Ctrl+Z and the toast revert it.
+  const changeLayout = (label: string, next: ColumnLayout) => {
+    const view = prefs.view;
+    const before = layoutFor(view);
+    setLayout(view, next);
+    undo.record(label, {
+      undo: async () => (setLayout(view, before), true),
+      redo: async () => (setLayout(view, next), true),
+    });
+  };
   let body;
   if (board.isLoading && !inPractice) {
     body = <TaskSkeleton />;
@@ -503,6 +516,8 @@ export function TasksPage() {
         overrides={groupFold}
         onOverridesChange={setGroupFold}
         columns={columns}
+        layout={layoutFor(prefs.view)}
+        onLayoutChange={changeLayout}
         sort={prefs.sort}
         onSort={sortBy}
         context={context}

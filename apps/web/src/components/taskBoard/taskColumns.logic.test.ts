@@ -2,9 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   ALL_COLUMNS,
+  COLUMN_MAX,
+  COLUMN_MIN,
+  DEFAULT_LAYOUT,
   fitColumns,
   gridTemplate,
+  maxWidthFor,
+  moveColumn,
+  neighbor,
+  orderColumns,
   parseColumns,
+  parseLayouts,
+  resizeColumn,
   rowLayoutFor,
   toggleColumn,
 } from "./taskColumns.logic";
@@ -61,5 +70,46 @@ describe("fitColumns", () => {
     const narrow = fitColumns(680, ALL_COLUMNS);
     expect(narrow.shown).toEqual(["status", "priority", "due"]);
     expect(narrow.hidden).toBe(3);
+  });
+});
+
+describe("column layout", () => {
+  it("keeps a width inside the limits", () => {
+    expect(resizeColumn(DEFAULT_LAYOUT, "status", 10).widths.status).toBe(COLUMN_MIN);
+    expect(resizeColumn(DEFAULT_LAYOUT, "status", 9999).widths.status).toBe(COLUMN_MAX);
+    expect(gridTemplate(["status"], resizeColumn(DEFAULT_LAYOUT, "status", 200))).toContain(
+      "200px",
+    );
+  });
+
+  it("stops a column before the title loses its room", () => {
+    expect(maxWidthFor(900, ["status", "owner"], DEFAULT_LAYOUT, "status")).toBeLessThan(
+      COLUMN_MAX,
+    );
+    expect(maxWidthFor(300, ["status"], DEFAULT_LAYOUT, "status")).toBe(COLUMN_MIN);
+  });
+
+  it("moves a column to another slot and shows shown columns in that order", () => {
+    const moved = moveColumn(DEFAULT_LAYOUT, "gates", "status");
+    expect(moved.order[0]).toBe("gates");
+    expect(orderColumns(["status", "gates"], moved)).toEqual(["gates", "status"]);
+    expect(moveColumn(DEFAULT_LAYOUT, "gates", "gates")).toBe(DEFAULT_LAYOUT);
+  });
+
+  it("finds the shown neighbor for Move left and Move right", () => {
+    expect(neighbor(["status", "due"], "status", -1)).toBeNull();
+    expect(neighbor(["status", "due"], "status", 1)).toBe("due");
+  });
+
+  it("reads saved layouts per view and repairs bad values", () => {
+    const saved = JSON.stringify({
+      table: { order: ["gates", "nope", "gates", "due"], widths: { status: 5000, due: "x" } },
+    });
+    const table = parseLayouts(saved).table!;
+    expect(table.order.slice(0, 2)).toEqual(["gates", "due"]);
+    expect(table.order).toHaveLength(ALL_COLUMNS.length);
+    expect(table.widths).toEqual({ status: COLUMN_MAX });
+    expect(parseLayouts("{oops")).toEqual({});
+    expect(parseLayouts(null)).toEqual({});
   });
 });

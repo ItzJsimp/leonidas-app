@@ -1,6 +1,6 @@
 import type { TaskBoardTaskStatus, TaskBoardTeamMember } from "@t3tools/contracts";
 import { BotIcon, ClockAlertIcon, EllipsisIcon, UsersIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState, type FocusEvent } from "react";
+import { memo, useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "~/components/ui/button";
@@ -363,6 +363,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
     );
   }
 
+  const cells: Record<TaskColumn, ReactNode> = { status, priority, project, owner, due, gates };
   return (
     <div
       ref={rowRef}
@@ -379,36 +380,11 @@ export const DataRow = memo(function DataRow(props: RowProps) {
       <div role="cell" className="flex min-w-0 items-center">
         {title}
       </div>
-      {has("status") ? (
-        <div role="cell" className="min-w-0">
-          {status}
+      {columns.map((column) => (
+        <div key={column} role="cell" className="min-w-0 overflow-hidden">
+          {cells[column]}
         </div>
-      ) : null}
-      {has("priority") ? (
-        <div role="cell" className="min-w-0">
-          {priority}
-        </div>
-      ) : null}
-      {has("project") ? (
-        <div role="cell" className="min-w-0">
-          {project}
-        </div>
-      ) : null}
-      {has("owner") ? (
-        <div role="cell" className="min-w-0">
-          {owner}
-        </div>
-      ) : null}
-      {has("due") ? (
-        <div role="cell" className="min-w-0">
-          {due}
-        </div>
-      ) : null}
-      {has("gates") ? (
-        <div role="cell" className="min-w-0">
-          {gates}
-        </div>
-      ) : null}
+      ))}
       {menu}
     </div>
   );

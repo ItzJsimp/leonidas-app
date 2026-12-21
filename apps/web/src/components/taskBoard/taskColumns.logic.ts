@@ -11,24 +11,29 @@ export const TASK_COLUMNS: ReadonlyArray<{ readonly id: TaskColumn; readonly lab
 ];
 
 export const COLUMNS_KEY = "leonidas-tasks:columns:v1";
+export const LAYOUT_KEY = "leonidas-tasks:layout:v1";
 
-/** Fixed track widths keep every row aligned: only the title flexes. The ends are the checkbox and the row menu. */
-const TRACK: Record<TaskColumn, string> = {
-  status: "7rem",
-  priority: "5.5rem",
-  project: "8rem",
-  owner: "7rem",
-  due: "7rem",
-  gates: "5.5rem",
+/** Fixed track widths (px) keep every row aligned: only the title flexes. The ends are the checkbox and the row menu. */
+const DEFAULT_WIDTH: Record<TaskColumn, number> = {
+  status: 112,
+  priority: 88,
+  project: 128,
+  owner: 112,
+  due: 112,
+  gates: 88,
 };
-const TRACK_REM: Record<TaskColumn, number> = {
-  status: 7,
-  priority: 5.5,
-  project: 8,
-  owner: 7,
-  due: 7,
-  gates: 5.5,
+export const COLUMN_MIN = 64;
+export const COLUMN_MAX = 480;
+
+/** One view's saved layout: the column order and the widths the user set (px). */
+export type ColumnLayout = {
+  readonly order: ReadonlyArray<TaskColumn>;
+  readonly widths: Readonly<Partial<Record<TaskColumn, number>>>;
 };
+export const DEFAULT_LAYOUT: ColumnLayout = { order: TASK_COLUMNS.map((c) => c.id), widths: {} };
+
+export const widthOf = (layout: ColumnLayout, column: TaskColumn) =>
+  layout.widths[column] ?? DEFAULT_WIDTH[column];
 /** Columns leave in this order when the title would get less than its minimum. */
 const DROP_ORDER: ReadonlyArray<TaskColumn> = ["owner", "gates", "project"];
 /** The title keeps this much room (px) before a column is hidden. */
@@ -44,12 +49,13 @@ const GAP_PX = 8;
 export function fitColumns(
   width: number,
   visible: ReadonlyArray<TaskColumn>,
+  layout: ColumnLayout = DEFAULT_LAYOUT,
 ): { readonly shown: ReadonlyArray<TaskColumn>; readonly hidden: number } {
   if (width === 0) return { shown: visible, hidden: 0 };
   const need = (columns: ReadonlyArray<TaskColumn>) =>
     CHROME_PX +
     MIN_TITLE_PX +
-    columns.reduce((sum, column) => sum + TRACK_REM[column] * 16 + GAP_PX, GAP_PX);
+    columns.reduce((sum, column) => sum + widthOf(layout, column) + GAP_PX, GAP_PX);
   let shown = visible;
   for (const drop of DROP_ORDER) {
     if (need(shown) <= width) break;
@@ -86,8 +92,89 @@ export function toggleColumn(
  * The CSS grid template for the leading cell (checkbox), the title and the visible columns. Rows
  * and the header share it, so cells line up.
  */
-export function gridTemplate(visible: ReadonlyArray<TaskColumn>): string {
-  return ["2.5rem", "minmax(0,1fr)", ...visible.map((column) => TRACK[column]), "2.5rem"].join(" ");
+export function gridTemplate(
+  visible: ReadonlyArray<TaskColumn>,
+  layout: ColumnLayout = DEFAULT_LAYOUT,
+): string {
+  return [
+    "2.5rem",
+    "minmax(0,1fr)",
+    ...visible.map((column) => `${widthOf(layout, column)}px`),
+    "2.5rem",
+  ].join(" ");
+}
+
+/** The shown columns in the saved order. */
+export const orderColumns = (visible: ReadonlyArray<TaskColumn>, layout: ColumnLayout) =>
+  layout.order.filter((column) => visible.includes(column));
+
+/** Sets one width, kept inside the limits. */
+export function resizeColumn(layout: ColumnLayout, column: TaskColumn, px: number): ColumnLayout {
+  const width = Math.round(Math.min(COLUMN_MAX, Math.max(COLUMN_MIN, px)));
+  return { ...layout, widths: { ...layout.widths, [column]: width } };
+}
+
+/** The widest `column` may get while the title keeps its minimum room in `tableWidth`. */
+export function maxWidthFor(
+  tableWidth: number,
+  visible: ReadonlyArray<TaskColumn>,
+  layout: ColumnLayout,
+  column: TaskColumn,
+): number {
+  const others = visible
+    .filter((id) => id !== column)
+    .reduce((sum, id) => sum + widthOf(layout, id) + GAP_PX, 0);
+  const room = tableWidth - CHROME_PX - MIN_TITLE_PX - GAP_PX * 2 - others;
+  return Math.min(COLUMN_MAX, Math.max(COLUMN_MIN, room));
+}
+
+/** Moves `column` to the slot of `target`. The other columns keep their order. */
+export function moveColumn(layout: ColumnLayout, column: TaskColumn, target: TaskColumn) {
+  const from = layout.order.indexOf(column);
+  const to = layout.order.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return layout;
+  const order = layout.order.filter((id) => id !== column);
+  order.splice(to, 0, column);
+  return { ...layout, order };
+}
+
+/** The shown column next to `column` (-1 left, 1 right), or null at the end. */
+export function neighbor(
+  visible: ReadonlyArray<TaskColumn>,
+  column: TaskColumn,
+  step: -1 | 1,
+): TaskColumn | null {
+  return visible[visible.indexOf(column) + step] ?? null;
+}
+
+/** Saved layouts by view. A broken save gives the default; bad widths and names are dropped. */
+export function parseLayouts(raw: string | null): Record<string, ColumnLayout> {
+  const out: Record<string, ColumnLayout> = {};
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return out;
+    for (const [view, saved] of Object.entries(value)) {
+      const { order, widths } = (saved ?? {}) as { order?: unknown; widths?: unknown };
+      const known = (Array.isArray(order) ? order : []).filter(
+        (id, i, all): id is TaskColumn =>
+          DEFAULT_LAYOUT.order.includes(id) && all.indexOf(id) === i,
+      );
+      const fixed: Partial<Record<TaskColumn, number>> = {};
+      for (const id of DEFAULT_LAYOUT.order) {
+        const px = (widths as Record<string, unknown> | null | undefined)?.[id];
+        if (typeof px === "number" && Number.isFinite(px)) {
+          fixed[id] = Math.round(Math.min(COLUMN_MAX, Math.max(COLUMN_MIN, px)));
+        }
+      }
+      out[view] = {
+        order: [...known, ...DEFAULT_LAYOUT.order.filter((id) => !known.includes(id))],
+        widths: fixed,
+      };
+    }
+  } catch {
+    return {};
+  }
+  return out;
 }
 
 export type RowLayout = "grid" | "stacked" | "card";
