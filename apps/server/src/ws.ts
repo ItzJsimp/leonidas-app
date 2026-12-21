@@ -3313,6 +3313,8 @@ export const layerWsRpc = (
           push.subscribe(input.endpoint, input.remove === true).pipe(Effect.as({})),
         [WS_METHODS.automationsList]: (input) => automations.list(input.workspaceId),
         [WS_METHODS.dutiesStatus]: () => duties.status,
+        [WS_METHODS.dutiesConfigure]: (input) => duties.configure(input),
+        [WS_METHODS.dutiesDryRun]: (input) => duties.dryRun(input),
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),

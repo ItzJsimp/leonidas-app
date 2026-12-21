@@ -33,7 +33,13 @@ import {
   ContentDecideDealResult,
   ContentDealWriteResult,
 } from "./content.ts";
-import { DutiesStatusInput, DutiesStatusResult } from "./duties.ts";
+import {
+  DutiesConfigureInput,
+  DutiesDryRunInput,
+  DutiesDryRunResult,
+  DutiesStatusInput,
+  DutiesStatusResult,
+} from "./duties.ts";
 import { PushError, PushKeyResult, PushSubscriptionInput } from "./push.ts";
 import { EventsAppendInput, EventsSubscribeInput, FeedEventError, FeedUpdate } from "./events.ts";
 import {
@@ -938,6 +944,8 @@ export const WS_METHODS = {
   pushSubscribe: "push.subscribe",
   automationsList: "automations.list",
   dutiesStatus: "duties.status",
+  dutiesConfigure: "duties.configure",
+  dutiesDryRun: "duties.dryRun",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -3308,6 +3316,24 @@ const WsDutiesStatusRpc = defineWsRpc(WS_METHODS.dutiesStatus, {
   error: EnvironmentAuthorizationError,
 });
 
+/** Saves one agent's Duty and the shared brakes. */
+const WsDutiesConfigureRpc = defineWsRpc(WS_METHODS.dutiesConfigure, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: DutiesConfigureInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Replays a Duty on the last 20 finished cards, with no model call. */
+const WsDutiesDryRunRpc = defineWsRpc(WS_METHODS.dutiesDryRun, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: DutiesDryRunInput,
+  success: DutiesDryRunResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Everything that runs by itself: app watchers plus the AIOS automation register. */
 const WsAutomationsListRpc = defineWsRpc(WS_METHODS.automationsList, {
   scope: AuthOrchestrationReadScope,
@@ -5168,6 +5194,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPushSubscribeRpc,
   WsAutomationsListRpc,
   WsDutiesStatusRpc,
+  WsDutiesConfigureRpc,
+  WsDutiesDryRunRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,

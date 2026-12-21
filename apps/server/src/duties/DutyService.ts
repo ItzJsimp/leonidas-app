@@ -7,11 +7,16 @@ import {
   ModelSelection,
   ProviderInstanceId,
   ThreadId,
+  type DutiesConfigureInput,
+  type DutiesDryRunInput,
+  type DutiesDryRunResult,
   type DutiesStatusResult,
   type FeedEventDraft,
   type ProjectId,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
@@ -26,17 +31,24 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
+import * as UsageService from "../usage/UsageService.ts";
+import { applyConfigure, brakeProblem } from "./configure.ts";
+import { dryRun } from "./dryRun.ts";
 import {
   dutyStateFile,
   dutyTick,
   readDutyState,
+  writeDutyState,
   type ActiveRun,
   type DutyPorts,
   type LoopCard,
   type PollResult,
 } from "./dutyLoop.ts";
+import { autoWindows, cpuBusyNow, enginePaid, engineConditions } from "./liveConditions.ts";
 
 const TICK = "1 minute";
 const STEP_COUNT = 5;
@@ -47,6 +59,9 @@ export class DutyService extends Context.Service<
   DutyService,
   {
     readonly status: Effect.Effect<DutiesStatusResult>;
+    /** Saves one Duty and the brakes. Dies with the reason when a brake setting is not allowed; the editor checks first. */
+    readonly configure: (input: DutiesConfigureInput) => Effect.Effect<DutiesStatusResult>;
+    readonly dryRun: (input: DutiesDryRunInput) => Effect.Effect<DutiesDryRunResult>;
   }
 >()("t3/duties/DutyService") {}
 
@@ -77,6 +92,9 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const runner = yield* ProcessRunner.ProcessRunner;
+  const registry = yield* ProviderRegistry.ProviderRegistry;
+  const subagentRuns = yield* SubagentRuns.SubagentRuns;
+  const usageService = yield* UsageService.UsageService;
   const stateFile = dutyStateFile(config.stateDir);
   const heartbeatFile = NodePath.join(config.stateDir, "duties-heartbeat.txt");
 
@@ -181,18 +199,45 @@ const make = Effect.gen(function* () {
     stateFile,
     heartbeatFile,
     cards,
-    // shortcut: no quota, spend or CPU feed here yet, so the brakes see a full quota, no spend and
-    // an idle machine; wire the usage service in when the Duty editor sets a brake.
-    conditions: Effect.succeed({
-      quotaLeft: 1,
-      dollarsToday: 0,
-      paidEngine: false,
-      hour: new Date().getHours(),
-      cpuBusy: false,
-      rateLimited: false,
-    }),
-    // shortcut: no usage windows yet, so an `auto` engine finds none and starts nothing.
-    windows: Effect.succeed([]),
+    // Quota and rate limits come from the engine's own account, spend from the same feed the spawn
+    // gate reads, and CPU from the machine. A Duty run's own paid spend is added by the loop.
+    conditions: Effect.fn("DutyService.conditions")(function* (engine) {
+      const providers = yield* registry.getProviders;
+      const nowMs = yield* Clock.currentTimeMillis;
+      const account = engine === null ? "" : engine.slice(0, Math.max(0, engine.indexOf("/")));
+      // Spend matters only to a paid engine, so a plan or local engine skips the read.
+      const dollarsToday =
+        enginePaid(providers, engine, nowMs) && account !== ""
+          ? yield* subagentRuns
+              .spawnContext(
+                {
+                  threadId: "duty-runner",
+                  account: ProviderInstanceId.make(account),
+                  sinceIso: DateTime.formatIso(
+                    DateTime.toUtc(
+                      DateTime.startOf(
+                        DateTime.makeZonedUnsafe(nowMs, { timeZone: DateTime.zoneMakeLocal() }),
+                        "day",
+                      ),
+                    ),
+                  ),
+                },
+                usageService.rateFor,
+              )
+              .pipe(
+                Effect.map((facts) => facts.spendUsd),
+                // A spend read that fails counts as at the cap, so a paid run never starts blind.
+                Effect.orElseSucceed(() => Number.POSITIVE_INFINITY),
+              )
+          : 0;
+      return engineConditions({ providers, engine, nowMs, dollarsToday, cpuBusy: cpuBusyNow() });
+    }, Effect.orDie),
+    windows: registry.getProviders.pipe(
+      Effect.flatMap((providers) =>
+        Clock.currentTimeMillis.pipe(Effect.map((nowMs) => autoWindows(providers, nowMs))),
+      ),
+      Effect.orDie,
+    ),
     start: Effect.fn("DutyService.start")(function* ({ duty, card, engine, error }) {
       const { list } = yield* board;
       const task = yield* taskOf(card.slug);
@@ -236,6 +281,22 @@ const make = Effect.gen(function* () {
       return { threadId };
     }, Effect.orDie),
     poll,
+    // A plan or local run costs nothing per token. A paid run with no price counts as the spawn
+    // gate's flat guess, so an unpriced run never slips under the cap.
+    cost: Effect.fn("DutyService.cost")(
+      function* (run: ActiveRun) {
+        const providers = yield* registry.getProviders;
+        const nowMs = yield* Clock.currentTimeMillis;
+        if (!enginePaid(providers, run.engine, nowMs)) return 0;
+        const priced = yield* subagentRuns.threadCost(
+          run.threadId,
+          run.engine.slice(run.engine.indexOf("/") + 1),
+          usageService.rateFor,
+        );
+        return priced ?? SubagentRuns.UNPRICED_RUN_USD;
+      },
+      Effect.orElseSucceed(() => SubagentRuns.UNPRICED_RUN_USD),
+    ),
     gates: Effect.fn("DutyService.gates")(
       function* (card: LoopCard) {
         const { list } = yield* board;
@@ -311,27 +372,75 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return DutyService.of({
-    status: Effect.gen(function* () {
-      const state = readDutyState(stateFile);
-      const gate = yield* ports.enabled;
-      return {
-        enabled: gate.ok,
-        reason: gate.ok ? null : gate.reason,
-        paused: state.pausedAll,
-        runs: Object.values(state.active).map((active) => ({
-          taskId: active.slug,
-          threadId: active.threadId,
-          agentId: active.agentId,
-          startedAt: active.startedAt,
-          steps: active.steps,
-        })),
-        idle: Object.entries(state.idle)
-          .filter(([, reason]) => reason !== "")
-          .map(([agentId, reason]) => ({ agentId, reason })),
-      };
-    }),
+  const status = Effect.gen(function* () {
+    const state = readDutyState(stateFile);
+    const gate = yield* ports.enabled;
+    return {
+      enabled: gate.ok,
+      reason: gate.ok ? null : gate.reason,
+      paused: state.pausedAll,
+      runs: Object.values(state.active).map((active) => ({
+        taskId: active.slug,
+        threadId: active.threadId,
+        agentId: active.agentId,
+        startedAt: active.startedAt,
+        steps: active.steps,
+      })),
+      idle: Object.entries(state.idle)
+        .filter(([, reason]) => reason !== "")
+        .map(([agentId, reason]) => ({ agentId, reason })),
+      duties: state.duties,
+      brakes: state.brakes,
+      parallelCap: state.userCap ?? null,
+    };
   });
+
+  const configure = (input: DutiesConfigureInput) => {
+    const problem = brakeProblem(input.brakes);
+    if (problem !== null) return Effect.die(new Error(problem));
+    // The runner reads the file each wake, so the wake semaphore also guards this write.
+    return wake
+      .withPermits(1)(
+        Effect.sync(() =>
+          writeDutyState(stateFile, applyConfigure(readDutyState(stateFile), input)),
+        ),
+      )
+      .pipe(Effect.andThen(status));
+  };
+
+  const dryRunOf = Effect.fn("DutyService.dryRun")(
+    function* ({ duty }: DutiesDryRunInput) {
+      const { snapshot } = yield* board;
+      const nowMs = yield* Clock.currentTimeMillis;
+      // Median cost of one run on the Duty's model; plans and local models report none, so they cost 0.
+      const model = duty.engine.slice(duty.engine.indexOf("/") + 1);
+      const measured = yield* subagentRuns
+        .measuredCosts(
+          DateTime.formatIso(DateTime.makeUnsafe(nowMs - 30 * 86_400_000)),
+          usageService.rateFor,
+        )
+        .pipe(Effect.orElseSucceed(() => []));
+      const cost = measured.find((item) => item.model === model)?.medianCostUsdPerRun ?? 0;
+      const finished = snapshot.tasks
+        .filter((task) => task.status === "done")
+        .toSorted((a, b) => (a.completedAt ?? a.updatedAt) - (b.completedAt ?? b.updatedAt))
+        .map((task) => ({
+          slug: task.id,
+          // Cards keep no Stage history, so each counts as if it waited in the Duty's Stage.
+          stage: duty.stage,
+          assignee: task.assignee ?? null,
+          status: "done" as const,
+          forceReview: task.labels.includes("force-review"),
+          attempts: 0,
+          passedGates: (task.gates ?? []).every((gate) => gate.done),
+          cost,
+        }));
+      return dryRun(duty, finished);
+    },
+    Effect.orElseSucceed(() => ({ sampled: 0, wouldTake: 0, passRate: null, estimatedCost: 0 })),
+  );
+
+  return DutyService.of({ status, configure, dryRun: dryRunOf });
 });
 
 export const layer = Layer.effect(DutyService, make);
