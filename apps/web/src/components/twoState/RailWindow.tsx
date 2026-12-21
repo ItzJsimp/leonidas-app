@@ -1,5 +1,12 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useId, type ComponentType, type ReactNode, type SVGProps } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
@@ -89,7 +96,24 @@ export function RailWindow({
   );
 }
 
+/** How long a window may load before it offers a retry. */
+const WINDOW_LOADING_TIMEOUT_MS = 15_000;
+
 export function WindowLoading({ label = "Loading" }: { readonly label?: string }) {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const timeoutId = globalThis.setTimeout(() => setTimedOut(true), WINDOW_LOADING_TIMEOUT_MS);
+    return () => globalThis.clearTimeout(timeoutId);
+  }, []);
+  if (timedOut) {
+    // The caller owns the request, so a reload is the one retry that works for every window.
+    return (
+      <WindowError
+        message="This is taking too long. Leonidas may not be running."
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
   return (
     <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <Spinner size="sm" aria-label={label} />

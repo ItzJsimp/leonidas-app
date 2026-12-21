@@ -4,6 +4,7 @@ import {
   assignableAgents,
   canonicalName,
   matchesOwnerLens,
+  ownerLensLabel,
   ownerLensOptions,
   ownerOf,
   ownerPickerItems,
@@ -135,5 +136,17 @@ describe("assignableAgents", () => {
     expect(
       assignableAgents([member("Rev", "agent", "reviewer")], [{ name: "reviewer", enabled: true }]),
     ).toEqual([{ name: "Rev", value: "reviewer" }]);
+  });
+});
+
+describe("ownerLensLabel", () => {
+  const option = { lens: "everyone", label: "Everyone", count: 0 } as const;
+
+  it("shows the count once the board has loaded", () => {
+    expect(ownerLensLabel(option, true)).toBe("Everyone (0)");
+  });
+
+  it("leaves the count off before the board loads, so 0 never stands for unknown", () => {
+    expect(ownerLensLabel(option, false)).toBe("Everyone");
   });
 });

@@ -94,7 +94,7 @@ export function DueFace({ task, now }: { readonly task: TaskView; readonly now: 
     <span
       className={cn(
         "inline-flex min-w-0 items-center gap-1 text-xs tabular-nums",
-        overdue ? "font-medium text-destructive-foreground" : "text-muted-foreground",
+        overdue ? "font-medium text-error-foreground" : "text-muted-foreground",
       )}
     >
       <CalendarClockIcon aria-hidden className="size-3.5 shrink-0" />
@@ -210,7 +210,16 @@ export function OwnerEditCell(props: {
     <EditableMenu
       label={`Owner: ${owner ?? "Anyone"}. Change`}
       disabled={props.busy || !actions.canEdit}
-      trigger={<OwnerCell task={task} team={context.team} />}
+      trigger={
+        owner ? (
+          <OwnerCell task={task} team={context.team} />
+        ) : (
+          // An empty owner stays blank until a pointer or focus reaches the cell.
+          <span className="min-h-5 min-w-8 text-muted-foreground text-xs opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 pointer-coarse:opacity-100">
+            Take
+          </span>
+        )
+      }
     >
       <MenuRadioGroup
         value={value}

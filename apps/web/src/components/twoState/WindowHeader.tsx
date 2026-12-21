@@ -37,6 +37,7 @@ export function WindowHeader({
   active,
   onSelect,
   idBase,
+  inlineActions = false,
 }: {
   readonly title: string;
   readonly count?: number;
@@ -45,6 +46,8 @@ export function WindowHeader({
   readonly active?: string | undefined;
   readonly onSelect?: (id: string) => void;
   readonly idBase?: string;
+  /** Keep the actions on the title row at phone width, at their own size. */
+  readonly inlineActions?: boolean;
 }) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -77,7 +80,14 @@ export function WindowHeader({
           )}
         </div>
         {actions ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-stretch max-sm:[&>button]:flex-1 max-sm:[&>[data-window-search]]:order-first max-sm:[&>[data-window-search]]:w-full">
+          <div
+            className={cn(
+              "flex min-w-0 items-center justify-end gap-2",
+              inlineActions
+                ? "flex-1"
+                : "flex-wrap max-sm:w-full max-sm:justify-stretch max-sm:[&>button]:flex-1 max-sm:[&>[data-window-search]]:order-first max-sm:[&>[data-window-search]]:w-full",
+            )}
+          >
             {actions}
           </div>
         ) : null}

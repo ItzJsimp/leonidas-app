@@ -19,26 +19,7 @@ import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
-import {
-  formatDue,
-  priorityLabel,
-  priorityTone,
-  statusLabel,
-  taskFlags,
-  type TaskTone,
-} from "./taskBoard.logic";
-
-const BADGE_VARIANT = {
-  neutral: "outline",
-  info: "info",
-  warning: "warning",
-  danger: "error",
-  success: "success",
-  muted: "secondary",
-} as const satisfies Record<
-  TaskTone,
-  "outline" | "info" | "warning" | "error" | "success" | "secondary"
->;
+import { formatDue, priorityLabel, statusLabel, taskFlags } from "./taskBoard.logic";
 
 // White text on a solid, darkened mix of one token (DESIGN.md: never coloured text on a tint).
 // Each hue has one job: state blue is work in progress, violet waits on a human, rose is stuck,
@@ -104,17 +85,29 @@ export function StatusBadge({ status }: { readonly status: TaskBoardTaskStatus }
   );
 }
 
-// Red stays for overdue and the main button, so urgency shows as an arrow, not a color.
+// Priority is a colored word with an arrow, no chip box. Critical is rose, high is amber.
+const PRIORITY_TEXT: Record<TaskBoardTaskPriority, string> = {
+  critical: "text-error-foreground",
+  high: "text-warning-foreground",
+  medium: "text-foreground",
+  low: "text-muted-foreground",
+};
+
 export function PriorityBadge({ priority }: { readonly priority: TaskBoardTaskPriority }) {
   return (
-    <Badge variant={BADGE_VARIANT[priorityTone(priority)]}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
+        PRIORITY_TEXT[priority],
+      )}
+    >
       {priority === "critical" ? (
-        <ChevronsUpIcon />
+        <ChevronsUpIcon aria-hidden />
       ) : priority === "high" ? (
-        <ChevronUpIcon />
+        <ChevronUpIcon aria-hidden />
       ) : null}
       {priorityLabel(priority)}
-    </Badge>
+    </span>
   );
 }
 

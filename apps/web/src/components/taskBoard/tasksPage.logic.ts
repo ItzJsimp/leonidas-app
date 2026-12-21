@@ -45,6 +45,8 @@ export type TasksPrefs = {
   focus: TaskFocus;
   statuses: TaskBoardTaskStatus[] | null;
   priorities: TaskBoardTaskPriority[] | null;
+  /** Keep only cards in these projects (by section slug): the "is any of" filter. */
+  projects: string[] | null;
   /** Whose tasks the page shows; see `OwnerLens`. */
   owner: OwnerLens;
   sharedOnly: boolean;
@@ -77,6 +79,7 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   focus: "inbox",
   statuses: null,
   priorities: null,
+  projects: null,
   owner: DEFAULT_OWNER_LENS,
   sharedOnly: false,
   includeClosed: false,
@@ -135,6 +138,12 @@ function pickList<T extends string>(options: ReadonlyArray<T>, value: unknown): 
   return known.length > 0 ? known : null;
 }
 
+function parseProjects(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const slugs = value.filter((item): item is string => typeof item === "string").slice(0, 100);
+  return slugs.length > 0 ? slugs : null;
+}
+
 /** Reads saved preferences, ignoring anything missing, malformed or from an older shape. */
 export function parseTasksPrefs(raw: string | null): TasksPrefs {
   if (!raw) return DEFAULT_TASKS_PREFS;
@@ -153,6 +162,7 @@ export function parseTasksPrefs(raw: string | null): TasksPrefs {
     focus: pick(["all", "inbox", "today", "upcoming"] as const, record.focus, "all"),
     statuses: pickList(STATUSES, record.statuses),
     priorities: pickList(PRIORITIES, record.priorities),
+    projects: parseProjects(record.projects),
     // Older saves kept a "Mine" toggle instead of an owner lens.
     owner:
       record.owner === undefined && record.mine === true ? "mine" : parseOwnerLens(record.owner),
@@ -221,6 +231,8 @@ export function activeFilterCount(prefs: TasksPrefs, query: string): number {
     Number(query.trim().length > 0) +
     Number(prefs.statuses !== null) +
     Number(prefs.priorities !== null) +
+    Number(prefs.projects !== null) +
+    Number(prefs.owner !== DEFAULT_OWNER_LENS) +
     Number(prefs.sharedOnly) +
     Number(prefs.flag !== null)
   );

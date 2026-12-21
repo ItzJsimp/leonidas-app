@@ -219,14 +219,14 @@ export function TaskBulkBar(props: {
         </>
       ) : null}
       {note !== null ? (
-        <span role="status" className="text-muted-foreground">
+        <span role="status" className="text-2xs text-muted-foreground">
           {note}
         </span>
       ) : null}
       {ledgerId !== null ? (
         <Button
           size="xs"
-          variant="outline"
+          variant="link"
           disabled={busy}
           onClick={() => void send({ mode: "undo", ledgerId })}
         >

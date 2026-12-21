@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDaysIcon,
   ChevronDownIcon,
@@ -6,25 +7,15 @@ import {
   LayoutDashboardIcon,
   ListIcon,
   RouteIcon,
-  SlidersHorizontalIcon,
   TableIcon,
 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
-import {
-  Menu,
-  MenuCheckboxItem,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "~/components/ui/menu";
+import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { rovingGroup } from "~/lib/rovingGroup";
 import { PRESETS, type PresetId } from "./taskPresets.logic";
-import { TASK_COLUMNS, toggleColumn, type TaskColumn } from "./taskColumns.logic";
 import type { TasksView } from "./tasksPage.logic";
 
 const VIEW_OPTIONS: ReadonlyArray<{
@@ -46,7 +37,8 @@ export const TAB_CLASS =
 /** The saved-view tabs across the top: four local presets, plus Needs you when requests wait. */
 export function TaskPresetTabs(props: {
   readonly active: PresetId | null;
-  readonly counts: Readonly<Record<PresetId, number>>;
+  /** Null until the board has loaded, so no tab shows a 0 it never read. */
+  readonly counts: Readonly<Record<PresetId, number>> | null;
   readonly onPick: (id: PresetId) => void;
   readonly needsYou: {
     readonly count: number;
@@ -78,7 +70,11 @@ export function TaskPresetTabs(props: {
             )}
           >
             {label}
-            <span className="text-2xs text-muted-foreground tabular-nums">{props.counts[id]}</span>
+            {props.counts ? (
+              <span className="text-2xs text-muted-foreground tabular-nums">
+                {props.counts[id]}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -110,97 +106,108 @@ export function TaskPresetTabs(props: {
   );
 }
 
-/**
- * Table, Board, List, Calendar, Dashboard, Roadmap. A row of tabs when the pane is wide, one menu
- * when it is not, so the row never crushes the controls beside it.
- */
-export function TaskViewSwitcher(props: {
+/** The layout choices as menu items. The picker and the narrow More menu share them. */
+export function LayoutItems(props: {
   readonly view: TasksView;
   readonly onChange: (view: TasksView) => void;
 }) {
-  const current = VIEW_OPTIONS.find((option) => option.view === props.view);
-  const CurrentIcon = current?.icon ?? TableIcon;
   return (
-    <>
-      <div
-        role="tablist"
-        ref={rovingGroup}
-        aria-label="View"
-        className="hidden items-center gap-0.5 rounded-lg bg-muted p-0.5 @2xl/tasks:flex"
-      >
-        {VIEW_OPTIONS.map(({ view, label, icon: Icon }) => (
-          <button
-            key={view}
-            type="button"
-            role="tab"
-            aria-selected={props.view === view}
-            data-tour={view === "roadmap" ? "tasks-roadmap-tab" : undefined}
-            onClick={() => props.onChange(view)}
-            className={cn(
-              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-              props.view === view
-                ? "bg-background font-medium text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon aria-hidden className="size-4" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="@2xl/tasks:hidden">
-        <Menu>
-          <MenuTrigger
-            render={<Button variant="outline" size="compact" aria-label="Change view" />}
-          >
-            <CurrentIcon />
-            {current?.label ?? "View"}
-            <ChevronDownIcon className="opacity-60" />
-          </MenuTrigger>
-          <MenuPopup align="start">
-            <MenuRadioGroup
-              value={props.view}
-              onValueChange={(value) => props.onChange(value as TasksView)}
-            >
-              {VIEW_OPTIONS.map(({ view, label, icon: Icon }) => (
-                <MenuRadioItem closeOnClick key={view} value={view}>
-                  <Icon aria-hidden />
-                  {label}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuPopup>
-        </Menu>
-      </div>
-    </>
+    <MenuRadioGroup
+      value={props.view === "needs-you" ? "table" : props.view}
+      onValueChange={(value) => props.onChange(value as TasksView)}
+    >
+      {VIEW_OPTIONS.map(({ view, label, icon: Icon }) => (
+        <MenuRadioItem closeOnClick key={view} value={view}>
+          <Icon aria-hidden />
+          {label}
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
   );
 }
 
-/** Which Table properties show. The title always shows. */
-export function TaskPropertiesMenu(props: {
-  readonly columns: ReadonlyArray<TaskColumn>;
-  readonly onChange: (columns: ReadonlyArray<TaskColumn>) => void;
+/** Table, Board, List, Calendar, Dashboard, Roadmap: one quiet menu among the view controls. */
+export function TaskLayoutPicker(props: {
+  readonly view: TasksView;
+  readonly onChange: (view: TasksView) => void;
 }) {
+  const view = props.view === "needs-you" ? "table" : props.view;
+  const current = VIEW_OPTIONS.find((option) => option.view === view);
+  const CurrentIcon = current?.icon ?? TableIcon;
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="ghost" size="compact" aria-label="Properties" />}>
-        <SlidersHorizontalIcon />
-        <span className="hidden sm:inline">Properties</span>
+      <MenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="compact"
+            aria-label={`Layout: ${current?.label ?? "Table"}`}
+            data-tour="tasks-roadmap-tab"
+            className="pointer-coarse:min-h-11"
+          />
+        }
+      >
+        <CurrentIcon />
+        {current?.label ?? "Table"}
+        <ChevronDownIcon className="opacity-60" />
       </MenuTrigger>
-      <MenuPopup align="end" className="min-w-44">
-        <MenuGroup>
-          <MenuGroupLabel>Show in Table</MenuGroupLabel>
-          {TASK_COLUMNS.map(({ id, label }) => (
-            <MenuCheckboxItem
-              key={id}
-              checked={props.columns.includes(id)}
-              onCheckedChange={(show) => props.onChange(toggleColumn(props.columns, id, show))}
-            >
-              {label}
-            </MenuCheckboxItem>
-          ))}
-        </MenuGroup>
+      <MenuPopup align="end">
+        <LayoutItems view={props.view} onChange={props.onChange} />
       </MenuPopup>
     </Menu>
+  );
+}
+
+/**
+ * The tab strip. It scrolls sideways, shows a 24 px fade on each side that has more tabs, and
+ * brings the selected tab into view when the selection changes.
+ */
+export function TabScroller(props: { readonly children: ReactNode; readonly watch: unknown }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  const measure = () => {
+    const element = ref.current;
+    if (!element) return;
+    setEdge({
+      left: element.scrollLeft > 1,
+      right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+    });
+  };
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measureNow = () => {
+      setEdge({
+        left: element.scrollLeft > 1,
+        right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+      });
+    };
+    measureNow();
+    const stops = [observeResize(element, measureNow)];
+    if (element.firstElementChild) stops.push(observeResize(element.firstElementChild, measureNow));
+    return () => stops.forEach((stop) => stop());
+  }, []);
+  const lastWatch = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (lastWatch.current === props.watch) return;
+    lastWatch.current = props.watch;
+    ref.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    measure();
+  });
+  const fade = "pointer-events-none absolute inset-y-0 z-10 w-6 from-background to-transparent";
+  return (
+    <div className="relative min-w-0 flex-1">
+      <div
+        ref={ref}
+        onScroll={measure}
+        className="flex items-center overflow-x-auto [scrollbar-width:none]"
+      >
+        {props.children}
+      </div>
+      {edge.left ? <div aria-hidden className={cn(fade, "left-0 bg-linear-to-r")} /> : null}
+      {edge.right ? <div aria-hidden className={cn(fade, "right-0 bg-linear-to-l")} /> : null}
+    </div>
   );
 }

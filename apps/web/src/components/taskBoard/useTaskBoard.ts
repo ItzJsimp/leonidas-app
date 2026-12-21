@@ -82,6 +82,8 @@ export type TaskBoardState = {
   readonly dashboard: TaskDashboard;
   readonly now: number;
   /** True until the first answer arrives. */
+  /** True once the server answered, so counts mean what they say. */
+  readonly loaded: boolean;
   readonly isLoading: boolean;
   readonly isRefreshing: boolean;
   readonly error: string | null;
@@ -182,8 +184,13 @@ export function useTaskBoard(input: {
   );
   const presetTotals = presetCounts(allTasks, { section: selectedSlug, viewer, team, now });
   const visibleTasks = useMemo(() => {
+    const projects = prefs.projects ? new Set(prefs.projects) : null;
+    const filtered = filterTasks(
+      searchBase(allTasks, scopedTasks, query),
+      toTaskFilters(prefs, query, now),
+    );
     const found = sortTasks(
-      filterTasks(searchBase(allTasks, scopedTasks, query), toTaskFilters(prefs, query, now)),
+      projects ? filtered.filter((task) => projects.has(task.section)) : filtered,
       prefs.sort,
     );
     return query.trim() ? openFirst(found) : found;
@@ -217,6 +224,7 @@ export function useTaskBoard(input: {
     rail,
     dashboard,
     now,
+    loaded: data !== null,
     isLoading: environmentId !== null && data === null && workspace.error === null,
     isRefreshing: workspace.isPending || shared.isPending,
     error: workspace.error,

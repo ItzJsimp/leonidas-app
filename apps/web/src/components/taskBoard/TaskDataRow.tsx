@@ -257,18 +257,14 @@ export const DataRow = memo(function DataRow(props: RowProps) {
   const owner = live ? (
     <OwnerEditCell task={task} context={context} actions={actions} busy={busy} />
   ) : (
-    <OwnerCell task={task} team={props.team} tooltip={false} />
+    <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
   );
   const due = live ? (
     <DueEditCell task={task} now={now} actions={actions} busy={busy} />
   ) : (
     <DueFace task={task} now={now} />
   );
-  const gates = task.checklist?.total ? (
-    <ChecklistBar checklist={task.checklist} />
-  ) : (
-    <span className="text-muted-foreground text-xs">{isOpen(task) ? "No gates" : ""}</span>
-  );
+  const gates = task.checklist?.total ? <ChecklistBar checklist={task.checklist} /> : <span />;
   const menu = (
     <RowMenu
       task={task}
@@ -284,8 +280,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
   const shared = cn(
     "group/row relative border-b",
     "hover:bg-accent/40",
-    selected &&
-      "bg-sidebar-row-active before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary hover:bg-sidebar-row-active",
+    selected && "bg-sidebar-row-active ring-1 ring-inset ring-border hover:bg-sidebar-row-active",
     busy && "opacity-60",
   );
 
@@ -295,7 +290,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         <div
           className={cn(
             "relative flex flex-col gap-2 rounded-lg border bg-card p-3",
-            selected && "border-primary",
+            selected && "bg-sidebar-row-active ring-1 ring-inset ring-ring",
           )}
         >
           <div role="cell" className="flex min-w-0 items-start gap-2">
@@ -321,7 +316,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
           </div>
           <div role="cell" className="flex min-w-0 items-center justify-between gap-3 text-xs">
             <ProjectFace name={props.projectName} />
-            <OwnerCell task={task} team={props.team} tooltip={false} />
+            <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
             {gates}
           </div>
         </div>
@@ -339,25 +334,29 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
         className={cn(
           shared,
-          "grid h-[62px] grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] grid-rows-[1fr_1fr] items-center gap-x-2 pr-2",
+          "grid h-[62px] grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem] grid-rows-[1fr_1fr] items-center gap-x-2 pr-2",
         )}
       >
         <div className="row-span-2 flex justify-center">{check}</div>
         <div role="cell" className="flex min-w-0 items-center">
           {title}
         </div>
+        <div role="cell" className="min-w-max whitespace-nowrap">
+          {has("due") ? due : null}
+        </div>
         <div className="row-span-2">{menu}</div>
-        <div role="cell" className="col-start-2 flex min-w-0 items-center gap-3">
+        <div role="cell" className="col-span-2 col-start-2 flex min-w-0 items-center gap-3">
           {has("status") ? status : null}
           {has("priority") ? priority : null}
           {has("project") ? (
-            <span className="min-w-0 max-w-40 overflow-hidden">{project}</span>
+            <span className="w-max min-w-0 max-w-40 shrink-0 overflow-hidden">{project}</span>
           ) : null}
-          {has("owner") ? <span className="min-w-0 max-w-28 overflow-hidden">{owner}</span> : null}
-          {has("due") ? <span className="shrink-0 whitespace-nowrap">{due}</span> : null}
-          {/* The "No gates" placeholder adds no information on a narrow row, so it is dropped. */}
+          {has("owner") && task.claimedBy ? (
+            <span className="min-w-0 max-w-28 overflow-hidden">{owner}</span>
+          ) : null}
+          {/* The gates bar sits at the right end of line two; "No gates" adds nothing here. */}
           {has("gates") && task.checklist?.total ? (
-            <span className="shrink-0 whitespace-nowrap">{gates}</span>
+            <span className="ml-auto shrink-0 whitespace-nowrap">{gates}</span>
           ) : null}
         </div>
       </div>
