@@ -489,10 +489,11 @@ export function TasksPage() {
   const narrow = areaWidth > 0 && areaWidth < 576;
   // The phone shell pins New chat over this header's right end, on top of New task. The drawer has New chat.
   useClaimShellCorner(useViewportWidth() < DRAWER_BELOW_WIDTH);
-  const filterProjects = useMemo(
-    () => board.rail.map((entry) => ({ slug: entry.slug, name: entry.name, open: entry.open })),
-    [board.rail],
-  );
+  const filterProjects = board.rail.map((entry) => ({
+    slug: entry.slug,
+    name: entry.name,
+    open: entry.open,
+  }));
   const tableLike = prefs.view === "table" || prefs.view === "list";
   const peekLayout =
     peekMode === "sheet" ? undefined : { fullPage, onToggleFullPage: toggleFullPage };
