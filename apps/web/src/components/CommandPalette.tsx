@@ -3,7 +3,11 @@
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  scopeProjectRef,
+  scopeThreadRef,
+  scopedThreadKey,
+} from "@t3tools/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
   getCloneDestinationBrowsePath,
@@ -97,6 +101,7 @@ import {
 } from "lucide-react";
 import { requestThreadAction } from "./chat/threadActionBus";
 import { requestThreadFindOpen } from "./chat/threadFindActionBus";
+import { queueThreadFind } from "./chat/threadFindIntent";
 import {
   Suspense,
   lazy,
@@ -1531,6 +1536,8 @@ function OpenCommandPaletteDialog(props: {
             ? {
                 source: match.source,
                 snippet: match.snippet,
+                threadKey: scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+                messageId: match.messageId,
                 messageCreatedAt: match.messageCreatedAt,
                 query: threadSearch.query,
                 matchCount: match.matchCount,
@@ -1540,6 +1547,17 @@ function OpenCommandPaletteDialog(props: {
             : undefined;
         },
         runThread: async (thread) => {
+          const match = threadContentMatchByKey.get(
+            threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+          );
+          // A snippet click already queued its own message; a title click lands on the newest match.
+          if (match)
+            queueThreadFind(
+              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+              threadSearch.query,
+              match.messageId,
+              true,
+            );
           await navigate({
             to: "/$environmentId/$threadId",
             params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),

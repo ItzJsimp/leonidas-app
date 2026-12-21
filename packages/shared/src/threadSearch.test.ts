@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import {
   findThreadSearchOccurrences,
+  findThreadSearchRanges,
   matchesThreadSearch,
   matchesThreadSearchFields,
   parseThreadSearch,
@@ -91,4 +92,22 @@ it("counts the matching messages a result row does not show", () => {
   expect(threadSearchMoreCount({ matchCount: 3, secondMatch: {} })).toBe(1);
   expect(threadSearchMoreCount({ matchCount: 2, secondMatch: {} })).toBe(0);
   expect(threadSearchMoreCount({ matchCount: 5, secondMatch: {}, thirdMatch: {} })).toBe(2);
+});
+
+it("finds every word of the search, in text order", () => {
+  expect(findThreadSearchRanges("Audit the skills, then audit again", "skills audit")).toEqual([
+    [0, 5],
+    [10, 16],
+    [23, 28],
+  ]);
+});
+
+it("matches a quoted phrase as one range and skips excluded words", () => {
+  expect(findThreadSearchRanges("skills audit, audit skills", '"skills audit" -again')).toEqual([
+    [0, 12],
+  ]);
+});
+
+it("merges overlapping hits so a count matches the highlights", () => {
+  expect(findThreadSearchRanges("subtask", "task subtask")).toEqual([[0, 7]]);
 });

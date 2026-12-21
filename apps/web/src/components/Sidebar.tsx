@@ -1,5 +1,6 @@
 import { setThreadChangeRequestSnapshot } from "./ThreadStatusIndicators";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
+import { queueThreadFind } from "./chat/threadFindIntent";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -1509,10 +1510,17 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const selectThreadSearchResult = useCallback(
     (thread: EnvironmentThreadShell) => {
       setRecentSearches((recent) => addRecentSearch(recent, threadSearchQuery));
+      const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+      const match = threadSearchMatchByKey.get(
+        threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      );
+      // A snippet click already queued its own message; a row click lands on the newest match.
+      if (match)
+        queueThreadFind(scopedThreadKey(threadRef), threadSearchQuery, match.messageId, true);
       // Keep the query and results so the user can go back to another hit.
-      navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+      navigateToThread(threadRef);
     },
-    [navigateToThread, setRecentSearches, threadSearchQuery],
+    [navigateToThread, setRecentSearches, threadSearchMatchByKey, threadSearchQuery],
   );
   const handleThreadSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
