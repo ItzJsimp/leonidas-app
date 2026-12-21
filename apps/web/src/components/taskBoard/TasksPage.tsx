@@ -326,6 +326,8 @@ export function TasksPage() {
   const requests = requestsOf(board.scopedTasks);
   const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
   const openInLens = board.scopedTasks.filter(isOpen).length;
+  // Before the first answer (or while the server is down) every count would read 0.
+  const countsKnown = inPractice || board.loaded;
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
   const savedActive = activeSavedView(saved.views, prefs);
   const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
@@ -472,6 +474,7 @@ export function TasksPage() {
     <OwnerLensPicker
       options={board.ownerOptions}
       value={prefs.owner}
+      countsKnown={countsKnown}
       onChange={(owner) => {
         patchPrefs({ owner });
         setSelectedId(null);
@@ -551,7 +554,7 @@ export function TasksPage() {
           <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-border pr-3 pl-1 [scrollbar-width:none]">
             <TaskPresetTabs
               active={preset}
-              counts={board.presetCounts}
+              counts={countsKnown ? board.presetCounts : null}
               onPick={pickPreset}
               needsYou={{
                 count: requests.length,
@@ -589,13 +592,15 @@ export function TasksPage() {
               aria-live="polite"
               className="shrink-0 text-muted-foreground text-xs tabular-nums @max-xl/tasks:hidden"
             >
-              {prefs.view === "needs-you"
-                ? `${requests.length} waiting`
-                : prefs.view === "roadmap"
-                  ? null
-                  : searching
-                    ? `${board.visibleTasks.length} found`
-                    : `${openInLens} open`}
+              {!countsKnown
+                ? null
+                : prefs.view === "needs-you"
+                  ? `${requests.length} waiting`
+                  : prefs.view === "roadmap"
+                    ? null
+                    : searching
+                      ? `${board.visibleTasks.length} found`
+                      : `${openInLens} open`}
             </span>
             {showTools ? (
               <TaskFilterBar

@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 
-import type { OwnerLens, OwnerLensOption } from "./owner.logic";
+import { ownerLensLabel, type OwnerLens, type OwnerLensOption } from "./owner.logic";
 
 /**
  * Whose work the page shows: everyone, the viewer, each teammate, work nobody owns yet, or agent
@@ -18,10 +18,11 @@ export const OwnerLensPicker = memo(function OwnerLensPicker(props: {
   readonly options: ReadonlyArray<OwnerLensOption>;
   readonly value: OwnerLens;
   readonly onChange: (lens: OwnerLens) => void;
+  readonly countsKnown: boolean;
 }) {
   const items = props.options.map((option) => ({
     value: option.lens,
-    label: `${option.label} (${option.count})`,
+    label: ownerLensLabel(option, props.countsKnown),
   }));
   return (
     <div className="w-36 shrink-0">
