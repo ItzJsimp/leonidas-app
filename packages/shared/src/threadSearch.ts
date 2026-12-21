@@ -116,7 +116,7 @@ export function findThreadSearchRanges(
         (offset) => [offset, offset + term.text.length] as const,
       ),
     )
-    .toSorted((left, right) => left[0] - right[0] || right[1] - left[1]);
+    .sort((left, right) => left[0] - right[0] || right[1] - left[1]);
   const merged: Array<readonly [number, number]> = [];
   for (const range of found) {
     const last = merged.at(-1);
