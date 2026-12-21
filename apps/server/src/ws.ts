@@ -2260,19 +2260,17 @@ export const layerWsRpc = (
                           )
                     ).pipe(
                       Effect.provide(intakeContext),
-                      Effect.map((result): { sequence: number; retroFirst?: true } => ({
+                      Effect.map((result): ArchiveRetro.RetroOutcome => ({
                         sequence: result.sequence,
                       })),
                     );
-                    // An archive sends a retro first when the setting and the chat allow it.
-                    return command.type === "thread.archive"
+                    // An archive or settle asks about a retro first when the setting and the chat allow it.
+                    return command.type === "thread.archive" || command.type === "thread.settle"
                       ? archiveRetro
-                          .start(command.threadId)
+                          .handle(command.threadId, command.type, command.retro)
                           .pipe(
                             Effect.flatMap((retro): typeof dispatched =>
-                              retro === null
-                                ? dispatched
-                                : Effect.succeed({ sequence: retro.sequence, retroFirst: true }),
+                              retro === null ? dispatched : Effect.succeed(retro),
                             ),
                           )
                       : dispatched;
@@ -2283,6 +2281,7 @@ export const layerWsRpc = (
                   Effect.map((result) => ({
                     sequence: result.sequence,
                     ...(result.retroFirst ? { retroFirst: true } : {}),
+                    ...(result.retroOffer ? { retroOffer: true } : {}),
                   })),
                   Effect.mapError((cause) => {
                     const detail = userFacingDispatchErrorMessage(cause);
