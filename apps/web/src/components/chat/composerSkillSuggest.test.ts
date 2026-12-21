@@ -1,3 +1,7 @@
+import {
+  getProviderSkillsForSlashMenu,
+  withoutSkillsOff,
+} from "@t3tools/client-runtime/providerSkills";
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -203,5 +207,22 @@ describe("rankSkills rules", () => {
     });
     const scores = picks.map((p) => p.score);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
+});
+
+describe("a skill switched off for the project", () => {
+  const prompt = "Write a PR description for the branch that adds the composer wand button";
+  const skillsOff = ["PR"];
+
+  it("is not offered by Auto-pick or the slash menu, and other projects keep it", () => {
+    const here = withoutSkillsOff(skills, skillsOff);
+    const elsewhere = withoutSkillsOff(skills, undefined);
+    const names = (list: ReadonlyArray<ServerProviderSkill>) => list.map((skill) => skill.name);
+
+    expect(rank(prompt, { skills: elsewhere })).toContain("pr");
+    expect(rank(prompt, { skills: here })).not.toContain("pr");
+    expect(names(shortlistSkills({ prompt, projectText: "", skills: here }))).not.toContain("pr");
+    expect(names(getProviderSkillsForSlashMenu(here))).not.toContain("pr");
+    expect(names(getProviderSkillsForSlashMenu(elsewhere))).toContain("pr");
   });
 });
