@@ -5,6 +5,9 @@ import { useAtomValue } from "@effect/atom-react";
 
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
+import { useClaimShellCorner } from "~/components/shellCorner/shellCornerHost";
+import { DRAWER_BELOW_WIDTH } from "~/components/twoState/shellLayout";
+import { useViewportWidth } from "~/components/twoState/useViewportWidth";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -484,6 +487,8 @@ export function TasksPage() {
     />
   );
   const narrow = areaWidth > 0 && areaWidth < 576;
+  // The phone shell pins New chat over this header's right end, on top of New task. The drawer has New chat.
+  useClaimShellCorner(useViewportWidth() < DRAWER_BELOW_WIDTH);
   const filterProjects = useMemo(
     () => board.rail.map((entry) => ({ slug: entry.slug, name: entry.name, open: entry.open })),
     [board.rail],

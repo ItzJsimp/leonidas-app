@@ -263,8 +263,6 @@ export const TaskControls = memo(function TaskControls(props: {
   const filterCount = activeFilterCount(prefs, "");
   const sortSet = prefs.sort !== DEFAULT_TASKS_PREFS.sort;
   const groupSet = prefs.groupBy !== DEFAULT_TASKS_PREFS.groupBy;
-  // State groups always use the do-next order, so a Sort menu there would do nothing.
-  const showSort = !(props.showGroupBy && prefs.groupBy === "state");
   const groupItems = (
     <MenuRadioGroup
       value={prefs.groupBy}
@@ -341,34 +339,37 @@ export const TaskControls = memo(function TaskControls(props: {
               />
             </MenuPopup>
           </Menu>
-          {showSort ? (
-            <Menu>
-              <ControlButton
-                narrow={props.narrow}
-                icon={<ArrowUpDownIcon />}
-                label="Sort"
-                aria={`Sort by ${SORT_LABELS[prefs.sort]}`}
-                active={sortSet}
-              />
-              <MenuPopup align="end">
-                <MenuGroup>
-                  <MenuGroupLabel>Sort by</MenuGroupLabel>
-                  <MenuRadioGroup
-                    value={prefs.sort}
-                    onValueChange={(value) => {
-                      if (value in SORT_LABELS) onPrefsChange({ sort: value as TaskSort });
-                    }}
-                  >
-                    {Object.entries(SORT_LABELS).map(([value, label]) => (
-                      <MenuRadioItem key={value} value={value}>
-                        {label}
-                      </MenuRadioItem>
-                    ))}
-                  </MenuRadioGroup>
-                </MenuGroup>
-              </MenuPopup>
-            </Menu>
-          ) : null}
+          <Menu>
+            <ControlButton
+              narrow={props.narrow}
+              icon={<ArrowUpDownIcon />}
+              label="Sort"
+              aria={`Sort by ${SORT_LABELS[prefs.sort]}`}
+              active={sortSet}
+            />
+            <MenuPopup align="end">
+              <MenuGroup>
+                <MenuGroupLabel>Sort by</MenuGroupLabel>
+                <MenuRadioGroup
+                  value={prefs.sort}
+                  onValueChange={(value) => {
+                    // A sort ends the do-next grouping, which has its own order (as a column-header sort does).
+                    if (value in SORT_LABELS)
+                      onPrefsChange({
+                        sort: value as TaskSort,
+                        ...(prefs.groupBy === "state" ? { groupBy: "none" as const } : {}),
+                      });
+                  }}
+                >
+                  {Object.entries(SORT_LABELS).map(([value, label]) => (
+                    <MenuRadioItem key={value} value={value}>
+                      {label}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuGroup>
+            </MenuPopup>
+          </Menu>
           {props.showGroupBy && !props.narrow ? (
             <Menu>
               <ControlButton

@@ -305,6 +305,8 @@ export function TaskDataGrid(props: {
             key={layout}
             ref={virtualRef}
             className="h-full overflow-y-auto"
+            // Cards end clear of the round Help button in the bottom right corner.
+            contentContainerStyle={{ paddingBottom: layout === "grid" ? 0 : 64 }}
             data={items}
             drawDistance={600}
             estimatedItemSize={ROW_HEIGHT[layout]}
