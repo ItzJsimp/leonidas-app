@@ -43,6 +43,7 @@ import { TaskKanbanView } from "./TaskKanban";
 import { TaskPresenceProvider } from "./TaskPresence";
 import { RoadmapEmpty } from "./TaskEmptyStates";
 import { TaskBulkBar } from "./TaskBulkBar";
+import { TaskUndoToast } from "./TaskUndoToast";
 import { TaskConflictBanner } from "./TaskConflictBanner";
 import { TaskOfflineBanner } from "./TaskOfflineBanner";
 import { TaskListView } from "./TaskList";
@@ -193,6 +194,7 @@ export function TasksPage() {
     actions: realActions,
     shareSection,
     isSharingSection,
+    undo,
   } = useTaskActions({
     environmentId: board.environmentId,
     member: board.member,
@@ -762,8 +764,10 @@ export function TasksPage() {
                   now={board.now}
                   onClear={() => setChecked(new Set())}
                   onChanged={board.refresh}
+                  undo={undo}
                 />
               ) : null}
+              {inPractice ? null : <TaskUndoToast undo={undo} />}
             </div>
 
             {selectedTask || draft ? (
