@@ -200,7 +200,7 @@ const make = Effect.gen(function* () {
     heartbeatFile,
     cards,
     // Quota and rate limits come from the engine's own account, spend from the same feed the spawn
-    // gate reads, and CPU from the machine. A Duty's own paid runs count once they are helper runs.
+    // gate reads, and CPU from the machine. A Duty run's own paid spend is added by the loop.
     conditions: Effect.fn("DutyService.conditions")(function* (engine) {
       const providers = yield* registry.getProviders;
       const nowMs = yield* Clock.currentTimeMillis;
@@ -281,6 +281,22 @@ const make = Effect.gen(function* () {
       return { threadId };
     }, Effect.orDie),
     poll,
+    // A plan or local run costs nothing per token. A paid run with no price counts as the spawn
+    // gate's flat guess, so an unpriced run never slips under the cap.
+    cost: Effect.fn("DutyService.cost")(
+      function* (run: ActiveRun) {
+        const providers = yield* registry.getProviders;
+        const nowMs = yield* Clock.currentTimeMillis;
+        if (!enginePaid(providers, run.engine, nowMs)) return 0;
+        const priced = yield* subagentRuns.threadCost(
+          run.threadId,
+          run.engine.slice(run.engine.indexOf("/") + 1),
+          usageService.rateFor,
+        );
+        return priced ?? SubagentRuns.UNPRICED_RUN_USD;
+      },
+      Effect.orElseSucceed(() => SubagentRuns.UNPRICED_RUN_USD),
+    ),
     gates: Effect.fn("DutyService.gates")(
       function* (card: LoopCard) {
         const { list } = yield* board;

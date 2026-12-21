@@ -41,6 +41,8 @@ export interface DutyState {
   readonly attempts: Readonly<Record<string, number>>;
   /** Who filed each card the agents made, for the daily new-card cap. */
   readonly created: Readonly<Record<string, { readonly by: string; readonly at: string }>>;
+  /** What Duty runs on paid engines cost today, for the daily dollar cap. Resets on a new day. */
+  readonly spent: { readonly day: string; readonly usd: number };
   /** The one-line reason each on-duty agent is idle (L1). */
   readonly idle: Readonly<Record<string, string>>;
 }
@@ -54,8 +56,11 @@ export const EMPTY_STATE: DutyState = {
   active: {},
   attempts: {},
   created: {},
+  spent: { day: "", usd: 0 },
   idle: {},
 };
+
+const dayOf = (date: Date) => date.toLocaleDateString("en-CA");
 
 /** Where one install keeps its Duty state. */
 export const dutyStateFile = (stateDir: string) => NodePath.join(stateDir, "duties.json");
@@ -108,6 +113,8 @@ export interface DutyPorts {
     readonly error?: string;
   }) => Effect.Effect<{ readonly threadId: string }>;
   readonly poll: (run: ActiveRun) => Effect.Effect<PollResult>;
+  /** Dollars a finished run cost on a paid engine, or 0 on a plan or local engine. */
+  readonly cost: (run: ActiveRun) => Effect.Effect<number>;
   /** Reruns the card's gates. A gate the runner cannot rerun counts as not passed. */
   readonly gates: (card: LoopCard) => Effect.Effect<ReadonlyArray<GateResult>>;
   readonly settle: (card: LoopCard, to: SettleTo, note: string) => Effect.Effect<void>;
@@ -178,6 +185,10 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     }
     const { [run.slug]: _gone, ...active } = state.active;
     touched.add(run.slug);
+    // A run's own spend counts toward the daily cap, whether it passed or failed.
+    const today = dayOf(ports.now());
+    const before = state.spent.day === today ? state.spent.usd : 0;
+    state = { ...state, spent: { day: today, usd: before + (yield* ports.cost(run)) } };
     const card = cards.find((item) => item.slug === run.slug);
     const duty = dutyOf(run.agentId, run.stage);
     save({ ...state, active });
@@ -217,7 +228,9 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
   const windows = yield* ports.windows;
   for (const duty of state.duties) {
     const engine = duty.engine === "auto" ? pickEngine(windows, ports.now()) : duty.engine;
-    const conditions = yield* ports.conditions(engine);
+    const read = yield* ports.conditions(engine);
+    const own = state.spent.day === dayOf(ports.now()) ? state.spent.usd : 0;
+    const conditions = { ...read, dollarsToday: read.dollarsToday + own };
     const dutyCards: DutyCard[] = cards.map((card) => ({
       slug: card.slug,
       stage: card.stage,

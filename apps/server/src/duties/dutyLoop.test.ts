@@ -54,7 +54,11 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
     settled: [] as Array<{ slug: string; to: SettleTo }>,
     alerts: [] as string[],
   };
-  const script = { poll: { state: "running", steps: [] } as PollResult, gates: true };
+  const script = {
+    poll: { state: "running", steps: [] } as PollResult,
+    gates: true,
+    cost: 0,
+  };
   const ports: DutyPorts = {
     now: () => now,
     enabled: Effect.succeed({ ok: true as const }),
@@ -78,6 +82,7 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
         return { threadId: `thread-${c.slug}` };
       }),
     poll: () => Effect.sync(() => script.poll),
+    cost: () => Effect.sync(() => script.cost),
     gates: () => Effect.sync(() => [{ gate: "g", passed: script.gates }]),
     settle: (c, to) => Effect.sync(() => void calls.settled.push({ slug: c.slug, to })),
     alertBlocked: (c) => Effect.sync(() => void calls.alerts.push(c.slug)),
@@ -236,6 +241,27 @@ describe("dutyTick", () => {
       const free = over(false);
       yield* run(free.ports);
       expect(free.t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+    }),
+  );
+
+  it.effect("counts a Duty run's own spend, so the run that reaches the cap stops the next", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: null, dailyDollarCap: 5, awayHours: null };
+      const t = setup({ duties: [duty], brakes }, [card("a")]);
+      const paid = {
+        ...t.ports,
+        conditions: (engine: string | null) =>
+          t.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, paidEngine: true }))),
+      };
+      yield* run(paid);
+      expect(t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+      // Run a ends and cost $5, so card b waits.
+      t.script.poll = { state: "succeeded" };
+      t.script.cost = 5;
+      yield* run({ ...paid, cards: Effect.succeed([card("a", { status: "done" }), card("b")]) });
+      expect(t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+      expect(readDutyState(t.stateFile).idle["builder"]).toBe("dollar-cap");
+      expect(readDutyState(t.stateFile).spent.usd).toBe(5);
     }),
   );
 

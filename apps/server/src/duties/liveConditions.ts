@@ -100,11 +100,20 @@ const sampleCpu = () =>
     return { idle: times.idle, total };
   });
 let lastCpu = sampleCpu();
+let lastAt = Date.now();
+let lastBusy = false;
+const MIN_SPAN_MS = 30_000;
 
-/** True when the CPU was busy since the last call, so Duties halve their parallel runs. */
+/**
+ * True when the CPU was busy since the last reading, so Duties halve their parallel runs. Each
+ * Duty in one tick asks, so a reading under 30 seconds old is reused: a shorter span is noise.
+ */
 export function cpuBusyNow(): boolean {
+  const now = Date.now();
+  if (now - lastAt < MIN_SPAN_MS) return lastBusy;
   const next = sampleCpu();
-  const share = busyShare(lastCpu, next);
+  lastBusy = busyShare(lastCpu, next) > BUSY_ABOVE;
   lastCpu = next;
-  return share > BUSY_ABOVE;
+  lastAt = now;
+  return lastBusy;
 }
