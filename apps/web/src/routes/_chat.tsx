@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
+import { ServerUnreachableBanner } from "../components/ServerUnreachableBanner";
 import { ShellSplit } from "../components/twoState/ShellSplit";
 import {
   ShownChatContext,
@@ -255,6 +256,7 @@ function ChatRouteLayout() {
       {modalOpen ? null : <ChatRouteGlobalShortcuts />}
       {modalOpen ? null : <TwoStateKeys inChat={threadTarget !== null} />}
       <ShellSplit threadTarget={threadTarget} modalOpen={modalOpen} />
+      <ServerUnreachableBanner />
     </ShownChatContext>
   );
 }
