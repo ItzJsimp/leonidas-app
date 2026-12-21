@@ -97,7 +97,8 @@ export interface DutyPorts {
   readonly stateFile: string;
   readonly heartbeatFile: string;
   readonly cards: Effect.Effect<ReadonlyArray<LoopCard>>;
-  readonly conditions: Effect.Effect<Conditions>;
+  /** What the brakes read for this engine. Null means no engine is usable now. */
+  readonly conditions: (engine: string | null) => Effect.Effect<Conditions>;
   readonly windows: Effect.Effect<ReadonlyArray<Window>>;
   /** Starts one engine run on a card. `error` is the failed run's error, for the retry. */
   readonly start: (input: {
@@ -213,9 +214,10 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
   }
 
   // 2. Pick up waiting cards. runnerTick writes the heartbeat and costs no model call when idle.
-  const conditions = yield* ports.conditions;
   const windows = yield* ports.windows;
   for (const duty of state.duties) {
+    const engine = duty.engine === "auto" ? pickEngine(windows, ports.now()) : duty.engine;
+    const conditions = yield* ports.conditions(engine);
     const dutyCards: DutyCard[] = cards.map((card) => ({
       slug: card.slug,
       stage: card.stage,
@@ -253,7 +255,6 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     if (state.idle[duty.agentId] !== idle) {
       save({ ...state, idle: { ...state.idle, [duty.agentId]: idle } });
     }
-    const engine = duty.engine === "auto" ? pickEngine(windows, ports.now()) : duty.engine;
     if (engine === null) continue;
     for (const slug of picked) {
       const card = cards.find((item) => item.slug === slug);

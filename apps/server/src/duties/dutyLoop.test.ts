@@ -61,14 +61,15 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
     stateFile,
     heartbeatFile: NodePath.join(dir, "hb.txt"),
     cards: Effect.succeed(cards),
-    conditions: Effect.succeed({
-      quotaLeft: 1,
-      dollarsToday: 0,
-      paidEngine: false,
-      hour: 12,
-      cpuBusy: false,
-      rateLimited: false,
-    }),
+    conditions: () =>
+      Effect.succeed({
+        quotaLeft: 1,
+        dollarsToday: 0,
+        paidEngine: false,
+        hour: 12,
+        cpuBusy: false,
+        rateLimited: false,
+      }),
     windows: Effect.succeed([]),
     // A fake engine: no model call, no network.
     start: ({ card: c, error }) =>
@@ -188,6 +189,53 @@ describe("dutyTick", () => {
         cleanRuns: 5,
         level: "full-finish",
       });
+    }),
+  );
+
+  it.effect("starts no run at or below the quota reserve line, and says why", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: 0.2, dailyDollarCap: null, awayHours: null };
+      const low = setup({ duties: [duty], brakes }, [card("a")]);
+      yield* run({
+        ...low.ports,
+        conditions: (engine) =>
+          low.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, quotaLeft: 0.2 }))),
+      });
+      expect(low.calls.starts).toEqual([]);
+      expect(readDutyState(low.stateFile).idle["builder"]).toBe("quota-reserve");
+      const ok = setup({ duties: [duty], brakes }, [card("a")]);
+      yield* run({
+        ...ok.ports,
+        conditions: (engine) =>
+          ok.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, quotaLeft: 0.21 }))),
+      });
+      expect(ok.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+    }),
+  );
+
+  it.effect("starts no paid run at the daily dollar cap, but a free run still starts", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: null, dailyDollarCap: 5, awayHours: null };
+      const over = (paidEngine: boolean) => {
+        const t = setup({ duties: [duty], brakes }, [card("a")]);
+        return {
+          t,
+          ports: {
+            ...t.ports,
+            conditions: (engine: string | null) =>
+              t.ports
+                .conditions(engine)
+                .pipe(Effect.map((c) => ({ ...c, dollarsToday: 5, paidEngine }))),
+          },
+        };
+      };
+      const paid = over(true);
+      yield* run(paid.ports);
+      expect(paid.t.calls.starts).toEqual([]);
+      expect(readDutyState(paid.t.stateFile).idle["builder"]).toBe("dollar-cap");
+      const free = over(false);
+      yield* run(free.ports);
+      expect(free.t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
     }),
   );
 
