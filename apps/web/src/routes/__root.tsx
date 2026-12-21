@@ -45,6 +45,7 @@ import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepA
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { sendUsageEvent } from "../lib/usageAnalytics/sendUsageEvent";
 import { ProviderAuthCallbackCoordinator } from "../components/settings/ProviderAuthCallbackCoordinator";
+import { ArchiveRetroOffer } from "../components/chat/ArchiveRetroOffer";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useDefaultThemeAdoption } from "../hooks/useDefaultTheme";
 import { useEnvironmentThemeSync } from "../hooks/useEnvironmentTheme";
@@ -264,6 +265,7 @@ function RootRouteView() {
         <LeonidasAtmosphereSync />
         <WallpaperLayer />
         <ProviderAuthCallbackCoordinator />
+        <ArchiveRetroOffer />
         <FirstRunGate
           enabled={primaryEnvironmentAuthenticated}
           hostedStatic={authGateState.status === "hosted-static"}

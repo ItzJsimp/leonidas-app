@@ -19,10 +19,10 @@ function SkipArchiveRetroButton({ threadRef }: { threadRef: ScopedThreadRef }) {
       disabled={busy}
       onClick={() => {
         setBusy(true);
-        // A second archive makes the server stop the retro and archive at once.
+        // A second command makes the server stop the retro and apply the archive or settle at once.
         void archive({
           environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId },
+          input: { threadId: threadRef.threadId, retro: "skip" },
         }).finally(() => setBusy(false));
       }}
     >

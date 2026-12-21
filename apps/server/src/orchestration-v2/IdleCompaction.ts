@@ -146,8 +146,8 @@ export function idleCompactionWindow(
 const ARCHIVE_RETRO_MIN_REMAINING_MS = 5 * 60_000;
 
 /**
- * Whether archiving this thread should run a retro first: a Claude chat over
- * 200K tokens whose prompt cache stays warm long enough. Settled, snoozed and
+ * Whether archiving this thread should offer a retro first: a Claude chat of any
+ * size whose prompt cache stays warm long enough. Settled, snoozed and
  * keep-warm chats count, because the user archives those too.
  */
 export function archiveRetroDue(records: IdleCompactionRecords, nowMs: number): boolean {
@@ -163,7 +163,7 @@ export function archiveRetroDue(records: IdleCompactionRecords, nowMs: number): 
       },
     },
     nowMs,
-    { ...RETRO_WINDOW, leadMs: 0, minTtlMs: 0 },
+    { ...RETRO_WINDOW, minTokens: 0, leadMs: 0, minTtlMs: 0 },
   );
   return window !== null && window.endMs - nowMs >= ARCHIVE_RETRO_MIN_REMAINING_MS;
 }

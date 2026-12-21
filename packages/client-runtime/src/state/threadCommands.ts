@@ -431,10 +431,13 @@ export function createThreadEnvironmentAtoms<R, E>(
   return {
     ...commands,
     snapshotAtom: optimistic.snapshotAtom,
-    settle: optimistic.wrap(commands.settle, (thread, _input, now, accepted) =>
-      !accepted &&
-      (thread.pendingRuntimeRequest !== null ||
-        ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status))
+    settle: optimistic.wrap(commands.settle, (thread, input, now, accepted) =>
+      // "ask" may only offer a retro and "run" settles after it, so the server settles the chat.
+      input.retro === "ask" ||
+      input.retro === "run" ||
+      (!accepted &&
+        (thread.pendingRuntimeRequest !== null ||
+          ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status)))
         ? thread
         : {
             ...thread,

@@ -48,12 +48,12 @@ export function createOptimisticThreadLifecycle(
     }),
   );
 
-  function wrap<Input extends { readonly threadId: ThreadId }, E>(
-    command: AtomCommand<
-      { readonly environmentId: EnvironmentId; readonly input: Input },
-      { readonly sequence: number },
-      E
-    >,
+  function wrap<
+    Input extends { readonly threadId: ThreadId },
+    V extends { readonly sequence: number },
+    E,
+  >(
+    command: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: Input }, V, E>,
     apply: (
       thread: OrchestrationV2ThreadShell,
       input: Input,

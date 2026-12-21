@@ -107,7 +107,9 @@ export function ThreadSweepDialog(props: {
     setArchiving(true);
     const archived = new Set<string>();
     for (const item of picked) {
-      const outcome = await archiveThread(scopeThreadRef(environmentId, item.threadId));
+      const outcome = await archiveThread(scopeThreadRef(environmentId, item.threadId), {
+        skipRetroAsk: true,
+      });
       if (outcome._tag === "Success") archived.add(item.threadId);
     }
     setLoaded((current) =>

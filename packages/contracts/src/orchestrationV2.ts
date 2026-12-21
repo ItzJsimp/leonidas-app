@@ -2743,6 +2743,13 @@ export const OrchestrationV2StoredEventJson = Schema.Struct({
 });
 export type OrchestrationV2StoredEventJson = typeof OrchestrationV2StoredEventJson.Type;
 
+/**
+ * What an archive or settle does about a retro. "ask" returns a `retroOffer` when
+ * the chat is warm and acts at once when not. "run" sends the retro first. "skip"
+ * acts at once. Without the field the command acts at once.
+ */
+const ArchiveRetroChoice = Schema.Literals(["ask", "run", "skip"]);
+
 export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.stop"),
@@ -2777,6 +2784,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.archive"),
     commandId: CommandId,
     threadId: ThreadId,
+    retro: Schema.optional(ArchiveRetroChoice),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.unarchive"),
@@ -2793,6 +2801,7 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     settledAt: Schema.optional(Schema.DateTimeUtc),
+    retro: Schema.optional(ArchiveRetroChoice),
   }),
   /**
    * Rejected when the thread changed after `snapshotAt` or carries any explicit
@@ -3445,8 +3454,10 @@ export type OrchestrationV2ThreadLaunchResult = typeof OrchestrationV2ThreadLaun
 
 export const OrchestrationV2DispatchCommandResult = Schema.Struct({
   sequence: NonNegativeInt,
-  /** An archive that started a retro first. The thread archives itself when the retro ends. */
+  /** An archive or settle that started a retro first. The server applies it when the retro ends. */
   retroFirst: Schema.optional(Schema.Boolean),
+  /** The chat is warm: nothing happened yet. Send the command again with `retro` "run" or "skip". */
+  retroOffer: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2DispatchCommandResult = typeof OrchestrationV2DispatchCommandResult.Type;
 

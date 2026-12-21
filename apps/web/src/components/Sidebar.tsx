@@ -1656,7 +1656,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       settlingThreadKeysRef.current.add(threadKey);
       // A promise chain, not try/finally: the React Compiler and its lint rules cannot read
       // dependencies used inside try/finally.
-      void settleThread(threadRef)
+      void settleThread(threadRef, { skipRetroAsk: (opts.coSettlingKeys?.size ?? 0) > 1 })
         .then((result) => {
           if (result._tag === "Failure") {
             // Never navigate away from a thread that did not settle.
