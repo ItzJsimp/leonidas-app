@@ -37,8 +37,10 @@ const task = {
   id: "t1",
   section: "demo",
   title: "Ship it",
+  priority: "medium",
   updatedAt: "v1",
 } as unknown as TaskView;
+const saved = (updatedAt: number) => ({ _tag: "Success", value: { updatedAt } });
 const stale = { _tag: "Failure", failure: { reason: "stale_revision" } };
 
 type Out = { current: UseTaskActionsResult | null };
@@ -78,7 +80,7 @@ describe("a stale_revision refusal", () => {
     expect(mocks.toast).not.toHaveBeenCalled();
     expect(latest.current!.actions.conflict?.patch).toEqual({ title: "Ship it now" });
 
-    mocks.run.mockResolvedValueOnce({ _tag: "Success" });
+    mocks.run.mockResolvedValueOnce(saved(2));
     await act(async () => latest.current!.actions.resolveConflict(true));
 
     expect(latest.current!.actions.conflict).toBeNull();
@@ -116,5 +118,58 @@ describe("a stale_revision refusal", () => {
     await act(async () => latest.current!.actions.setTitle(task, "x"));
     expect(latest.current!.actions.conflict).toBeNull();
     expect(mocks.toast).toHaveBeenCalled();
+  });
+
+  it("undoes edits with Ctrl+Z in order, each with the version the edit saved", async () => {
+    const latest: Out = { current: null };
+    await using _screen = await mount(latest);
+    mocks.run.mockResolvedValue(saved(5));
+    await act(async () => latest.current!.actions.setTitle(task, "One"));
+    await act(async () => latest.current!.actions.setPriority(task, "high"));
+    expect(latest.current!.undo.toast?.label).toBe("Priority set to High");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+    });
+    expect(mocks.run.mock.calls[2]![0].input).toMatchObject({
+      priority: "medium",
+      expectedUpdatedAt: 5,
+    });
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+    });
+    expect(mocks.run.mock.calls[3]![0].input).toMatchObject({
+      title: "Ship it",
+      expectedUpdatedAt: 5,
+    });
+    expect(mocks.run.mock.calls[3]![0].input).not.toHaveProperty("priority");
+  });
+
+  it("shows the conflict and never overwrites when an undo is stale", async () => {
+    const latest: Out = { current: null };
+    await using _screen = await mount(latest);
+    mocks.run.mockResolvedValueOnce(saved(5));
+    await act(async () => latest.current!.actions.setTitle(task, "Mine"));
+    mocks.run.mockResolvedValueOnce(stale);
+    await act(async () => latest.current!.undo.undo());
+
+    expect(latest.current!.actions.conflict?.patch).toEqual({ title: "Ship it" });
+    expect(mocks.run).toHaveBeenCalledTimes(2);
+    // The failed step is gone, so a second Ctrl+Z has nothing to send.
+    await act(async () => latest.current!.undo.undo());
+    expect(mocks.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores Ctrl+Z while focus is in a text field", async () => {
+    const latest: Out = { current: null };
+    await using _screen = await mount(latest);
+    mocks.run.mockResolvedValue(saved(5));
+    await act(async () => latest.current!.actions.setTitle(task, "One"));
+    const field = document.body.appendChild(document.createElement("input"));
+    await act(async () => {
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    });
+    field.remove();
+    expect(mocks.run).toHaveBeenCalledTimes(1);
   });
 });
