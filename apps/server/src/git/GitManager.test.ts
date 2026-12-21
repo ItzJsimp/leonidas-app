@@ -87,6 +87,9 @@ import * as GitManager from "./GitManager.ts";
 // rewrite there changes what git does in each temporary repository.
 process.env.GIT_CONFIG_GLOBAL = "/dev/null";
 
+// Each test runs many git processes. Windows starts them slowly, so the default limit is too short.
+const gitHeavyTimeout = HostProcess.Platform.defaultValue() === "win32" ? 60_000 : 12_000;
+
 const encodeCliJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeForgejoPullRequest = Schema.decodeEffect(ForgejoPullRequestSchema);
 
@@ -4534,7 +4537,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ).toBe(true);
         expect(ghCalls.some((call) => call.startsWith("pr create "))).toBe(false);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect.each([
@@ -4613,7 +4616,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         expect(result.pr.number).toBe(3);
         expect(ghCalls.some((call) => call.startsWith("pr create "))).toBe(false);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect(
@@ -4650,7 +4653,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           ),
         ).toBe(true);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect.each([
@@ -4700,7 +4703,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           ghCalls.some((call) => call.startsWith("pr create ") && call.includes(`--head ${head} `)),
         ).toBe(true);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect.each([
@@ -4796,7 +4799,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           ghCalls.some((call) => call.startsWith("pr create ") && call.includes(`--head ${head} `)),
         ).toBe(true);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect(
@@ -4863,7 +4866,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         expect(result.pr.number).toBe(4);
         expect(ghCalls.some((call) => call.startsWith("pr create "))).toBe(false);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect(
@@ -5010,7 +5013,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ).toBe(false);
         expect(ghCalls.some((call) => call.startsWith("pr create "))).toBe(false);
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect(
@@ -5078,7 +5081,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           "pr list --head statemachine --state open --limit 100",
         );
       }),
-    12_000,
+    gitHeavyTimeout,
   );
 
   it.effect(
