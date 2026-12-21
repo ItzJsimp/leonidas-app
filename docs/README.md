@@ -43,6 +43,7 @@ source alone does not explain. Most code changes do not need an internal documen
 - [Glossary](../CONTEXT.md)
 - [Connection runtime](./internals/connection-runtime.md)
 - [Providers](./internals/providers.md)
+- [Settings reference](./internals/settings/README.md)
 - [Adding a provider](./internals/adding-a-provider.md)
 - [Pull request file revisions](./internals/pull-request-file-revisions.md)
 - [Model classification](./internals/model-manifest.md)
