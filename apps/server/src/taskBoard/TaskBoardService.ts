@@ -64,6 +64,7 @@ import {
   type AiosDirection,
 } from "@t3tools/contracts";
 import { parseGitHubRepositoryNameWithOwnerFromRemoteUrl } from "@t3tools/shared/git";
+import { checkNewCard, doneWhenSection } from "@t3tools/shared/taskCreateCheck";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -2100,6 +2101,31 @@ const make = Effect.gen(function* () {
             );
             if (existing) return { ...existing, sourceRoot: root };
           }
+          // The create check: a card with Done-when items must pass it, or the caller overrides it.
+          const { gates, overrideCheck, ...fields } = input;
+          let checkFields: {
+            description?: string;
+            checkFailed?: string;
+            activityNote?: string;
+          } = {};
+          if (gates !== undefined) {
+            const context = input.description?.trim() ?? "";
+            const description = [context, doneWhenSection(gates)].filter(Boolean).join("\n\n");
+            const check = checkNewCard({ title: input.title, description });
+            if (!check.ok && overrideCheck !== true) {
+              throw new TaskBoardOperationError({
+                reason: "invalid_request",
+                message: `Create check failed. ${check.errors.join(" ")}`,
+              });
+            }
+            const errors = check.errors.join(" ");
+            checkFields = {
+              description,
+              ...(check.ok
+                ? {}
+                : { checkFailed: errors, activityNote: `check skipped - ${errors}` }),
+            };
+          }
           const scope = scopeFor(projects, input);
           const taskProject =
             input.projectId === undefined
@@ -2117,7 +2143,8 @@ const make = Effect.gen(function* () {
           const created = createCardFile(
             root,
             {
-              ...input,
+              ...fields,
+              ...checkFields,
               ...(input.projectSlug === undefined && input.projectId !== undefined
                 ? {
                     projectSlug: taskProject === undefined ? null : aiosSlugFor(taskProject),

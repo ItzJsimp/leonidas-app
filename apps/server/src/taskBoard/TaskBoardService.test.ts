@@ -562,6 +562,65 @@ it.effect("writes the lane from the AIOS gate script and falls back to grill", (
   }),
 );
 
+it.effect("creates a card with status, owner, due and Done-when items that pass the check", () =>
+  withAios({}, (root, project) =>
+    Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const created = yield* board.cardCreate(
+        {
+          title: "Make CSV export faster",
+          actor: "Jake",
+          status: "in_progress",
+          assignee: "Sam",
+          due: "2026-12-30",
+          description: "Context line.",
+          gates: [
+            "`vp test run csv.test.ts` exits 0",
+            "Export of 100000 rows takes under 5 seconds",
+          ],
+        },
+        [project],
+      );
+      expect(created.status).toBe("in_progress");
+      expect(created.assignee).toBe("Sam");
+      expect(created.due).toBe("2026-12-30");
+      expect(created.checkFailed).toBeUndefined();
+      const raw = NodeFS.readFileSync(
+        NodePath.join(root, "tasks", "make-csv-export-faster.md"),
+        "utf8",
+      );
+      expect(raw).toContain("## Done when\n\n- [ ] `vp test run csv.test.ts` exits 0");
+      expect(raw).not.toContain("## Activity");
+    }).pipe(Effect.provide(boardLayer(boardRunner(() => {})))),
+  ),
+);
+
+it.effect(
+  "refuses a failed check, and saves it with a flag and a history line when overridden",
+  () =>
+    withAios({}, (root, project) =>
+      Effect.gen(function* () {
+        const board = yield* TaskBoardService.TaskBoardService;
+        const input = {
+          title: "Speed up search",
+          actor: "Jake",
+          gates: ["`vp test run a.test.ts` exits 0", "Search feels faster"],
+        };
+        const refused = yield* board.cardCreate(input, [project]).pipe(Effect.flip);
+        expect(refused._tag).toBe("TaskBoardOperationError");
+        expect(refused.message).toContain("Make every claim testable");
+        expect(NodeFS.existsSync(NodePath.join(root, "tasks", "speed-up-search.md"))).toBe(false);
+
+        const created = yield* board.cardCreate({ ...input, overrideCheck: true }, [project]);
+        expect(created.checkFailed).toContain("1 of 2");
+        expect(created.history.some((entry) => entry.note?.includes("check skipped"))).toBe(true);
+        const raw = NodeFS.readFileSync(NodePath.join(root, "tasks", "speed-up-search.md"), "utf8");
+        expect(raw).toContain("check_failed:");
+        expect(raw).toContain("## Activity");
+      }).pipe(Effect.provide(boardLayer(boardRunner(() => {})))),
+    ),
+);
+
 it.effect("writes no lane when the AIOS has no gate script", () =>
   withAios({}, (root, project) =>
     Effect.gen(function* () {

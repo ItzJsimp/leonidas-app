@@ -111,6 +111,10 @@
       "types": "./src/stoppingPoint.ts",
       "import": "./src/stoppingPoint.ts"
     },
+    "./taskCreateCheck": {
+      "types": "./src/taskCreateCheck.ts",
+      "import": "./src/taskCreateCheck.ts"
+    },
     "./taskPresence": {
       "types": "./src/taskPresence.ts",
       "import": "./src/taskPresence.ts"

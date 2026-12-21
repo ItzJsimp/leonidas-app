@@ -279,6 +279,14 @@ function TaskDetailBody(props: {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+        {task.checkFailed ? (
+          <p
+            role="status"
+            className="rounded-lg border border-warning/40 bg-warning/8 px-3 py-2 text-warning-foreground text-xs"
+          >
+            Created with the check skipped. {task.checkFailed}
+          </p>
+        ) : null}
         <dl
           className={cn(
             "grid items-center gap-x-3 gap-y-2",

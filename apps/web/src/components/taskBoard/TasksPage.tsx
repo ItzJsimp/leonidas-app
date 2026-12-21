@@ -17,7 +17,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardCreate, workspaceOrgQuery } from "~/state/taskBoard";
 import { privateAreaOptions } from "./privateArea.logic";
 
-import { TaskCreateDialog } from "./TaskCreateDialog";
+import { TaskDraftPanel } from "./TaskDraft";
 import { TaskDashboardView } from "./TaskDashboard";
 import { useHiddenProjects } from "./useHiddenProjects";
 import { TaskDetailPanel } from "./TaskDetail";
@@ -36,6 +36,7 @@ import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
 import { useTaskColumns } from "./useTaskColumns";
 import { adjacentTaskId, peekModeFor } from "./taskPeek.logic";
+import { draftHasText, newDraft, type TaskDraft } from "./taskDraft.logic";
 import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
 import { TaskControls, TaskFilterChips, TaskSearchField } from "./TaskFilterBar";
 import { TaskKanbanView } from "./TaskKanban";
@@ -165,7 +166,9 @@ export function TasksPage() {
     setSeenLink(linkedTask);
     if (typeof linkedTask === "string") setSelectedId(linkedTask);
   }
-  const [createOpen, setCreateOpen] = useState(false);
+  // A new task is a draft held here until Create. It opens in the same peek as a task.
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
 
   const practice = usePracticeActions();
@@ -224,7 +227,15 @@ export function TasksPage() {
     };
     requestAnimationFrame(() => focusField(5));
   };
-  const openCreate = () => setCreateOpen(true);
+  const openCreate = () => {
+    setSelectedId(null);
+    setDiscarding(false);
+    setDraft(
+      newDraft(
+        board.projects.some((project) => project.slug === prefs.section) ? prefs.section : null,
+      ),
+    );
+  };
   const openShortcutMap = () => setShortcutMapOpen(true);
   useTaskShortcuts({
     enabled: shortcutsOn,
@@ -262,7 +273,21 @@ export function TasksPage() {
     [patchPrefs],
   );
   const { hidden, setHidden } = useHiddenProjects();
-  const selectTask = useCallback((task: TaskView) => setSelectedId(task.id), []);
+  const selectTask = (task: TaskView) => {
+    // A draft with text asks before it gives way to another task.
+    if (draft && draftHasText(draft)) return setDiscarding(true);
+    setDraft(null);
+    setSelectedId(task.id);
+  };
+  const closeDraft = () => {
+    if (draft && draftHasText(draft)) return setDiscarding(true);
+    dropDraft();
+  };
+  const dropDraft = () => {
+    setDraft(null);
+    setDiscarding(false);
+    setFullPage(false);
+  };
   const closeDetail = useCallback(() => {
     setSelectedId(null);
     setFullPage(false);
@@ -395,7 +420,7 @@ export function TasksPage() {
         actions={actions}
         selectedId={selectedId}
         onSelect={selectTask}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={openCreate}
         canCreate={Boolean(board.environmentId) && canCreate && !inPractice}
       />
     );
@@ -423,7 +448,7 @@ export function TasksPage() {
         actions={actions}
         onSelect={selectTask}
         onOpenSection={selectSection}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={openCreate}
         onOpenList={openList}
       />
     );
@@ -715,7 +740,7 @@ export function TasksPage() {
           <div ref={areaRef} className="relative flex min-h-0 min-w-0 flex-1">
             <div
               className={
-                selectedTask && openIn === "full" && peekMode !== "sheet"
+                (selectedTask || draft) && openIn === "full" && peekMode !== "sheet"
                   ? "hidden"
                   : "relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
               }
@@ -741,25 +766,50 @@ export function TasksPage() {
               ) : null}
             </div>
 
-            {selectedTask ? (
-              <TaskPeek mode={peekMode} openIn={openIn} onClose={closeDetail} onStep={step}>
-                {prefs.view === "needs-you" && selectedTask.request ? (
-                  <RequestPanel
-                    key={selectedTask.id}
-                    task={selectedTask}
-                    now={board.now}
-                    actions={actions}
-                    onClose={closeDetail}
-                  />
-                ) : (
-                  <TaskDetailPanel
-                    task={selectedTask}
-                    context={context}
-                    actions={actions}
-                    onClose={closeDetail}
+            {selectedTask || draft ? (
+              <TaskPeek
+                mode={peekMode}
+                openIn={openIn}
+                onClose={draft ? closeDraft : closeDetail}
+                onStep={step}
+              >
+                {draft ? (
+                  <TaskDraftPanel
+                    draft={draft}
+                    onChange={setDraft}
+                    onClose={closeDraft}
+                    discarding={discarding}
+                    onKeepEditing={() => setDiscarding(false)}
+                    onDiscard={dropDraft}
+                    onCreated={() => {
+                      board.refresh();
+                      dropDraft();
+                    }}
+                    environmentId={board.environmentId}
+                    member={board.member}
+                    team={board.team}
+                    projects={board.projects}
                     layout={peekLayout}
                   />
-                )}
+                ) : selectedTask ? (
+                  prefs.view === "needs-you" && selectedTask.request ? (
+                    <RequestPanel
+                      key={selectedTask.id}
+                      task={selectedTask}
+                      now={board.now}
+                      actions={actions}
+                      onClose={closeDetail}
+                    />
+                  ) : (
+                    <TaskDetailPanel
+                      task={selectedTask}
+                      context={context}
+                      actions={actions}
+                      onClose={closeDetail}
+                      layout={peekLayout}
+                    />
+                  )
+                ) : null}
               </TaskPeek>
             ) : null}
           </div>
@@ -769,15 +819,6 @@ export function TasksPage() {
           dryRun={practice.dryRun}
           onClose={practice.closeDryRun}
           onFinish={practice.finishDryRun}
-        />
-        <TaskCreateDialog
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          environmentId={board.environmentId}
-          member={board.member}
-          projects={board.projects}
-          defaultSlug={prefs.section}
-          onCreated={board.refresh}
         />
       </SidebarInset>
     </TaskPresenceProvider>
