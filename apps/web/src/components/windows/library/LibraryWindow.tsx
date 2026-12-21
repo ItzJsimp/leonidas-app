@@ -6,10 +6,12 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 
 import { LibraryHeader } from "./LibraryHeader";
 import { SkillsLibrary } from "./SkillsLibrary";
+import { ProjectSkills } from "./ProjectSkills";
 import { packRows } from "./skillRows";
 
 const TABS: readonly WindowTab[] = [
   { id: "skills", label: "Library" },
+  { id: "project", label: "This project" },
   { id: "reply-styles", label: "Reply styles" },
   { id: "packs", label: "Packs" },
 ];
@@ -27,6 +29,13 @@ export function LibraryWindow() {
           </div>
         );
         switch (tab) {
+          case "project":
+            return (
+              <>
+                {header}
+                <ProjectSkills />
+              </>
+            );
           case "reply-styles":
             return (
               <>

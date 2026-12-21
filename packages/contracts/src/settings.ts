@@ -1305,6 +1305,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
   "replyStyle",
+  "skillsOff",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
 
@@ -1350,6 +1351,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
+  skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1489,6 +1491,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("paragraph" as const)),
   ),
   /** Reply style slug for chats with no chat or project choice; `leonidas` is the shipped one. */
+  /** Skill names switched off. Only a project override fills it; the files stay where they are. */
+  skillsOff: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   replyStyle: TrimmedNonEmptyString.pipe(
     Schema.withDecodingDefault(Effect.succeed(LEONIDAS_REPLY_STYLE_SLUG)),
   ),
@@ -1904,6 +1910,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
+  skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),

@@ -38,6 +38,16 @@ export function isProviderSkillUserInvocable(
   return skill.enabled && skill.userInvocable !== false;
 }
 
+/** Drops the skills switched off for a project, so no menu or Auto-pick offers them. */
+export function withoutSkillsOff(
+  skills: ReadonlyArray<ServerProviderSkill>,
+  skillsOff: ReadonlyArray<string> | undefined,
+): ReadonlyArray<ServerProviderSkill> {
+  if (!skillsOff || skillsOff.length === 0) return skills;
+  const off = new Set(skillsOff.map((name) => name.toLowerCase()));
+  return skills.filter((skill) => !off.has(skill.name.toLowerCase()));
+}
+
 export function getProviderSkillsForSlashMenu(
   skills: ReadonlyArray<ServerProviderSkill>,
   showSkillsInSlashMenu: boolean,

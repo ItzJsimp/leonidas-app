@@ -59,11 +59,14 @@ const normalize = (target: string) => {
   }
   return `/${parts.join("/")}`;
 };
-const layerWorktreeLocation = (worktreesDir = managedWorktreesDir) =>
+const layerWorktreeLocation = (
+  worktreesDir = managedWorktreesDir,
+  settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+) =>
   Layer.mergeAll(
     Path.layer,
     Layer.mock(ServerConfig.ServerConfig)({ worktreesDir } as ServerConfig.ServerConfig["Service"]),
-    ServerSettings.layerTest(),
+    ServerSettings.layerTest(settings),
   );
 
 /** Starts a run on a thread whose worktree folder is missing, with routing reads failing after. */
@@ -289,6 +292,7 @@ function makeLocalCommandHarness(input: {
   readonly interruptRunBeforeOpenFailure?: boolean;
   readonly writeFailure?: unknown;
   readonly failReadsAfterRunning?: boolean;
+  readonly skillsOff?: ReadonlyArray<string>;
 }) {
   const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
   const threadId = ThreadId.make("thread-native-account-command");
@@ -628,7 +632,18 @@ function makeLocalCommandHarness(input: {
         }),
         Layer.mock(EventSink.EventSinkV2)({ writeIfRunCurrent }),
         IdAllocator.layer,
-        layerWorktreeLocation(input.worktreesDir),
+        layerWorktreeLocation(
+          input.worktreesDir,
+          input.skillsOff === undefined
+            ? {}
+            : {
+                projectSettingsOverrides: {
+                  [ProjectId.make("project-native-account-command")]: {
+                    skillsOff: [...input.skillsOff],
+                  },
+                },
+              },
+        ),
         input.fileSystem === undefined
           ? FileSystem.layerNoop({ exists: () => Effect.succeed(true) })
           : Layer.succeed(FileSystem.FileSystem, input.fileSystem),
@@ -785,6 +800,20 @@ for (const order of ["cleanup-first", "startup-first"] as const)
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+
+effectIt.effect("a skill switched off for the project is blocked from the first turn", () =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Continue",
+      skillsOff: ["Grill-Me"],
+      failReadsAfterRunning: true,
+    });
+    yield* harness.start;
+    expect(harness.startRootRun).toHaveBeenCalledWith(
+      expect.objectContaining({ blockedSkills: ["grill-me"] }),
+    );
+  }),
+);
 
 effectIt.effect("reads only thread state before taking the startup lease", () =>
   Effect.gen(function* () {
