@@ -29,6 +29,8 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $main = Split-Path -Parent (git -C $repo rev-parse --path-format=absolute --git-common-dir)
 git -C $main fetch -q origin main
 if ($LASTEXITCODE) { Write-Error 'fetch failed'; exit 1 }
+# The stager runs from the main checkout, so keep it on origin/main. ff-only never discards local work: it just fails.
+git -C $main merge --ff-only -q origin/main 2>$null
 $sha = (git -C $main rev-parse origin/main).Trim()
 
 # shortcut: a failed or refused sha is tried once, not retried until main moves again.
