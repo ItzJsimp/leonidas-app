@@ -269,6 +269,7 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Does: decides if system alerts and sounds fire. Proof: `apps/web/src/threadNotifications.ts:7`.
 - Verdict: DEFAULT-CHANGE to "Notifications with sound" on the desktop app. Agents run for minutes, and the permission prompt already appears when the user picks a mode. Also remove the duplicate control in the inbox window or share one component.
 - Unclear: no.
+- Phase 1 (2026-12-21): default is now "notifications-and-sound". Desktop cards still need OS permission.
 
 ### Quiet hours
 
@@ -298,6 +299,7 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Storage: Client. Key `inAppNotificationsEnabled`. Duplicate at `NotificationRules.tsx:93`.
 - Verdict: DEFAULT-ON. A toast inside the app that is already open is harmless and helps with parallel chats.
 - Unclear: no.
+- Phase 1 (2026-12-21): default is now on.
 
 ### Groq key (API keys section)
 
@@ -662,7 +664,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `apps/server/src/workspace/PromptSuggestion.ts:78`.
 - Verdict: RENAME option "Cloud model" to "Online model" (helper and search title say "Online").
 - Unclear: yes (naming mismatch).
-- Phase 1 (2026-12-21): kept. The README says "automatic" but names no value, so this needs a product choice.
+- Phase 1 (2026-12-21): row removed. Key kept, because the server still reads it (shipped default `local`).
 
 ### Local prediction model
 
@@ -672,7 +674,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:83`.
 - Verdict: KEEP.
 - Unclear: no.
-- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
+- Phase 1 (2026-12-21): row removed. Key kept, because chat title generation also reads it.
 
 ### Online prediction model
 
@@ -682,7 +684,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:80`.
 - Verdict: KEEP.
 - Unclear: no.
-- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
+- Phase 1 (2026-12-21): row removed. Key kept, because the server still reads it.
 
 ### Online prediction limit
 
@@ -692,7 +694,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:107`.
 - Verdict: KEEP.
 - Unclear: no.
-- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
+- Phase 1 (2026-12-21): row removed. Key kept, because the server still reads it (shipped default 30).
 
 ### Rich text message box
 

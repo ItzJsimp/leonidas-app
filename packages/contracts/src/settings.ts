@@ -428,10 +428,11 @@ export const WordHelpLevel = Schema.Literals(["off", "new", "learning", "pro"]);
 export type WordHelpLevel = typeof WordHelpLevel.Type;
 
 export const ClientSettingsSchema = Schema.Struct({
+  // Desktop cards fire only once the OS grants permission; without it only the sound plays.
   notificationMode: NotificationMode.pipe(
-    Schema.withDecodingDefault(Effect.succeed("off" as const)),
+    Schema.withDecodingDefault(Effect.succeed("notifications-and-sound" as const)),
   ),
-  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // A desktop card for each new inbox message. Off until the person turns it on in Mail.
   mailNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Quiet hours silence sounds and system alerts between two local times (24-hour "HH:MM").

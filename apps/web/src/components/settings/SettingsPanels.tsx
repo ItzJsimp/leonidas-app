@@ -111,7 +111,6 @@ import {
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { PromptPredictionSettings } from "./PromptPredictionSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { SnoozePresetsRow } from "./SnoozePresetsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
@@ -2906,7 +2905,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               }
             />
 
-            <PromptPredictionSettings />
             <SettingsRow
               {...searchableSetting("composer-rich-text")}
               description="Show formatted Markdown as you type."
