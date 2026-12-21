@@ -3315,6 +3315,7 @@ export const layerWsRpc = (
         [WS_METHODS.dutiesStatus]: () => duties.status,
         [WS_METHODS.dutiesConfigure]: (input) => duties.configure(input),
         [WS_METHODS.dutiesDryRun]: (input) => duties.dryRun(input),
+        [WS_METHODS.dutiesSetPaused]: (input) => duties.setPaused(input.paused),
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),

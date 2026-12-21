@@ -18,6 +18,7 @@ import { FeatureTourSpotlight } from "../features/tour/FeatureTourSpotlight";
 import { ProviderUpdateLaunchNotification } from "../components/ProviderUpdateLaunchNotification";
 import { DesktopUpdateLaunchNotice } from "../components/sidebar/updateEverythingRun";
 import { LegacyThreadMigrationToast } from "../components/LegacyThreadMigrationToast";
+import { DutyTrayCoordinator } from "../components/DutyTrayCoordinator";
 import { ThreadNotificationCoordinator } from "../components/ThreadNotificationCoordinator";
 import { MailNotificationCoordinator } from "../components/mail/MailNotificationCoordinator";
 import { TaskCelebrationCoordinator } from "../components/taskCelebration/TaskCelebrationCoordinator";
@@ -62,6 +63,7 @@ export function DeferredRootHosts({
       <RegenerateTitleHintDialog />
       <SnapShotCoordinator />
       <ThreadNotificationCoordinator />
+      <DutyTrayCoordinator />
       <MailNotificationCoordinator />
       <CacheNoticeCoordinator />
       <TaskCelebrationCoordinator />

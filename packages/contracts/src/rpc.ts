@@ -37,6 +37,7 @@ import {
   DutiesConfigureInput,
   DutiesDryRunInput,
   DutiesDryRunResult,
+  DutiesSetPausedInput,
   DutiesStatusInput,
   DutiesStatusResult,
 } from "./duties.ts";
@@ -946,6 +947,7 @@ export const WS_METHODS = {
   dutiesStatus: "duties.status",
   dutiesConfigure: "duties.configure",
   dutiesDryRun: "duties.dryRun",
+  dutiesSetPaused: "duties.setPaused",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -3325,6 +3327,15 @@ const WsDutiesConfigureRpc = defineWsRpc(WS_METHODS.dutiesConfigure, {
   error: EnvironmentAuthorizationError,
 });
 
+/** Pauses or resumes every Duty. */
+const WsDutiesSetPausedRpc = defineWsRpc(WS_METHODS.dutiesSetPaused, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: DutiesSetPausedInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Replays a Duty on the last 20 finished cards, with no model call. */
 const WsDutiesDryRunRpc = defineWsRpc(WS_METHODS.dutiesDryRun, {
   scope: AuthOrchestrationReadScope,
@@ -5196,6 +5207,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDutiesStatusRpc,
   WsDutiesConfigureRpc,
   WsDutiesDryRunRpc,
+  WsDutiesSetPausedRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,
