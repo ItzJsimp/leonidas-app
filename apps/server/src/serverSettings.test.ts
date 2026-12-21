@@ -217,6 +217,29 @@ it.layer(NodeServices.layer)("server settings", (it) => {
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("starts new chats on Auto only in a settings file the server creates", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.equal((yield* service.getSettings).defaultRuntimeMode, "auto");
+      const persisted = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.equal(persisted.defaultRuntimeMode, "auto");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps Full access for a settings file that has no permissions key", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fs.writeFileString(config.settingsPath, `{ "enableAgentBrowserAccess": false }`);
+      assert.equal((yield* service.getSettings).defaultRuntimeMode, "full-access");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("saves through a symlinked settings file without replacing the link", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -1417,6 +1440,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
       assert.deepEqual(JSON.parse(raw), {
         limitAutoResumeReset: true,
+        defaultRuntimeMode: "auto",
         addProjectBaseDirectory: "~/Development",
         observability: {
           otlpTracesUrl: "http://localhost:4318/v1/traces",
@@ -1448,6 +1472,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
       assert.deepEqual(JSON.parse(raw), {
         limitAutoResumeReset: true,
+        defaultRuntimeMode: "auto",
         addProjectBaseDirectory: "~/Development",
         sourceControlWritingStyle: { mode: "conventional_commits" },
       });

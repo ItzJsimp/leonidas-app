@@ -587,6 +587,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `apps/web/src/components/chat/ChatComposer.tsx:1888`.
 - Verdict: RENAME options to "Wait until the reply ends" and "Send right now". Keep default.
 - Unclear: yes. "Queue" and "Steer" are jargon.
+- Phase 1 (2026-12-21): new default is Steer (was Queue).
 
 ### Show skills in slash menu
 
@@ -740,6 +741,8 @@ Route `/settings/diffs`. How the file changes panel opens and looks. Panel body 
 - Unclear: no. (Thresholds 3 files and 50 lines are hardcoded.)
 
 ---
+
+- Phase 1 (2026-12-21): new default is on (was off).
 
 ## Keyboard shortcuts
 
@@ -939,6 +942,7 @@ Route `/settings/threads`. Defaults for new chats, how chats finish, helper agen
 - Does: Proof: `apps/server/src/serverRuntimeStartup.ts:306`.
 - Verdict: DEFAULT-CHANGE to "Auto" for a safer start. Flag for the owner: full access as a first-run default is a product decision.
 - Unclear: no.
+- Phase 1 (2026-12-21): new chats start on Auto in a settings file the server creates new. A saved file without the key keeps Full access.
 
 ### Folder (New chats)
 

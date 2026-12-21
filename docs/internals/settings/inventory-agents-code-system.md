@@ -368,6 +368,7 @@ Component: `settings/SourceControlSettings.tsx`. The top section "Git defaults" 
 - What it does: the server pulls the default branch for clean folders on its fetch cycle. Proof: `apps/server/src/vcs/VcsStatusBroadcaster.ts:184`.
 - Verdict: DEFAULT-ON. It only acts on a folder with no changes and no own commits, so the risk is low. A stale default branch costs users time.
 - Unclear: yes. "Default branch" and "no changes or commits" need plain words.
+- Phase 1 (2026-12-21): new default is on (was off).
 
 ### Remove AI credit lines when merging
 
@@ -586,6 +587,7 @@ Components: `settings/SettingsPanels.tsx` (page `worktrees`) and `settings/Stora
 - What it does: age-based removal of copies. Proof: `apps/server/src/storageCleanup.ts:486`.
 - Verdict: DEFAULT-CHANGE. Make the on-value 14 to match the shipped default (today the switch turns on at 8).
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 14 days, not 8. It stays off by default.
 
 ### Delete merged separate copies
 
@@ -662,6 +664,7 @@ Purpose: this computer, other computers Leonidas can use, and sharing work betwe
 - What it does: shows what this device may do on the computer.
 - Verdict: KEEP (status).
 - Unclear: no.
+- Phase 1 (2026-12-21): new chats start on Auto in a settings file the server creates new. A saved file without the key keeps Full access.
 
 ### Computers list and "Add computer"
 
@@ -901,6 +904,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: server cleanup removes old capture files. Proof: `apps/server/src/storageCleanup.ts:732`.
 - Verdict: DEFAULT-CHANGE. Make the on-value 14 (the switch says 8).
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 14 days, not 8.
 
 ### Delete old log files
 
@@ -911,6 +915,7 @@ Purpose: backup, cache notices, AI service update checks, background work, and d
 - What it does: removes rotated logs. Proof: `apps/server/src/storageCleanup.ts:738`.
 - Verdict: MERGE with "Delete old browser artifacts" into one "Delete old files" group.
 - Unclear: no.
+- Phase 1 (2026-12-21): the switch turns on at the shipped 30 days, not 8.
 
 ### Delete now
 
