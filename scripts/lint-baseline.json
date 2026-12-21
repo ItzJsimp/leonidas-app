@@ -509,8 +509,6 @@
   "apps/web/src/components/windows/inbox/InboxWindow.tsx\treact(set-state-in-effect)": 1,
   "apps/web/src/components/windows/inbox/useInboxFeed.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/windows/inbox/useInboxFeed.test.tsx\tt3code(require-disposable-render)": 3,
-  "apps/web/src/components/windows/library/LibraryWindow.tsx\tt3code(no-manual-memo)": 5,
-  "apps/web/src/components/windows/library/LibraryWindow.tsx\tt3code(no-native-title-tooltip)": 3,
   "apps/web/src/components/windows/memory/MemoryWindow.tsx\tt3code(no-manual-memo)": 3,
   "apps/web/src/components/windows/memory/MemoryWindow.tsx\tt3code(no-native-title-tooltip)": 2,
   "apps/web/src/components/windows/projects/useProjectRows.ts\tt3code(no-manual-memo)": 1,
