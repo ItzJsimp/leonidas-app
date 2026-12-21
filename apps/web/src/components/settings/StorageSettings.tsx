@@ -116,7 +116,7 @@ function RetentionControl({
   onChange: (value: number | null) => void;
   minimum?: number;
   /** Days the switch turns on at: the shipped value for this row. */
-  onValue?: number;
+  onValue?: number | undefined;
 }) {
   const [draft, setDraft] = useState(value);
   const [savedValue, setSavedValue] = useState(value);
@@ -308,7 +308,6 @@ function CleanupSection() {
     if (!settings) return false;
     const enabled = (rules: WorktreeCleanupRules) =>
       rules.worktreeAfterDays !== null ||
-      rules.worktreeSettledAfterDays !== null ||
       rules.worktreeOnMerge ||
       rules.worktreeOnDelete ||
       rules.worktreeUnchanged;
@@ -571,7 +570,9 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
                 control={
                   <RetentionControl
                     label="Delete inactive separate copies"
-                    onValue={TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.worktreeAfterDays}
+                    onValue={
+                      TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.worktreeAfterDays ?? undefined
+                    }
                     value={settings.worktreeAfterDays}
                     onChange={(worktreeAfterDays) => updateWorktree({ worktreeAfterDays })}
                   />
@@ -661,7 +662,10 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
             control={
               <RetentionControl
                 label="Delete old browser artifacts"
-                onValue={TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.browserArtifactsAfterDays}
+                onValue={
+                  TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.browserArtifactsAfterDays ??
+                  undefined
+                }
                 value={settings.browserArtifactsAfterDays}
                 onChange={(browserArtifactsAfterDays) => update({ browserArtifactsAfterDays })}
               />
@@ -675,7 +679,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
             control={
               <RetentionControl
                 label="Delete old log files"
-                onValue={TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.logsAfterDays}
+                onValue={TEAM_SERVER_SETTINGS_DEFAULTS.storageCleanup.logsAfterDays ?? undefined}
                 value={settings.logsAfterDays}
                 onChange={(logsAfterDays) => update({ logsAfterDays })}
               />

@@ -344,7 +344,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const { isMobile, setOpenMobile } = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
-  const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const sidebarProjectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const workingShelfEnabled = useClientSettings((s) => s.sidebarWorkingShelfEnabled);
@@ -356,7 +355,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     unsnoozeThread,
     pinThread,
     unpinThread,
-    confirmAndUnpinThread,
     setThreadAutoSettle,
     reorderPinnedThread,
     reorderActiveThread,
@@ -2050,7 +2048,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const attemptUnpin = useCallback(
     (threadRef: ScopedThreadRef) => {
       void (async () => {
-        const result = await confirmAndUnpinThread(threadRef);
+        const result = await unpinThread(threadRef);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           toastManager.add(
@@ -2063,7 +2061,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         }
       })();
     },
-    [confirmAndUnpinThread],
+    [unpinThread],
   );
 
   const handleThreadDragStart = useCallback(
@@ -3198,12 +3196,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             copyThreadIdToClipboard(thread.id, { threadId: thread.id });
             return;
           case "archive": {
-            if (confirmThreadArchive) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(`Archive chat "${thread.title}"?`),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
             let didArchive = false;
             const result = await archiveThread(threadRef, {
               onArchived: () => {
@@ -3265,7 +3257,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       attemptUnpin,
       attemptUnsettle,
       attemptUnsnooze,
-      confirmThreadArchive,
       confirmThreadDelete,
       copyBranchToClipboard,
       copyPathToClipboard,

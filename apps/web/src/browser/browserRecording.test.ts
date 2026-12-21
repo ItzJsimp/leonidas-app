@@ -25,7 +25,7 @@ const {
   const events: string[] = [];
   return {
     captureScreenshot: vi.fn<DesktopPreviewBridge["captureScreenshot"]>(),
-    clientSettings: { browserRecordingFrameRate: 30 as 30 | 60 },
+    clientSettings: {},
     events,
     getDisplayMedia: vi.fn(),
     requestDisplayMediaCapture: vi.fn((_tabId: string) => undefined),
@@ -154,7 +154,6 @@ describe("browser recording", () => {
     FakeMediaRecorder.supportedTypes = new Set(["video/webm;codecs=vp9"]);
     FakeMediaRecorder.outputMimeType = undefined;
     FakeMediaRecorder.stopError = undefined;
-    clientSettings.browserRecordingFrameRate = 30;
     animationFrameCount = 0;
     vi.stubGlobal("window", globalThis);
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -340,14 +339,12 @@ describe("browser recording", () => {
     expect(stopTrack.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]!);
   });
 
-  it("uses the configured recording frame rate", async () => {
-    clientSettings.browserRecordingFrameRate = 60;
-
+  it("records at 30 frames per second", async () => {
     await startBrowserRecording("recording-tab");
 
     expect(getDisplayMedia).toHaveBeenCalledWith({
       audio: false,
-      video: { frameRate: { ideal: 60, max: 60 } },
+      video: { frameRate: { ideal: 30, max: 30 } },
     });
     await stopBrowserRecording("recording-tab");
   });
@@ -367,12 +364,11 @@ describe("browser recording", () => {
     expect(getDisplayMedia).not.toHaveBeenCalled();
     expect(FakeMediaRecorder.instances).toHaveLength(0);
 
-    clientSettings.browserRecordingFrameRate = 60;
     await startBrowserRecording(tabId);
 
     expect(getDisplayMedia).toHaveBeenCalledWith({
       audio: false,
-      video: { frameRate: { ideal: 60, max: 60 } },
+      video: { frameRate: { ideal: 30, max: 30 } },
     });
     await stopBrowserRecording(tabId);
 

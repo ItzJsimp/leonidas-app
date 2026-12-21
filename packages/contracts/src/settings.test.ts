@@ -97,7 +97,6 @@ describe("storage cleanup settings", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).storageCleanup).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
       worktreeOnMerge: false,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
@@ -114,8 +113,12 @@ describe("storage cleanup settings", () => {
     expect(decodeServerSettingsPatch({ storageCleanup: { worktreeAfterDays: null } })).toEqual({
       storageCleanup: { worktreeAfterDays: null },
     });
+    // A saved file may still carry the retired key. It loads, and the key is dropped.
+    expect(
+      decodeServerSettings({ storageCleanup: { worktreeSettledAfterDays: 0 } }),
+    ).not.toHaveProperty("storageCleanup.worktreeSettledAfterDays");
     expect(decodeServerSettingsPatch({ storageCleanup: { worktreeSettledAfterDays: 0 } })).toEqual({
-      storageCleanup: { worktreeSettledAfterDays: 0 },
+      storageCleanup: {},
     });
   });
 
@@ -150,7 +153,7 @@ describe("storage cleanup settings", () => {
       }).projectSettingsOverrides[ProjectId.make("project")]?.worktreeCleanup,
     ).toMatchObject({
       mode: "custom",
-      rules: { worktreeSettledAfterDays: null, worktreeKeepWhen: "uncommitted-changes" },
+      rules: { worktreeKeepWhen: "uncommitted-changes" },
     });
   });
 
@@ -182,12 +185,6 @@ describe("storage cleanup settings", () => {
       decodeServerSettingsPatch({ storageCleanup: { browserArtifactsAfterDays: days } }),
     ).toThrow();
   });
-
-  it.each([-1, 1.5, 3651])("rejects invalid settled retention %s", (days) => {
-    expect(() =>
-      decodeServerSettingsPatch({ storageCleanup: { worktreeSettledAfterDays: days } }),
-    ).toThrow();
-  });
 });
 
 describe("ClientSettings prompt prediction", () => {
@@ -200,14 +197,24 @@ describe("ClientSettings prompt prediction", () => {
 });
 
 describe("ClientSettings rich text composer", () => {
-  it("keeps math opt-in and preserves its preference through patches and persistence", () => {
-    expect(decodeClientSettings({}).mathRenderingEnabled).toBe(false);
-    for (const mathRenderingEnabled of [true, false]) {
-      const preference = { mathRenderingEnabled };
-      expect(decodeClientSettingsPatch(preference)).toEqual(preference);
-      expect(encodeClientSettings(decodeClientSettings(preference))).toMatchObject(preference);
+  it("loads saved settings that still hold keys Settings no longer has", () => {
+    const saved = {
+      mathRenderingEnabled: true,
+      showSkillsInSlashMenu: false,
+      composerSuggestSkillCap: 5,
+      persistComposerContextStrip: true,
+      browserRecordingFrameRate: 60,
+      confirmThreadArchive: true,
+      confirmThreadUnpin: true,
+      planModeEnabled: true,
+      sendShortcut: "mod-enter",
+    };
+    const decoded = decodeClientSettings(saved);
+    expect(decoded.sendShortcut).toBe("mod-enter");
+    for (const key of Object.keys(saved).filter((key) => key !== "sendShortcut")) {
+      expect(decoded).not.toHaveProperty(key);
     }
-    expect(() => decodeClientSettingsPatch({ mathRenderingEnabled: "yes" })).toThrow();
+    expect(decodeClientSettingsPatch(saved)).toEqual({ sendShortcut: "mod-enter" });
   });
   it("enables rich text for new and existing settings without a saved preference", () => {
     expect(decodeClientSettings({}).composerRichTextEnabled).toBe(true);
@@ -470,15 +477,6 @@ describe("ClientSettings load balancing", () => {
   });
 });
 
-describe("ClientSettings composer context strip", () => {
-  it("defaults to draft-only and accepts a persistent strip preference", () => {
-    expect(decodeClientSettings({}).persistComposerContextStrip).toBe(false);
-    expect(
-      decodeClientSettingsPatch({ persistComposerContextStrip: true }).persistComposerContextStrip,
-    ).toBe(true);
-  });
-});
-
 describe("ClientSettings word wrap", () => {
   it("defaults word wrap on", () => {
     expect(decodeClientSettings({}).wordWrap).toBe(true);
@@ -614,26 +612,6 @@ describe("ClientSettings quit confirmation", () => {
   });
 });
 
-describe("ClientSettings browser recording frame rate", () => {
-  it("defaults to 30 fps", () => {
-    expect(decodeClientSettings({}).browserRecordingFrameRate).toBe(30);
-  });
-
-  it.each([30, 60])("accepts a supported frame rate: %s", (frameRate) => {
-    expect(
-      decodeClientSettings({ browserRecordingFrameRate: frameRate }).browserRecordingFrameRate,
-    ).toBe(frameRate);
-    expect(
-      decodeClientSettingsPatch({ browserRecordingFrameRate: frameRate }).browserRecordingFrameRate,
-    ).toBe(frameRate);
-  });
-
-  it.each([24, 59, 120])("rejects an unsupported frame rate: %s", (frameRate) => {
-    expect(() => decodeClientSettings({ browserRecordingFrameRate: frameRate })).toThrow();
-    expect(() => decodeClientSettingsPatch({ browserRecordingFrameRate: frameRate })).toThrow();
-  });
-});
-
 describe("ClientSettings recording input overlays", () => {
   it("defaults both overlays off and accepts independent opt-ins", () => {
     const settings = decodeClientSettings({});
@@ -735,12 +713,6 @@ describe("ClientSettings sidebar", () => {
     expect(decoded).not.toHaveProperty("compactSidebarEnabled");
     expect(decoded).not.toHaveProperty("sidebarCompactThreadRows");
     expect(decodeClientSettingsPatch(stored)).toEqual({});
-  });
-
-  it("keeps unpin confirmation opt-in and patchable", () => {
-    expect(decodeClientSettings({}).confirmThreadUnpin).toBe(false);
-    expect(decodeClientSettingsPatch({ confirmThreadUnpin: true }).confirmThreadUnpin).toBe(true);
-    expect(() => decodeClientSettingsPatch({ confirmThreadUnpin: "yes" })).toThrow();
   });
 });
 

@@ -134,14 +134,14 @@ describe("scoped settings targets", () => {
   it("resolves each member's effective settings and source at project scope", () => {
     const overridden = environment("Server", {
       settings: {
-        defaultAutoPull: false,
-        projectSettingsOverrides: { [projectId]: { defaultAutoPull: true } },
+        defaultAutoPull: true,
+        projectSettingsOverrides: { [projectId]: { defaultAutoPull: false } },
       },
     });
     const targets = resolveScopedSettingsTargets(project, [laptop, overridden]);
     expect(targets.map((target) => [target.projectId, target.settings.defaultAutoPull])).toEqual([
-      [projectId, true],
-      [laptopProjectId, false],
+      [projectId, false],
+      [laptopProjectId, true],
     ]);
     expect(scopedSettingsSource(targets, ["defaultAutoPull"])).toBe("mixed");
     expect(scopedSettingsSource([targets[0]!], ["defaultAutoPull"])).toBe("project");
@@ -158,7 +158,6 @@ describe("scoped settings writes", () => {
           mode: "custom",
           rules: {
             worktreeAfterDays: 12,
-            worktreeSettledAfterDays: null,
             worktreeOnDelete: true,
             worktreeOnMerge: true,
             worktreeUnchanged: false,
@@ -183,7 +182,6 @@ describe("scoped settings writes", () => {
     expect(policies).toEqual([
       {
         worktreeAfterDays: 12,
-        worktreeSettledAfterDays: null,
         worktreeOnDelete: false,
         worktreeOnMerge: true,
         worktreeUnchanged: false,
@@ -191,7 +189,6 @@ describe("scoped settings writes", () => {
       },
       {
         worktreeAfterDays: null,
-        worktreeSettledAfterDays: null,
         worktreeOnDelete: false,
         worktreeOnMerge: false,
         worktreeUnchanged: false,
@@ -383,7 +380,6 @@ describe("scoped settings writes", () => {
               mode: "custom",
               rules: {
                 worktreeAfterDays: 8,
-                worktreeSettledAfterDays: null,
                 worktreeOnDelete: false,
                 worktreeOnMerge: true,
                 worktreeUnchanged: false,
@@ -398,13 +394,13 @@ describe("scoped settings writes", () => {
       worktreeCleanup: { mode: "custom", rules: { worktreeOnDelete: true } },
     });
     const settledPlan = planScopedSettingsPatch(project, [machine, customized], {
-      worktreeCleanup: { mode: "custom", rules: { worktreeSettledAfterDays: 0 } },
+      worktreeCleanup: { mode: "custom", rules: { worktreeAfterDays: 4 } },
     });
     expect(
       settledPlan.serverWrites.map((write) => write.patch.projectSettingsOverrides),
     ).toMatchObject([
-      { [projectId]: { worktreeCleanup: { rules: { worktreeSettledAfterDays: 0 } } } },
-      { [laptopProjectId]: { worktreeCleanup: { rules: { worktreeSettledAfterDays: 0 } } } },
+      { [projectId]: { worktreeCleanup: { rules: { worktreeAfterDays: 4 } } } },
+      { [laptopProjectId]: { worktreeCleanup: { rules: { worktreeAfterDays: 4 } } } },
     ]);
     expect(plan.serverWrites.map((write) => write.patch.projectSettingsOverrides)).toEqual([
       {
@@ -414,7 +410,6 @@ describe("scoped settings writes", () => {
             mode: "custom",
             rules: {
               worktreeAfterDays: 8,
-              worktreeSettledAfterDays: null,
               worktreeOnDelete: true,
               worktreeOnMerge: true,
               worktreeUnchanged: false,
@@ -429,7 +424,6 @@ describe("scoped settings writes", () => {
             mode: "custom",
             rules: {
               worktreeAfterDays: 30,
-              worktreeSettledAfterDays: null,
               worktreeOnDelete: true,
               worktreeOnMerge: false,
               worktreeUnchanged: false,

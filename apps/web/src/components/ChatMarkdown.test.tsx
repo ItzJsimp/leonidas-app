@@ -24,7 +24,7 @@ vi.mock("./chat/MermaidDiagram", () => ({
   MermaidDiagram: () => <svg aria-label="Diagram" />,
 }));
 vi.mock("../hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "dark" }) }));
-const settingsOverrides = vi.hoisted(() => ({ mathRenderingEnabled: false }));
+const settingsOverrides = vi.hoisted(() => ({}));
 vi.mock("../hooks/useSettings", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../hooks/useSettings")>();
   return {
@@ -176,26 +176,14 @@ describe("ChatMarkdown bare anchor placeholders", () => {
 });
 
 describe("ChatMarkdown math", () => {
-  const render = (text: string, mathRenderingEnabled: boolean) => {
-    settingsOverrides.mathRenderingEnabled = mathRenderingEnabled;
-    try {
-      return new DOMParser().parseFromString(
-        renderToStaticMarkup(<ChatMarkdown cwd="/tmp/project" text={text} />),
-        "text/html",
-      );
-    } finally {
-      settingsOverrides.mathRenderingEnabled = false;
-    }
-  };
+  const render = (text: string) =>
+    new DOMParser().parseFromString(
+      renderToStaticMarkup(<ChatMarkdown cwd="/tmp/project" text={text} />),
+      "text/html",
+    );
 
-  it("keeps TeX as plain text while the setting is off", () => {
-    const document = render("Use $x^2$ here.", false);
-    expect(document.querySelector("[data-markdown-math]")).toBeNull();
-    expect(document.body.textContent).toContain("$x^2$");
-  });
-
-  it("wraps inline and display formulas when the setting is on", () => {
-    const document = render("Use $x^2$ here.\n\n$$\ny = mx + b\n$$", true);
+  it("wraps inline and display formulas", () => {
+    const document = render("Use $x^2$ here.\n\n$$\ny = mx + b\n$$");
     const kinds = [...document.querySelectorAll("[data-markdown-math]")].map((node) =>
       node.getAttribute("data-markdown-math"),
     );
@@ -206,31 +194,26 @@ describe("ChatMarkdown math", () => {
   });
 
   it("renders an explicit math fence as a display formula", () => {
-    const document = render("```math\ny = mx + b\n```", true);
+    const document = render("```math\ny = mx + b\n```");
     expect(document.querySelector('[data-markdown-math="display"]')).not.toBeNull();
   });
 
-  it("leaves prices alone when the setting is on", () => {
-    const document = render("It costs $5 and then $6 more.", true);
+  it("leaves prices alone", () => {
+    const document = render("It costs $5 and then $6 more.");
     expect(document.querySelector("[data-markdown-math]")).toBeNull();
     expect(document.body.textContent).toContain("$5 and then $6");
   });
 
   it("renders inline mode in a span and keeps its formulas out of the tab order", () => {
-    settingsOverrides.mathRenderingEnabled = true;
-    try {
-      const document = new DOMParser().parseFromString(
-        renderToStaticMarkup(<ChatMarkdown inline cwd="/tmp/project" text="Use $x^2$ here." />),
-        "text/html",
-      );
-      expect(document.body.firstElementChild?.tagName).toBe("SPAN");
-      const formula = document.querySelector('[data-markdown-math="inline"]');
-      expect(formula).not.toBeNull();
-      expect(formula?.getAttribute("role")).toBeNull();
-      expect(formula?.querySelector("[tabindex]")?.getAttribute("tabindex")).toBe("-1");
-    } finally {
-      settingsOverrides.mathRenderingEnabled = false;
-    }
+    const document = new DOMParser().parseFromString(
+      renderToStaticMarkup(<ChatMarkdown inline cwd="/tmp/project" text="Use $x^2$ here." />),
+      "text/html",
+    );
+    expect(document.body.firstElementChild?.tagName).toBe("SPAN");
+    const formula = document.querySelector('[data-markdown-math="inline"]');
+    expect(formula).not.toBeNull();
+    expect(formula?.getAttribute("role")).toBeNull();
+    expect(formula?.querySelector("[tabindex]")?.getAttribute("tabindex")).toBe("-1");
   });
 });
 

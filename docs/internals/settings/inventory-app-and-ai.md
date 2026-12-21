@@ -82,6 +82,7 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Does: shows a confirm step before unpinning. Proof: `apps/web/src/hooks/useThreadActions.ts:767`.
 - Verdict: MERGE with Archive confirmation and Delete confirmation into one group "Ask before..." (three switches in one row group or one multi-select).
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. No prompt. The existing undo toast stays. Key `confirmThreadUnpin` deleted.
 
 ### Show step updates
 
@@ -102,6 +103,7 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Does: adds a second click to archive. Proof: `apps/web/src/hooks/useThreadActionMenu.ts:333`.
 - Verdict: MERGE (see Unpin confirmation).
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. No prompt. The existing undo toast stays. Key `confirmThreadArchive` deleted.
 
 ### Retro before archive
 
@@ -229,6 +231,7 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Default: empty. Local key `leonidas:usage-analytics:v1`, field `friendLabel`.
 - Verdict: REMOVE from the normal UI, or hide behind a tester flag. Normal users are not testers.
 - Unclear: yes.
+- Phase 1 (2026-12-21): shown only in dev builds (`import.meta.env.DEV`).
 
 ### Friends leaderboard
 
@@ -421,6 +424,7 @@ Route `/settings/appearance`. How the app looks: color mode, themes, wallpaper, 
 - Does: Proof: `apps/web/src/hooks/useSettings.ts:234`.
 - Verdict: REMOVE from user settings. A developer-only choice. Hardcode artwork.
 - Unclear: no.
+- Phase 1 (2026-12-21): kept. It already shows only in Dev and Nightly builds.
 
 ### Colors for changes
 
@@ -439,6 +443,7 @@ Route `/settings/appearance`. How the app looks: color mode, themes, wallpaper, 
 - Does: Proof: `apps/web/src/components/ChatView.tsx:3810`.
 - Verdict: MOVE to Message box, and DEFAULT-ON if testing shows no clutter, so the active branch stays visible.
 - Unclear: yes. "separate copy" is the app's word for a worktree and is not explained here.
+- Phase 1 (2026-12-21): Removed. Always on. Key `persistComposerContextStrip` deleted.
 
 ### Chat width
 
@@ -458,6 +463,7 @@ Route `/settings/appearance`. How the app looks: color mode, themes, wallpaper, 
 - Does: Proof: `apps/web/src/components/ChatMarkdown.tsx:2439`.
 - Verdict: DEFAULT-ON if KaTeX is loaded lazily. Models write math often, and raw TeX looks broken.
 - Unclear: yes. "TeX" and "composer" are jargon.
+- Phase 1 (2026-12-21): Removed. Always on. Key `mathRenderingEnabled` deleted.
 
 ### Word help
 
@@ -597,6 +603,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `packages/client-runtime/src/providerSkills.ts:43`.
 - Verdict: REMOVE, hardcode on. Skills still show with `$`, and off hides features from users.
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. Always on. Key `showSkillsInSlashMenu` deleted.
 
 ### Skill limit for Auto-pick
 
@@ -606,6 +613,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `ChatComposer.tsx:5684`.
 - Verdict: MERGE into the Auto-pick group (one block: engine, limit, model ids).
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. Fixed at 3. Key `composerSuggestSkillCap` deleted.
 
 ### Auto-pick model
 
@@ -615,6 +623,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `ChatComposer.tsx:5685`.
 - Unclear: yes. The helper says Automatic tries free OpenRouter and Groq, and "never uses your chat plan". The option label says "chat model, then keywords". The server comment says "auto" never calls a free engine (`apps/server/src/workspace/SkillPick.ts:113`). The helper looks stale. Which model runs in Automatic was not traced to the end.
 - Verdict: RENAME and fix helper. Consider REMOVE of the free engines, since the code says they fail the speed gate.
+- Phase 1 (2026-12-21): Removed. Fixed at Automatic. Key `composerAutoPickEngine` deleted.
 
 ### Auto-pick model ids
 
@@ -625,6 +634,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `ChatComposer.tsx:5686`.
 - Verdict: REMOVE from the UI (move to Advanced). Normal users should not type model ids.
 - Unclear: yes.
+- Phase 1 (2026-12-21): Removed. Fixed at the shipped ids. Keys `composerAutoPickOpenRouterModel`, `composerAutoPickGroqModel`, `composerAutoPickLocalModel` deleted.
 
 ### Skill folders
 
@@ -652,6 +662,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `apps/server/src/workspace/PromptSuggestion.ts:78`.
 - Verdict: RENAME option "Cloud model" to "Online model" (helper and search title say "Online").
 - Unclear: yes (naming mismatch).
+- Phase 1 (2026-12-21): kept. The README says "automatic" but names no value, so this needs a product choice.
 
 ### Local prediction model
 
@@ -661,6 +672,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:83`.
 - Verdict: KEEP.
 - Unclear: no.
+- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
 
 ### Online prediction model
 
@@ -670,6 +682,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:80`.
 - Verdict: KEEP.
 - Unclear: no.
+- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
 
 ### Online prediction limit
 
@@ -679,6 +692,7 @@ Route `/settings/chat`. The place where you write: sending, skills, prediction, 
 - Does: Proof: `PromptSuggestion.ts:107`.
 - Verdict: KEEP.
 - Unclear: no.
+- Phase 1 (2026-12-21): kept. Same open choice as Prediction source.
 
 ### Rich text message box
 
@@ -730,6 +744,7 @@ Route `/settings/diffs`. How the file changes panel opens and looks. Panel body 
 - Does: Proof: `DiffPanel.tsx:203`.
 - Verdict: REMOVE as a settings row. The toolbar toggle already sets it.
 - Unclear: no.
+- Phase 1 (2026-12-21): Removed. The toolbar toggle sets it. The key `diffLayout` stays because the toolbar writes it.
 
 ### Proactive panels
 
@@ -1122,6 +1137,8 @@ Route `/settings/threads`. Defaults for new chats, how chats finish, helper agen
 
 ---
 
+- Phase 1 (2026-12-21): Removed. Always paragraph by paragraph. The key `responseStreamingMode` stays in the schema but the server sets it to paragraph on load.
+
 ## Browser
 
 Route `/settings/browser`. Whether the AI can use a browser, website logins and defaults for the built-in preview. Component `IntegrationsSettingsPanel view="browser"` (`IntegrationsSettings.tsx:1547`). The "Browser" section is disabled outside the desktop app: "Available only in the desktop app. Open Leonidas on your computer to use this."
@@ -1196,6 +1213,7 @@ Route `/settings/browser`. Whether the AI can use a browser, website logins and 
 - Does: Proof: `apps/web/src/browser/browserRecording.ts:559`.
 - Verdict: REMOVE. Hardcode 30, or auto-pick.
 - Unclear: yes. "fps" is jargon.
+- Phase 1 (2026-12-21): Removed. Always 30. Key `browserRecordingFrameRate` deleted.
 
 ### Show key presses in recordings
 

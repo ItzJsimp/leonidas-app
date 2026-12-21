@@ -395,18 +395,6 @@ describe("EnvironmentProviderSettings routing", () => {
     expect(state.updateSettings).not.toHaveBeenCalled();
   });
 
-  it("keeps Advanced visible when search targets the provider health interval", async () => {
-    await setup();
-    await using screen = await render(panel());
-    await expect.element(page.getByText("Advanced", { exact: true })).toBeVisible();
-    expect(screen.container.querySelector("#provider-health-check-interval")).not.toBeNull();
-
-    state.searchTargetId = "provider-health-check-interval";
-    await screen.rerender(panel());
-    await expect.element(page.getByText("Advanced", { exact: true })).toBeVisible();
-    expect(screen.container.querySelector("#provider-health-check-interval")).not.toBeNull();
-  });
-
   it("deletes and resets provider configuration without erasing shared preferences", async () => {
     await setup();
     state.settings = {

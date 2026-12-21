@@ -343,12 +343,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["wide full width column layout messages composer monitor"],
   },
   {
-    id: "math-rendering",
-    title: "Render math",
-    to: "/settings/appearance",
-    searchTerms: ["latex tex katex equations formulas markdown"],
-  },
-  {
     id: "word-help",
     title: "Word help",
     to: "/settings/appearance",
@@ -409,12 +403,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Word wrap",
     to: "/settings/appearance",
     searchTerms: ["long lines code blocks tables diffs file previews"],
-  },
-  {
-    id: "composer-context",
-    title: "Message box context",
-    to: "/settings/appearance",
-    searchTerms: ["composer context"],
   },
   {
     id: "project-grouping",
@@ -588,13 +576,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["timestamp clock locale system browser os 12 hour 24 hour"],
   },
   {
-    id: "response-streaming",
-    title: "Show replies as they are written",
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: ["response streaming output token paragraph buffered wait turn legacy"],
-  },
-  {
     id: "hide-whitespace-changes",
     title: "Hide space-only changes",
     to: "/settings/diffs",
@@ -611,45 +592,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "diff-layout",
-    title: "Layout of changes",
-    to: "/settings/diffs",
-    targetId: "diffs",
-    searchTerms: ["diff layout stacked split side by side unified inline view"],
-  },
-  {
     id: "proactive-panels",
     title: "Proactive panels",
     to: "/settings/diffs",
     searchTerms: ["automatically open diff pull request pr right panel agent completion"],
-  },
-  {
-    id: "skills-in-slash-menu",
-    title: "Show skills in slash menu",
-    to: "/settings/chat",
-    targetId: "composer",
-    searchTerms: ["command menu dollar $ slash /"],
-  },
-  {
-    id: "suggest-skill-cap",
-    title: "Skill limit for Auto-pick",
-    to: "/settings/chat",
-    targetId: "composer",
-    searchTerms: ["auto-pick auto pick suggest button wand skills how many limit maximum"],
-  },
-  {
-    id: "auto-pick-engine",
-    title: "Auto-pick model",
-    to: "/settings/chat",
-    targetId: "composer",
-    searchTerms: ["auto-pick skills model openrouter groq local ollama qwen free keyword engine"],
-  },
-  {
-    id: "auto-pick-models",
-    title: "Auto-pick model ids",
-    to: "/settings/chat",
-    targetId: "composer",
-    searchTerms: ["auto-pick openrouter groq ollama model id slug"],
   },
   {
     id: "skill-folders",
@@ -724,24 +670,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["follow-up behavior queue steer running turn send default behavior composer"],
   },
   {
-    id: "provider-update-checks",
-    title: "AI service update checks",
-    to: "/settings/maintenance",
-    searchTerms: [
-      "provider update checks installed cli versions newer available codex claude cursor grok opencode",
-    ],
-    scope: "environment-defaults",
-  },
-  {
-    id: "continue-threads-after-server-update",
-    title: "Continue chats after restarts",
-    to: "/settings/maintenance",
-    scope: "project-defaults",
-    searchTerms: [
-      "continue threads after restarts resume running active interrupted work restart reboot machine crash desktop update automatically",
-    ],
-  },
-  {
     id: "background-activity",
     title: "Background activity",
     to: "/settings/maintenance",
@@ -777,18 +705,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: ["base directory folder browser path home"],
-  },
-  {
-    id: "unpin-confirmation",
-    title: "Unpin confirmation",
-    to: "/settings/general",
-    searchTerms: ["ask before thread pinned section"],
-  },
-  {
-    id: "archive-confirmation",
-    title: "Archive confirmation",
-    to: "/settings/general",
-    searchTerms: ["ask before thread second click inline action"],
   },
   {
     id: "retro-before-archive",
@@ -869,12 +785,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/about",
   },
   {
-    id: "legacy-plan-mode",
-    title: "Plan mode (legacy)",
-    to: "/settings/labs",
-    searchTerms: ["build plan composer old"],
-  },
-  {
     id: "keybindings",
     title: "Keyboard shortcuts",
     to: "/settings/keybindings",
@@ -951,15 +861,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["cursor macOS keychain usage tokens cost limits permission"],
     providerSettingsOnly: true,
     macProviderSettingsOnly: true,
-  },
-  {
-    id: "provider-health-check-interval",
-    title: "Status check interval",
-    to: "/settings/providers",
-    searchTerms: [
-      "health check interval refresh availability versions auth state models background probes seconds off",
-    ],
-    providerSettingsOnly: true,
   },
   {
     id: "agent-browser-access",
@@ -1042,11 +943,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["preview color scheme light dark system os"],
   },
   {
-    id: "browser-recording-frame-rate",
-    title: "Browser recording frame rate",
-    to: "/settings/browser",
-  },
-  {
     id: "browser-recording-key-presses",
     title: "Show key presses in recordings",
     to: "/settings/browser",
@@ -1101,16 +997,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       "source control version control code hosts git github gitlab forgejo gitea tea codeberg bitbucket azure devops hosting integrations credentials scan server environment",
     ],
-  },
-  {
-    id: "git-fetch-interval",
-    title: "Git fetch interval",
-    to: "/settings/source-control",
-    searchTerms: [
-      "automatic remote branch refresh background credentials security keys seconds off",
-    ],
-    environmentOnly: true,
-    scope: "environment-defaults",
   },
   {
     id: "worktree-branch-naming",

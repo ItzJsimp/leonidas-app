@@ -38,21 +38,18 @@ const decodeServerSettingsJson = Schema.decodeUnknownOption(ServerSettingsJson);
 /**
  * Defaults this fork applies to every environment that has not chosen its own
  * value, so both machines come up configured the same way.
- * `continueThreadsAfterServerUpdate` matters here because every push to `main`
- * ships an update: without it an update restart cancels the running turn and
- * never resumes it. The cleanup windows stop silent disk growth in worktrees,
- * browser artifacts and logs.
+ * The cleanup windows stop silent disk growth in worktrees, browser artifacts
+ * and logs. Chat resume after a restart, AI service update checks and reply
+ * streaming are fixed, not seeded: see `applyTeamSettingsDefaults`.
  *
  * The type annotation is the allowlist. Keys outside it — secrets, accounts,
  * machine paths — cannot be seeded without naming them here, which is a change
  * a reviewer sees.
  */
 export const TEAM_SERVER_SETTINGS_DEFAULTS: {
-  readonly continueThreadsAfterServerUpdate: ServerSettings["continueThreadsAfterServerUpdate"];
   readonly branchNamingMode: ServerSettings["branchNamingMode"];
   readonly storageCleanup: Partial<ServerSettings["storageCleanup"]>;
 } = {
-  continueThreadsAfterServerUpdate: true,
   branchNamingMode: "semantic",
   storageCleanup: {
     worktreeAfterDays: 14,
@@ -80,9 +77,10 @@ export function applyTeamSettingsDefaults(
   const defaults = TEAM_SERVER_SETTINGS_DEFAULTS;
   return {
     ...settings,
-    continueThreadsAfterServerUpdate: Object.hasOwn(present, "continueThreadsAfterServerUpdate")
-      ? settings.continueThreadsAfterServerUpdate
-      : defaults.continueThreadsAfterServerUpdate,
+    // No row in Settings: one value for everyone, whatever an old file holds.
+    continueThreadsAfterServerUpdate: true,
+    enableProviderUpdateChecks: true,
+    responseStreamingMode: "paragraph",
     branchNamingMode: Object.hasOwn(present, "branchNamingMode")
       ? settings.branchNamingMode
       : defaults.branchNamingMode,
@@ -558,7 +556,6 @@ export function applyServerSettingsPatch(
                   rules: {
                     worktreeKeepWhen: next.storageCleanup.worktreeKeepWhen,
                     worktreeAfterDays: next.storageCleanup.worktreeAfterDays,
-                    worktreeSettledAfterDays: next.storageCleanup.worktreeSettledAfterDays,
                     worktreeOnMerge: next.storageCleanup.worktreeOnMerge,
                     worktreeOnDelete: next.storageCleanup.worktreeOnDelete,
                     worktreeUnchanged: next.storageCleanup.worktreeUnchanged,
