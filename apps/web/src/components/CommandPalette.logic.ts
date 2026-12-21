@@ -138,14 +138,25 @@ export interface CommandPaletteThreadContentMatch {
   readonly source: "user" | "assistant";
   readonly snippet: string;
   readonly query: string;
+  /** The thread this row opens, so a snippet click can pick the message it lands on. */
+  readonly threadKey?: string | undefined;
+  readonly messageId?: string | undefined;
   /** When the best matching message was sent; the Chats group sorts on it. */
   readonly messageCreatedAt?: string | null | undefined;
   readonly matchCount?: number | undefined;
   readonly secondMatch?:
-    | { readonly source: "user" | "assistant"; readonly snippet: string }
+    | {
+        readonly source: "user" | "assistant";
+        readonly snippet: string;
+        readonly messageId?: string | undefined;
+      }
     | undefined;
   readonly thirdMatch?:
-    | { readonly source: "user" | "assistant"; readonly snippet: string }
+    | {
+        readonly source: "user" | "assistant";
+        readonly snippet: string;
+        readonly messageId?: string | undefined;
+      }
     | undefined;
 }
 

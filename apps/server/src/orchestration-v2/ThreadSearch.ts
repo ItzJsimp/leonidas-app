@@ -1,5 +1,6 @@
 import {
   IsoDateTime,
+  MessageId,
   OrchestrationThreadSearchSource,
   type OrchestrationSearchThreadsInput,
   type OrchestrationSearchThreadsResult,
@@ -48,12 +49,15 @@ const SearchRow = Schema.Struct({
   projectId: ProjectId,
   source: OrchestrationThreadSearchSource,
   matchText: Schema.String,
+  messageId: MessageId,
   messageCreatedAt: Schema.NullOr(IsoDateTime),
   matchCount: Schema.Int,
   secondSource: Schema.NullOr(OrchestrationThreadSearchSource),
   secondText: Schema.NullOr(Schema.String),
+  secondMessageId: Schema.NullOr(MessageId),
   thirdSource: Schema.NullOr(OrchestrationThreadSearchSource),
   thirdText: Schema.NullOr(Schema.String),
+  thirdMessageId: Schema.NullOr(MessageId),
   totalCount: Schema.Int,
 });
 
@@ -118,12 +122,16 @@ export const make = Effect.gen(function* () {
       );
       // Index path: bm25 relevance, best first. Scan path (every term is shorter than
       // the index can match): user messages first, as before.
+      // Reading the text of every hit is the slow part, so only filters that need it read it.
+      // The rows that are shown get their text at the end.
+      const hitText =
+        request.likeTerms.length > 0 || request.wordPatterns.length > 0 ? sql`text` : sql`NULL`;
       const hits =
         request.ftsMatch !== null
           ? sql`
               SELECT
                 rowid AS rid,
-                text AS match_text,
+                ${hitText} AS match_text,
                 bm25(orchestration_v2_message_search) AS score
               FROM orchestration_v2_message_search
               WHERE orchestration_v2_message_search MATCH ${request.ftsMatch}
@@ -166,6 +174,7 @@ export const make = Effect.gen(function* () {
             threads.thread_id,
             threads.project_id,
             messages.role,
+            hits.rid,
             hits.match_text,
             hits.score + ${wordBoost} AS score,
             messages.created_at AS message_created_at,
@@ -217,6 +226,8 @@ export const make = Effect.gen(function* () {
             candidate.project_id,
             candidate.role AS source,
             candidate.match_text,
+            candidate.rid,
+            candidate.message_id,
             candidate.message_created_at,
             top.best_score,
             top.thread_updated_at,
@@ -226,8 +237,12 @@ export const make = Effect.gen(function* () {
             ROW_NUMBER() OVER thread_matches AS thread_match_rank,
             LEAD(candidate.role) OVER thread_matches AS second_source,
             LEAD(candidate.match_text) OVER thread_matches AS second_text,
+            LEAD(candidate.rid) OVER thread_matches AS second_rid,
+            LEAD(candidate.message_id) OVER thread_matches AS second_message_id,
             LEAD(candidate.role, 2) OVER thread_matches AS third_source,
-            LEAD(candidate.match_text, 2) OVER thread_matches AS third_text
+            LEAD(candidate.match_text, 2) OVER thread_matches AS third_text,
+            LEAD(candidate.rid, 2) OVER thread_matches AS third_rid,
+            LEAD(candidate.message_id, 2) OVER thread_matches AS third_message_id
           FROM candidate
           INNER JOIN top ON top.thread_id = candidate.thread_id
           WINDOW thread_matches AS (
@@ -239,13 +254,16 @@ export const make = Effect.gen(function* () {
           thread_id AS "threadId",
           project_id AS "projectId",
           source,
-          match_text AS "matchText",
+          COALESCE(match_text, (SELECT text FROM orchestration_v2_message_search WHERE rowid = rid)) AS "matchText",
+          message_id AS "messageId",
           message_created_at AS "messageCreatedAt",
           match_count AS "matchCount",
           second_source AS "secondSource",
-          second_text AS "secondText",
+          COALESCE(second_text, (SELECT text FROM orchestration_v2_message_search WHERE rowid = second_rid)) AS "secondText",
+          second_message_id AS "secondMessageId",
           third_source AS "thirdSource",
-          third_text AS "thirdText",
+          COALESCE(third_text, (SELECT text FROM orchestration_v2_message_search WHERE rowid = third_rid)) AS "thirdText",
+          third_message_id AS "thirdMessageId",
           total_count AS "totalCount"
         FROM ranked
         WHERE thread_match_rank = 1
@@ -303,6 +321,7 @@ export const make = Effect.gen(function* () {
           projectId: row.projectId,
           source: row.source,
           snippet: buildSearchSnippet(row.matchText, wanted),
+          messageId: row.messageId,
           messageCreatedAt: row.messageCreatedAt,
           matchCount: row.matchCount,
           ...(row.thirdSource !== null && row.thirdText !== null
@@ -310,6 +329,7 @@ export const make = Effect.gen(function* () {
                 thirdMatch: {
                   source: row.thirdSource,
                   snippet: buildSearchSnippet(row.thirdText, wanted),
+                  ...(row.thirdMessageId === null ? {} : { messageId: row.thirdMessageId }),
                 },
               }
             : {}),
@@ -318,6 +338,7 @@ export const make = Effect.gen(function* () {
                 secondMatch: {
                   source: row.secondSource,
                   snippet: buildSearchSnippet(row.secondText, wanted),
+                  ...(row.secondMessageId === null ? {} : { messageId: row.secondMessageId }),
                 },
               }
             : {}),

@@ -179,8 +179,20 @@ it.layer(layerTest)("ThreadSearch", (it) => {
         byThread.map((match) => [match.matchCount, match.secondMatch]),
         [
           [1, undefined],
-          [3, { source: "user", snippet: "older needle question" }],
+          [
+            3,
+            {
+              source: "user",
+              snippet: "older needle question",
+              messageId: MessageId.make("both-user-old"),
+            },
+          ],
         ],
+      );
+      // Each snippet names its message, so a click can open the thread on it.
+      assert.deepEqual(
+        byThread.map((match) => match.messageId),
+        [MessageId.make("assistant-only"), MessageId.make("both-user-new")],
       );
       assert.lengthOf((yield* search.search({ query: "needle", limit: 1 })).matches, 1);
       assert.deepEqual((yield* search.search({ query: "ne%le" })).matches, []);

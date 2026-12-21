@@ -8,7 +8,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import { searchableMessageSegments, searchablePlanSegments } from "@t3tools/shared/threadFindText";
-import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
+import { findThreadSearchRanges } from "@t3tools/shared/threadSearch";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -113,7 +113,7 @@ function documentFor(row: OrchestrationV2ProjectedTurnItem, count: number): Find
 }
 
 function countSegments(segments: readonly string[], query: string) {
-  return segments.reduce((sum, text) => sum + countThreadSearchOccurrences(text, query), 0);
+  return segments.reduce((sum, text) => sum + findThreadSearchRanges(text, query).length, 0);
 }
 
 function selectMatch(
