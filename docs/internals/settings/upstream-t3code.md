@@ -46,7 +46,7 @@ Upstream defaults turned on in feature commits:
 ## Settings shell patterns worth copying
 
 - **Hide tabs that do not apply** (#45136, `settingsNavGroups()`). Fewer tabs for a new user.
-- **Essentials first, the rest folded under Advanced** (#53099, Voice). Leonidas decided on one global advanced switch instead (see the grill log).
+- **Essentials first, the rest folded under Advanced** (#53099, Voice). Leonidas decided on one global advanced switch instead (see the README).
 - **Explain why a control is unavailable** (#31688).
 - **Search by section heading** (#53332).
 - **Labs cleanup:** promote stable features, remove plan mode and old toggles (#33131). Labs asks first-time visitors to accept that features are unstable (#54902).
@@ -112,4 +112,4 @@ Maintenance:
 
 ## Verdicts
 
-Verdicts are set in the grill session `logs/grill-sessions/2026-12-21-settings-redesign.md`. The README of this folder holds the final list.
+Verdicts were set in the design interview on 2026-12-21. The README of this folder holds the final list.

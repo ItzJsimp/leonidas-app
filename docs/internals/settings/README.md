@@ -7,7 +7,7 @@ Reference for every Leonidas Settings tab, row, default and scope. Agents read t
 - [inventory-app-and-ai.md](./inventory-app-and-ai.md): General, Appearance, Message box, Changes, Keyboard shortcuts, Screenshots, Chats, Browser, Devices, Tools, Scheduled tasks.
 - [inventory-agents-code-system.md](./inventory-agents-code-system.md): AI services, Models, Project, Git, Separate copies, Computers, Sharing and access, Task limits, Maintenance, Labs, About, Archived chats. It also explains the scope model (all computers, one computer, project, checkout).
 - [upstream-t3code.md](./upstream-t3code.md): upstream T3 Code settings work since the fork on 2026-10-20.
-- Decisions: [the grill log](../../../logs/grill-sessions/2026-12-21-settings-redesign.md).
+- Decisions: the sections below. They come from a design interview on 2026-12-21 (4 rounds).
 
 The inventory files record the state on 2026-12-21, before the redesign. Their verdicts are drafts by the inventory agents. The decisions below replace them where they differ.
 
