@@ -16,7 +16,8 @@ export function useVoiceHost(): HTMLElement {
 /** Marks where the mic shows. Render one slot in each layout of the composer. */
 export function VoiceSlot({ host, className }: { host: HTMLElement; className?: string }) {
   const attach = (slot: HTMLDivElement | null) => {
-    if (slot) slot.append(host);
+    // Moving a focused node blurs it, and this ref runs on every render.
+    if (slot && host.parentElement !== slot) slot.append(host);
   };
   return <div ref={attach} data-voice-slot="" className={className} />;
 }

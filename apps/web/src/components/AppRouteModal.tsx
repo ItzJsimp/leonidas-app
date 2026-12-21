@@ -29,8 +29,11 @@ export function AppRouteModal({
   // Text selection that ends on the backdrop is not a dismissal.
   const backdropPressRef = useRef(false);
   // Focus the surface, not its first control: no stray focus ring, no phone keyboard.
-  // On close, leave focus alone; returning it to the opener paints a focus ring.
+  // A keyboard close returns focus to the opener. A pointer close leaves focus alone, so no stray ring.
   const popupRef = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
 
   return (
     <DialogPrimitive.Root
@@ -62,7 +65,9 @@ export function AppRouteModal({
           <DialogPrimitive.Popup
             ref={popupRef}
             initialFocus={popupRef}
-            finalFocus={false}
+            finalFocus={(closeType) =>
+              closeType === "keyboard" && opener?.isConnected ? opener : false
+            }
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
