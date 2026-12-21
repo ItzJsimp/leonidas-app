@@ -23,13 +23,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { Textarea } from "~/components/ui/textarea";
 import { workspaceScopeInput } from "~/components/workspace/aiosWorkspace.logic";
@@ -41,6 +34,8 @@ import { cn } from "~/lib/utils";
 import { OpenModeMenu } from "./TaskOpenMode";
 import type { TaskDetailLayout } from "./TaskDetail";
 import { Property, Section } from "./TaskDetailParts";
+import { DateRow, OwnerValue, PROPERTY_ROWS_CLASS, SelectRow } from "./TaskPropertyRows";
+import { PriorityBadge, StatusBadge } from "./TaskBadges";
 import {
   NEW_PROJECT,
   NO_PROJECT,
@@ -62,33 +57,6 @@ const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "parked",
 ];
 const PRIORITIES: ReadonlyArray<TaskBoardTaskPriority> = ["critical", "high", "medium", "low"];
-
-function Pick(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly items: ReadonlyArray<{ readonly value: string; readonly label: string }>;
-  readonly onChange: (value: string) => void;
-  readonly disabled?: boolean;
-}) {
-  return (
-    <Select
-      value={props.value}
-      items={props.items}
-      onValueChange={(value) => typeof value === "string" && props.onChange(value)}
-    >
-      <SelectTrigger size="sm" aria-label={props.label} disabled={props.disabled}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {props.items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
 
 /**
  * A new task, shown in the same peek or page as an open task. The title takes focus and the
@@ -252,35 +220,31 @@ export function TaskDraftPanel(props: {
           )}
         />
 
-        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
-          <Property label="Status">
-            <Pick
-              label="Status"
-              value={draft.status}
-              items={statusItems}
-              onChange={(status) => touch({ status: status as TaskBoardTaskStatus })}
-            />
-          </Property>
-          <Property label="Priority">
-            <Pick
-              label="Priority"
-              value={draft.priority}
-              items={priorityItems}
-              onChange={(priority) => touch({ priority: priority as TaskBoardTaskPriority })}
-            />
-          </Property>
-          <Property label="Project">
-            <Pick
-              label="Project"
-              value={
-                projectItems.some((i) => i.value === draft.projectSlug)
-                  ? draft.projectSlug
-                  : NO_PROJECT
-              }
-              items={projectItems}
-              onChange={(projectSlug) => touch({ projectSlug })}
-            />
-          </Property>
+        <dl className={PROPERTY_ROWS_CLASS}>
+          <SelectRow
+            label="Status"
+            value={draft.status}
+            items={statusItems}
+            display={<StatusBadge status={draft.status} />}
+            onChange={(status) => touch({ status: status as TaskBoardTaskStatus })}
+          />
+          <SelectRow
+            label="Priority"
+            value={draft.priority}
+            items={priorityItems}
+            display={<PriorityBadge priority={draft.priority} />}
+            onChange={(priority) => touch({ priority: priority as TaskBoardTaskPriority })}
+          />
+          <SelectRow
+            label="Project"
+            value={
+              projectItems.some((i) => i.value === draft.projectSlug)
+                ? draft.projectSlug
+                : NO_PROJECT
+            }
+            items={projectItems}
+            onChange={(projectSlug) => touch({ projectSlug })}
+          />
           {draft.projectSlug === NEW_PROJECT ? (
             <Property label="Project name">
               <Input
@@ -293,23 +257,21 @@ export function TaskDraftPanel(props: {
               />
             </Property>
           ) : null}
-          <Property label="Owner">
-            <Pick
-              label="Owner"
-              value={draft.assignee || ANYONE}
-              items={ownerItems}
-              onChange={(owner) => touch({ assignee: owner === ANYONE ? "" : owner })}
-            />
-          </Property>
-          <Property label="Due">
-            <Input
-              size="sm"
-              type="date"
-              aria-label="Due date"
-              value={draft.due}
-              onChange={(event) => touch({ due: event.target.value })}
-            />
-          </Property>
+          <SelectRow
+            label="Owner"
+            value={draft.assignee || ANYONE}
+            items={ownerItems}
+            empty={!draft.assignee}
+            display={
+              draft.assignee ? (
+                <OwnerValue
+                  name={ownerItems.find((i) => i.value === draft.assignee)?.label ?? draft.assignee}
+                />
+              ) : undefined
+            }
+            onChange={(owner) => touch({ assignee: owner === ANYONE ? "" : owner })}
+          />
+          <DateRow label="Due" value={draft.due} onCommit={(due) => touch({ due })} />
         </dl>
 
         <Section title="Done when">
