@@ -75,6 +75,13 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
   return result as Awaited<ReturnType<DesktopBridge["ensureSshEnvironment"]>>;
 }
 
+// Menu actions that arrive before the renderer subscribes. Capped, and dropped once a listener exists.
+const earlyMenuActions: string[] = [];
+const bufferEarlyMenuAction = (_event: Electron.IpcRendererEvent, action: unknown) => {
+  if (typeof action === "string" && earlyMenuActions.length < 20) earlyMenuActions.push(action);
+};
+ipcRenderer.on(IpcChannels.MENU_ACTION_CHANNEL, bufferEarlyMenuAction);
+
 contextBridge.exposeInMainWorld("desktopBridge", {
   getAppBranding: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
@@ -229,6 +236,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     };
 
     ipcRenderer.on(IpcChannels.MENU_ACTION_CHANNEL, wrappedListener);
+    // A fresh window can get an action (such as pause all) before React subscribes, so replay it.
+    ipcRenderer.removeListener(IpcChannels.MENU_ACTION_CHANNEL, bufferEarlyMenuAction);
+    for (const action of earlyMenuActions.splice(0)) listener(action);
     return () => {
       ipcRenderer.removeListener(IpcChannels.MENU_ACTION_CHANNEL, wrappedListener);
     };
