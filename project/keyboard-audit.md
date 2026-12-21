@@ -21,7 +21,7 @@ Screenshots are in `~/.t3/userdata/browser-artifacts/`. Each row gives the file 
 
 No screen needed a login. All six areas were reached.
 
-Status: failures 1 and 2 are fixed on branch `task/keyboard-audit`. Both fixes were checked in the browser, and `VoiceSlot.browser.test.tsx` covers fix 1. Failures 3 to 6 are open.
+Status: all 6 failures are fixed on branch `task/keyboard-audit`, and each fix was checked in the browser. `VoiceSlot.browser.test.tsx` covers fix 1. For fix 3, only the header path is changed. When a right panel is open, the controls render at the root of `ChatView` and still come before the chat column.
 
 ## Failures
 

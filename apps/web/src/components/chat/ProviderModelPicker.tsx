@@ -6,7 +6,7 @@ import {
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { memo, useDeferredValue, useEffect, useState, type ReactNode } from "react";
+import { memo, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -64,6 +64,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
+  const escapeClosedRef = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
   const isMenuOpen = props.open ?? uncontrolledIsMenuOpen;
   // The tap paints the open popup first and the model list right after. On a slow phone the list
@@ -229,7 +231,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   return (
     <Popover
       open={isMenuOpen}
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
+        escapeClosedRef.current = !open && details.reason === "escape-key";
         if (props.disabled) {
           setIsMenuOpen(false);
           return;
@@ -238,6 +241,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       }}
     >
       <PopoverTrigger
+        ref={triggerRef}
         render={
           <ComposerControl
             aria-label={props.triggerAriaLabel ?? allModelNames}
@@ -348,6 +352,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       </PopoverTrigger>
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
+        // Escape returns to the model button. A pick still goes back to the composer.
+        {...(props.isComposerOwned && {
+          finalFocus: () =>
+            escapeClosedRef.current
+              ? triggerRef.current
+              : (composerFloatingLayerProps.finalFocus?.() ?? true),
+        })}
+        aria-label="Choose a model"
         align="start"
         className="before:hidden"
         padding="none"
@@ -376,7 +388,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               {...(props.keybindings ? { keybindings: props.keybindings } : {})}
               modelOptionsByInstance={props.modelOptionsByInstance}
               terminalOpen={props.terminalOpen ?? false}
-              onRequestClose={() => setIsMenuOpen(false)}
+              onRequestClose={(reason) => {
+                escapeClosedRef.current = reason === "escape";
+                setIsMenuOpen(false);
+              }}
               {...(props.onOpenProviderSetup
                 ? { onOpenProviderSetup: props.onOpenProviderSetup }
                 : {})}

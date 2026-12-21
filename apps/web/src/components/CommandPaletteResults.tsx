@@ -140,6 +140,8 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
         drawDistance={400}
         onLayout={updateScrollFade}
         onScroll={updateScrollFade}
+        // Arrow keys in the search move through results; the scroller is not a Tab stop.
+        tabIndex={-1}
         contentContainerClassName="px-2"
         className={cn(
           "min-h-0 scroll-py-6 overflow-x-hidden overscroll-y-contain py-2 [&::-webkit-scrollbar-track]:my-2",
