@@ -73,7 +73,7 @@ import {
   type TasksPrefs,
   type TasksView,
 } from "./tasksPage.logic";
-import { ALL_GROUPS, type GroupOverrides } from "./taskRows";
+import { ALL_GROUPS, buildListGroups, type GroupOverrides, visibleTaskIds } from "./taskRows";
 import { isOpen } from "./taskBoard.logic";
 import { NO_FILTERS } from "./taskFilters.logic";
 import { PracticeDryRunDialog } from "./PracticeDryRunDialog";
@@ -512,7 +512,19 @@ export function TasksPage() {
   const tableLike = prefs.view === "table" || prefs.view === "list";
   // "Open as full page" is for this task only. The saved mode comes back when it closes.
   const openIn = fullPage ? "full" : openModeFor(prefs, prefs.view);
-  const shownIds = board.visibleTasks.map((task) => task.id);
+  // Previous and next follow the rows on screen: grouped, with folded groups skipped.
+  const shownIds = tableLike
+    ? visibleTaskIds(
+        buildListGroups({
+          tasks: board.visibleTasks,
+          sections: board.sections,
+          groupBy: prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy,
+          team: context.team,
+          now: context.now,
+        }),
+        groupFold,
+      )
+    : board.visibleTasks.map((task) => task.id);
   const step = (direction: -1 | 1) => {
     const id = selectedId ? adjacentTaskId(shownIds, selectedId, direction) : null;
     if (id) setSelectedId(id);
