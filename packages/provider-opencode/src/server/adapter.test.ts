@@ -3137,15 +3137,17 @@ it.effect.each([false, true])(
     ),
 );
 
-it("denies OpenCode's task tool in a Project chat only", () => {
+it("denies edits, commands and the task tool in a Project chat only", () => {
   for (const runtimeMode of ["full-access", "auto-accept-edits"] as const) {
     const policy = { runtimeMode, interactionMode: "default", cwd: null } as const;
-    const last = (projectChat: boolean) =>
-      openCodePermissionRules({ ...policy, projectChat }).findLast(
-        (rule) => rule.permission === "task" || rule.permission === "*",
-      );
-    const denied = { permission: "task", pattern: "*", action: "deny" } as const;
-    assert.deepEqual(last(true), denied);
-    assert.notDeepEqual(last(false), denied);
+    for (const permission of ["edit", "bash", "task"] as const) {
+      const last = (projectChat: boolean) =>
+        openCodePermissionRules({ ...policy, projectChat }).findLast(
+          (rule) => rule.permission === permission || rule.permission === "*",
+        );
+      const denied = { permission, pattern: "*", action: "deny" } as const;
+      assert.deepEqual(last(true), denied);
+      assert.notDeepEqual(last(false), denied);
+    }
   }
 });

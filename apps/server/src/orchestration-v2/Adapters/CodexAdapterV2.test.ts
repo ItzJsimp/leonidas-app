@@ -10562,3 +10562,24 @@ it("turns Codex's own helpers off in a Project chat only", () => {
   assert.equal(config(true)["agents.enabled"], false);
   assert.notProperty(config(false), "agents.enabled");
 });
+
+it.effect("runs a Project chat's turn read-only with nothing able to ask for more", () =>
+  Effect.gen(function* () {
+    const turn = (projectChat: boolean) =>
+      CodexAdapterV2.buildCodexTurnStartParams({
+        nativeThreadId: "native",
+        codexInput: [],
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: null,
+          projectChat,
+        },
+      });
+    const chat = yield* turn(true);
+    assert.deepEqual(chat.sandboxPolicy, { type: "readOnly" });
+    assert.equal(chat.approvalPolicy, "never");
+    assert.deepEqual((yield* turn(false)).sandboxPolicy, { type: "dangerFullAccess" });
+  }),
+);

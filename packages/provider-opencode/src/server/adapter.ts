@@ -612,9 +612,17 @@ export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
 ): PermissionRuleset {
   const rules = openCodeModeRules(runtimePolicy);
-  // Last match wins: a Project chat has no `task` tool, whatever its mode allows.
+  // Last match wins: whatever its mode allows, a Project chat writes no file, runs no
+  // command and has no `task` tool. All of that goes to a delegated helper.
   return runtimePolicy.projectChat === true
-    ? [...rules, { permission: "task", pattern: "*", action: "deny" }]
+    ? [
+        ...rules,
+        ...(["edit", "bash", "task"] as const).map((permission) => ({
+          permission,
+          pattern: "*",
+          action: "deny" as const,
+        })),
+      ]
     : rules;
 }
 

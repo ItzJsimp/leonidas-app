@@ -1441,8 +1441,30 @@ function claudeLiveSelectionFlagSettings(
   };
 }
 
-/** Every built-in way Claude starts its own helpers. `Task` is the old name of `Agent`. */
-const CLAUDE_NATIVE_HELPER_TOOLS = ["Agent", "Task", "Workflow"];
+/**
+ * The only built-ins a Project chat has: they read, search and ask. Nothing here writes a file,
+ * runs a command or starts a helper, so all work goes to a delegated helper.
+ */
+const CLAUDE_PROJECT_CHAT_TOOLS = [
+  "Read",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "AskUserQuestion",
+  "ToolSearch",
+];
+
+/** Read-only built-ins and the app's own tools. The user's MCP servers can write, so none load. */
+function claudeProjectChatToolShape(mcpServers: ClaudeQueryOptions["mcpServers"]) {
+  const app = mcpServers?.[MCP_SERVER_NAME];
+  return {
+    tools: [...CLAUDE_PROJECT_CHAT_TOOLS],
+    mcpServers: app === undefined ? {} : { [MCP_SERVER_NAME]: app },
+    strictMcpConfig: true,
+  };
+}
 
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
@@ -1543,14 +1565,7 @@ export function makeClaudeQueryOptions(input: {
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
     ...(input.allowedTools === undefined ? {} : { allowedTools: [...input.allowedTools] }),
-    ...(input.disallowedTools === undefined && input.projectChat !== true
-      ? {}
-      : {
-          disallowedTools: [
-            ...(input.disallowedTools ?? []),
-            ...(input.projectChat === true ? CLAUDE_NATIVE_HELPER_TOOLS : []),
-          ],
-        }),
+    ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.hooks === undefined ? {} : { hooks: input.hooks }),
     ...(input.allowDangerouslySkipPermissions === true
@@ -1616,7 +1631,11 @@ export function makeClaudeQueryOptions(input: {
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
-  return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  const placed = input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  // Last, over whatever the runtime mode chose.
+  return input.projectChat === true
+    ? { ...placed, ...claudeProjectChatToolShape(input.mcpServers) }
+    : placed;
 }
 
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__leonidas__*";

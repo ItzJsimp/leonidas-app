@@ -761,12 +761,16 @@ export function buildCodexTurnStartParams(input: {
 }) {
   return Effect.gen(function* () {
     const runtimeModeDefaults = codexRuntimeModeTurnDefaults(input.runtimePolicy.runtimeMode);
-    const approvalPolicy =
-      input.runtimePolicy.approvalPolicy === undefined
+    // A Project chat changes no file: the OS sandbox is read-only and nothing can ask to leave it.
+    const projectChat = input.runtimePolicy.projectChat === true;
+    const approvalPolicy = projectChat
+      ? ("never" as const)
+      : input.runtimePolicy.approvalPolicy === undefined
         ? runtimeModeDefaults.approvalPolicy
         : yield* decodeTurnApprovalPolicy(input.runtimePolicy.approvalPolicy);
-    const sandboxPolicy =
-      input.runtimePolicy.sandboxPolicy === undefined
+    const sandboxPolicy = projectChat
+      ? ({ type: "readOnly" } as const)
+      : input.runtimePolicy.sandboxPolicy === undefined
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
     // The picker shows the override as the default, so a turn with no choice must send it.
@@ -1414,12 +1418,19 @@ export function codexThreadRuntimeParams(input: {
         ? {}
         : {
             mcp_servers: {
-              ...codexUserMcpServers(mcpSession.userMcpServers),
+              // The user's servers run outside the sandbox, so a Project chat gets none.
+              ...(input.runtimePolicy?.projectChat === true
+                ? {}
+                : codexUserMcpServers(mcpSession.userMcpServers)),
               [MCP_SERVER_NAME]: {
                 url: mcpSession.endpoint,
                 http_headers: {
                   Authorization: mcpSession.authorizationHeader,
                 },
+                // With no approval prompts, the app's own tools must not need one.
+                ...(input.runtimePolicy?.projectChat === true
+                  ? { default_tools_approval_mode: "approve" }
+                  : {}),
               },
             },
           }),

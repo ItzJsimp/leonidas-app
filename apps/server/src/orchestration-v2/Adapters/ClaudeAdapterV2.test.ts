@@ -18756,16 +18756,28 @@ describe("ClaudeAdapterV2 multi-question turns", () => {
   );
 });
 
-it("removes Claude's own helper tools in a Project chat only", () => {
-  const disallowed = (projectChat: boolean) =>
+it("gives a Project chat only read tools and the app's own tools", () => {
+  const options = (projectChat: boolean) =>
     ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-x" },
       nativeThreadId: "native",
       resume: false,
       cwd: null,
-      disallowedTools: ["Mine"],
+      permissionMode: "acceptEdits",
+      mcpServers: {
+        leonidas: { type: "http", url: "http://localhost/mcp" },
+        files: { type: "stdio", command: "files-server" },
+      },
       projectChat,
-    }).disallowedTools;
-  assert.deepEqual(disallowed(true), ["Mine", "Agent", "Task", "Workflow"]);
-  assert.deepEqual(disallowed(false), ["Mine"]);
+    });
+  const chat = options(true);
+  const tools = chat.tools as ReadonlyArray<string>;
+  for (const tool of ["Edit", "Write", "NotebookEdit", "Bash", "PowerShell", "Agent", "Task"])
+    assert.notInclude(tools, tool);
+  assert.include(tools, "Read");
+  assert.deepEqual(Object.keys(chat.mcpServers ?? {}), ["leonidas"]);
+  assert.equal(chat.strictMcpConfig, true);
+  // Every other chat keeps the preset tools and the user's servers.
+  assert.deepEqual(options(false).tools, { type: "preset", preset: "claude_code" });
+  assert.deepEqual(Object.keys(options(false).mcpServers ?? {}), ["leonidas", "files"]);
 });
