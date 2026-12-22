@@ -598,6 +598,7 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
         (message) => message.id === messageId,
       )!;
       assert.include(report.text, `worktree ${worktreePath} (branch t3/helper)`);
+      assert.include(report.text, "name both the worktree and the branch in your report");
       assert.include(report.text, `Acceptance check \`${command}\`: pass`);
     }).pipe(Effect.scoped, Effect.provide(layerPlatformTest)),
   );
