@@ -1274,7 +1274,8 @@ it.each([
     function Probe() {
       useThreadFindHighlights({
         container,
-        query,
+        // Quotes keep each case a phrase; unquoted words match one by one.
+        query: `"${query}"`,
         activeRowId: "row",
         activeOccurrence: 0,
         onActiveRange: () => {},
