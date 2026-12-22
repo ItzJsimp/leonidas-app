@@ -199,8 +199,15 @@ function bindProviderContext(
     return provider;
   }
 
+  const { isSignedOut } = provider;
   return SourceControlProvider.SourceControlProvider.of({
     ...provider,
+    ...(isSignedOut === undefined
+      ? {}
+      : {
+          isSignedOut: (input: Parameters<typeof isSignedOut>[0]) =>
+            isSignedOut({ ...input, context: input.context ?? context }),
+        }),
     listChangeRequests: (input) =>
       provider.listChangeRequests({
         ...input,

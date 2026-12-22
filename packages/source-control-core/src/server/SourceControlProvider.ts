@@ -129,6 +129,14 @@ export class SourceControlProvider extends Context.Service<
       }) => Effect.Effect<SourceControlProviderContext | null, SourceControlProviderError>;
     }) => Effect.Effect<RepositoryIdentity, SourceControlProviderError>;
     readonly resolveLink?: ResolveSourceControlLink;
+    /**
+     * Whether the server holds no credential for this checkout's host, so every read would fail.
+     * Background sweeps skip such a checkout. Absent means unknown, and reads are tried.
+     */
+    readonly isSignedOut?: (input: {
+      readonly cwd: string;
+      readonly context?: SourceControlProviderContext;
+    }) => Effect.Effect<boolean>;
     readonly listChangeRequests: (input: {
       readonly cwd: string;
       readonly context?: SourceControlProviderContext;

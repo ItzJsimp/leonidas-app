@@ -352,6 +352,26 @@ describe("GitHubSourceControlProvider repository resolution", () => {
   });
 });
 
+it.effect.each([
+  { name: "no login", error: new GitHubCredentials.GitHubNotSignedInError({ host: "github.com" }) },
+  { name: "no gh", error: new GitHubCredentials.GitHubCliMissingError({ host: "github.com" }) },
+  { name: "a credential", error: null },
+])("reports signed out from the host's credential: $name", ({ error }) => {
+  const { layer } = harness({
+    remotes: remotesOutput(["origin", "git@github.com:acme/web.git"]),
+    api: {
+      credential: () =>
+        error === null
+          ? Effect.succeed({ token: Redacted.make("token"), fingerprint: "github.com:token" })
+          : Effect.fail(error),
+    },
+  });
+  return Effect.gen(function* () {
+    const gh = yield* GitHubSourceControlProvider.make;
+    assert.strictEqual(yield* gh.isSignedOut!({ cwd: "/repo" }), error !== null);
+  }).pipe(Effect.provide(layer));
+});
+
 describe("GitHubSourceControlProvider change request lookups by head", () => {
   const remotes = remotesOutput(["origin", "git@github.com:acme/web.git"]);
 
