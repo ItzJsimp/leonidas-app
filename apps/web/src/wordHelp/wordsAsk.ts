@@ -47,7 +47,7 @@ export function isNewFinishedReply(
   return !message.streaming && Date.parse(message.updatedAt) >= openedAt;
 }
 
-/** Scans a new reply once for hard words the list does not cover. Found words are cached on the device. */
+/** Scans a new reply once, with a local model only, for hard words the list does not cover. Found words are cached on the device. */
 export function useWordScan(
   message: {
     readonly id: string;

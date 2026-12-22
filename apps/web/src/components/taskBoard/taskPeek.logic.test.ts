@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { PEEK_WIDTH_PX, peekModeFor } from "./taskPeek.logic";
+import { PEEK_WIDTH_PX, adjacentTaskId, peekModeFor } from "./taskPeek.logic";
 
 describe("peekModeFor", () => {
   it("opens a sheet on a phone, floats over a tablet and sits beside the table on a desktop", () => {
@@ -19,5 +19,18 @@ describe("peekModeFor", () => {
 
   it("is 468 px wide", () => {
     expect(PEEK_WIDTH_PX).toBe(468);
+  });
+});
+
+describe("adjacentTaskId", () => {
+  const ids = ["a", "b", "c"];
+  it("steps to the previous and next task and stops at the ends", () => {
+    expect(adjacentTaskId(ids, "b", 1)).toBe("c");
+    expect(adjacentTaskId(ids, "b", -1)).toBe("a");
+    expect(adjacentTaskId(ids, "a", -1)).toBeNull();
+    expect(adjacentTaskId(ids, "c", 1)).toBeNull();
+  });
+  it("gives null for a task that is not in the list", () => {
+    expect(adjacentTaskId(ids, "x", 1)).toBeNull();
   });
 });

@@ -9,16 +9,30 @@ const reply = () =>
 const noLocal = () => new Response("", { status: 404 });
 
 describe("answerWords", () => {
-  it("asks a local model first, then the free online steps", async () => {
+  it("never sends an automatic scan to an online step", async () => {
     const calls: FreeStep[] = [];
-    await answerWords(input, {
+    const result = await answerWords(input, {
       onlineSteps: [{ engine: "groq", model: "m", key: "k" }],
-      fetch: async (url) =>
-        String(url).endsWith("/models")
-          ? new Response(JSON.stringify({ data: [{ id: "gemma" }] }))
-          : new Response("", { status: 500 }),
+      fetch: async (url) => (String(url).endsWith("/models") ? noLocal() : reply()),
       calls,
     });
+    expect(calls).toEqual([]);
+    expect(result.status).toBe("not-set-up");
+  });
+
+  it("asks a local model first, then the free online steps, for a word the reader opened", async () => {
+    const calls: FreeStep[] = [];
+    await answerWords(
+      { ...input, kind: "explain", term: "vector store" },
+      {
+        onlineSteps: [{ engine: "groq", model: "m", key: "k" }],
+        fetch: async (url) =>
+          String(url).endsWith("/models")
+            ? new Response(JSON.stringify({ data: [{ id: "gemma" }] }))
+            : new Response("", { status: 500 }),
+        calls,
+      },
+    );
     expect(calls.map((step) => step.engine)).toEqual(["local", "groq"]);
   });
 

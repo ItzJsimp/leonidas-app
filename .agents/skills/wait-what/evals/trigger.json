@@ -1,0 +1,85 @@
+{
+  "description_sha256": "f2f0695c127820968541103af8791a7e0456522be04c09b4e39ba428d69c70d0",
+  "queries": [
+    {
+      "query": "wait, what",
+      "should_trigger": true
+    },
+    {
+      "query": "i do not get it, say that again in plain words",
+      "should_trigger": true
+    },
+    {
+      "query": "hold on, that did not make sense to me",
+      "should_trigger": true
+    },
+    {
+      "query": "what? explain that like i missed the start",
+      "should_trigger": true
+    },
+    {
+      "query": "wait what do you mean",
+      "should_trigger": true
+    },
+    {
+      "query": "i am lost, re-pitch that with the missing context",
+      "should_trigger": true
+    },
+    {
+      "query": "huh, that last message went over my head",
+      "should_trigger": true
+    },
+    {
+      "query": "stop, i did not follow any of that",
+      "should_trigger": true
+    },
+    {
+      "query": "can you say that simpler, i am confused",
+      "should_trigger": true
+    },
+    {
+      "query": "wait, back up, what are you even saying",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a polite dragon and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a polite dragon order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a polite dragon",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a polite dragon in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a polite dragon or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

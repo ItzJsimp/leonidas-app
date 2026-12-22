@@ -115,6 +115,12 @@ export class SubagentRuns extends Context.Service<
       input: SpawnContextInput,
       rateFor?: RateFor,
     ) => Effect.Effect<SpawnContext, SubagentRunsError>;
+    /** What one chat cost from its reported tokens, or null with no tokens or no price. */
+    readonly threadCost: (
+      threadId: string,
+      model: string,
+      rateFor?: RateFor,
+    ) => Effect.Effect<number | null, SubagentRunsError>;
     /** Median cost per run for each model, over helper runs that started on or after `sinceIso`. */
     readonly measuredCosts: (
       sinceIso: string,
@@ -408,7 +414,15 @@ const make = Effect.gen(function* () {
     Effect.mapError((cause) => new SubagentRunsError({ cause })),
   );
 
-  return SubagentRuns.of({ list, spawnContext, measuredCosts });
+  const threadCost = Effect.fn("SubagentRuns.threadCost")(
+    function* (threadId: string, model: string, rateFor?: RateFor) {
+      const costOf = yield* priceChildren(sql, [{ child_thread_id: threadId, model }], rateFor);
+      return costOf({ child_thread_id: threadId, model });
+    },
+    Effect.mapError((cause) => new SubagentRunsError({ cause })),
+  );
+
+  return SubagentRuns.of({ list, spawnContext, measuredCosts, threadCost });
 });
 
 export const layer = Layer.effect(SubagentRuns, make);

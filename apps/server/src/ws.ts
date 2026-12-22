@@ -81,6 +81,7 @@ import {
 } from "./trading/tradingLibrary.ts";
 import * as PromptSuggestion from "./workspace/PromptSuggestion.ts";
 import * as SkillPick from "./workspace/SkillPick.ts";
+import { isListedSkillFile, readSkillDetail } from "./workspace/SkillDetail.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Crypto from "effect/Crypto";
 import * as ArchiveRetro from "./orchestration-v2/ArchiveRetro.ts";
@@ -662,6 +663,8 @@ function projectFileFailureContext(
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
+    case "WorkspaceFileChangedError":
+      return { failure: "file_changed", resolvedPath: error.resolvedPath };
     default:
       return unexpectedCompatibilityError(error);
   }
@@ -2259,19 +2262,17 @@ export const layerWsRpc = (
                           )
                     ).pipe(
                       Effect.provide(intakeContext),
-                      Effect.map((result): { sequence: number; retroFirst?: true } => ({
+                      Effect.map((result): ArchiveRetro.RetroOutcome => ({
                         sequence: result.sequence,
                       })),
                     );
-                    // An archive sends a retro first when the setting and the chat allow it.
-                    return command.type === "thread.archive"
+                    // An archive or settle asks about a retro first when the setting and the chat allow it.
+                    return command.type === "thread.archive" || command.type === "thread.settle"
                       ? archiveRetro
-                          .start(command.threadId)
+                          .handle(command.threadId, command.type, command.retro)
                           .pipe(
                             Effect.flatMap((retro): typeof dispatched =>
-                              retro === null
-                                ? dispatched
-                                : Effect.succeed({ sequence: retro.sequence, retroFirst: true }),
+                              retro === null ? dispatched : Effect.succeed(retro),
                             ),
                           )
                       : dispatched;
@@ -2282,6 +2283,7 @@ export const layerWsRpc = (
                   Effect.map((result) => ({
                     sequence: result.sequence,
                     ...(result.retroFirst ? { retroFirst: true } : {}),
+                    ...(result.retroOffer ? { retroOffer: true } : {}),
                   })),
                   Effect.mapError((cause) => {
                     const detail = userFacingDispatchErrorMessage(cause);
@@ -3313,6 +3315,9 @@ export const layerWsRpc = (
           push.subscribe(input.endpoint, input.remove === true).pipe(Effect.as({})),
         [WS_METHODS.automationsList]: (input) => automations.list(input.workspaceId),
         [WS_METHODS.dutiesStatus]: () => duties.status,
+        [WS_METHODS.dutiesConfigure]: (input) => duties.configure(input),
+        [WS_METHODS.dutiesDryRun]: (input) => duties.dryRun(input),
+        [WS_METHODS.dutiesSetPaused]: (input) => duties.setPaused(input.paused),
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
         [WS_METHODS.automationsSetSchedule]: (input) => automations.setSchedule(input),
         [WS_METHODS.automationsRunNow]: (input) => automations.runNow(input),
@@ -3868,6 +3873,23 @@ export const layerWsRpc = (
         [WS_METHODS.projectsPickSkills]: (input) => skillPick.pick(input),
         [WS_METHODS.projectsCancelPromptPrediction]: (input) =>
           promptSuggestion.cancel(input.sessionId),
+        [WS_METHODS.projectsReadSkill]: Effect.fn("ws.projects.readSkill")(function* (input) {
+          const { skill } = input;
+          if (skill) {
+            // Only a skill the providers list may be read; any other path gets an empty page.
+            const providers = yield* providerRegistry.getProviders;
+            const listed = providers.flatMap((provider) => [
+              ...provider.skills,
+              ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
+            ]);
+            if (!isListedSkillFile(skill.path, listed)) {
+              return { text: null, library: null, needs: [], missing: {} };
+            }
+          }
+          return yield* Effect.tryPromise(() => readSkillDetail(input.cwd, skill)).pipe(
+            Effect.orElseSucceed(() => ({ text: null, library: null, needs: [], missing: {} })),
+          );
+        }),
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(
             Effect.mapError(

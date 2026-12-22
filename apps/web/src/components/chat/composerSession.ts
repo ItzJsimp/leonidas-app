@@ -243,7 +243,7 @@ function resolveComposerSessionProviders(
     ? input.runtimeMode
     : (compatibleRuntimeModes[0] ?? input.runtimeMode);
   const { enabled: interactionModeEnabled, interactionMode } = resolveComposerInteractionMode({
-    planModeEnabled: input.settings.planModeEnabled,
+    planModeEnabled: false,
     provider: selectedProviderEntry?.snapshot ?? null,
     interactionMode: input.requestedInteractionMode,
   });
@@ -315,7 +315,7 @@ export function readComposerSendSnapshot(
     reportedModelSelection: input.reportedModelSelection,
     prompt: ultrathinkPrompt,
     defaultReasoningEffort: input.settings.defaultReasoningEffort,
-    planModeEnabled: input.settings.planModeEnabled,
+    planModeEnabled: false,
   });
   const selectedModelSelection = createModelSelection(
     resolved.selectedInstanceId,

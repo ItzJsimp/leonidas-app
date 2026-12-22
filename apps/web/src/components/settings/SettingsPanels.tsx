@@ -13,7 +13,6 @@ import { ResetSectionButton } from "./ResetSectionButton";
 import { LoginItemSettings } from "./LoginItemSettings";
 import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
 import { SettingsBackupSettings } from "./SettingsBackupSettings";
-import { SettingsGroup } from "./SettingsGroup";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -22,7 +21,7 @@ import {
   NotificationVolumeSettings,
 } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { ArchiveIcon, ArchiveX, CheckIcon, ChevronRightIcon, SettingsIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveX, CheckIcon, SettingsIcon } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,7 +44,6 @@ import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
   type ChatWidth,
-  type DiffLayout,
   type EnvironmentIdentificationMode,
   MAX_APPEARANCE_CONTRAST,
   MAX_CODE_FONT_SIZE,
@@ -62,14 +60,12 @@ import {
   MIN_PANEL_ANIMATION_DURATION_MS,
   MIN_PROMPT_FONT_SIZE,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-  type ResponseStreamingMode,
   MIN_TERMINAL_FONT_SIZE,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
 } from "@t3tools/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { createModelSelection } from "@t3tools/shared/model";
-import { EFFECTIVE_SERVER_SETTINGS_DEFAULTS } from "@t3tools/shared/serverSettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
@@ -116,7 +112,6 @@ import {
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
-import { PromptPredictionSettings } from "./PromptPredictionSettings";
 import { SnoozePresetsRow } from "./SnoozePresetsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -150,7 +145,6 @@ import {
   brainScore,
   openSetupItems,
 } from "../../onboarding/setupState.logic";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Dialog,
   DialogDescription,
@@ -163,7 +157,6 @@ import {
 import { DraftInput } from "../ui/draft-input";
 import { SubagentModelPicker } from "./SubagentModelPicker";
 import { Input } from "../ui/input";
-import { AutoPickModelFields } from "./AutoPickModelFields";
 import {
   DEFAULT_CODE_FONT_STACK,
   DEFAULT_SANS_FONT_STACK,
@@ -212,7 +205,6 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
-  useSettingsSearchTarget,
   useSettingsSearchTargetId,
 } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
@@ -226,31 +218,12 @@ const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, s
   none: "None",
 };
 
-const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
-  turn: "Wait for the full reply",
-  paragraph: "Show finished paragraphs",
-};
-
-const RESPONSE_STREAMING_MODE_DESCRIPTIONS: Record<ResponseStreamingMode, string> = {
-  turn: "Text appears when the AI finishes its reply.",
-  paragraph: "Each paragraph or code block appears as soon as it is complete.",
-};
-
 const SIDEBAR_PROJECT_SORT_ORDER_LABELS: Record<SidebarProjectSortOrder, string> = {
   updated_at: "Last message from you",
   created_at: "Date created",
   manual: "Manual",
 };
 const isSidebarProjectSortOrder = Schema.is(SidebarProjectSortOrder);
-
-const AUTO_PICK_ENGINE_LABELS = [
-  { value: "auto", label: "Automatic (chat model, then free)" },
-  { value: "openrouter", label: "OpenRouter" },
-  { value: "groq", label: "Groq" },
-  { value: "local", label: "Local model" },
-  { value: "chat", label: "My chat model only (uses my plan)" },
-  { value: "keyword", label: "Keywords only" },
-] as const;
 
 const WORD_HELP_LEVEL_LABELS = {
   off: "Off",
@@ -269,11 +242,6 @@ const CHAT_WIDTH_LABELS: Record<ChatWidth, string> = {
   comfortable: "Comfortable",
   wide: "Wide",
   full: "Full",
-};
-
-const DIFF_LAYOUT_LABELS: Record<DiffLayout, string> = {
-  stacked: "Stacked",
-  split: "Split",
 };
 
 const QUIT_CONFIRMATION_MODE_LABELS: Record<QuitConfirmationMode, string> = {
@@ -730,9 +698,6 @@ export function useSettingsRestore(onRestored?: () => void) {
         : []),
       ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? ["Chat width"] : []),
       ...(settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? ["Word help"] : []),
-      ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
-        ? ["Render math"]
-        : []),
       ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs
         ? ["Panel animations"]
         : []),
@@ -787,10 +752,6 @@ export function useSettingsRestore(onRestored?: () => void) {
         ? ["Snooze options"]
         : []),
       ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? ["Word wrap"] : []),
-      ...(settings.persistComposerContextStrip !==
-      DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip
-        ? ["Message box context"]
-        : []),
       ...getChangedTypographySettingLabels(settings),
       ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
         ? ["Default state of changed files"]
@@ -798,22 +759,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace
         ? ["Hide space-only changes"]
         : []),
-      ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? ["Layout of changes"] : []),
       ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
         ? ["Proactive panels"]
-        : []),
-      ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
-        ? ["Show skills in slash menu"]
-        : []),
-      ...(settings.composerSuggestSkillCap !== DEFAULT_UNIFIED_SETTINGS.composerSuggestSkillCap
-        ? ["Skill limit for Auto-pick"]
-        : []),
-      ...(settings.composerAutoPickEngine !== DEFAULT_UNIFIED_SETTINGS.composerAutoPickEngine ||
-      settings.composerAutoPickOpenRouterModel !==
-        DEFAULT_UNIFIED_SETTINGS.composerAutoPickOpenRouterModel ||
-      settings.composerAutoPickGroqModel !== DEFAULT_UNIFIED_SETTINGS.composerAutoPickGroqModel ||
-      settings.composerAutoPickLocalModel !== DEFAULT_UNIFIED_SETTINGS.composerAutoPickLocalModel
-        ? ["Auto-pick model"]
         : []),
       ...(settings.composerCollapseOnScroll !== DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll
         ? ["Shrink the message box when you scroll"]
@@ -829,17 +776,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior
         ? ["Sending a message during a reply"]
         : []),
-      ...(settings.responseStreamingMode !== DEFAULT_UNIFIED_SETTINGS.responseStreamingMode
-        ? ["Show replies as they are written"]
-        : []),
-      ...(settings.enableProviderUpdateChecks !==
-      DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
-        ? ["AI service update checks"]
-        : []),
-      ...(settings.continueThreadsAfterServerUpdate !==
-      EFFECTIVE_SERVER_SETTINGS_DEFAULTS.continueThreadsAfterServerUpdate
-        ? ["Continue chats after restarts"]
-        : []),
       ...(isBackgroundActivityDirty ? ["Background activity"] : []),
       ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
         ? ["Where new chats start"]
@@ -851,14 +787,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
         ? ["Start folder for Add project"]
         : []),
-      ...(settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin
-        ? ["Unpin confirmation"]
-        : []),
       ...(settings.showStepUpdates !== DEFAULT_UNIFIED_SETTINGS.showStepUpdates
         ? ["Step updates"]
-        : []),
-      ...(settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive
-        ? ["Archive confirmation"]
         : []),
       ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
         ? ["Retro before archive"]
@@ -884,7 +814,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.browserDefaultViewport,
       settings.browserDefaultZoomFactor,
       settings.browserDefaultAppearance,
-      settings.browserRecordingFrameRate,
       settings.browserRecordingShowKeyPresses,
       settings.browserRecordingShowMousePresses,
       settings.browserLinkTarget,
@@ -892,15 +821,12 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.appearanceContrast,
       settings.diffColorScheme,
       settings.chatWidth,
-      settings.mathRenderingEnabled,
       settings.wordHelpLevel,
       settings.enableAgentBrowserAccess,
       settings.confirmQuit,
       settings.showStepUpdates,
-      settings.confirmThreadArchive,
       settings.retroBeforeArchive,
       settings.confirmThreadDelete,
-      settings.confirmThreadUnpin,
       settings.composerCollapseOnScroll,
       settings.composerPromptPredictionEnabled,
       settings.composerRichTextEnabled,
@@ -911,7 +837,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.newWorktreesStartFromOrigin,
       settings.diffFilesCollapsed,
       settings.diffIgnoreWhitespace,
-      settings.diffLayout,
       settings.proactivePanelsEnabled,
       settings.environmentIdentificationMode,
       settings.fontFamilyCode,
@@ -925,10 +850,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.glassOpacity,
       settings.panelAnimationDurationMs,
       settings.calmMotion,
-      settings.responseStreamingMode,
-      settings.persistComposerContextStrip,
-      settings.enableProviderUpdateChecks,
-      settings.continueThreadsAfterServerUpdate,
       settings.sidebarAutoSettleAfterDays,
       settings.sidebarAutoSettleOnMerge,
       settings.autoResumeLimitedThreads,
@@ -940,12 +861,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.sidebarProjectSortOrder,
       settings.sidebarWorkingShelfEnabled,
       settings.sidebarThreadPreviewCount,
-      settings.showSkillsInSlashMenu,
-      settings.composerSuggestSkillCap,
-      settings.composerAutoPickEngine,
-      settings.composerAutoPickOpenRouterModel,
-      settings.composerAutoPickGroqModel,
-      settings.composerAutoPickLocalModel,
       settings.timestampFormat,
       settings.cacheMutedWarnings,
       settings.cacheNoticesSnoozedUntil,
@@ -1024,7 +939,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
       diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
       chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
-      mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       wordHelpLevel: DEFAULT_UNIFIED_SETTINGS.wordHelpLevel,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       cacheMutedWarnings: DEFAULT_UNIFIED_SETTINGS.cacheMutedWarnings,
@@ -1032,17 +946,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
-      persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
       diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
-      diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout,
       proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
-      showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-      composerSuggestSkillCap: DEFAULT_UNIFIED_SETTINGS.composerSuggestSkillCap,
-      composerAutoPickEngine: DEFAULT_UNIFIED_SETTINGS.composerAutoPickEngine,
-      composerAutoPickOpenRouterModel: DEFAULT_UNIFIED_SETTINGS.composerAutoPickOpenRouterModel,
-      composerAutoPickGroqModel: DEFAULT_UNIFIED_SETTINGS.composerAutoPickGroqModel,
-      composerAutoPickLocalModel: DEFAULT_UNIFIED_SETTINGS.composerAutoPickLocalModel,
       composerCollapseOnScroll: DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll,
       composerPromptPredictionEnabled: DEFAULT_UNIFIED_SETTINGS.composerPromptPredictionEnabled,
       composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
@@ -1062,10 +968,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
       autoHandoff: DEFAULT_UNIFIED_SETTINGS.autoHandoff,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
-      responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
-      enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
-      continueThreadsAfterServerUpdate:
-        EFFECTIVE_SERVER_SETTINGS_DEFAULTS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
@@ -1074,10 +976,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       showStepUpdates: DEFAULT_UNIFIED_SETTINGS.showStepUpdates,
-      confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
       retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
       confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
-      confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
@@ -1096,7 +996,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       browserDefaultViewport: DEFAULT_UNIFIED_SETTINGS.browserDefaultViewport,
       browserDefaultZoomFactor: DEFAULT_UNIFIED_SETTINGS.browserDefaultZoomFactor,
       browserDefaultAppearance: DEFAULT_UNIFIED_SETTINGS.browserDefaultAppearance,
-      browserRecordingFrameRate: DEFAULT_UNIFIED_SETTINGS.browserRecordingFrameRate,
       browserRecordingShowKeyPresses: DEFAULT_UNIFIED_SETTINGS.browserRecordingShowKeyPresses,
       browserRecordingShowMousePresses: DEFAULT_UNIFIED_SETTINGS.browserRecordingShowMousePresses,
       browserLinkTarget: DEFAULT_UNIFIED_SETTINGS.browserLinkTarget,
@@ -1208,9 +1107,7 @@ function BackgroundActivityAdvancedDialog({
 
             <div className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">
-                  {searchableSetting("git-fetch-interval").title}
-                </div>
+                <div className="text-sm font-medium">Git fetch interval</div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Check the remote branches in the background.
                 </p>
@@ -1745,34 +1642,6 @@ export function AppearanceSettingsPanel() {
         />
 
         <SettingsRow
-          {...searchableSetting("composer-context")}
-          description="Keep the branch and separate copy controls below the message box after a chat starts."
-          resetAction={
-            settings.persistComposerContextStrip !==
-            DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
-              <SettingResetButton
-                label="message box context"
-                onClick={() =>
-                  updateSettings({
-                    persistComposerContextStrip:
-                      DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.persistComposerContextStrip}
-              onCheckedChange={(checked) =>
-                updateSettings({ persistComposerContextStrip: Boolean(checked) })
-              }
-              aria-label="Keep the message box context visible in active chats"
-            />
-          }
-        />
-
-        <SettingsRow
           {...searchableSetting("chat-width")}
           description="Set how wide messages and the message box can be on large screens."
           resetAction={
@@ -1805,33 +1674,8 @@ export function AppearanceSettingsPanel() {
           }
         />
         <SettingsRow
-          {...searchableSetting("math-rendering")}
-          description="Typeset LaTeX math, such as $x^2$ or \[x^2\], in messages and Markdown previews. The composer keeps TeX source editable."
-          resetAction={
-            settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled ? (
-              <SettingResetButton
-                label="math rendering"
-                onClick={() =>
-                  updateSettings({
-                    mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.mathRenderingEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ mathRenderingEnabled: Boolean(checked) })
-              }
-              aria-label="Render math"
-            />
-          }
-        />
-        <SettingsRow
           {...searchableSetting("word-help")}
-          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words."
+          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words. If you ask AI about a word and this computer has no local model, the reply text goes to your free online AI."
           resetAction={
             settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? (
               <SettingResetButton
@@ -2509,68 +2353,6 @@ function AutoSettleDaysInput({
   );
 }
 
-// The legacy rows sit behind the fold, so a settings-search jump has to
-// expand the section before its target can mount and scroll.
-const LEGACY_FEATURE_TARGET_IDS: ReadonlySet<string> = new Set(["legacy-plan-mode"]);
-
-/**
- * Retired features kept only for users who still depend on them. Collapsed by
- * default so they stay out of the everyday settings path; a settings-search
- * jump to one of the rows unfolds the section.
- */
-function LegacyFeaturesSection() {
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const [open, setOpen] = useState(false);
-  const searchTargetId = useSettingsSearchTargetId();
-  const targetRef = useSettingsSearchTarget<HTMLElement>("legacy-features");
-  // Unfold once per search jump; tracking the handled id lets the user fold
-  // the section back up without the still-set target immediately reopening it.
-  const lastExpandedTargetRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (searchTargetId === null) {
-      // A handled jump clears the target; forgetting it here lets a later
-      // jump to the same row expand the section again.
-      lastExpandedTargetRef.current = null;
-      return;
-    }
-    if (!LEGACY_FEATURE_TARGET_IDS.has(searchTargetId)) return;
-    if (lastExpandedTargetRef.current === searchTargetId) return;
-    lastExpandedTargetRef.current = searchTargetId;
-    setOpen(true);
-  }, [searchTargetId]);
-
-  return (
-    <section id="legacy-features" ref={targetRef} tabIndex={-1} className="space-y-2.5">
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger className="group flex min-h-8 w-full items-center gap-2 px-3 sm:px-4">
-          <h2 className="text-sm font-normal text-foreground/70 transition-colors group-hover:text-foreground">
-            Legacy features
-          </h2>
-          <ChevronRightIcon className="size-4 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90" />
-        </CollapsibleTrigger>
-        <CollapsiblePanel>
-          <SettingsGroup>
-            <SettingsRow
-              {...searchableSetting("legacy-plan-mode")}
-              description="Bring back Build/Plan, /plan, /default, and Shift+Tab. When off, Leonidas uses build mode."
-              control={
-                <Switch
-                  checked={settings.planModeEnabled}
-                  onCheckedChange={(checked) => {
-                    updateSettings({ planModeEnabled: Boolean(checked) });
-                  }}
-                  aria-label="Plan mode (legacy)"
-                />
-              }
-            />
-          </SettingsGroup>
-        </CollapsiblePanel>
-      </Collapsible>
-    </section>
-  );
-}
-
 function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
   const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
   const sendShortcutOptions = [
@@ -2591,7 +2373,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const hasServerTargets = connectedEnvironments.length > 0;
   const [backgroundActivityDialogOpen, setBackgroundActivityDialogOpen] = useState(false);
-  const mixedResponseStreamingMode = useScopedSettingsMixed(["responseStreamingMode"]);
   const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
     readLastEnabledProjectGroupingMode(),
   );
@@ -2603,11 +2384,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (target) => target.serverConfig?.environment.capabilities.threadAutoSettlement === true,
-    );
-  const supportsRestartContinuation =
-    connectedEnvironments.length > 0 &&
-    connectedEnvironments.every(
-      (target) => target.serverConfig?.environment.capabilities.threadRestartContinuation === true,
     );
 
   const textGenerationProviders = serverProviders.filter(
@@ -2820,31 +2596,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 </Select>
               }
             />
-            <SettingsRow
-              {...searchableSetting("unpin-confirmation")}
-              description="Ask before a chat leaves the pinned section."
-              resetAction={
-                settings.confirmThreadUnpin !== DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin ? (
-                  <SettingResetButton
-                    label="unpin confirmation"
-                    onClick={() =>
-                      updateSettings({
-                        confirmThreadUnpin: DEFAULT_UNIFIED_SETTINGS.confirmThreadUnpin,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.confirmThreadUnpin}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ confirmThreadUnpin: Boolean(checked) })
-                  }
-                  aria-label="Confirm chat unpinning"
-                />
-              }
-            />
 
             <SettingsRow
               {...searchableSetting("show-step-updates")}
@@ -2866,32 +2617,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     updateSettings({ showStepUpdates: Boolean(checked) })
                   }
                   aria-label="Show step updates"
-                />
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("archive-confirmation")}
-              description="Ask for a second click on the archive button before Leonidas archives a chat."
-              resetAction={
-                settings.confirmThreadArchive !== DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive ? (
-                  <SettingResetButton
-                    label="archive confirmation"
-                    onClick={() =>
-                      updateSettings({
-                        confirmThreadArchive: DEFAULT_UNIFIED_SETTINGS.confirmThreadArchive,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.confirmThreadArchive}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ confirmThreadArchive: Boolean(checked) })
-                  }
-                  aria-label="Confirm chat archiving"
                 />
               }
             />
@@ -3144,12 +2869,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               <ResetSectionButton
                 label="composer"
                 keys={[
-                  "showSkillsInSlashMenu",
-                  "composerSuggestSkillCap",
-                  "composerAutoPickEngine",
-                  "composerAutoPickOpenRouterModel",
-                  "composerAutoPickGroqModel",
-                  "composerAutoPickLocalModel",
                   "skillFolders",
                   "composerPromptPredictionEnabled",
                   "composerRichTextEnabled",
@@ -3158,154 +2877,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               />
             }
           >
-            <SettingsRow
-              {...searchableSetting("skills-in-slash-menu")}
-              description="Also show skills in the / menu. Skills always show when you type $."
-              resetAction={
-                settings.showSkillsInSlashMenu !==
-                DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
-                  <SettingResetButton
-                    label="skills in slash menu"
-                    onClick={() =>
-                      updateSettings({
-                        showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.showSkillsInSlashMenu}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
-                  }
-                  aria-label="Show skills in slash menu"
-                />
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("suggest-skill-cap")}
-              description="The Auto-pick skills button above the message box keeps your message to this many skills in total. It may add fewer, or none."
-              resetAction={
-                settings.composerSuggestSkillCap !==
-                DEFAULT_UNIFIED_SETTINGS.composerSuggestSkillCap ? (
-                  <SettingResetButton
-                    label="skill limit for Auto-pick"
-                    onClick={() =>
-                      updateSettings({
-                        composerSuggestSkillCap: DEFAULT_UNIFIED_SETTINGS.composerSuggestSkillCap,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={String(settings.composerSuggestSkillCap)}
-                  onValueChange={(value) => {
-                    const cap = Number(value);
-                    if (Number.isInteger(cap) && cap >= 1 && cap <= 5) {
-                      updateSettings({ composerSuggestSkillCap: cap });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-auto min-w-0"
-                    aria-label="Skill limit for Auto-pick"
-                  >
-                    <SelectValue>{settings.composerSuggestSkillCap}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <SelectItem key={n} value={String(n)}>
-                        {n}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("auto-pick-engine")}
-              description="Which model chooses skills for Auto-pick. Automatic tries a free OpenRouter model, then the Groq key Scribe uses, then a local model if you name one. It never uses your chat plan. Keywords only calls no model."
-              resetAction={
-                settings.composerAutoPickEngine !==
-                  DEFAULT_UNIFIED_SETTINGS.composerAutoPickEngine ||
-                settings.composerAutoPickOpenRouterModel !==
-                  DEFAULT_UNIFIED_SETTINGS.composerAutoPickOpenRouterModel ||
-                settings.composerAutoPickGroqModel !==
-                  DEFAULT_UNIFIED_SETTINGS.composerAutoPickGroqModel ||
-                settings.composerAutoPickLocalModel !==
-                  DEFAULT_UNIFIED_SETTINGS.composerAutoPickLocalModel ? (
-                  <SettingResetButton
-                    label="the Auto-pick model"
-                    onClick={() =>
-                      updateSettings({
-                        composerAutoPickEngine: DEFAULT_UNIFIED_SETTINGS.composerAutoPickEngine,
-                        composerAutoPickOpenRouterModel:
-                          DEFAULT_UNIFIED_SETTINGS.composerAutoPickOpenRouterModel,
-                        composerAutoPickGroqModel:
-                          DEFAULT_UNIFIED_SETTINGS.composerAutoPickGroqModel,
-                        composerAutoPickLocalModel:
-                          DEFAULT_UNIFIED_SETTINGS.composerAutoPickLocalModel,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={settings.composerAutoPickEngine}
-                  onValueChange={(value) => {
-                    const engine = AUTO_PICK_ENGINE_LABELS.find((item) => item.value === value);
-                    if (engine) updateSettings({ composerAutoPickEngine: engine.value });
-                  }}
-                >
-                  <SelectTrigger size="sm" className="w-auto min-w-0" aria-label="Auto-pick model">
-                    <SelectValue>
-                      {AUTO_PICK_ENGINE_LABELS.find(
-                        (item) => item.value === settings.composerAutoPickEngine,
-                      )?.label ?? settings.composerAutoPickEngine}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {AUTO_PICK_ENGINE_LABELS.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-            {settings.composerAutoPickEngine !== "keyword" &&
-            settings.composerAutoPickEngine !== "chat" ? (
-              <SettingsRow
-                {...searchableSetting("auto-pick-models")}
-                description="The model id each engine runs. Free OpenRouter models allow about 50 requests a day. Groq uses the key you saved for Scribe, and its Qwen model may bill your Groq account. Leave an id empty to skip that engine."
-              >
-                <AutoPickModelFields
-                  openRouterModel={settings.composerAutoPickOpenRouterModel}
-                  groqModel={settings.composerAutoPickGroqModel}
-                  localModel={settings.composerAutoPickLocalModel}
-                  onChange={(patch) =>
-                    updateSettings({
-                      ...(patch.openRouterModel !== undefined
-                        ? { composerAutoPickOpenRouterModel: patch.openRouterModel }
-                        : {}),
-                      ...(patch.groqModel !== undefined
-                        ? { composerAutoPickGroqModel: patch.groqModel }
-                        : {}),
-                      ...(patch.localModel !== undefined
-                        ? { composerAutoPickLocalModel: patch.localModel }
-                        : {}),
-                    })
-                  }
-                />
-              </SettingsRow>
-            ) : null}
             <SettingsRow
               {...searchableSetting("skill-folders")}
               description="Put skills in your own folders. The / menu shows each folder as one row. Skills with a category or a source also group themselves."
@@ -3334,7 +2905,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               }
             />
 
-            <PromptPredictionSettings />
             <SettingsRow
               {...searchableSetting("composer-rich-text")}
               description="Show formatted Markdown as you type."
@@ -3398,7 +2968,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             headerAction={
               <ResetSectionButton
                 label="diff"
-                keys={["diffIgnoreWhitespace", "diffFilesCollapsed", "diffLayout"]}
+                keys={["diffIgnoreWhitespace", "diffFilesCollapsed"]}
               />
             }
           >
@@ -3466,46 +3036,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     </SelectItem>
                     <SelectItem hideIndicator value="collapsed">
                       Collapsed
-                    </SelectItem>
-                  </SelectPopup>
-                </Select>
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("diff-layout")}
-              description="Show changes stacked or side by side. The switch in the changes toolbar also changes this."
-              resetAction={
-                settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? (
-                  <SettingResetButton
-                    label="layout of changes"
-                    onClick={() =>
-                      updateSettings({ diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={settings.diffLayout}
-                  onValueChange={(value) => {
-                    if (value === "stacked" || value === "split") {
-                      updateSettings({ diffLayout: value });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full sm:w-40"
-                    aria-label="Layout of changes"
-                  >
-                    <SelectValue>{DIFF_LAYOUT_LABELS[settings.diffLayout]}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem hideIndicator value="stacked">
-                      {DIFF_LAYOUT_LABELS.stacked}
-                    </SelectItem>
-                    <SelectItem hideIndicator value="split">
-                      {DIFF_LAYOUT_LABELS.split}
                     </SelectItem>
                   </SelectPopup>
                 </Select>
@@ -3792,9 +3322,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                         onPromptChange={() => {}}
                         modelOptions={textGenModelOptions}
                         allowPromptInjectedEffort={false}
-                        planModeEnabled={
-                          settings.planModeEnabled || selectsPlanAgent(textGenModelOptions)
-                        }
+                        planModeEnabled={selectsPlanAgent(textGenModelOptions)}
                         triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                         onModelOptionsChange={(nextOptions) => {
                           updateSettings({
@@ -3826,7 +3354,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 searchableSetting("subagent-banned-models").id,
                 searchableSetting("subagent-pinned-models").id,
                 searchableSetting("subagent-daily-cap").id,
-                searchableSetting("response-streaming").id,
               ]}
             >
               <SettingsRow
@@ -3940,59 +3467,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   </div>
                 }
               />
-              <SettingsRow
-                serverScoped
-                settingKeys={["responseStreamingMode"]}
-                {...searchableSetting("response-streaming")}
-                description={
-                  mixedResponseStreamingMode
-                    ? "The chosen places use different modes."
-                    : RESPONSE_STREAMING_MODE_DESCRIPTIONS[settings.responseStreamingMode]
-                }
-                resetAction={
-                  settings.responseStreamingMode !==
-                  DEFAULT_UNIFIED_SETTINGS.responseStreamingMode ? (
-                    <SettingResetButton
-                      label="response streaming"
-                      onClick={() =>
-                        updateSettings({
-                          responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
-                        })
-                      }
-                    />
-                  ) : null
-                }
-                control={
-                  <Select
-                    value={mixedResponseStreamingMode ? null : settings.responseStreamingMode}
-                    onValueChange={(value) => {
-                      if (value === "turn" || value === "paragraph") {
-                        updateSettings({ responseStreamingMode: value });
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full sm:w-56"
-                      aria-label="Show replies as they are written"
-                    >
-                      <SelectValue>
-                        {(value: ResponseStreamingMode | null) =>
-                          value === null ? "Mixed" : RESPONSE_STREAMING_MODE_LABELS[value]
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup align="end" alignItemWithTrigger={false}>
-                      <SelectItem hideIndicator value="turn">
-                        {RESPONSE_STREAMING_MODE_LABELS.turn}
-                      </SelectItem>
-                      <SelectItem hideIndicator value="paragraph">
-                        {RESPONSE_STREAMING_MODE_LABELS.paragraph}
-                      </SelectItem>
-                    </SelectPopup>
-                  </Select>
-                }
-              />
             </AdvancedSettings>
           </SettingsSection>
         </>
@@ -4043,79 +3517,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <CacheSettings />
           </SettingsSection>
           <SettingsSection id="upkeep" title="Upkeep">
-            <SettingsRow
-              serverScoped
-              settingKeys={["enableProviderUpdateChecks"]}
-              {...searchableSetting("provider-update-checks")}
-              description="Check if a newer version of an installed AI service program is available."
-              resetAction={
-                settings.enableProviderUpdateChecks !==
-                DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks ? (
-                  <SettingResetButton
-                    label="AI service update checks"
-                    onClick={() =>
-                      updateSettings({
-                        enableProviderUpdateChecks:
-                          DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <ScopedSwitch
-                  settingKeys={["enableProviderUpdateChecks"]}
-                  checked={settings.enableProviderUpdateChecks}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ enableProviderUpdateChecks: Boolean(checked) })
-                  }
-                  aria-label="Check AI service versions"
-                />
-              }
-            />
-            <AdvancedSettings
-              targetIds={[
-                searchableSetting("continue-threads-after-server-update").id,
-                searchableSetting("background-activity").id,
-              ]}
-            >
-              <SettingsRow
-                {...searchableSetting("continue-threads-after-server-update")}
-                serverScoped
-                settingKeys={["continueThreadsAfterServerUpdate"]}
-                description="Continue stopped chats by themselves after an update, a crash, or a restart of the chosen computers."
-                status={
-                  !supportsRestartContinuation
-                    ? "All chosen computers must support this."
-                    : undefined
-                }
-                resetAction={
-                  supportsRestartContinuation &&
-                  settings.continueThreadsAfterServerUpdate !==
-                    EFFECTIVE_SERVER_SETTINGS_DEFAULTS.continueThreadsAfterServerUpdate ? (
-                    <SettingResetButton
-                      label="continue chats after restarts"
-                      onClick={() =>
-                        updateSettings({
-                          continueThreadsAfterServerUpdate:
-                            EFFECTIVE_SERVER_SETTINGS_DEFAULTS.continueThreadsAfterServerUpdate,
-                        })
-                      }
-                    />
-                  ) : null
-                }
-                control={
-                  <ScopedSwitch
-                    settingKeys={["continueThreadsAfterServerUpdate"]}
-                    checked={settings.continueThreadsAfterServerUpdate}
-                    disabled={!supportsRestartContinuation}
-                    onCheckedChange={(checked) =>
-                      updateSettings({ continueThreadsAfterServerUpdate: Boolean(checked) })
-                    }
-                    aria-label="Continue chats after restarts"
-                  />
-                }
-              />
+            <AdvancedSettings targetIds={[searchableSetting("background-activity").id]}>
               <SettingsRow
                 serverScoped
                 settingKeys={["backgroundActivity"]}
@@ -4263,7 +3665,13 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           />
         </SettingsSection>
       ) : null}
-      {page === "labs" ? <LegacyFeaturesSection /> : null}
+      {page === "labs" ? (
+        <SettingsSection title="Labs">
+          <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
+            Nothing to try here yet.
+          </p>
+        </SettingsSection>
+      ) : null}
     </SettingsPageContainer>
   );
 }

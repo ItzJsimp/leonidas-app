@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import * as Effect from "effect/Effect";
 
+import { keepDamagedCopy } from "../damagedFile.ts";
 import { nextAutonomy, type Record_ } from "./autonomy.ts";
 import { pickEngine, type Window } from "./arbitrage.ts";
 import { afterFailure, type Brakes, type Conditions, type Duty, type DutyCard } from "./duty.ts";
@@ -41,6 +42,8 @@ export interface DutyState {
   readonly attempts: Readonly<Record<string, number>>;
   /** Who filed each card the agents made, for the daily new-card cap. */
   readonly created: Readonly<Record<string, { readonly by: string; readonly at: string }>>;
+  /** What Duty runs on paid engines cost today, for the daily dollar cap. Resets on a new day. */
+  readonly spent: { readonly day: string; readonly usd: number };
   /** The one-line reason each on-duty agent is idle (L1). */
   readonly idle: Readonly<Record<string, string>>;
 }
@@ -54,23 +57,31 @@ export const EMPTY_STATE: DutyState = {
   active: {},
   attempts: {},
   created: {},
+  spent: { day: "", usd: 0 },
   idle: {},
 };
+
+const dayOf = (date: Date) => date.toLocaleDateString("en-CA");
 
 /** Where one install keeps its Duty state. */
 export const dutyStateFile = (stateDir: string) => NodePath.join(stateDir, "duties.json");
 
+/** A damaged file reads as paused: the lost limits could be the ones that stop a paid run. */
 export function readDutyState(file: string): DutyState {
+  if (!NodeFS.existsSync(file)) return EMPTY_STATE;
   try {
     return { ...EMPTY_STATE, ...(JSON.parse(NodeFS.readFileSync(file, "utf8")) as DutyState) };
   } catch {
-    return EMPTY_STATE;
+    keepDamagedCopy(file);
+    return { ...EMPTY_STATE, pausedAll: true };
   }
 }
 
 export function writeDutyState(file: string, state: DutyState): void {
   NodeFS.mkdirSync(NodePath.dirname(file), { recursive: true });
-  NodeFS.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+  // A rename is one step, so a crash cannot leave half a file.
+  NodeFS.writeFileSync(`${file}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
+  NodeFS.renameSync(`${file}.tmp`, file);
 }
 
 /** A board card with the fields the loop needs. */
@@ -97,7 +108,8 @@ export interface DutyPorts {
   readonly stateFile: string;
   readonly heartbeatFile: string;
   readonly cards: Effect.Effect<ReadonlyArray<LoopCard>>;
-  readonly conditions: Effect.Effect<Conditions>;
+  /** What the brakes read for this engine. Null means no engine is usable now. */
+  readonly conditions: (engine: string | null) => Effect.Effect<Conditions>;
   readonly windows: Effect.Effect<ReadonlyArray<Window>>;
   /** Starts one engine run on a card. `error` is the failed run's error, for the retry. */
   readonly start: (input: {
@@ -107,6 +119,8 @@ export interface DutyPorts {
     readonly error?: string;
   }) => Effect.Effect<{ readonly threadId: string }>;
   readonly poll: (run: ActiveRun) => Effect.Effect<PollResult>;
+  /** Dollars a finished run cost on a paid engine, or 0 on a plan or local engine. */
+  readonly cost: (run: ActiveRun) => Effect.Effect<number>;
   /** Reruns the card's gates. A gate the runner cannot rerun counts as not passed. */
   readonly gates: (card: LoopCard) => Effect.Effect<ReadonlyArray<GateResult>>;
   readonly settle: (card: LoopCard, to: SettleTo, note: string) => Effect.Effect<void>;
@@ -177,6 +191,10 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     }
     const { [run.slug]: _gone, ...active } = state.active;
     touched.add(run.slug);
+    // A run's own spend counts toward the daily cap, whether it passed or failed.
+    const today = dayOf(ports.now());
+    const before = state.spent.day === today ? state.spent.usd : 0;
+    state = { ...state, spent: { day: today, usd: before + (yield* ports.cost(run)) } };
     const card = cards.find((item) => item.slug === run.slug);
     const duty = dutyOf(run.agentId, run.stage);
     save({ ...state, active });
@@ -213,9 +231,12 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
   }
 
   // 2. Pick up waiting cards. runnerTick writes the heartbeat and costs no model call when idle.
-  const conditions = yield* ports.conditions;
   const windows = yield* ports.windows;
   for (const duty of state.duties) {
+    const engine = duty.engine === "auto" ? pickEngine(windows, ports.now()) : duty.engine;
+    const read = yield* ports.conditions(engine);
+    const own = state.spent.day === dayOf(ports.now()) ? state.spent.usd : 0;
+    const conditions = { ...read, dollarsToday: read.dollarsToday + own };
     const dutyCards: DutyCard[] = cards.map((card) => ({
       slug: card.slug,
       stage: card.stage,
@@ -253,7 +274,6 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     if (state.idle[duty.agentId] !== idle) {
       save({ ...state, idle: { ...state.idle, [duty.agentId]: idle } });
     }
-    const engine = duty.engine === "auto" ? pickEngine(windows, ports.now()) : duty.engine;
     if (engine === null) continue;
     for (const slug of picked) {
       const card = cards.find((item) => item.slug === slug);

@@ -132,6 +132,8 @@ it.layer(NodeServices.layer)("PreviewBrowser", (it) => {
       const abandoned = path.join(installRoot, ".install-abandoned");
       yield* fs.makeDirectory(active);
       yield* fs.makeDirectory(abandoned);
+      // Windows cannot store a time before 1970, where the test clock starts.
+      yield* TestClock.adjust("1 day");
       const twoHoursAgo = DateTime.toDate(DateTime.subtract(yield* DateTime.now, { hours: 2 }));
       yield* fs.utimes(abandoned, twoHoursAgo, twoHoursAgo);
       expect(yield* browser.installed).toEqual(Option.none());

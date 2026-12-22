@@ -13,6 +13,9 @@ import {
 } from "./ClaudeSkills.ts";
 import { planClaudeSkillDispatch } from "./ClaudeSkillDispatch.ts";
 
+// A Leonidas session sets this, and the developer's core skills would join every result.
+delete process.env.LEONIDAS_CORE_SKILLS_PLUGIN_DIR;
+
 // `approxTokens` tracks file length, so these assertions compare the rest.
 const withoutSize = (skills: ReadonlyArray<{ readonly approxTokens?: number | undefined }>) =>
   skills.map(({ approxTokens: _approxTokens, ...rest }) => rest);

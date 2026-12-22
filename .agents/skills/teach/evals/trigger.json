@@ -1,0 +1,85 @@
+{
+  "description_sha256": "e1d32b944c34a2ca368a7fa8985ab5514ff9c1b083f8df33a19f6de975e20119",
+  "queries": [
+    {
+      "query": "teach me how git rebase works step by step",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to learn docker from zero, teach me",
+      "should_trigger": true
+    },
+    {
+      "query": "explain how this works but quiz me as we go",
+      "should_trigger": true
+    },
+    {
+      "query": "teach me react hooks with questions along the way",
+      "should_trigger": true
+    },
+    {
+      "query": "help me learn sql, ask me questions so i actually get it",
+      "should_trigger": true
+    },
+    {
+      "query": "walk me through how dns works and check my understanding",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to understand closures, teach me",
+      "should_trigger": true
+    },
+    {
+      "query": "teach me how to use tmux",
+      "should_trigger": true
+    },
+    {
+      "query": "can you tutor me on async await one step at a time",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to learn rust, start from the basics and test me",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are my left sock and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would my left sock order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of my left sock in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight my left sock or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

@@ -32,10 +32,17 @@ $queue = Join-Path $common 'leonidas-queue'
 $done = Join-Path $queue 'done'
 New-Item -ItemType Directory -Force -Path $done | Out-Null
 function Pending { @(Get-ChildItem -LiteralPath $queue -Filter '*.json' -File | Sort-Object Name) }
+# The running lander holds lander.lock open, so a lock that opens means no lander is alive.
+function Test-LanderAlive {
+    try { [System.IO.File]::Open((Join-Path $queue 'lander.lock'), 'OpenOrCreate', 'ReadWrite', 'None').Dispose(); $false }
+    catch [System.IO.IOException] { $true }
+}
 
 if ($Status) {
     $p = Pending
     "queue: $($p.Count) waiting"
+    "lander: $(if (Test-LanderAlive) { 'running' } else { 'none' })"
+    if ($p.Count) { "oldest: $([int]((Get-Date) - $p[0].CreationTime).TotalMinutes) min" }
     $p | ForEach-Object { $e = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json; "  $($_.BaseName) $($e.branch)" }
     Get-ChildItem -LiteralPath $done -Filter '*.json' | Sort-Object Name -Descending | Select-Object -First 5 |
         ForEach-Object { $r = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json; "  done $($_.BaseName) $($r.branch): $($r.status) $($r.sha)" }
@@ -46,12 +53,16 @@ $id = $null
 if ($Branch) {
     git rev-parse --verify -q "refs/heads/$Branch" | Out-Null
     if ($LASTEXITCODE) { Write-Error "No local branch '$Branch'."; exit 1 }
-    # Ticks plus a random part: sorts by submit time and never collides.
-    $id = '{0:D19}-{1}' -f [DateTime]::UtcNow.Ticks, [guid]::NewGuid().ToString('N').Substring(0, 6)
-    [ordered]@{ branch = $Branch; task = $Task; submittedAt = (Get-Date).ToString('o') } | ConvertTo-Json |
-        Set-Content -LiteralPath (Join-Path $queue "$id.tmp")
-    Move-Item -LiteralPath (Join-Path $queue "$id.tmp") -Destination (Join-Path $queue "$id.json")
-    "queued: $Branch as $id"
+    $dup = Pending | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json).branch -eq $Branch } | Select-Object -First 1
+    if ($dup) { $id = $dup.BaseName; "already queued: $Branch as $id" }
+    else {
+        # Ticks plus a random part: sorts by submit time and never collides.
+        $id = '{0:D19}-{1}' -f [DateTime]::UtcNow.Ticks, [guid]::NewGuid().ToString('N').Substring(0, 6)
+        [ordered]@{ branch = $Branch; task = $Task; submittedAt = (Get-Date).ToString('o') } | ConvertTo-Json |
+            Set-Content -LiteralPath (Join-Path $queue "$id.tmp")
+        Move-Item -LiteralPath (Join-Path $queue "$id.tmp") -Destination (Join-Path $queue "$id.json")
+        "queued: $Branch as $id"
+    }
     # Opt-in hot apply: build the branch for the installed app now, while the gate still runs.
     # The main checkout's stager is used because this worktree is removed after the landing.
     try {
@@ -250,17 +261,25 @@ function Invoke-Land($file) {
 }
 
 # Drain. Re-check after the lock is released, so an entry queued at that moment is never stranded.
-while ((Pending).Count -gt 0) {
-    try { $lock = [System.IO.File]::Open((Join-Path $queue 'lander.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
-    catch [System.IO.IOException] { "another lander is running; it will land the queue"; break }
-    try { while ($next = Pending | Select-Object -First 1) { Invoke-Land $next } }
-    finally { $lock.Dispose() }
+function Invoke-Drain {
+    while ((Pending).Count -gt 0) {
+        try { $lock = [System.IO.File]::Open((Join-Path $queue 'lander.lock'), 'OpenOrCreate', 'ReadWrite', 'None') }
+        catch [System.IO.IOException] { "another lander is running; it will land the queue"; return }
+        try { while ($next = Pending | Select-Object -First 1) { Invoke-Land $next } }
+        finally { $lock.Dispose() }
+    }
 }
+Invoke-Drain
 
 if ($Wait -and $id) {
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     $result = Join-Path $done "$id.json"
-    while (-not (Test-Path -LiteralPath $result) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+    $nextCheck = (Get-Date).AddSeconds(30)
+    while (-not (Test-Path -LiteralPath $result) -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 2
+        # The lander may have died (a restart kills it). A free lock with waiting entries means we take over.
+        if ((Get-Date) -ge $nextCheck) { $nextCheck = (Get-Date).AddSeconds(30); if (-not (Test-LanderAlive)) { Invoke-Drain } }
+    }
     if (-not (Test-Path -LiteralPath $result)) { "timeout: $Branch is still in the queue"; exit 3 }
     $r = Get-Content -LiteralPath $result -Raw | ConvertFrom-Json
     "result: $($r.status) $($r.sha)"

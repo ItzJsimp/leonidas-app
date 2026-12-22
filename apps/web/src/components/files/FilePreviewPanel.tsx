@@ -82,6 +82,7 @@ import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
+import { FileConflictBar } from "./FileConflictBar";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { RenderedMarkdownSurface } from "./RenderedMarkdownSurface";
 import {
@@ -908,6 +909,12 @@ function EditableFileSurface({
 
   return (
     <EditProvider createEditor={createFileEditor}>
+      <FileConflictBar
+        environmentId={environmentId}
+        cwd={cwd}
+        relativePath={relativePath}
+        saveCoordinator={saveCoordinator}
+      />
       <div ref={surfaceRef} className="flex min-h-0 flex-1">
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"

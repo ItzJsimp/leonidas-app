@@ -61,13 +61,3 @@ export function describeSkillUses(uses: ReadonlyArray<AssistantSkillUse>): strin
   }
   return `Used ${uses.length} skills`;
 }
-
-/** The sentence the Stop button puts in the message box. It asks, it does not force. */
-export function stopSkillMessage(name: string): string {
-  return `Do not use the ${name} skill in this chat.`;
-}
-
-/** The sentence Allow again puts in the message box. */
-export function allowSkillMessage(name: string): string {
-  return `You may use the ${name} skill again in this chat.`;
-}

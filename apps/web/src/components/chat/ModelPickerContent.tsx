@@ -189,7 +189,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
    */
   modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
   terminalOpen: boolean;
-  onRequestClose?: () => void;
+  /** `"escape"` when the user pressed Escape, so focus goes back to the trigger. */
+  onRequestClose?: (reason?: "escape") => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
@@ -941,6 +942,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             <ComboboxSearchInput
               ref={searchInputRef}
               placeholder="Search models..."
+              aria-label="Search models"
               value={searchQuery}
               onChange={(e) => {
                 if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
@@ -977,7 +979,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 if (e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
-                  props.onRequestClose?.();
+                  props.onRequestClose?.("escape");
                   return;
                 }
                 if (e.key === "Enter" && highlightedModelKeyRef.current) {

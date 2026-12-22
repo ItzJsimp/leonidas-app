@@ -1,0 +1,85 @@
+{
+  "description_sha256": "f0fbe860f248cbc9911447b053df45bbab9dc6884dd1049de49698a0c6548467",
+  "queries": [
+    {
+      "query": "implement the whole spec on one integration branch with a subagent per ticket",
+      "should_trigger": true
+    },
+    {
+      "query": "/implement-spec",
+      "should_trigger": true
+    },
+    {
+      "query": "the tickets are done, build them all in parallel worktrees",
+      "should_trigger": true
+    },
+    {
+      "query": "fan out one implementer per ticket and merge them on an integration branch",
+      "should_trigger": true
+    },
+    {
+      "query": "run the spec to completion with separate worktrees for each ticket",
+      "should_trigger": true
+    },
+    {
+      "query": "after to-tickets, build every ticket with its own subagent",
+      "should_trigger": true
+    },
+    {
+      "query": "use one integration branch and one worktree per ticket to build this spec",
+      "should_trigger": true
+    },
+    {
+      "query": "spin up an implementer for each ticket and collect the results on one branch",
+      "should_trigger": true
+    },
+    {
+      "query": "build the full spec in parallel, one agent per ticket",
+      "should_trigger": true
+    },
+    {
+      "query": "take the ticket set and implement all of it across isolated worktrees",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a lonely cloud and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a lonely cloud order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a lonely cloud",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a lonely cloud in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a lonely cloud or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

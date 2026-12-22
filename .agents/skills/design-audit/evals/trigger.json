@@ -1,0 +1,85 @@
+{
+  "description_sha256": "b6a68ac9d6059ce6b839651989683bbf9a9cb2591638bc04fad2e8ff19b3d772",
+  "queries": [
+    {
+      "query": "score this screen against the design rubric",
+      "should_trigger": true
+    },
+    {
+      "query": "take screenshots at three sizes and tell me what fails",
+      "should_trigger": true
+    },
+    {
+      "query": "audit how this page looks and give pass fail fixes",
+      "should_trigger": true
+    },
+    {
+      "query": "i changed the ui, check that it still looks right",
+      "should_trigger": true
+    },
+    {
+      "query": "review the built dashboard and polish list",
+      "should_trigger": true
+    },
+    {
+      "query": "run a design audit on the settings page",
+      "should_trigger": true
+    },
+    {
+      "query": "check the layout of this screen at phone tablet and desktop sizes",
+      "should_trigger": true
+    },
+    {
+      "query": "grade the visual quality of what we just built",
+      "should_trigger": true
+    },
+    {
+      "query": "does this built page pass the design checks, show the fixes",
+      "should_trigger": true
+    },
+    {
+      "query": "audit the finished ui against the rubric with screenshots",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are seven snakes and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would seven snakes order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by seven snakes",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of seven snakes in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight seven snakes or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

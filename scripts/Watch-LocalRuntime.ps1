@@ -29,6 +29,8 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $main = Split-Path -Parent (git -C $repo rev-parse --path-format=absolute --git-common-dir)
 git -C $main fetch -q origin main
 if ($LASTEXITCODE) { Write-Error 'fetch failed'; exit 1 }
+# The stager runs from the main checkout, so keep it on origin/main. ff-only never discards local work: it just fails.
+git -C $main merge --ff-only -q origin/main 2>$null
 $sha = (git -C $main rev-parse origin/main).Trim()
 
 # shortcut: a failed or refused sha is tried once, not retried until main moves again.
@@ -38,7 +40,7 @@ if (Test-Path -LiteralPath (Join-Path $root "slots/$sha/slot.json")) { exit 0 }
 
 # A running stage skips any other sha, so wait: marking it tried now would lose it.
 $lock = Join-Path $root 'stage.lock'
-if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalHours -lt 1) { exit 0 }
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 15) { exit 0 }
 
 if ($DryRun) { "would stage $sha"; exit 0 }
 Set-Content -LiteralPath $last -Value $sha

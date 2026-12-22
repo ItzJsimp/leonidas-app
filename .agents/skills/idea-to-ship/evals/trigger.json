@@ -1,0 +1,85 @@
+{
+  "description_sha256": "08fcba8542d4c8f329c9623dde9ed195a5e18a5263417cab34f319cfbd6fa237",
+  "queries": [
+    {
+      "query": "build a dark mode toggle for the settings page",
+      "should_trigger": true
+    },
+    {
+      "query": "add a csv export feature to the reports screen",
+      "should_trigger": true
+    },
+    {
+      "query": "run the full workflow for adding user avatars",
+      "should_trigger": true
+    },
+    {
+      "query": "i want to add search to the app, take it from idea to ship",
+      "should_trigger": true
+    },
+    {
+      "query": "change the login flow so it remembers the device, do the whole process",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the checkout bug end to end with spec, tests and review",
+      "should_trigger": true
+    },
+    {
+      "query": "add a notifications feature and carry it all the way through",
+      "should_trigger": true
+    },
+    {
+      "query": "let's build a new onboarding feature, define it, build it, ship it",
+      "should_trigger": true
+    },
+    {
+      "query": "implement tags on tasks using the full idea to ship flow",
+      "should_trigger": true
+    },
+    {
+      "query": "add rate limiting to the api, from definition through ship",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a grumpy toaster and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a grumpy toaster order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a grumpy toaster",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a grumpy toaster in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a grumpy toaster or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

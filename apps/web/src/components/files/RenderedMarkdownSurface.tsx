@@ -2,6 +2,7 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import { ScrollArea } from "~/components/ui/scroll-area";
 
+import { FileConflictBar } from "./FileConflictBar";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { setMarkdownTaskChecked } from "./filePreviewMode";
 import { setFrontmatterValue } from "./frontmatter.logic";
@@ -45,24 +46,35 @@ export function RenderedMarkdownSurface({
   };
 
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <FileMarkdownPreview
-        text={contents}
+    <>
+      <FileConflictBar
+        environmentId={environmentId}
         cwd={cwd}
         relativePath={relativePath}
-        threadRef={threadRef}
-        onTaskListChange={
-          readOnly
-            ? undefined
-            : ({ markerOffset, checked }) =>
-                updateContents((current) => setMarkdownTaskChecked(current, markerOffset, checked))
-        }
-        onPropertyChange={
-          readOnly
-            ? undefined
-            : (key, value) => updateContents((current) => setFrontmatterValue(current, key, value))
-        }
+        saveCoordinator={saveCoordinator}
       />
-    </ScrollArea>
+      <ScrollArea className="min-h-0 flex-1">
+        <FileMarkdownPreview
+          text={contents}
+          cwd={cwd}
+          relativePath={relativePath}
+          threadRef={threadRef}
+          onTaskListChange={
+            readOnly
+              ? undefined
+              : ({ markerOffset, checked }) =>
+                  updateContents((current) =>
+                    setMarkdownTaskChecked(current, markerOffset, checked),
+                  )
+          }
+          onPropertyChange={
+            readOnly
+              ? undefined
+              : (key, value) =>
+                  updateContents((current) => setFrontmatterValue(current, key, value))
+          }
+        />
+      </ScrollArea>
+    </>
   );
 }

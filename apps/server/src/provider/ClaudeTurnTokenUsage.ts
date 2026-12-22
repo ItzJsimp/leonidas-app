@@ -55,7 +55,13 @@ function withEarlierSegmentUsage(
 }
 
 export function normalizeClaudeTurnTokenUsage(
-  result: { readonly subtype: SDKResultMessage["subtype"]; readonly usage?: unknown } | undefined,
+  result:
+    | {
+        readonly subtype: SDKResultMessage["subtype"];
+        readonly usage?: unknown;
+        readonly total_cost_usd?: unknown;
+      }
+    | undefined,
   hasSubagents: boolean,
   terminalStatus: ProviderRuntimeTurnStatus,
   earlierSegmentUsage: ReadonlyArray<unknown> = [],
@@ -111,6 +117,11 @@ export function normalizeClaudeTurnTokenUsage(
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
     ...(thinkingTokens !== undefined && rawOutputTokens !== undefined
       ? { reasoningTokens: Math.min(rawOutputTokens, thinkingTokens) }
+      : {}),
+    ...(typeof result?.total_cost_usd === "number" &&
+    Number.isFinite(result.total_cost_usd) &&
+    result.total_cost_usd >= 0
+      ? { costUsd: result.total_cost_usd }
       : {}),
     hasSubagents,
   } as const;

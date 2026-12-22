@@ -122,6 +122,23 @@ export const USAGE_TOKEN_BUCKETS = [
   "over_1m",
 ] as const;
 
+/** Dollar cost of one turn in coarse steps, so no exact amount leaves the machine. */
+export const USAGE_COST_BUCKETS = [
+  "under_1c",
+  "1c_10c",
+  "10c_1usd",
+  "1usd_10usd",
+  "over_10usd",
+] as const;
+
+export function costBucket(usd: number | undefined): string | undefined {
+  if (usd === undefined || !Number.isFinite(usd) || usd <= 0) return undefined;
+  if (usd < 0.01) return USAGE_COST_BUCKETS[0];
+  if (usd < 0.1) return USAGE_COST_BUCKETS[1];
+  if (usd < 1) return USAGE_COST_BUCKETS[2];
+  return usd < 10 ? USAGE_COST_BUCKETS[3] : USAGE_COST_BUCKETS[4];
+}
+
 export function tokenBucket(total: number): string | undefined {
   if (!Number.isFinite(total) || total <= 0) return undefined;
   if (total < 1_000) return USAGE_TOKEN_BUCKETS[0];
@@ -229,6 +246,9 @@ export function sanitizeUsageProperties(
   if (name === "turn_tokens") {
     if ((USAGE_TOKEN_BUCKETS as readonly unknown[]).includes(properties.tokens_bucket)) {
       clean.tokens_bucket = properties.tokens_bucket as string;
+    }
+    if ((USAGE_COST_BUCKETS as readonly unknown[]).includes(properties.cost_bucket)) {
+      clean.cost_bucket = properties.cost_bucket as string;
     }
     if (USAGE_PROVIDER_IDS.includes(properties.provider as string)) {
       clean.provider = properties.provider as string;

@@ -1,6 +1,13 @@
+// @effect-diagnostics nodeBuiltinImport:off -- The test builds a temporary slot folder with sync Node calls.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  applyLocalRuntimeWeb,
+  isWebOnlyLocalUpdate,
+  readWebAppliedSha,
   resolveLocalRuntimeSlotSha,
   resolveLocalRuntimeUpdate,
   shouldRelaunchAfterRollback,
@@ -66,5 +73,33 @@ describe("shouldRelaunchAfterRollback", () => {
     expect(shouldRelaunchAfterRollback("abc", JSON.stringify({ healthy: false }))).toBe(true);
     expect(shouldRelaunchAfterRollback("abc", JSON.stringify({ healthy: true }))).toBe(false);
     expect(shouldRelaunchAfterRollback(null, JSON.stringify({ healthy: false }))).toBe(false);
+  });
+});
+
+describe("web-only local updates", () => {
+  const hash = (h?: string) => JSON.stringify({ sha: "x", ...(h ? { serverHash: h } : {}) });
+  it("is web-only only when both slots hold the same server bundle", () => {
+    expect(isWebOnlyLocalUpdate(hash("a"), hash("a"))).toBe(true);
+    expect(isWebOnlyLocalUpdate(hash("a"), hash("b"))).toBe(false);
+    expect(isWebOnlyLocalUpdate(hash(), hash())).toBe(false);
+    expect(isWebOnlyLocalUpdate(null, hash("a"))).toBe(false);
+  });
+
+  it("copies the staged web files into the running slot and records the sha", () => {
+    const state = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "web-only-"));
+    const client = (sha: string) =>
+      NodePath.join(state, "local-runtime", "slots", sha, "apps", "server", "dist", "client");
+    NodeFS.mkdirSync(NodePath.join(client("old"), "assets"), { recursive: true });
+    NodeFS.mkdirSync(NodePath.join(client("new"), "assets"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(client("old"), "index.html"), "old");
+    NodeFS.writeFileSync(NodePath.join(client("new"), "index.html"), "new");
+    NodeFS.writeFileSync(NodePath.join(client("new"), "assets", "a.js"), "js");
+    expect(readWebAppliedSha(state, "old")).toBeNull();
+    expect(applyLocalRuntimeWeb(state, "old", "new")).toBe(true);
+    expect(NodeFS.readFileSync(NodePath.join(client("old"), "index.html"), "utf8")).toBe("new");
+    expect(NodeFS.readFileSync(NodePath.join(client("old"), "assets", "a.js"), "utf8")).toBe("js");
+    expect(readWebAppliedSha(state, "old")).toBe("new");
+    expect(applyLocalRuntimeWeb(state, "old", "missing")).toBe(false);
+    NodeFS.rmSync(state, { recursive: true, force: true });
   });
 });

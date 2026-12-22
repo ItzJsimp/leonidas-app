@@ -33,7 +33,14 @@ import {
   ContentDecideDealResult,
   ContentDealWriteResult,
 } from "./content.ts";
-import { DutiesStatusInput, DutiesStatusResult } from "./duties.ts";
+import {
+  DutiesConfigureInput,
+  DutiesDryRunInput,
+  DutiesDryRunResult,
+  DutiesSetPausedInput,
+  DutiesStatusInput,
+  DutiesStatusResult,
+} from "./duties.ts";
 import { PushError, PushKeyResult, PushSubscriptionInput } from "./push.ts";
 import { EventsAppendInput, EventsSubscribeInput, FeedEventError, FeedUpdate } from "./events.ts";
 import {
@@ -938,6 +945,9 @@ export const WS_METHODS = {
   pushSubscribe: "push.subscribe",
   automationsList: "automations.list",
   dutiesStatus: "duties.status",
+  dutiesConfigure: "duties.configure",
+  dutiesDryRun: "duties.dryRun",
+  dutiesSetPaused: "duties.setPaused",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -1001,6 +1011,7 @@ export const WS_METHODS = {
   projectsPromptCandidates: "projects.promptCandidates",
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
+  projectsReadSkill: "projects.readSkill",
   projectsCancelPromptPrediction: "projects.cancelPromptPrediction",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -3307,6 +3318,33 @@ const WsDutiesStatusRpc = defineWsRpc(WS_METHODS.dutiesStatus, {
   error: EnvironmentAuthorizationError,
 });
 
+/** Saves one agent's Duty and the shared brakes. */
+const WsDutiesConfigureRpc = defineWsRpc(WS_METHODS.dutiesConfigure, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: DutiesConfigureInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Pauses or resumes every Duty. */
+const WsDutiesSetPausedRpc = defineWsRpc(WS_METHODS.dutiesSetPaused, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: DutiesSetPausedInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Replays a Duty on the last 20 finished cards, with no model call. */
+const WsDutiesDryRunRpc = defineWsRpc(WS_METHODS.dutiesDryRun, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: DutiesDryRunInput,
+  success: DutiesDryRunResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Everything that runs by itself: app watchers plus the AIOS automation register. */
 const WsAutomationsListRpc = defineWsRpc(WS_METHODS.automationsList, {
   scope: AuthOrchestrationReadScope,
@@ -3622,6 +3660,33 @@ const WsProjectsPickSkillsRpc = defineWsRpc(WS_METHODS.projectsPickSkills, {
     modelUsed: Schema.Boolean,
     engine: Schema.optionalKey(Schema.Literals(["openrouter", "groq", "local", "chat"])),
     model: Schema.optionalKey(Schema.String),
+  }),
+  error: EnvironmentAuthorizationError,
+});
+
+const WsProjectsReadSkillRpc = defineWsRpc(WS_METHODS.projectsReadSkill, {
+  scope: AuthFilesystemReadScope,
+  category: "workspace",
+  payload: Schema.Struct({
+    /** The AIOS root: `needs` paths resolve against it. */
+    cwd: Schema.String,
+    /** A listed skill's SKILL.md path. Omit it to list the missing `needs` of every skill. */
+    skill: Schema.optionalKey(
+      Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(200)), path: Schema.String }),
+    ),
+  }),
+  success: Schema.Struct({
+    text: Schema.NullOr(Schema.String),
+    library: Schema.NullOr(
+      Schema.Struct({
+        pack: Schema.String,
+        license: Schema.optionalKey(Schema.String),
+        credit: Schema.optionalKey(Schema.String),
+        version: Schema.optionalKey(Schema.String),
+      }),
+    ),
+    needs: Schema.Array(Schema.Struct({ path: Schema.String, found: Schema.Boolean })),
+    missing: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   }),
   error: EnvironmentAuthorizationError,
 });
@@ -5140,6 +5205,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsPushSubscribeRpc,
   WsAutomationsListRpc,
   WsDutiesStatusRpc,
+  WsDutiesConfigureRpc,
+  WsDutiesDryRunRpc,
+  WsDutiesSetPausedRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,
@@ -5292,6 +5360,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsPromptCandidatesRpc,
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,
+  WsProjectsReadSkillRpc,
   WsProjectsCancelPromptPredictionRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,

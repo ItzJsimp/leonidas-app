@@ -136,10 +136,10 @@ import { DelegatedTaskLedger } from "./DelegatedTaskLedger.ts";
 import { doneWhenItems } from "../taskBoard/aiosCards.ts";
 import {
   CREATE_CHECK_MAX_TRIES,
-  checkNewCard,
   createTryKey,
   makeCreateTryCounter,
 } from "../taskBoard/cardCreateCheck.ts";
+import { checkNewCard } from "@t3tools/shared/taskCreateCheck";
 import * as ServerConfig from "../config.ts";
 import { guardNewCard, noteCreatedCard } from "../duties/dutyLoop.ts";
 import { taskMoveDraft } from "../taskBoard/TaskLedger.ts";

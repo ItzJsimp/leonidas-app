@@ -31,6 +31,9 @@ import {
   DEFAULT_TIMEOUT_MS,
 } from "@t3tools/provider-core/server/snapshotProbe";
 
+// A Leonidas session sets this, and the developer's core skills would join every result.
+delete process.env.LEONIDAS_CORE_SKILLS_PLUGIN_DIR;
+
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);

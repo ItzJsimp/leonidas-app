@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Runs the rendered launcher in a real shell.
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -63,8 +64,11 @@ const fakeAppImage = (canMount = true) => {
   return { root, image, appImage, shim };
 };
 
+// The POSIX launcher is a /bin/sh script. Windows cannot execute it and installs t3.cmd instead.
+const posixIt = it.skipIf(HostProcess.Platform.defaultValue() === "win32");
+
 describe("renderCliShim", () => {
-  it("runs the AppImage's bundled CLI with every argument and unmounts after", () => {
+  posixIt("runs the AppImage's bundled CLI with every argument and unmounts after", () => {
     const { root, image, shim } = fakeAppImage();
     const result = run(shim, ["browser", "setup", "a b"]);
     expect(result.status).toBe(3);
@@ -83,7 +87,7 @@ describe("renderCliShim", () => {
     expect(NodeFS.existsSync(NodePath.join(root, "unmounted"))).toBe(true);
   });
 
-  it("extracts the AppImage where it cannot be mounted", () => {
+  posixIt("extracts the AppImage where it cannot be mounted", () => {
     const { shim } = fakeAppImage(false);
     const result = run(shim, ["--version"], { APPIMAGE_EXTRACT_AND_RUN: "1" });
     expect(result.status).toBe(3);
@@ -92,7 +96,7 @@ describe("renderCliShim", () => {
     );
   });
 
-  it("keeps the install's T3 home under sudo, unless one is set", () => {
+  posixIt("keeps the install's T3 home under sudo, unless one is set", () => {
     const root = tempRoot();
     writeExecutable(NodePath.join(root, "app"), REPORTER);
     const shim = writeShim(root, {
@@ -107,7 +111,7 @@ describe("renderCliShim", () => {
     expect(relative.stdout).toContain(`cli=${shim}`);
   });
 
-  it("runs an installed app's server directly", () => {
+  posixIt("runs an installed app's server directly", () => {
     const root = tempRoot();
     const executable = NodePath.join(root, "opt", "Leonidas", "t3code");
     writeExecutable(executable, REPORTER);
@@ -124,7 +128,7 @@ describe("renderCliShim", () => {
     ]);
   });
 
-  it("tells a person whose app moved to reopen it", () => {
+  posixIt("tells a person whose app moved to reopen it", () => {
     const root = tempRoot();
     const shim = writeShim(root, {
       kind: "direct",

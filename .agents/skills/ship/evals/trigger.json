@@ -1,0 +1,85 @@
+{
+  "description_sha256": "ae7cdaa1276d96f329bb388b7e048c9e75d9d2a8b7df433dce0ed3c32b3cdc94",
+  "queries": [
+    {
+      "query": "final check before we ship this, go or no go",
+      "should_trigger": true
+    },
+    {
+      "query": "/ship",
+      "should_trigger": true
+    },
+    {
+      "query": "write the go no-go decision with a rollback plan",
+      "should_trigger": true
+    },
+    {
+      "query": "review passed, now ship it",
+      "should_trigger": true
+    },
+    {
+      "query": "run the last security and test check and decide whether to release",
+      "should_trigger": true
+    },
+    {
+      "query": "do the ship step: final checks, rollback plan, then release after i approve",
+      "should_trigger": true
+    },
+    {
+      "query": "are we ready to ship, give me a go or no-go",
+      "should_trigger": true
+    },
+    {
+      "query": "the work passed review, take it to ship",
+      "should_trigger": true
+    },
+    {
+      "query": "prepare the release decision with a rollback plan",
+      "should_trigger": true
+    },
+    {
+      "query": "run step 7 and ship once i say yes",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a dancing potato and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a dancing potato order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a dancing potato in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a dancing potato or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

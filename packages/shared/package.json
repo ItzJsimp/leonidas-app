@@ -7,6 +7,10 @@
       "types": "./src/imageAssets.ts",
       "import": "./src/imageAssets.ts"
     },
+    "./skillBlocks": {
+      "types": "./src/skillBlocks.ts",
+      "import": "./src/skillBlocks.ts"
+    },
     "./answerBlocks": {
       "types": "./src/answerBlocks.ts",
       "import": "./src/answerBlocks.ts"
@@ -110,6 +114,10 @@
     "./stoppingPoint": {
       "types": "./src/stoppingPoint.ts",
       "import": "./src/stoppingPoint.ts"
+    },
+    "./taskCreateCheck": {
+      "types": "./src/taskCreateCheck.ts",
+      "import": "./src/taskCreateCheck.ts"
     },
     "./taskPresence": {
       "types": "./src/taskPresence.ts",

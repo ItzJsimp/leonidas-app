@@ -14,6 +14,7 @@ import {
   hasCompleteProviderWorkspaceSnapshot,
   hasCurrentProviderWorkspaceSnapshot,
   resolveProviderForCwd,
+  withoutSkillsOff,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
   resolveProviderSkillSourceKind,
@@ -99,7 +100,7 @@ describe("getProviderSkillsForSlashMenu", () => {
       path: "/Users/matt/.agents/skills/ask-matt/SKILL.md",
       enabled: true,
     };
-    expect(getProviderSkillsForSlashMenu([askMatt], true).map((skill) => skill.name)).toEqual([
+    expect(getProviderSkillsForSlashMenu([askMatt]).map((skill) => skill.name)).toEqual([
       "ask-matt",
     ]);
   });
@@ -123,7 +124,7 @@ describe("getProviderSkillsForSlashMenu", () => {
       },
     ];
 
-    expect(getProviderSkillsForSlashMenu(skills, true).map((skill) => skill.name)).toEqual([
+    expect(getProviderSkillsForSlashMenu(skills).map((skill) => skill.name)).toEqual([
       "babysit-pr",
       "browser",
     ]);
@@ -144,7 +145,7 @@ describe("getProviderSkillsForSlashMenu", () => {
       enabledSkill,
     ];
 
-    expect(getProviderSkillsForSlashMenu(skills, true)).toEqual([enabledSkill]);
+    expect(getProviderSkillsForSlashMenu(skills)).toEqual([enabledSkill]);
   });
 });
 
@@ -165,9 +166,7 @@ describe("getProviderSkillsForSlashMenu", () => {
       },
     ];
 
-    expect(getProviderSkillsForSlashMenu(skills, true).map((skill) => skill.name)).toEqual([
-      "deploy",
-    ]);
+    expect(getProviderSkillsForSlashMenu(skills).map((skill) => skill.name)).toEqual(["deploy"]);
   });
 });
 
@@ -188,14 +187,6 @@ describe("getProviderSlashCommandsForSlashMenu", () => {
     expect(
       getProviderSlashCommandsForSlashMenu(commands, skills).map((command) => command.name),
     ).toEqual(["compact"]);
-  });
-
-  it("keeps the provider command when the matching skill alias is hidden", () => {
-    const visibleSkills = getProviderSkillsForSlashMenu(skills, false);
-
-    expect(
-      getProviderSlashCommandsForSlashMenu(commands, visibleSkills).map((command) => command.name),
-    ).toEqual(["ask-matt", "compact"]);
   });
 });
 
@@ -367,5 +358,13 @@ describe("resolveProviderForCwd", () => {
     expect(resolveProviderForCwd(catalog, "/workspace/unknown")).toBe(catalog);
     expect(resolveProviderForCwd(catalog, "/workspace/project-a")).toBe(catalog);
     expect(resolveProviderForCwd(catalog, null)).toBe(catalog);
+  });
+});
+
+describe("withoutSkillsOff", () => {
+  it("drops the skills switched off for the project, whatever their case", () => {
+    const skills = ["grill-me", "pr"].map((name) => ({ name, path: name, enabled: true }));
+    expect(withoutSkillsOff(skills, ["Grill-Me"]).map((skill) => skill.name)).toEqual(["pr"]);
+    expect(withoutSkillsOff(skills, undefined)).toBe(skills);
   });
 });

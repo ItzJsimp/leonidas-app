@@ -217,6 +217,29 @@ it.layer(NodeServices.layer)("server settings", (it) => {
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("starts new chats on Auto only in a settings file the server creates", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.equal((yield* service.getSettings).defaultRuntimeMode, "auto");
+      const persisted = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.equal(persisted.defaultRuntimeMode, "auto");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps Full access for a settings file that has no permissions key", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fs.writeFileString(config.settingsPath, `{ "enableAgentBrowserAccess": false }`);
+      assert.equal((yield* service.getSettings).defaultRuntimeMode, "full-access");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("saves through a symlinked settings file without replacing the link", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -225,17 +248,17 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
       const linkedSettingsPath = path.join(dotfiles, "settings.json");
-      yield* fs.writeFileString(linkedSettingsPath, `{ "responseStreamingMode": "turn" }`);
+      yield* fs.writeFileString(linkedSettingsPath, `{ "addProjectBaseDirectory": "~/turn" }`);
       yield* fs.remove(config.settingsPath, { force: true });
       yield* fs.symlink(linkedSettingsPath, config.settingsPath);
 
-      yield* service.updateSettings({ responseStreamingMode: "paragraph" });
+      yield* service.updateSettings({ addProjectBaseDirectory: "~/paragraph" });
 
       assert.equal(yield* fs.readLink(config.settingsPath), linkedSettingsPath);
       const persisted = yield* decodeServerSettingsJson(
         yield* fs.readFileString(linkedSettingsPath),
       );
-      assert.equal(persisted.responseStreamingMode, "paragraph");
+      assert.equal(persisted.addProjectBaseDirectory, "~/paragraph");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -248,7 +271,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
         const service = yield* ServerSettingsModule.ServerSettingsService;
         const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
         const linkedSettingsPath = path.join(dotfiles, "settings.json");
-        yield* fs.writeFileString(linkedSettingsPath, `{ "responseStreamingMode": "turn" }`);
+        yield* fs.writeFileString(linkedSettingsPath, `{ "addProjectBaseDirectory": "~/turn" }`);
         yield* fs.remove(config.settingsPath, { force: true });
         yield* fs.symlink(linkedSettingsPath, config.settingsPath);
         yield* service.start;
@@ -256,11 +279,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
 
         yield* writeFileStringAtomically({
           filePath: linkedSettingsPath,
-          contents: `{ "responseStreamingMode": "paragraph" }`,
+          contents: `{ "addProjectBaseDirectory": "~/paragraph" }`,
         });
 
         const change = yield* changes.pipe(Stream.runHead, Effect.timeout("2 seconds"));
-        assert.equal(Option.getOrUndefined(change)?.responseStreamingMode, "paragraph");
+        assert.equal(Option.getOrUndefined(change)?.addProjectBaseDirectory, "~/paragraph");
       }),
     ).pipe(TestClock.withLive, Effect.provide(layerServerSettings())),
   );
@@ -277,8 +300,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
         const secondSettingsPath = path.join(dotfiles, "second", "settings.json");
         yield* fs.makeDirectory(path.dirname(firstSettingsPath), { recursive: true });
         yield* fs.makeDirectory(path.dirname(secondSettingsPath), { recursive: true });
-        yield* fs.writeFileString(firstSettingsPath, `{ "responseStreamingMode": "turn" }`);
-        yield* fs.writeFileString(secondSettingsPath, `{ "responseStreamingMode": "paragraph" }`);
+        yield* fs.writeFileString(firstSettingsPath, `{ "addProjectBaseDirectory": "~/turn" }`);
+        yield* fs.writeFileString(
+          secondSettingsPath,
+          `{ "addProjectBaseDirectory": "~/paragraph" }`,
+        );
         yield* fs.remove(config.settingsPath, { force: true });
         yield* fs.symlink(firstSettingsPath, config.settingsPath);
         yield* service.start;
@@ -287,15 +313,15 @@ it.layer(NodeServices.layer)("server settings", (it) => {
         yield* fs.remove(config.settingsPath);
         yield* fs.symlink(secondSettingsPath, config.settingsPath);
         const repointed = yield* repointChanges.pipe(Stream.runHead, Effect.timeout("2 seconds"));
-        assert.equal(Option.getOrUndefined(repointed)?.responseStreamingMode, "paragraph");
+        assert.equal(Option.getOrUndefined(repointed)?.addProjectBaseDirectory, "~/paragraph");
 
         const editChanges = yield* service.subscribeChanges;
         yield* writeFileStringAtomically({
           filePath: secondSettingsPath,
-          contents: `{ "responseStreamingMode": "turn" }`,
+          contents: `{ "addProjectBaseDirectory": "~/turn" }`,
         });
         const edited = yield* editChanges.pipe(Stream.runHead, Effect.timeout("2 seconds"));
-        assert.equal(Option.getOrUndefined(edited)?.responseStreamingMode, "turn");
+        assert.equal(Option.getOrUndefined(edited)?.addProjectBaseDirectory, "~/turn");
       }),
     ).pipe(TestClock.withLive, Effect.provide(layerServerSettings())),
   );
@@ -316,11 +342,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
 
         yield* writeFileStringAtomically({
           filePath: linkedSettingsPath,
-          contents: `{ "responseStreamingMode": "paragraph" }`,
+          contents: `{ "addProjectBaseDirectory": "~/paragraph" }`,
         });
 
         const change = yield* changes.pipe(Stream.runHead, Effect.timeout("2 seconds"));
-        assert.equal(Option.getOrUndefined(change)?.responseStreamingMode, "paragraph");
+        assert.equal(Option.getOrUndefined(change)?.addProjectBaseDirectory, "~/paragraph");
       }),
     ).pipe(TestClock.withLive, Effect.provide(layerServerSettings())),
   );
@@ -401,11 +427,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       yield* fileSystem.remove(serverConfig.settingsPath, { recursive: true });
       yield* fileSystem.writeFileString(
         serverConfig.settingsPath,
-        `{ "responseStreamingMode": "turn" }`,
+        `{ "addProjectBaseDirectory": "~/turn" }`,
       );
 
       const settings = yield* serverSettings.getSettings;
-      assert.equal(settings.responseStreamingMode, "turn");
+      assert.equal(settings.addProjectBaseDirectory, "~/turn");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -498,19 +524,19 @@ it.layer(NodeServices.layer)("server settings", (it) => {
 
       yield* writeFileStringAtomically({
         filePath: config.settingsPath,
-        contents: `{ "responseStreamingMode": "turn" }`,
+        contents: `{ "addProjectBaseDirectory": "~/turn" }`,
       });
       yield* serverSettings.updateSettings({
         observability: { otlpTracesUrl: "http://localhost:4318/v1/traces" },
       });
 
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
-      assert.equal(saved.responseStreamingMode, "turn");
+      assert.equal(saved.addProjectBaseDirectory, "~/turn");
       assert.equal(saved.observability.otlpTracesUrl, "http://localhost:4318/v1/traces");
 
       yield* writeFileStringAtomically({
         filePath: config.settingsPath,
-        contents: `{ "responseStreamingMode": "paragraph" }`,
+        contents: `{ "addProjectBaseDirectory": "~/paragraph" }`,
       });
       const instanceId = ProviderInstanceId.make("acpRegistry_kilo");
       yield* serverSettings.updateProviderInstance({
@@ -526,7 +552,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const afterProviderSave = yield* decodeServerSettingsJson(
         yield* fs.readFileString(config.settingsPath),
       );
-      assert.equal(afterProviderSave.responseStreamingMode, "paragraph");
+      assert.equal(afterProviderSave.addProjectBaseDirectory, "~/paragraph");
       assert.equal(afterProviderSave.providerInstances[instanceId]?.displayName, "Kilo");
     }).pipe(Effect.provide(layerServerSettings())),
   );
@@ -537,7 +563,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
       yield* serverSettings.getSettings;
-      const raw = `{ "responseStreamingMode": "turn", `;
+      const raw = `{ "addProjectBaseDirectory": "~/turn", `;
       yield* fs.writeFileString(config.settingsPath, raw);
 
       const error = yield* Effect.flip(
@@ -675,14 +701,14 @@ it.layer(NodeServices.layer)("server settings", (it) => {
           usageLimitSources,
         });
         const updated = yield* serverSettings.updateSettings({
-          storageCleanup: { worktreeSettledAfterDays: 0, worktreeKeepWhen: "any-local-files" },
+          storageCleanup: { worktreeAfterDays: 9, worktreeKeepWhen: "any-local-files" },
         });
         assert.deepStrictEqual(updated.usageLimitSources, saved.usageLimitSources);
         const persisted = yield* readPersisted;
         assert.deepStrictEqual(persisted.usagePriceOverrides, { "example-model": prices });
         assert.deepStrictEqual(persisted.usageModelAliases, usageModelAliases);
         assert.deepStrictEqual(persisted.usageLimitSources, usageLimitSources);
-        assert.equal(persisted.storageCleanup.worktreeSettledAfterDays, 0);
+        assert.equal(persisted.storageCleanup.worktreeAfterDays, 9);
         assert.equal(persisted.storageCleanup.worktreeKeepWhen, "any-local-files");
 
         yield* serverSettings.updateSettings({ usagePriceOverrides: { "example-model": null } });
@@ -1417,6 +1443,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
       assert.deepEqual(JSON.parse(raw), {
         limitAutoResumeReset: true,
+        defaultRuntimeMode: "auto",
         addProjectBaseDirectory: "~/Development",
         observability: {
           otlpTracesUrl: "http://localhost:4318/v1/traces",
@@ -1448,6 +1475,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
       assert.deepEqual(JSON.parse(raw), {
         limitAutoResumeReset: true,
+        defaultRuntimeMode: "auto",
         addProjectBaseDirectory: "~/Development",
         sourceControlWritingStyle: { mode: "conventional_commits" },
       });
@@ -2423,20 +2451,16 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      yield* fs.writeFileString(
-        config.settingsPath,
-        `{ "continueThreadsAfterServerUpdate": false }`,
-      );
+      yield* fs.writeFileString(config.settingsPath, `{ "branchNamingMode": "static" }`);
 
       const settings = yield* service.getSettings;
-      assert.isFalse(settings.continueThreadsAfterServerUpdate);
+      assert.equal(settings.branchNamingMode, "static");
       // Keys the file never mentioned still take the team default.
-      assert.equal(settings.branchNamingMode, "semantic");
+      assert.equal(settings.storageCleanup.logsAfterDays, 30);
       // The seed stays an overlay, so it is not baked into the user's file.
       const raw = yield* fs.readFileString(config.settingsPath);
-      assert.notInclude(raw, "branchNamingMode");
       assert.notInclude(raw, "storageCleanup");
-      assert.isFalse((yield* decodeServerSettingsJson(raw)).continueThreadsAfterServerUpdate);
+      assert.equal((yield* decodeServerSettingsJson(raw)).branchNamingMode, "static");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

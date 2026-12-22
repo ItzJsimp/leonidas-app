@@ -86,7 +86,6 @@ describe("settings pages", () => {
       ["Voice", "general", "<VoiceSettingsRow"],
       ["Usage analytics", "general", "<UsageAnalyticsSettings"],
       ["Login item", "general", "<LoginItemSettings"],
-      ["Prompt prediction", "chat", "<PromptPredictionSettings"],
       ["Skill folders", "chat", "SkillFoldersEditor"],
       ["Reasoning effort", "threads", "<ReasoningEffortSettings"],
       ["Cache", "maintenance", "<CacheSettings"],

@@ -1,0 +1,85 @@
+{
+  "description_sha256": "5c2e2ebf54c7686090c14ea52beef8b3fa9535b3e4689cfa573ffe38c28ab5e3",
+  "queries": [
+    {
+      "query": "help me name the core concepts in this system",
+      "should_trigger": true
+    },
+    {
+      "query": "we use the word account three ways, sort out the terms",
+      "should_trigger": true
+    },
+    {
+      "query": "write the glossary entries into context.md",
+      "should_trigger": true
+    },
+    {
+      "query": "record an adr for choosing event sourcing",
+      "should_trigger": true
+    },
+    {
+      "query": "challenge the terms in my domain model",
+      "should_trigger": true
+    },
+    {
+      "query": "what should we call this entity, the naming is fuzzy",
+      "should_trigger": true
+    },
+    {
+      "query": "let's pin down what customer versus user means in this app",
+      "should_trigger": true
+    },
+    {
+      "query": "sharpen the domain model before we design the tables",
+      "should_trigger": true
+    },
+    {
+      "query": "add these terms to the glossary and log the decision as an adr",
+      "should_trigger": true
+    },
+    {
+      "query": "resolve the fuzzy vocabulary in our design discussion",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a jazz playing owl and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a jazz playing owl order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a jazz playing owl",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a jazz playing owl in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a jazz playing owl or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

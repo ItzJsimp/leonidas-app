@@ -56,10 +56,10 @@ import { PullRequestMergeMethod } from "./pullRequest.ts";
 // ── Client Settings (local-only) ───────────────────────────────
 
 /**
- * Which engine the composer Auto-pick skills button asks. "auto" asks the chat model first (the
- * small text model from Settings, about 5k input tokens a click), then the free ones in order
- * (OpenRouter free model, the Groq key Scribe uses, a local model). "chat" asks only the chat
- * model. "keyword" asks no model.
+ * Which engine the composer Auto-pick skills button asks. "auto" asks the chat model (the small
+ * text model from Settings, about 5k input tokens a click), then falls back to keywords. It never
+ * calls a free engine: they failed the speed gate. "openrouter", "groq" and "local" ask only that
+ * free engine. "chat" asks only the chat model. "keyword" asks no model.
  */
 export const AutoPickEngine = Schema.Literals([
   "auto",
@@ -337,10 +337,6 @@ export type DefaultThemePreference = typeof DefaultThemePreference.Type;
  */
 export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIEWPORT;
 export const DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW = true;
-export const BROWSER_RECORDING_FRAME_RATES = [30, 60] as const;
-export const BrowserRecordingFrameRate = Schema.Literals(BROWSER_RECORDING_FRAME_RATES);
-export type BrowserRecordingFrameRate = typeof BrowserRecordingFrameRate.Type;
-export const DEFAULT_BROWSER_RECORDING_FRAME_RATE: BrowserRecordingFrameRate = 30;
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
 export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
@@ -432,10 +428,11 @@ export const WordHelpLevel = Schema.Literals(["off", "new", "learning", "pro"]);
 export type WordHelpLevel = typeof WordHelpLevel.Type;
 
 export const ClientSettingsSchema = Schema.Struct({
+  // Desktop cards fire only once the OS grants permission; without it only the sound plays.
   notificationMode: NotificationMode.pipe(
-    Schema.withDecodingDefault(Effect.succeed("off" as const)),
+    Schema.withDecodingDefault(Effect.succeed("notifications-and-sound" as const)),
   ),
-  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // A desktop card for each new inbox message. Off until the person turns it on in Mail.
   mailNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Quiet hours silence sounds and system alerts between two local times (24-hour "HH:MM").
@@ -475,9 +472,6 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   browserDefaultAppearance: PreviewAppearancePreference.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PREVIEW_APPEARANCE)),
-  ),
-  browserRecordingFrameRate: BrowserRecordingFrameRate.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_RECORDING_FRAME_RATE)),
   ),
   browserRecordingShowKeyPresses: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -520,9 +514,7 @@ export const ClientSettingsSchema = Schema.Struct({
   confirmQuit: QuitConfirmationModeSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_QUIT_CONFIRMATION_MODE)),
   ),
-  confirmThreadArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  confirmThreadUnpin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Show the agent's step-by-step progress lines in the chat. Off keeps one live status line. */
   showStepUpdates: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
@@ -561,9 +553,6 @@ export const ClientSettingsSchema = Schema.Struct({
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  persistComposerContextStrip: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
 
   favorites: ModelFavorites.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   providerModelPreferences: ProviderModelPreferences.pipe(
@@ -576,7 +565,6 @@ export const ClientSettingsSchema = Schema.Struct({
 
   pullRequestLinksOpenInApp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 
-  planModeEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   usageControlIcon: Schema.Literals(["chart", "gauge", "activity", "battery", "layers"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("chart" as const)),
   ),
@@ -610,25 +598,9 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("enter")),
   ),
   followUpBehavior: Schema.Literals(["queue", "steer"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("queue")),
+    Schema.withDecodingDefault(Effect.succeed("steer")),
   ),
-  proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  // The most skills a draft may carry after the composer Auto-pick skills button. Skills the draft already names count.
-  composerSuggestSkillCap: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })).pipe(
-    Schema.withDecodingDefault(Effect.succeed(3)),
-  ),
-  composerAutoPickEngine: AutoPickEngine.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
-  composerAutoPickOpenRouterModel: AutoPickModelSlug.pipe(
-    Schema.withDecodingDefault(Effect.succeed("openrouter/free")),
-  ),
-  composerAutoPickGroqModel: AutoPickModelSlug.pipe(
-    Schema.withDecodingDefault(Effect.succeed("qwen/qwen3.8-27b")),
-  ),
-  // Empty keeps a local model out of "auto": the user opts in by naming one.
-  composerAutoPickLocalModel: AutoPickModelSlug.pipe(
-    Schema.withDecodingDefault(Effect.succeed("")),
-  ),
+  proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // The user's own skill folders. Automatic folders (by category and source) are derived, not stored.
   skillFolders: SkillFolderPrefs.pipe(Schema.withDecodingDefault(Effect.succeed({ folders: [] }))),
   // Button bar above the prompt: collapsed state plus the user's changes to the
@@ -686,9 +658,6 @@ export const ClientSettingsSchema = Schema.Struct({
   dictationMode: Schema.Literals(["toggle", "hold"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("toggle" as const)),
   ),
-  // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
-  // KaTeX out of the render path entirely.
-  mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   wordHelpLevel: WordHelpLevel.pipe(
     Schema.withDecodingDefault(Effect.succeed("learning" as const)),
   ),
@@ -1244,10 +1213,6 @@ export const PromptPredictionCloudRequestLimit = Schema.Int.check(
 const StorageRetentionDays = Schema.NullOr(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 })),
 );
-const SettledWorktreeRetentionDays = Schema.NullOr(
-  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3650 })),
-);
-
 export const WorktreeKeepWhen = Schema.Literals([
   "any-local-files",
   "uncommitted-changes",
@@ -1260,9 +1225,6 @@ export const WorktreeCleanupRules = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
   ),
   worktreeAfterDays: StorageRetentionDays,
-  worktreeSettledAfterDays: SettledWorktreeRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
   worktreeOnMerge: Schema.Boolean,
   worktreeOnDelete: Schema.Boolean,
   worktreeUnchanged: Schema.Boolean,
@@ -1305,6 +1267,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
   "replyStyle",
+  "skillsOff",
 ] as const;
 export type ProjectScopedServerSettingKey = (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number];
 
@@ -1350,6 +1313,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
+  skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1428,9 +1392,6 @@ export const StorageCleanupSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
   ),
   worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
-  worktreeSettledAfterDays: SettledWorktreeRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
   worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   worktreeUnchanged: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1489,6 +1450,10 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("paragraph" as const)),
   ),
   /** Reply style slug for chats with no chat or project choice; `leonidas` is the shipped one. */
+  /** Skill names switched off. Only a project override fills it; the files stay where they are. */
+  skillsOff: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   replyStyle: TrimmedNonEmptyString.pipe(
     Schema.withDecodingDefault(Effect.succeed(LEONIDAS_REPLY_STYLE_SLUG)),
   ),
@@ -1503,7 +1468,7 @@ export const ServerSettings = Schema.Struct({
   projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  defaultAutoPull: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  defaultAutoPull: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   defaultProjectScripts: Schema.Array(ProjectScript).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -1881,7 +1846,6 @@ export const ServerSettingsPatch = Schema.Struct({
           rules: Schema.Struct({
             worktreeKeepWhen: Schema.optionalKey(WorktreeKeepWhen),
             worktreeAfterDays: Schema.optionalKey(StorageRetentionDays),
-            worktreeSettledAfterDays: Schema.optionalKey(SettledWorktreeRetentionDays),
             worktreeOnMerge: Schema.optionalKey(Schema.Boolean),
             worktreeOnDelete: Schema.optionalKey(Schema.Boolean),
             worktreeUnchanged: Schema.optionalKey(Schema.Boolean),
@@ -1894,7 +1858,6 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({
       worktreeKeepWhen: Schema.optionalKey(WorktreeKeepWhen),
       worktreeAfterDays: Schema.optionalKey(StorageRetentionDays),
-      worktreeSettledAfterDays: Schema.optionalKey(SettledWorktreeRetentionDays),
       worktreeOnMerge: Schema.optionalKey(Schema.Boolean),
       worktreeOnDelete: Schema.optionalKey(Schema.Boolean),
       worktreeUnchanged: Schema.optionalKey(Schema.Boolean),
@@ -1904,6 +1867,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   worktreesDirectory: Schema.optionalKey(TrimmedString),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
+  skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
@@ -2106,7 +2070,6 @@ export const ClientSettingsPatch = Schema.Struct({
   browserDefaultViewport: Schema.optionalKey(PreviewViewportSetting),
   browserDefaultZoomFactor: Schema.optionalKey(PreviewZoomFactor),
   browserDefaultAppearance: Schema.optionalKey(PreviewAppearancePreference),
-  browserRecordingFrameRate: Schema.optionalKey(BrowserRecordingFrameRate),
   browserRecordingShowKeyPresses: Schema.optionalKey(Schema.Boolean),
   browserRecordingShowMousePresses: Schema.optionalKey(Schema.Boolean),
   browserLinkTarget: Schema.optionalKey(BrowserLinkTarget),
@@ -2116,10 +2079,8 @@ export const ClientSettingsPatch = Schema.Struct({
   browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
-  confirmThreadArchive: Schema.optionalKey(Schema.Boolean),
   showStepUpdates: Schema.optionalKey(Schema.Boolean),
   confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
-  confirmThreadUnpin: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),
   diffLayout: Schema.optionalKey(DiffLayout),
@@ -2135,14 +2096,12 @@ export const ClientSettingsPatch = Schema.Struct({
   fontFamilySans: Schema.optionalKey(FontFamilyPreference),
   fontFamilyTerminal: Schema.optionalKey(FontFamilyPreference),
   fontSmoothing: Schema.optionalKey(Schema.Boolean),
-  persistComposerContextStrip: Schema.optionalKey(Schema.Boolean),
   favorites: Schema.optionalKey(ModelFavorites),
   providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),
   pullRequestMergeMethodOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, PullRequestMergeMethod),
   ),
   pullRequestLinksOpenInApp: Schema.optionalKey(Schema.Boolean),
-  planModeEnabled: Schema.optionalKey(Schema.Boolean),
   usageControlIcon: Schema.optionalKey(
     Schema.Literals(["chart", "gauge", "activity", "battery", "layers"]),
   ),
@@ -2164,14 +2123,6 @@ export const ClientSettingsPatch = Schema.Struct({
   sendShortcut: Schema.optionalKey(Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"])),
   followUpBehavior: Schema.optionalKey(Schema.Literals(["queue", "steer"])),
   proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
-  showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
-  composerSuggestSkillCap: Schema.optionalKey(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
-  ),
-  composerAutoPickEngine: Schema.optionalKey(AutoPickEngine),
-  composerAutoPickOpenRouterModel: Schema.optionalKey(AutoPickModelSlug),
-  composerAutoPickGroqModel: Schema.optionalKey(AutoPickModelSlug),
-  composerAutoPickLocalModel: Schema.optionalKey(AutoPickModelSlug),
   skillFolders: Schema.optionalKey(SkillFolderPrefs),
   composerToolbarCollapsed: Schema.optionalKey(Schema.Boolean),
   greetingName: Schema.optionalKey(Schema.String),
@@ -2198,7 +2149,6 @@ export const ClientSettingsPatch = Schema.Struct({
   dictationMouseKey: Schema.optionalKey(Schema.String),
   dictationMode: Schema.optionalKey(Schema.Literals(["toggle", "hold"])),
   wordWrap: Schema.optionalKey(Schema.Boolean),
-  mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
   wordHelpLevel: Schema.optionalKey(WordHelpLevel),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;

@@ -83,9 +83,14 @@ export interface ThreadCommandInput extends CommandMetadata {
 }
 
 export type DeleteThreadInput = ThreadCommandInput;
-export type ArchiveThreadInput = ThreadCommandInput;
 export type UnarchiveThreadInput = ThreadCommandInput;
-export type SettleThreadInput = ThreadCommandInput;
+
+/** What to do about a retro: see `ArchiveRetroChoice` in the contracts. */
+export interface RetroThreadCommandInput extends ThreadCommandInput {
+  readonly retro?: "ask" | "run" | "skip";
+}
+export type ArchiveThreadInput = RetroThreadCommandInput;
+export type SettleThreadInput = RetroThreadCommandInput;
 
 export interface UnsettleThreadInput extends ThreadCommandInput {
   readonly reason: "user";
@@ -435,10 +440,16 @@ function simpleThreadCommand(
     | "thread.settle"
     | "thread.pin"
     | "thread.unpin",
-  input: ThreadCommandInput,
+  input: RetroThreadCommandInput,
 ) {
   return allocateCommandId(input).pipe(
-    Effect.flatMap((commandId) => dispatch({ type, commandId, threadId: input.threadId })),
+    Effect.flatMap((commandId) =>
+      dispatch(
+        (type === "thread.archive" || type === "thread.settle") && input.retro !== undefined
+          ? { type, commandId, threadId: input.threadId, retro: input.retro }
+          : { type, commandId, threadId: input.threadId },
+      ),
+    ),
   );
 }
 

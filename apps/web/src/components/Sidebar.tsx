@@ -1,5 +1,6 @@
 import { setThreadChangeRequestSnapshot } from "./ThreadStatusIndicators";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
+import { queueThreadFind } from "./chat/threadFindIntent";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -343,7 +344,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const { isMobile, setOpenMobile } = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
-  const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const sidebarProjectSortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const workingShelfEnabled = useClientSettings((s) => s.sidebarWorkingShelfEnabled);
@@ -355,7 +355,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     unsnoozeThread,
     pinThread,
     unpinThread,
-    confirmAndUnpinThread,
     setThreadAutoSettle,
     reorderPinnedThread,
     reorderActiveThread,
@@ -1509,10 +1508,17 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const selectThreadSearchResult = useCallback(
     (thread: EnvironmentThreadShell) => {
       setRecentSearches((recent) => addRecentSearch(recent, threadSearchQuery));
+      const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+      const match = threadSearchMatchByKey.get(
+        threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      );
+      // A snippet click already queued its own message; a row click lands on the newest match.
+      if (match)
+        queueThreadFind(scopedThreadKey(threadRef), threadSearchQuery, match.messageId, true);
       // Keep the query and results so the user can go back to another hit.
-      navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+      navigateToThread(threadRef);
     },
-    [navigateToThread, setRecentSearches, threadSearchQuery],
+    [navigateToThread, setRecentSearches, threadSearchMatchByKey, threadSearchQuery],
   );
   const handleThreadSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -1656,7 +1662,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       settlingThreadKeysRef.current.add(threadKey);
       // A promise chain, not try/finally: the React Compiler and its lint rules cannot read
       // dependencies used inside try/finally.
-      void settleThread(threadRef)
+      void settleThread(threadRef, { skipRetroAsk: (opts.coSettlingKeys?.size ?? 0) > 1 })
         .then((result) => {
           if (result._tag === "Failure") {
             // Never navigate away from a thread that did not settle.
@@ -2042,7 +2048,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   const attemptUnpin = useCallback(
     (threadRef: ScopedThreadRef) => {
       void (async () => {
-        const result = await confirmAndUnpinThread(threadRef);
+        const result = await unpinThread(threadRef);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
           toastManager.add(
@@ -2055,7 +2061,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         }
       })();
     },
-    [confirmAndUnpinThread],
+    [unpinThread],
   );
 
   const handleThreadDragStart = useCallback(
@@ -3190,12 +3196,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             copyThreadIdToClipboard(thread.id, { threadId: thread.id });
             return;
           case "archive": {
-            if (confirmThreadArchive) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(`Archive chat "${thread.title}"?`),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
             let didArchive = false;
             const result = await archiveThread(threadRef, {
               onArchived: () => {
@@ -3257,7 +3257,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       attemptUnpin,
       attemptUnsettle,
       attemptUnsnooze,
-      confirmThreadArchive,
       confirmThreadDelete,
       copyBranchToClipboard,
       copyPathToClipboard,

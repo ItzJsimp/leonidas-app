@@ -106,7 +106,7 @@ export function useThreadActionMenu(input: {
     snoozeThread,
     unsnoozeThread,
     pinThread,
-    confirmAndUnpinThread,
+    unpinThread,
     setThreadAutoSettle,
     archiveThread,
     deleteThread,
@@ -117,7 +117,6 @@ export function useThreadActionMenu(input: {
   });
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
-  const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onCopy: ({ path }) => {
@@ -278,7 +277,7 @@ export function useThreadActionMenu(input: {
             );
             return;
           case "unpin": {
-            await reportFailure("Could not unpin the chat", () => confirmAndUnpinThread(threadRef));
+            await reportFailure("Could not unpin the chat", () => unpinThread(threadRef));
             return;
           }
           case "auto-settle:enabled":
@@ -330,12 +329,6 @@ export function useThreadActionMenu(input: {
             copyThreadIdToClipboard(thread.id, { threadId: thread.id });
             return;
           case "archive": {
-            if (confirmThreadArchive) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(`Archive chat "${thread.title}"?`),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
             let didArchive = false;
             const result = await archiveThread(threadRef, {
               onArchived: () => {
@@ -385,9 +378,8 @@ export function useThreadActionMenu(input: {
     },
     [
       archiveThread,
-      confirmThreadArchive,
       confirmThreadDelete,
-      confirmAndUnpinThread,
+      unpinThread,
       copyBranchToClipboard,
       copyPathToClipboard,
       copyThreadIdToClipboard,

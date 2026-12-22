@@ -369,7 +369,7 @@ export function resolveAppModelSelectionState(
       models: entry.models,
       modelOptions: selectedEntry ? selection.options : undefined,
       defaultReasoningEffort: settings.defaultReasoningEffort,
-      planModeEnabled: settings.planModeEnabled || selectsPlanAgent(selection.options),
+      planModeEnabled: selectsPlanAgent(selection.options),
     });
 
     return createModelSelection(entry.instanceId, model, modelOptionsForDispatch);

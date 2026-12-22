@@ -11,7 +11,7 @@ import {
   resolveReplyStatusMark,
   resolveSidebarThreadStatus,
 } from "../Sidebar.logic";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useEnvironmentQuery } from "../../state/query";
 import { vcsEnvironment } from "../../state/vcs";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
@@ -208,6 +208,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 match={{
                   source: props.searchMatch.source,
                   snippet: props.searchMatch.snippet,
+                  messageId: props.searchMatch.messageId,
+                  threadKey: scopedThreadKey(threadRef),
                   query: props.searchQuery,
                   matchCount: props.searchMatch.matchCount,
                   secondMatch: props.searchMatch.secondMatch,

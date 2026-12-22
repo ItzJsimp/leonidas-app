@@ -28,6 +28,7 @@ import { ownerPickerItems } from "./owner.logic";
 import { priorityLabel, statusLabel } from "./taskBoard.logic";
 import { capBadge, type RailEntry } from "./tasksPage.logic";
 import { failureText } from "./useTaskActions.logic";
+import type { TaskUndo } from "./useTaskUndo";
 
 const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "todo",
@@ -39,7 +40,7 @@ const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
 
 const PRIORITIES: ReadonlyArray<TaskBoardTaskPriority> = ["critical", "high", "medium", "low"];
 
-/** Acts on the checked rows: set status or priority, park, retire or move, then offers one Undo. */
+/** Acts on the checked rows: set status or priority, park, retire or move, then records one undo step. */
 export function TaskBulkBar(props: {
   readonly environmentId: EnvironmentId | null;
   readonly member: string;
@@ -49,27 +50,28 @@ export function TaskBulkBar(props: {
   readonly now: number;
   readonly onClear: () => void;
   readonly onChanged: () => void;
+  readonly undo: TaskUndo;
 }) {
-  const { environmentId, member, checked, onClear, onChanged } = props;
+  const { environmentId, member, checked, onClear, onChanged, undo } = props;
   const run = useAtomCommand(taskBoardApplyChangeSet, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [ledgerId, setLedgerId] = useState<string | null>(null);
 
+  // Sends one change set. Resolves the rows' outcome counts, or null when the call failed.
   const send = async (input: {
-    mode: "apply" | "undo";
+    ids?: ReadonlyArray<string>;
     action?: BulkAction;
     ledgerId?: string;
   }) => {
-    if (environmentId === null) return;
+    if (environmentId === null) return null;
     setBusy(true);
     const result = await run({
       environmentId,
       input: {
         ...workspaceScopeInput(activeWorkspaceId(environmentId)),
         actor: member,
-        mode: input.mode,
-        ...(input.action ? { changes: bulkChanges([...checked], input.action) } : {}),
+        mode: input.ledgerId ? "undo" : "apply",
+        ...(input.ids && input.action ? { changes: bulkChanges(input.ids, input.action) } : {}),
         ...(input.ledgerId ? { ledgerId: input.ledgerId } : {}),
       },
     });
@@ -79,25 +81,36 @@ export function TaskBulkBar(props: {
       if (!isAtomCommandInterrupted(result)) {
         setNote(failureText(squashAtomCommandFailure(result), "The change failed. Try again."));
       }
-      return;
+      return null;
     }
-    if (input.mode === "undo") {
-      const restored = result.value.rows.filter((row) => row.outcome === "restored").length;
-      setNote(`Undone: ${restored} restored.`);
-      setLedgerId(null);
-      return;
-    }
-    const { changed, refused, firstReason } = summarizeChangeSet(result.value.rows);
-    setNote(
-      refused > 0
-        ? `Changed ${changed}, refused ${refused}: ${firstReason}`
-        : `Changed ${changed}.`,
-    );
-    setLedgerId(result.value.ledgerId);
-    if (refused === 0) onClear();
+    return result.value;
   };
 
-  const apply = (action: BulkAction) => void send({ mode: "apply", action });
+  // A bulk edit is one undo step: undo restores every card of its ledger, redo applies it again.
+  const apply = async (action: BulkAction) => {
+    const ids = [...checked];
+    const first = await send({ ids, action });
+    if (!first) return;
+    const { changed, refused, firstReason } = summarizeChangeSet(first.rows);
+    setNote(refused > 0 ? `Changed ${changed}, refused ${refused}: ${firstReason ?? ""}` : null);
+    if (refused === 0) onClear();
+    if (changed === 0 || first.ledgerId === null) return;
+    let ledgerId = first.ledgerId;
+    undo.record(`${changed} ${changed === 1 ? "task" : "tasks"} changed`, {
+      undo: async () => {
+        const back = await send({ ledgerId });
+        return back !== null && back.rows.some((row) => row.outcome === "restored");
+      },
+      redo: async () => {
+        const again = await send({ ids, action });
+        if (!again) return false;
+        if (again.ledgerId === null) return false;
+        ledgerId = again.ledgerId;
+        return again.rows.some((row) => row.outcome === "changed");
+      },
+    });
+  };
+
   if (checked.size === 0 && note === null) return null;
 
   return (
@@ -116,7 +129,7 @@ export function TaskBulkBar(props: {
             </MenuTrigger>
             <MenuPopup align="start">
               {STATUSES.map((status) => (
-                <MenuItem key={status} onClick={() => apply({ kind: "status", status })}>
+                <MenuItem key={status} onClick={() => void apply({ kind: "status", status })}>
                   {statusLabel(status)}
                 </MenuItem>
               ))}
@@ -128,7 +141,7 @@ export function TaskBulkBar(props: {
             </MenuTrigger>
             <MenuPopup align="start">
               {PRIORITIES.map((priority) => (
-                <MenuItem key={priority} onClick={() => apply({ kind: "priority", priority })}>
+                <MenuItem key={priority} onClick={() => void apply({ kind: "priority", priority })}>
                   {priorityLabel(priority)}
                 </MenuItem>
               ))}
@@ -142,7 +155,9 @@ export function TaskBulkBar(props: {
               {BULK_DUE_PRESETS.map((preset) => (
                 <MenuItem
                   key={preset.label}
-                  onClick={() => apply({ kind: "due", due: bulkDueFor(preset.days, props.now) })}
+                  onClick={() =>
+                    void apply({ kind: "due", due: bulkDueFor(preset.days, props.now) })
+                  }
                 >
                   {preset.label}
                 </MenuItem>
@@ -157,12 +172,12 @@ export function TaskBulkBar(props: {
               {ownerPickerItems(props.team, null).map((item) => (
                 <MenuItem
                   key={item.value}
-                  onClick={() => apply({ kind: "assignee", assignee: item.value })}
+                  onClick={() => void apply({ kind: "assignee", assignee: item.value })}
                 >
                   {item.label}
                 </MenuItem>
               ))}
-              <MenuItem onClick={() => apply({ kind: "assignee", assignee: null })}>
+              <MenuItem onClick={() => void apply({ kind: "assignee", assignee: null })}>
                 Anyone (available to take)
               </MenuItem>
             </MenuPopup>
@@ -171,7 +186,7 @@ export function TaskBulkBar(props: {
             size="xs"
             variant="outline"
             disabled={busy}
-            onClick={() => apply({ kind: "status", status: "parked" })}
+            onClick={() => void apply({ kind: "status", status: "parked" })}
           >
             Park
           </Button>
@@ -179,7 +194,7 @@ export function TaskBulkBar(props: {
             size="xs"
             variant="outline"
             disabled={busy}
-            onClick={() => apply({ kind: "status", status: "retired" })}
+            onClick={() => void apply({ kind: "status", status: "retired" })}
           >
             Retire
           </Button>
@@ -196,7 +211,7 @@ export function TaskBulkBar(props: {
                     <MenuItem
                       key={entry.slug}
                       disabled={badge?.tone === "full"}
-                      onClick={() => apply({ kind: "project", slug: entry.slug })}
+                      onClick={() => void apply({ kind: "project", slug: entry.slug })}
                     >
                       {entry.name}
                       {badge ? (
@@ -208,7 +223,7 @@ export function TaskBulkBar(props: {
                   );
                 })}
               <MenuSeparator />
-              <MenuItem onClick={() => apply({ kind: "project", slug: null })}>
+              <MenuItem onClick={() => void apply({ kind: "project", slug: null })}>
                 No project (Inbox)
               </MenuItem>
             </MenuPopup>
@@ -219,19 +234,9 @@ export function TaskBulkBar(props: {
         </>
       ) : null}
       {note !== null ? (
-        <span role="status" className="text-muted-foreground">
+        <span role="status" className="text-2xs text-muted-foreground">
           {note}
         </span>
-      ) : null}
-      {ledgerId !== null ? (
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void send({ mode: "undo", ledgerId })}
-        >
-          Undo
-        </Button>
       ) : null}
     </div>
   );

@@ -9,6 +9,8 @@ import {
   DEFAULT_TASKS_PREFS,
   landingPrefs,
   openFirst,
+  openModeFor,
+  withOpenMode,
   nextHidden,
   parseTasksPrefs,
   prefsForList,
@@ -360,5 +362,31 @@ describe("hidden rail projects", () => {
     expect(nextHidden(["a"], "b", true)).toEqual(["a", "b"]);
     expect(nextHidden(["a", "b"], "b", true)).toEqual(["a", "b"]);
     expect(nextHidden(["a", "b"], "a", false)).toEqual(["b"]);
+  });
+});
+
+describe("open mode per view", () => {
+  it("opens in the side peek until a view is set", () => {
+    expect(openModeFor(DEFAULT_TASKS_PREFS, "table")).toBe("side");
+  });
+
+  it("keeps each view's mode apart and after a reload", () => {
+    const set = withOpenMode(withOpenMode(DEFAULT_TASKS_PREFS, "table", "center"), "board", "full");
+    const reloaded = parseTasksPrefs(JSON.stringify(set));
+    expect(openModeFor(reloaded, "table")).toBe("center");
+    expect(openModeFor(reloaded, "board")).toBe("full");
+    expect(openModeFor(reloaded, "list")).toBe("side");
+  });
+
+  it("ignores an unknown mode or view and an older save", () => {
+    const raw = JSON.stringify({ openIn: { table: "popup", nope: "full", list: "center" } });
+    expect(parseTasksPrefs(raw).openIn).toEqual({ list: "center" });
+    expect(parseTasksPrefs(JSON.stringify({ view: "board" })).openIn).toEqual({});
+  });
+
+  it("writes keys in a fixed order so a saved view still matches", () => {
+    const a = withOpenMode(withOpenMode(DEFAULT_TASKS_PREFS, "list", "full"), "table", "center");
+    const b = withOpenMode(withOpenMode(DEFAULT_TASKS_PREFS, "table", "center"), "list", "full");
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });

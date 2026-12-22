@@ -1,0 +1,85 @@
+{
+  "description_sha256": "306b696cfd40c709d6ce6bfba4247d6b66792fafddf022044292033ebe932b89",
+  "queries": [
+    {
+      "query": "commit my changes but other sessions are editing this repo",
+      "should_trigger": true
+    },
+    {
+      "query": "stage only my files, other agents are working here too",
+      "should_trigger": true
+    },
+    {
+      "query": "i have several sessions open in the same repo, commit safely",
+      "should_trigger": true
+    },
+    {
+      "query": "commit only these paths and nothing else, someone else has changes in the tree",
+      "should_trigger": true
+    },
+    {
+      "query": "other agents have uncommitted edits, how do i commit just mine",
+      "should_trigger": true
+    },
+    {
+      "query": "safe commit while concurrent sessions are running",
+      "should_trigger": true
+    },
+    {
+      "query": "make sure i do not commit another session's files",
+      "should_trigger": true
+    },
+    {
+      "query": "commit with explicit paths, the working tree is shared",
+      "should_trigger": true
+    },
+    {
+      "query": "parallel sessions are touching this repo, commit only my slice",
+      "should_trigger": true
+    },
+    {
+      "query": "check scope before i commit, the repo has edits from other chats",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a sleepy walrus and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a sleepy walrus order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a sleepy walrus in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a sleepy walrus or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

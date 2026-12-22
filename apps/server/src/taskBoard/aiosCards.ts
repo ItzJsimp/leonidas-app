@@ -1290,6 +1290,7 @@ export function createCardFile(
     milestone?: string | null | undefined;
     description?: string | undefined;
     priority?: string | undefined;
+    status?: TaskBoardTaskStatus | undefined;
     projectSlug?: string | null | undefined;
     /** The app project id; it keeps a native card in that project's workspace on a slug clash. */
     projectId?: string | null | undefined;
@@ -1304,6 +1305,8 @@ export function createCardFile(
     checkFailed?: string | undefined;
     /** The chat that filed the card. */
     createdByThreadId?: string | undefined;
+    /** A first history line, for a card saved with the create check skipped. */
+    activityNote?: string | undefined;
     actor: string;
   },
   now: number,
@@ -1323,7 +1326,7 @@ export function createCardFile(
         "type: task",
         `id: ${id}`,
         `name: ${quote(title)}`,
-        `status: ${quote(statusToCard("todo"))}`,
+        `status: ${quote(statusToCard(input.status ?? "todo"))}`,
         "owner: leonidas",
         `accountable: ${quote(oneLine(input.actor))}`,
         `priority: ${quote(priorityToCard(priorityFromCard(input.priority)))}`,
@@ -1349,6 +1352,14 @@ export function createCardFile(
         `# ${title}`,
         "",
         input.description?.trim() ?? "",
+        ...(input.activityNote
+          ? [
+              "",
+              "## Activity",
+              "",
+              `- ${date} ${localTime(now)} ${oneLine(input.actor)}: ${oneLine(input.activityNote)}`,
+            ]
+          : []),
       ].join("\n") + "\n";
     try {
       NodeFS.writeFileSync(NodePath.join(tasksDir, `${slug}.md`), raw, { flag: "wx" });

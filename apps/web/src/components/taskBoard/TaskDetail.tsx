@@ -5,6 +5,8 @@ import {
   RotateCcwIcon,
   SparklesIcon,
   UserCheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   Maximize2Icon,
   Minimize2Icon,
   UserMinusIcon,
@@ -14,24 +16,19 @@ import { memo, Suspense, useMemo, useState, type KeyboardEvent } from "react";
 
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { DictationTextarea } from "~/components/voice/DictationTextarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { dropStoppingPoint, readStoppingPoint } from "@t3tools/shared/stoppingPoint";
+import { OpenModeMenu } from "./TaskOpenMode";
 import { TaskChats } from "./TaskChats";
 import { TaskStoppingPoint } from "./TaskStoppingPoint";
 import { TaskGates } from "./TaskGates";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
+import { ownerOf, ownerPickerItems, ownerPickerValue } from "./owner.logic";
+import { DateRow, OwnerValue, PROPERTY_ROWS_CLASS, SelectRow } from "./TaskPropertyRows";
 import { useDutyRuns } from "./dutyRuns";
 import { LiveRunSteps } from "./LiveRun";
 import { TaskHistory } from "./TaskHistory";
@@ -44,6 +41,7 @@ import {
   type TaskView,
 } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
+import type { OpenMode } from "./tasksPage.logic";
 
 // Markdown is a large module; load it only when a task with a description is opened.
 import { ActivityFold, TaskExtraSections } from "./TaskDetailSections";
@@ -58,6 +56,8 @@ const EDITABLE_STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "done",
   "parked",
 ];
+const NO_PROJECT_VALUE = "__no-project__";
+const ANYONE_VALUE = "__anyone__";
 const PRIORITIES: ReadonlyArray<TaskBoardTaskPriority> = ["critical", "high", "medium", "low"];
 
 type ActionKey = "send" | "claim" | "review" | "complete" | "reopen";
@@ -66,10 +66,16 @@ function sameName(a: string | null | undefined, b: string): boolean {
   return a != null && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** The Full Page toggle's state and handler, set by the page that hosts the panel. */
+/** What the header needs from the page that hosts the panel: the mode, and the neighbours. */
 export type TaskDetailLayout = {
+  /** A phone sheet shows only previous, next and close, at 44 px. */
+  readonly sheet: boolean;
   readonly fullPage: boolean;
+  readonly openIn: OpenMode;
+  readonly onOpenInChange: (mode: OpenMode) => void;
   readonly onToggleFullPage: () => void;
+  readonly onPrevious: (() => void) | null;
+  readonly onNext: (() => void) | null;
 };
 
 function TaskDetailBody(props: {
@@ -111,6 +117,20 @@ function TaskDetailBody(props: {
     () => PRIORITIES.map((priority) => ({ value: priority, label: priorityLabel(priority) })),
     [],
   );
+  const owner = ownerOf(task, context.team);
+  const ownerItems = ownerPickerItems(context.team, owner).concat({
+    value: ANYONE_VALUE,
+    label: "Anyone (available to take)",
+  });
+  const ownerValue = ownerPickerValue(context.team, owner);
+  const linkedSlug = task.section === "general" ? null : task.section;
+  const projectItems = [
+    { value: NO_PROJECT_VALUE, label: "No project" },
+    ...context.projects.map((project) => ({ value: project.slug, label: project.name })),
+  ];
+  if (linkedSlug !== null && !projectItems.some((item) => item.value === linkedSlug)) {
+    projectItems.push({ value: linkedSlug, label: task.project });
+  }
   const run = (key: ActionKey, action: () => void) => {
     setPressed(key);
     action();
@@ -164,18 +184,50 @@ function TaskDetailBody(props: {
             <PresenceChips taskId={task.id} />
           </div>
           {layout ? (
-            <Button
-              variant="ghost-muted"
-              size="icon-sm"
-              aria-label={layout.fullPage ? "Back to the side peek" : "Open as full page"}
-              aria-pressed={layout.fullPage}
-              className="max-sm:hidden"
-              onClick={layout.onToggleFullPage}
-            >
-              {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
+            <>
+              {layout.sheet ? null : (
+                <>
+                  <OpenModeMenu value={layout.openIn} onChange={layout.onOpenInChange} />
+                  <Button
+                    variant="ghost-muted"
+                    size="icon-sm"
+                    aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
+                    aria-pressed={layout.fullPage}
+                    onClick={layout.onToggleFullPage}
+                  >
+                    {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Previous task"
+                className={layout.sheet ? "size-11" : undefined}
+                disabled={!layout.onPrevious}
+                onClick={layout.onPrevious ?? undefined}
+              >
+                <ChevronUpIcon />
+              </Button>
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label="Next task"
+                className={layout.sheet ? "size-11" : undefined}
+                disabled={!layout.onNext}
+                onClick={layout.onNext ?? undefined}
+              >
+                <ChevronDownIcon />
+              </Button>
+            </>
           ) : null}
-          <Button variant="ghost-muted" size="icon-sm" aria-label="Close task" onClick={onClose}>
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            aria-label="Close task"
+            className={layout?.sheet ? "size-11" : undefined}
+            onClick={onClose}
+          >
             <XIcon />
           </Button>
         </div>
@@ -236,89 +288,82 @@ function TaskDetailBody(props: {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 pb-16">
+        {task.checkFailed ? (
+          <p
+            role="status"
+            className="rounded-lg border border-warning/40 bg-warning/8 px-3 py-2 text-warning-foreground text-xs"
+          >
+            Created with the check skipped. {task.checkFailed}
+          </p>
+        ) : null}
         <dl
           className={cn(
-            "grid items-center gap-x-3 gap-y-2",
+            PROPERTY_ROWS_CLASS,
             // Full page: two columns of label and value, side by side.
-            layout?.fullPage
-              ? "grid-cols-[6.5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]"
-              : "grid-cols-[6.5rem_minmax(0,1fr)]",
+            layout?.fullPage ? "grid-cols-[7.5rem_minmax(0,1fr)_7.5rem_minmax(0,1fr)]" : "",
           )}
         >
-          <Property label="Status">
-            <Select
-              value={task.status}
-              items={statusItems}
-              onValueChange={(value) => {
-                if (value && value !== task.status) {
-                  actions.setStatus(task, value as TaskBoardTaskStatus);
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="Status" disabled={busy}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {statusItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </Property>
-          <Property label="Priority">
-            <Select
-              value={task.priority}
-              items={priorityItems}
-              onValueChange={(value) => {
-                if (value && value !== task.priority) {
-                  actions.setPriority(task, value as TaskBoardTaskPriority);
-                }
-              }}
-            >
-              <SelectTrigger size="sm" aria-label="Priority" disabled={busy}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {priorityItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </Property>
-          <Property label="Due">
-            <div className="flex flex-col gap-1">
-              <Input
-                key={`${task.id}:${task.due ?? ""}`}
-                type="date"
-                aria-label="Due date"
-                defaultValue={task.due ?? ""}
-                disabled={busy || !actions.canEdit}
-                onBlur={(event) => {
-                  const due = event.target.value || null;
-                  if (event.target.validity.valid && due !== (task.due ?? null))
-                    actions.setDue(task, due);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-              {dueText ? (
+          <SelectRow
+            label="Status"
+            value={task.status}
+            items={statusItems}
+            display={<StatusBadge status={task.status} />}
+            disabled={busy}
+            onChange={(value) => {
+              if (value !== task.status) actions.setStatus(task, value as TaskBoardTaskStatus);
+            }}
+          />
+          <SelectRow
+            label="Priority"
+            value={task.priority}
+            items={priorityItems}
+            display={<PriorityBadge priority={task.priority} />}
+            disabled={busy}
+            onChange={(value) => {
+              if (value !== task.priority)
+                actions.setPriority(task, value as TaskBoardTaskPriority);
+            }}
+          />
+          <SelectRow
+            label="Project"
+            value={linkedSlug ?? NO_PROJECT_VALUE}
+            items={projectItems}
+            empty={linkedSlug === null}
+            disabled={busy}
+            onChange={(value) => {
+              const next = value === NO_PROJECT_VALUE ? null : value;
+              if (next !== linkedSlug) actions.linkProject(task, next);
+            }}
+          />
+          <SelectRow
+            label="Owner"
+            value={ownerValue ?? ANYONE_VALUE}
+            items={ownerItems}
+            empty={ownerValue === null}
+            display={ownerValue === null ? undefined : <OwnerValue name={owner ?? ownerValue} />}
+            disabled={busy || !actions.canEdit}
+            onChange={(value) => {
+              const next = value === ANYONE_VALUE ? null : value;
+              if (next !== ownerValue) actions.setAssignee(task, next);
+            }}
+          />
+          <DateRow
+            label="Due"
+            value={task.due ?? ""}
+            display={
+              dueText ? (
                 <span
                   className={dueText.startsWith("Overdue") ? "text-destructive-foreground" : ""}
                 >
                   {dueText}
                   <span className="text-muted-foreground"> · {task.due}</span>
                 </span>
-              ) : (
-                <span className="text-muted-foreground">No due date</span>
-              )}
-            </div>
-          </Property>
+              ) : undefined
+            }
+            disabled={busy || !actions.canEdit}
+            onCommit={(due) => actions.setDue(task, due || null)}
+          />
           {task.labels.length > 0 ? (
             <Property label="Labels">
               <div className="flex flex-wrap gap-1.5">

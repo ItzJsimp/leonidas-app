@@ -64,13 +64,15 @@ if ($DryRun) {
 }
 if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Log "slot $Sha already staged"; exit 0 }
 
-# One build checkout, so one stage at a time. A lock older than 1 hour is from a crashed run.
+# One build checkout, so one stage at a time. A lock older than 15 minutes is from a stage the watchdog killed.
 $lock = Join-Path $root 'stage.lock'
-if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalHours -lt 1) {
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 15) {
     # shortcut: a landing during a stage is skipped, the next landing stages the newer main.
     Log "skip $Sha`: another stage is running"; exit 0
 }
 Set-Content -LiteralPath $lock -Value $Sha
+# Watchdog: a hung build must not hold the lock. It ends this stage and its children after 15 minutes.
+$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 900; taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
@@ -86,8 +88,17 @@ try {
     if (Test-Path -LiteralPath $envFile) { Copy-Item -LiteralPath $envFile -Destination (Join-Path $build '.env') -Force }
     Push-Location $build
     try {
-        & $vp i --frozen-lockfile 2>&1 | Out-Null
-        if ($LASTEXITCODE) { throw 'install failed' }
+        # Install only when the lockfile changed since the last finished install: a no-change install still took 8 to 11 minutes.
+        # The marker is removed first, so an install the watchdog killed is redone.
+        $lockHash = (Get-FileHash -LiteralPath 'pnpm-lock.yaml').Hash
+        $marker = Join-Path $build '.install-ok'
+        $installed = (Test-Path -LiteralPath $marker) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $lockHash) -and (Test-Path -LiteralPath 'node_modules')
+        if (-not $installed) {
+            Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+            & $vp i --frozen-lockfile 2>&1 | Out-Null
+            if ($LASTEXITCODE) { throw 'install failed' }
+            Set-Content -LiteralPath $marker -Value $lockHash
+        }
         # Same channel and defines as a release: the repo build config reads these from the environment.
         Push-Location 'apps/server'
         try { & $vp run build 2>&1 | Out-Null; if ($LASTEXITCODE) { throw 'build failed' } } finally { Pop-Location }
@@ -118,7 +129,11 @@ export async function resolve(s, c, next) {
         New-Item -ItemType Directory -Force -Path "$tmp/apps/server" | Out-Null
         Copy-Item -Recurse 'apps/server/dist' "$tmp/apps/server/dist"
     } finally { Pop-Location }
-    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true } |
+    # serverHash lets the app tell a web-only change from a server change: equal hashes mean it can reload without a restart.
+    $serverHash = (Get-ChildItem -LiteralPath "$tmp/apps/server/dist" -File -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '[\\/]client[\\/]' } | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash } | Out-String)
+    $serverHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($serverHash))).Replace('-', '')
+    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true; serverHash = $serverHash } |
         ConvertTo-Json | Set-Content -LiteralPath "$tmp/slot.json" -Encoding utf8
     New-Item -ItemType Directory -Force -Path (Split-Path $slot) | Out-Null
     Move-Item -LiteralPath $tmp -Destination $slot
@@ -132,13 +147,16 @@ export async function resolve(s, c, next) {
     [IO.Directory]::Move($next, $current)
     @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'ready.json') -Encoding utf8
 
+    # The app writes running.json at start: never delete the slot its server runs from.
+    $runningSha = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).sha } catch { '' }
     $keep = @(Get-ChildItem -LiteralPath (Join-Path $root 'slots') -Directory | Where-Object Name -NotLike '*.tmp' |
-        Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha)
+        Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha | Where-Object Name -ne $runningSha)
     $keep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     Log "staged $Sha in $([int]$clock.Elapsed.TotalSeconds)s, removed $($keep.Count) old slot(s)"
 } catch {
     Log "stage failed for ${Sha}: $_"
     exit 1
 } finally {
+    Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
 }

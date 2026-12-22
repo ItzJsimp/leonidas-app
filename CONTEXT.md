@@ -402,3 +402,12 @@ _Avoid_: preview, web view
 **Clean session**:
 A browser session with no saved logins or cookies, deleted when you close the app. Agents use it for first-run tests. The app calls it Incognito.
 _Avoid_: private mode
+
+### Settings
+
+**Setting**:
+A user choice that persists. A choice earns a setting only when it is a real personal preference with no single best answer for most users. All other behavior ships as one hardcoded best value.
+_Avoid_: option, preference (as synonyms for Setting)
+
+**Advanced setting**:
+A setting for rare tuning. It stays hidden until the user turns on the one app-wide "Show advanced settings" switch.

@@ -447,7 +447,7 @@ describe("V2 thread find", () => {
         assert.deepEqual(changed.match, { entryId: "large:4", runId, occurrence: 1 });
         assert.equal(parse.mock.calls.length, 1);
         parse.mockClear();
-        const retyped = yield* projection.searchThread({ threadId, query: "large message" });
+        const retyped = yield* projection.searchThread({ threadId, query: '"large message"' });
         assert.equal(retyped.totalMatches, 8 * 2600);
         assert.equal(parse.mock.calls.length, 0);
       } finally {
@@ -469,7 +469,7 @@ describe("V2 thread find", () => {
         assert.equal(first.totalMatches, total);
         assert.equal(parse.mock.calls.length, total);
         parse.mockClear();
-        const typed = yield* projection.searchThread({ threadId, query: "message 5" });
+        const typed = yield* projection.searchThread({ threadId, query: '"message 5"' });
         assert.equal(typed.totalMatches, 111);
         assert.equal(parse.mock.calls.length, 0);
       } finally {
@@ -491,7 +491,7 @@ describe("V2 thread find", () => {
       for (let index = 0; index < 4; index++) {
         const result = yield* projection.searchThread({
           threadId,
-          query: "CHECK THE BUILD",
+          query: '"CHECK THE BUILD"',
           index,
         });
         assert.equal(result.totalMatches, 4);
@@ -511,6 +511,25 @@ describe("V2 thread find", () => {
         (yield* projection.searchThread({ threadId, query: "check", index: 99 })).activeIndex,
         3,
       );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("counts every word of a search and starts at the clicked message", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      yield* putItems([
+        item("first", 1, "Audit the skills", "user_message"),
+        item("second", 2, "skills skills", "assistant_message"),
+      ]);
+      const all = yield* projection.searchThread({ threadId, query: "skills audit" });
+      assert.equal(all.totalMatches, 4);
+      const fromSecond = yield* projection.searchThread({
+        threadId,
+        query: "skills audit",
+        start: { entryId: "second", occurrence: 0 },
+      });
+      assert.deepEqual(fromSecond.match, { entryId: "second", runId, occurrence: 0 });
+      assert.equal(fromSecond.activeIndex, 2);
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -544,7 +563,7 @@ describe("V2 thread find", () => {
       yield* putItems([item("skill", 1, "Use $test-leonidas-app now")]);
       const input = {
         threadId,
-        query: "Leonidas App Testing",
+        query: '"Leonidas App Testing"',
         skills: [{ name: "test-leonidas-app", displayName: "Leonidas App Testing" }],
       };
       assert.equal((yield* projection.searchThread(input)).totalMatches, 1);
@@ -852,7 +871,7 @@ describe("V2 thread find", () => {
         { discard: true },
       );
       assert.equal(
-        (yield* projection.searchThread({ threadId, query: "notes.md · L12" })).totalMatches,
+        (yield* projection.searchThread({ threadId, query: '"notes.md · L12"' })).totalMatches,
         1,
       );
       const deleted = thread(threadId, projectId, { deletedAt: at(3) });

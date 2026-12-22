@@ -101,16 +101,37 @@ export function matchesThreadSearch(text: string, terms: readonly ThreadSearchTe
   );
 }
 
-/** Like splitThreadSearchText, but highlights every wanted term in the search. */
-export function splitThreadSearchTerms(text: string, query: string): ThreadSearchTextPart[] {
-  const ranges = parseThreadSearch(query)
+/**
+ * Where every wanted term of a search sits in the text, as [start, end) ranges in order.
+ * Overlapping hits merge. The find bar counts and highlights with this one rule.
+ */
+export function findThreadSearchRanges(
+  text: string,
+  query: string,
+): ReadonlyArray<readonly [number, number]> {
+  const found = parseThreadSearch(query)
     .filter((term) => !term.negated)
     .flatMap((term) =>
       findThreadSearchOccurrences(text, term.text).map(
         (offset) => [offset, offset + term.text.length] as const,
       ),
-    );
-  ranges.sort((left, right) => left[0] - right[0] || right[1] - left[1]);
+    )
+    .sort((left, right) => left[0] - right[0] || right[1] - left[1]);
+  const merged: Array<readonly [number, number]> = [];
+  for (const range of found) {
+    const last = merged.at(-1);
+    if (last && range[0] < last[1]) {
+      if (range[1] > last[1]) merged[merged.length - 1] = [last[0], range[1]];
+    } else {
+      merged.push(range);
+    }
+  }
+  return merged;
+}
+
+/** Like splitThreadSearchText, but highlights every wanted term in the search. */
+export function splitThreadSearchTerms(text: string, query: string): ThreadSearchTextPart[] {
+  const ranges = findThreadSearchRanges(text, query);
   const parts: ThreadSearchTextPart[] = [];
   let cursor = 0;
   for (const [start, end] of ranges) {

@@ -97,6 +97,11 @@ export function ownerLensOptions(
   ];
 }
 
+/** A lens label; the count is left off until the board has loaded, so 0 never means "not read". */
+export function ownerLensLabel(option: OwnerLensOption, countsKnown: boolean): string {
+  return countsKnown ? `${option.label} (${option.count})` : option.label;
+}
+
 export function parseOwnerLens(value: unknown): OwnerLens {
   if (value === "everyone" || value === "mine" || value === "anyone" || value === "agents") {
     return value;

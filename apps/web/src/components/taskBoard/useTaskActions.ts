@@ -8,7 +8,6 @@ import {
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
-  type TaskBoardCardUpdateInput,
   type TaskBoardRequestAnswer,
   type TaskBoardWorkspaceProject,
 } from "@t3tools/contracts";
@@ -35,10 +34,10 @@ import {
 import type { TaskActions } from "./taskBoard.types";
 import { isOfflineFailure, replayPatch, type QueuedEdit } from "./offlineQueue.logic";
 import { canReapply, isStaleFailure, type TaskConflict } from "./taskConflict.logic";
+import { editLabel, inversePatch, type CardPatch } from "./taskUndo.logic";
 import { useOfflineQueue } from "./useOfflineQueue";
+import { useTaskUndo, type TaskUndo } from "./useTaskUndo";
 import { claimPatch, failureText, pickLaunchProject, planSend } from "./useTaskActions.logic";
-
-type CardPatch = Omit<TaskBoardCardUpdateInput, "taskId" | "projectId" | "actor">;
 
 export type UseTaskActionsInput = {
   readonly environmentId: EnvironmentId | null;
@@ -57,6 +56,8 @@ export type UseTaskActionsResult = {
   /** Publishes every open card linked to the project to its shared board. */
   readonly shareSection: (projectId: ProjectId) => void;
   readonly isSharingSection: boolean;
+  /** The undo history and toast; the bulk bar records its steps here too. */
+  readonly undo: TaskUndo;
 };
 
 /**
@@ -76,6 +77,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [isSharingSection, setSharingSection] = useState(false);
   const [conflict, setConflict] = useState<TaskConflict | null>(null);
+  const undo = useTaskUndo();
 
   const hasLaunchProject = useMemo(
     () => environmentProjects.some((project) => project.environmentId === environmentId),
@@ -90,6 +92,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     runShare,
     handleNewThread,
     navigate,
+    undo,
   });
   latest.current = {
     input,
@@ -98,6 +101,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     runShare,
     handleNewThread,
     navigate,
+    undo,
   };
 
   const report = useCallback((title: string, description: string) => {
@@ -187,14 +191,15 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     () => latest.current.input.refresh(),
   );
   const { enqueue } = offlineQueue;
+  // Resolves the version the server saved, or null when the edit did not land.
   const updateCard = useCallback(
-    (task: TaskView, patch: CardPatch, failureTitle: string) =>
+    (task: TaskView, patch: CardPatch, failureTitle: string): Promise<number | null> =>
       sendCard(task, patch).then((result) => {
-        if (!result) return false;
+        if (!result) return null;
         const outcome = settleFailure(result, task, patch);
         if (outcome === "offline") enqueue({ task, patch, failureTitle });
-        if (outcome === "sent") return true;
-        return outcome === "failed" ? reportResult(result, failureTitle) : false;
+        if (outcome === "failed") reportResult(result, failureTitle);
+        return outcome === "sent" && result._tag === "Success" ? result.value.updatedAt : null;
       }),
     [enqueue, reportResult, sendCard, settleFailure],
   );
@@ -202,14 +207,39 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
   // Edits carry the version the user saw, so one made from an old view is refused rather than
   // overwriting a newer change. Notes only append, so they never conflict.
   const patchAction = useCallback(
-    (task: TaskView, patch: CardPatch, failureTitle: string) =>
-      track(task.id, async () => {
-        await updateCard(
+    (task: TaskView, patch: CardPatch, failureTitle: string) => {
+      let saved: number | null = null;
+      const done = track(task.id, async () => {
+        saved = await updateCard(
           task,
           patch.note !== undefined ? patch : { ...patch, expectedUpdatedAt: task.updatedAt },
           failureTitle,
         );
-      }),
+      }).then(() => saved);
+      // One undo step per edit. An undo or redo goes through the normal update path with the
+      // version this edit saved, so a card changed by someone else since then shows the conflict
+      // banner and is never overwritten. It waits for this edit's own save, so a fast Ctrl+Z is
+      // not stale.
+      const inverse = inversePatch(task, patch);
+      if (inverse) {
+        const { note: _note, expectedUpdatedAt: _seen, ...redo } = patch;
+        let version = done;
+        const send = async (next: CardPatch, title: string) => {
+          const seen = await version;
+          if (seen === null) return false;
+          version = updateCard(task, { ...next, expectedUpdatedAt: seen }, title);
+          return (await version) !== null;
+        };
+        const id = latest.current.undo.record(editLabel(patch), {
+          undo: () => send(inverse, "Could not undo the change"),
+          redo: () => send(redo, "Could not redo the change"),
+        });
+        void done.then((at) => {
+          if (at === null) latest.current.undo.drop(id);
+        });
+      }
+      return done;
+    },
     [track, updateCard],
   );
 
@@ -479,5 +509,5 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     ],
   );
 
-  return { actions, shareSection, isSharingSection };
+  return { actions, shareSection, isSharingSection, undo };
 }

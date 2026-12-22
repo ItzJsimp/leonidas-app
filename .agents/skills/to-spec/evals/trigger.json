@@ -1,0 +1,85 @@
+{
+  "description_sha256": "14a542d083e91cc6005ebbcea7615dcf36126d82879d3b0cbf9a13e5046583c3",
+  "queries": [
+    {
+      "query": "turn what we just settled into a written spec",
+      "should_trigger": true
+    },
+    {
+      "query": "we finished the grill, now write the spec with success criteria",
+      "should_trigger": true
+    },
+    {
+      "query": "this feature has no spec yet, write one from our conversation and publish it",
+      "should_trigger": true
+    },
+    {
+      "query": "/to-spec",
+      "should_trigger": true
+    },
+    {
+      "query": "write up the spec for what we agreed, include boundaries and success criteria",
+      "should_trigger": true
+    },
+    {
+      "query": "capture our decisions as a spec and put it in the tracker",
+      "should_trigger": true
+    },
+    {
+      "query": "make a spec out of this chat",
+      "should_trigger": true
+    },
+    {
+      "query": "we agreed on the approach, now document it as a spec with what is out of scope",
+      "should_trigger": true
+    },
+    {
+      "query": "publish a spec for the search feature we just talked through",
+      "should_trigger": true
+    },
+    {
+      "query": "convert the conversation so far into a proper spec",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a sleepy walrus and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a sleepy walrus order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a sleepy walrus",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a sleepy walrus in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a sleepy walrus or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

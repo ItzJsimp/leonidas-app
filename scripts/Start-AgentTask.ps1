@@ -133,13 +133,18 @@ if (-not $NoWorktree) {
 if (-not $NoWorktree) {
     # pnpm fails in Git Bash (missing corepack file): use the main checkout's vp.
     $vp = "$((Split-Path $common -Parent) -replace '\\', '/')/node_modules/.bin/vp"
-    $installCommand = "cd $worktree; $vp i --frozen-lockfile"
+    # CI=true: a reused worktree's install purges node_modules, and pnpm aborts that purge with no TTY.
+    $installCommand = "cd $worktree; `$env:CI='true'; $vp i --frozen-lockfile"
     if ($NoInstall) { "install: $installCommand" }
     else {
         # pwsh runs the .cmd shim; the extensionless vp is a shell script.
         $vpExe = if (Test-Path -LiteralPath "$vp.cmd") { "$vp.cmd" } else { $vp }
         Push-Location $worktree
-        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE } finally { Pop-Location }
+        $previousCi = $env:CI
+        $env:CI = 'true'
+        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE }
+        catch { $installCode = 127 } # vp missing: take the warning branch below, not a crash
+        finally { Pop-Location; $env:CI = $previousCi }
         if ($installCode -eq 0) { "installed: dependencies are ready in $worktree" }
         else { Write-Warning "Install failed (exit $installCode). Run it by hand: $installCommand"; "install: $installCommand" }
     }

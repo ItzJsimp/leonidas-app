@@ -1,5 +1,12 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useId, type ComponentType, type ReactNode, type SVGProps } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
@@ -25,6 +32,7 @@ export function RailWindow({
   actions,
   tabs = NO_TABS,
   flushTab,
+  bare = false,
   children,
 }: {
   readonly title: string;
@@ -32,7 +40,11 @@ export function RailWindow({
   readonly tabs?: readonly WindowTab[];
   /** A tab that fills the whole panel and scrolls on its own, with no padding. */
   readonly flushTab?: string;
-  readonly children: ReactNode | ((tab: string | undefined) => ReactNode);
+  /** The body draws its own header, so the window shows none. Tab state still lives here. */
+  readonly bare?: boolean;
+  readonly children:
+    | ReactNode
+    | ((tab: string | undefined, select: (id: string) => void) => ReactNode);
 }) {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { readonly tab?: unknown };
@@ -56,14 +68,16 @@ export function RailWindow({
       aria-label={title}
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
     >
-      <WindowHeader
-        title={title}
-        actions={actions}
-        tabs={tabs}
-        active={active}
-        onSelect={select}
-        idBase={base}
-      />
+      {bare ? null : (
+        <WindowHeader
+          title={title}
+          actions={actions}
+          tabs={tabs}
+          active={active}
+          onSelect={select}
+          idBase={base}
+        />
+      )}
       <div
         role={tabs.length > 0 ? "tabpanel" : undefined}
         id={`${base}-panel`}
@@ -76,13 +90,30 @@ export function RailWindow({
               "min-h-0 flex-1 overflow-y-auto p-4 scrollbar-gutter-stable"
         }
       >
-        {typeof children === "function" ? children(active) : children}
+        {typeof children === "function" ? children(active, select) : children}
       </div>
     </section>
   );
 }
 
+/** How long a window may load before it offers a retry. */
+const WINDOW_LOADING_TIMEOUT_MS = 15_000;
+
 export function WindowLoading({ label = "Loading" }: { readonly label?: string }) {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const timeoutId = globalThis.setTimeout(() => setTimedOut(true), WINDOW_LOADING_TIMEOUT_MS);
+    return () => globalThis.clearTimeout(timeoutId);
+  }, []);
+  if (timedOut) {
+    // The caller owns the request, so a reload is the one retry that works for every window.
+    return (
+      <WindowError
+        message="This is taking too long. Leonidas may not be running."
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
   return (
     <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
       <Spinner size="sm" aria-label={label} />

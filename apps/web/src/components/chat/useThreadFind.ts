@@ -16,6 +16,7 @@ import {
   stepThreadFindIndex,
 } from "./threadFind";
 import { subscribeThreadFindOpen } from "./threadFindActionBus";
+import { takeThreadFind } from "./threadFindIntent";
 import { toastManager } from "../ui/toast";
 
 const EMPTY_SKILLS: readonly InlineSkill[] = [];
@@ -96,6 +97,23 @@ export function useThreadFind({
   });
   const close = useStableCallback(() => setState(CLOSED_FIND));
   useEffect(() => subscribeThreadFindOpen(open), [open]);
+  // A chat search result opens the thread on its word: the bar is filled and starts at that message.
+  const openFromSearch = useStableCallback(
+    (intent: NonNullable<ReturnType<typeof takeThreadFind>>) =>
+      setState({
+        ...CLOSED_FIND,
+        threadKey: intent.threadKey,
+        query: intent.query,
+        start: intent.entryId ? { entryId: intent.entryId, occurrence: 0 } : undefined,
+        navigationId: 1,
+        requestId: 1,
+      }),
+  );
+  useEffect(() => {
+    if (!enabled || threadKey === null) return;
+    const intent = takeThreadFind(threadKey);
+    if (intent) openFromSearch(intent);
+  }, [enabled, threadKey, openFromSearch]);
 
   const remote = useServerResults(
     isOpen ? thread : null,

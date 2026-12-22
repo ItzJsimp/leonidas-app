@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -227,12 +228,19 @@ const make = Effect.gen(function* () {
       // A version before 0.1.0 may still be running against it. Keep the lock
       // while deleting, and delete the database before its WAL so a failure
       // never leaves it without committed transactions.
-      yield* Effect.gen(function* () {
-        yield* lockExclusively(legacy);
-        for (const suffix of ["", "-wal", "-shm"]) {
-          yield* fs.remove(legacy + suffix, { force: true });
-        }
-      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: legacy })));
+      const removeFiles = Effect.forEach(
+        ["", "-wal", "-shm"],
+        (suffix) => fs.remove(legacy + suffix, { force: true }),
+        { discard: true },
+      );
+      const client = NodeSqliteClient.layer({ filename: legacy });
+      // Windows cannot delete an open file, and itself refuses one another process holds.
+      if ((yield* HostProcess.Platform) === "win32") {
+        yield* lockExclusively(legacy).pipe(Effect.provide(client));
+        yield* removeFiles;
+      } else {
+        yield* lockExclusively(legacy).pipe(Effect.andThen(removeFiles), Effect.provide(client));
+      }
     },
     (effect, databasePath) =>
       effect.pipe(

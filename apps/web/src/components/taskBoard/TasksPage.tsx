@@ -1,10 +1,13 @@
 import { useSearch } from "@tanstack/react-router";
-import { CircleCheckIcon, CloudUploadIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import { CircleCheckIcon, CloudUploadIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
+import { useClaimShellCorner } from "~/components/shellCorner/shellCornerHost";
+import { DRAWER_BELOW_WIDTH } from "~/components/twoState/shellLayout";
+import { useViewportWidth } from "~/components/twoState/useViewportWidth";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -14,30 +17,35 @@ import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardCardCreate, workspaceOrgQuery } from "~/state/taskBoard";
 import { privateAreaOptions } from "./privateArea.logic";
 
-import { TaskCreateDialog } from "./TaskCreateDialog";
+import { TaskDraftPanel } from "./TaskDraft";
 import { TaskDashboardView } from "./TaskDashboard";
 import { useHiddenProjects } from "./useHiddenProjects";
 import { TaskDetailPanel } from "./TaskDetail";
 import { TaskCalendar } from "./TaskCalendar";
 import { TaskDataGrid } from "./TaskDataGrid";
 import { TaskPeek } from "./TaskPeek";
+import { ownerLensLabel } from "./owner.logic";
 import { TaskCapPill, TaskScopePicker } from "./TaskScopePicker";
 import { TaskShortcutMap } from "./TaskShortcutMap";
 import { TaskSkeleton } from "./TaskSkeleton";
 import { SavedViewTabs } from "./SavedViewTabs";
 import { activeSavedView, savedViewPrefs } from "./savedViews.logic";
 import { useSavedViews } from "./useSavedViews";
-import { TaskPresetTabs, TaskPropertiesMenu, TaskViewSwitcher } from "./TaskViewBar";
+import { TabScroller, TaskPresetTabs } from "./TaskViewBar";
 import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
 import { useTaskColumns } from "./useTaskColumns";
-import { peekModeFor } from "./taskPeek.logic";
+import { useTaskLayouts } from "./useTaskLayout";
+import type { ColumnLayout } from "./taskColumns.logic";
+import { adjacentTaskId, peekModeFor } from "./taskPeek.logic";
+import { draftHasText, newDraft, type TaskDraft } from "./taskDraft.logic";
 import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
-import { TaskFilterBar } from "./TaskFilterBar";
+import { TaskControls, TaskFilterChips, TaskSearchField } from "./TaskFilterBar";
 import { TaskKanbanView } from "./TaskKanban";
 import { TaskPresenceProvider } from "./TaskPresence";
 import { RoadmapEmpty } from "./TaskEmptyStates";
 import { TaskBulkBar } from "./TaskBulkBar";
+import { TaskUndoToast } from "./TaskUndoToast";
 import { TaskConflictBanner } from "./TaskConflictBanner";
 import { TaskOfflineBanner } from "./TaskOfflineBanner";
 import { TaskListView } from "./TaskList";
@@ -48,13 +56,14 @@ import { toggleChecked } from "./bulkSelect.logic";
 import { AiosConfirmCard } from "./AiosConfirmCard";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { TaskRoadmapView } from "./TaskRoadmap";
-import { OwnerLensPicker } from "./OwnerLensPicker";
-import { isOpen } from "./taskBoard.logic";
 import leonidasRoadmap from "../../../../../project-roadmap.json";
 import type { TaskContext } from "./taskBoard.types";
 import type { TaskSort, TaskView } from "./taskBoard.logic";
 import {
   DEFAULT_TASKS_PREFS,
+  openModeFor,
+  type OpenMode,
+  withOpenMode,
   TASKS_PREFS_KEY,
   activeFilterCount,
   hasTaskTools,
@@ -68,7 +77,9 @@ import {
   type TasksPrefs,
   type TasksView,
 } from "./tasksPage.logic";
-import { ALL_GROUPS, type GroupOverrides } from "./taskRows";
+import { ALL_GROUPS, buildListGroups, type GroupOverrides, visibleTaskIds } from "./taskRows";
+import { isOpen } from "./taskBoard.logic";
+import { NO_FILTERS } from "./taskFilters.logic";
 import { PracticeDryRunDialog } from "./PracticeDryRunDialog";
 import { PRACTICE_NAME, PRACTICE_SLUG } from "./practice.logic";
 import { usePracticeActions } from "./usePracticeActions";
@@ -132,12 +143,15 @@ function SyncStatus(props: {
 export function TasksPage() {
   const [prefs, setPrefs] = useState<TasksPrefs>(readSavedPrefs);
   const { columns, setColumns } = useTaskColumns();
+  const { layoutFor, setLayout } = useTaskLayouts();
   const { enabled: shortcutsOn, setEnabled: setShortcutsOn } = useShortcutsEnabled();
   const [shortcutMapOpen, setShortcutMapOpen] = useState(false);
   const [fullPage, setFullPage] = useState(false);
   const { ref: areaRef, width: areaWidth } = useElementWidth<HTMLDivElement>();
   const peekMode = peekModeFor(areaWidth);
   const [query, setQuery] = useState("");
+  // A narrow pane opens the search box under the tabs from an icon in the header.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [groupFold, setGroupFold] = useState<GroupOverrides>({});
   const [foldGroupBy, setFoldGroupBy] = useState(prefs.groupBy);
   // A new grouping starts with every group at its default.
@@ -156,7 +170,9 @@ export function TasksPage() {
     setSeenLink(linkedTask);
     if (typeof linkedTask === "string") setSelectedId(linkedTask);
   }
-  const [createOpen, setCreateOpen] = useState(false);
+  // A new task is a draft held here until Create. It opens in the same peek as a task.
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
 
   const practice = usePracticeActions();
@@ -181,6 +197,7 @@ export function TasksPage() {
     actions: realActions,
     shareSection,
     isSharingSection,
+    undo,
   } = useTaskActions({
     environmentId: board.environmentId,
     member: board.member,
@@ -206,6 +223,7 @@ export function TasksPage() {
   }, []);
   // Search lives in the views that list tasks; a shortcut from Dashboard opens the Table first.
   const focusSearch = () => {
+    setSearchOpen(true);
     setPrefs((current) => (hasTaskTools(current.view) ? current : { ...current, view: "table" }));
     const focusField = (tries: number) => {
       const field = document.querySelector<HTMLElement>("[data-tasks-search]");
@@ -214,7 +232,15 @@ export function TasksPage() {
     };
     requestAnimationFrame(() => focusField(5));
   };
-  const openCreate = () => setCreateOpen(true);
+  const openCreate = () => {
+    setSelectedId(null);
+    setDiscarding(false);
+    setDraft(
+      newDraft(
+        board.projects.some((project) => project.slug === prefs.section) ? prefs.section : null,
+      ),
+    );
+  };
   const openShortcutMap = () => setShortcutMapOpen(true);
   useTaskShortcuts({
     enabled: shortcutsOn,
@@ -231,11 +257,18 @@ export function TasksPage() {
   );
   const selectFocus = useCallback(
     (focus: TaskFocus) => {
-      patchPrefs({ ...DEFAULT_TASKS_PREFS, focus, section: null, sort: "due", groupBy: "none" });
+      patchPrefs({
+        ...DEFAULT_TASKS_PREFS,
+        focus,
+        section: null,
+        sort: "due",
+        groupBy: "none",
+        openIn: prefs.openIn,
+      });
       setQuery("");
       setSelectedId(null);
     },
-    [patchPrefs],
+    [patchPrefs, prefs.openIn],
   );
   const openList = useCallback(
     (list: FocusList) => {
@@ -245,12 +278,25 @@ export function TasksPage() {
     [patchPrefs],
   );
   const { hidden, setHidden } = useHiddenProjects();
-  const selectTask = useCallback((task: TaskView) => setSelectedId(task.id), []);
+  const selectTask = (task: TaskView) => {
+    // A draft with text asks before it gives way to another task.
+    if (draft && draftHasText(draft)) return setDiscarding(true);
+    setDraft(null);
+    setSelectedId(task.id);
+  };
+  const closeDraft = () => {
+    if (draft && draftHasText(draft)) return setDiscarding(true);
+    dropDraft();
+  };
+  const dropDraft = () => {
+    setDraft(null);
+    setDiscarding(false);
+    setFullPage(false);
+  };
   const closeDetail = useCallback(() => {
     setSelectedId(null);
     setFullPage(false);
   }, []);
-  const toggleFullPage = () => setFullPage((current) => !current);
   const pickPreset = (id: PresetId) => {
     setQuery("");
     patchPrefs({ ...presetPrefs(id), view: hasTaskTools(prefs.view) ? prefs.view : "table" });
@@ -325,7 +371,13 @@ export function TasksPage() {
   const fullProjects = board.rail.filter((entry) => capBadge(entry)?.tone === "full");
   const requests = requestsOf(board.scopedTasks);
   const searching = query.trim().length > 0 && hasTaskTools(prefs.view);
-  const openInLens = board.scopedTasks.filter(isOpen).length;
+  // Before the first answer (or while the server is down) every count would read 0.
+  const countsKnown = inPractice || board.loaded;
+  // The label carries the count, so the menu never shows 0 before the board has loaded.
+  const ownerOptions = board.ownerOptions.map((option) => ({
+    ...option,
+    label: ownerLensLabel(option, countsKnown),
+  }));
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
   const savedActive = activeSavedView(saved.views, prefs);
   const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
@@ -341,7 +393,7 @@ export function TasksPage() {
     activeFilterCount(prefs, query) > 0
       ? () => {
           setQuery("");
-          patchPrefs({ statuses: null, priorities: null, sharedOnly: false, flag: null });
+          patchPrefs(NO_FILTERS);
         }
       : null;
   const empty = {
@@ -350,6 +402,16 @@ export function TasksPage() {
     inbox: prefs.focus === "inbox" ? { open: allOpen, onShowAll: () => selectFocus("all") } : null,
   };
 
+  // A width or order change is one undo step, so Ctrl+Z and the toast revert it.
+  const changeLayout = (label: string, next: ColumnLayout) => {
+    const view = prefs.view;
+    const before = layoutFor(view);
+    setLayout(view, next);
+    undo.record(label, {
+      undo: async () => (setLayout(view, before), true),
+      redo: async () => (setLayout(view, next), true),
+    });
+  };
   let body;
   if (board.isLoading && !inPractice) {
     body = <TaskSkeleton />;
@@ -373,7 +435,7 @@ export function TasksPage() {
         actions={actions}
         selectedId={selectedId}
         onSelect={selectTask}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={openCreate}
         canCreate={Boolean(board.environmentId) && canCreate && !inPractice}
       />
     );
@@ -401,7 +463,7 @@ export function TasksPage() {
         actions={actions}
         onSelect={selectTask}
         onOpenSection={selectSection}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={openCreate}
         onOpenList={openList}
       />
     );
@@ -454,6 +516,8 @@ export function TasksPage() {
         overrides={groupFold}
         onOverridesChange={setGroupFold}
         columns={columns}
+        layout={layoutFor(prefs.view)}
+        onLayoutChange={changeLayout}
         sort={prefs.sort}
         onSort={sortBy}
         context={context}
@@ -468,16 +532,6 @@ export function TasksPage() {
   }
 
   const showTools = hasTaskTools(prefs.view);
-  const ownerPicker = (
-    <OwnerLensPicker
-      options={board.ownerOptions}
-      value={prefs.owner}
-      onChange={(owner) => {
-        patchPrefs({ owner });
-        setSelectedId(null);
-      }}
-    />
-  );
   const scopePicker = (
     <TaskScopePicker
       entries={rail}
@@ -489,8 +543,51 @@ export function TasksPage() {
       onFocus={selectFocus}
     />
   );
-  const peekLayout =
-    peekMode === "sheet" ? undefined : { fullPage, onToggleFullPage: toggleFullPage };
+  const narrow = areaWidth > 0 && areaWidth < 576;
+  // The phone shell pins New chat over this header's right end, on top of New task. The drawer has New chat.
+  useClaimShellCorner(useViewportWidth() < DRAWER_BELOW_WIDTH);
+  const filterProjects = board.rail.map((entry) => ({
+    slug: entry.slug,
+    name: entry.name,
+    open: entry.open,
+  }));
+  const tableLike = prefs.view === "table" || prefs.view === "list";
+  // "Open as full page" is for this task only. The saved mode comes back when it closes.
+  const openIn = fullPage ? "full" : openModeFor(prefs, prefs.view);
+  // Previous and next follow the rows on screen: grouped, with folded groups skipped.
+  const shownIds = tableLike
+    ? visibleTaskIds(
+        buildListGroups({
+          tasks: board.visibleTasks,
+          sections: board.sections,
+          groupBy: prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy,
+          team: context.team,
+          now: context.now,
+        }),
+        groupFold,
+      )
+    : board.visibleTasks.map((task) => task.id);
+  const step = (direction: -1 | 1) => {
+    const id = selectedId ? adjacentTaskId(shownIds, selectedId, direction) : null;
+    if (id) setSelectedId(id);
+  };
+  const peekLayout = {
+    sheet: peekMode === "sheet",
+    fullPage: openIn === "full",
+    openIn: openModeFor(prefs, prefs.view),
+    onOpenInChange: (mode: OpenMode) => {
+      patchPrefs({ openIn: withOpenMode(prefs, prefs.view, mode).openIn });
+      setFullPage(false);
+    },
+    onToggleFullPage: () => {
+      // A view that always opens full has no other mode to go back to but the side peek.
+      if (openModeFor(prefs, prefs.view) === "full") {
+        patchPrefs({ openIn: withOpenMode(prefs, prefs.view, "side").openIn });
+      } else setFullPage((current) => !current);
+    },
+    onPrevious: selectedId && adjacentTaskId(shownIds, selectedId, -1) ? () => step(-1) : null,
+    onNext: selectedId && adjacentTaskId(shownIds, selectedId, 1) ? () => step(1) : null,
+  };
 
   return (
     <TaskPresenceProvider tasks={board.allTasks}>
@@ -501,10 +598,21 @@ export function TasksPage() {
       >
         <WindowHeader
           title="Tasks"
+          inlineActions
           actions={
             <>
-              {/* Wide panes: the scope sits in the header. Narrow panes move it to the toolbar row. */}
-              <div className="hidden min-w-0 max-w-48 shrink @2xl/tasks:block">{scopePicker}</div>
+              {showTools ? (
+                <TaskSearchField
+                  query={query}
+                  onQueryChange={setQuery}
+                  className="hidden w-56 @xl/tasks:flex"
+                />
+              ) : null}
+              {/* The project is a filter and a column. The scope picker stays only where a project
+              still scopes the page: the Roadmap, or a section opened from the Dashboard. */}
+              {prefs.view === "roadmap" || prefs.section ? (
+                <div className="min-w-0 max-w-48 shrink">{scopePicker}</div>
+              ) : null}
               {/* One short pill in the header: the caps arrive late, and a new row pushed the board
               down. The popover holds the long text. */}
               {inPractice ? null : (
@@ -514,18 +622,17 @@ export function TasksPage() {
                   onSaved={board.refresh}
                 />
               )}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Refresh tasks"
-                onClick={board.refresh}
-                disabled={board.isRefreshing}
-              >
-                <RefreshCwIcon
-                  aria-hidden
-                  className={board.isRefreshing ? "animate-spin" : undefined}
-                />
-              </Button>
+              {showTools ? (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Search tasks"
+                  className="ml-auto size-10 @xl/tasks:hidden"
+                  onClick={() => setSearchOpen((open) => !open)}
+                >
+                  <SearchIcon aria-hidden />
+                </Button>
+              ) : null}
               <div className="hidden @xl/tasks:block">
                 <TaskShortcutMap
                   open={shortcutMapOpen}
@@ -536,7 +643,7 @@ export function TasksPage() {
               </div>
               <Button
                 aria-label="New task"
-                size="sm"
+                size={narrow ? "icon-lg" : "sm"}
                 onClick={openCreate}
                 disabled={!board.environmentId || !canCreate || inPractice}
               >
@@ -548,80 +655,80 @@ export function TasksPage() {
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-border pr-3 pl-1 [scrollbar-width:none]">
-            <TaskPresetTabs
-              active={preset}
-              counts={board.presetCounts}
-              onPick={pickPreset}
-              needsYou={{
-                count: requests.length,
-                active: prefs.view === "needs-you",
-                onOpen: () => changeView("needs-you"),
-              }}
-            />
-            {saved.enabled && board.aiosRoot && !inPractice ? (
-              <SavedViewTabs
-                views={saved.views}
-                activeId={savedActive?.id ?? null}
-                onPick={(view) => {
-                  setQuery("");
-                  setPrefs(savedViewPrefs(view));
-                  setSelectedId(null);
+          <div className="flex min-w-0 shrink-0 items-center gap-1 border-b border-border pr-2 pl-1">
+            <TabScroller watch={`${preset}:${savedActive?.id}:${prefs.view}`}>
+              <TaskPresetTabs
+                active={preset}
+                counts={countsKnown ? board.presetCounts : null}
+                onPick={pickPreset}
+                needsYou={{
+                  count: requests.length,
+                  active: prefs.view === "needs-you",
+                  onOpen: () => changeView("needs-you"),
                 }}
-                onRemove={(view) => saved.remove(view.id)}
-                onSave={(name) => saved.save(name, prefs)}
               />
-            ) : null}
-            {prefs.view !== "roadmap" ? (
-              <div className="ml-auto hidden shrink-0 @2xl/tasks:block">{ownerPicker}</div>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-3 py-2">
-            <div className="min-w-0 max-w-40 @2xl/tasks:hidden">{scopePicker}</div>
-            {prefs.view !== "roadmap" ? (
-              <div className="min-w-0 @2xl/tasks:hidden">{ownerPicker}</div>
-            ) : null}
-            <TaskViewSwitcher
-              view={prefs.view === "needs-you" ? "table" : prefs.view}
-              onChange={changeView}
-            />
-            <span
-              aria-live="polite"
-              className="shrink-0 text-muted-foreground text-xs tabular-nums @max-xl/tasks:hidden"
-            >
-              {prefs.view === "needs-you"
-                ? `${requests.length} waiting`
-                : prefs.view === "roadmap"
-                  ? null
-                  : searching
-                    ? `${board.visibleTasks.length} found`
-                    : `${openInLens} open`}
+              {saved.enabled && board.aiosRoot && !inPractice ? (
+                <SavedViewTabs
+                  views={saved.views}
+                  activeId={savedActive?.id ?? null}
+                  onPick={(view) => {
+                    setQuery("");
+                    setPrefs(savedViewPrefs(view));
+                    setSelectedId(null);
+                  }}
+                  onRemove={(view) => saved.remove(view.id)}
+                  onSave={(name) => saved.save(name, prefs)}
+                />
+              ) : null}
+            </TabScroller>
+            <span className="@max-xl/tasks:hidden">
+              <SyncStatus
+                state={shareState}
+                canSync={Boolean(railEntry?.projectId)}
+                busy={isSharingSection}
+                onSync={() => {
+                  if (railEntry?.projectId) shareSection(railEntry.projectId);
+                }}
+              />
             </span>
-            {showTools ? (
-              <TaskFilterBar
-                prefs={prefs}
-                query={query}
-                onQueryChange={setQuery}
-                onPrefsChange={patchPrefs}
-                showGroupBy={prefs.view === "table" || prefs.view === "list"}
-                onFoldAll={(open) => setGroupFold({ [ALL_GROUPS]: open })}
-                showClosedToggle={prefs.view === "table" || prefs.view === "list"}
-                extra={
-                  prefs.view === "table" ? (
-                    <TaskPropertiesMenu columns={columns} onChange={setColumns} />
-                  ) : null
-                }
-              />
-            ) : null}
-            <SyncStatus
-              state={shareState}
-              canSync={Boolean(railEntry?.projectId)}
-              busy={isSharingSection}
-              onSync={() => {
-                if (railEntry?.projectId) shareSection(railEntry.projectId);
-              }}
+            <TaskControls
+              prefs={prefs}
+              query={query}
+              onPrefsChange={patchPrefs}
+              showTools={showTools}
+              showGroupBy={tableLike}
+              onFoldAll={(open) => setGroupFold({ [ALL_GROUPS]: open })}
+              showClosedToggle={tableLike}
+              projects={filterProjects}
+              owners={ownerOptions}
+              columns={prefs.view === "table" ? columns : null}
+              onColumnsChange={setColumns}
+              view={prefs.view}
+              onViewChange={changeView}
+              onRefresh={board.refresh}
+              onHelp={openShortcutMap}
+              narrow={narrow}
             />
           </div>
+          {showTools && (searchOpen || query) ? (
+            <div className="flex shrink-0 items-center border-b border-border px-3 py-1.5 @xl/tasks:hidden">
+              <TaskSearchField query={query} onQueryChange={setQuery} className="w-full" />
+            </div>
+          ) : null}
+          {showTools ? (
+            <TaskFilterChips
+              prefs={prefs}
+              onPrefsChange={patchPrefs}
+              projects={filterProjects}
+              owners={ownerOptions}
+              shown={board.visibleTasks.length}
+              total={
+                prefs.includeClosed
+                  ? board.scopedTasks.length
+                  : board.scopedTasks.filter(isOpen).length
+              }
+            />
+          ) : null}
           {activeWorkspace ? null : (
             <AiosConfirmCard environmentId={board.environmentId} onConfirmed={board.refresh} />
           )}
@@ -650,7 +757,7 @@ export function TasksPage() {
           <div ref={areaRef} className="relative flex min-h-0 min-w-0 flex-1">
             <div
               className={
-                selectedTask && fullPage && peekMode !== "sheet"
+                (selectedTask || draft) && openIn === "full" && peekMode !== "sheet"
                   ? "hidden"
                   : "relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
               }
@@ -672,33 +779,56 @@ export function TasksPage() {
                   now={board.now}
                   onClear={() => setChecked(new Set())}
                   onChanged={board.refresh}
+                  undo={undo}
                 />
               ) : null}
+              {inPractice ? null : <TaskUndoToast undo={undo} />}
             </div>
 
-            {selectedTask ? (
+            {selectedTask || draft ? (
               <TaskPeek
                 mode={peekMode}
-                fullPage={fullPage && peekMode !== "sheet"}
-                onClose={closeDetail}
+                openIn={openIn}
+                onClose={draft ? closeDraft : closeDetail}
+                onStep={step}
               >
-                {prefs.view === "needs-you" && selectedTask.request ? (
-                  <RequestPanel
-                    key={selectedTask.id}
-                    task={selectedTask}
-                    now={board.now}
-                    actions={actions}
-                    onClose={closeDetail}
-                  />
-                ) : (
-                  <TaskDetailPanel
-                    task={selectedTask}
-                    context={context}
-                    actions={actions}
-                    onClose={closeDetail}
+                {draft ? (
+                  <TaskDraftPanel
+                    draft={draft}
+                    onChange={setDraft}
+                    onClose={closeDraft}
+                    discarding={discarding}
+                    onKeepEditing={() => setDiscarding(false)}
+                    onDiscard={dropDraft}
+                    onCreated={() => {
+                      board.refresh();
+                      dropDraft();
+                    }}
+                    environmentId={board.environmentId}
+                    member={board.member}
+                    team={board.team}
+                    projects={board.projects}
                     layout={peekLayout}
                   />
-                )}
+                ) : selectedTask ? (
+                  prefs.view === "needs-you" && selectedTask.request ? (
+                    <RequestPanel
+                      key={selectedTask.id}
+                      task={selectedTask}
+                      now={board.now}
+                      actions={actions}
+                      onClose={closeDetail}
+                    />
+                  ) : (
+                    <TaskDetailPanel
+                      task={selectedTask}
+                      context={context}
+                      actions={actions}
+                      onClose={closeDetail}
+                      layout={peekLayout}
+                    />
+                  )
+                ) : null}
               </TaskPeek>
             ) : null}
           </div>
@@ -708,15 +838,6 @@ export function TasksPage() {
           dryRun={practice.dryRun}
           onClose={practice.closeDryRun}
           onFinish={practice.finishDryRun}
-        />
-        <TaskCreateDialog
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          environmentId={board.environmentId}
-          member={board.member}
-          projects={board.projects}
-          defaultSlug={prefs.section}
-          onCreated={board.refresh}
         />
       </SidebarInset>
     </TaskPresenceProvider>

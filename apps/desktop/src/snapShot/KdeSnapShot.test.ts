@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Isolated helper installation fixtures, never the user's data directory.
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -90,9 +91,15 @@ it("installs offline at a stable path and verifies permissions using the install
   await setup.perform("install-kde-helper");
   const { executable, desktop } = kdeCapturePaths(paths);
   expect(await NodeFSP.readFile(executable, "utf8")).toBe("bundled executable");
-  expect((await NodeFSP.stat(executable)).mode & 0o777).toBe(0o755);
+  // Windows has no POSIX execute bits: stat always reports 0o666 for a writable file.
+  if (HostProcess.Platform.defaultValue() !== "win32") {
+    expect((await NodeFSP.stat(executable)).mode & 0o777).toBe(0o755);
+  }
   expect(await NodeFSP.readFile(desktop, "utf8")).toBe(kdeCaptureDesktopEntry(executable));
-  expect(kdeCaptureDesktopEntry(executable)).toContain(`Exec="${executable}" check`);
+  // The desktop entry escapes backslashes, and KDE paths never hold them outside Windows.
+  if (HostProcess.Platform.defaultValue() !== "win32") {
+    expect(kdeCaptureDesktopEntry(executable)).toContain(`Exec="${executable}" check`);
+  }
   expect((await setup.state()).status).toBe("ready");
   expect((await setup.state()).feedbackAvailable).toBe(true);
   expect(execute.mock.calls.map(([file, args]) => [file, args])).toEqual([

@@ -1,0 +1,85 @@
+{
+  "description_sha256": "89a29c6a7f46db695f8f4fcf47f895a93f1875cf1deeaa2773589e98b03f0af9",
+  "queries": [
+    {
+      "query": "run the performance gate on this change",
+      "should_trigger": true
+    },
+    {
+      "query": "before i commit, check memory speed and bloat on my changes",
+      "should_trigger": true
+    },
+    {
+      "query": "is this change safe to ship performance wise, with numbers",
+      "should_trigger": true
+    },
+    {
+      "query": "audit this diff for performance before done",
+      "should_trigger": true
+    },
+    {
+      "query": "performance gate please",
+      "should_trigger": true
+    },
+    {
+      "query": "run the pre-ship gate on the code i just wrote",
+      "should_trigger": true
+    },
+    {
+      "query": "check bundle size and component efficiency before the commit",
+      "should_trigger": true
+    },
+    {
+      "query": "i am about to mark this done, run the mandatory gate",
+      "should_trigger": true
+    },
+    {
+      "query": "gate this change for memory and speed with measured evidence",
+      "should_trigger": true
+    },
+    {
+      "query": "pre-commit performance check for this pr",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a shy robot and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a shy robot order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a shy robot",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a shy robot in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a shy robot or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

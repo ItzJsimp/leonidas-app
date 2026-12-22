@@ -32,6 +32,7 @@ import { threadEnvironment } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
+import { askArchiveRetro } from "../lib/archiveRetroOffer";
 import { setArchiveRetroPending } from "../lib/archiveRetroPending";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { readLocalApi } from "../localApi";
@@ -167,23 +168,6 @@ export class ThreadActiveReorderUnsupportedError extends Schema.TaggedError<Thre
   }
 }
 
-export async function requestThreadUnpinConfirmation(input: {
-  enabled: boolean;
-  title: string;
-  confirm: ((message: string) => Promise<boolean>) | null;
-}) {
-  const { confirm } = input;
-  if (!input.enabled || confirm === null) {
-    return AsyncResult.success(true);
-  }
-
-  return settlePromise(() =>
-    confirm(
-      [`Unpin chat "${input.title}"?`, "This moves the chat out of your pinned chats."].join("\n"),
-    ),
-  );
-}
-
 export async function navigateAfterThreadDeletion(navigate: () => Promise<void>) {
   const result = await settlePromise(navigate);
   if (result._tag === "Failure") {
@@ -244,6 +228,31 @@ function threadOperationFailure(target: ScopedThreadRef) {
       );
 }
 
+type RetroSendResult =
+  | { readonly _tag: "Failure" }
+  | {
+      readonly _tag: "Success";
+      readonly value: {
+        readonly retroOffer?: boolean | undefined;
+        readonly retroFirst?: boolean | undefined;
+      };
+    };
+
+/**
+ * Sends an archive or settle that asks first. A warm chat answers with a retro
+ * offer and does nothing, so the card shows and the command goes out again with
+ * the answer. Returns null when the user closes the card. `skipAsk` acts at once.
+ */
+async function sendWithRetroAsk<R extends RetroSendResult>(
+  send: (retro: "ask" | "run" | "skip") => Promise<R>,
+  skipAsk: boolean,
+): Promise<R | null> {
+  const first = await send(skipAsk ? "skip" : "ask");
+  if (first._tag !== "Success" || !first.value.retroOffer) return first;
+  const answer = await askArchiveRetro();
+  return answer === "cancel" ? null : send(answer);
+}
+
 export function useThreadActions() {
   const archiveThreadMutation = useOrchestrationCommand(threadEnvironment.archive, {
     reportFailure: false,
@@ -294,7 +303,6 @@ export function useThreadActions() {
   });
   const sidebarThreadSortOrder = useClientSettings((settings) => settings.sidebarThreadSortOrder);
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
-  const confirmThreadUnpin = useClientSettings((settings) => settings.confirmThreadUnpin);
   const clearComposerDraftForThread = useComposerDraftStore((store) => store.clearDraftThread);
   const clearProjectDraftThreadById = useComposerDraftStore(
     (store) => store.clearProjectDraftThreadById,
@@ -340,7 +348,10 @@ export function useThreadActions() {
     return result;
   };
 
-  const archiveThread = async (target: ScopedThreadRef, opts: { onArchived?: () => void } = {}) => {
+  const archiveThread = async (
+    target: ScopedThreadRef,
+    opts: { onArchived?: () => void; skipRetroAsk?: boolean } = {},
+  ) => {
     const resolved = resolveThreadTarget(target);
     if (!resolved) return AsyncResult.success(undefined);
     const { thread, threadRef } = resolved;
@@ -360,10 +371,18 @@ export function useThreadActions() {
       currentRouteThreadRef?.threadId === threadRef.threadId &&
       currentRouteThreadRef.environmentId === threadRef.environmentId;
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
-    const archiveResult = await archiveThreadMutation({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
-    });
+    const archiveResult = await sendWithRetroAsk(
+      (retro) =>
+        archiveThreadMutation({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId, retro },
+        }),
+      opts.skipRetroAsk === true,
+    );
+    if (archiveResult === null) {
+      action.finish();
+      return AsyncResult.success(undefined);
+    }
     if (archiveResult._tag === "Failure") {
       action.finish();
       return archiveResult;
@@ -696,7 +715,7 @@ export function useThreadActions() {
     return result;
   };
 
-  const settleThread = async (target: ScopedThreadRef) => {
+  const settleThread = async (target: ScopedThreadRef, opts: { skipRetroAsk?: boolean } = {}) => {
     if (!readEnvironmentSupportsSettlement(target.environmentId)) {
       return AsyncResult.failure(
         Cause.fail(
@@ -721,12 +740,26 @@ export function useThreadActions() {
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     ThreadUndo.invalidate("snooze", scopedThreadKey(target));
     const action = ThreadUndo.begin("settle", scopedThreadKey(target));
-    const result = await settleThreadMutation({
-      environmentId: target.environmentId,
-      input: { threadId: target.threadId },
-    });
+    const result = await sendWithRetroAsk(
+      (retro) =>
+        settleThreadMutation({
+          environmentId: target.environmentId,
+          input: { threadId: target.threadId, retro },
+        }),
+      opts.skipRetroAsk === true,
+    );
+    if (result === null) {
+      action.finish();
+      return AsyncResult.success(undefined);
+    }
     if (result._tag !== "Success") {
       action.finish();
+      return result;
+    }
+    // The server settles the chat when the retro ends. The chat stays open with a Skip button.
+    if (result.value.retroFirst) {
+      action.finish();
+      setArchiveRetroPending(scopedThreadKey(target), true);
       return result;
     }
     if (wokeAt !== null) {
@@ -756,25 +789,6 @@ export function useThreadActions() {
       failureTitle: "Could not undo marking the chat as done",
     });
     return result;
-  };
-
-  const confirmAndUnpinThread = async (target: ScopedThreadRef) => {
-    const permissionFailure = threadOperationFailure(target);
-    if (permissionFailure) return permissionFailure;
-    const localApi = readLocalApi();
-    const resolved = resolveThreadTarget(target);
-    const confirmationResult = await requestThreadUnpinConfirmation({
-      enabled: confirmThreadUnpin,
-      title: resolved?.thread.title ?? "this chat",
-      confirm: localApi ? (message) => localApi.dialogs.confirm(message) : null,
-    });
-    if (confirmationResult._tag === "Failure") {
-      return confirmationResult;
-    }
-    if (!confirmationResult.value) {
-      return AsyncResult.success(undefined);
-    }
-    return unpinThread(target);
   };
 
   const reorderPinnedThread = async (target: ScopedThreadRef, orderKey: string) => {
@@ -908,7 +922,6 @@ export function useThreadActions() {
     unsnoozeThread,
     pinThread,
     unpinThread,
-    confirmAndUnpinThread,
     reorderPinnedThread,
     reorderActiveThread,
     markThreadUnread,

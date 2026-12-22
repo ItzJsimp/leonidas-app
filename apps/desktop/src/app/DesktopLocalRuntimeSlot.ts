@@ -96,6 +96,75 @@ export function readLocalRuntimeFiles(stateDir: string) {
   };
 }
 
+/** The stager reads this so its cleanup never deletes the slot the running server uses. */
+export function writeRunningSha(stateDir: string, sha: string): void {
+  try {
+    NodeFS.writeFileSync(
+      NodePath.join(stateDir, "local-runtime", "running.json"),
+      JSON.stringify({ sha }),
+    );
+  } catch {
+    // The folder may be missing when hot apply is off.
+  }
+}
+
+const slotRoot = (stateDir: string, sha: string) =>
+  NodePath.join(stateDir, "local-runtime", "slots", sha);
+
+const readText = (file: string) => {
+  try {
+    return NodeFS.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+};
+
+export const readSlotJson = (stateDir: string, sha: string) =>
+  readText(NodePath.join(slotRoot(stateDir, sha), "slot.json"));
+
+/** The staged sha whose web files were already copied into the running slot, or null. */
+export function readWebAppliedSha(stateDir: string, runningSha: string): string | null {
+  const applied = parseJson(
+    readText(NodePath.join(slotRoot(stateDir, runningSha), "web-applied.json")),
+  );
+  return typeof applied?.sha === "string" ? applied.sha : null;
+}
+
+/** Web-only means both slots hold the same server bundle, so only the web files differ. */
+export function isWebOnlyLocalUpdate(runningSlotJson: string | null, readySlotJson: string | null) {
+  const running = parseJson(runningSlotJson)?.serverHash;
+  const ready = parseJson(readySlotJson)?.serverHash;
+  return typeof running === "string" && running !== "" && running === ready;
+}
+
+/** Copies the staged web files into the running slot, which its server serves live. index.html goes last. */
+export function applyLocalRuntimeWeb(
+  stateDir: string,
+  runningSha: string,
+  readySha: string,
+): boolean {
+  const from = NodePath.join(slotRoot(stateDir, readySha), "apps", "server", "dist", "client");
+  const to = NodePath.join(slotRoot(stateDir, runningSha), "apps", "server", "dist", "client");
+  try {
+    if (!NodeFS.existsSync(NodePath.join(from, "index.html")) || !NodeFS.existsSync(to))
+      return false;
+    NodeFS.cpSync(from, to, {
+      recursive: true,
+      force: true,
+      filter: (src) =>
+        NodePath.basename(src) !== "index.html" || src !== NodePath.join(from, "index.html"),
+    });
+    NodeFS.copyFileSync(NodePath.join(from, "index.html"), NodePath.join(to, "index.html"));
+    NodeFS.writeFileSync(
+      NodePath.join(slotRoot(stateDir, runningSha), "web-applied.json"),
+      JSON.stringify({ sha: readySha }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function markLocalRuntimeSlotUnhealthy(stateDir: string): void {
   const file = NodePath.join(localRuntimeSlotDir(stateDir), "slot.json");
   const slot = JSON.parse(NodeFS.readFileSync(file, "utf8")) as Record<string, unknown>;

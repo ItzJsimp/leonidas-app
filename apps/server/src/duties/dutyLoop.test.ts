@@ -45,6 +45,30 @@ const card = (slug: string, extra: Partial<LoopCard> = {}): LoopCard => ({
   ...extra,
 });
 
+describe("damaged Duty state", () => {
+  const stateFile = () =>
+    NodePath.join(
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "duty-damaged-")),
+      "duties.json",
+    );
+
+  it("reads as paused and keeps a copy of the damaged file", () => {
+    const file = stateFile();
+    NodeFS.writeFileSync(file, '{"pausedAll":true,"brakes":{"daily');
+    expect(readDutyState(file).pausedAll).toBe(true);
+    writeDutyState(file, EMPTY_STATE);
+    expect(NodeFS.readFileSync(`${file}.damaged`, "utf8")).toBe(
+      '{"pausedAll":true,"brakes":{"daily',
+    );
+  });
+
+  it("starts unpaused, with no copy, when there is no file yet", () => {
+    const file = stateFile();
+    expect(readDutyState(file)).toEqual(EMPTY_STATE);
+    expect(NodeFS.existsSync(`${file}.damaged`)).toBe(false);
+  });
+});
+
 function setup(state: Partial<DutyState>, cards: LoopCard[]) {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "duty-loop-"));
   const stateFile = NodePath.join(dir, "duties.json");
@@ -54,21 +78,26 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
     settled: [] as Array<{ slug: string; to: SettleTo }>,
     alerts: [] as string[],
   };
-  const script = { poll: { state: "running", steps: [] } as PollResult, gates: true };
+  const script = {
+    poll: { state: "running", steps: [] } as PollResult,
+    gates: true,
+    cost: 0,
+  };
   const ports: DutyPorts = {
     now: () => now,
     enabled: Effect.succeed({ ok: true as const }),
     stateFile,
     heartbeatFile: NodePath.join(dir, "hb.txt"),
     cards: Effect.succeed(cards),
-    conditions: Effect.succeed({
-      quotaLeft: 1,
-      dollarsToday: 0,
-      paidEngine: false,
-      hour: 12,
-      cpuBusy: false,
-      rateLimited: false,
-    }),
+    conditions: () =>
+      Effect.succeed({
+        quotaLeft: 1,
+        dollarsToday: 0,
+        paidEngine: false,
+        hour: 12,
+        cpuBusy: false,
+        rateLimited: false,
+      }),
     windows: Effect.succeed([]),
     // A fake engine: no model call, no network.
     start: ({ card: c, error }) =>
@@ -77,6 +106,7 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
         return { threadId: `thread-${c.slug}` };
       }),
     poll: () => Effect.sync(() => script.poll),
+    cost: () => Effect.sync(() => script.cost),
     gates: () => Effect.sync(() => [{ gate: "g", passed: script.gates }]),
     settle: (c, to) => Effect.sync(() => void calls.settled.push({ slug: c.slug, to })),
     alertBlocked: (c) => Effect.sync(() => void calls.alerts.push(c.slug)),
@@ -96,6 +126,15 @@ describe("dutyTick", () => {
       yield* run(idle.ports);
       expect(idle.calls.starts).toEqual([]);
       expect(readDutyState(idle.stateFile).idle["builder"]).toBe("no-cards");
+    }),
+  );
+
+  it.effect("starts nothing while paused, and records the paused reason", () =>
+    Effect.gen(function* () {
+      const t = setup({ duties: [duty], pausedAll: true }, [card("a")]);
+      yield* run(t.ports);
+      expect(t.calls.starts).toEqual([]);
+      expect(readDutyState(t.stateFile).idle["builder"]).toBe("paused");
     }),
   );
 
@@ -188,6 +227,74 @@ describe("dutyTick", () => {
         cleanRuns: 5,
         level: "full-finish",
       });
+    }),
+  );
+
+  it.effect("starts no run at or below the quota reserve line, and says why", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: 0.2, dailyDollarCap: null, awayHours: null };
+      const low = setup({ duties: [duty], brakes }, [card("a")]);
+      yield* run({
+        ...low.ports,
+        conditions: (engine) =>
+          low.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, quotaLeft: 0.2 }))),
+      });
+      expect(low.calls.starts).toEqual([]);
+      expect(readDutyState(low.stateFile).idle["builder"]).toBe("quota-reserve");
+      const ok = setup({ duties: [duty], brakes }, [card("a")]);
+      yield* run({
+        ...ok.ports,
+        conditions: (engine) =>
+          ok.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, quotaLeft: 0.21 }))),
+      });
+      expect(ok.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+    }),
+  );
+
+  it.effect("starts no paid run at the daily dollar cap, but a free run still starts", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: null, dailyDollarCap: 5, awayHours: null };
+      const over = (paidEngine: boolean) => {
+        const t = setup({ duties: [duty], brakes }, [card("a")]);
+        return {
+          t,
+          ports: {
+            ...t.ports,
+            conditions: (engine: string | null) =>
+              t.ports
+                .conditions(engine)
+                .pipe(Effect.map((c) => ({ ...c, dollarsToday: 5, paidEngine }))),
+          },
+        };
+      };
+      const paid = over(true);
+      yield* run(paid.ports);
+      expect(paid.t.calls.starts).toEqual([]);
+      expect(readDutyState(paid.t.stateFile).idle["builder"]).toBe("dollar-cap");
+      const free = over(false);
+      yield* run(free.ports);
+      expect(free.t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+    }),
+  );
+
+  it.effect("counts a Duty run's own spend, so the run that reaches the cap stops the next", () =>
+    Effect.gen(function* () {
+      const brakes = { quotaReserve: null, dailyDollarCap: 5, awayHours: null };
+      const t = setup({ duties: [duty], brakes }, [card("a")]);
+      const paid = {
+        ...t.ports,
+        conditions: (engine: string | null) =>
+          t.ports.conditions(engine).pipe(Effect.map((c) => ({ ...c, paidEngine: true }))),
+      };
+      yield* run(paid);
+      expect(t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+      // Run a ends and cost $5, so card b waits.
+      t.script.poll = { state: "succeeded" };
+      t.script.cost = 5;
+      yield* run({ ...paid, cards: Effect.succeed([card("a", { status: "done" }), card("b")]) });
+      expect(t.calls.starts.map((s) => s.slug)).toEqual(["a"]);
+      expect(readDutyState(t.stateFile).idle["builder"]).toBe("dollar-cap");
+      expect(readDutyState(t.stateFile).spent.usd).toBe(5);
     }),
   );
 

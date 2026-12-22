@@ -152,7 +152,7 @@ export function RequestPanel(props: {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border py-3 pl-4 pr-16">
         {kind === "approval" ? (
           <>
             <Button disabled={busy} onClick={() => void send("approve")}>

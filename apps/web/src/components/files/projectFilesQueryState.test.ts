@@ -26,6 +26,7 @@ import {
   clearProjectFileQueryData,
   confirmProjectFileQueryData,
   getOptimisticProjectFileQueryData,
+  getProjectFileDraftBase,
   getUnsavedProjectFileQueryData,
   resolveProjectFileQueryData,
   setProjectFileQueryData,
@@ -96,6 +97,22 @@ describe("project files queries", () => {
     reopened.dispose();
     drainRegistryTasks();
     expect(appAtomRegistry.getNodes().has(optimisticFile)).toBe(false);
+  });
+
+  it("remembers the saved text that a newer draft started from", () => {
+    vi.stubGlobal("window", {});
+    const base = () => getProjectFileDraftBase(environmentId, "/repo", "convex.json");
+    setProjectFileQueryData(environmentId, "/repo", "convex.json", "first");
+    setProjectFileQueryData(environmentId, "/repo", "convex.json", "second");
+    expect(base()).toBeUndefined();
+
+    // The save of "first" landed while "second" was typed: the disk now holds "first".
+    confirmProjectFileQueryData(environmentId, "/repo", "convex.json", "first");
+    expect(base()).toBe("first");
+
+    confirmProjectFileQueryData(environmentId, "/repo", "convex.json", "second");
+    setProjectFileQueryData(environmentId, "/repo", "convex.json", "third");
+    expect(base()).toBe("second");
   });
 
   it("releases a retained unsaved draft when explicitly cleared", () => {

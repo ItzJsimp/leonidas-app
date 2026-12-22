@@ -556,7 +556,7 @@ export async function startBrowserRecording(
       throw cause;
     });
     const settings = getClientSettings();
-    const frameRate = settings.browserRecordingFrameRate;
+    const frameRate = 30;
     await waitForBrowserRecordingPaint();
     const throwIfStartupCancelled = async (): Promise<void> => {
       if (activeRecordings.get(tabId) === recording) return;

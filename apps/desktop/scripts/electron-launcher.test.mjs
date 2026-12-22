@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
@@ -138,7 +139,10 @@ describe("electron development launcher", () => {
       NodeFS.chmodSync(launcherPath, 0o644);
 
       assert.isFalse(writeDevelopmentLauncherScript(launcherPath, "/runtime/Electron"));
-      assert.equal(NodeFS.statSync(launcherPath).mode & 0o777, 0o755);
+      // Windows has no POSIX execute bits: stat always reports 0o666 for a writable file.
+      if (HostProcess.Platform.defaultValue() !== "win32") {
+        assert.equal(NodeFS.statSync(launcherPath).mode & 0o777, 0o755);
+      }
     } finally {
       NodeFS.rmSync(directory, { recursive: true, force: true });
     }

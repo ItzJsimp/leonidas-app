@@ -440,6 +440,8 @@ export interface ProviderAdapterV2TurnInput {
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapterV2RuntimePolicy;
   readonly appContext?: ReadonlyArray<{ readonly key: string; readonly text: string }>;
+  /** Skills the user stopped in this chat. A provider that can refuse a skill call does so. */
+  readonly blockedSkills?: ReadonlyArray<string>;
 }
 
 export interface ProviderAdapterV2SteerInput {

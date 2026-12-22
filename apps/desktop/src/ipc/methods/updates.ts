@@ -9,7 +9,9 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
+import { applyLocalRuntimeWeb } from "../../app/DesktopLocalRuntimeSlot.ts";
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
 import { runReleaseControl, type Gh } from "../../updates/releaseControl.ts";
 import * as IpcChannels from "../channels.ts";
@@ -63,6 +65,16 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
     const updates = yield* DesktopUpdates.DesktopUpdates;
     const state = yield* updates.getState;
     if (state.localUpdateSha !== undefined && state.status !== "downloaded") {
+      // Web-only: copy the web files into the running slot. The window reloads, the server and agents keep running.
+      if (state.localUpdateWebOnly && state.runningLocalSha !== undefined) {
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        if (
+          applyLocalRuntimeWeb(environment.stateDir, state.runningLocalSha, state.localUpdateSha)
+        ) {
+          yield* updates.setLocalUpdate(null);
+          return { accepted: true, completed: true, failed: false, state };
+        }
+      }
       // A staged local build is applied by a plain relaunch, not by the installer.
       yield* (yield* DesktopLifecycle.DesktopLifecycle).relaunch("local-runtime-update");
       return { accepted: true, completed: false, failed: false, state };

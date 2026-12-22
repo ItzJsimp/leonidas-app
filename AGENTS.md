@@ -3,7 +3,7 @@
 Leonidas is a public fork of T3 Code (MIT). Guards enforce the hard rules: `scripts/agent-guard.mjs` (agent hook), `.vite-hooks/` (commit) and the merge queue. A block message names the fix.
 
 - **Operator context:** if `../../AGENTS.md` exists, read it and the identity, soul and mode router files it names. Never copy personal data into this public repo.
-- **Flow:** claim a worktree with `pwsh scripts/Start-AgentTask.ps1 -Task <slug> -Card <card>`. Install with `vp install --frozen-lockfile`. Land with `pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/<slug> -Task <slug> -Wait`. The queue runs the checks and pushes to `main`. Each push ships a release.
+- **Flow:** claim a worktree with `pwsh scripts/Start-AgentTask.ps1 -Task <slug> -Card <card>`. Install with `vp install --frozen-lockfile`. Land with `pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/<slug> -Task <slug> -Wait`. The queue runs the checks and pushes to `main`. Each push ships a release. If `pwsh scripts/Invoke-MergeQueue.ps1 -Status` shows `lander: none` with entries waiting, run the script with no `-Branch` to start a lander.
 - **Hot-apply:** when `~/.t3/userdata/local-runtime/enabled` exists, each landing is staged for Jake's installed app in 3 to 7 minutes and shows as a "Local build" pill. After you land, say the sha is staged once `local-runtime/ready.json` names it. Never write that folder. Control: `pwsh scripts/Set-ReleaseControl.ps1 -Action Status|Pause|Resume|ShipNow`.
 - **Checks:** scoped only: `vp test run <files>`, `vp lint <files>`.
 - **New user:** build each feature for a user with no AIOS, one provider or none, and none of the owner's data.

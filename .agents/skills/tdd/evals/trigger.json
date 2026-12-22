@@ -1,0 +1,85 @@
+{
+  "description_sha256": "f44d6a47d3847d8f40ea3eb0458f962a6dadc09c955d3c9d5d1e85d2ca699aeb",
+  "queries": [
+    {
+      "query": "build this feature test first",
+      "should_trigger": true
+    },
+    {
+      "query": "fix this bug with a failing test first",
+      "should_trigger": true
+    },
+    {
+      "query": "do red green refactor on this function",
+      "should_trigger": true
+    },
+    {
+      "query": "write the test before the code for the new parser",
+      "should_trigger": true
+    },
+    {
+      "query": "use tdd to add the discount calculation",
+      "should_trigger": true
+    },
+    {
+      "query": "write integration tests first and then make them pass",
+      "should_trigger": true
+    },
+    {
+      "query": "let the tests lead the change for this endpoint",
+      "should_trigger": true
+    },
+    {
+      "query": "start with a failing test for this bug then fix it",
+      "should_trigger": true
+    },
+    {
+      "query": "build the validation function test-driven",
+      "should_trigger": true
+    },
+    {
+      "query": "i want red green refactor for this module",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are my left sock and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would my left sock order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by my left sock",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of my left sock in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight my left sock or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

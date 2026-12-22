@@ -27,7 +27,7 @@ export function nextSkillMenuView(view: SkillMenuView): SkillMenuView {
 const SKILL_MENU_LEAD_LIMIT = 6;
 
 /** `metadata.job` ids in menu order, with their group names. Build leads: it is the main flow. */
-const JOB_GROUPS: ReadonlyArray<readonly [id: string, label: string]> = [
+export const SKILL_JOB_GROUPS: ReadonlyArray<readonly [id: string, label: string]> = [
   ["build", "Build"],
   ["write", "Write"],
   ["plan", "Plan"],
@@ -38,7 +38,7 @@ const JOB_GROUPS: ReadonlyArray<readonly [id: string, label: string]> = [
 ];
 
 /** `metadata.flow` ids in main-flow order. `all` is the autopilot that runs every step. */
-const FLOW_STEPS: ReadonlyArray<readonly [id: string, label: string]> = [
+export const SKILL_FLOW_STEPS: ReadonlyArray<readonly [id: string, label: string]> = [
   ["sharpen", "1 Sharpen the idea"],
   ["prototype", "2 Try it"],
   ["spec", "3 Write the spec"],
@@ -122,11 +122,11 @@ export function groupSkillsForMenu(
 ): SkillMenuGroup[] {
   switch (view) {
     case "job":
-      return groupByTag(skills, JOB_GROUPS, (skill) => skill.job, "Other");
+      return groupByTag(skills, SKILL_JOB_GROUPS, (skill) => skill.job, "Other");
     case "flow":
       return groupByTag(
         skills.filter((skill) => skill.flow),
-        FLOW_STEPS,
+        SKILL_FLOW_STEPS,
         (skill) => skill.flow,
         null,
       );

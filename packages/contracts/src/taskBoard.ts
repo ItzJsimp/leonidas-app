@@ -474,8 +474,21 @@ export const TaskBoardCardCreateInput = Schema.Struct({
   milestone: Schema.optional(Schema.NullOr(TaskBoardMilestoneVersion)),
   description: Schema.optional(Schema.String.check(Schema.isMaxLength(20_000))),
   priority: Schema.optional(TaskBoardTaskPriority),
+  /** The starting status. Absent means `todo`. */
+  status: Schema.optional(TaskBoardTaskStatus),
   projectSlug: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   assignee: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(100)))),
+  /**
+   * The Done-when items. The server writes the `## Done when` section and runs the create check
+   * on the whole card. Absent means the caller wrote its own description and no check runs.
+   */
+  gates: Schema.optional(
+    Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(500))).check(
+      Schema.isMaxLength(20),
+    ),
+  ),
+  /** Save the card although the create check failed. The errors go to `checkFailed` and the history. */
+  overrideCheck: Schema.optional(Schema.Boolean),
   kind: Schema.optional(TaskBoardTaskKind),
   parent: Schema.optional(TaskBoardParentSlug),
   request: Schema.optional(TaskBoardRequestKind),

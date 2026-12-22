@@ -1,36 +1,55 @@
 import { type ReactNode, useEffect } from "react";
 
+import { Dialog, DialogPopup } from "~/components/ui/dialog";
 import { Sheet, SheetPopup } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
 import { PEEK_WIDTH_PX, type PeekMode } from "./taskPeek.logic";
+import type { OpenMode } from "./tasksPage.logic";
+
+// A control with its own use for the arrow keys or Escape keeps them.
+const OWN_KEYS =
+  "input, textarea, select, [role=menu], [role=listbox], [aria-haspopup], [role=combobox], [contenteditable=true]";
 
 /**
- * Holds the open task. Beside the table it is a 468 px side peek, between 640 and 1024 px it
- * floats over the right edge, and on a phone it rises as a sheet. Full Page fills the task area.
- * Escape closes it unless a menu or field inside has its own use for the key.
+ * Holds the open task in its open mode. Side peek: 468 px beside the table (over the right edge
+ * between 640 and 1024 px). Center peek: a card over a dimmed page. Full page fills the task area.
+ * On a phone every mode rises as a sheet. Escape closes it and the arrow keys step to the previous
+ * or next task, unless a menu or field inside has its own use for the key.
  */
 export function TaskPeek(props: {
   readonly mode: PeekMode;
-  readonly fullPage: boolean;
+  readonly openIn: OpenMode;
   readonly onClose: () => void;
+  readonly onStep: (step: -1 | 1) => void;
   readonly children: ReactNode;
 }) {
-  const { mode, onClose } = props;
+  const { mode, onClose, onStep } = props;
   useEffect(() => {
     if (mode === "sheet") return; // The sheet closes itself on Escape.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (
-        event.target instanceof Element &&
-        event.target.closest("input, textarea, select, [role=menu], [role=listbox], [role=dialog]")
+      if (event.defaultPrevented) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(OWN_KEYS)) return;
+      if (event.key === "Escape") {
+        // The center card is a dialog and closes itself.
+        if (!target?.closest("[role=dialog]")) onClose();
+      } else if (
+        (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        // Arrows inside the table or the board belong to them.
+        (!target || target === document.body || target.closest("[data-task-peek]"))
       ) {
-        return;
+        event.preventDefault();
+        onStep(event.key === "ArrowUp" ? -1 : 1);
       }
-      onClose();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, onClose]);
+    // Capture: the center dialog stops keys from bubbling to the window.
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [mode, onClose, onStep]);
 
   if (mode === "sheet") {
     return (
@@ -42,17 +61,34 @@ export function TaskPeek(props: {
       </Sheet>
     );
   }
+  if (props.openIn === "center") {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogPopup
+          aria-label="Task details"
+          data-task-peek
+          bottomStickOnMobile={false}
+          showCloseButton={false}
+          variant="peek"
+        >
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{props.children}</div>
+        </DialogPopup>
+      </Dialog>
+    );
+  }
+  const fullPage = props.openIn === "full";
   return (
     <aside
       aria-label="Task details"
-      style={props.fullPage ? undefined : { width: `min(${PEEK_WIDTH_PX}px, 100%)` }}
+      data-task-peek
+      style={fullPage ? undefined : { width: `min(${PEEK_WIDTH_PX}px, 100%)` }}
       className={cn(
         "flex min-h-0 shrink-0 scrollbar-gutter-both flex-col overflow-y-auto border-l border-border bg-background transition-[translate,opacity] duration-200 ease-drawer starting:translate-x-6 starting:opacity-0 motion-reduce:starting:translate-x-0",
-        props.fullPage && "min-w-0 flex-1",
-        !props.fullPage && mode === "overlay" && "absolute inset-y-0 right-0 z-30 shadow-xl",
+        fullPage && "min-w-0 flex-1",
+        !fullPage && mode === "overlay" && "absolute inset-y-0 right-0 z-30 shadow-xl",
       )}
     >
-      {props.fullPage ? (
+      {fullPage ? (
         <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">{props.children}</div>
       ) : (
         props.children

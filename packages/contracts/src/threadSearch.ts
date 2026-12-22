@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import {
   IsoDateTime,
+  MessageId,
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
@@ -29,6 +30,8 @@ export type OrchestrationSearchThreadsInput = typeof OrchestrationSearchThreadsI
 const OrchestrationThreadSearchExtraMatch = Schema.Struct({
   source: OrchestrationThreadSearchSource,
   snippet: Schema.String.check(Schema.isMaxLength(240)),
+  // Optional so a client still reads results from an older server.
+  messageId: Schema.optionalKey(MessageId),
 });
 
 export const OrchestrationThreadSearchMatch = Schema.Struct({
@@ -37,6 +40,7 @@ export const OrchestrationThreadSearchMatch = Schema.Struct({
   source: OrchestrationThreadSearchSource,
   snippet: Schema.String.check(Schema.isMaxLength(240)),
   messageCreatedAt: Schema.NullOr(IsoDateTime),
+  messageId: Schema.optionalKey(MessageId),
   // Optional so a client still reads results from an older server.
   matchCount: Schema.optionalKey(Schema.Int),
   secondMatch: Schema.optionalKey(OrchestrationThreadSearchExtraMatch),

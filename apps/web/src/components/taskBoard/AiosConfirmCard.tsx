@@ -4,7 +4,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { FolderCheckIcon } from "lucide-react";
+import { FolderCheckIcon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -14,8 +14,19 @@ import { taskBoardAiosConfirm, taskBoardAiosDetectQuery } from "~/state/taskBoar
 import { useAtomCommand } from "~/state/use-atom-command";
 import { failureText } from "./useTaskActions.logic";
 
+const dismissKey = (environmentId: EnvironmentId | null) =>
+  `leonidas-tasks:aios-banner-dismissed:${environmentId ?? "none"}`;
+
+function readDismissed(environmentId: EnvironmentId | null): boolean {
+  try {
+    return window.localStorage.getItem(dismissKey(environmentId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /**
- * One-time confirm screen: until a folder is confirmed, offers the AIOS folders the server found
+ * One-time confirm banner: until a folder is confirmed, offers the AIOS folders the server found
  * (best match first) or a typed path. Confirming saves it for every client; it then disappears.
  */
 export function AiosConfirmCard(props: {
@@ -32,10 +43,21 @@ export function AiosConfirmCard(props: {
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(dismissKey(props.environmentId), "1");
+    } catch {
+      // A blocked store only means the banner returns next visit.
+    }
+  };
+
   const { data, refresh } = detect;
-  if (!data || data.confirmedRoot !== null || dismissed) return null;
+  if (!data || data.confirmedRoot !== null || dismissed || readDismissed(props.environmentId))
+    return null;
 
   const confirm = async (root: string) => {
     if (!props.environmentId || busy) return;
@@ -61,57 +83,57 @@ export function AiosConfirmCard(props: {
     if (path.trim()) void confirm(path.trim());
   };
 
+  const best = data.candidates[0];
+  const showForm = choosing || !best;
   return (
     <section
       aria-label="Connect your AIOS folder"
-      className="flex flex-col gap-3 border-b border-border bg-muted/30 px-4 py-3 text-sm"
+      className="flex shrink-0 flex-col border-b border-border bg-muted/30 text-sm"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex min-h-10 items-center gap-2 px-3 py-1 max-sm:flex-wrap">
         <FolderCheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <h3 className="min-w-0 flex-1 font-medium">
-          {data.candidates.length > 0 ? "Is this your AIOS folder?" : "Where is your AIOS folder?"}
-        </h3>
-        <Button size="sm" variant="ghost" onClick={() => setDismissed(true)}>
-          Not now
-        </Button>
-      </div>
-      {data.candidates.slice(0, 5).map((candidate) => (
-        <div key={candidate.root} className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate">{candidate.root}</p>
-            <p className="text-xs text-muted-foreground">
-              {candidate.cardCount} task files ·{" "}
-              {candidate.confidence === "marker"
-                ? "looks like an AIOS"
-                : "task files match the format"}
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !canConfirm}
-            onClick={() => void confirm(candidate.root)}
-          >
+        <p className="min-w-0 flex-1 truncate">
+          {best ? (
+            <>
+              Use <span className="font-medium">{best.root}</span> as your AIOS folder?{" "}
+              <span className="text-muted-foreground">{best.cardCount} task files</span>
+            </>
+          ) : (
+            "Where is your AIOS folder?"
+          )}
+        </p>
+        {best ? (
+          <Button size="sm" disabled={busy || !canConfirm} onClick={() => void confirm(best.root)}>
             Use this folder
           </Button>
-        </div>
-      ))}
-      <form onSubmit={submit} className="flex items-center gap-2">
-        <div className="min-w-40 flex-1">
-          <Input
-            aria-label="AIOS folder path"
-            placeholder="Or paste the folder that holds your tasks/ folder"
-            value={path}
-            disabled={busy}
-            onChange={(event) => setPath(event.target.value)}
-          />
-        </div>
-        <Button type="submit" size="sm" disabled={busy || !canConfirm || !path.trim()}>
-          Use folder
+        ) : null}
+        {best && !choosing ? (
+          <Button size="sm" variant="ghost" onClick={() => setChoosing(true)}>
+            Choose another
+          </Button>
+        ) : null}
+        <Button size="icon-sm" variant="ghost" aria-label="Not now" onClick={dismiss}>
+          <XIcon />
         </Button>
-      </form>
+      </div>
+      {showForm ? (
+        <form onSubmit={submit} className="flex items-center gap-2 px-3 pb-2">
+          <div className="min-w-40 flex-1">
+            <Input
+              aria-label="AIOS folder path"
+              placeholder="Paste the folder that holds your tasks/ folder"
+              value={path}
+              disabled={busy}
+              onChange={(event) => setPath(event.target.value)}
+            />
+          </div>
+          <Button type="submit" size="sm" disabled={busy || !canConfirm || !path.trim()}>
+            Use folder
+          </Button>
+        </form>
+      ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-destructive-foreground">
+        <p role="alert" className="px-3 pb-2 text-xs text-destructive-foreground">
           {error}
         </p>
       ) : null}

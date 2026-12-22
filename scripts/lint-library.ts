@@ -1,7 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - CLI script reads files synchronously and prints plain lines.
 // Checks the curated library in .agents/library.json: every item has an allowed
 // license that matches its SKILL.md, every upstream item ships its LICENSE file
-// and a credit line, and every core skill has no dead relative links outside the app repo.
+// and a credit line, every core skill has no dead relative links outside the app repo and has
+// a trigger eval, and the core pack stays within its cap.
 //
 //   node scripts/lint-library.ts
 import * as NodeFS from "node:fs";
@@ -11,6 +12,8 @@ import * as NodePath from "node:path";
 const ALLOWED_LICENSES: ReadonlySet<string> = new Set(["MIT", "Apache-2.0"]);
 const LEONIDAS_CREDIT = "Leonidas";
 export const MANIFEST_PATH = ".agents/library.json";
+/** Every core skill is listed to the model on every turn, so the pack has a hard cap (Jake, 2026-12-18). */
+export const CORE_CAP = 60;
 
 export interface LibraryItem {
   readonly name: string;
@@ -120,8 +123,13 @@ export function lintLibrary(repoRoot: string): string[] {
     }
     if (item.pack === "core") {
       problems.push(...lintCoreLinks(repoRoot, dir, label));
+      if (!NodeFS.existsSync(NodePath.join(dir, "evals/trigger.json"))) {
+        problems.push(`${label}: core skill has no evals/trigger.json`);
+      }
     }
   }
+  const core = items.filter((item) => item.kind === "skill" && item.pack === "core").length;
+  if (core > CORE_CAP) problems.push(`core pack holds ${core} skills (cap ${CORE_CAP})`);
   return problems;
 }
 

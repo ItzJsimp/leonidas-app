@@ -1,0 +1,85 @@
+{
+  "description_sha256": "987cc6d3e1c6d0fa0df5983a684fd6350dffbaf618824267f775bbc0a7360083",
+  "queries": [
+    {
+      "query": "run a retro on this session",
+      "should_trigger": true
+    },
+    {
+      "query": "what worked and what failed in this session, and what should we change",
+      "should_trigger": true
+    },
+    {
+      "query": "the milestone just closed, let's do a retrospective",
+      "should_trigger": true
+    },
+    {
+      "query": "do a retro on the work we just did",
+      "should_trigger": true
+    },
+    {
+      "query": "session is over, give me a retro",
+      "should_trigger": true
+    },
+    {
+      "query": "what went wrong today and what do we change next time",
+      "should_trigger": true
+    },
+    {
+      "query": "retrospective time for the sprint we just finished",
+      "should_trigger": true
+    },
+    {
+      "query": "review how this work session went and list lessons",
+      "should_trigger": true
+    },
+    {
+      "query": "let's look back at what worked and what did not",
+      "should_trigger": true
+    },
+    {
+      "query": "wrap up with a retro: good, bad, changes",
+      "should_trigger": true
+    },
+    {
+      "query": "make up a tongue twister about a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "tell me a knock knock joke starring a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "invent a silly superhero name for a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "give me a riddle where the answer is a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "pretend you are a dancing potato and say hello",
+      "should_trigger": false
+    },
+    {
+      "query": "what would a dancing potato order at a restaurant, just for fun",
+      "should_trigger": false
+    },
+    {
+      "query": "make up a rhyme about a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "come up with a fake band name inspired by a dancing potato",
+      "should_trigger": false
+    },
+    {
+      "query": "describe a day in the life of a dancing potato in one funny sentence",
+      "should_trigger": false
+    },
+    {
+      "query": "would you rather fight a dancing potato or be chased by it, pick one",
+      "should_trigger": false
+    }
+  ]
+}

@@ -7515,3 +7515,45 @@ it("reads the reply status from the newest finished assistant message", () => {
   assert.isNull(status([message("assistant", done, 2), message("user", "And now?", 3)]));
   assert.isNull(status([]));
 });
+
+it.effect("SQL turn start reads the earlier messages that stop a skill", () =>
+  Effect.gen(function* () {
+    yield* addRolledBackRecoveryCandidate("skill-block");
+    const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
+    const threadId = ThreadId.make("thread:skill-block:rolled-back");
+    for (const [name, text] of [
+      ["stop", "Do not use the pr skill in this chat."],
+      ["other", "Carry on."],
+    ] as const) {
+      yield* projectionStore.apply({
+        id: EventId.make(`event:skill-block:${name}`),
+        type: "message.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          createdBy: "user",
+          creationSource: "web",
+          id: MessageId.make(`message:skill-block:${name}`),
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text,
+          attachments: [],
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    }
+    const context = yield* projectionStore.getTurnStartContext(
+      threadId,
+      RunId.make("run:skill-block:rolled-back"),
+    );
+    assert.deepEqual(
+      context.messages.map((message) => message.text),
+      ["Do not use the pr skill in this chat."],
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
