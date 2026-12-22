@@ -998,6 +998,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const projectChats = yield* makeProjectChats;
+  /** A Project chat's Stop leaves its helpers running, while the Labs switch is on. */
+  const keepsHelpers = (thread: OrchestrationV2AppThread) =>
+    serverSettings.getSettings.pipe(
+      Effect.orDie,
+      Effect.map((settings) => settings.projectChatEnabled && thread.projectChat === true),
+    );
 
   const mapDispatchError =
     (command: OrchestrationV2ServerCommand) =>
@@ -10174,6 +10180,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       });
     }
+    // A Project chat's helpers keep running after Stop, so their reports stay wanted.
+    if (yield* keepsHelpers(thread)) return;
     const cohortRunIds = new Set(input.cohortRunIds);
     for (const run of runs) {
       if (run.delegatedCompletion?.delivery != null) cohortRunIds.add(run.id);
@@ -10509,6 +10517,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             now,
           })
         : Effect.gen(function* () {
+            if (yield* keepsHelpers(projection.thread)) return;
             for (const parentRunId of new Set([completionCohortRunId, run.id])) {
               yield* disposeDelegatedCompletionCohort({
                 command,
@@ -12373,7 +12382,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           );
 
         // Stop also stops every delegated task under the thread once it commits.
-        if (command.holdQueue === true) {
+        // Stop in the Project chat ends only its own turn; its helpers keep running.
+        if (
+          command.holdQueue === true &&
+          !(yield* keepsHelpers(
+            yield* mapDispatchError(command)(projectionStore.getThread(command.threadId)),
+          ))
+        ) {
           yield* Ref.update(effects, (existing) => [
             ...existing,
             {

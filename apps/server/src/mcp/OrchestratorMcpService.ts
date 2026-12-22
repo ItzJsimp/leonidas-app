@@ -99,11 +99,17 @@ import {
   spawnApprovalId,
 } from "../subagents/spawnCardDetails.ts";
 import { instanceForModel } from "../subagents/instanceForModel.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { personaEngineSupport } from "../subagents/personaEngines.ts";
 import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.ts";
 import { resolveDelegateContext } from "../subagents/delegateContext.ts";
+import {
+  briefWithOriginalWords,
+  helperWrites,
+  missingBriefParts,
+} from "../subagents/projectChatDelegation.ts";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { seedTitle } from "@t3tools/shared/String";
 import { linkedThreadIds, taskPresence } from "@t3tools/shared/taskPresence";
@@ -1256,6 +1262,7 @@ const make = Effect.gen(function* () {
   const taskAcceptance = yield* Effect.serviceOption(DelegatedTaskAcceptance);
   // Optional: only a server with a state folder keeps Duty state.
   const dutyConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  const gitWorkflow = yield* Effect.serviceOption(GitWorkflowService.GitWorkflowService);
 
   /** The user's task cards plus the board's view of which Leonidas project each section belongs to. */
   const boardProjects = projects.snapshot.pipe(
@@ -3188,6 +3195,42 @@ const make = Effect.gen(function* () {
         if (contextDecision.kind === "error") {
           return yield* failure("invalid_request", contextDecision.message);
         }
+        const fromProjectChat =
+          delegationSettings.projectChatEnabled && parent.thread.projectChat === true;
+        const missing = fromProjectChat ? missingBriefParts(input.task) : [];
+        if (missing.length > 0) {
+          return yield* failure(
+            "invalid_request",
+            `The Project chat sends a rewritten brief. Add these lines to \`task\`: ${missing
+              .map((part) => `\`${part}:\``)
+              .join(", ")}.`,
+          );
+        }
+        // A worktree when asked for, and by default for a Project chat helper that writes.
+        const wantsWorktree =
+          input.workspaceStrategy === undefined &&
+          (input.isolation === "worktree" ||
+            (fromProjectChat &&
+              input.isolation !== "shared" &&
+              helperWrites(
+                input.role,
+                persona !== undefined
+                  ? personaTools(persona.spec)
+                  : contextDecision.kind === "raw"
+                    ? contextDecision.persona.tools
+                    : undefined,
+              ) &&
+              // A folder without git has no worktree to make, so the helper shares it.
+              (Option.isNone(gitWorkflow) ||
+                (yield* parentCwd.pipe(
+                  Effect.flatMap((cwd) => gitWorkflow.value.isRepository(cwd ?? "")),
+                  Effect.orElseSucceed(() => false),
+                )))));
+        const workspaceStrategy =
+          input.workspaceStrategy ??
+          (wantsWorktree
+            ? { type: "worktree" as const, baseRef: parent.thread.branch ?? "HEAD" }
+            : undefined);
         const targetProvider = providers.find(
           (provider) => provider.instanceId === target.modelSelection.instanceId,
         );
@@ -3312,7 +3355,14 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             parentRunId: parentRun.id,
             parentNodeId: parentRun.rootNodeId,
-            task: taskPrompt(input),
+            task: fromProjectChat
+              ? briefWithOriginalWords(
+                  taskPrompt(input),
+                  parent.messages.findLast(
+                    (message) => message.role === "user" && message.createdBy === "user",
+                  )?.text,
+                )
+              : taskPrompt(input),
             ...(input.title === undefined ? {} : { title: input.title }),
             modelSelection: target.modelSelection,
             ...(persona === undefined
@@ -3333,22 +3383,22 @@ const make = Effect.gen(function* () {
             // delegations deliver through the blocking tool call, so a wake is
             // only needed if the parent settled first (timeout, disconnect).
             completionWake: input.mode === "wait" ? "settled_only" : "always",
-            ...(input.workspaceStrategy !== undefined
+            ...(workspaceStrategy !== undefined
               ? {
-                  workspaceStrategy: input.workspaceStrategy,
-                  ...(input.workspaceStrategy.type === "existing_worktree"
+                  workspaceStrategy: workspaceStrategy,
+                  ...(workspaceStrategy.type === "existing_worktree"
                     ? {
-                        worktreePath: input.workspaceStrategy.worktreePath,
-                        branch: input.workspaceStrategy.branch ?? null,
+                        worktreePath: workspaceStrategy.worktreePath,
+                        branch: workspaceStrategy.branch ?? null,
                       }
-                    : input.workspaceStrategy.type === "root"
+                    : workspaceStrategy.type === "root"
                       ? {
                           worktreePath: null,
-                          branch: input.workspaceStrategy.branch ?? null,
+                          branch: workspaceStrategy.branch ?? null,
                         }
-                      : input.workspaceStrategy.branch !== undefined
+                      : workspaceStrategy.branch !== undefined
                         ? {
-                            branch: input.workspaceStrategy.branch,
+                            branch: workspaceStrategy.branch,
                           }
                         : {}),
                 }
