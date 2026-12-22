@@ -210,6 +210,16 @@ describe("right panel new-tab shortcut", () => {
     for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {
       await act(() => vi.advanceTimersToNextFrame());
     }
+    if (document.activeElement !== trigger) {
+      // Temporary CI probe: this only fails on the CI runner or under full-suite load.
+      const state = () =>
+        `active=${document.activeElement?.tagName} menu=${document.querySelector('[role="menu"]')?.outerHTML.slice(0, 200) ?? "gone"} hasFocus=${document.hasFocus()} trigger=${trigger?.isConnected}`;
+      const before = state();
+      for (let frame = 0; frame < 100 && document.activeElement !== trigger; frame++) {
+        await act(() => vi.advanceTimersToNextFrame());
+      }
+      throw new Error(`PROBE before: ${before} || after 100 frames: ${state()}`);
+    }
     expect(document.activeElement).toBe(trigger);
   });
 
