@@ -60,15 +60,15 @@ describe("buildWork", () => {
     const subagents = [agent("h", "running")];
     expect(layout({ cards, subagents })).toEqual({ working: ["a"] });
     const asking = [shell("h", { ...running, hasPendingApprovals: true })];
-    expect(layout({ cards, subagents, asking })).toEqual({ waiting: ["a"] });
-    expect(build({ cards, subagents, asking }).waiting[0]?.helpers[0]?.state).toBe("approval");
+    expect(layout({ cards, subagents, asking })).toEqual({ waitingOnYou: ["a"] });
+    expect(build({ cards, subagents, asking }).waitingOnYou[0]?.helpers[0]?.state).toBe("approval");
   });
 
   it("puts a blocked review in Waiting on you", () => {
     const cards = [card("a", { status: "review", threadIds: ["h"] })];
-    expect(layout({ cards })).toEqual({ review: ["a"] });
+    expect(layout({ cards })).toEqual({ readyForReview: ["a"] });
     expect(layout({ cards, asking: [shell("h", { hasPendingUserInput: true })] })).toEqual({
-      waiting: ["a"],
+      waitingOnYou: ["a"],
     });
   });
 
@@ -86,7 +86,7 @@ describe("buildWork", () => {
   it("counts a failed helper as waiting until a newer helper takes the card", () => {
     const failed = agent("h1", "failed", { result: "No access" });
     const one = build({ cards: [card("a", { threadIds: ["h1"] })], subagents: [failed] });
-    expect(one.waiting[0]?.helpers[0]).toMatchObject({ state: "failed", error: "No access" });
+    expect(one.waitingOnYou[0]?.helpers[0]).toMatchObject({ state: "failed", error: "No access" });
     expect(
       layout({
         cards: [card("a", { threadIds: ["h1", "h2"] })],
@@ -104,11 +104,11 @@ describe("buildWork", () => {
       subagents,
       shells: [shell("h", { lastReplyStatus: "blocked" })],
     });
-    expect(blocked.waiting[0]?.helpers[0]).toMatchObject({
+    expect(blocked.waitingOnYou[0]?.helpers[0]).toMatchObject({
       state: "blocked",
       error: "The folder is read only.",
     });
-    expect(layout({ cards, subagents })).toEqual({ waiting: ["a"] });
+    expect(layout({ cards, subagents })).toEqual({ waitingOnYou: ["a"] });
     const plain = [agent("h", "completed", { result: "Blocked users now see a notice." })];
     const done = build({ cards, subagents: plain, shells: [shell("h")] });
     expect(done.idle[0]?.helpers[0]?.state).toBe("idle");
@@ -120,7 +120,7 @@ describe("buildWork", () => {
         subagents: [agent("h", "running"), agent("old", "completed")],
         asking: [shell("deep", { hasPendingApprovals: true })],
       }),
-    ).toEqual({ waiting: ["helper:deep"], working: ["helper:h"], done: ["helper:old"] });
+    ).toEqual({ waitingOnYou: ["helper:deep"], working: ["helper:h"], done: ["helper:old"] });
   });
 
   it("puts a helper under the card its brief names, with its model and effort", () => {
@@ -162,6 +162,18 @@ describe("buildWork", () => {
     expect(work.working).toEqual([]);
   });
 
+  it("shows a blocked card as idle, and a manual step or review request as the user's turn", () => {
+    expect(
+      layout({
+        cards: [
+          card("stuck", { status: "blocked" }),
+          card("step", { request: "manual" }),
+          card("look", { request: "review" }),
+        ],
+      }),
+    ).toEqual({ waitingOnYou: ["step"], readyForReview: ["look"], idle: ["stuck"] });
+  });
+
   it("reads the stopping point", () => {
     const description = "Text\n\n## Stopping point\n\nTests are next.\n";
     expect(build({ cards: [card("a", { description })] }).idle[0]?.stoppingPoint).toBe(
@@ -174,7 +186,7 @@ describe("workRows", () => {
   it("drops empty groups and the rows of a closed group", () => {
     const work = build({ cards: [card("a", { status: "review" }), card("b", { status: "done" })] });
     expect(workRows(work, new Set(["done"])).map((row) => `${row.kind}:${row.id}`)).toEqual([
-      "group:review",
+      "group:readyForReview",
       "item:a",
       "group:done",
     ]);

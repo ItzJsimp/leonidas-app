@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - temp AIOS folders are plain Node fixtures.
 import { FeedEventError } from "@t3tools/contracts";
+import { TaskBoardProofReopenInput } from "@t3tools/contracts";
 import type {
   OrchestrationV2ConversationMessage,
   Project,
@@ -10,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -17,6 +19,7 @@ import * as NodePath from "node:path";
 import * as ProcessRunner from "../processRunner.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import { PROOF_CLOSE_MARK, proofComplete } from "./proofClose.ts";
+import { readDailyReview, reopenProofClose } from "./dailyReview.ts";
 import * as TaskBoardServiceModule from "./TaskBoardService.ts";
 import {
   explicitTaskId,
@@ -277,6 +280,24 @@ describe("TaskAutoLog persistence", () => {
         const [task] = (yield* board.workspace([project])).tasks;
         expect(task!.status).toBe("review");
         expect(notes(task!).filter((note) => note.includes("[run run-1]"))).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("keeps a parent with an open child in progress after a note and a finished run", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const parent = yield* linkedCard(board, project, "thread-1");
+        yield* board.cardCreate(
+          { title: "Child work", actor: "Mob", projectSlug: "leonidas-code", parent: parent.id },
+          [project],
+        );
+        yield* board.cardUpdate({ taskId: parent.id, actor: "Mob", note: "Child filed." }, [
+          project,
+        ]);
+        yield* newLog().handle(runEvent("thread-1", "run-1", "completed"));
+        const tasks = (yield* board.workspace([project])).tasks;
+        expect(tasks.find((task) => task.id === parent.id)!.status).toBe("in_progress");
       }),
     ),
   );
@@ -696,6 +717,44 @@ describe("TaskAutoLog proof close", () => {
       expect(notes(task).some((note) => note.startsWith(PROOF_CLOSE_MARK))).toBe(true);
     }),
   );
+
+  it.effect("lists a proof close in the Daily review and reopens it for good", () =>
+    withBoard(({ board, project }) =>
+      Effect.gen(function* () {
+        const log = makeAutoLog({
+          taskBoard: board,
+          allProjects: Effect.succeed([project]),
+          landedOf: () => Effect.succeed(true),
+        });
+        const card = yield* gated(board, project, { ticked: 2, verified: true });
+        const done = runEvent("thread-1", "run-1", "completed");
+        yield* log.handle(done);
+        const day = { today: "1970-01-02", lastReviewDay: "1969-12-31" };
+        const review = yield* readDailyReview(board, day, [project]);
+        expect(review.closedByProof.map((task) => task.id)).toEqual([card.id]);
+        expect(review.needsEyes).toEqual([]);
+
+        const input = { taskId: card.id, actor: "Mob" };
+        const reopened = yield* reopenProofClose(board, input, [project]);
+        expect(reopened.status).toBe("review");
+        expect(reopened.verified).not.toBe(true);
+        expect(notes(reopened)).toContain("Reopened from the Daily review.");
+        yield* log.handle(done);
+        const after = yield* readDailyReview(board, day, [project]);
+        expect(after.needsEyes.map((task) => task.id)).toEqual([card.id]);
+        expect(after.closedByProof).toEqual([]);
+
+        const open = yield* reopenProofClose(board, input, [project]).pipe(Effect.flip);
+        expect(open.message).toBe("Proof did not close this card.");
+      }),
+    ),
+  );
+
+  it("rejects a reopen with no card id or actor", () => {
+    const decode = Schema.decodeUnknownSync(TaskBoardProofReopenInput);
+    expect(() => decode({ taskId: " ", actor: "Mob" })).toThrow();
+    expect(() => decode({ taskId: "a" })).toThrow();
+  });
 
   it.effect("keeps a card in review when any one proof item is missing", () =>
     Effect.gen(function* () {

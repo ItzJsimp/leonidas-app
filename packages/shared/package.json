@@ -115,6 +115,10 @@
       "types": "./src/livePlan.ts",
       "import": "./src/livePlan.ts"
     },
+    "./dailyReview": {
+      "types": "./src/dailyReview.ts",
+      "import": "./src/dailyReview.ts"
+    },
     "./stoppingPoint": {
       "types": "./src/stoppingPoint.ts",
       "import": "./src/stoppingPoint.ts"

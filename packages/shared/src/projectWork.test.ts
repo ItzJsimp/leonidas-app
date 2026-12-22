@@ -1,54 +1,70 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it } from "vite-plus/test";
 
-import { groupProjectWork, PROJECT_WORK_GROUPS } from "./projectWork.ts";
+import { groupProjectWork, PROJECT_WORK_GROUPS, type ProjectWorkGroup } from "./projectWork.ts";
 
-type Task = Parameters<typeof groupProjectWork>[0]["tasks"][number];
+type Task = Parameters<typeof groupProjectWork>[0][number];
 
-const task = (id: string, extra: Partial<Task> = {}): Task => ({
-  id,
-  status: "in_progress",
+const card = (fields: Partial<Task> = {}): Task => ({
+  id: "card",
+  status: "todo",
   claimedAgent: null,
-  ...extra,
+  ...fields,
 });
 
-const groupOf = (
-  item: Task,
-  sets: { running?: string[]; waiting?: string[]; landing?: string[] } = {},
+const groupsOf = (
+  task: Task,
+  running: string[] = [],
+  landing: string[] = [],
+  waiting: string[] = [],
 ) => {
-  const groups = groupProjectWork({
-    tasks: [item],
-    runningThreadIds: new Set(sets.running),
-    waitingThreadIds: new Set(sets.waiting),
-    landingTaskIds: new Set(sets.landing),
-  });
-  return PROJECT_WORK_GROUPS.filter((group) => groups[group].length > 0);
+  const groups = groupProjectWork([task], new Set(running), new Set(landing), new Set(waiting));
+  return PROJECT_WORK_GROUPS.filter((group: ProjectWorkGroup) => groups[group].length > 0);
 };
 
 describe("groupProjectWork", () => {
-  it.each([
-    ["waiting", task("a", { threadIds: ["t"] }), { waiting: ["t"] }],
-    ["waiting", task("a", { request: "question" }), {}],
-    ["landing", task("a"), { landing: ["a"] }],
-    ["review", task("a", { status: "review" }), {}],
-    ["review", task("a", { request: "review" }), {}],
-    ["working", task("a", { threadIds: ["t"] }), { running: ["t"] }],
-    ["idle", task("a", { threadIds: ["t"] }), {}],
-    ["done", task("a", { status: "done" }), {}],
-  ] as const)("puts a card in %s", (group, item, sets) => {
-    expect(groupOf(item, sets as never)).toEqual([group]);
+  it("puts a card in review in Ready for review", () => {
+    expect(groupsOf(card({ status: "review" }))).toEqual(["readyForReview"]);
   });
 
-  it("takes the first group when a card fits several", () => {
-    const review = task("a", { status: "review", threadIds: ["t"] });
-    expect(groupOf(review, { waiting: ["t"], landing: ["a"], running: ["t"] })).toEqual([
-      "waiting",
-    ]);
-    expect(groupOf(review, { landing: ["a"], running: ["t"] })).toEqual(["landing"]);
-    expect(groupOf(review, { running: ["t"] })).toEqual(["review"]);
+  it("puts an open approval or question in Waiting on you", () => {
+    expect(groupsOf(card({ request: "approval" }))).toEqual(["waitingOnYou"]);
+    expect(groupsOf(card({ request: "question", status: "blocked" }))).toEqual(["waitingOnYou"]);
   });
 
-  it("keeps a closed card done when an old helper failed", () => {
-    const closed = task("a", { status: "done", threadIds: ["t"] });
-    expect(groupOf(closed, { waiting: ["t"] })).toEqual(["done"]);
+  it("puts a card with a running linked chat in Working", () => {
+    expect(groupsOf(card({ threadIds: ["a"] }), ["a"])).toEqual(["working"]);
+    expect(groupsOf(card({ claimedAgent: { threadId: "b" } }), ["b"])).toEqual(["working"]);
+  });
+
+  it("puts a card the merge queue holds in Landing", () => {
+    expect(groupsOf(card(), [], ["card"])).toEqual(["landing"]);
+  });
+
+  it("puts a card in progress with no running chat in Idle", () => {
+    expect(groupsOf(card({ status: "in_progress", threadIds: ["a"] }))).toEqual(["idle"]);
+  });
+
+  it("puts a done card in Done, also when its old request is still set", () => {
+    expect(groupsOf(card({ status: "done" }))).toEqual(["done"]);
+    expect(groupsOf(card({ status: "done", request: "approval" }))).toEqual(["done"]);
+  });
+
+  it("puts a wait the card does not record in Waiting on you", () => {
+    expect(groupsOf(card({ status: "in_progress" }), [], [], ["card"])).toEqual(["waitingOnYou"]);
+    expect(groupsOf(card({ status: "done" }), [], [], ["card"])).toEqual(["done"]);
+  });
+
+  it("takes the first group that matches", () => {
+    const asked = card({ status: "review", request: "question" });
+    expect(groupsOf(asked, [], ["card"])).toEqual(["waitingOnYou"]);
+    const reviewed = card({ status: "review", threadIds: ["a"] });
+    expect(groupsOf(reviewed, ["a"], ["card"])).toEqual(["landing"]);
+    expect(groupsOf(reviewed, ["a"])).toEqual(["readyForReview"]);
+  });
+
+  it("leaves out work that fits no group", () => {
+    for (const status of ["todo", "blocked", "parked", "retired"] as const) {
+      expect(groupsOf(card({ status }))).toEqual([]);
+    }
   });
 });

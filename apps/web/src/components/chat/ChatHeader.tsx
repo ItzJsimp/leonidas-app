@@ -399,8 +399,9 @@ export const ChatHeader = memo(function ChatHeader({
             <TooltipPopup side="bottom">{copyThreadLink.title}</TooltipPopup>
           </Tooltip>
         ) : null}
-        {goalControls}
-        {keepWarmControls}
+        {/* Callers key both by thread. A fragment each keeps equal keys from being siblings. */}
+        <>{goalControls}</>
+        <>{keepWarmControls}</>
         {isServerThread && aiDesktopOpen ? (
           <LocalVmPanel
             key={`${activeThreadEnvironmentId}:${activeThreadId}`}

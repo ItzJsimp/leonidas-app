@@ -217,7 +217,7 @@ export function WorkTab(props: {
       </h3>
     );
 
-  const waiting = groups.waiting.length;
+  const waiting = groups.waitingOnYou.length;
   return (
     <section aria-label="Work" className="flex h-full min-h-0 flex-col">
       <p role="status" className="sr-only">

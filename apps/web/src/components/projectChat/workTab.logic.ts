@@ -17,9 +17,9 @@ import { linkedThreadIds } from "@t3tools/shared/taskPresence";
 import { helperModelLine } from "../chat/HelperModel.logic";
 
 export const WORK_GROUP_LABEL: Record<ProjectWorkGroup, string> = {
-  waiting: "Waiting on you",
+  waitingOnYou: "Waiting on you",
   landing: "Landing",
-  review: "Ready for review",
+  readyForReview: "Ready for review",
   working: "Working",
   idle: "Idle",
   done: "Done",
@@ -177,6 +177,13 @@ export function buildWork(input: {
     )
     .map((card) => ({
       ...card,
+      // The group rules skip a card that is to do or blocked. One that shows here rests, so it is idle.
+      groupStatus:
+        card.request === "review" && card.status !== "done"
+          ? ("review" as const)
+          : card.status === "todo" || card.status === "blocked"
+            ? ("in_progress" as const)
+            : card.status,
       claimedAgent: null,
       // This chat files and claims cards itself. It is not a helper of its own work.
       threadIds: [...new Set([...linkedThreadIds(card), ...(briefed.get(card.id) ?? [])])].filter(
@@ -199,7 +206,8 @@ export function buildWork(input: {
         id: `helper:${id}`,
         title: helper.title,
         description: "",
-        status: helper.state === "idle" ? ("done" as const) : ("in_progress" as const),
+        groupStatus: helper.state === "idle" ? ("done" as const) : ("in_progress" as const),
+        request: undefined,
         claimedAgent: null,
         threadIds: [id],
       };
@@ -207,7 +215,9 @@ export function buildWork(input: {
 
   const waiting = new Set<string>();
   const running = new Set<string>();
-  for (const { threadIds: ids } of [...cards, ...loose]) {
+  const items = [...cards, ...loose];
+  for (const { id: taskId, request, threadIds: ids } of items) {
+    if (request === "manual") waiting.add(taskId);
     const newest = ids.findLast((id) => helpers.has(id));
     for (const id of ids) {
       const state = helpers.get(id)?.state;
@@ -215,18 +225,18 @@ export function buildWork(input: {
       const ended = state === "failed" || state === "blocked";
       // An older failure is over once a newer chat took the card.
       if (state === "approval" || state === "question" || (ended && id === newest)) {
-        waiting.add(id);
+        waiting.add(taskId);
       }
     }
   }
 
-  const groups = groupProjectWork({
-    tasks: [...cards, ...loose],
-    runningThreadIds: running,
-    waitingThreadIds: waiting,
+  const groups = groupProjectWork(
+    items.map(({ groupStatus, ...item }) => ({ ...item, status: groupStatus })),
+    running,
     // shortcut: no app data says a branch is in a merge queue, fill this when the server reports it
-    landingTaskIds: new Set(),
-  });
+    new Set(),
+    waiting,
+  );
   const cardIds = new Set(cards.map((card) => card.id));
   const toItem = (task: (typeof groups)["idle"][number]): WorkItem => ({
     id: task.id,
