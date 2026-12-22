@@ -1,9 +1,11 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   getProviderStatusBannerKey,
   getProviderStatusMessage,
+  ProviderStatusBanner,
   shouldShowProviderStatusBanner,
 } from "./ProviderStatusBanner";
 
@@ -119,5 +121,33 @@ describe("getProviderStatusMessage", () => {
         message: "",
       }),
     ).toBe("Open AI account setup to sign in.");
+  });
+});
+
+describe("ProviderStatusBanner sign-in", () => {
+  const signedOut: ServerProvider = {
+    ...warningProvider(),
+    status: "error",
+    auth: { status: "unauthenticated" },
+    message: "Codex is not signed in. Use the Sign in button.",
+  };
+
+  it("says it once when the Sign in button is there", () => {
+    const html = renderToStaticMarkup(
+      <ProviderStatusBanner
+        status={signedOut}
+        onDismiss={() => {}}
+        onOpenProviderSetup={() => {}}
+      />,
+    );
+    expect(html.match(/is not signed in/g)).toHaveLength(1);
+    expect(html).toContain("Sign in</button>");
+  });
+
+  it("keeps the message when there is no button", () => {
+    const html = renderToStaticMarkup(
+      <ProviderStatusBanner status={signedOut} onDismiss={() => {}} />,
+    );
+    expect(html).toContain("Use the Sign in button.");
   });
 });
