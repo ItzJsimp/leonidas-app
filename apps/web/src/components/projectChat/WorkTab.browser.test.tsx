@@ -184,9 +184,11 @@ describe("WorkTab", () => {
       "Done1",
     ]);
     await expect.element(screen.getByText("Measure usage page load")).toBeVisible();
-    await expect.element(screen.getByText("Rename the export button")).not.toBeInTheDocument();
-    await screen.getByRole("button", { name: /^Idle/ }).click();
-    await expect.element(screen.getByText("Rename the export button")).toBeVisible();
+    await expect
+      .element(screen.getByText("Sort the skills list by last use"))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: /^Done/ }).click();
+    await expect.element(screen.getByText("Sort the skills list by last use")).toBeVisible();
   });
 
   it("sends the click's answer to the helper's own chat, once", async () => {

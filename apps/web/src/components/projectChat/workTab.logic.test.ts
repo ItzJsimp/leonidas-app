@@ -104,6 +104,27 @@ describe("buildWork", () => {
     ).toEqual({ waiting: ["helper:deep"], working: ["helper:h"], done: ["helper:old"] });
   });
 
+  it("puts a helper under the card its brief names, with its model and effort", () => {
+    const cards = [card("task-1", { status: "todo" }), card("task-12", { status: "todo" })];
+    const prompt = "Goal: fix it\nContext: Task card task-1.\nLimits: none\nDone when: fixed";
+    const work = build({
+      cards,
+      subagents: [agent("h", "running", { prompt })],
+      shells: [
+        shell("h", {
+          modelSelection: {
+            instanceId: "codex",
+            model: "gpt-6-luna",
+            options: [{ id: "reasoningEffort", value: "low" }],
+          },
+        }),
+      ],
+    });
+    expect(work.working.map((item) => item.id)).toEqual(["task-1"]);
+    expect(work.working[0]?.helpers[0]?.model).toBe("GPT-6-Luna · Low");
+    expect(work.idle).toEqual([]);
+  });
+
   it("leaves out backlog cards and agent run records, and the Project chat as its own helper", () => {
     const work = build({
       cards: [

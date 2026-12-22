@@ -34,7 +34,7 @@ import {
 
 const REFRESH_MS = 5_000;
 const NO_SUBAGENTS: Parameters<typeof buildWork>[0]["subagents"] = [];
-const CLOSED_AT_FIRST: ReadonlySet<ProjectWorkGroup> = new Set(["idle", "done"]);
+const CLOSED_AT_FIRST: ReadonlySet<ProjectWorkGroup> = new Set(["done"]);
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const TOUCH = "max-sm:min-h-11 pointer-coarse:min-h-11";
 

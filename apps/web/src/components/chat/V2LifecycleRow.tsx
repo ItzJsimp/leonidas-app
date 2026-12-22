@@ -490,6 +490,13 @@ function SubagentTimelineLink(props: {
   // The row of a past event is history: only the live row carries the brief and the request.
   const inProjectChat = useIsProjectChat(props.parentRef) && props.event === undefined;
   const ask = useHelperAsk(inProjectChat ? props.parentRef : null, threadId);
+  // The record often names only the model; the helper's own chat also holds the effort.
+  const child = useThreadShell(
+    inProjectChat && threadId !== null
+      ? scopeThreadRef(props.parentRef.environmentId, threadId)
+      : null,
+  );
+  const modelSelection = agent?.modelSelection ?? child?.modelSelection;
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
   const statusLabel =
@@ -557,9 +564,9 @@ function SubagentTimelineLink(props: {
             Chose {agent.model} on {props.provider?.displayName ?? agent.providerInstanceId}:{" "}
             {agent.routingReason}.
           </span>
-        ) : inProjectChat && agent?.modelSelection ? (
+        ) : inProjectChat && modelSelection ? (
           <span className="block truncate text-2xs text-muted-foreground">
-            {helperModelLine(agent.modelSelection)}
+            {helperModelLine(modelSelection)}
           </span>
         ) : null}
       </span>

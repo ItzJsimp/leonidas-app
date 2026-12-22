@@ -15,7 +15,6 @@ import { readStoppingPoint } from "@t3tools/shared/stoppingPoint";
 import { linkedThreadIds } from "@t3tools/shared/taskPresence";
 
 import { helperModelLine } from "../chat/HelperModel.logic";
-import { modelDisplayName } from "../subagents/spawnApproval.logic";
 
 export const WORK_GROUP_LABEL: Record<ProjectWorkGroup, string> = {
   waiting: "Waiting on you",
@@ -69,7 +68,11 @@ const askOf = (shell: Shell) =>
  * A helper's state comes from this chat's own record of it, the same record that carries its
  * report. So a row never says Working after the report arrived, also when the helper's chat lags.
  */
-function subagentHelper(agent: OrchestrationV2Subagent, asks: ReadonlyMap<string, Shell>) {
+function subagentHelper(
+  agent: OrchestrationV2Subagent,
+  asks: ReadonlyMap<string, Shell>,
+  shell: Shell | undefined,
+) {
   const threadId = agent.childThreadId as string;
   const asking = asks.get(threadId);
   const state =
@@ -79,14 +82,15 @@ function subagentHelper(agent: OrchestrationV2Subagent, asks: ReadonlyMap<string
       : isOrchestrationV2WorkActive(agent.status)
         ? "working"
         : "idle");
+  // The record often names only the model; the helper's own chat also holds the effort.
+  const selection =
+    agent.modelSelection ??
+    shell?.modelSelection ??
+    (agent.model ? { model: agent.model } : undefined);
   return {
     threadId,
     title: formatSubagentDisplayTitle(agent.title ?? "Helper"),
-    model: agent.modelSelection
-      ? helperModelLine(agent.modelSelection)
-      : agent.model
-        ? modelDisplayName(agent.model)
-        : "",
+    model: selection ? helperModelLine(selection) : "",
     state,
     timing: projectedSubagentsToRuntime([agent])[0] ?? null,
     error: state === "failed" ? agent.result : null,
@@ -123,8 +127,18 @@ export function buildWork(input: {
   const asks = new Map(input.asking.map((shell) => [shell.id as string, shell]));
   const helpers = new Map<string, WorkHelper>();
   for (const shell of input.asking) helpers.set(shell.id, chatHelper(shell));
+  const chats = new Map(input.shells.map((shell) => [shell.id as string, shell]));
+  /** Card id to the helpers whose brief names it: a delegated helper is not on the card's own list. */
+  const briefed = new Map<string, string[]>();
   for (const agent of input.subagents) {
-    if (agent.childThreadId !== null) helpers.set(agent.childThreadId, subagentHelper(agent, asks));
+    const id = agent.childThreadId;
+    if (id === null) continue;
+    helpers.set(id, subagentHelper(agent, asks, chats.get(id)));
+    for (const word of new Set(agent.prompt.match(/[\w:/-]*\w/g))) {
+      const ids = briefed.get(word);
+      if (ids) ids.push(id);
+      else briefed.set(word, [id]);
+    }
   }
   const helperIds = [...helpers.keys()];
   for (const shell of input.shells) {
@@ -133,20 +147,26 @@ export function buildWork(input: {
 
   // An agent run records one chat request. Parked, retired and never started cards are backlog, which
   // the Tasks page holds; one this chat filed still shows.
-  const cards = input.cards.filter(
-    (card) =>
-      card.kind !== "agent_run" &&
-      card.status !== "parked" &&
-      card.status !== "retired" &&
-      (card.status !== "todo" ||
+  const cards = input.cards
+    .filter(
+      (card) => card.kind !== "agent_run" && card.status !== "parked" && card.status !== "retired",
+    )
+    .map((card) => ({
+      ...card,
+      claimedAgent: null,
+      // This chat files and claims cards itself. It is not a helper of its own work.
+      threadIds: [...new Set([...linkedThreadIds(card), ...(briefed.get(card.id) ?? [])])].filter(
+        (id) => id !== input.projectChatId,
+      ),
+    }))
+    .filter(
+      (card) =>
+        card.status !== "todo" ||
         card.request !== undefined ||
         card.createdByThreadId === input.projectChatId ||
-        linkedThreadIds(card).length > 0),
-  );
-  // This chat files and claims cards itself. It is not a helper of its own work.
-  const idsOf = (card: TaskBoardTask) =>
-    linkedThreadIds(card).filter((id) => id !== input.projectChatId);
-  const onCards = new Set(cards.flatMap(idsOf));
+        card.threadIds.length > 0,
+    );
+  const onCards = new Set(cards.flatMap((card) => card.threadIds));
   const loose = helperIds
     .filter((id) => !onCards.has(id))
     .map((id) => {
@@ -163,8 +183,7 @@ export function buildWork(input: {
 
   const waiting = new Set<string>();
   const running = new Set<string>();
-  const threadsOf = [...cards.map(idsOf), ...loose.map((item) => item.threadIds)];
-  for (const ids of threadsOf) {
+  for (const { threadIds: ids } of [...cards, ...loose]) {
     const newest = ids.findLast((id) => helpers.has(id));
     for (const id of ids) {
       const state = helpers.get(id)?.state;
@@ -188,9 +207,7 @@ export function buildWork(input: {
     id: task.id,
     title: task.title,
     stoppingPoint: readStoppingPoint(task.description),
-    helpers: linkedThreadIds(task).flatMap((id) =>
-      id === input.projectChatId ? [] : (helpers.get(id) ?? []),
-    ),
+    helpers: task.threadIds.flatMap((id) => helpers.get(id) ?? []),
     isCard: cardIds.has(task.id),
   });
   return Object.fromEntries(

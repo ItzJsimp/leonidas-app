@@ -6,9 +6,13 @@ import type { OrchestrationV2ThreadShell } from "@t3tools/contracts";
  * server without the feature reads as off.
  */
 export function isProjectChat(
-  settings: Pick<ServerSettings, "replyStyle"> & { readonly projectChatEnabled?: boolean },
+  settings: Pick<ServerSettings, "replyStyle"> & {
+    readonly projectChatEnabled?: boolean | undefined;
+  },
   thread:
-    | (Pick<OrchestrationV2ThreadShell, "id"> & { readonly projectChat?: boolean | null })
+    | (Pick<OrchestrationV2ThreadShell, "id"> & {
+        readonly projectChat?: boolean | null | undefined;
+      })
     | null
     | undefined,
 ): boolean {
