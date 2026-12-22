@@ -66,7 +66,7 @@ function Chip(props: {
       data-status={props.status}
       style={props.style}
       className={cn(
-        "inline-flex h-4.5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm border px-1 font-medium text-xs [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex h-4.5 min-w-0 max-w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-sm border px-1 font-medium text-xs [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
         props.className,
       )}
     >
@@ -80,7 +80,7 @@ export function StatusBadge({ status }: { readonly status: TaskBoardTaskStatus }
   return (
     <Chip className={className} style={style} status={status}>
       <Icon />
-      {statusLabel(status)}
+      <span className="truncate">{statusLabel(status)}</span>
     </Chip>
   );
 }

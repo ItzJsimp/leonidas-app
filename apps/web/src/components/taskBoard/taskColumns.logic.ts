@@ -22,7 +22,9 @@ const DEFAULT_WIDTH: Record<TaskColumn, number> = {
   due: 112,
   gates: 88,
 };
-export const COLUMN_MIN = 64;
+// The live Status cell spends 50 px on chrome (trigger and chip padding, icon, gaps, chevron).
+// 80 px keeps the icon and 3 characters of text visible.
+export const COLUMN_MIN = 80;
 export const COLUMN_MAX = 480;
 
 /** One view's saved layout: the column order and the widths the user set (px). */
