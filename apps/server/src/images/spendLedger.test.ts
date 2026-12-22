@@ -48,7 +48,18 @@ describe("spend ledger", () => {
     expect(ledger.check(0.2)).toContain("monthly limit");
   });
 
-  it("keeps spend and caps after a restart, and ignores a damaged file", () => {
+  it("blocks paid images after a damaged file until the user sets the limits", () => {
+    const file = tempFile();
+    NodeFS.writeFileSync(file, "{broken");
+    const ledger = createSpendLedger({ file, now: () => wed });
+    expect(ledger.check(0.01)).toContain("limit of $0.00");
+    expect(ledger.check(0)).toBeNull();
+    ledger.setCaps({ dayUsd: null, weekUsd: null, monthUsd: 5 });
+    expect(ledger.check(0.01)).toBeNull();
+    expect(NodeFS.readFileSync(`${file}.damaged`, "utf8")).toBe("{broken");
+  });
+
+  it("keeps spend and caps after a restart", () => {
     const file = tempFile();
     const first = createSpendLedger({ file, now: () => wed });
     first.setCaps({ dayUsd: 2, monthUsd: 9 });
@@ -59,8 +70,6 @@ describe("spend ledger", () => {
       openrouterConnected: true,
       day: { spentUsd: 0.5, capUsd: 2 },
     });
-    NodeFS.writeFileSync(file, "{broken");
-    expect(createSpendLedger({ file, now: () => wed }).caps().monthUsd).toBe(5);
   });
 
   it("a free image never trips a cap that is already reached", () => {

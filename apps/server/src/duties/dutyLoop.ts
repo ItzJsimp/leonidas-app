@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import * as Effect from "effect/Effect";
 
+import { keepDamagedCopy } from "../damagedFile.ts";
 import { nextAutonomy, type Record_ } from "./autonomy.ts";
 import { pickEngine, type Window } from "./arbitrage.ts";
 import { afterFailure, type Brakes, type Conditions, type Duty, type DutyCard } from "./duty.ts";
@@ -65,17 +66,22 @@ const dayOf = (date: Date) => date.toLocaleDateString("en-CA");
 /** Where one install keeps its Duty state. */
 export const dutyStateFile = (stateDir: string) => NodePath.join(stateDir, "duties.json");
 
+/** A damaged file reads as paused: the lost limits could be the ones that stop a paid run. */
 export function readDutyState(file: string): DutyState {
+  if (!NodeFS.existsSync(file)) return EMPTY_STATE;
   try {
     return { ...EMPTY_STATE, ...(JSON.parse(NodeFS.readFileSync(file, "utf8")) as DutyState) };
   } catch {
-    return EMPTY_STATE;
+    keepDamagedCopy(file);
+    return { ...EMPTY_STATE, pausedAll: true };
   }
 }
 
 export function writeDutyState(file: string, state: DutyState): void {
   NodeFS.mkdirSync(NodePath.dirname(file), { recursive: true });
-  NodeFS.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+  // A rename is one step, so a crash cannot leave half a file.
+  NodeFS.writeFileSync(`${file}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
+  NodeFS.renameSync(`${file}.tmp`, file);
 }
 
 /** A board card with the fields the loop needs. */

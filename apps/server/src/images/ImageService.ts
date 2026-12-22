@@ -40,6 +40,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 
 import * as ServerConfig from "../config.ts";
+import { keepDamagedCopy } from "../damagedFile.ts";
 import * as HardwareWatch from "../hardwareWatch/HardwareWatch.ts";
 import { DEFAULT_COMFY_URL, createComfyAdapter, normalizeBaseUrl } from "./comfyAdapter.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -121,6 +122,7 @@ const readSettings = (file: string): Record<string, unknown> => {
     const value: unknown = JSON.parse(NodeFS.readFileSync(file, "utf8"));
     return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   } catch {
+    keepDamagedCopy(file);
     return {};
   }
 };

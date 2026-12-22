@@ -392,7 +392,12 @@ function readSettings(
         onSome: (raw) =>
           decodeDesktopSettingsJson(raw).pipe(
             Effect.map((parsed) => normalizeDesktopSettingsDocument(parsed, appVersion)),
-            Effect.orElseSucceed(() => defaultSettings),
+            // The next save replaces this file, so keep what the user had.
+            Effect.catch(() =>
+              fileSystem
+                .copyFile(settingsPath, `${settingsPath}.damaged`)
+                .pipe(Effect.ignore, Effect.as(defaultSettings)),
+            ),
           ),
       }),
     ),

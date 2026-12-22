@@ -45,6 +45,30 @@ const card = (slug: string, extra: Partial<LoopCard> = {}): LoopCard => ({
   ...extra,
 });
 
+describe("damaged Duty state", () => {
+  const stateFile = () =>
+    NodePath.join(
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "duty-damaged-")),
+      "duties.json",
+    );
+
+  it("reads as paused and keeps a copy of the damaged file", () => {
+    const file = stateFile();
+    NodeFS.writeFileSync(file, '{"pausedAll":true,"brakes":{"daily');
+    expect(readDutyState(file).pausedAll).toBe(true);
+    writeDutyState(file, EMPTY_STATE);
+    expect(NodeFS.readFileSync(`${file}.damaged`, "utf8")).toBe(
+      '{"pausedAll":true,"brakes":{"daily',
+    );
+  });
+
+  it("starts unpaused, with no copy, when there is no file yet", () => {
+    const file = stateFile();
+    expect(readDutyState(file)).toEqual(EMPTY_STATE);
+    expect(NodeFS.existsSync(`${file}.damaged`)).toBe(false);
+  });
+});
+
 function setup(state: Partial<DutyState>, cards: LoopCard[]) {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "duty-loop-"));
   const stateFile = NodePath.join(dir, "duties.json");
