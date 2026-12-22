@@ -1,3 +1,5 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+
 import { useT3ProjectFileScripts } from "../../hooks/useT3ProjectFileScripts";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
@@ -5,6 +7,7 @@ import ProjectScriptsControl from "../ProjectScriptsControl";
 import { DetailsPanelSections } from "./DetailsPanelSections";
 import { OpenInPicker } from "./OpenInPicker";
 import { ProjectInstructionsRow } from "./ProjectInstructionsRow";
+import { PlanBody, useLivePlan } from "./LivePlan";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadConnectorsPanel } from "./ThreadConnectorsPanel";
 import { ThreadDetailsContext } from "./ThreadDetailsContext";
@@ -119,6 +122,7 @@ export default function ThreadDetailsPanelBody({
   return (
     <DetailsPanelSections
       sections={[
+        { id: "plan", node: serverThread ? <ThreadPlanSection {...scoped} /> : null },
         { id: "project", node: project },
         { id: "context", node: <ThreadDetailsContext usage={props.usage} /> },
         { id: "limits", node: <ThreadDetailsLimits usage={props.usage} /> },
@@ -135,5 +139,15 @@ export default function ThreadDetailsPanelBody({
         { id: "automations", node: serverThread ? <ThreadAutomationsPanel {...scoped} /> : null },
       ]}
     />
+  );
+}
+
+function ThreadPlanSection(props: { environmentId: EnvironmentId; threadId: ThreadId }) {
+  const plan = useLivePlan(props.environmentId, props.threadId);
+  if (!plan) return null;
+  return (
+    <ThreadDetailsSection headingId="thread-details-plan-heading" title="Plan">
+      <PlanBody {...props} />
+    </ThreadDetailsSection>
   );
 }

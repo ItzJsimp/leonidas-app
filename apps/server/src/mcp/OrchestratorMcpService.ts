@@ -42,6 +42,8 @@ import {
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpAskUserInput,
   type OrchestratorMcpAskUserResult,
+  type OrchestratorMcpPlanUpdateInput,
+  type OrchestratorMcpPlanUpdateResult,
   type OrchestratorMcpRequestSecretInput,
   type OrchestratorMcpRequestSecretResult,
   type OrchestratorMcpDeleteScheduledTaskResult,
@@ -314,6 +316,11 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpAskUserInput,
   ) => Effect.Effect<OrchestratorMcpAskUserResult, OrchestratorMcpFailure>;
+  /** Writes the caller thread's step plan, for providers with no native plan tool. */
+  readonly planUpdate: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpPlanUpdateInput,
+  ) => Effect.Effect<OrchestratorMcpPlanUpdateResult, OrchestratorMcpFailure>;
   readonly listThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpThreadListInput,
@@ -2668,6 +2675,43 @@ const make = Effect.gen(function* () {
         return { status, secretRef: secretRef.value };
       }).pipe(Effect.withSpan("OrchestratorMcpService.requestSecret")),
 
+    planUpdate: Effect.fn("OrchestratorMcpService.planUpdate")(function* (
+      scope: McpInvocationScope,
+      input: OrchestratorMcpPlanUpdateInput,
+    ) {
+      const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "leo_plan_update");
+      const run = ThreadManagementService.latestActiveRun(parent);
+      if (
+        run === undefined ||
+        run.rootNodeId === null ||
+        run.providerInstanceId !== threadScope.thread.providerInstanceId
+      ) {
+        return yield* failure(
+          "parent_not_active",
+          "Updating the plan requires an active run owned by this MCP provider session.",
+        );
+      }
+      const key = yield* requestKey(undefined);
+      yield* threadManagement
+        .dispatch({
+          type: "plan.record",
+          commandId: stableCommandId({ scope, requestKey: key, operation: "plan-update" }),
+          threadId: threadScope.thread.threadId,
+          runId: run.id,
+          nodeId: run.rootNodeId,
+          steps: input.steps.map((step) => ({ text: step.text, status: step.status })),
+          ...(input.explanation === undefined ? {} : { explanation: input.explanation }),
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            failure("orchestration_error", `Could not update the plan: ${errorMessage(error)}`),
+          ),
+        );
+      return {
+        steps: input.steps.length,
+        completed: input.steps.filter((step) => step.status === "completed").length,
+      };
+    }),
     askUser: Effect.fn("OrchestratorMcpService.askUser")(function* (
       scope: McpInvocationScope,
       input: OrchestratorMcpAskUserInput,

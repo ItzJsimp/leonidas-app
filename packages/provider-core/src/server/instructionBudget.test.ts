@@ -8,8 +8,9 @@ import { buildRuntimeInstructions, setSharedBrowserAccess } from "./runtimeInstr
  * Every Claude turn carries this app text on top of Claude Code's own prompt. More rules dilute
  * each other, so growth must be a choice: raise the budget in the same change, with the reason.
  * Largest case on 2026-12-05: 21,151 bytes (builder level, shared browser on).
+ * 2026-12-20: +300 for the <step_plan> rule, so every provider plans long work the same way.
  */
-const CLAUDE_APP_TEXT_BUDGET_BYTES = 22_000;
+const CLAUDE_APP_TEXT_BUDGET_BYTES = 22_300;
 
 describe("instruction budget", () => {
   it("keeps the Claude app text under budget at every AI level", () => {
