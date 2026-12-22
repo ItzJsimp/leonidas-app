@@ -3531,6 +3531,12 @@ describe("OrchestratorMcpService board tasks", () => {
       yield* mcp.boardTaskUpdate(threadScope, { taskId: "a", milestone: "1.0.0" });
       assert.equal((yield* Ref.get(received))?.milestone, "1.0.0");
 
+      yield* mcp.boardTaskUpdate(threadScope, { taskId: "a", note: "half", stoppingPoint: "next" });
+      const noted = yield* Ref.get(received);
+      assert.isUndefined(noted?.status);
+      assert.isUndefined(noted?.agent?.threadId);
+      assert.equal(noted?.agent?.model, "gpt-5");
+
       yield* mcp.boardTaskUpdate(threadScope, { taskId: "a", release: true, note: "paused" });
       const released = yield* Ref.get(received);
       assert.isNull(released?.claimedBy);

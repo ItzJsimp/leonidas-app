@@ -2326,12 +2326,20 @@ const make = Effect.gen(function* () {
         const status =
           input.status ??
           (input.claim === true && existing?.status === "todo" ? "in_progress" : undefined);
+        // Linking the chat makes its run end move an in-progress card to review, so only an
+        // update that takes up the card links it. A note or stopping point alone does not.
+        const takesUp =
+          input.claim !== undefined ||
+          input.release !== undefined ||
+          status !== undefined ||
+          input.check !== undefined ||
+          input.verified !== undefined;
         const agent = {
           ...(scope.thread === undefined
             ? {}
             : {
                 providerInstanceId: scope.thread.providerInstanceId,
-                threadId: scope.thread.threadId,
+                ...(takesUp ? { threadId: scope.thread.threadId } : {}),
               }),
           ...(parent === undefined ? {} : { model: parent.thread.modelSelection.model }),
         };

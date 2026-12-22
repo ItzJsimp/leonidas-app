@@ -209,6 +209,23 @@ describe("shellWritePaths", () => {
     expect(shellWritePaths(command, root)).toEqual([]);
   });
 
+  it.each([
+    'cd "$TEMP/x"; cat > a.py',
+    "cd $env:TEMP\\x; Set-Content db.mjs x",
+    'cd "$(mktemp -d)" && echo x > notes.txt',
+    'cd "$work" && cd sub && rm notes.txt',
+  ])("allows a relative write after cd to a temp or unknown folder: %s", (command) => {
+    expect(checkEdit(shellWritePaths(command, root), root, {})).toBeNull();
+  });
+
+  it.each([
+    "cd apps/web; cat > a.ts",
+    `cd "$work"; cat > "${inRoot("a.ts")}"`,
+    `cd "$work" && cd "${root}" && cat > a.ts`,
+  ])("still blocks a write into the main checkout: %s", (command) => {
+    expect(checkEdit(shellWritePaths(command, root), root, {})).toContain("main checkout");
+  });
+
   it("resolves a relative write after cd from the new folder", () => {
     expect(shellWritePaths(`cd "${outside}" && rm -rf old`, root)).toEqual([
       NodePath.resolve(outside, "old"),

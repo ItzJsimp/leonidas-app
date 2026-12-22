@@ -2,15 +2,14 @@
 // commit-msg guard. Runs the same Release-Note check as the merge queue, at commit time,
 // so a bad note fails in seconds and not after a full queue run. It also asks for a phone web
 // check (.agents/rules/phone-web.md) and a Doop canvas update (.agents/rules/doop-canvas.md) on UI commits.
-// A commit with `Release-Note: none` passes here: the queue judges the whole range.
+// `Release-Note: none` passes here only on an internal subject.
 // Fails open: an unreadable message file exits 0 with no output.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
-import { checkReleaseNotes, isUserVisible } from "./check-release-notes.ts";
+import { checkReleaseNotes } from "./check-release-notes.ts";
 
 const SKIPPED_SUBJECT = /^(?:Merge |Revert |fixup! |squash! )/;
-const NONE_NOTE = /^Release-Note:\s*none\s*$/im;
 
 /** Plain reasons the message breaks the Release-Note rules; empty when it passes. */
 export function messageProblems(message: string, root: string): string[] {
@@ -22,14 +21,7 @@ export function messageProblems(message: string, root: string): string[] {
   const [subject = "", ...rest] = clean.split("\n");
   const body = rest.join("\n");
   if (!subject || SKIPPED_SUBJECT.test(subject)) return [];
-  // Same rule as the merge queue: `none` only covers an internal subject.
-  if (NONE_NOTE.test(body)) {
-    return isUserVisible(subject)
-      ? [
-          "`Release-Note: none` needs an internal subject scope (ci, dev, docs, scripts, test). Use one, or write a real note",
-        ]
-      : [];
-  }
+  // Same rule and same words as the merge queue: `none` only covers an internal subject.
   return checkReleaseNotes({ commits: [{ subject, body }], kind: "patch", root }).reasons;
 }
 

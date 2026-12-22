@@ -1,10 +1,10 @@
 import type { TaskBoardTask } from "@t3tools/contracts";
+import { PROOF_CLOSE_MARK } from "@t3tools/shared/dailyReview";
 import * as Effect from "effect/Effect";
 
 import type * as ProcessRunner from "../processRunner.ts";
 
-/** The activity-note prefix of a card closed by proof. The Daily review digest looks for it. */
-export const PROOF_CLOSE_MARK = "Closed by proof.";
+export { PROOF_CLOSE_MARK };
 
 /**
  * Proof closes a card with no human look: every Done when gate ticked, the agent reported Verify

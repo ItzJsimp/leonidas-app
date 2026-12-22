@@ -25,6 +25,22 @@ export const taskBoardCardUpdate = createEnvironmentRpcCommand(connectionAtomRun
   tag: WS_METHODS.taskBoardCardUpdate,
 });
 
+/** The Daily review batch: cards that need eyes and cards proof closed. */
+export const taskBoardDailyReviewQuery = createEnvironmentRpcQueryAtomFamily(
+  connectionAtomRuntime,
+  {
+    label: "environment-data:task-board:daily-review",
+    tag: WS_METHODS.taskBoardDailyReview,
+    staleTimeMs: 3_000,
+    idleTtlMs: 30_000,
+  },
+);
+
+export const taskBoardProofReopen = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:task-board:proof-reopen",
+  tag: WS_METHODS.taskBoardProofReopen,
+});
+
 /** Answers a Request card: approve, deny, answer, mark done, accept or send back. */
 export const taskBoardRequestAnswer = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:task-board:request-answer",

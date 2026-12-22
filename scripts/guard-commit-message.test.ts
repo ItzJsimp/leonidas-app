@@ -46,7 +46,7 @@ describe("messageProblems", () => {
 
 it("fails a none note on a visible subject, as the merge queue would", () => {
   const problems = messageProblems("fix(chat): x\n\nRelease-Note: none", ".");
-  expect(problems.join(" ")).toContain("internal subject scope");
+  expect(problems.join(" ")).toContain("does not count for feat or fix commits");
 });
 
 describe("unprovenPhoneUi", () => {
