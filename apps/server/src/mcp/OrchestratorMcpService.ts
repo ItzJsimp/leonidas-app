@@ -3439,6 +3439,10 @@ const make = Effect.gen(function* () {
           );
         }
         const taskId = taskEvent.event.payload.id;
+        // Registered before the worktree is prepared, so the child cannot finish first.
+        if (input.acceptance !== undefined && Option.isSome(taskAcceptance)) {
+          yield* taskAcceptance.value.register(taskId, input.acceptance.command);
+        }
         // A worktree child waits in `preparing` until its checkout is made. A failure
         // there fails the child's run, so it never hangs.
         const childThreadId = taskEvent.event.payload.childThreadId;
@@ -3465,9 +3469,6 @@ const make = Effect.gen(function* () {
               runId: preparing.id,
             });
           }
-        }
-        if (input.acceptance !== undefined && Option.isSome(taskAcceptance)) {
-          yield* taskAcceptance.value.register(taskId, input.acceptance.command);
         }
 
         if (input.mode !== "wait") {

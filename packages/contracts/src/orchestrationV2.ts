@@ -771,6 +771,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
   prompt: Schema.String,
   title: Schema.NullOr(Schema.String),
+  /** The acceptance check the app ran when the task finished, for its report. */
+  checkReport: Schema.optional(Schema.String),
   model: Schema.NullOr(Schema.String),
   modelSelection: Schema.optional(ModelSelection),
   /** One-time fallback when the first provider fails before changing files. */

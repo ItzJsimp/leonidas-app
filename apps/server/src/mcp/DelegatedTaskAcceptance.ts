@@ -1,4 +1,5 @@
 import type { OrchestratorMcpAcceptanceResult } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as NodeProcess from "node:process";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -25,6 +26,13 @@ export class DelegatedTaskAcceptance extends Context.Service<
       cwd: string | null,
       checkedAt: string,
     ) => Effect.Effect<Option.Option<OrchestratorMcpAcceptanceResult>>;
+    /** The task's check and its verdict so far, without running it. */
+    readonly lookup: (taskId: string) => Effect.Effect<
+      Option.Option<{
+        readonly command: string;
+        readonly result: OrchestratorMcpAcceptanceResult | null;
+      }>
+    >;
   }
 >()("t3/mcp/DelegatedTaskAcceptance") {}
 
@@ -95,6 +103,23 @@ export const make = Effect.gen(function* () {
             ),
           );
 
+  // The finishing helper and a status read can ask at once; the check still runs once.
+  const lock = yield* KeyedLock.make<string>();
+  const readRow = (taskId: string) =>
+    sql<AcceptanceRow>`
+      SELECT command, verdict, exit_code, output_tail
+      FROM delegated_task_acceptance WHERE task_id = ${taskId}
+    `.pipe(Effect.map((rows) => rows[0]));
+  const resultOf = (row: AcceptanceRow): OrchestratorMcpAcceptanceResult | null =>
+    row.verdict === null
+      ? null
+      : {
+          command: row.command,
+          verdict: row.verdict,
+          exitCode: row.exit_code,
+          outputTail: row.output_tail ?? "",
+        };
+
   return DelegatedTaskAcceptance.of({
     register: (taskId, command) =>
       sql`
@@ -105,34 +130,40 @@ export const make = Effect.gen(function* () {
         Effect.asVoid,
         Effect.catch((error) => Effect.logWarning("acceptance check not saved", error)),
       ),
-    evaluate: (taskId, cwd, checkedAt) =>
-      Effect.gen(function* () {
-        const rows = yield* sql<AcceptanceRow>`
-          SELECT command, verdict, exit_code, output_tail
-          FROM delegated_task_acceptance WHERE task_id = ${taskId}
-        `;
-        const row = rows[0];
-        if (row === undefined) return Option.none();
-        if (row.verdict !== null) {
-          return Option.some({
-            command: row.command,
-            verdict: row.verdict,
-            exitCode: row.exit_code,
-            outputTail: row.output_tail ?? "",
-          });
-        }
-        const result = yield* run(row.command, cwd);
-        yield* sql`
-          UPDATE delegated_task_acceptance
-          SET verdict = ${result.verdict}, exit_code = ${result.exitCode},
-            output_tail = ${result.outputTail}, checked_at = ${checkedAt}
-          WHERE task_id = ${taskId}
-        `;
-        return Option.some({ command: row.command, ...result });
-      }).pipe(
+    lookup: (taskId) =>
+      readRow(taskId).pipe(
+        Effect.map((row) =>
+          row === undefined
+            ? Option.none()
+            : Option.some({ command: row.command, result: resultOf(row) }),
+        ),
         Effect.catch((error) =>
-          Effect.logWarning("acceptance check failed to read or save", error).pipe(
+          Effect.logWarning("acceptance check failed to read", error).pipe(
             Effect.as(Option.none()),
+          ),
+        ),
+      ),
+    evaluate: (taskId, cwd, checkedAt) =>
+      lock.withLock(
+        taskId,
+        Effect.gen(function* () {
+          const row = yield* readRow(taskId);
+          if (row === undefined) return Option.none();
+          const stored = resultOf(row);
+          if (stored !== null) return Option.some(stored);
+          const result = yield* run(row.command, cwd);
+          yield* sql`
+            UPDATE delegated_task_acceptance
+            SET verdict = ${result.verdict}, exit_code = ${result.exitCode},
+              output_tail = ${result.outputTail}, checked_at = ${checkedAt}
+            WHERE task_id = ${taskId}
+          `;
+          return Option.some({ command: row.command, ...result });
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("acceptance check failed to read or save", error).pipe(
+              Effect.as(Option.none()),
+            ),
           ),
         ),
       ),

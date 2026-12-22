@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -124,8 +125,9 @@ it.live("checks a worktree helper in its worktree, and fails when that is unknow
       workspaceStrategy: { type: "worktree" as const, baseRef: "HEAD" },
       branch: "t3/helper",
     };
+    const platform = yield* HostProcess.Platform;
     const command =
-      process.platform === "win32"
+      platform === "win32"
         ? 'findstr /c:"helper edit" marker.txt'
         : "grep -q 'helper edit' marker.txt";
     yield* runMigrations();

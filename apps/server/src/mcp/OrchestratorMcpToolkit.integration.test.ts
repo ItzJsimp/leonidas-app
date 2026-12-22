@@ -823,6 +823,7 @@ describe("orchestrator MCP toolkit", () => {
                 DelegatedTaskAcceptance.of({
                   register: (taskId, command) =>
                     Effect.sync(() => void acceptanceCommands.set(taskId, command)),
+                  lookup: () => Effect.succeed(Option.none()),
                   evaluate: (taskId) =>
                     Effect.succeed(
                       Option.fromNullishOr(acceptanceCommands.get(taskId)).pipe(

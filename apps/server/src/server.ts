@@ -565,6 +565,8 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(ProviderEventIngestor.layerAnalytics),
   Layer.provide(layerCheckpointStore),
   Layer.provide(layerGitWorkflow),
+  // The orchestrator runs a delegated task's check when it finishes; an optional service.
+  Layer.provide(DelegatedTaskAcceptance.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provide(
     RunFinalizationService.layerObserver.pipe(
       Layer.provide(ProjectionStoreV2.layer),

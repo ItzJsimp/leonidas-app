@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -21,6 +22,9 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as FileSystem from "effect/FileSystem";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 
@@ -30,6 +34,8 @@ import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as DelegatedTaskAcceptance from "../mcp/DelegatedTaskAcceptance.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -129,6 +135,13 @@ const layerTest = Layer.mergeAll(RuntimeLayer.layer, RuntimeLayer.layerEventSink
     }),
   ),
   Layer.provide(ProviderTurnStartServiceTestkit.layer),
+  Layer.provideMerge(
+    DelegatedTaskAcceptance.layer.pipe(
+      Layer.provide(ProcessRunner.layer),
+      Layer.provide(SqlitePersistence.layerMemory),
+      Layer.provide(layerPlatformTest),
+    ),
+  ),
   Layer.provide(
     Layer.succeed(ProjectEnrichmentService.ProjectEnrichmentService, {
       peek: () =>
@@ -456,17 +469,31 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       }),
   );
 
-  it.effect("a worktree helper's report names its worktree and branch", () =>
+  it.effect("checks a finished worktree helper in its worktree before its report", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const sink = yield* EventSink.EventSinkV2;
       const now = yield* DateTime.now;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const folder = Effect.fn("reportTest.folder")(function* (text: string) {
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "report-" });
+        yield* fs.writeFileString(path.join(directory, "marker.txt"), text);
+        return directory;
+      });
+      const root = yield* folder("main folder");
+      const worktreePath = yield* folder("helper edit");
+      const platform = yield* HostProcess.Platform;
+      const command =
+        platform === "win32"
+          ? 'findstr /c:"helper edit" marker.txt'
+          : "grep -q 'helper edit' marker.txt";
       const threadId = ThreadId.make("report-location");
       yield* (yield* ProjectService.ProjectService).create({
         commandId: CommandId.make("report-location:project"),
         projectId: ProjectId.make("report-location-project"),
         title: "Report location",
-        workspaceRoot: "/workspace/report-location",
+        workspaceRoot: root,
       });
       yield* orchestrator.dispatch({
         type: "thread.create",
@@ -511,11 +538,13 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       });
       const task = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!;
       const childThreadId = task.childThreadId!;
+      const checks = yield* DelegatedTaskAcceptance.DelegatedTaskAcceptance;
+      yield* checks.register(task.id, command);
       yield* orchestrator.dispatch({
         type: "thread.metadata.update",
         commandId: CommandId.make("report-location:prepared"),
         threadId: childThreadId,
-        worktreePath: "/worktrees/helper",
+        worktreePath,
         branch: "t3/helper",
       });
       const childRun = (yield* orchestrator.getThreadProjection(childThreadId)).runs[0]!;
@@ -543,7 +572,10 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
         Stream.runDrain,
       );
       const parent = yield* orchestrator.getThreadProjection(threadId);
-      assert.equal(parent.subagents[0]?.worktreePath, "/worktrees/helper");
+      assert.equal(parent.subagents[0]?.worktreePath, worktreePath);
+      // The verdict is stored by the time the report exists; nothing has read the task.
+      const stored = Option.getOrThrow(yield* checks.lookup(task.id));
+      assert.equal(stored.result?.verdict, "pass");
       const delivery = parent.runs.find((row) => row.id === run.id)!.delegatedCompletion!.delivery!;
       const messageId = delivery.messageId;
       yield* orchestrator.dispatch({
@@ -565,8 +597,9 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       const report = (yield* orchestrator.getThreadProjection(threadId)).messages.find(
         (message) => message.id === messageId,
       )!;
-      assert.include(report.text, "worktree /worktrees/helper (branch t3/helper)");
-    }),
+      assert.include(report.text, `worktree ${worktreePath} (branch t3/helper)`);
+      assert.include(report.text, `Acceptance check \`${command}\`: pass`);
+    }).pipe(Effect.scoped, Effect.provide(layerPlatformTest)),
   );
 
   it.effect("acceptance batches pending siblings without acknowledging their results", () =>

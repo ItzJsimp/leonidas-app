@@ -87,7 +87,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { helperWorkLocation } from "../subagents/projectChatDelegation.ts";
+import { DelegatedTaskAcceptance } from "../mcp/DelegatedTaskAcceptance.ts";
+import { checkFolder, helperWorkLocation } from "../subagents/projectChatDelegation.ts";
 import { makeProjectChats } from "./ProjectChat.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import {
@@ -648,7 +649,11 @@ function delegatedCompletionWakeDetail(
     .map((taskId) => {
       const task = tasks.find((candidate) => candidate.id === taskId);
       const label = `Delegated task ${taskId}${task?.title == null ? "" : ` (${task.title})`}${task === undefined ? " reached a terminal state" : ` [${task.status}]`}`;
-      const location = task === undefined ? "" : helperWorkLocation(task);
+      const location =
+        task === undefined
+          ? ""
+          : helperWorkLocation(task) +
+            (task.checkReport === undefined ? "" : `\n${task.checkReport}`);
       if (task?.result != null) {
         const detail = `${label}:${location}\n${task.result}`;
         const bytes = Buffer.byteLength(detail);
@@ -999,6 +1004,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const acceptance = yield* Effect.serviceOption(DelegatedTaskAcceptance);
   const projectChats = yield* makeProjectChats;
   /** A Project chat's Stop leaves its helpers running, while the Labs switch is on. */
   const keepsHelpers = (thread: OrchestrationV2AppThread) =>
@@ -11225,6 +11231,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /** The unrun acceptance check of the task this child works on, ready to run; else undefined. */
+  const pendingDelegatedCheck = Effect.fn("Orchestrator.pendingDelegatedCheck")(function* (
+    parentThreadId: ThreadId,
+    childThreadId: ThreadId,
+  ) {
+    if (Option.isNone(acceptance)) return undefined;
+    const { subagents } = yield* projectionStore.getThreadRecords(parentThreadId, ["subagents"]);
+    const task = subagents.find(
+      (candidate) => candidate.origin === "app_owned" && candidate.childThreadId === childThreadId,
+    );
+    if (task === undefined) return undefined;
+    const check = yield* acceptance.value.lookup(task.id);
+    if (Option.isNone(check) || check.value.result !== null) return undefined;
+    const child = yield* projectionStore.getThread(childThreadId);
+    const root = yield* projects.get(child.projectId).pipe(
+      Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot ?? null),
+      Effect.orElseSucceed(() => null),
+    );
+    const worktreePath = child.worktreePath ?? task.worktreePath ?? null;
+    return acceptance.value.evaluate(
+      task.id,
+      checkFolder({ ...task, worktreePath }, root),
+      DateTime.formatIso(yield* DateTime.now),
+    );
+  });
+
   const awaitsRestartContinuation = (run: OrchestrationV2Run) =>
     Effect.forEach(
       [`effect:restart-continuation:${run.id}`, delegatedFallbackEffectId(run.id)],
@@ -11701,6 +11733,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         task.fallbackModelSelection !== undefined &&
         childRun.providerInstanceId !== task.providerInstanceId &&
         childRun.providerInstanceId === task.fallbackModelSelection.instanceId;
+      const checked =
+        Option.isSome(acceptance) && terminalStatus === "completed"
+          ? yield* acceptance.value.lookup(task.id)
+          : Option.none();
+      const verdict = Option.getOrUndefined(checked)?.result;
+      const checkReport =
+        verdict == null
+          ? {}
+          : {
+              checkReport: `Acceptance check \`${verdict.command}\`: ${verdict.verdict}${
+                verdict.verdict === "pass" || verdict.outputTail === ""
+                  ? ""
+                  : `\n${verdict.outputTail.slice(-500)}`
+              }`,
+            };
       const updatedTask: OrchestrationV2Subagent = {
         ...task,
         ...(answeredOnFallback
@@ -11717,6 +11764,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
+        ...checkReport,
         // A prepared worktree is recorded on the child's thread only; the report needs it.
         ...(childControls.thread.worktreePath === null
           ? {}
@@ -12848,10 +12896,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
       if (parentThreadId !== undefined) {
-        yield* threadDispatch.withLock(
+        const finalize = threadDispatch.withLock(
           parentThreadId,
           finalizeAppOwnedSubagent(threadId, { syncRunId: run.id }),
         );
+        const check =
+          run.status === "completed"
+            ? yield* pendingDelegatedCheck(parentThreadId, threadId)
+            : undefined;
+        // A check can take minutes, so it must not hold up the next run update.
+        if (check === undefined) yield* finalize;
+        else
+          yield* check.pipe(
+            Effect.andThen(finalize),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to finish a checked delegated task", { threadId, cause }),
+            ),
+            Effect.forkDetach,
+          );
       }
     },
     (effect, stored) =>
@@ -12905,6 +12967,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               const thread = yield* projectionStore.getThreadShell(threadId);
               const parentThreadId = thread?.lineage.parentThreadId;
               if (parentThreadId === undefined || parentThreadId === null) return;
+              const check = yield* pendingDelegatedCheck(parentThreadId, threadId);
+              if (check !== undefined) yield* check;
               yield* threadDispatch.withLock(parentThreadId, finalizeAppOwnedSubagent(threadId));
             }).pipe(
               Effect.catchCause((cause) =>
@@ -13020,6 +13084,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (threadId: ThreadId, sourceRunId: RunId) {
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
       if (parentThreadId === undefined) return;
+      const check = yield* pendingDelegatedCheck(parentThreadId, threadId);
+      if (check !== undefined) yield* check;
       yield* threadDispatch.withLock(
         parentThreadId,
         finalizeAppOwnedSubagent(threadId, { settledContinuationOf: sourceRunId }),
