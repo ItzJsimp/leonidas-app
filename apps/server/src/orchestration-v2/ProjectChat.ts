@@ -49,7 +49,7 @@ export const makeProjectChats = Effect.gen(function* () {
         return false;
       if ((yield* projectionStore.getProjectChatId(thread.projectId)) !== null) return false;
       const { messages } = yield* projectionStore.getThreadRecords(threadId, ["messages"]);
-      if (messages.filter((message) => message.role === "user").length > 1) return false;
+      if (messages.some((message) => message.role === "user")) return false;
       return !(yield* isScratch(thread.projectId));
     },
     (effect, threadId) =>

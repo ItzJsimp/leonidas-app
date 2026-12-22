@@ -1407,6 +1407,9 @@ export function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      // The launch args' `features.multi_agent*=false` lose to a model catalog that
+      // selects multi-agent v2. `agents.enabled` removes the tools on any model.
+      ...(input.runtimePolicy?.projectChat === true ? { "agents.enabled": false } : {}),
       ...(mcpSession === undefined
         ? {}
         : {

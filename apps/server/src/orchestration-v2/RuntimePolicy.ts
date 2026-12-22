@@ -170,7 +170,7 @@ export const layerFromProjectStore: Layer.Layer<
             Effect.map((settings) => settings.projectChatEnabled),
             Effect.orElseSucceed(() => false),
           ))
-            ? { homeAgent: PROJECT_CHAT_BLOCK }
+            ? { homeAgent: PROJECT_CHAT_BLOCK, projectChat: true }
             : homeAgent === undefined
               ? {}
               : { homeAgent }),

@@ -10547,3 +10547,18 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     );
   });
 });
+
+it("turns Codex's own helpers off in a Project chat only", () => {
+  const config = (projectChat: boolean) =>
+    CodexAdapterV2.codexThreadRuntimeParams({
+      mcpSession: undefined,
+      runtimePolicy: {
+        runtimeMode: "auto-accept-edits",
+        interactionMode: "default",
+        cwd: null,
+        projectChat,
+      },
+    }).config;
+  assert.equal(config(true)["agents.enabled"], false);
+  assert.notProperty(config(false), "agents.enabled");
+});

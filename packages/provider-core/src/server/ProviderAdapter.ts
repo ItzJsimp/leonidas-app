@@ -56,6 +56,11 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   replyStyle: Schema.optional(Schema.String),
   /** The `<home_agent>` block for the Home chat only: its team and delegate rules. */
   homeAgent: Schema.optional(Schema.String),
+  /**
+   * A Project chat: the provider's own helper tools are off, so every helper
+   * starts through `leo_delegate_task` with a brief, a worktree and the spawn gate.
+   */
+  projectChat: Schema.optional(Schema.Boolean),
 });
 export type ProviderAdapterV2RuntimePolicy = typeof ProviderAdapterV2RuntimePolicy.Type;
 

@@ -1441,6 +1441,9 @@ function claudeLiveSelectionFlagSettings(
   };
 }
 
+/** Every built-in way Claude starts its own helpers. `Task` is the old name of `Agent`. */
+const CLAUDE_NATIVE_HELPER_TOOLS = ["Agent", "Task", "Workflow"];
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly nativeThreadId: string;
@@ -1451,6 +1454,8 @@ export function makeClaudeQueryOptions(input: {
   readonly replyStyle?: string | undefined;
   /** The Home chat's `<home_agent>` block; absent for every other chat. */
   readonly homeAgent?: string | undefined;
+  /** A Project chat: Claude's own helper tools are removed. */
+  readonly projectChat?: boolean | undefined;
   /**
    * The attachments dir grant lets the agent Read/copy pasted images at the
    * paths appended to the turn text, without an approval prompt. It is a leaf
@@ -1538,7 +1543,14 @@ export function makeClaudeQueryOptions(input: {
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
     ...(input.allowedTools === undefined ? {} : { allowedTools: [...input.allowedTools] }),
-    ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
+    ...(input.disallowedTools === undefined && input.projectChat !== true
+      ? {}
+      : {
+          disallowedTools: [
+            ...(input.disallowedTools ?? []),
+            ...(input.projectChat === true ? CLAUDE_NATIVE_HELPER_TOOLS : []),
+          ],
+        }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.hooks === undefined ? {} : { hooks: input.hooks }),
     ...(input.allowDangerouslySkipPermissions === true
@@ -10052,6 +10064,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             cwd: turnInput.runtimePolicy.cwd,
             replyStyle: turnInput.runtimePolicy.replyStyle,
             homeAgent: turnInput.runtimePolicy.homeAgent,
+            projectChat: turnInput.runtimePolicy.projectChat,
             attachmentsDir,
             ...(corePluginDir === undefined ? {} : { corePluginDir }),
             settings: adapterOptions.settings,

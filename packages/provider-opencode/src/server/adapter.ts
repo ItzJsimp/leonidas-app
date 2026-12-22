@@ -611,6 +611,16 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
 ): PermissionRuleset {
+  const rules = openCodeModeRules(runtimePolicy);
+  // Last match wins: a Project chat has no `task` tool, whatever its mode allows.
+  return runtimePolicy.projectChat === true
+    ? [...rules, { permission: "task", pattern: "*", action: "deny" }]
+    : rules;
+}
+
+function openCodeModeRules(
+  runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
+): PermissionRuleset {
   const sandboxPolicy = recordValue(runtimePolicy, "sandboxPolicy");
   const sandboxType = recordString(sandboxPolicy, "type");
   const rawApprovalPolicy = runtimePolicy.approvalPolicy;

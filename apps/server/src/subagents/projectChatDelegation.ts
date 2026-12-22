@@ -2,7 +2,7 @@
  * How the Project chat hands work to a helper: a rewritten brief that keeps the
  * user's own words, and a separate worktree for a helper that writes.
  */
-import type { OrchestratorMcpDelegateTaskInput } from "@t3tools/contracts";
+import type { OrchestrationV2Subagent, OrchestratorMcpDelegateTaskInput } from "@t3tools/contracts";
 
 const BRIEF_PARTS = ["Goal", "Context", "Limits", "Done when"] as const;
 const WRITE_TOOLS = new Set(["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"]);
@@ -30,11 +30,30 @@ export function helperWrites(
   return tools === undefined || tools.some((tool) => WRITE_TOOLS.has(tool));
 }
 
+type HelperWork = Pick<OrchestrationV2Subagent, "workspaceStrategy" | "worktreePath" | "branch">;
+
+const hasOwnWorktree = (task: HelperWork) =>
+  task.workspaceStrategy?.type === "worktree" ||
+  task.workspaceStrategy?.type === "existing_worktree";
+
+/** The report line that says where a worktree helper's work is; empty for a shared folder. */
+export function helperWorkLocation(task: HelperWork): string {
+  if (!hasOwnWorktree(task)) return "";
+  return task.worktreePath == null
+    ? "\nIts worktree is unknown. Report any check of this work as failed. Do not check the project folder."
+    : `\nIts work is in the worktree ${task.worktreePath} (branch ${task.branch ?? "unknown"}). Run every check there, not in the project folder.`;
+}
+
+/** Where a helper's check runs. Null fails the check: a worktree helper never uses the root. */
+export function checkFolder(task: HelperWork, root: string | null): string | null {
+  return task.worktreePath ?? (hasOwnWorktree(task) ? null : root);
+}
+
 /** The Project chat's extra system prompt. */
 export const PROJECT_CHAT_BLOCK = `<project_chat>
 You are this project's Project chat. Answer a small question yourself. Hand real work to a helper with \`leo_delegate_task\`.
 Rewrite the request into a self-contained brief with these four lines: \`Goal:\`, \`Context:\`, \`Limits:\`, \`Done when:\`. Do not copy the user's message: the app attaches it.
 Always name the task card id in \`Context:\`; the app links the helper to its card by it. No card yet: file one first with \`leo_board_task_create\`.
-A helper that writes gets its own worktree. Set \`role\` to \`research\` or \`review\` for a helper that only reads.
+A helper that writes gets its own worktree. Check its work in the worktree its report names, never in the project folder; with no worktree path the check has failed. Set \`role\` to \`research\` or \`review\` for a helper that only reads.
 Stop ends your own turn only. Helpers keep running. Stop one with \`leo_task_cancel\`. Only the user answers a helper's approval.
 </project_chat>`;

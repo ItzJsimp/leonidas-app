@@ -1,11 +1,15 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { checkFolder } from "../subagents/projectChatDelegation.ts";
 import { DelegatedTaskAcceptance, layer } from "./DelegatedTaskAcceptance.ts";
 
 const at = "2026-10-14T12:00:00.000Z";
@@ -103,3 +107,53 @@ describe("DelegatedTaskAcceptance", () => {
     );
   });
 });
+
+// A real shell and two real folders: the check must read the worktree's file, not the project's.
+it.live("checks a worktree helper in its worktree, and fails when that is unknown", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const folder = Effect.fn("acceptanceTest.folder")(function* (text: string) {
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acceptance-" });
+      yield* fs.writeFileString(path.join(directory, "marker.txt"), text);
+      return directory;
+    });
+    const root = yield* folder("main folder");
+    const worktreePath = yield* folder("helper edit");
+    const task = {
+      workspaceStrategy: { type: "worktree" as const, baseRef: "HEAD" },
+      branch: "t3/helper",
+    };
+    const command =
+      process.platform === "win32"
+        ? 'findstr /c:"helper edit" marker.txt'
+        : "grep -q 'helper edit' marker.txt";
+    yield* runMigrations();
+    const acceptance = yield* DelegatedTaskAcceptance;
+    const verdict = (id: string, cwd: string | null) =>
+      acceptance.register(id, command).pipe(
+        Effect.andThen(acceptance.evaluate(id, cwd, at)),
+        Effect.map((result) => Option.getOrThrow(result).verdict),
+      );
+    assert.equal(
+      yield* verdict("in-worktree", checkFolder({ ...task, worktreePath }, root)),
+      "pass",
+    );
+    assert.equal(yield* verdict("in-root", root), "fail");
+    assert.equal(checkFolder(task, root), null);
+    assert.equal(yield* verdict("unknown", checkFolder(task, root)), "error");
+    assert.equal(
+      yield* verdict("gone", checkFolder({ ...task, worktreePath: `${root}-gone` }, root)),
+      "error",
+    );
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      layer.pipe(
+        Layer.provideMerge(ProcessRunner.layer),
+        Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
+  ),
+);

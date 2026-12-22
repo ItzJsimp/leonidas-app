@@ -107,6 +107,7 @@ import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.
 import { resolveDelegateContext } from "../subagents/delegateContext.ts";
 import {
   briefWithOriginalWords,
+  checkFolder,
   helperWrites,
   missingBriefParts,
 } from "../subagents/projectChatDelegation.ts";
@@ -1945,19 +1946,23 @@ const make = Effect.gen(function* () {
             null);
       const resultTransfer = taskResultTransfer(parentProjection, childProjection, task) ?? null;
       const terminalStatus = terminalRun === undefined ? null : taskStatusForRun(terminalRun);
-      // The check runs once, when the child completes, in its worktree or else the project root.
+      // The check runs once, when the child completes, in its worktree. A shared-folder child
+      // uses the project root; a worktree child with no path fails instead.
       const acceptance =
         Option.isSome(taskAcceptance) && status === "completed"
           ? yield* Effect.gen(function* () {
               const worktreePath = task.worktreePath ?? childProjection.thread.worktreePath ?? null;
-              const cwd =
-                worktreePath ??
-                (yield* projects.getById(childProjection.thread.projectId).pipe(
-                  Effect.map((project) =>
-                    Option.isSome(project) ? project.value.workspaceRoot : null,
-                  ),
-                  Effect.orElseSucceed(() => null),
-                ));
+              // Only a shared-folder child needs the project root.
+              const root =
+                worktreePath !== null
+                  ? null
+                  : yield* projects.getById(childProjection.thread.projectId).pipe(
+                      Effect.map((project) =>
+                        Option.isSome(project) ? project.value.workspaceRoot : null,
+                      ),
+                      Effect.orElseSucceed(() => null),
+                    );
+              const cwd = checkFolder({ ...task, worktreePath }, root);
               return yield* taskAcceptance.value.evaluate(
                 task.id,
                 cwd,

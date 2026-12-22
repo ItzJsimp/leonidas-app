@@ -87,6 +87,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { helperWorkLocation } from "../subagents/projectChatDelegation.ts";
 import { makeProjectChats } from "./ProjectChat.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import {
@@ -647,15 +648,16 @@ function delegatedCompletionWakeDetail(
     .map((taskId) => {
       const task = tasks.find((candidate) => candidate.id === taskId);
       const label = `Delegated task ${taskId}${task?.title == null ? "" : ` (${task.title})`}${task === undefined ? " reached a terminal state" : ` [${task.status}]`}`;
+      const location = task === undefined ? "" : helperWorkLocation(task);
       if (task?.result != null) {
-        const detail = `${label}:\n${task.result}`;
+        const detail = `${label}:${location}\n${task.result}`;
         const bytes = Buffer.byteLength(detail);
         if (bytes <= remainingBytes) {
           remainingBytes -= bytes;
           return detail;
         }
       }
-      return `${label}. Use task_status with taskId ${taskId} to read the result.`;
+      return `${label}. Use task_status with taskId ${taskId} to read the result.${location}`;
     })
     .join("\n\n");
 }
@@ -11715,6 +11717,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
+        // A prepared worktree is recorded on the child's thread only; the report needs it.
+        ...(childControls.thread.worktreePath === null
+          ? {}
+          : {
+              worktreePath: childControls.thread.worktreePath,
+              ...(childControls.thread.branch === null
+                ? {}
+                : { branch: childControls.thread.branch }),
+            }),
         completedAt: now,
         updatedAt: now,
       };
@@ -12775,14 +12786,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A handoff takes the thread lock only for its checks. The brief turn and the first turn
   // of the new session then run as ordinary dispatches, so this starts after the lock is free.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
-    const result = yield* dispatchLockedWithReceipt(command);
     if (
       command.type === "message.dispatch" &&
       command.createdBy === "user" &&
       command.scheduledTaskId === undefined &&
       (yield* projectChats.isFirstTalk(command.threadId))
     ) {
-      // A lost claim (another chat was first) or a failed read must not fail the sent message.
+      // Claimed before the send, so the first turn already runs as the Project chat.
+      // A lost claim (another chat was first) must not fail the message.
       yield* dispatchLockedWithReceipt({
         type: "thread.metadata.update",
         commandId: CommandId.make(`${command.commandId}:project-chat`),
@@ -12790,6 +12801,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projectChat: true,
       }).pipe(Effect.catch((cause) => Effect.logDebug("project chat not claimed", { cause })));
     }
+    const result = yield* dispatchLockedWithReceipt(command);
     if (command.type === "thread.handoff" && !startedHandoffs.has(command.commandId)) {
       startedHandoffs.add(command.commandId);
       yield* Effect.forkDetach(

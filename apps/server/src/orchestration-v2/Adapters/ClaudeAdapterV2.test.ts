@@ -18755,3 +18755,17 @@ describe("ClaudeAdapterV2 multi-question turns", () => {
     ),
   );
 });
+
+it("removes Claude's own helper tools in a Project chat only", () => {
+  const disallowed = (projectChat: boolean) =>
+    ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-x" },
+      nativeThreadId: "native",
+      resume: false,
+      cwd: null,
+      disallowedTools: ["Mine"],
+      projectChat,
+    }).disallowedTools;
+  assert.deepEqual(disallowed(true), ["Mine", "Agent", "Task", "Workflow"]);
+  assert.deepEqual(disallowed(false), ["Mine"]);
+});

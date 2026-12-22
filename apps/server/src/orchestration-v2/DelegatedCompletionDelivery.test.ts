@@ -456,6 +456,119 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       }),
   );
 
+  it.effect("a worktree helper's report names its worktree and branch", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("report-location");
+      yield* (yield* ProjectService.ProjectService).create({
+        commandId: CommandId.make("report-location:project"),
+        projectId: ProjectId.make("report-location-project"),
+        title: "Report location",
+        workspaceRoot: "/workspace/report-location",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("report-location:create"),
+        threadId,
+        projectId: ProjectId.make("report-location-project"),
+        title: "Parent",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("report-location:send"),
+        threadId,
+        messageId: MessageId.make("report-location:message"),
+        text: "work",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        createdBy: "agent",
+        creationSource: "mcp",
+        commandId: CommandId.make("report-location:delegate"),
+        parentThreadId: threadId,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Edit the file",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        completionWake: "always",
+        workspaceStrategy: { type: "worktree", baseRef: "HEAD" },
+      });
+      const task = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!;
+      const childThreadId = task.childThreadId!;
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("report-location:prepared"),
+        threadId: childThreadId,
+        worktreePath: "/worktrees/helper",
+        branch: "t3/helper",
+      });
+      const childRun = (yield* orchestrator.getThreadProjection(childThreadId)).runs[0]!;
+      const afterSequence = yield* sink.latestSequence();
+      yield* sink.write({
+        events: [
+          {
+            ...runEvent({
+              threadId: childThreadId,
+              runId: childRun.id,
+              ordinal: childRun.ordinal,
+              status: "completed",
+              now,
+            }),
+            payload: { ...childRun, status: "completed", completedAt: now },
+          },
+        ],
+      });
+      yield* sink.stream({ afterSequence, eventType: "subagent.updated" }).pipe(
+        Stream.filter(
+          (stored) =>
+            stored.event.type === "subagent.updated" && stored.event.payload.status === "completed",
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      const parent = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(parent.subagents[0]?.worktreePath, "/worktrees/helper");
+      const delivery = parent.runs.find((row) => row.id === run.id)!.delegatedCompletion!.delivery!;
+      const messageId = delivery.messageId;
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("report-location:wake"),
+        threadId,
+        messageId,
+        text: "Delegated task completed",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+        delegatedCompletion: {
+          parentRunId: run.id,
+          generation: delivery.generation,
+          taskIds: delivery.taskIds,
+        },
+      });
+      const report = (yield* orchestrator.getThreadProjection(threadId)).messages.find(
+        (message) => message.id === messageId,
+      )!;
+      assert.include(report.text, "worktree /worktrees/helper (branch t3/helper)");
+    }),
+  );
+
   it.effect("acceptance batches pending siblings without acknowledging their results", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
