@@ -601,6 +601,7 @@ it.effect(
         Effect.tap(() => Deferred.succeed(settingsSubscribed, undefined)),
       );
       const initialKeybindings = (yield* keybindings.getSnapshot).keybindings;
+      const initialAutoPull = (yield* settings.getSettings).defaultAutoPull;
       const discoveryStarted = yield* Deferred.make<void>();
       const finishDiscovery = yield* Deferred.make<void>();
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
@@ -696,12 +697,13 @@ it.effect(
       });
       yield* Deferred.await(discoveryStarted);
 
-      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: true });
+      // Flip the starting value so the update is a real change whatever the shipped default is.
+      const duringDiscovery = yield* settings.updateSettings({ defaultAutoPull: !initialAutoPull });
       yield* Deferred.succeed(finishDiscovery, undefined);
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
-      assert.isFalse(snapshot.config.settings.defaultAutoPull);
+      assert.equal(snapshot.config.settings.defaultAutoPull, initialAutoPull);
       assert.deepEqual(snapshot.config.keybindings, initialKeybindings);
       const duringAck = yield* keybindings.upsertKeybindingRule({
         key: "mod+alt+y",
