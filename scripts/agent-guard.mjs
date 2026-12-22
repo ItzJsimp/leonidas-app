@@ -208,12 +208,32 @@ function segmentTargets(words) {
   return MANY_TARGETS.test(cmd) ? positional : positional.slice(0, 1);
 }
 
-function resolveShellPath(path, cwd) {
+// `$TEMP`, `${TMPDIR}`, `$env:TEMP` and `%TEMP%` forms of the temp and home folders.
+const FOLDER_VARIABLE =
+  /\$(?:env:)?\{?(TEMP|TMPDIR|TMP|HOME|USERPROFILE)\b\}?|%(TEMP|TMP|USERPROFILE)%/gi;
+
+/** The folder a `cd` lands in, or null when it names a variable the guard cannot resolve. */
+function changeFolder(dir, here) {
+  const expanded = dir.replace(FOLDER_VARIABLE, (_, a, b) =>
+    /^(?:HOME|USERPROFILE)$/i.test(a ?? b) ? NodeOS.homedir() : NodeOS.tmpdir(),
+  );
+  if (expanded.includes("$") || /%\w+%/.test(expanded)) return null;
+  const path = shellPath(expanded);
+  if (NodePath.isAbsolute(path)) return NodePath.resolve(path);
+  return here === null ? null : NodePath.resolve(here, path);
+}
+
+function shellPath(path) {
   let p = path.replace(/^~(?=[\\/]|$)/, NodeOS.homedir());
   // Git Bash writes `/d/dir`, which means `D:/dir` on Windows.
   // eslint-disable-next-line t3code/no-global-process-runtime -- Standalone hook script reads its host, not an injected application runtime.
   if (process.platform === "win32")
     p = p.replace(/^\/([a-z])(?=\/|$)/i, (_, d) => `${d.toUpperCase()}:`);
+  return p;
+}
+
+function resolveShellPath(path, cwd) {
+  const p = shellPath(path);
   return NodePath.isAbsolute(p) ? NodePath.resolve(p) : NodePath.resolve(cwd ?? process.cwd(), p);
 }
 
@@ -226,14 +246,17 @@ export function shellWritePaths(command, cwd) {
   let segment = [];
   const add = (paths) => {
     for (const p of paths) {
-      if (p && !p.includes("$") && !NOT_A_FILE.test(p)) out.push(resolveShellPath(p, here));
+      if (!p || p.includes("$") || NOT_A_FILE.test(p)) continue;
+      // After a `cd` to an unknown folder, only an absolute path says where it writes.
+      if (here === null && !NodePath.isAbsolute(shellPath(p))) continue;
+      out.push(resolveShellPath(p, here));
     }
   };
   const endSegment = () => {
     // `cd dir && rm x` writes dir/x: later relative paths resolve from the new folder.
     const [cmd, dir] = segment;
-    if (cmd && /^(?:cd|pushd|set-location|sl)$/i.test(cmd) && dir && !dir.includes("$")) {
-      here = resolveShellPath(dir, here);
+    if (cmd && /^(?:cd|pushd|set-location|sl)$/i.test(cmd) && dir) {
+      here = changeFolder(dir, here);
     } else {
       add(segmentTargets(segment));
     }

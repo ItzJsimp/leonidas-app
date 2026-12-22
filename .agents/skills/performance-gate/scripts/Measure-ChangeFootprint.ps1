@@ -62,9 +62,10 @@ $big = foreach ($f in $files | Where-Object { $_.Path -match $srcExt -and $_.Add
     $n = @(Get-Content -LiteralPath (Join-Path $Repo $f.Path) -ErrorAction SilentlyContinue).Count
     if ($n -gt $MaxFileLines) { "$($f.Path) ($n lines)" }
 }
-# Debug leftovers in added lines only.
+# Debug leftovers in added lines only. A to-do counts only as a comment or `TODO:` marker, in capitals,
+# so id strings such as `plan:mcp-todo:` do not count.
 $added_text = & git @git diff $Base --unified=0 --no-renames -- @spec ':!*.md' ':!*.lock' ':!*lock.yaml' 2>$null | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' }
-$debug = @($added_text | Where-Object { $_ -match '\bconsole\.(log|debug)\(|\bdebugger\b|^\+\s*print\(|\bbreakpoint\(\)|Write-Host\s+.*DEBUG|\bTODO\b|\bFIXME\b|\bXXX\b' })
+$debug = @($added_text | Where-Object { $_ -match '\bconsole\.(log|debug)\(|\bdebugger\b|^\+\s*print\(|\bbreakpoint\(\)|Write-Host\s+.*DEBUG' -or $_ -cmatch '(//|/\*|#|<!--|^\+\s*\*)\s*(TODO|FIXME|XXX)\b|\b(TODO|FIXME|XXX):' })
 
 $checks = @(
     [pscustomobject]@{ Check = 'net-lines'; Hard = $false; Pass = ($net -le $MaxNetLines); Detail = "+$added/-$deleted = net $net (budget $MaxNetLines)" }
