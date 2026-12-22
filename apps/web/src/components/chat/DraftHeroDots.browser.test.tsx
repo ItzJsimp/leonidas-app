@@ -27,6 +27,15 @@ function setup(calmMotion: boolean) {
   };
 }
 
+// Tests load no Tailwind, so size the canvas the way `absolute inset-0 size-full` does.
+async function renderSized() {
+  const screen = await render(<DraftHeroDots />, { router: false });
+  screen.container.style.cssText = "position: relative; width: 300px; height: 150px";
+  screen.container.querySelector("canvas")!.style.cssText =
+    "position: absolute; width: 100%; height: 100%";
+  return screen;
+}
+
 describe("DraftHeroDots and the Calm motion setting", () => {
   it("is off by default", () => {
     expect(DEFAULT_CLIENT_SETTINGS.calmMotion).toBe(false);
@@ -35,7 +44,7 @@ describe("DraftHeroDots and the Calm motion setting", () => {
   it("drifts when Calm motion is off", async () => {
     using frames = setup(false);
     await using _screen = await render(<DraftHeroDots />, { router: false });
-    expect(frames.raf).toHaveBeenCalled();
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
   });
 
   it("stays still when Calm motion is on", async () => {
@@ -47,10 +56,48 @@ describe("DraftHeroDots and the Calm motion setting", () => {
   it("stops the drift when Calm motion turns on", async () => {
     using frames = setup(false);
     await using screen = await render(<DraftHeroDots />, { router: false });
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
     frames.raf.mockClear();
     frames.caf.mockClear();
     settings.calmMotion = true;
     await screen.rerender(<DraftHeroDots />);
+    expect(frames.caf).toHaveBeenCalled();
+    expect(frames.raf).not.toHaveBeenCalled();
+  });
+
+  it("runs only while the dots are on screen", async () => {
+    using frames = setup(false);
+    await using screen = await renderSized();
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
+
+    frames.caf.mockClear();
+    screen.container.style.display = "none";
+    await vi.waitFor(() => expect(frames.caf).toHaveBeenCalled());
+
+    frames.raf.mockClear();
+    screen.container.style.display = "";
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
+  });
+
+  it("stops when the chat is squeezed to zero width", async () => {
+    using frames = setup(false);
+    await using screen = await renderSized();
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
+
+    frames.caf.mockClear();
+    screen.container.style.width = "0";
+    await vi.waitFor(() => expect(frames.caf).toHaveBeenCalled());
+  });
+
+  it("stops while the window is hidden", async () => {
+    using frames = setup(false);
+    await using _screen = await render(<DraftHeroDots />, { router: false });
+    await vi.waitFor(() => expect(frames.raf).toHaveBeenCalled());
+
+    frames.caf.mockClear();
+    frames.raf.mockClear();
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
     expect(frames.caf).toHaveBeenCalled();
     expect(frames.raf).not.toHaveBeenCalled();
   });
