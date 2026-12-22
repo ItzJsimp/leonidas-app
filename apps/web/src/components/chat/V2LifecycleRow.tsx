@@ -60,6 +60,9 @@ import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
 import { HandoffSessionCard } from "./HandoffSessionCard";
 import { compactionReceiptDetail, handoffStrategyLabel } from "./contextReceipt";
+import { HelperRowExtras } from "../projectChat/HelperRowExtras";
+import { useHelperAsk, useIsProjectChat } from "../projectChat/useProjectChat";
+import { helperModelLine } from "./HelperModel.logic";
 
 const LIFECYCLE_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
   "run_interrupt_request",
@@ -330,6 +333,7 @@ export function SubagentAvatar({
   providerInstanceId,
   providers,
   status,
+  asking = false,
   className,
 }: {
   driver?: ProviderDriverKind | undefined;
@@ -339,6 +343,8 @@ export function SubagentAvatar({
   providers?: ReadonlyArray<ServerProvider> | undefined;
   /** Omitted inside an overlapped stack, where a covered dot would only add noise. */
   status?: OrchestrationV2TurnItem["status"] | undefined;
+  /** The helper waits for the user's answer, so its dot asks for attention. */
+  asking?: boolean;
   className?: string;
 }) {
   const resolvedDriver = resolveSubagentDriverKind({
@@ -377,7 +383,7 @@ export function SubagentAvatar({
         <span
           className={cn(
             "absolute -right-px -bottom-px size-2 rounded-full ring-2 ring-background",
-            subagentStatusVisual(status).dotClass,
+            asking ? "bg-warning" : subagentStatusVisual(status).dotClass,
           )}
         />
       ) : null}
@@ -481,9 +487,18 @@ function SubagentTimelineLink(props: {
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const threadId = props.threadId;
+  // The row of a past event is history: only the live row carries the brief and the request.
+  const inProjectChat = useIsProjectChat(props.parentRef) && props.event === undefined;
+  const ask = useHelperAsk(inProjectChat ? props.parentRef : null, threadId);
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
-  const statusLabel = props.event?.label ?? subagentStatusVisual(liveStatus).label;
+  const statusLabel =
+    props.event?.label ??
+    (ask === "approval"
+      ? "Needs your approval"
+      : ask === "question"
+        ? "Has a question"
+        : subagentStatusVisual(liveStatus).label);
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
@@ -505,6 +520,7 @@ function SubagentTimelineLink(props: {
         providerInstanceId={agent?.providerInstanceId ?? props.providerInstanceId}
         providers={props.providers}
         status={status ?? undefined}
+        asking={ask !== null}
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
@@ -541,6 +557,10 @@ function SubagentTimelineLink(props: {
             Chose {agent.model} on {props.provider?.displayName ?? agent.providerInstanceId}:{" "}
             {agent.routingReason}.
           </span>
+        ) : inProjectChat && agent?.modelSelection ? (
+          <span className="block truncate text-2xs text-muted-foreground">
+            {helperModelLine(agent.modelSelection)}
+          </span>
         ) : null}
       </span>
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -556,7 +576,7 @@ function SubagentTimelineLink(props: {
   );
   const className =
     "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
-  return (
+  const row = (
     <Tooltip>
       <TooltipTrigger
         delay={200}
@@ -594,6 +614,18 @@ function SubagentTimelineLink(props: {
         />
       </ThreadHoverCardPopup>
     </Tooltip>
+  );
+  if (!inProjectChat) return row;
+  return (
+    <HelperRowExtras
+      environmentId={props.parentRef.environmentId}
+      threadId={threadId}
+      title={props.title}
+      brief={agent?.prompt ?? ""}
+      ask={ask}
+    >
+      {row}
+    </HelperRowExtras>
   );
 }
 

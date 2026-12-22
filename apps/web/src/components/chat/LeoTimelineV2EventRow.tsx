@@ -27,7 +27,9 @@ import { ClaudeSignInAction } from "./ClaudeSignInAction";
 import { V2ItemInspector } from "./V2ItemInspector";
 import * as DateTime from "effect/DateTime";
 import { useAtomValue } from "@effect/atom-react";
+import { useChildThreadInputs } from "../../state/entities";
 import { environmentThreadDetails } from "../../state/threads";
+import { useIsProjectChat } from "../projectChat/useProjectChat";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   subagentGroupSummary,
@@ -389,6 +391,11 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
     };
   });
   const summary = subagentGroupSummary(agents);
+  // A closed group would hide a helper's request, so the Project chat keeps it open until answered.
+  const parentRef = scopeThreadRef(ctx.activeThreadEnvironmentId, row.projectedItem.item.threadId);
+  const asking = useChildThreadInputs(useIsProjectChat(parentRef) ? parentRef : null);
+  const open =
+    expanded || members.some((item) => asking.some((child) => child.id === item.childThreadId));
   const label = `${members.length} ${members.length === 1 ? "helper" : "helpers"}`;
   const statusSummary = summarizeSubagentStatuses(agents.map(({ status }) => status));
   const toggleExpanded = (open: boolean) => {
@@ -399,13 +406,13 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
   };
   return (
     <WorkLogBlock continues={row.continuesWorkLog}>
-      <Collapsible open={expanded} onOpenChange={toggleExpanded} data-subagent-group>
+      <Collapsible open={open} onOpenChange={toggleExpanded} data-subagent-group>
         <CollapsibleTrigger
           aria-label={label}
           aria-description={statusSummary}
           className={cn(
             "flex w-full min-w-0 items-center gap-3 py-2 text-left transition-opacity hover:opacity-100",
-            expanded || summary.active
+            open || summary.active
               ? "text-foreground opacity-100"
               : "text-muted-foreground opacity-55",
           )}
@@ -449,13 +456,13 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
             aria-hidden
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              expanded && "rotate-180",
+              open && "rotate-180",
             )}
           />
         </CollapsibleTrigger>
         {/* Virtualized rows must settle before disclosure scroll anchoring resumes. */}
         <CollapsiblePanel animate={false}>
-          {expanded ? (
+          {open ? (
             <div className="mt-1 mb-1 rounded-lg border border-border/60 bg-card/30 p-1">
               {members.map((item) => (
                 <V2LifecycleRow

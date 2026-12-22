@@ -40,6 +40,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  ListChecks,
   Plus,
   TerminalSquare,
 } from "lucide-react";
@@ -145,6 +146,8 @@ interface RightPanelTabsProps {
   onAddPullRequests: () => void;
   onAddDevice: () => void;
   onAddActivity?: () => void;
+  /** Only the Project chat passes it. Other chats do not list Work at all. */
+  onAddWork?: (() => void) | undefined;
   onAddVault?: () => void;
   onAddGraph?: () => void;
   browserAvailable: boolean;
@@ -330,6 +333,8 @@ function RightPanelEmptyState(props: {
   onAddPullRequests: () => void;
   onAddDevice: () => void;
   onAddActivity?: () => void;
+  /** Only the Project chat passes it. Other chats do not list Work at all. */
+  onAddWork?: (() => void) | undefined;
   onAddVault?: () => void;
   onAddGraph?: () => void;
   browserAvailable: boolean;
@@ -345,6 +350,18 @@ function RightPanelEmptyState(props: {
   const [highlight, setHighlight] = useState(-1);
 
   const actions = [
+    ...(props.onAddWork
+      ? [
+          {
+            label: "Work",
+            icon: ListChecks,
+            shortcut: "W",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddWork,
+          },
+        ]
+      : []),
     {
       label: "Browser",
       icon: Globe2,
@@ -624,6 +641,8 @@ function surfaceTitle(
       return surface.title ?? surface.target?.name ?? "Device";
     case "activity":
       return "Activity";
+    case "work":
+      return "Work";
     case "vault":
       return "Vault";
     case "graph":
@@ -726,6 +745,8 @@ function SurfaceIcon({
       );
     case "activity":
       return <Activity className="size-3 shrink-0" />;
+    case "work":
+      return <ListChecks className="size-3 shrink-0" />;
     case "vault":
       return <BookOpen className="size-3 shrink-0" />;
     case "graph":
@@ -1095,6 +1116,18 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   };
 
   const addSurfaceActions = [
+    ...(props.onAddWork
+      ? [
+          {
+            label: "Work",
+            icon: ListChecks,
+            shortcut: "W",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddWork,
+          },
+        ]
+      : []),
     {
       label: "Browser",
       icon: Globe2,
@@ -1549,6 +1582,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             {...(props.onAddActivity ? { onAddActivity: props.onAddActivity } : {})}
+            onAddWork={props.onAddWork}
             {...(props.onAddVault ? { onAddVault: props.onAddVault } : {})}
             {...(props.onAddGraph ? { onAddGraph: props.onAddGraph } : {})}
             browserAvailable={props.browserAvailable}

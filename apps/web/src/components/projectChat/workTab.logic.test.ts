@@ -1,0 +1,153 @@
+import type { TaskBoardTask } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import { isProjectChat } from "./projectChat.logic";
+import { buildWork, workRows } from "./workTab.logic";
+
+type Input = Parameters<typeof buildWork>[0];
+
+const at = DateTime.makeUnsafe("2026-12-22T08:00:00Z");
+const card = (id: string, fields: Partial<TaskBoardTask> = {}) =>
+  ({
+    id,
+    title: `Card ${id}`,
+    description: "",
+    status: "in_progress",
+    claimedAgent: null,
+    ...fields,
+  }) as TaskBoardTask;
+const agent = (childThreadId: string, status: string, fields: object = {}) =>
+  ({
+    id: `node-${childThreadId}`,
+    childThreadId,
+    status,
+    title: `Helper ${childThreadId}`,
+    model: "claude-sonnet-5-6",
+    prompt: "",
+    result: null,
+    origin: "app_owned",
+    startedAt: at,
+    completedAt: null,
+    updatedAt: at,
+    ...fields,
+  }) as unknown as Input["subagents"][number];
+const shell = (id: string, fields: object = {}) =>
+  ({
+    id,
+    title: `Chat ${id}`,
+    modelSelection: { instanceId: "claude", model: "claude-sonnet-5-6" },
+    runtime: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    ...fields,
+  }) as unknown as Input["shells"][number];
+const running = { runtime: { status: "running" } };
+
+const build = (input: Partial<Input>) =>
+  buildWork({ projectChatId: "main", cards: [], subagents: [], asking: [], shells: [], ...input });
+/** Each group that holds something, with its item ids. */
+const layout = (input: Partial<Input>) =>
+  Object.fromEntries(
+    Object.entries(build(input))
+      .filter(([, items]) => items.length > 0)
+      .map(([group, items]) => [group, items.map((item) => item.id)]),
+  );
+
+describe("buildWork", () => {
+  it("moves a card from Working to Waiting on you when its helper asks", () => {
+    const cards = [card("a", { threadIds: ["h"] })];
+    const subagents = [agent("h", "running")];
+    expect(layout({ cards, subagents })).toEqual({ working: ["a"] });
+    const asking = [shell("h", { ...running, hasPendingApprovals: true })];
+    expect(layout({ cards, subagents, asking })).toEqual({ waiting: ["a"] });
+    expect(build({ cards, subagents, asking }).waiting[0]?.helpers[0]?.state).toBe("approval");
+  });
+
+  it("puts a blocked review in Waiting on you", () => {
+    const cards = [card("a", { status: "review", threadIds: ["h"] })];
+    expect(layout({ cards })).toEqual({ review: ["a"] });
+    expect(layout({ cards, asking: [shell("h", { hasPendingUserInput: true })] })).toEqual({
+      waiting: ["a"],
+    });
+  });
+
+  it("never says Working after the report arrived, also when the helper's chat lags", () => {
+    const cards = [card("a", { threadIds: ["h"] })];
+    const work = build({
+      cards,
+      subagents: [agent("h", "completed", { result: "Done" })],
+      shells: [shell("h", running)],
+    });
+    expect(work.working).toEqual([]);
+    expect(work.idle[0]?.helpers[0]?.state).toBe("idle");
+  });
+
+  it("counts a failed helper as waiting until a newer helper takes the card", () => {
+    const failed = agent("h1", "failed", { result: "No access" });
+    const one = build({ cards: [card("a", { threadIds: ["h1"] })], subagents: [failed] });
+    expect(one.waiting[0]?.helpers[0]).toMatchObject({ state: "failed", error: "No access" });
+    expect(
+      layout({
+        cards: [card("a", { threadIds: ["h1", "h2"] })],
+        subagents: [failed, agent("h2", "running")],
+      }),
+    ).toEqual({ working: ["a"] });
+  });
+
+  it("shows a helper that no card names, and one deeper in the tree that asks", () => {
+    expect(
+      layout({
+        subagents: [agent("h", "running"), agent("old", "completed")],
+        asking: [shell("deep", { hasPendingApprovals: true })],
+      }),
+    ).toEqual({ waiting: ["helper:deep"], working: ["helper:h"], done: ["helper:old"] });
+  });
+
+  it("leaves out backlog cards and agent run records, and the Project chat as its own helper", () => {
+    const work = build({
+      cards: [
+        card("todo", { status: "todo" }),
+        card("filed", { status: "todo", createdByThreadId: "main" }),
+        card("run", { kind: "agent_run" }),
+        card("parked", { status: "parked" }),
+        card("mine", { threadIds: ["main"] }),
+      ],
+      shells: [shell("main", running)],
+    });
+    expect(work.idle.map((item) => [item.id, item.helpers.length])).toEqual([
+      ["filed", 0],
+      ["mine", 0],
+    ]);
+    expect(work.working).toEqual([]);
+  });
+
+  it("reads the stopping point", () => {
+    const description = "Text\n\n## Stopping point\n\nTests are next.\n";
+    expect(build({ cards: [card("a", { description })] }).idle[0]?.stoppingPoint).toBe(
+      "Tests are next.",
+    );
+  });
+});
+
+describe("workRows", () => {
+  it("drops empty groups and the rows of a closed group", () => {
+    const work = build({ cards: [card("a", { status: "review" }), card("b", { status: "done" })] });
+    expect(workRows(work, new Set(["done"])).map((row) => `${row.kind}:${row.id}`)).toEqual([
+      "group:review",
+      "item:a",
+      "group:done",
+    ]);
+  });
+});
+
+describe("isProjectChat", () => {
+  const settings = { replyStyle: "leonidas" };
+  const thread = { id: "main" as never, projectChat: true };
+  it("needs both the switch and the flag", () => {
+    expect(isProjectChat(settings, thread)).toBe(false);
+    expect(isProjectChat({ ...settings, projectChatEnabled: false }, thread)).toBe(false);
+    expect(isProjectChat({ ...settings, projectChatEnabled: true }, { id: thread.id })).toBe(false);
+    expect(isProjectChat({ ...settings, projectChatEnabled: true }, thread)).toBe(true);
+  });
+});

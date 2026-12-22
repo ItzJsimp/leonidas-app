@@ -1,0 +1,215 @@
+import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
+import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  isOrchestrationV2WorkActive,
+  type OrchestrationV2Subagent,
+  type TaskBoardTask,
+} from "@t3tools/contracts";
+import {
+  groupProjectWork,
+  PROJECT_WORK_GROUPS,
+  type ProjectWorkGroup,
+} from "@t3tools/shared/projectWork";
+import { readStoppingPoint } from "@t3tools/shared/stoppingPoint";
+import { linkedThreadIds } from "@t3tools/shared/taskPresence";
+
+import { helperModelLine } from "../chat/HelperModel.logic";
+import { modelDisplayName } from "../subagents/spawnApproval.logic";
+
+export const WORK_GROUP_LABEL: Record<ProjectWorkGroup, string> = {
+  waiting: "Waiting on you",
+  landing: "Landing",
+  review: "Ready for review",
+  working: "Working",
+  idle: "Idle",
+  done: "Done",
+};
+
+type Shell = Pick<
+  EnvironmentThreadShell,
+  "id" | "title" | "modelSelection" | "runtime" | "hasPendingApprovals" | "hasPendingUserInput"
+>;
+
+export interface WorkHelper {
+  readonly threadId: string;
+  readonly title: string;
+  readonly model: string;
+  readonly state: "approval" | "question" | "failed" | "working" | "idle";
+  /** Set for a helper this chat started; a chat of the user has no run clock here. */
+  readonly timing: Pick<
+    ReturnType<typeof projectedSubagentsToRuntime>[number],
+    "status" | "startedAt" | "completedAt"
+  > | null;
+  readonly error: string | null;
+}
+
+export interface WorkItem {
+  readonly id: string;
+  readonly title: string;
+  readonly stoppingPoint: string | null;
+  readonly helpers: ReadonlyArray<WorkHelper>;
+  /** False for a helper that no card names, so its question is never lost. */
+  readonly isCard: boolean;
+}
+
+export type WorkRow =
+  | {
+      readonly kind: "group";
+      readonly id: ProjectWorkGroup;
+      readonly count: number;
+      readonly open: boolean;
+    }
+  | { readonly kind: "item"; readonly id: string; readonly item: WorkItem };
+
+const askOf = (shell: Shell) =>
+  shell.hasPendingApprovals ? "approval" : shell.hasPendingUserInput ? "question" : null;
+
+/**
+ * A helper's state comes from this chat's own record of it, the same record that carries its
+ * report. So a row never says Working after the report arrived, also when the helper's chat lags.
+ */
+function subagentHelper(agent: OrchestrationV2Subagent, asks: ReadonlyMap<string, Shell>) {
+  const threadId = agent.childThreadId as string;
+  const asking = asks.get(threadId);
+  const state =
+    (asking && askOf(asking)) ??
+    (agent.status === "failed"
+      ? "failed"
+      : isOrchestrationV2WorkActive(agent.status)
+        ? "working"
+        : "idle");
+  return {
+    threadId,
+    title: formatSubagentDisplayTitle(agent.title ?? "Helper"),
+    model: agent.modelSelection
+      ? helperModelLine(agent.modelSelection)
+      : agent.model
+        ? modelDisplayName(agent.model)
+        : "",
+    state,
+    timing: projectedSubagentsToRuntime([agent])[0] ?? null,
+    error: state === "failed" ? agent.result : null,
+  } satisfies WorkHelper;
+}
+
+function chatHelper(shell: Shell): WorkHelper {
+  const run = shell.runtime?.status;
+  return {
+    threadId: shell.id,
+    title: shell.title,
+    model: helperModelLine(shell.modelSelection),
+    state:
+      askOf(shell) ??
+      (run === "failed"
+        ? "failed"
+        : run === "running" || run === "starting" || run === "preparing" || run === "waiting"
+          ? "working"
+          : "idle"),
+    timing: null,
+    error: run === "failed" ? (shell.runtime?.lastError ?? null) : null,
+  };
+}
+
+/** The Work tab's groups: the project's open and closed cards, each with the chats that work on it. */
+export function buildWork(input: {
+  readonly projectChatId: string;
+  readonly cards: ReadonlyArray<TaskBoardTask>;
+  readonly subagents: ReadonlyArray<OrchestrationV2Subagent>;
+  /** Helpers at any depth under this chat with an open approval or question. */
+  readonly asking: ReadonlyArray<Shell>;
+  readonly shells: ReadonlyArray<Shell>;
+}): Record<ProjectWorkGroup, WorkItem[]> {
+  const asks = new Map(input.asking.map((shell) => [shell.id as string, shell]));
+  const helpers = new Map<string, WorkHelper>();
+  for (const shell of input.asking) helpers.set(shell.id, chatHelper(shell));
+  for (const agent of input.subagents) {
+    if (agent.childThreadId !== null) helpers.set(agent.childThreadId, subagentHelper(agent, asks));
+  }
+  const helperIds = [...helpers.keys()];
+  for (const shell of input.shells) {
+    if (!helpers.has(shell.id)) helpers.set(shell.id, chatHelper(shell));
+  }
+
+  // An agent run records one chat request. Parked, retired and never started cards are backlog, which
+  // the Tasks page holds; one this chat filed still shows.
+  const cards = input.cards.filter(
+    (card) =>
+      card.kind !== "agent_run" &&
+      card.status !== "parked" &&
+      card.status !== "retired" &&
+      (card.status !== "todo" ||
+        card.request !== undefined ||
+        card.createdByThreadId === input.projectChatId ||
+        linkedThreadIds(card).length > 0),
+  );
+  // This chat files and claims cards itself. It is not a helper of its own work.
+  const idsOf = (card: TaskBoardTask) =>
+    linkedThreadIds(card).filter((id) => id !== input.projectChatId);
+  const onCards = new Set(cards.flatMap(idsOf));
+  const loose = helperIds
+    .filter((id) => !onCards.has(id))
+    .map((id) => {
+      const helper = helpers.get(id)!;
+      return {
+        id: `helper:${id}`,
+        title: helper.title,
+        description: "",
+        status: helper.state === "idle" ? ("done" as const) : ("in_progress" as const),
+        claimedAgent: null,
+        threadIds: [id],
+      };
+    });
+
+  const waiting = new Set<string>();
+  const running = new Set<string>();
+  const threadsOf = [...cards.map(idsOf), ...loose.map((item) => item.threadIds)];
+  for (const ids of threadsOf) {
+    const newest = ids.findLast((id) => helpers.has(id));
+    for (const id of ids) {
+      const state = helpers.get(id)?.state;
+      if (state === "working") running.add(id);
+      // An older failure is over once a newer chat took the card.
+      if (state === "approval" || state === "question" || (state === "failed" && id === newest)) {
+        waiting.add(id);
+      }
+    }
+  }
+
+  const groups = groupProjectWork({
+    tasks: [...cards, ...loose],
+    runningThreadIds: running,
+    waitingThreadIds: waiting,
+    // shortcut: no app data says a branch is in a merge queue, fill this when the server reports it
+    landingTaskIds: new Set(),
+  });
+  const cardIds = new Set(cards.map((card) => card.id));
+  const toItem = (task: (typeof groups)["idle"][number]): WorkItem => ({
+    id: task.id,
+    title: task.title,
+    stoppingPoint: readStoppingPoint(task.description),
+    helpers: linkedThreadIds(task).flatMap((id) =>
+      id === input.projectChatId ? [] : (helpers.get(id) ?? []),
+    ),
+    isCard: cardIds.has(task.id),
+  });
+  return Object.fromEntries(
+    PROJECT_WORK_GROUPS.map((group) => [group, groups[group].map(toItem)]),
+  ) as Record<ProjectWorkGroup, WorkItem[]>;
+}
+
+/** One flat list for the virtualized tab. An empty group has no header. */
+export function workRows(
+  groups: Record<ProjectWorkGroup, ReadonlyArray<WorkItem>>,
+  closed: ReadonlySet<ProjectWorkGroup>,
+): WorkRow[] {
+  return PROJECT_WORK_GROUPS.flatMap((id): WorkRow[] => {
+    const items = groups[id];
+    if (items.length === 0) return [];
+    const open = !closed.has(id);
+    return [
+      { kind: "group", id, count: items.length, open },
+      ...(open ? items.map((item) => ({ kind: "item" as const, id: item.id, item })) : []),
+    ];
+  });
+}

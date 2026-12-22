@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "vault",
   "graph",
   "activity",
+  "work",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -88,6 +89,8 @@ export type RightPanelSurface =
   | { id: "graph"; kind: "graph" }
   /** What the agent does now, its plan, and the skills and files it used. */
   | { id: "activity"; kind: "activity" }
+  /** The project's cards in six groups. Only the Project chat has it. */
+  | { id: "work"; kind: "work" }
   | { id: "pull-requests"; kind: "pull-requests" };
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
@@ -249,6 +252,8 @@ const singletonSurface = (
       return { id: "graph", kind };
     case "activity":
       return { id: "activity", kind };
+    case "work":
+      return { id: "work", kind };
   }
 };
 

@@ -488,6 +488,7 @@ import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
+import { isProjectChat } from "./projectChat/projectChat.logic";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveTimelineIsAtEnd, worktreeSetupAgentStarted } from "./chat/MessagesTimeline.logic";
 import {
@@ -696,6 +697,9 @@ import {
 
 const MessagesTimeline = lazy(() =>
   import("./chat/MessagesTimeline").then((module) => ({ default: module.MessagesTimeline })),
+);
+const WorkTab = lazy(() =>
+  import("./projectChat/WorkTab").then((module) => ({ default: module.WorkTab })),
 );
 const ActivityPanel = lazy(() =>
   import("./chat/ActivityPanel").then((module) => ({ default: module.ActivityPanel })),
@@ -4997,6 +5001,12 @@ export default function ChatView(props: ChatViewProps) {
   const addActivitySurface = useCallback(() => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "activity");
+  }, [activeThreadRef]);
+
+  const inProjectChat = isProjectChat(settings, activeThreadShell?.source);
+  const addWorkSurface = useCallback(() => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().open(activeThreadRef, "work");
   }, [activeThreadRef]);
 
   const addVaultSurface = useCallback(() => {
@@ -10899,6 +10909,14 @@ export default function ChatView(props: ChatViewProps) {
           onShowItem={showActivityItem}
         />
       </Suspense>
+    ) : renderedRightPanelSurface?.kind === "work" && activeThreadRef ? (
+      inProjectChat ? (
+        <Suspense fallback={null}>
+          <WorkTab threadRef={activeThreadRef} projectId={activeThread.projectId} />
+        </Suspense>
+      ) : (
+        <p className="p-4 text-sm text-muted-foreground">Project chat is off. Close this tab.</p>
+      )
     ) : renderedRightPanelSurface?.kind === "vault" ? (
       <Suspense fallback={null}>
         <LeonidasVaultPanel initialView="vault" />
@@ -11879,6 +11897,7 @@ export default function ChatView(props: ChatViewProps) {
             onAddPullRequests={addPullRequestsSurface}
             onAddDevice={addDeviceSurface}
             onAddActivity={addActivitySurface}
+            onAddWork={inProjectChat ? addWorkSurface : undefined}
             onAddVault={addVaultSurface}
             onAddGraph={addGraphSurface}
             vaultAvailable={true}
@@ -11945,6 +11964,7 @@ export default function ChatView(props: ChatViewProps) {
               onAddPullRequests={addPullRequestsSurface}
               onAddDevice={addDeviceSurface}
               onAddActivity={addActivitySurface}
+              onAddWork={inProjectChat ? addWorkSurface : undefined}
               onAddVault={addVaultSurface}
               onAddGraph={addGraphSurface}
               vaultAvailable={true}
