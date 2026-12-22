@@ -820,6 +820,82 @@ describe("DesktopBackendManager", () => {
       ),
   );
 
+  it.effect("becomes ready when each probe takes 3 seconds to answer", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        let readyCount = 0;
+        let failures = 0;
+        const firstProbe = yield* Deferred.make<void>();
+        const childExit = yield* Deferred.make<void>();
+        const layerSpawner = Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() =>
+            Effect.succeed(
+              makeProcess({
+                exitCode: Deferred.await(childExit).pipe(
+                  Effect.as(ChildProcessSpawner.ExitCode(0)),
+                ),
+              }),
+            ),
+          ),
+        );
+        const layerHttp = layerHttpClient((request) =>
+          Deferred.succeed(firstProbe, void 0).pipe(
+            Effect.andThen(Effect.sleep("3 seconds")),
+            Effect.as(responseForRequest(request, 200)),
+          ),
+        );
+        const runFiber = yield* DesktopBackendManager.runBackendProcess({
+          ...baseConfig,
+          desktopTelemetryStream: Stream.empty,
+          onReady: () => Effect.sync(() => void (readyCount += 1)),
+          onReadinessFailure: () => Effect.sync(() => void (failures += 1)),
+        }).pipe(Effect.provide(Layer.merge(layerSpawner, layerHttp)), Effect.forkChild);
+
+        yield* Deferred.await(firstProbe);
+        yield* TestClock.adjust("59 seconds");
+        assert.equal(readyCount, 1);
+        assert.equal(failures, 0);
+
+        yield* Deferred.succeed(childExit, void 0);
+        yield* Fiber.join(runFiber);
+      }).pipe(Effect.provide(TestClock.layer())),
+    ),
+  );
+
+  it.effect("gives a silent local runtime slot two minutes before it falls back", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const started = yield* Queue.unbounded<number>();
+        const marked: Array<string> = [];
+        let startCount = 0;
+        const instance = yield* makeTestInstance({
+          spawnerLayer: Layer.succeed(
+            ChildProcessSpawner.ChildProcessSpawner,
+            ChildProcessSpawner.make(() =>
+              Effect.gen(function* () {
+                startCount += 1;
+                yield* Queue.offer(started, startCount);
+                return makeProcess({ exitCode: Effect.never });
+              }),
+            ),
+          ),
+          httpClientLayer: layerHttpClient(() => Effect.never),
+          configResolve: Effect.succeed({
+            ...baseConfig,
+            localRuntimeSlot: { sha: "abc123", markUnhealthy: () => marked.push("abc123") },
+          }),
+        });
+        yield* instance.start;
+        yield* Queue.take(started);
+        yield* TestClock.adjust("61 seconds");
+        assert.deepEqual(marked, []);
+        yield* TestClock.adjust("60 seconds");
+        assert.deepEqual(marked, ["abc123"]);
+      }).pipe(Effect.provide(TestClock.layer())),
+    ),
+  );
+
   it.effect("starts the configured backend and closes the scoped process on stop", () =>
     Effect.scoped(
       Effect.gen(function* () {
