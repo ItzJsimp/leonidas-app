@@ -11,6 +11,7 @@ import * as LocalModelsService from "./localModels/LocalModelsService.ts";
 import * as AttachmentArchive from "./files/AttachmentArchive.ts";
 import * as SubagentRuns from "./subagents/SubagentRuns.ts";
 import * as SubagentDraftLive from "./subagents/subagentDraftLive.ts";
+import { readDailyReview, reopenProofClose } from "./taskBoard/dailyReview.ts";
 import { isPathInRoot } from "./taskBoard/aiosWorkspaces.ts";
 import * as WorkspacePictures from "./taskBoard/workspacePictures.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
@@ -3507,6 +3508,14 @@ export const layerWsRpc = (
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.cardUpdate(input, projects)),
           ),
+        [WS_METHODS.taskBoardDailyReview]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => readDailyReview(taskBoard, input, projects)),
+          ),
+        [WS_METHODS.taskBoardProofReopen]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => reopenProofClose(taskBoard, input, projects)),
+          ),
         [WS_METHODS.taskBoardRequestAnswer]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.requestAnswer(input, projects)),
@@ -4403,6 +4412,9 @@ export const layerWsRpc = (
                   (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
                 ),
                 Stream.drop(1),
+                // Debounce before the hash check: it must only remember metadata
+                // that is really sent, or a dropped update leaves the client stale.
+                Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
                 Stream.map((providers) => {
                   const nextHash = hashServerProviderMetadata(providers);
                   if (
@@ -4424,7 +4436,6 @@ export const layerWsRpc = (
                     payload: { providers },
                   };
                 }),
-                Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
               );
               // Gated on the subscriber's capability flag because an
               // already-shipped client decodes this stream against the old

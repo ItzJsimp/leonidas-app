@@ -115,6 +115,10 @@
       "types": "./src/livePlan.ts",
       "import": "./src/livePlan.ts"
     },
+    "./dailyReview": {
+      "types": "./src/dailyReview.ts",
+      "import": "./src/dailyReview.ts"
+    },
     "./stoppingPoint": {
       "types": "./src/stoppingPoint.ts",
       "import": "./src/stoppingPoint.ts"
@@ -122,6 +126,10 @@
     "./taskCreateCheck": {
       "types": "./src/taskCreateCheck.ts",
       "import": "./src/taskCreateCheck.ts"
+    },
+    "./projectWork": {
+      "types": "./src/projectWork.ts",
+      "import": "./src/projectWork.ts"
     },
     "./taskPresence": {
       "types": "./src/taskPresence.ts",
