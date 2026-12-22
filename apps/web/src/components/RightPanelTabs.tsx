@@ -1334,6 +1334,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   setAddSurfaceMenuEscaped(details.reason === "escape-key");
                   setAddSurfaceMenuOpen(open);
                 }}
+                // A shortcut opens this menu without a click, and the menu then has no
+                // button to return to. Escape alone puts focus back; choosing an item or
+                // clicking elsewhere leaves focus where it went.
+                onOpenChangeComplete={(open) => {
+                  if (!open && addSurfaceMenuEscaped) addSurfaceTriggerRef.current?.focus();
+                }}
               >
                 <MenuTrigger
                   ref={addSurfaceTriggerRef}
@@ -1354,9 +1360,6 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   sideOffset={6}
                   onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                   className="sm:max-w-72"
-                  // A shortcut opens this menu without a click, so name where Escape returns
-                  // focus. Other dismissals keep the default and leave focus where it went.
-                  {...(addSurfaceMenuEscaped ? { finalFocus: addSurfaceTriggerRef } : {})}
                 >
                   {addSurfaceActions.map((action) => {
                     const Icon = action.icon;
