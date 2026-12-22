@@ -1675,7 +1675,7 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("word-help")}
-          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words."
+          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words. If you ask AI about a word and this computer has no local model, the reply text goes to your free online AI."
           resetAction={
             settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? (
               <SettingResetButton

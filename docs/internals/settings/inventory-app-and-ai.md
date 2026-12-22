@@ -469,7 +469,7 @@ Route `/settings/appearance`. How the app looks: color mode, themes, wallpaper, 
 
 ### Word help
 
-- Label and helper: "Word help". "Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words."
+- Label and helper: "Word help". "Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words. If you ask AI about a word and this computer has no local model, the reply text goes to your free online AI."
 - Control: select: "Off", "New", "Learning", "Pro".
 - Default: Learning.
 - Storage: Client. Key `wordHelpLevel`.
