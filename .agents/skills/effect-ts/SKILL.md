@@ -14,6 +14,8 @@ source: "https://github.com/effect-ts/skills (skills/effect-ts, MIT, commit 155c
 category: code
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # Step 1: Install effect

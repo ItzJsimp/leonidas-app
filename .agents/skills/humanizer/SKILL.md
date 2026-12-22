@@ -14,6 +14,8 @@ owner: "shared"
 verified: 2026-10-04
 source: "https://github.com/blader/humanizer (SKILL.md, MIT, version 3.1.0)"
 license: MIT
+metadata:
+  job: write
 ---
 
 # Humanizer: remove AI writing patterns

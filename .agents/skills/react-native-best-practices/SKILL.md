@@ -14,6 +14,8 @@ source: "https://github.com/callstackincubator/agent-skills (skills/react-native
 category: code
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # React Native Best Practices

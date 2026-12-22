@@ -4,6 +4,8 @@ description: Triage new Leonidas feedback and bug reports from the private feedb
 category: system
 scope: structural
 license: MIT
+metadata:
+  job: build
 ---
 
 # Feedback triage

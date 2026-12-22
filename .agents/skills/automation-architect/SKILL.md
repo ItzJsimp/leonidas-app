@@ -6,6 +6,8 @@ scope: "structural"
 distribution: template
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Automation Architect

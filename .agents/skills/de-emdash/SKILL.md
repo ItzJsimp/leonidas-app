@@ -15,6 +15,8 @@ related: ["skills-index", "technical-writing", "soul"]
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: write
 ---
 
 # De-Emdash : Natural Punctuation & Flow Rewriter

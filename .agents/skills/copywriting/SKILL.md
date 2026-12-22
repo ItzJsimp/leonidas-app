@@ -13,6 +13,8 @@ owner: "shared"
 verified: "2026-10-04"
 source: "https://github.com/coreyhaines31/marketingskills (skills/copywriting)"
 license: MIT
+metadata:
+  job: business
 ---
 
 # Copywriting

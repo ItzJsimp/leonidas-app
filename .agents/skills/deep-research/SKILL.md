@@ -13,6 +13,8 @@ owner: shared
 verified: 2026-09-29
 generated: false
 license: MIT
+metadata:
+  job: ask
 ---
 
 # Deep Research: Zero-Cost Discovery & Synthesis Workflow

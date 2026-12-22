@@ -5,6 +5,8 @@ category: "flow"
 scope: structural
 distribution: core
 license: MIT
+metadata:
+  job: plan
 ---
 
 # Autonomous Prompts

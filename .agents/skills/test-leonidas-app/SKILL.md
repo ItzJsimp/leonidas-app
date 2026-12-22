@@ -4,6 +4,8 @@ description: Test Leonidas's web and desktop UI through its built-in Browser pan
 category: code
 scope: structural
 license: MIT
+metadata:
+  job: build
 ---
 
 # Test Leonidas web and desktop

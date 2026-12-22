@@ -16,6 +16,8 @@ related: ["skills-index", "grill-me"]
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: plan
 ---
 
 ## What this does

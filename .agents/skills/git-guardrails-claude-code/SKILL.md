@@ -14,6 +14,8 @@ verified: 2026-10-12
 source: "https://github.com/mattpocock/skills (skills/misc/git-guardrails-claude-code, MIT, commit 49dd158)"
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # Setup Git Guardrails

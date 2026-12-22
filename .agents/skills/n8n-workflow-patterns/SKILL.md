@@ -6,6 +6,8 @@ scope: "structural"
 distribution: template
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # n8n Workflow Patterns

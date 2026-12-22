@@ -6,6 +6,8 @@ scope: structural
 distribution: core
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Subagent builder

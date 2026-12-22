@@ -15,6 +15,8 @@ related: ["skills-index", "powershell-master", "master-instructions"]
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Wizard Skill

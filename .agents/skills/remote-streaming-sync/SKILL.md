@@ -2,6 +2,7 @@
 name: "remote-streaming-sync"
 description: "Fix lag and stutter in PC game streaming (Sunshine, Moonlight, Steam Link) and the link between two PCs (Tailscale, file sync). Use when a stream lags, drops frames, needs a codec choice, or two PCs cannot connect."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

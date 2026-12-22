@@ -81,7 +81,7 @@ import {
 } from "./trading/tradingLibrary.ts";
 import * as PromptSuggestion from "./workspace/PromptSuggestion.ts";
 import * as SkillPick from "./workspace/SkillPick.ts";
-import { isListedSkillFile, readSkillDetail } from "./workspace/SkillDetail.ts";
+import { isListedSkillFile, isSkillRoot, readSkillDetail } from "./workspace/SkillDetail.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Crypto from "effect/Crypto";
 import * as ArchiveRetro from "./orchestration-v2/ArchiveRetro.ts";
@@ -3875,17 +3875,21 @@ export const layerWsRpc = (
           promptSuggestion.cancel(input.sessionId),
         [WS_METHODS.projectsReadSkill]: Effect.fn("ws.projects.readSkill")(function* (input) {
           const { skill } = input;
-          if (skill) {
-            // Only a skill the providers list may be read; any other path gets an empty page.
-            const providers = yield* providerRegistry.getProviders;
-            const listed = providers.flatMap((provider) => [
-              ...provider.skills,
-              ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
-            ]);
-            if (!isListedSkillFile(skill.path, listed)) {
-              return { text: null, library: null, needs: [], missing: {} };
-            }
-          }
+          const empty = { text: null, library: null, needs: [], missing: {} };
+          // Only a listed skill, under a known root, may be read; anything else gets an empty page.
+          const providers = yield* providerRegistry.getProviders;
+          const listed = providers.flatMap((provider) => [
+            ...provider.skills,
+            ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
+          ]);
+          if (skill && !isListedSkillFile(skill.path, listed)) return empty;
+          const projects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
+          const { workspaces } = yield* taskBoard.workspaces(projects);
+          const roots = [
+            ...projects.map((project) => project.workspaceRoot),
+            ...workspaces.map((workspace) => workspace.root),
+          ];
+          if (!isSkillRoot(input.cwd, roots, listed)) return empty;
           return yield* Effect.tryPromise(() => readSkillDetail(input.cwd, skill)).pipe(
             Effect.orElseSucceed(() => ({ text: null, library: null, needs: [], missing: {} })),
           );
