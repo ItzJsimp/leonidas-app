@@ -16,6 +16,8 @@ related: ["skills-index", "technical-writing", "master-instructions"]
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: plan
 ---
 
 # To Questionnaire

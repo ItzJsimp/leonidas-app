@@ -2,6 +2,7 @@
 name: "pc-profile"
 description: "Scan the user's PC once, then keep one PC knowledge page that all PC skills read. Use first for any PC, gaming or Windows task, when a PC is new, or when parts or settings changed."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

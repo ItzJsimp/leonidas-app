@@ -14,6 +14,8 @@ owner: shared
 verified: 2026-09-23
 source: "https://github.com/Leonxlnx/taste-skill (skills/brandkit, MIT, commit c184364)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # BRANDKIT IMAGE GENERATION SKILL

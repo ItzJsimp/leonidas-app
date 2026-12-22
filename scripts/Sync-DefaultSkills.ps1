@@ -150,6 +150,8 @@ function Add-LocalExclude([string]$Workspace, [string]$Relative) {
                else { "$(git -C $gitRoot rev-parse --path-format=absolute --git-path info/exclude)".Trim() }
     New-Item -ItemType Directory -Path (Split-Path $exclude) -Force | Out-Null
     $pattern = '/' + [IO.Path]::GetRelativePath($gitRoot, (Join-Path $Workspace $Relative)).Replace('\', '/') + '/'
+    # A tracked folder is not a link: excluding it makes git add refuse the repo's own files.
+    if (git -C $gitRoot ls-files -- $pattern.Trim('/') 2>$null | Select-Object -First 1) { return }
     $raw = if (Test-Path -LiteralPath $exclude) { [IO.File]::ReadAllText($exclude) } else { '' }
     if ($raw -split "`r?`n" -notcontains $pattern) { [IO.File]::AppendAllText($exclude, $(if ($raw -and -not $raw.EndsWith("`n")) { "`n" }) + $pattern + "`n") }
 }

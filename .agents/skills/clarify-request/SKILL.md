@@ -2,6 +2,7 @@
 name: "clarify-request"
 description: "Turn a vague request into a clear one: research the codebase and docs first, ask 1 to 3 multiple-choice questions grounded in the findings, then carry out the chosen option. Use when a request has no target, an unclear scope or no success criteria. Not for writing or grading a prompt."
 metadata:
+  job: plan
   scope: structural
   category: agents
   reach: aios

@@ -14,6 +14,8 @@ verified: 2026-09-29
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: ask
 ---
 
 # Zotero Research: Local Reference Bridge

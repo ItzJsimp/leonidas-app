@@ -15,6 +15,8 @@ related: ["context-budget", "context-engineering", "improve-codebase-architectur
 generated: false
 disable-model-invocation: true
 license: Apache-2.0
+metadata:
+  job: build
 ---
 
 # /graphify

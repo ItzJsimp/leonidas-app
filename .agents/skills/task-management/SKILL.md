@@ -5,6 +5,8 @@ category: flow
 scope: "structural"
 distribution: template
 license: MIT
+metadata:
+  job: plan
 ---
 
 # Task Management: Capture, Route, Keep Clean

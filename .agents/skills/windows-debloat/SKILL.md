@@ -2,6 +2,7 @@
 name: "windows-debloat"
 description: "List installed apps, startup items and services on Windows, sort each one, and remove the safe ones in small batches. Use to slim down a PC, cut startup load or clean up a new PC."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

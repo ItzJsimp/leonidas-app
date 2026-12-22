@@ -2,11 +2,13 @@
 // Checks the curated library in .agents/library.json: every item has an allowed
 // license that matches its SKILL.md, every upstream item ships its LICENSE file
 // and a credit line, every core skill has no dead relative links outside the app repo and has
-// a trigger eval, and the core pack stays within its cap.
+// a trigger eval, every skill has a known job tag, and the core pack stays within its cap.
 //
 //   node scripts/lint-library.ts
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+
+import { SKILL_JOB_GROUPS } from "../packages/client-runtime/src/skillMenu.ts";
 
 // Leonidas originals are MIT too (Jake, 2026-10-21).
 const ALLOWED_LICENSES: ReadonlySet<string> = new Set(["MIT", "Apache-2.0"]);
@@ -28,6 +30,15 @@ export interface LibraryItem {
 function frontmatterLicense(text: string): string | undefined {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   return /^license:[ \t]*"?([^"\r\n]*?)"?[ \t]*$/m.exec(frontmatter)?.[1] || undefined;
+}
+
+const JOB_IDS: ReadonlySet<string> = new Set(SKILL_JOB_GROUPS.map(([id]) => id));
+
+/** `metadata.job` from the frontmatter: the Skills tab and the / menu group skills by it. */
+export function frontmatterJob(text: string): string | undefined {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  const metadata = /^metadata:[ \t]*\r?\n((?:[ \t]+.*(?:\r?\n|$))+)/m.exec(frontmatter)?.[1] ?? "";
+  return /^[ \t]+job:[ \t]*"?([^"\r\n]*?)"?[ \t]*$/m.exec(metadata)?.[1] || undefined;
 }
 
 function listMarkdownFiles(dir: string): string[] {
@@ -114,6 +125,9 @@ export function lintLibrary(repoRoot: string): string[] {
         `${label}: SKILL.md license "${license}" differs from manifest "${item.license}"`,
       );
     }
+    const job = frontmatterJob(text);
+    if (!job) problems.push(`${label}: no metadata.job in SKILL.md, so it shows under Other`);
+    else if (!JOB_IDS.has(job)) problems.push(`${label}: unknown metadata.job "${job}"`);
     if (item.credit !== LEONIDAS_CREDIT) {
       if (!NodeFS.existsSync(NodePath.join(dir, "LICENSE"))) {
         problems.push(`${label}: upstream skill has no LICENSE file`);

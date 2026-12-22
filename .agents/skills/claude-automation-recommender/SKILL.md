@@ -6,6 +6,8 @@ scope: structural
 distribution: core
 tools: Read, Glob, Grep, Bash
 license: MIT
+metadata:
+  job: build
 ---
 
 # Claude Automation Recommender

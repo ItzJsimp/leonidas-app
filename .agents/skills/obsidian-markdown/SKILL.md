@@ -13,6 +13,8 @@ owner: shared
 verified: 2026-09-27
 source: "https://github.com/kepano/obsidian-skills (skills/obsidian-markdown, MIT, commit 3ccff53)"
 license: MIT
+metadata:
+  job: write
 ---
 
 # Obsidian Flavored Markdown Skill
