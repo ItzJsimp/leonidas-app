@@ -37,7 +37,10 @@ const MAX_RESTART_DELAY = Duration.seconds(10);
 const MAX_PREFLIGHT_FAILURE_ATTEMPTS = 5;
 const DEFAULT_BACKEND_READINESS_TIMEOUT = Duration.minutes(1);
 const DEFAULT_BACKEND_READINESS_INTERVAL = Duration.millis(100);
-const DEFAULT_BACKEND_READINESS_REQUEST_TIMEOUT = Duration.seconds(1);
+// A busy PC can take seconds to answer. A shorter limit drops each answer and never sees a healthy server.
+const DEFAULT_BACKEND_READINESS_REQUEST_TIMEOUT = Duration.seconds(10);
+// Stopping a slow but healthy server costs more than one extra wait.
+const SLOT_READINESS_FAILURES_BEFORE_ROLLBACK = 2;
 // Same as the service launcher. A killed backend leaves its agents running,
 // and a busy one needs a few seconds to stop every provider session.
 const DEFAULT_BACKEND_TERMINATE_GRACE = Duration.seconds(5);
@@ -815,6 +818,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
               );
         };
         const startedAt = yield* Clock.currentTimeMillis;
+        let readinessFailures = 0;
 
         const finalizeRun = Effect.fn("desktop.backendInstance.finalizeRun")(function* (
           reason: string,
@@ -965,7 +969,11 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
               yield* logInstanceWarning("backend readiness check failed during bootstrap", {
                 error: error.message,
               });
-              if (config.value.localRuntimeSlot !== undefined) {
+              readinessFailures += 1;
+              if (
+                config.value.localRuntimeSlot !== undefined &&
+                readinessFailures >= SLOT_READINESS_FAILURES_BEFORE_ROLLBACK
+              ) {
                 // Killing the child sends the run through finalizeRun, which restarts it.
                 yield* rollbackSlot(error.message);
                 yield* Effect.forkIn(Scope.close(runScope, Exit.void), parentScope);
