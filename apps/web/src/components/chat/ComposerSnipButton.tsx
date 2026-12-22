@@ -1,6 +1,6 @@
 import type { DesktopRecentSnip } from "@t3tools/contracts";
 import { ScissorsIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 
 import { getDesktopSnipBridge, snipResultToFile } from "~/lib/desktopSnip";
 import { toastManager } from "../ui/toast";
@@ -76,18 +76,14 @@ export function useDesktopSnips(
     }
   }, [busy, onSnip, reportError]);
 
-  return {
-    available: bridge !== undefined,
-    busy,
-    recent,
-    loadRecent,
-    attachRecent,
-    openFolder,
-    snip,
-  };
+  const available = bridge !== undefined;
+  return useMemo(
+    () => ({ available, busy, recent, loadRecent, attachRecent, openFolder, snip }),
+    [available, busy, recent, loadRecent, attachRecent, openFolder, snip],
+  );
 }
 
-export function ComposerSnipButton({
+export const ComposerSnipButton = memo(function ComposerSnipButton({
   onSnip,
   shortcutLabel,
 }: {
@@ -118,4 +114,4 @@ export function ComposerSnipButton({
       <TooltipPopup>{label}</TooltipPopup>
     </Tooltip>
   );
-}
+});
