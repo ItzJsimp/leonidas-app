@@ -14,6 +14,7 @@ import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ThreadForkService from "./ThreadForkService.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -106,3 +107,24 @@ it.layer(layer(false))("Project chat off", (it) => {
     }),
   );
 });
+
+it.effect("a fork of the Project chat does not take the flag", () =>
+  Effect.gen(function* () {
+    const forks = yield* ThreadForkService.ThreadForkServiceV2;
+    const source = {
+      id: ThreadId.make("thread:source"),
+      title: "Main",
+      projectId,
+      projectChat: true,
+      autoSettleDisabledAt: "2026-01-01",
+      lineage: { rootThreadId: ThreadId.make("thread:source") },
+    };
+    const plan = yield* forks.plan({
+      sourceProjection: { thread: source },
+      sourceRun: { id: "run:1", status: "completed" },
+      targetThreadId: ThreadId.make("thread:fork"),
+    } as unknown as Parameters<typeof forks.plan>[0]);
+    assert.equal(plan.targetThread.projectChat, undefined);
+    assert.equal(plan.targetThread.autoSettleDisabledAt, null);
+  }).pipe(Effect.provide(ThreadForkService.layer)),
+);

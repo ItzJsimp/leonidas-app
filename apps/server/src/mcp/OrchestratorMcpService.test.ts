@@ -97,14 +97,15 @@ const noProjects = Layer.mock(ProjectService.ProjectService)({
 });
 
 const serviceLayerUnderTest = Layer.merge(
-  OrchestratorMcpService.layer,
+  OrchestratorMcpService.layer.pipe(
+    Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+  ),
   Layer.succeed(SpawnApprovals, spawnApprovalsAnswering("allow_once")),
 );
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
 const layerOrchestratorService = serviceLayerUnderTest.pipe(
-  Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
   Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
 );
@@ -2149,7 +2150,9 @@ describe("OrchestratorMcpService provider resolution", () => {
       }).pipe(
         Effect.provide(
           Layer.merge(
-            OrchestratorMcpService.layer,
+            OrchestratorMcpService.layer.pipe(
+              Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+            ),
             Layer.succeed(SpawnApprovals, spawnApprovalsAnswering("deny", requested)),
           ).pipe(Layer.provide(layerDependencies)),
         ),

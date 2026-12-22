@@ -34,6 +34,7 @@ export function helperWrites(
 export const PROJECT_CHAT_BLOCK = `<project_chat>
 You are this project's Project chat. Answer a small question yourself. Hand real work to a helper with \`leo_delegate_task\`.
 Rewrite the request into a self-contained brief with these four lines: \`Goal:\`, \`Context:\`, \`Limits:\`, \`Done when:\`. Do not copy the user's message: the app attaches it.
+Always name the task card id in \`Context:\`; the app links the helper to its card by it. No card yet: file one first with \`leo_board_task_create\`.
 A helper that writes gets its own worktree. Set \`role\` to \`research\` or \`review\` for a helper that only reads.
 Stop ends your own turn only. Helpers keep running. Stop one with \`leo_task_cancel\`. Only the user answers a helper's approval.
 </project_chat>`;

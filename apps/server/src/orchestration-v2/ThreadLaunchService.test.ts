@@ -1,3 +1,5 @@
+import { spawnGateServices } from "../mcp/spawnGate.test-fixtures.ts";
+import { SpawnApprovals } from "../subagents/SpawnApprovals.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SavedItems from "../savedItems/SavedItemService.ts";
 import * as SavedItemExecution from "../savedItems/SavedItemExecution.ts";
@@ -3481,3 +3483,113 @@ it.effect("replays an accepted message.dispatch after the project disables the i
     }
   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerFiles)));
 });
+
+// The delegation tool and the worktree preparation are both real here: only git and the providers are not.
+const delegateFromProjectChat = (harness: ReturnType<typeof makeHarness>) =>
+  Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const parent = yield* launches.launch(
+      launchInput({ command: "command:pc", thread: "thread:pc", message: "fix the typo" }),
+    );
+    yield* threads.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("claim:pc"),
+      threadId: parent.threadId,
+      projectChat: true,
+    });
+    const layerMcp = OrchestratorMcpService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          harness.layer,
+          NodeServices.layer,
+          spawnGateServices,
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(TaskBoard.TaskBoardService)({}),
+          Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
+        ),
+      ),
+    );
+    const layerApprovals = Layer.succeed(SpawnApprovals, {
+      pending: Stream.empty,
+      isAllowedForThread: () => Effect.succeed(false),
+      tryReserveChild: () => Effect.succeed(() => {}),
+      request: () => Effect.succeed({ kind: "allow_once" as const }),
+      respond: () => Effect.die("unused"),
+      recordSpawn: () => Effect.void,
+      stats: Effect.die("unused"),
+      keepStatsIn: () => Effect.void,
+    });
+    const result = yield* Effect.gen(function* () {
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.delegateTask(
+        {
+          environmentId: EnvironmentId.make("environment:pc"),
+          requestNamespace: "provider-session:pc",
+          thread: {
+            threadId: parent.threadId,
+            providerSessionId: "provider-session:pc",
+            providerInstanceId: modelSelection.instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration" as const]),
+          issuedAt: 1,
+        },
+        {
+          task: "Goal: fix the typo\nContext: card x\nLimits: title only\nDone when: it reads right",
+          mode: "async",
+          clientRequestId: "pc-delegate",
+        },
+      );
+    }).pipe(Effect.provide(Layer.merge(layerMcp, layerApprovals)));
+    const childThreadId = result.childThreadId!;
+    const child = () => threads.getThreadProjection(childThreadId);
+    yield* waitUntil(() =>
+      child().pipe(Effect.map((view) => view.runs[0]?.status !== "preparing")),
+    );
+    return yield* child();
+  });
+
+const projectChatHarness = (createWorktree?: HarnessOptions["createWorktree"]) =>
+  makeHarness({
+    serverSettings: { projectChatEnabled: true },
+    providers: [codexSnapshot],
+    git: { isRepository: () => Effect.succeed(true) },
+    ...(createWorktree === undefined ? {} : { createWorktree }),
+  });
+
+it.live("a writing Project chat helper gets its worktree and starts", () => {
+  const harness = projectChatHarness();
+  return Effect.gen(function* () {
+    const child = yield* delegateFromProjectChat(harness);
+    assert.equal(harness.createWorktree.mock.calls.length, 1);
+    assert.equal(child.thread.worktreePath, "/repo-worktrees/feature");
+    assert.equal(child.runs[0]?.status, "starting");
+    assert.notEqual(child.thread.projectChat, true);
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.live("a helper whose worktree cannot be made fails with the reason", () => {
+  const harness = projectChatHarness(() => Effect.die("disk full"));
+  return Effect.gen(function* () {
+    const child = yield* delegateFromProjectChat(harness);
+    assert.equal(child.runs[0]?.status, "failed");
+    assert.include(JSON.stringify(child.turnItems), "disk full");
+  }).pipe(Effect.provide(harness.layer));
+});
+
+const codexSnapshot: ServerProvider = {
+  instanceId: modelSelection.instanceId,
+  driver: ProviderDriverKind.make("codex"),
+  enabled: true,
+  installed: true,
+  version: "test",
+  status: "ready",
+  auth: { status: "authenticated" },
+  checkedAt: "2026-09-13T00:00:00.000Z",
+  models: [
+    { slug: modelSelection.model, name: modelSelection.model, isCustom: false, capabilities: null },
+  ],
+  slashCommands: [],
+  skills: [],
+};

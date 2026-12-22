@@ -160,6 +160,7 @@ import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -1263,6 +1264,7 @@ const make = Effect.gen(function* () {
   // Optional: only a server with a state folder keeps Duty state.
   const dutyConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
   const gitWorkflow = yield* Effect.serviceOption(GitWorkflowService.GitWorkflowService);
+  const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
 
   /** The user's task cards plus the board's view of which Leonidas project each section belongs to. */
   const boardProjects = projects.snapshot.pipe(
@@ -3424,6 +3426,33 @@ const make = Effect.gen(function* () {
           );
         }
         const taskId = taskEvent.event.payload.id;
+        // A worktree child waits in `preparing` until its checkout is made. A failure
+        // there fails the child's run, so it never hangs.
+        const childThreadId = taskEvent.event.payload.childThreadId;
+        if (workspaceStrategy?.type === "worktree" && childThreadId !== null) {
+          const { runs } = yield* threadManagement
+            .getThreadRecords(childThreadId, ["runs"])
+            .pipe(
+              Effect.mapError((error) =>
+                failure(
+                  "orchestration_error",
+                  `Unable to prepare the child's worktree: ${errorMessage(error)}`,
+                ),
+              ),
+            );
+          const preparing = runs.find((run) => run.status === "preparing");
+          if (preparing !== undefined) {
+            yield* threadLaunch.prepareRun({
+              commandId: stableCommandId({
+                scope,
+                requestKey: key,
+                operation: "delegate-task-prepare",
+              }),
+              threadId: childThreadId,
+              runId: preparing.id,
+            });
+          }
+        }
         if (input.acceptance !== undefined && Option.isSome(taskAcceptance)) {
           yield* taskAcceptance.value.register(taskId, input.acceptance.command);
         }
@@ -4065,6 +4094,7 @@ export const layer: Layer.Layer<
   never,
   | Crypto.Crypto
   | ThreadManagementService.ThreadManagementService
+  | ThreadLaunchService.ThreadLaunchService
   | ProviderRegistry.ProviderRegistry
   | ProviderAdapterRegistry.ProviderAdapterRegistryV2
   | ScheduledTaskService.ScheduledTaskService
