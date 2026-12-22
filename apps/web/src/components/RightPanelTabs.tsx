@@ -50,6 +50,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -1033,6 +1034,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
+  const addSurfaceTriggerId = useId();
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
@@ -1326,9 +1328,16 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                 );
               })}
             </SortableTabList>
+            {/* The menu names its trigger: a shortcut opens it without a click, and
+                Escape must still hand focus back to the button. */}
             {props.open !== false ? (
-              <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
+              <Menu
+                open={addSurfaceMenuOpen}
+                onOpenChange={setAddSurfaceMenuOpen}
+                triggerId={addSurfaceTriggerId}
+              >
                 <MenuTrigger
+                  id={addSurfaceTriggerId}
                   ref={addSurfaceTriggerRef}
                   render={
                     <Button
