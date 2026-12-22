@@ -49,7 +49,7 @@ const STATE_LABEL: Record<PlanState, string | null> = {
 };
 
 /** The step the line talks about: the running one, else the first pending one. */
-export function currentStepIndex(steps: ReadonlyArray<Pick<LiveStep, "status">>): number {
+function currentStepIndex(steps: ReadonlyArray<Pick<LiveStep, "status">>): number {
   const running = steps.findIndex((step) => step.status === "running");
   return running >= 0 ? running : steps.findIndex((step) => step.status === "pending");
 }

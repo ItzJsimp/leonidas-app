@@ -19,7 +19,7 @@ Leonidas shows the user when you are waiting on a shell command, a subagent, an 
 A background wake (a task, subagent or monitor that finished) continues the same reply. If work still runs, write 1 to 3 lines: no status line, no summary, no Dock. Write the full reply once, when all work is done or the result needs the user.
 </waiting_handoff>`;
 
-export const STEP_PLAN_INSTRUCTIONS = `<step_plan>
+const STEP_PLAN_INSTRUCTIONS = `<step_plan>
 Make a step plan for work with 3 or more steps or a long run. Check again at each new user prompt. Use your native to-do tool (TodoWrite, update_plan, ACP plan), else leo_plan_update. Keep one step running. Mark steps completed. Rewrite the steps after a detour.
 </step_plan>`;
 
