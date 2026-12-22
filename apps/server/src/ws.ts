@@ -99,6 +99,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { readCoreSkillUpdate, takeCoreSkill } from "./provider/CoreSkillLinks.ts";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
@@ -1473,6 +1475,13 @@ export const layerWsRpc = (
       const previewManager = yield* PreviewManager.PreviewManager;
       const portDiscovery = yield* PortScanner.PortDiscovery;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+      const hostEnvironment = yield* HostProcess.Environment;
+      const corePath = yield* Path.Path;
+      // The unpacked core skills the desktop ships. Null in dev builds and tests.
+      const coreSkillsDir = Effect.sync(() => {
+        const pluginDir = hostEnvironment.LEONIDAS_CORE_SKILLS_PLUGIN_DIR?.trim();
+        return pluginDir ? corePath.join(pluginDir, "skills") : null;
+      });
       const modelManifest = yield* ModelManifest.ModelManifest;
       const providerLatestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -3890,10 +3899,59 @@ export const layerWsRpc = (
             ...workspaces.map((workspace) => workspace.root),
           ];
           if (!isSkillRoot(input.cwd, roots, listed)) return empty;
-          return yield* Effect.tryPromise(() => readSkillDetail(input.cwd, skill)).pipe(
+          const detail = yield* Effect.tryPromise(() => readSkillDetail(input.cwd, skill)).pipe(
             Effect.orElseSucceed(() => ({ text: null, library: null, needs: [], missing: {} })),
           );
+          const sourceDir = yield* coreSkillsDir;
+          if (sourceDir === null) return detail;
+          if (skill) {
+            const update = yield* readCoreSkillUpdate({ sourceDir, skillFile: skill.path }).pipe(
+              Effect.orElseSucceed(() => null),
+            );
+            return {
+              ...detail,
+              core: update
+                ? { kind: update.kind, text: update.coreText, hash: update.coreHash }
+                : null,
+            };
+          }
+          const named = new Map(listed.map((entry) => [entry.path, entry.name] as const));
+          const found = yield* Effect.forEach(
+            [...named],
+            ([skillFile, name]) =>
+              readCoreSkillUpdate({ sourceDir, skillFile }).pipe(
+                Effect.map((update) =>
+                  update?.kind === "update" ? ([name, update.coreHash] as const) : null,
+                ),
+                Effect.orElseSucceed(() => null),
+              ),
+            { concurrency: 8 },
+          );
+          return {
+            ...detail,
+            updates: Object.fromEntries(found.filter((entry) => entry !== null)),
+          };
         }),
+        [WS_METHODS.projectsTakeCoreSkill]: Effect.fn("ws.projects.takeCoreSkill")(
+          function* (input) {
+            const providers = yield* providerRegistry.getProviders;
+            const listed = providers.flatMap((provider) => [
+              ...provider.skills,
+              ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
+            ]);
+            const sourceDir = yield* coreSkillsDir;
+            if (sourceDir === null || !isListedSkillFile(input.skill.path, listed)) {
+              return yield* new InstructionFileError({ message: "This skill cannot be updated." });
+            }
+            const backup = yield* takeCoreSkill({ sourceDir, skillFile: input.skill.path }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new InstructionFileError({ message: "The skill was not updated.", cause }),
+              ),
+            );
+            return { backup };
+          },
+        ),
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(
             Effect.mapError(

@@ -1012,6 +1012,7 @@ export const WS_METHODS = {
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
   projectsReadSkill: "projects.readSkill",
+  projectsTakeCoreSkill: "projects.takeCoreSkill",
   projectsCancelPromptPrediction: "projects.cancelPromptPrediction",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -3687,8 +3688,33 @@ const WsProjectsReadSkillRpc = defineWsRpc(WS_METHODS.projectsReadSkill, {
     ),
     needs: Schema.Array(Schema.Struct({ path: Schema.String, found: Schema.Boolean })),
     missing: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+    /** Without a skill: names of edited copies that have a newer core version, with its fingerprint. */
+    updates: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    /** With a skill: the core version to compare with, when there is one worth showing. */
+    core: Schema.optionalKey(
+      Schema.NullOr(
+        Schema.Struct({
+          kind: Schema.Literals(["update", "differs"]),
+          text: Schema.String,
+          hash: Schema.String,
+        }),
+      ),
+    ),
   }),
   error: EnvironmentAuthorizationError,
+});
+
+const WsProjectsTakeCoreSkillRpc = defineWsRpc(WS_METHODS.projectsTakeCoreSkill, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: Schema.Struct({
+    skill: Schema.Struct({
+      name: Schema.String.check(Schema.isMaxLength(200)),
+      path: Schema.String,
+    }),
+  }),
+  success: Schema.Struct({ backup: Schema.String }),
+  error: Schema.Union([InstructionFileError, EnvironmentAuthorizationError]),
 });
 
 const WsProjectsCancelPromptPredictionRpc = defineWsRpc(WS_METHODS.projectsCancelPromptPrediction, {
@@ -5361,6 +5387,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,
   WsProjectsReadSkillRpc,
+  WsProjectsTakeCoreSkillRpc,
   WsProjectsCancelPromptPredictionRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
