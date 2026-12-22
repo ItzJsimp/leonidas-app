@@ -32,7 +32,7 @@ import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { HANDOFF_FIRST_TURN_TEXT } from "../ThreadHandoff.ts";
+import { HANDOFF_BRIEF_DRAIN_MS, HANDOFF_FIRST_TURN_TEXT } from "../ThreadHandoff.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { CommandPolicyCapabilityUnsupportedError } from "../CommandPolicy.ts";
 import {
@@ -123,6 +123,13 @@ function makeTestAdapter(input: {
   readonly holdRunOrdinal?: number;
   readonly holdFirstTurn?: Deferred.Deferred<void>;
   readonly releaseFirstTurn?: Deferred.Deferred<void>;
+  /**
+   * Keeps a finished run at "waiting" until the effect returns, as Claude does while background
+   * work drains. The thread's next effects, checkpoint capture included, wait behind it.
+   */
+  readonly parkAtWaiting?: (runOrdinal: number) => Effect.Effect<void>;
+  /** Runs that leave a background command running, which makes a parked run interruptible. */
+  readonly backgroundCommandRunOrdinals?: ReadonlySet<number>;
 }): ProviderAdapter.ProviderAdapterV2["Service"] {
   return {
     instanceId: input.instanceId,
@@ -364,7 +371,39 @@ function makeTestAdapter(input: {
                 });
               }
               for (const event of providerEvents) {
+                if (
+                  event.type === "turn.terminal" &&
+                  input.backgroundCommandRunOrdinals?.has(turnInput.runOrdinal)
+                ) {
+                  yield* PubSub.publish(events, {
+                    type: "turn_item.updated",
+                    driver: input.driver,
+                    turnItem: {
+                      id: TurnItemId.make(
+                        `turn-item:${input.driver}:${turnInput.threadId}:${turnInput.runOrdinal}:background`,
+                      ),
+                      threadId: turnInput.threadId,
+                      runId: turnInput.runId,
+                      nodeId: turnInput.rootNodeId,
+                      providerThreadId: turnInput.providerThread.id,
+                      providerTurnId,
+                      nativeItemRef: null,
+                      parentItemId: null,
+                      ordinal: turnInput.runOrdinal * 100 + 3,
+                      status: "running",
+                      title: null,
+                      startedAt: eventTime,
+                      completedAt: null,
+                      updatedAt: eventTime,
+                      type: "command_execution",
+                      input: "sleep 600",
+                    },
+                  });
+                }
                 yield* PubSub.publish(events, event);
+              }
+              if (terminalStatus === "completed" && input.parkAtWaiting !== undefined) {
+                yield* input.parkAtWaiting(turnInput.runOrdinal);
               }
             }),
           steerTurn: () => Effect.void,
@@ -3794,6 +3833,9 @@ describe("orchestration v2 provider switching", () => {
 
 describe("orchestration v2 thread handoff", () => {
   const BRIEF = "## Goal\nShip the handoff.\n## Next steps\n1. Run the tests.";
+  // Every finished run passes through "waiting" for long enough for a poll to see it.
+  const makeHandoffAdapter = (input: Parameters<typeof makeTestAdapter>[0]) =>
+    makeTestAdapter({ parkAtWaiting: () => Effect.sleep("50 millis"), ...input });
   // The default replay cwd is this repository. A checkpoint of it outlasts the wait.
   const replayLayer = (
     name: string,
@@ -3863,9 +3905,10 @@ describe("orchestration v2 thread handoff", () => {
   const waitForRunOrdinal = Effect.fn("HandoffTest.waitForRun")(function* (
     id: ThreadId,
     ordinal: number,
+    attempts = 1_000,
   ) {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
-    for (let attempt = 0; attempt < 1_000; attempt += 1) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       const projection = yield* orchestrator.getThreadProjection(id);
       const run = projection.runs.find((candidate) => candidate.ordinal === ordinal);
       if (run !== undefined && ["completed", "failed", "interrupted"].includes(run.status)) {
@@ -3939,7 +3982,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           handoffLayer(`handoff-${name}`, [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CODEX_MODEL_SELECTION.instanceId,
               driver: CODEX_DRIVER,
               capabilities: CodexProviderCapabilitiesV2,
@@ -3981,7 +4024,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           sharedDatabase("handoff-deep-notes", [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CODEX_MODEL_SELECTION.instanceId,
               driver: CODEX_DRIVER,
               capabilities: CodexProviderCapabilitiesV2,
@@ -4019,7 +4062,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           sharedDatabase("handoff-early-save", [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CODEX_MODEL_SELECTION.instanceId,
               driver: CODEX_DRIVER,
               capabilities: CodexProviderCapabilitiesV2,
@@ -4064,7 +4107,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           handoffLayer("handoff-same-claude", [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CLAUDE_MODEL_SELECTION.instanceId,
               driver: CLAUDE_DRIVER,
               capabilities: ClaudeProviderCapabilitiesV2,
@@ -4076,6 +4119,55 @@ describe("orchestration v2 thread handoff", () => {
         ),
       );
     }),
+  );
+
+  it.live(
+    "takes the brief from a run that stays at waiting and stops the run",
+    () =>
+      Effect.gen(function* () {
+        const id = ThreadId.make("thread:handoff:parked");
+        const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const stopped = yield* Deferred.make<void>();
+        yield* Effect.gen(function* () {
+          yield* startHandoffThread(id, CLAUDE_MODEL_SELECTION);
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          yield* orchestrator.streamStoredEvents.pipe(
+            Stream.filter(
+              ({ event }) =>
+                event.type === "turn-item.updated" &&
+                event.payload.threadId === id &&
+                event.payload.type === "run_interrupt_request",
+            ),
+            Stream.runHead,
+            Effect.andThen(Deferred.succeed(stopped, undefined)),
+            Effect.forkScoped,
+          );
+          yield* dispatchHandoff(id);
+          // The server waits HANDOFF_BRIEF_DRAIN_MS before it stops the parked run.
+          const projection = yield* waitForRunOrdinal(id, 3, HANDOFF_BRIEF_DRAIN_MS / 5);
+          const handoff = projection.turnItems.find((item) => item.type === "handoff");
+          assert.equal(handoff?.type === "handoff" ? handoff.summary : null, BRIEF);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            handoffLayer("handoff-parked", [
+              makeHandoffAdapter({
+                instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+                driver: CLAUDE_DRIVER,
+                capabilities: ClaudeProviderCapabilitiesV2,
+                modelSelection: CLAUDE_MODEL_SELECTION,
+                responseByRunOrdinal: { 1: "First", 2: BRIEF, 3: "Verified" },
+                capturedTurns,
+                // Run 2 is the brief. Like Claude, it stays parked until it is stopped.
+                backgroundCommandRunOrdinals: new Set([2]),
+                parkAtWaiting: (runOrdinal) =>
+                  runOrdinal === 2 ? Deferred.await(stopped) : Effect.void,
+              }),
+            ]),
+          ),
+        );
+      }),
+    HANDOFF_BRIEF_DRAIN_MS * 4,
   );
 
   it.live("starts the new session on the model and provider the command names", () =>
@@ -4101,7 +4193,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           handoffLayer("handoff-cross-provider", [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CODEX_MODEL_SELECTION.instanceId,
               driver: CODEX_DRIVER,
               capabilities: CodexProviderCapabilitiesV2,
@@ -4109,7 +4201,7 @@ describe("orchestration v2 thread handoff", () => {
               responseByRunOrdinal: { 1: "First reply", 2: BRIEF },
               capturedTurns,
             }),
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CLAUDE_MODEL_SELECTION.instanceId,
               driver: CLAUDE_DRIVER,
               capabilities: ClaudeProviderCapabilitiesV2,
@@ -4162,7 +4254,7 @@ describe("orchestration v2 thread handoff", () => {
       }).pipe(
         Effect.provide(
           handoffLayer("handoff-busy", [
-            makeTestAdapter({
+            makeHandoffAdapter({
               instanceId: CODEX_MODEL_SELECTION.instanceId,
               driver: CODEX_DRIVER,
               capabilities: CodexProviderCapabilitiesV2,
