@@ -199,9 +199,29 @@ describe("right panel new-tab shortcut", () => {
     document.body.append(input);
     using _input = { [Symbol.dispose]: () => input.remove() };
     input.focus();
+    const trace: string[] = [];
+    const name = (el: unknown) =>
+      el instanceof Element
+        ? `${el.tagName}[${el.ariaLabel ?? el.getAttribute("role") ?? ""}]`
+        : "?";
+    const originalFocus = HTMLElement.prototype.focus;
+    using _spy = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      originalFocus.call(this, options);
+      const blocked = this.closest("[inert],[aria-hidden=true]");
+      trace.push(
+        `call ${name(this)} landed=${document.activeElement === this} vis=${getComputedStyle(this).visibility} blocked=${name(blocked)}`,
+      );
+    });
+    const onFocus = (event: FocusEvent) => trace.push(`${event.type} ${name(event.target)}`);
+    document.addEventListener("focusin", onFocus, true);
+    document.addEventListener("focusout", onFocus, true);
     expect((await press("t", { metaKey: true })).defaultPrevented).toBe(false);
     await press("y", { metaKey: true });
     expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    trace.push("ESCAPE");
     await press("Escape");
     expect(document.querySelector('[role="menu"]:not([data-closed])')).toBeNull();
     // The menu hands focus back to its trigger once its close finishes, a few frames later.
@@ -209,6 +229,18 @@ describe("right panel new-tab shortcut", () => {
     const trigger = screen.container.querySelector('[aria-label="Add panel surface"]');
     for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {
       await act(() => vi.advanceTimersToNextFrame());
+    }
+    if (document.activeElement !== trigger) {
+      // Temporary CI probe: this only fails on the CI runner or under full-suite load.
+      const state = () =>
+        `active=${document.activeElement?.tagName} menu=${document.querySelector('[role="menu"]')?.outerHTML.slice(0, 200) ?? "gone"} hasFocus=${document.hasFocus()} trigger=${trigger?.isConnected}`;
+      const before = state();
+      for (let frame = 0; frame < 100 && document.activeElement !== trigger; frame++) {
+        await act(() => vi.advanceTimersToNextFrame());
+      }
+      throw new Error(
+        `PROBE before: ${before} || after 100 frames: ${state()} || TRACE ${trace.join("; ")}`,
+      );
     }
     expect(document.activeElement).toBe(trigger);
   });

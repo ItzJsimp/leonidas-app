@@ -50,7 +50,6 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -1034,7 +1033,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
-  const addSurfaceTriggerId = useId();
+  const [addSurfaceMenuEscaped, setAddSurfaceMenuEscaped] = useState(false);
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
@@ -1328,16 +1327,15 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                 );
               })}
             </SortableTabList>
-            {/* The menu names its trigger: a shortcut opens it without a click, and
-                Escape must still hand focus back to the button. */}
             {props.open !== false ? (
               <Menu
                 open={addSurfaceMenuOpen}
-                onOpenChange={setAddSurfaceMenuOpen}
-                triggerId={addSurfaceTriggerId}
+                onOpenChange={(open, details) => {
+                  setAddSurfaceMenuEscaped(details.reason === "escape-key");
+                  setAddSurfaceMenuOpen(open);
+                }}
               >
                 <MenuTrigger
-                  id={addSurfaceTriggerId}
                   ref={addSurfaceTriggerRef}
                   render={
                     <Button
@@ -1356,6 +1354,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   sideOffset={6}
                   onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                   className="sm:max-w-72"
+                  // A shortcut opens this menu without a click, so name where Escape returns
+                  // focus. Other dismissals keep the default and leave focus where it went.
+                  {...(addSurfaceMenuEscaped ? { finalFocus: addSurfaceTriggerRef } : {})}
                 >
                   {addSurfaceActions.map((action) => {
                     const Icon = action.icon;
