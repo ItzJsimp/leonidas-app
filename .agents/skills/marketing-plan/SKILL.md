@@ -14,6 +14,8 @@ verified: "2026-10-04"
 source: "https://github.com/coreyhaines31/marketingskills (skills/marketing-plan)"
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: business
 ---
 
 # Marketing Plan

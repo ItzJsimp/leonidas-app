@@ -14,6 +14,8 @@ source: "https://github.com/vercel-labs/agent-skills (skills/react-best-practice
 category: code
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # Vercel React Best Practices

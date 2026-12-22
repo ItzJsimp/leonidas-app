@@ -5,6 +5,8 @@ category: code
 scope: structural
 distribution: private
 license: MIT
+metadata:
+  job: build
 ---
 
 # Leonidas releases

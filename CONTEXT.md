@@ -258,7 +258,7 @@ The short "where work stopped and what comes next" section on a task. The agent 
 _Avoid_: handoff (a transfer prompt), digest (a thread summary), status
 
 **Live plan**:
-A card's gates plus the agent's live to-do sub-steps. The first open gate is the current step. The agent starts each to-do line with "Gate N:", and a line with no prefix goes under the first open gate.
+The thread's current step plan. It holds the agent's latest to-do steps, in their current state only, with no revision history. When the thread links to a card, the card's gates show on top, with the steps nested under them. The first open gate is the current step. The agent starts each to-do line with "Gate N:", and a line with no prefix goes under the first open gate.
 _Avoid_: checklist, steps, progress
 
 **Proof close**:

@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { isListedSkillFile, readSkillDetail, resolveNeed } from "./SkillDetail.ts";
+import { isListedSkillFile, isSkillRoot, readSkillDetail, resolveNeed } from "./SkillDetail.ts";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -49,6 +49,24 @@ describe("isListedSkillFile", () => {
   it("rejects traversal out of a listed folder and non SKILL.md files", () => {
     expect(isListedSkillFile("/skills/a/../b/SKILL.md", listed)).toBe(false);
     expect(isListedSkillFile("/skills/a/notes.md", [{ path: "/skills/a/notes.md" }])).toBe(false);
+  });
+});
+
+describe("isSkillRoot", () => {
+  const home = NodePath.resolve("/home/u");
+  const listed = [{ path: NodePath.join(home, ".claude", "skills", "a", "SKILL.md") }];
+  const aios = NodePath.resolve("/aios");
+
+  it("accepts a project or AIOS root and the folder that holds a listed skill", () => {
+    expect(isSkillRoot(aios, [aios], [])).toBe(true);
+    expect(isSkillRoot(`${aios}${NodePath.sep}`, [aios], [])).toBe(true);
+    expect(isSkillRoot(home, [], listed)).toBe(true);
+  });
+
+  it("rejects any other folder, even one inside or above a known root", () => {
+    expect(isSkillRoot(NodePath.resolve("/etc"), [aios], listed)).toBe(false);
+    expect(isSkillRoot(NodePath.join(aios, "sub"), [aios], listed)).toBe(false);
+    expect(isSkillRoot(NodePath.resolve("/"), [aios], listed)).toBe(false);
   });
 });
 

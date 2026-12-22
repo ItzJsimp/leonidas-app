@@ -15,6 +15,8 @@ related: ["skills-index", "antigravity-harness-reference", "harness-matrix", "cl
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: ask
 ---
 
 # Claude Harness Reference : Complete Architecture & Tool Manual

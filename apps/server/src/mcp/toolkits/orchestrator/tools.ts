@@ -22,6 +22,8 @@ import {
   OrchestratorMcpDeleteScheduledTaskInput,
   OrchestratorMcpDeleteScheduledTaskResult,
   OrchestratorMcpAskUserInput,
+  OrchestratorMcpPlanUpdateInput,
+  OrchestratorMcpPlanUpdateResult,
   OrchestratorMcpAskUserResult,
   OrchestratorMcpRequestSecretInput,
   OrchestratorMcpRequestSecretResult,
@@ -306,6 +308,18 @@ const AskUserTool = Tool.make("leo_ask_user", {
   .annotate(Tool.Title, "Ask the user questions")
   .annotate(Tool.Destructive, false);
 
+const PlanUpdateTool = Tool.make("leo_plan_update", {
+  description:
+    "Write your step plan to the Leonidas plan card. Use it only when your harness has no native to-do tool (TodoWrite, update_plan or an ACP plan). Send the full list on every change: mark a step running when you start it and completed when it is done. Rewrite the list after a detour.",
+  parameters: OrchestratorMcpPlanUpdateInput,
+  success: OrchestratorMcpPlanUpdateResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Update the step plan")
+  .annotate(Tool.Destructive, false);
+
 export const CreateThreadsTool = Tool.make("leo_create_threads", {
   description:
     "Create new top-level threads in this checkout. Not delegation. One thread or its own worktree: `leo_thread_launch`. Project, branch, and worktree inherit.",
@@ -544,6 +558,7 @@ export const OrchestratorToolkit = Toolkit.make(
   FocusCheckTool,
   RequestSecretTool,
   AskUserTool,
+  PlanUpdateTool,
   CreateThreadsTool,
   ThreadListTool,
   ThreadReadTool,

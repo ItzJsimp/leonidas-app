@@ -15,6 +15,7 @@ related: ["skills-index", "graphify", "impeccable"]
 generated: false
 license: MIT
 metadata:
+  job: leonidas
   version: "2.17"
   author: tt-a1i
   based_on: Cocoon-AI/architecture-diagram-generator (MIT, v1.0)

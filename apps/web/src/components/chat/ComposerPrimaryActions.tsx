@@ -72,7 +72,7 @@ const formatPendingPrimaryActionLabel = (input: {
 };
 
 const messageActionPillClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary font-medium text-base text-primary-foreground shadow-xs outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary font-medium text-base text-primary-foreground shadow-xs outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
@@ -83,9 +83,14 @@ function dispatchActionLabel(action: "queue" | "steer" | "restart"): string {
   return action === "queue" ? "add to waiting messages" : "send now";
 }
 
+/** A visible focus ring on a filled round button, and a 44 px tap area on touch screens. */
+const ROUND_ACTION_CLASS =
+  "relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11";
+
 /** The round send button. The Command Center Ask box uses the same class, so both stay alike. */
 export const COMPOSER_SEND_BUTTON_CLASS = cn(
-  "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-[background-color,box-shadow,scale] duration-150 ease-out enabled:cursor-pointer enabled:inset-shadow-control-highlight active:scale-[0.97] active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+  ROUND_ACTION_CLASS,
+  "isolate flex h-9 w-9 items-center justify-center rounded-full shadow-xs transition-[background-color,box-shadow,scale] duration-150 ease-out enabled:cursor-pointer enabled:inset-shadow-control-highlight active:scale-[0.97] active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
   "bg-primary text-primary-foreground hover:bg-primary/90",
 );
 /** The up arrow inside the send button. */
@@ -154,6 +159,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           <button
             type="button"
             className={cn(
+              ROUND_ACTION_CLASS,
               "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none [&_svg]:pointer-events-none",
               insidePendingAction ? "size-8 sm:size-7" : "h-9 w-9 sm:h-8 sm:w-8",
             )}
@@ -283,10 +289,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           : isRunning
             ? "Send now"
             : "Send message";
-  const submitStatus = isEnvironmentUnavailable
-    ? "Computer not connected"
-    : (sendDisabledReason ??
-      (isConnecting
+  const submitStatus =
+    sendDisabledReason ??
+    (isEnvironmentUnavailable
+      ? "Computer not connected"
+      : isConnecting
         ? "Connecting"
         : isPreparingWorktree
           ? "Preparing separate copy"
@@ -294,7 +301,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             ? isEditingQueuedMessage
               ? "Updating waiting message"
               : "Sending message"
-            : null));
+            : null);
   const submitTooltip =
     submitStatus ??
     (compactsBeforeSend

@@ -26,7 +26,8 @@ import {
   missingReason,
   type JobTile,
 } from "./skillHome";
-import { useMissingNeeds } from "./skillQueries";
+import { useKeptSkillUpdates } from "./keptSkillUpdates";
+import { useMissingNeeds, useSkillUpdates } from "./skillQueries";
 import { skillRows } from "./skillRows";
 
 const ROW_FOCUS =
@@ -58,6 +59,7 @@ function SkillRow(props: {
   readonly text: RowText | undefined;
   readonly missing: ReadonlyArray<string> | undefined;
   readonly starred: boolean;
+  readonly update: boolean;
   readonly onOpen: () => void;
   readonly onToggleStar: () => void;
 }) {
@@ -78,6 +80,11 @@ function SkillRow(props: {
         <span className="line-clamp-1 text-xs text-muted-foreground">{text?.line}</span>
         {reason ? <span className="text-xs text-warning-foreground">{reason}</span> : null}
       </button>
+      {props.update ? (
+        <span className="shrink-0 rounded-md bg-update-surface px-1.5 py-0.5 text-xs text-update-foreground">
+          Update
+        </span>
+      ) : null}
       <button
         type="button"
         aria-label={props.starred ? `Unstar ${skill.name}` : `Star ${skill.name}`}
@@ -177,6 +184,13 @@ export function SkillsLibrary(props: {
     environmentId ?? null,
     lead ? skillRoot(lead, active?.root ?? null) : null,
   );
+  const { updates } = useSkillUpdates(
+    environmentId ?? null,
+    lead ? skillRoot(lead, active?.root ?? null) : null,
+  );
+  const { kept } = useKeptSkillUpdates();
+  const hasUpdate = (name: string) => updates[name] !== undefined && kept[name] !== updates[name];
+  const updateCount = skills.filter((skill) => hasUpdate(skill.name)).length;
   const home = buildSkillHome(skills, prefs, missing);
   const text = new Map(skillRows(skills, "").map((row) => [row.key, row]));
   const byName = new Map(
@@ -234,6 +248,7 @@ export function SkillsLibrary(props: {
       text={text.get(skill.name)}
       missing={missing[skill.name]}
       starred={prefs.starred.includes(skill.name)}
+      update={hasUpdate(skill.name)}
       onOpen={() => openSkill(skill.name)}
       onToggleStar={() => prefs.toggleStar(skill.name)}
     />
@@ -248,6 +263,7 @@ export function SkillsLibrary(props: {
     <>
       {home.ready} ready
       {home.mine.length > 0 ? ` · ${home.mine.length} made by you` : null}
+      {updateCount > 0 ? ` · ${updateCount} ${updateCount === 1 ? "update" : "updates"}` : null}
       {home.needsSetup > 0 ? (
         <>
           {" · "}

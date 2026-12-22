@@ -15,6 +15,8 @@ related: ["skills-index", "windows-debloat", "fix-my-computer", "drive-taxonomy"
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # PowerShell Master

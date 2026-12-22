@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-12-02
 source: "https://github.com/emilkowalski/skills (skills/improve-animations, MIT, commit f2a50de)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Improving Animations

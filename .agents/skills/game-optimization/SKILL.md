@@ -2,6 +2,7 @@
 name: "game-optimization"
 description: "Tune one PC game with evidence: find its engine and config files, measure a baseline, change one setting at a time, keep proven gains. Use when one game has low FPS, stutters or needs better settings."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

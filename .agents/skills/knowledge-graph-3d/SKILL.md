@@ -7,6 +7,8 @@ distribution: core
 disable-model-invocation: true
 argument-hint: "[brain name] [categories or existing app path]"
 license: MIT
+metadata:
+  job: build
 ---
 
 # 3D Brain

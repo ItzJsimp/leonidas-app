@@ -3803,6 +3803,50 @@ describe("OrchestratorMcpService askUser", () => {
     return serviceLayerUnderTest.pipe(Layer.provide(layerDependencies));
   }
 
+  it.effect("leo_plan_update dispatches the full step list for the active run", () =>
+    Effect.gen(function* () {
+      const dispatched: Array<Record<string, unknown>> = [];
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+        Effect.provide(makeAskLayer({ dispatched })),
+      );
+      const first = yield* mcp.planUpdate(scope, {
+        steps: [
+          { text: "Read the code", status: "running" },
+          { text: "Write the fix", status: "pending" },
+        ],
+      });
+      assert.deepEqual(first, { steps: 2, completed: 0 });
+      const rewrite = yield* mcp.planUpdate(scope, {
+        steps: [
+          { text: "Read the code", status: "completed" },
+          { text: "Fix the parser first", status: "running" },
+          { text: "Write the fix", status: "pending" },
+        ],
+        explanation: "The parser bug blocks the fix.",
+      });
+      assert.deepEqual(rewrite, { steps: 3, completed: 1 });
+      assert.equal(dispatched.length, 2);
+      assert.equal(dispatched[0]?.type, "plan.record");
+      assert.notEqual(dispatched[0]?.commandId, dispatched[1]?.commandId);
+      assert.equal(dispatched[1]?.explanation, "The parser bug blocks the fix.");
+      assert.deepEqual(dispatched[1]?.steps, [
+        { text: "Read the code", status: "completed" },
+        { text: "Fix the parser first", status: "running" },
+        { text: "Write the fix", status: "pending" },
+      ]);
+    }),
+  );
+
+  it.effect("leo_plan_update requires an active run", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const error = yield* mcp
+        .planUpdate(scope, { steps: [{ text: "One", status: "pending" }] })
+        .pipe(Effect.flip);
+      assert.equal(error.code, "parent_not_active");
+    }).pipe(Effect.provide(makeAskLayer({ includeActiveRun: false }))),
+  );
+
   it.effect("requires an active run owned by the caller session", () =>
     Effect.gen(function* () {
       const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;

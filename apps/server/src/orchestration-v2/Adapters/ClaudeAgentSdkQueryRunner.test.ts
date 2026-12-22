@@ -7,10 +7,12 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Path from "effect/Path";
 import * as Fiber from "effect/Fiber";
@@ -18,11 +20,13 @@ import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { ProviderEventLoggers } from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import {
   CLAUDE_AGENT_SDK_QUERY_PROTOCOL,
   ClaudeAgentSdkQueryRunner,
+  type ClaudeAgentSdkQueryRunnerError,
   layerQueryRunner,
 } from "./ClaudeAdapterV2.ts";
 
@@ -152,11 +156,23 @@ it.effect("stores how long the CLI took to send its first message", () =>
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("fails and closes a CLI that sends nothing after the first prompt", () =>
+/** A CLI that sends only what the test tells it to, and stays silent the rest of the time. */
+const withQuietCli = <E>(
+  test: (cli: {
+    readonly close: ReturnType<typeof vi.fn>;
+    readonly prompt: Effect.Effect<void, ClaudeAgentSdkQueryRunnerError>;
+    readonly reply: (message: object) => Effect.Effect<void>;
+    readonly exit: Fiber.Fiber<Exit.Exit<void, ClaudeAgentSdkQueryRunnerError>>;
+  }) => Effect.Effect<void, E>,
+) =>
   Effect.gen(function* () {
     const close = vi.fn();
+    let sent!: ReadableStreamDefaultController<object>;
+    const output = new ReadableStream<object>({ start: (controller) => void (sent = controller) });
+    const reader = output.getReader();
+    const received = yield* Queue.unbounded<object>();
     const query = vi.spyOn(ClaudeSdk, "query").mockReturnValue({
-      next: () => new Promise(() => {}),
+      next: () => reader.read(),
       close,
     } as unknown as ClaudeSdk.Query);
     yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
@@ -172,18 +188,25 @@ it.effect("fails and closes a CLI that sends nothing after the first prompt", ()
           permissionMode: "default",
         },
       });
-      const drain = yield* Stream.runDrain(session.messages).pipe(Effect.exit, Effect.forkChild);
-      // No prompt yet: a quiet CLI is normal.
-      yield* TestClock.adjust("10 minutes");
-      assert.equal(close.mock.calls.length, 0);
-      yield* session.offer({
-        type: "user",
-        message: { role: "user", content: "hi" },
-        parent_tool_use_id: null,
+      const exit = yield* session.messages.pipe(
+        Stream.runForEach((message) => Queue.offer(received, message)),
+        Effect.exit,
+        Effect.forkChild,
+      );
+      yield* test({
+        close,
+        prompt: session.offer({
+          type: "user",
+          message: { role: "user", content: "hi" },
+          parent_tool_use_id: null,
+        }),
+        reply: (message) =>
+          Effect.sync(() => sent.enqueue(message)).pipe(
+            Effect.andThen(Queue.take(received)),
+            Effect.asVoid,
+          ),
+        exit,
       });
-      yield* TestClock.adjust("5 minutes");
-      assert.isTrue(Exit.isFailure(yield* Fiber.join(drain)));
-      assert.equal(close.mock.calls.length, 1);
     }).pipe(
       Effect.provide(
         layerQueryRunner.pipe(
@@ -194,5 +217,64 @@ it.effect("fails and closes a CLI that sends nothing after the first prompt", ()
         ),
       ),
     );
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(NodeServices.layer));
+
+const failureMessage = (exit: Exit.Exit<void, ClaudeAgentSdkQueryRunnerError>) =>
+  Exit.isFailure(exit)
+    ? makeProviderFailure({ cause: Cause.squash(exit.cause), class: "transport_error" }).message
+    : "";
+
+it.effect("fails and closes a CLI that sends nothing after the first prompt", () =>
+  withQuietCli((cli) =>
+    Effect.gen(function* () {
+      // No prompt yet: a quiet CLI is normal.
+      yield* TestClock.adjust("10 minutes");
+      assert.equal(cli.close.mock.calls.length, 0);
+      yield* cli.prompt;
+      yield* TestClock.adjust("5 minutes");
+      const message = failureMessage(yield* Fiber.join(cli.exit));
+      assert.include(message, "Claude did not respond for 5 minutes");
+      assert.include(message, "Start a new thread");
+      assert.equal(cli.close.mock.calls.length, 1);
+    }),
+  ),
+);
+
+it.effect("fails and closes a CLI that goes silent after a follow-up prompt", () =>
+  withQuietCli((cli) =>
+    Effect.gen(function* () {
+      yield* cli.prompt;
+      yield* cli.reply({ type: "system", subtype: "init" });
+      yield* TestClock.adjust("1 minute");
+      yield* cli.reply({ type: "result", subtype: "success" });
+      yield* cli.prompt;
+      // The follow-up gets its own full 5 minutes.
+      yield* TestClock.adjust("299 seconds");
+      assert.equal(cli.close.mock.calls.length, 0);
+      yield* TestClock.adjust("1 second");
+      const message = failureMessage(yield* Fiber.join(cli.exit));
+      assert.include(message, "Claude did not respond for 5 minutes");
+      assert.notInclude(message, "new thread");
+      assert.equal(cli.close.mock.calls.length, 1);
+    }),
+  ),
+);
+
+it.effect("keeps a slow turn that already answered, also when a prompt arrives during it", () =>
+  withQuietCli((cli) =>
+    Effect.gen(function* () {
+      yield* cli.prompt;
+      yield* TestClock.adjust("299 seconds");
+      yield* cli.reply({ type: "system", subtype: "init" });
+      // A long tool call sends nothing.
+      yield* TestClock.adjust("30 minutes");
+      yield* cli.prompt;
+      yield* TestClock.adjust("30 minutes");
+      yield* cli.reply({ type: "result", subtype: "success" });
+      // An idle CLI with no prompt waits as long as the user does.
+      yield* TestClock.adjust("30 minutes");
+      yield* cli.reply({ type: "system", subtype: "status" });
+      assert.equal(cli.close.mock.calls.length, 0);
+    }),
+  ),
 );

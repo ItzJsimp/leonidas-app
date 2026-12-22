@@ -5673,11 +5673,36 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const snips = useDesktopSnips((file) => {
+  const [isPromptLibraryOpen, setIsPromptLibraryOpen] = useState(false);
+  // The toolbar children below are memoized: handlers they receive keep one identity, so a
+  // keystroke does not re-render them.
+  const onSnipFile = useStableCallback((file: File) => {
     void addComposerAttachments([file]).then((inserted) => {
       if (!inserted) focusComposer();
     });
   });
+  const getPromptNow = useStableCallback(() => promptRef.current);
+  const onAttachClick = useStableCallback(() => attachmentInputRef.current?.click());
+  const onSelectSkill = useStableCallback((skillName: string) =>
+    setPrompt(prefixPromptWithSkill(promptRef.current, skillName)),
+  );
+  const renderPromptLibrary = useStableCallback((close: () => void) => (
+    <ComposerPromptLibrary
+      environmentId={environmentId}
+      projectId={savedItemsProjectId}
+      draft={promptRef.current}
+      onUse={(body) => {
+        setPrompt(insertPromptText(promptRef.current, body));
+        close();
+        focusComposer();
+      }}
+      onManage={() => {
+        close();
+        setIsPromptLibraryOpen(true);
+      }}
+    />
+  ));
+  const snips = useDesktopSnips(onSnipFile);
   const autoPick = useAutoPickSkills({
     environmentId,
     cwd: gitCwd ?? null,
@@ -5689,10 +5714,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     openRouterModel: "openrouter/free",
     groqModel: "qwen/qwen3.8-27b",
     localModel: "",
-    getPrompt: () => promptRef.current,
+    getPrompt: getPromptNow,
     setPrompt,
   });
-  const [isPromptLibraryOpen, setIsPromptLibraryOpen] = useState(false);
+  const savedItemsSheet = useMemo(
+    () => ({ open: isPromptLibraryOpen, onOpenChange: setIsPromptLibraryOpen }),
+    [isPromptLibraryOpen],
+  );
 
   // Render
   // ------------------------------------------------------------------
@@ -6769,30 +6797,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             }}
                           />
                           <ComposerPlusMenu
-                            onAttach={() => attachmentInputRef.current?.click()}
+                            onAttach={onAttachClick}
                             attachShortcutLabel={attachShortcutLabel}
                             snips={snips}
                             skills={selectedProviderSkills}
-                            onSelectSkill={(skillName) =>
-                              setPrompt(prefixPromptWithSkill(promptRef.current, skillName))
-                            }
+                            onSelectSkill={onSelectSkill}
                             autoPick={autoPick}
-                            renderLibrary={(close) => (
-                              <ComposerPromptLibrary
-                                environmentId={environmentId}
-                                projectId={savedItemsProjectId}
-                                draft={prompt}
-                                onUse={(body) => {
-                                  setPrompt(insertPromptText(promptRef.current, body));
-                                  close();
-                                  focusComposer();
-                                }}
-                                onManage={() => {
-                                  close();
-                                  setIsPromptLibraryOpen(true);
-                                }}
-                              />
-                            )}
+                            renderLibrary={renderPromptLibrary}
                           />
                           <ComposerSavedItems
                             environmentId={environmentId}
@@ -6803,18 +6814,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             interactionMode={interactionMode}
                             canSave={canOperateThread}
                             threadId={routeKind === "server" ? activeThreadId : null}
-                            sheet={{
-                              open: isPromptLibraryOpen,
-                              onOpenChange: setIsPromptLibraryOpen,
-                            }}
+                            sheet={savedItemsSheet}
                           />
-                          <ComposerSnipButton
-                            onSnip={(file) => {
-                              void addComposerAttachments([file]).then((inserted) => {
-                                if (!inserted) focusComposer();
-                              });
-                            }}
-                          />
+                          <ComposerSnipButton onSnip={onSnipFile} />
                         </>
                       ) : null}
                       {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}

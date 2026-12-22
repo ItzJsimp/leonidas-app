@@ -56,7 +56,7 @@ export function OwnerCell({
     .filter(Boolean)
     .join(" ");
   const className = cn(
-    "inline-flex min-w-0 items-center gap-1.5 text-xs",
+    "inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs",
     owner ? "text-foreground" : "text-muted-foreground",
   );
   const content = (

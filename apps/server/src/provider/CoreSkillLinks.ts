@@ -5,6 +5,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - the folder hash needs sha256, and Effect has no hash of file bytes.
 import * as NodeCrypto from "node:crypto";
 
+import * as Data from "effect/Data";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -294,4 +296,116 @@ export const syncAiosCoreSkills = Effect.fn("syncAiosCoreSkills")(function* (inp
       );
     }
   }
+});
+
+export interface CoreSkillUpdate {
+  /** "update": a managed copy you edited, and core has a newer version. "differs": your own copy of a core skill. */
+  readonly kind: "update" | "differs";
+  readonly coreText: string;
+  /** A fingerprint of the core folder, so "keep mine" can last until core changes again. */
+  readonly coreHash: string;
+}
+
+// The backups sit beside the skill folder, not inside it, so no skill scan lists them.
+const CORE_SKILLS_BACKUP_DIR = ".leonidas-skill-backups";
+
+const MAX_CORE_TEXT_BYTES = 256 * 1024;
+
+class CoreSkillUpdateError extends Data.TaggedError("CoreSkillUpdateError")<{
+  readonly message: string;
+}> {}
+
+const locateSkill = Effect.fn("CoreSkillLinks.locateSkill")(function* (input: {
+  readonly sourceDir: string;
+  readonly skillFile: string;
+}) {
+  const path = yield* Path.Path;
+  const folder = path.dirname(input.skillFile);
+  const name = path.basename(folder);
+  if (!manifestRowPattern.test(name)) return null;
+  const coreFolder = path.join(input.sourceDir, name);
+  // The core copy itself, as Claude loads it, is never an update of itself.
+  if (path.resolve(coreFolder) === path.resolve(folder)) return null;
+  return { folder, name, coreFolder, targetDir: path.dirname(folder) };
+});
+
+/**
+ * Says whether a listed skill file has a core version to compare with. Only SKILL.md text counts,
+ * because that is what the page shows. An untouched managed copy is null: the next sync updates it.
+ * An edited copy whose core version did not change since it was installed is null too.
+ */
+export const readCoreSkillUpdate = Effect.fn("readCoreSkillUpdate")(function* (input: {
+  readonly sourceDir: string;
+  readonly skillFile: string;
+}) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const found = yield* locateSkill(input);
+  if (found === null || (yield* isLink(found.folder))) return null;
+  const read = (file: string) =>
+    fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
+  const coreText = yield* read(path.join(found.coreFolder, "SKILL.md"));
+  const mineText = yield* read(input.skillFile);
+  if (coreText === undefined || mineText === undefined || coreText === mineText) return null;
+  const coreHash = yield* hashTree(found.coreFolder);
+  const mineHash = yield* hashTree(found.folder);
+  if (coreHash === undefined || mineHash === undefined) return null;
+  const recorded = (yield* readManifest(path.join(found.targetDir, CORE_SKILLS_MANIFEST_FILE)))[
+    found.name
+  ];
+  if (recorded !== undefined && (mineHash === recorded || coreHash === recorded)) return null;
+  return {
+    kind: recorded === undefined ? "differs" : "update",
+    coreText: coreText.slice(0, MAX_CORE_TEXT_BYTES),
+    coreHash,
+  } satisfies CoreSkillUpdate;
+});
+
+/**
+ * Puts the core version of a skill in place of the user's copy. The user's folder is moved to a
+ * backup first, so nothing is lost. A managed copy's manifest row follows, so the next sync sees an
+ * untouched copy. Returns the backup folder.
+ */
+export const takeCoreSkill = Effect.fn("takeCoreSkill")(function* (input: {
+  readonly sourceDir: string;
+  readonly skillFile: string;
+}) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const found = yield* locateSkill(input);
+  const update = yield* readCoreSkillUpdate(input);
+  if (found === null || update === null) {
+    return yield* Effect.fail(
+      new CoreSkillUpdateError({ message: "This skill has no newer core version to take." }),
+    );
+  }
+  const stamp = DateTime.formatIso(yield* DateTime.now).replaceAll(/[:.]/g, "-");
+  const backup = path.join(
+    path.dirname(found.targetDir),
+    CORE_SKILLS_BACKUP_DIR,
+    `${found.name}-${stamp}`,
+  );
+  yield* fileSystem.makeDirectory(path.dirname(backup), { recursive: true });
+  yield* fileSystem.rename(found.folder, backup);
+  yield* copyTree(found.coreFolder, found.folder).pipe(
+    Effect.tapError(() =>
+      fileSystem
+        .remove(found.folder, { recursive: true, force: true })
+        .pipe(Effect.andThen(fileSystem.rename(backup, found.folder)), Effect.ignore),
+    ),
+  );
+  const manifestFile = path.join(found.targetDir, CORE_SKILLS_MANIFEST_FILE);
+  const rows = yield* readManifest(manifestFile);
+  if (rows[found.name] !== undefined) {
+    const copied = yield* hashTree(found.folder);
+    if (copied !== undefined) {
+      const draft = `${manifestFile}.tmp`;
+      yield* fileSystem.writeFileString(
+        draft,
+        yield* encodeManifestFile({ version: 1, skills: { ...rows, [found.name]: copied } }),
+      );
+      yield* fileSystem.rename(draft, manifestFile);
+    }
+  }
+  return backup;
 });
