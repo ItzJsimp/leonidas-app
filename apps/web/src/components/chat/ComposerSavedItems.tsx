@@ -18,7 +18,7 @@ import {
   RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CommandId,
   type EnvironmentId,
@@ -96,7 +96,7 @@ type Props = {
 };
 
 /** Server-backed saves are separate from the composer's local attachment-capable stash. */
-export function ComposerSavedItems(props: Props) {
+export const ComposerSavedItems = memo(function ComposerSavedItems(props: Props) {
   const workspace = useProjectAiosWorkspace(
     props.projectId ? { environmentId: props.environmentId, projectId: props.projectId } : null,
   );
@@ -250,7 +250,7 @@ export function ComposerSavedItems(props: Props) {
       </Sheet>
     </>
   );
-}
+});
 
 function FilterMenu<T extends string>(props: {
   label: string;

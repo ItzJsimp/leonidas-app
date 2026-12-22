@@ -5,7 +5,7 @@ import {
   type ServerProviderSkill,
 } from "@t3tools/contracts";
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -220,5 +220,5 @@ export function useAutoPickSkills(props: {
     });
   }, [askModel, cap, engine, getPrompt, projectText, setPrompt, skills]);
 
-  return { pick, busy, hasText, nudge };
+  return useMemo(() => ({ pick, busy, hasText, nudge }), [pick, busy, hasText, nudge]);
 }
