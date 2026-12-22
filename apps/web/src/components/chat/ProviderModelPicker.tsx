@@ -260,7 +260,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }
       >
         <span
-          className={cn("flex min-w-0 flex-1 items-center", size === "xs" ? "gap-1" : "gap-1.5")}
+          className={cn(
+            "flex min-w-0 flex-1 items-center",
+            size === "xs" ? "gap-1" : "gap-1.5",
+            // On a phone, a label with no room wraps to a hidden second line instead of covering the next button.
+            "@max-[400px]/composer-surface:h-5 @max-[400px]/composer-surface:flex-wrap @max-[400px]/composer-surface:overflow-hidden",
+          )}
         >
           {selectedEntries && props.triggerLabel === undefined ? (
             <span className="flex shrink-0 items-center -space-x-1" aria-hidden="true">
@@ -315,7 +320,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             <TooltipPopup side="top">{triggerTooltipContent}</TooltipPopup>
           </Tooltip>
           {props.effortLabel && props.triggerLabel === undefined && !selectedEntries ? (
-            <>
+            <span className={cn("flex shrink-0 items-center", size === "xs" ? "gap-1" : "gap-1.5")}>
               <span className="h-3 w-px shrink-0 bg-border" aria-hidden="true" />
               <span
                 className="shrink-0 text-muted-foreground"
@@ -323,7 +328,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               >
                 {props.effortLabel}
               </span>
-            </>
+            </span>
           ) : null}
           {props.speedIcon && activeEntry && props.triggerLabel === undefined ? (
             <TraitsSpeedIcon

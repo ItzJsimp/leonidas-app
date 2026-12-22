@@ -2,7 +2,7 @@ import { type ProviderInstanceId, type ServerProvider } from "@t3tools/contracts
 import { memo } from "react";
 import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
@@ -110,6 +110,9 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
       ? `${providerName} ${status.version ?? ""} is ${incompatible.status === "broken" ? "broken" : "not supported"}`
       : `${providerName} needs your attention`;
   const message = incompatible?.message ?? getProviderStatusMessage(status);
+  const showsSetup = onOpenProviderSetup !== undefined && hasProviderSetup(status);
+  // The title and the Sign in button already say it.
+  const showsMessage = !(isUnauthenticated && showsSetup && message.startsWith(title));
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
 
@@ -124,20 +127,27 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
         <InfoIcon />
         <AlertTitle>{title}</AlertTitle>
         <AlertDescription>
-          <Tooltip>
-            <TooltipTrigger render={<div className="line-clamp-3" />}>{message}</TooltipTrigger>
-            <TooltipPopup side="top" className="whitespace-pre-wrap">
-              {message}
-            </TooltipPopup>
-          </Tooltip>
-          {onOpenProviderSetup && hasProviderSetup(status) ? (
-            <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
+          {showsMessage ? (
+            <Tooltip>
+              <TooltipTrigger render={<div className="line-clamp-3" />}>{message}</TooltipTrigger>
+              <TooltipPopup side="top" className="whitespace-pre-wrap">
+                {message}
+              </TooltipPopup>
+            </Tooltip>
+          ) : null}
+          {showsSetup ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              onClick={() => onOpenProviderSetup(status.instanceId)}
+            >
               {!status.installed
                 ? "Install"
                 : status.auth.status === "unauthenticated"
                   ? "Sign in"
                   : "Open AI account setup"}
-            </InlineButton>
+            </Button>
           ) : null}
         </AlertDescription>
         <AlertAction>
