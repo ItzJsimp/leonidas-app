@@ -757,6 +757,11 @@ export type OrchestrationV2SubagentWorkflow = typeof OrchestrationV2SubagentWork
  */
 const DedupedBodyMarker = Schema.optionalKey(Schema.Literal(true));
 
+const OrchestrationV2HelperCard = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  gate: Schema.optional(PositiveInt),
+});
+
 export const OrchestrationV2Subagent = Schema.Struct({
   id: NodeId,
   threadId: ThreadId,
@@ -773,6 +778,9 @@ export const OrchestrationV2Subagent = Schema.Struct({
   title: Schema.NullOr(Schema.String),
   /** The acceptance check the app ran when the task finished, for its report. */
   checkReport: Schema.optional(Schema.String),
+  checkPassed: Schema.optional(Schema.Boolean),
+  /** The task card this helper works on, and the Done when item its check proves. */
+  card: Schema.optional(OrchestrationV2HelperCard),
   model: Schema.NullOr(Schema.String),
   modelSelection: Schema.optional(ModelSelection),
   /** One-time fallback when the first provider fails before changing files. */
@@ -3189,6 +3197,7 @@ export const OrchestrationV2Command = Schema.Union([
     fallbackModelSelection: Schema.optional(ModelSelection),
     routingReason: Schema.optional(TrimmedNonEmptyString),
     persona: Schema.optional(OrchestrationV2ThreadPersona),
+    card: Schema.optional(OrchestrationV2HelperCard),
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),

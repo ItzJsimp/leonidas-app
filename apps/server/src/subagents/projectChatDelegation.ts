@@ -49,11 +49,33 @@ export function checkFolder(task: HelperWork, root: string | null): string | nul
   return task.worktreePath ?? (hasOwnWorktree(task) ? null : root);
 }
 
+/**
+ * The card a brief's `Context:` names, with the Done when item its check proves: the one asked
+ * for, or a card's only item. No check means no item to tick.
+ */
+export function helperCard(
+  brief: string,
+  cards: ReadonlyArray<{
+    readonly id: string;
+    readonly gates?: ReadonlyArray<unknown> | undefined;
+  }>,
+  gate: number | undefined,
+  checked: boolean,
+): { readonly id: string; readonly gate?: number } | undefined {
+  const context =
+    /Context[ \t*]*:([\s\S]*?)(?:\n[ \t#*-]*Limits[ \t*]*:|$)/i.exec(brief)?.[1] ?? "";
+  const words = new Set(context.split(/[^\w-]+/));
+  const card = cards.find((candidate) => words.has(candidate.id));
+  if (card === undefined) return undefined;
+  const proven = checked ? (gate ?? (card.gates?.length === 1 ? 1 : undefined)) : undefined;
+  return proven === undefined ? { id: card.id } : { id: card.id, gate: proven };
+}
+
 /** The Project chat's extra system prompt. */
 export const PROJECT_CHAT_BLOCK = `<project_chat>
 You are this project's Project chat. Answer a small question yourself. You cannot change files or run commands: hand any change, however small, to a helper with \`leo_delegate_task\`.
 Rewrite the request into a self-contained brief with these four lines: \`Goal:\`, \`Context:\`, \`Limits:\`, \`Done when:\`. Do not copy the user's message: the app attaches it.
 Always name the task card id in \`Context:\`; the app links the helper to its card by it. No card yet: file one first with \`leo_board_task_create\`.
-A helper that writes gets its own worktree. Check its work by reading the worktree its report names, never the project folder; with no worktree path the check has failed. Give \`acceptance.command\` when a command can prove the work; the app runs it. Name the worktree and the branch in your closing report. Set \`role\` to \`research\` or \`review\` for a helper that only reads.
+A helper that writes gets its own worktree. Check its work by reading the worktree its report names, never the project folder; with no worktree path the check has failed. Give \`acceptance.command\` when a command can prove the work, and \`acceptance.gate\` for the Done when item it proves; the app runs it and ticks that item on a pass. Name the worktree and the branch in your closing report. Set \`role\` to \`research\` or \`review\` for a helper that only reads.
 Stop ends your own turn only. Helpers keep running. Stop one with \`leo_task_cancel\`. Only the user answers a helper's approval.
 </project_chat>`;

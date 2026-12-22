@@ -3,6 +3,7 @@ import type {
   FeedEventDraft,
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
+  OrchestrationV2Subagent,
   Project,
   TaskBoardTask,
   ThreadId,
@@ -91,7 +92,8 @@ export type AutoLogEvent =
       readonly type: "run.updated";
       readonly threadId: ThreadId;
       readonly payload: AutoLogRun;
-    };
+    }
+  | { readonly type: "subagent.updated"; readonly payload: OrchestrationV2Subagent };
 
 /**
  * Keeps the cards a chat already works on current: later messages and each run outcome go to the
@@ -288,12 +290,44 @@ export const makeAutoLog = (deps: {
       }
     });
 
+  // A helper working on a card claims it for the Project chat, and a passed check ticks the one
+  // item it proves. Nothing here closes a card: that still needs proof for every item.
+  const logHelper = Effect.fn("TaskAutoLog.logHelper")(function* (helper: OrchestrationV2Subagent) {
+    const card = helper.card;
+    if (card === undefined) return;
+    const passed =
+      helper.status === "completed" && helper.checkPassed === true && card.gate !== undefined;
+    if (helper.status !== "running" && !passed) return;
+    const projects = yield* deps.allProjects;
+    const task = (yield* tasks(projects)).find((candidate) => candidate.id === card.id);
+    const marker = `[${passed ? "check" : "helper"} ${helper.id}]`;
+    if (task === undefined || hasMarker(task, marker)) return;
+    yield* taskBoard.cardUpdate(
+      {
+        taskId: task.id,
+        actor: ACTOR,
+        ...(task.status === "todo" ? { status: "in_progress" as const } : {}),
+        ...(isLinked(task, helper.threadId) || task.claimedAgent?.threadId !== undefined
+          ? {}
+          : { agent: { threadId: helper.threadId } }),
+        ...(passed ? { check: [{ item: card.gate!, done: true }] } : {}),
+        note: passed
+          ? `The helper's check passed. ${marker}`
+          : `A helper started on this task. ${marker}`,
+      },
+      projects,
+    );
+  });
+
   const skip = (what: string) => (cause: Cause.Cause<unknown>) =>
     Effect.logWarning(`task auto-log skipped: ${what}`, { cause: Cause.pretty(cause) });
 
   const handle = (event: AutoLogEvent) => {
     if (event.type === "message.updated" && isLoggableRequest(event.payload)) {
       return logRequest(event.payload).pipe(Effect.catchCause(skip("request")));
+    }
+    if (event.type === "subagent.updated") {
+      return logHelper(event.payload).pipe(Effect.catchCause(skip("helper")));
     }
     if (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) {
       return logOutcome(event.threadId, event.payload).pipe(Effect.catchCause(skip("outcome")));
@@ -529,7 +563,9 @@ export const make = Effect.gen(function* () {
           ? log.handle({ type: event.type, payload: event.payload })
           : event.type === "run.updated"
             ? log.handle({ type: event.type, threadId: event.threadId, payload: event.payload })
-            : Effect.void,
+            : event.type === "subagent.updated"
+              ? log.handle({ type: event.type, payload: event.payload })
+              : Effect.void,
       ),
     );
   });

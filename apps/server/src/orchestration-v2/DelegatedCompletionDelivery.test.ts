@@ -535,6 +535,7 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
         interactionMode: "default",
         completionWake: "always",
         workspaceStrategy: { type: "worktree", baseRef: "HEAD" },
+        card: { id: "task-report", gate: 1 },
       });
       const task = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!;
       const childThreadId = task.childThreadId!;
@@ -573,6 +574,9 @@ it.layer(layerTest)("delegated completion delivery repairs", (it) => {
       );
       const parent = yield* orchestrator.getThreadProjection(threadId);
       assert.equal(parent.subagents[0]?.worktreePath, worktreePath);
+      // What the card log reads: which card, which item, and whether its check passed.
+      assert.deepEqual(parent.subagents[0]?.card, { id: "task-report", gate: 1 });
+      assert.equal(parent.subagents[0]?.checkPassed, true);
       // The verdict is stored by the time the report exists; nothing has read the task.
       const stored = Option.getOrThrow(yield* checks.lookup(task.id));
       assert.equal(stored.result?.verdict, "pass");

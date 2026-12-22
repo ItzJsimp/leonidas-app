@@ -7619,6 +7619,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         model: command.modelSelection.model,
         fallbackModelSelection: command.fallbackModelSelection,
         routingReason: command.routingReason,
+        ...(command.card === undefined ? {} : { card: command.card }),
         ...(command.completionWake === undefined ? {} : { completionWake: command.completionWake }),
         ...(command.workspaceStrategy !== undefined
           ? { workspaceStrategy: command.workspaceStrategy }
@@ -11742,6 +11743,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         verdict == null
           ? {}
           : {
+              checkPassed: verdict.verdict === "pass",
               checkReport: `Acceptance check \`${verdict.command}\`: ${verdict.verdict}${
                 verdict.verdict === "pass" || verdict.outputTail === ""
                   ? ""

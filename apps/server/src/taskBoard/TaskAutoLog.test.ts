@@ -322,6 +322,46 @@ describe("TaskAutoLog persistence", () => {
     ).pipe(Effect.provide(ProjectionStore.layerMemory)),
   );
 
+  it.effect("claims the card a helper works on and ticks only the item its check proves", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const card = yield* board.cardCreate(
+          {
+            title: "Fix the typo in the readme",
+            actor: "Mob",
+            projectSlug: "leonidas-code",
+            gates: ["The readme reads right", "The docs build passes"],
+            overrideCheck: true,
+          },
+          [project],
+        );
+        const log = newLog();
+        const helper = (patch: Record<string, unknown>) =>
+          log.handle({
+            type: "subagent.updated",
+            payload: {
+              id: "node:helper",
+              threadId: "thread-1",
+              card: { id: card.id, gate: 1 },
+              ...patch,
+            },
+          } as unknown as AutoLogEvent);
+        const current = () =>
+          board.workspace([project]).pipe(Effect.map((workspace) => workspace.tasks[0]!));
+        yield* helper({ status: "running" });
+        expect((yield* current()).status).toBe("in_progress");
+        expect((yield* current()).claimedAgent?.threadId).toBe("thread-1");
+        yield* helper({ status: "completed", checkPassed: false });
+        expect((yield* current()).checklist?.done).toBe(0);
+        yield* helper({ status: "completed", checkPassed: true });
+        yield* helper({ status: "completed", checkPassed: true });
+        const done = yield* current();
+        expect(done.gates?.map((gate) => gate.done)).toEqual([true, false]);
+        expect(done.status).toBe("in_progress");
+      }),
+    ),
+  );
+
   it.effect("keeps a parent with an open child in progress after a note and a finished run", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {

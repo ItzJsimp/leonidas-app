@@ -1511,8 +1511,14 @@ describe("OrchestratorMcpService provider resolution", () => {
           ]),
         }),
         adapterRegistryLayer([codexInstanceId, antigravityInstanceId]),
-        noProjects,
-        Layer.mock(TaskBoardService.TaskBoardService)({}),
+        Layer.mock(ProjectService.ProjectService)({
+          getById: () => Effect.succeedNone,
+          snapshot: Effect.succeed({ projects: [], updatedAt: "2026-01-01" } as never),
+        }),
+        Layer.mock(TaskBoardService.TaskBoardService)({
+          workspace: () =>
+            Effect.succeed({ tasks: [{ id: "task-fix-typo", gates: [{}] }] } as never),
+        }),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       );
@@ -1533,14 +1539,20 @@ describe("OrchestratorMcpService provider resolution", () => {
         assert.include(refused.message, "Done when");
         yield* service.delegateTask(scope, {
           ...input,
-          task: "Goal: fix the typo\nContext: settings page\nLimits: title only\nDone when: it reads right",
+          task: "Goal: fix the typo\nContext: card task-fix-typo, settings page\nLimits: title only\nDone when: it reads right",
           clientRequestId: "brief-ok",
+          acceptance: { command: "exit 0" },
         });
         const commands = yield* Ref.get(dispatched);
         assert.equal(commands.length, 1);
-        const request = commands[0] as { task: string; workspaceStrategy?: unknown };
+        const request = commands[0] as {
+          task: string;
+          workspaceStrategy?: unknown;
+          card?: unknown;
+        };
         assert.deepEqual(request.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
         assert.include(request.task, "> fix the title typo");
+        assert.deepEqual(request.card, { id: "task-fix-typo", gate: 1 });
       }).pipe(Effect.provide(serviceLayerUnderTest.pipe(Layer.provide(layerDependencies))));
     }),
   );

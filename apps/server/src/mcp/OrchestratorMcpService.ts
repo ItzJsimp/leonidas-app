@@ -108,6 +108,7 @@ import { resolveDelegateContext } from "../subagents/delegateContext.ts";
 import {
   briefWithOriginalWords,
   checkFolder,
+  helperCard,
   helperWrites,
   missingBriefParts,
 } from "../subagents/projectChatDelegation.ts";
@@ -3221,6 +3222,18 @@ const make = Effect.gen(function* () {
               .join(", ")}.`,
           );
         }
+        // The card the brief's Context names, so the app can show it in progress and tick it.
+        const namedCard = fromProjectChat
+          ? helperCard(
+              input.task,
+              yield* boardWorkspace.pipe(
+                Effect.map((workspace) => workspace.tasks),
+                Effect.catchCause(() => Effect.succeed([])),
+              ),
+              input.acceptance?.gate,
+              input.acceptance !== undefined,
+            )
+          : undefined;
         // A worktree when asked for, and by default for a Project chat helper that writes.
         const wantsWorktree =
           input.workspaceStrategy === undefined &&
@@ -3394,6 +3407,7 @@ const make = Effect.gen(function* () {
                 }),
             runtimeMode,
             interactionMode,
+            ...(namedCard === undefined ? {} : { card: namedCard }),
             // Async delegations wake the parent on every child terminal; wait
             // delegations deliver through the blocking tool call, so a wake is
             // only needed if the parent settled first (timeout, disconnect).
