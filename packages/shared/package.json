@@ -123,6 +123,10 @@
       "types": "./src/taskCreateCheck.ts",
       "import": "./src/taskCreateCheck.ts"
     },
+    "./projectWork": {
+      "types": "./src/projectWork.ts",
+      "import": "./src/projectWork.ts"
+    },
     "./taskPresence": {
       "types": "./src/taskPresence.ts",
       "import": "./src/taskPresence.ts"
