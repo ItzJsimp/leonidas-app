@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -205,6 +206,25 @@ describe("right panel new-tab shortcut", () => {
     await press("Escape");
     expect(document.querySelector('[role="menu"]:not([data-closed])')).toBeNull();
     // The menu hands focus back to its trigger once its close finishes, a few frames later.
+    // Timers are fake here, so advance them instead of polling in real time.
+    const trigger = screen.container.querySelector('[aria-label="Add panel surface"]');
+    for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {
+      await act(() => vi.advanceTimersToNextFrame());
+    }
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("returns focus on Escape when the pointer rests where the menu opens", async () => {
+    const spot = document.createElement("div");
+    spot.style.cssText = "position:fixed;left:5px;top:50px;width:2px;height:2px;z-index:9999";
+    document.body.append(spot);
+    await userEvent.hover(spot);
+    spot.remove();
+
+    await using screen = await renderPanel();
+    await press("t", { metaKey: true });
+    expect(document.querySelector('[role="menu"]')?.matches(":hover")).toBe(true);
+    await press("Escape");
     // Timers are fake here, so advance them instead of polling in real time.
     const trigger = screen.container.querySelector('[aria-label="Add panel surface"]');
     for (let frame = 0; frame < 10 && document.activeElement !== trigger; frame++) {

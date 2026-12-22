@@ -1033,7 +1033,6 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
-  const [addSurfaceMenuEscaped, setAddSurfaceMenuEscaped] = useState(false);
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
@@ -1331,14 +1330,10 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
               <Menu
                 open={addSurfaceMenuOpen}
                 onOpenChange={(open, details) => {
-                  setAddSurfaceMenuEscaped(details.reason === "escape-key");
+                  // Closing under a resting pointer also reports a hover close. Base UI would
+                  // then skip returning focus to the button, so drop that second close.
+                  if (!open && !addSurfaceMenuOpen) return details.cancel();
                   setAddSurfaceMenuOpen(open);
-                }}
-                // A shortcut opens this menu without a click, and the menu then has no
-                // button to return to. Escape alone puts focus back; choosing an item or
-                // clicking elsewhere leaves focus where it went.
-                onOpenChangeComplete={(open) => {
-                  if (!open && addSurfaceMenuEscaped) addSurfaceTriggerRef.current?.focus();
                 }}
               >
                 <MenuTrigger
