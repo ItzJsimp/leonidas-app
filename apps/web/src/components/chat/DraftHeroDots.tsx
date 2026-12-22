@@ -14,8 +14,8 @@ const SPRITE_PX = 64;
  * Slow soft red dots behind every chat, dimmer behind an active chat. They
  * always drift (Jake's choice: the drift is slow, so it ignores the system
  * reduced-motion setting). The Calm motion setting is the one switch that
- * freezes them: they are drawn once and stay still. The browser stops
- * animation frames in a hidden window, so it costs nothing there.
+ * freezes them: they are drawn once and stay still. The loop also stops while
+ * the canvas is off screen or the window is hidden.
  */
 export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -50,12 +50,22 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
       last = now;
       draw();
     };
-    const stop = () => cancelAnimationFrame(frame);
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
     const start = () => {
-      stop();
+      if (frame) return;
       last = performance.now();
       frame = requestAnimationFrame(tick);
     };
+    // Calm motion and a phone draw the dots once and keep them still: a 30 fps canvas drains the battery.
+    const still = calmMotion || window.matchMedia("(pointer: coarse)").matches;
+    let onScreen = false;
+    // A maximized side panel squeezes the chat to zero width, which the screen
+    // observer still counts as on screen, so the size is checked too.
+    const sync = () =>
+      !still && onScreen && width > 0 && height > 0 && !document.hidden ? start() : stop();
     const resize = () => {
       // shortcut: 1x pixel ratio, soft dots do not need more, upgrade if they look blocky.
       width = canvas.clientWidth;
@@ -79,14 +89,23 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
         spriteCtx.fillRect(0, 0, SPRITE_PX, SPRITE_PX);
       }
       draw();
+      sync();
     };
 
     const unobserve = observeResize(canvas, resize);
-    // Calm motion and a phone draw the dots once and keep them still: a 30 fps canvas drains the battery.
-    if (!calmMotion && !window.matchMedia("(pointer: coarse)").matches) start();
+    const screenObserver = new IntersectionObserver((entries) => {
+      onScreen = entries.at(-1)?.isIntersecting ?? false;
+      sync();
+    });
+    if (!still) {
+      screenObserver.observe(canvas);
+      document.addEventListener("visibilitychange", sync);
+    }
     return () => {
       stop();
       unobserve();
+      screenObserver.disconnect();
+      document.removeEventListener("visibilitychange", sync);
     };
   }, [calmMotion]);
 
