@@ -315,3 +315,22 @@ describe("right panel tab middle click", () => {
     expect(onActivate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("unavailable surface reasons", () => {
+  const reason = "Send the first message to see changes.";
+
+  it("tells an unsent chat in a Git repo to send a message, in both menus", async () => {
+    await using screen = await renderPanel({ diffNeedsFirstMessage: true });
+    expect(screen.container.textContent).toContain(reason);
+    expect(screen.container.textContent).not.toContain("Needs a chat in a Git project.");
+
+    await press("t", { metaKey: true });
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain(reason);
+  });
+
+  it("keeps the Git project reason outside a Git repo", async () => {
+    await using screen = await renderPanel();
+    expect(screen.container.textContent).toContain("Needs a chat in a Git project.");
+    expect(screen.container.textContent).not.toContain(reason);
+  });
+});
