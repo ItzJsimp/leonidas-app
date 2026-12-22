@@ -1,0 +1,81 @@
+name: Probe Windows gate
+"on":
+  push:
+    branches:
+      - probe/windows-gate
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Types and fast tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - name: Locate dependency cache
+        id: dependencies
+        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+      - name: Restore desktop dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.dependencies.outputs.path }}
+          key: desktop-deps-${{ runner.os }}-x64-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/team-release.yml') }}
+      - name: Install desktop build dependencies
+        run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter @t3tools/desktop... --filter t3... --filter @t3tools/web... --filter @t3tools/scripts...
+      - name: Check types and fast tests
+        run:
+          "# One list for this job and the landing gate (scripts/Test-DevTip.ps1).\nfor PKG in $(node -p \"require('./scripts/release-gate-packages.json').typecheck.join(' ')\"); do\n  (cd \"$PKG\" &&\
+          \ vp run typecheck)\ndone\n(cd packages/client-runtime && vp test run)\n(cd packages/shared && vp test run src/usageLimits.test.ts src/promptPrediction.test.ts src/harnessReliability.test.ts src/hardwareWatch.test.ts\
+          \ src/turnLedger.test.ts)\n(cd packages/provider-core && vp test run)\n(cd apps/desktop && vp test run)\n"
+  server:
+    name: Server tests ${{ matrix.shard }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - name: Locate dependency cache
+        id: dependencies
+        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+      - name: Restore desktop dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.dependencies.outputs.path }}
+          key: desktop-deps-${{ runner.os }}-x64-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/team-release.yml') }}
+      - name: Install server dependencies
+        run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter t3...
+      - name: Install Chromium for server browser tests
+        run: node apps/server/node_modules/playwright-core/cli.js install --only-shell chromium
+      - name: Run server tests
+        run: vp run --filter t3 test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
