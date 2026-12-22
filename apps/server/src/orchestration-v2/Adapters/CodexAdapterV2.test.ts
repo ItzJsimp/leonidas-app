@@ -10563,23 +10563,38 @@ it("turns Codex's own helpers off in a Project chat only", () => {
   assert.notProperty(config(false), "agents.enabled");
 });
 
-it.effect("runs a Project chat's turn read-only with nothing able to ask for more", () =>
+it.effect("keeps a Project chat read-only while its tool calls ask as the setting says", () =>
   Effect.gen(function* () {
-    const turn = (projectChat: boolean) =>
+    const turn = (runtimeMode: "approval-required" | "auto-accept-edits" | "full-access") =>
       CodexAdapterV2.buildCodexTurnStartParams({
         nativeThreadId: "native",
         codexInput: [],
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
-        runtimePolicy: {
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          cwd: null,
-          projectChat,
-        },
+        runtimePolicy: { runtimeMode, interactionMode: "default", cwd: null, projectChat: true },
       });
-    const chat = yield* turn(true);
-    assert.deepEqual(chat.sandboxPolicy, { type: "readOnly" });
-    assert.equal(chat.approvalPolicy, "never");
-    assert.deepEqual((yield* turn(false)).sandboxPolicy, { type: "dangerFullAccess" });
+    const appToolPrompt = (runtimeMode: "auto-accept-edits" | "full-access") =>
+      (
+        CodexAdapterV2.codexThreadRuntimeParams({
+          mcpSession: {
+            endpoint: "http://localhost/mcp",
+            authorizationHeader: "Bearer test",
+          } as never,
+          runtimePolicy: { runtimeMode, interactionMode: "default", cwd: null, projectChat: true },
+        }).config["mcp_servers"] as Record<string, Record<string, unknown>>
+      )["leonidas"]?.["default_tools_approval_mode"];
+    for (const mode of ["approval-required", "auto-accept-edits"] as const) {
+      const asking = yield* turn(mode);
+      assert.deepEqual(asking.sandboxPolicy, { type: "readOnly" });
+      const policy = asking.approvalPolicy as { granular: Record<string, boolean> };
+      assert.equal(policy.granular["mcp_elicitations"], true);
+      assert.equal(policy.granular["sandbox_approval"], false);
+      assert.equal(policy.granular["rules"], false);
+      assert.equal(policy.granular["request_permissions"], false);
+    }
+    const full = yield* turn("full-access");
+    assert.deepEqual(full.sandboxPolicy, { type: "readOnly" });
+    assert.equal(full.approvalPolicy, "never");
+    assert.equal(appToolPrompt("auto-accept-edits"), undefined);
+    assert.equal(appToolPrompt("full-access"), "approve");
   }),
 );

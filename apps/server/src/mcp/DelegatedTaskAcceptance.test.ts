@@ -159,3 +159,40 @@ it.live("checks a worktree helper in its worktree, and fails when that is unknow
     ),
   ),
 );
+
+// The line a live helper's check used. cmd exited 0 on it while the typo was still there.
+it.live("fails a PowerShell check while the typo is still in the file", () =>
+  Effect.gen(function* () {
+    const platform = yield* HostProcess.Platform;
+    if (platform !== "win32") return;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const folder = yield* fs.makeTempDirectoryScoped({ prefix: "acceptance-ps-" });
+    const readme = path.join(folder, "README.md");
+    const command =
+      "if (Select-String -Path README.md -Pattern 'tset' -Quiet) { exit 1 } else { exit 0 }";
+    yield* runMigrations();
+    const acceptance = yield* DelegatedTaskAcceptance;
+    const verdict = (id: string, check: string) =>
+      acceptance.register(id, check).pipe(
+        Effect.andThen(acceptance.evaluate(id, folder, at)),
+        Effect.map((result) => Option.getOrThrow(result).verdict),
+      );
+    yield* fs.writeFileString(readme, "a tset file");
+    assert.equal(yield* verdict("typo", command), "fail");
+    yield* fs.writeFileString(readme, "a test file");
+    assert.equal(yield* verdict("fixed", command), "pass");
+    assert.equal(yield* verdict("broken", "if ((( {"), "fail");
+    assert.equal(yield* verdict("unknown", "no-such-command-here"), "fail");
+    assert.equal(yield* verdict("missing-file", "Get-Content nope.txt; 'ok'"), "fail");
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      layer.pipe(
+        Layer.provideMerge(ProcessRunner.layer),
+        Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
+  ),
+);

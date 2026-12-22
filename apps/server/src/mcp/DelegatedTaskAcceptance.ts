@@ -36,20 +36,25 @@ export class DelegatedTaskAcceptance extends Context.Service<
   }
 >()("t3/mcp/DelegatedTaskAcceptance") {}
 
-// On Windows the command goes in through stdin: argument quoting would mangle
-// any command that holds quotes or spaces. `exit /b` carries the last exit code.
-const shellInvocation = (command: string) =>
+// Agents on Windows write PowerShell, which cmd can exit 0 on without running the check. It goes
+// in encoded, so no quoting changes it. An error, or a last command that failed, fails the check.
+const powershellArgs = (command: string) => [
+  "-NoProfile",
+  "-NonInteractive",
+  "-EncodedCommand",
+  Buffer.from(
+    `$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n${command}\nif (-not $?) { exit 1 }\nexit [int]$LASTEXITCODE`,
+    "utf16le",
+  ).toString("base64"),
+];
+
+const shellInvocations = (command: string) =>
   NodeProcess.platform === "win32"
-    ? {
-        command: "cmd",
-        args: ["/d", "/q"],
-        stdin: `${command}
-
-exit /b %errorlevel%
-
-`,
-      }
-    : { command: "sh", args: ["-c", command], stdin: undefined };
+    ? ["pwsh.exe", "powershell.exe"].map((shell) => ({
+        command: shell,
+        args: powershellArgs(command),
+      }))
+    : [{ command: "sh", args: ["-c", command] }];
 
 const tail = (text: string) =>
   text.length > OUTPUT_TAIL_CHARS ? text.slice(text.length - OUTPUT_TAIL_CHARS) : text;
@@ -73,35 +78,38 @@ export const make = Effect.gen(function* () {
           exitCode: null,
           outputTail: "The task has no worktree to run the check in.",
         })
-      : processes
-          .run({
-            ...shellInvocation(command),
-            cwd,
-            timeout: CHECK_TIMEOUT,
-            timeoutBehavior: "timedOutResult",
-            outputMode: "truncate",
-            maxOutputBytes: 64 * 1024,
-          })
-          .pipe(
-            Effect.map((output) => ({
-              verdict: output.timedOut
-                ? ("error" as const)
-                : output.code === 0
-                  ? ("pass" as const)
-                  : ("fail" as const),
-              exitCode: output.code === null ? null : Number(output.code),
-              outputTail: output.timedOut
-                ? `The check timed out after ${CHECK_TIMEOUT}.`
-                : tail(`${output.stdout}${output.stderr}`),
-            })),
-            Effect.catch((error) =>
-              Effect.succeed({
-                verdict: "error" as const,
-                exitCode: null,
-                outputTail: tail(error.message),
-              }),
-            ),
-          );
+      : Effect.firstSuccessOf(
+          // The next shell is tried only when one cannot start.
+          shellInvocations(command).map((invocation) =>
+            processes.run({
+              ...invocation,
+              cwd,
+              timeout: CHECK_TIMEOUT,
+              timeoutBehavior: "timedOutResult",
+              outputMode: "truncate",
+              maxOutputBytes: 64 * 1024,
+            }),
+          ),
+        ).pipe(
+          Effect.map((output) => ({
+            verdict: output.timedOut
+              ? ("error" as const)
+              : output.code === 0
+                ? ("pass" as const)
+                : ("fail" as const),
+            exitCode: output.code === null ? null : Number(output.code),
+            outputTail: output.timedOut
+              ? `The check timed out after ${CHECK_TIMEOUT}.`
+              : tail(`${output.stdout}${output.stderr}`),
+          })),
+          Effect.catch((error) =>
+            Effect.succeed({
+              verdict: "error" as const,
+              exitCode: null,
+              outputTail: tail(error.message),
+            }),
+          ),
+        );
 
   // The finishing helper and a status read can ask at once; the check still runs once.
   const lock = yield* KeyedLock.make<string>();

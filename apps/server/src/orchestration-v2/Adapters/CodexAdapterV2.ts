@@ -700,6 +700,17 @@ const isProviderAdapterRuntimeRequestResponseError = Schema.is(
   ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
 );
 
+/** Codex may prompt for an app tool call, and may not ask to leave its sandbox. */
+const CODEX_TOOL_PROMPTS_ONLY = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+} as const satisfies CodexSchema.V2TurnStartParams__AskForApproval;
+
 function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   readonly approvalPolicy: CodexSchema.V2TurnStartParams__AskForApproval;
   readonly approvalsReviewer: CodexSchema.V2TurnStartParams__ApprovalsReviewer;
@@ -762,12 +773,14 @@ export function buildCodexTurnStartParams(input: {
   return Effect.gen(function* () {
     const runtimeModeDefaults = codexRuntimeModeTurnDefaults(input.runtimePolicy.runtimeMode);
     // A Project chat changes no file: the OS sandbox is read-only and nothing can ask to leave it.
+    // Where the user's setting asks, tool calls (so each helper start) still do.
     const projectChat = input.runtimePolicy.projectChat === true;
-    const approvalPolicy = projectChat
-      ? ("never" as const)
-      : input.runtimePolicy.approvalPolicy === undefined
+    const modeApprovalPolicy =
+      input.runtimePolicy.approvalPolicy === undefined
         ? runtimeModeDefaults.approvalPolicy
         : yield* decodeTurnApprovalPolicy(input.runtimePolicy.approvalPolicy);
+    const approvalPolicy =
+      !projectChat || modeApprovalPolicy === "never" ? modeApprovalPolicy : CODEX_TOOL_PROMPTS_ONLY;
     const sandboxPolicy = projectChat
       ? ({ type: "readOnly" } as const)
       : input.runtimePolicy.sandboxPolicy === undefined
@@ -1427,8 +1440,9 @@ export function codexThreadRuntimeParams(input: {
                 http_headers: {
                   Authorization: mcpSession.authorizationHeader,
                 },
-                // With no approval prompts, the app's own tools must not need one.
-                ...(input.runtimePolicy?.projectChat === true
+                // Full access asks nothing, so there the app's own tools must not need a prompt.
+                ...(input.runtimePolicy?.projectChat === true &&
+                input.runtimePolicy.runtimeMode === "full-access"
                   ? { default_tools_approval_mode: "approve" }
                   : {}),
               },
