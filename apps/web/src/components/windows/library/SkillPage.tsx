@@ -34,7 +34,11 @@ import {
   skillRoot,
   sourceLabel,
 } from "./skillHome";
-import { useSkillDetail } from "./skillQueries";
+import { useSkillDetail, useSkillUpdates } from "./skillQueries";
+import { useKeptSkillUpdates } from "./keptSkillUpdates";
+import { SkillUpdateBanner } from "./SkillUpdateBanner";
+import { projectEnvironment } from "~/state/projects";
+import { useAtomCommand } from "~/state/use-atom-command";
 
 const ChatMarkdown = lazy(() => import("~/components/ChatMarkdown"));
 
@@ -74,6 +78,10 @@ export function SkillPage(props: {
   const root = skillRoot(skill, active?.root ?? null);
   const detail = useSkillDetail(environmentId, root, skill);
   const [full, setFull] = useState(false);
+  const { refresh: refreshUpdates } = useSkillUpdates(environmentId, root);
+  const { kept, keepMine } = useKeptSkillUpdates();
+  const takeCoreSkill = useAtomCommand(projectEnvironment.takeCoreSkill, { reportFailure: false });
+  const [taking, setTaking] = useState(false);
   const editors = useAtomValue(primaryServerAvailableEditorsAtom);
   const openInEditor = useOpenInPreferredEditor(environmentId, editors);
   const { copyToClipboard } = useCopyToClipboard<void>({
@@ -91,6 +99,33 @@ export function SkillPage(props: {
   const license = data?.library?.license;
   const pack = data?.library?.pack;
   const job = jobLabel(skill);
+
+  const core = data?.core ?? null;
+  const showUpdate = core !== null && kept[skill.name] !== core.hash;
+  const takeNew = async () => {
+    if (!environmentId) return;
+    setTaking(true);
+    const result = await takeCoreSkill({
+      environmentId,
+      input: { skill: { name: skill.name, path: skill.path } },
+    });
+    setTaking(false);
+    if (result._tag === "Success") {
+      toastManager.add({
+        type: "success",
+        title: `${skill.name} updated`,
+        description: "Your copy was saved first.",
+      });
+      detail.refresh();
+      refreshUpdates();
+      return;
+    }
+    toastManager.add({
+      type: "error",
+      title: `Could not update ${skill.name}`,
+      ...userErrorToastFields(squashAtomCommandFailure(result)),
+    });
+  };
 
   const edit = async () => {
     const result = await openInEditor(skill.path);
@@ -190,6 +225,16 @@ export function SkillPage(props: {
           <p role="status" className="mt-2 text-sm text-warning-foreground">
             {reason}. Add it to your AIOS folder to use this skill.
           </p>
+        ) : null}
+        {showUpdate && data?.text ? (
+          <SkillUpdateBanner
+            kind={core.kind}
+            mine={data.text}
+            core={core.text}
+            busy={taking}
+            onTakeNew={() => void takeNew()}
+            onKeepMine={() => keepMine(skill.name, core.hash)}
+          />
         ) : null}
         <dl className="mt-4">
           <Property label="Job">

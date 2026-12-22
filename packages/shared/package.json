@@ -11,6 +11,10 @@
       "types": "./src/skillBlocks.ts",
       "import": "./src/skillBlocks.ts"
     },
+    "./lineDiff": {
+      "types": "./src/lineDiff.ts",
+      "import": "./src/lineDiff.ts"
+    },
     "./answerBlocks": {
       "types": "./src/answerBlocks.ts",
       "import": "./src/answerBlocks.ts"

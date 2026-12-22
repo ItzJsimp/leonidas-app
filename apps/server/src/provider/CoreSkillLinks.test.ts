@@ -14,6 +14,8 @@ import {
   CORE_SKILLS_MANIFEST_FILE,
   CORE_SKILLS_RESYNC_DELAY,
   CORE_SKILLS_STAGING_DIR,
+  readCoreSkillUpdate,
+  takeCoreSkill,
   syncAiosCoreSkills,
   syncCoreSkillLinks,
   syncProviderCoreSkills,
@@ -153,6 +155,59 @@ it.layer(NodeServices.layer)("CoreSkillLinks", (it) => {
           expect(yield* t.read("home/skills/gamma/SKILL.md")).toBe("my gamma");
           const manifest = JSON.parse(yield* t.read(`home/skills/${CORE_SKILLS_MANIFEST_FILE}`));
           expect(Object.keys(manifest.skills)).toEqual(["alpha"]);
+        }),
+      ),
+    );
+  });
+
+  describe("skill updates", () => {
+    const skillFile = (t: Effect.Success<ReturnType<typeof setup>>) =>
+      t.path.join(t.targetDir, "alpha", "SKILL.md");
+
+    it.effect("tells an edited copy with a newer core version from the other cases", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const t = yield* setup();
+          const sourceDir = t.path.join(t.root, "source");
+          const update = () => readCoreSkillUpdate({ sourceDir, skillFile: skillFile(t) });
+          yield* t.write("source/alpha/SKILL.md", "alpha v1");
+          yield* t.sync();
+          expect(yield* update()).toBeNull();
+          yield* t.write("home/skills/alpha/SKILL.md", "alpha mine");
+          // Edited, but core did not change since the install: only the user's own change.
+          expect(yield* update()).toBeNull();
+          yield* t.write("source/alpha/SKILL.md", "alpha v2");
+          expect(yield* update()).toMatchObject({ kind: "update", coreText: "alpha v2" });
+          // A same-name skill that no manifest row covers is the user's own override.
+          yield* t.write("home/skills/beta/SKILL.md", "beta mine");
+          yield* t.write("source/beta/SKILL.md", "beta core");
+          expect(
+            yield* readCoreSkillUpdate({
+              sourceDir,
+              skillFile: t.path.join(t.targetDir, "beta", "SKILL.md"),
+            }),
+          ).toMatchObject({ kind: "differs" });
+        }),
+      ),
+    );
+
+    it.effect("take new keeps a backup of the user's copy and makes the next sync quiet", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const t = yield* setup();
+          const sourceDir = t.path.join(t.root, "source");
+          yield* t.write("source/alpha/SKILL.md", "alpha v1");
+          yield* t.sync();
+          yield* t.write("home/skills/alpha/SKILL.md", "alpha mine");
+          yield* t.write("source/alpha/SKILL.md", "alpha v2");
+          const backup = yield* takeCoreSkill({ sourceDir, skillFile: skillFile(t) });
+          expect(yield* t.fileSystem.readFileString(t.path.join(backup, "SKILL.md"))).toBe(
+            "alpha mine",
+          );
+          expect(yield* t.read("home/skills/alpha/SKILL.md")).toBe("alpha v2");
+          expect(backup.includes(".leonidas-skill-backups")).toBe(true);
+          expect(t.actions(yield* t.sync())).toEqual({ alpha: "unchanged" });
+          expect(yield* readCoreSkillUpdate({ sourceDir, skillFile: skillFile(t) })).toBeNull();
         }),
       ),
     );
