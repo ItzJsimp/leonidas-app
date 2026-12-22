@@ -11,6 +11,7 @@ import * as LocalModelsService from "./localModels/LocalModelsService.ts";
 import * as AttachmentArchive from "./files/AttachmentArchive.ts";
 import * as SubagentRuns from "./subagents/SubagentRuns.ts";
 import * as SubagentDraftLive from "./subagents/subagentDraftLive.ts";
+import { readDailyReview, reopenProofClose } from "./taskBoard/dailyReview.ts";
 import { isPathInRoot } from "./taskBoard/aiosWorkspaces.ts";
 import * as WorkspacePictures from "./taskBoard/workspacePictures.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
@@ -3506,6 +3507,14 @@ export const layerWsRpc = (
         [WS_METHODS.taskBoardCardUpdate]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.cardUpdate(input, projects)),
+          ),
+        [WS_METHODS.taskBoardDailyReview]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => readDailyReview(taskBoard, input, projects)),
+          ),
+        [WS_METHODS.taskBoardProofReopen]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => reopenProofClose(taskBoard, input, projects)),
           ),
         [WS_METHODS.taskBoardRequestAnswer]: (input) =>
           allTaskBoardProjects.pipe(
