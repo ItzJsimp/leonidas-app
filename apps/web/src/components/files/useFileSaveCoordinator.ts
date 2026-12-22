@@ -1,4 +1,10 @@
-import { AuthFilesystemWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthFilesystemWriteScope,
+  type EnvironmentId,
+  ProjectWriteFileError,
+} from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { createRef, useEffect, useState } from "react";
 
 import { projectEnvironment } from "~/state/projects";
@@ -8,10 +14,14 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   confirmProjectFileQueryData,
+  getProjectFileDraftBase,
   getUnsavedProjectFileQueryData,
+  hasProjectFileConflict,
+  markProjectFileConflict,
 } from "./projectFilesQueryState";
 
 const FILE_SAVE_DEBOUNCE_MS = 500;
+const isWriteFileError = Schema.is(ProjectWriteFileError);
 
 interface FileSaveOptions {
   environmentId: EnvironmentId;
@@ -25,7 +35,7 @@ export function useFileSaveCoordinator({
   cwd,
   relativePath,
   onPendingChange,
-}: FileSaveOptions): Pick<FileSaveCoordinator, "change"> {
+}: FileSaveOptions): Pick<FileSaveCoordinator, "change" | "discard"> {
   const canWriteFiles = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
   const writeFile = useProjectFileWriter();
   // A session owns the pending debounce, so it must outlive rerenders and be
@@ -81,16 +91,33 @@ function createFileSaveSession({
   const coordinatorRef = createRef<FileSaveCoordinator>();
   return {
     change: (contents: string) => coordinatorRef.current?.change(contents),
+    discard: () => coordinatorRef.current?.discard(),
     setup: () => {
       const coordinator = new FileSaveCoordinator({
         debounceMs: FILE_SAVE_DEBOUNCE_MS,
-        canPersist: () => readEnvironmentScope(environmentId, AuthFilesystemWriteScope),
+        canPersist: () =>
+          readEnvironmentScope(environmentId, AuthFilesystemWriteScope) &&
+          !hasProjectFileConflict(environmentId, cwd, relativePath),
         onPendingChange: (pending) => onPendingChange(relativePath, pending),
-        persist: (nextContents) =>
-          writeFile({
+        persist: async (nextContents) => {
+          const base = getProjectFileDraftBase(environmentId, cwd, relativePath);
+          const result = await writeFile({
             environmentId,
-            input: { cwd, relativePath, contents: nextContents },
-          }),
+            input: {
+              cwd,
+              relativePath,
+              contents: nextContents,
+              ...(base === undefined ? {} : { expectedContents: base }),
+            },
+          });
+          if (result._tag === "Failure") {
+            const error = Cause.squash(result.cause);
+            if (isWriteFileError(error) && error.failure === "file_changed") {
+              markProjectFileConflict(environmentId, cwd, relativePath);
+            }
+          }
+          return result;
+        },
         onConfirmed: (confirmedContents) =>
           confirmProjectFileQueryData(environmentId, cwd, relativePath, confirmedContents),
       });
