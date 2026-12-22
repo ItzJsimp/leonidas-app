@@ -541,6 +541,32 @@ export const ProjectRenameFileInput = Schema.Struct({
 });
 export type ProjectRenameFileInput = typeof ProjectRenameFileInput.Type;
 
+/** Vault notes are Markdown files in this folder of the project. */
+export const VAULT_NOTES_DIRECTORY = ".leonidas/vault";
+
+export const ProjectListVaultNotesInput = Schema.Struct({ cwd: TrimmedNonEmptyString });
+export type ProjectListVaultNotesInput = typeof ProjectListVaultNotesInput.Type;
+
+export const ProjectListVaultNotesResult = Schema.Struct({
+  /** False until the project has a vault folder. */
+  exists: Schema.Boolean,
+  notes: Schema.Array(
+    Schema.Struct({
+      path: TrimmedNonEmptyString,
+      contents: Schema.String,
+      updatedAt: Schema.Number,
+    }),
+  ),
+});
+export type ProjectListVaultNotesResult = typeof ProjectListVaultNotesResult.Type;
+
+export const ProjectDeleteVaultNoteInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  /** The file name inside the vault folder, such as `plan.md`. */
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+});
+export type ProjectDeleteVaultNoteInput = typeof ProjectDeleteVaultNoteInput.Type;
+
 export const ProjectEnsureScratchResult = Schema.Struct({
   projectId: ProjectId,
 });

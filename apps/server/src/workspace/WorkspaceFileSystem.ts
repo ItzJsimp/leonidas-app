@@ -2,15 +2,19 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
-import type {
-  FilesystemEntryMetadata,
-  FilesystemGetMetadataInput,
-  FilesystemGetMetadataResult,
-  ProjectReadFileInput,
-  ProjectReadFileResult,
-  ProjectRenameFileInput,
-  ProjectWriteFileInput,
-  ProjectWriteFileResult,
+import {
+  type FilesystemEntryMetadata,
+  type FilesystemGetMetadataInput,
+  type FilesystemGetMetadataResult,
+  type ProjectDeleteVaultNoteInput,
+  type ProjectListVaultNotesInput,
+  type ProjectListVaultNotesResult,
+  type ProjectReadFileInput,
+  type ProjectReadFileResult,
+  type ProjectRenameFileInput,
+  type ProjectWriteFileInput,
+  type ProjectWriteFileResult,
+  VAULT_NOTES_DIRECTORY,
 } from "@t3tools/contracts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -166,6 +170,24 @@ export class WorkspaceFileSystem extends Context.Service<
       input: ProjectRenameFileInput,
     ) => Effect.Effect<
       ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    /** The Markdown notes in the project's vault folder. */
+    readonly listVaultNotes: (
+      input: ProjectListVaultNotesInput,
+    ) => Effect.Effect<
+      ProjectListVaultNotesResult,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    /** Moves a note to the vault's trash folder. A note with no file is already gone. */
+    readonly deleteVaultNote: (
+      input: ProjectDeleteVaultNoteInput,
+    ) => Effect.Effect<
+      void,
       | WorkspaceFileSystemError
       | WorkspacePaths.WorkspacePathOutsideRootError
       | KnownWorkspaces.UnknownWorkspaceError
@@ -810,7 +832,93 @@ export const make = Effect.gen(function* () {
     return { relativePath: target.relativePath };
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile, renameFile });
+  /** The vault folder, or null when it is not there. A link that leaves the project is refused. */
+  const resolveVault = Effect.fn("WorkspaceFileSystem.resolveVault")(function* (cwd: string) {
+    yield* knownWorkspaces.assertContains(cwd);
+    const vault = path.join(cwd, VAULT_NOTES_DIRECTORY);
+    const [root, real] = yield* vaultIo(cwd, "realpath-target", vault, async () => {
+      const realRoot = await NodeFSP.realpath(cwd);
+      return [realRoot, NodeFS.existsSync(vault) ? await NodeFSP.realpath(vault) : null] as const;
+    });
+    if (real !== null && !KnownWorkspaces.isWithinRoot(path, real, root)) {
+      return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
+        workspaceRoot: cwd,
+        relativePath: VAULT_NOTES_DIRECTORY,
+      });
+    }
+    return real;
+  });
+
+  const vaultIo = <A>(
+    cwd: string,
+    operation: WorkspaceFileSystemOperationError["operation"],
+    target: string,
+    run: () => Promise<A>,
+  ) =>
+    Effect.tryPromise({
+      try: run,
+      catch: (cause) =>
+        new WorkspaceFileSystemOperationError({
+          workspaceRoot: cwd,
+          relativePath: VAULT_NOTES_DIRECTORY,
+          resolvedPath: target,
+          operationPath: target,
+          operation,
+          cause,
+        }),
+    });
+
+  const listVaultNotes: WorkspaceFileSystem["Service"]["listVaultNotes"] = Effect.fn(
+    "WorkspaceFileSystem.listVaultNotes",
+  )(function* ({ cwd }) {
+    const vault = yield* resolveVault(cwd);
+    if (vault === null) return { exists: false, notes: [] };
+    const notes = yield* vaultIo(cwd, "read", vault, async () => {
+      const files = (await NodeFSP.readdir(vault, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+        .map((entry) => entry.name)
+        .toSorted();
+      return Promise.all(
+        files.map(async (name) => ({
+          path: `${VAULT_NOTES_DIRECTORY}/${name}`,
+          contents: new TextDecoder("utf-8").decode(await NodeFSP.readFile(path.join(vault, name))),
+          updatedAt: (await NodeFSP.stat(path.join(vault, name))).mtimeMs,
+        })),
+      );
+    });
+    return { exists: true, notes };
+  });
+
+  const deleteVaultNote: WorkspaceFileSystem["Service"]["deleteVaultNote"] = Effect.fn(
+    "WorkspaceFileSystem.deleteVaultNote",
+  )(function* ({ cwd, name }) {
+    if (!/^[^/\\:]+\.md$/.test(name)) {
+      return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
+        workspaceRoot: cwd,
+        relativePath: name,
+      });
+    }
+    const vault = yield* resolveVault(cwd);
+    if (vault === null || !NodeFS.existsSync(path.join(vault, name))) return;
+    yield* vaultIo(cwd, "write-file", path.join(vault, name), async () => {
+      await NodeFSP.mkdir(path.join(vault, ".trash"), { recursive: true });
+      // The time keeps two deleted notes with one name apart.
+      const { mtimeMs } = await NodeFSP.stat(path.join(vault, name));
+      await NodeFSP.rename(
+        path.join(vault, name),
+        path.join(vault, ".trash", `${Math.round(mtimeMs)}-${name}`),
+      );
+    });
+  });
+
+  return WorkspaceFileSystem.of({
+    getMetadata,
+    readFile,
+    writeFile,
+    renameFile,
+    listVaultNotes,
+    deleteVaultNote,
+  });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);
