@@ -233,6 +233,12 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
     }),
+    takeCoreSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:take-core-skill",
+      tag: WS_METHODS.projectsTakeCoreSkill,
+      scheduler: fileScheduler,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
     writeFile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:write-file",
       tag: WS_METHODS.projectsWriteFile,

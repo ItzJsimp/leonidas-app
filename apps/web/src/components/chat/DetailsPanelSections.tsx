@@ -21,6 +21,7 @@ import { createContext, type ReactNode, useContext } from "react";
 import { useClientSettings, useUpdateClientSettings } from "../../hooks/useSettings";
 
 const DETAILS_SECTION_IDS = [
+  "plan",
   "project",
   "context",
   "limits",

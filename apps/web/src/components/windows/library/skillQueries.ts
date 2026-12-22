@@ -23,6 +23,16 @@ export function useMissingNeeds(environmentId: EnvironmentId | null, root: strin
   return query.data?.missing ?? NONE;
 }
 
+const NO_UPDATES: Readonly<Record<string, string>> = {};
+
+/** Edited skills with a newer core version: name to the core fingerprint. Empty until the server answers. */
+export function useSkillUpdates(environmentId: EnvironmentId | null, root: string | null) {
+  const query = useEnvironmentQuery(
+    environmentId && root ? readSkillQuery({ environmentId, input: { cwd: root } }) : null,
+  );
+  return { updates: query.data?.updates ?? NO_UPDATES, refresh: query.refresh };
+}
+
 /** One skill's SKILL.md text, library entry and needs. Null input reads nothing. */
 export function useSkillDetail(
   environmentId: EnvironmentId | null,

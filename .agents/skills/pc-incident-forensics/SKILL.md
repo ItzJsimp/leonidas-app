@@ -2,6 +2,7 @@
 name: "pc-incident-forensics"
 description: "Find the cause of a Windows crash, blue screen, freeze or unexpected restart from event logs and minidumps, and rank the causes with confidence. Use when a PC crashes, restarts alone or hangs."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

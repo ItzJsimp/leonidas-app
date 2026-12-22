@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-12-03
 source: "https://github.com/emilkowalski/skills (skills/mobile-native, MIT, commit f2a50de)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Feeling Native On Mobile

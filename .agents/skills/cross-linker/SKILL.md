@@ -14,6 +14,8 @@ owner: shared
 verified: 2026-09-26
 source: "https://github.com/ar9av/obsidian-wiki (.skills/cross-linker, MIT, commit 2f10142)"
 license: MIT
+metadata:
+  job: write
 ---
 
 ## AIOS binding (overrides the config and vault steps below)

@@ -17,6 +17,7 @@ vi.mock("./taskBarStore", () => {
 });
 vi.mock("~/state/entities", () => ({
   useThreadShells: () => [],
+  useThreadProjection: () => null,
   useQuietThreadShell: () => null,
 }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "primary-env" }));
@@ -26,6 +27,7 @@ vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
 vi.mock("~/state/taskBoard", () => ({
   taskBoardWorkspaceQuery: () => "board",
   taskBoardCardUpdate: {},
+  taskBoardCardCreate: {},
 }));
 vi.mock("~/state/query", () => ({
   useEnvironmentQuery: () => ({

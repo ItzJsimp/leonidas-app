@@ -14,6 +14,8 @@ verified: 2026-10-04
 source: "https://github.com/coreyhaines31/marketingskills (skills/ads, MIT, commit dda3841)"
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: business
 ---
 
 # Paid Ads

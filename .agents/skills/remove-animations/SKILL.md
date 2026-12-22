@@ -12,6 +12,8 @@ owner: shared
 verified: 2026-12-02
 source: "https://github.com/emilkowalski/skills (skills/remove-animations, MIT, commit f2a50de)"
 license: MIT
+metadata:
+  job: build
 ---
 
 # Removing Animations

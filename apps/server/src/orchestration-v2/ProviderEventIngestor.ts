@@ -95,7 +95,7 @@ export const layerAnalytics = Layer.effect(
 
 type TodoListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
 
-function withPlanStepDurations(
+export function withPlanStepDurations(
   plan: TodoListPlan,
   previous: TodoListPlan | undefined,
   occurredAt: DateTime.Utc,
@@ -120,9 +120,13 @@ function withPlanStepDurations(
       const prior = previousStep(step);
       const baseStep = { id: step.id, text: step.text, status: step.status };
       if (step.status === "completed") {
+        // Completed steps keep their start, so the plan panel can file activity under them.
         if (prior?.status === "completed") {
           return {
             ...baseStep,
+            ...(prior.durationAnchorAt === undefined
+              ? {}
+              : { durationAnchorAt: prior.durationAnchorAt }),
             ...(prior.durationMs === undefined ? {} : { durationMs: prior.durationMs }),
           };
         }
@@ -136,6 +140,7 @@ function withPlanStepDurations(
         const durationMs = Number.isFinite(anchorMs) ? Math.max(0, occurredAtMs - anchorMs) : 0;
         return {
           ...baseStep,
+          ...(durationAnchorAt === undefined ? {} : { durationAnchorAt }),
           ...(durationMs > 0 ? { durationMs } : {}),
         };
       }

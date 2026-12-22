@@ -40,17 +40,20 @@ describe("lint-library", () => {
   });
 
   it("passes a Leonidas original with an allowed license", () => {
-    setup([item()], "---\nname: demo\nlicense: MIT\n---\nBody\n");
+    setup([item()], "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\nBody\n");
     expect(lintLibrary(dir)).toEqual([]);
   });
 
   it("fails a skill with no license", () => {
-    setup([item()], "---\nname: demo\n---\nBody\n");
+    setup([item()], "---\nname: demo\nmetadata:\n  job: build\n---\nBody\n");
     expect(lintLibrary(dir)).toEqual(["skill demo: license missing in SKILL.md frontmatter"]);
   });
 
   it("fails a license that is not MIT or Apache-2.0", () => {
-    setup([item({ license: "GPL-3.0" })], "---\nname: demo\nlicense: GPL-3.0\n---\nBody\n");
+    setup(
+      [item({ license: "GPL-3.0" })],
+      "---\nname: demo\nmetadata:\n  job: build\nlicense: GPL-3.0\n---\nBody\n",
+    );
     expect(lintLibrary(dir)).toEqual([
       'skill demo: manifest license "GPL-3.0" is not MIT or Apache-2.0',
       'skill demo: SKILL.md license "GPL-3.0" is not MIT or Apache-2.0',
@@ -58,14 +61,17 @@ describe("lint-library", () => {
   });
 
   it("fails when SKILL.md and the manifest disagree", () => {
-    setup([item()], '---\nname: demo\nlicense: "Apache-2.0"\n---\nBody\n');
+    setup([item()], '---\nname: demo\nmetadata:\n  job: build\nlicense: "Apache-2.0"\n---\nBody\n');
     expect(lintLibrary(dir)).toEqual([
       'skill demo: SKILL.md license "Apache-2.0" differs from manifest "MIT"',
     ]);
   });
 
   it("fails an upstream skill without its LICENSE file or credit line", () => {
-    setup([item({ credit: "someone/skills" })], "---\nname: demo\nlicense: MIT\n---\nBody\n");
+    setup(
+      [item({ credit: "someone/skills" })],
+      "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\nBody\n",
+    );
     expect(lintLibrary(dir)).toEqual([
       "skill demo: upstream skill has no LICENSE file",
       'skill demo: upstream skill has no "Credit: " line',
@@ -73,7 +79,7 @@ describe("lint-library", () => {
     write(".agents/skills/demo/LICENSE", "MIT License\n");
     write(
       ".agents/skills/demo/SKILL.md",
-      "---\nname: demo\nlicense: MIT\n---\nBody\n\nCredit: x\n",
+      "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\nBody\n\nCredit: x\n",
     );
     expect(lintLibrary(dir)).toEqual([]);
   });
@@ -90,6 +96,8 @@ describe("lint-library", () => {
         "---",
         "name: demo",
         "license: MIT",
+        "metadata:",
+        "  job: build",
         "---",
         "See [missing](references/nope.md) and [outside](../../../../standards/foo.md).",
         "Keep [good](references/ok.md), [web](https://example.com), [anchor](#top), and `[code](nope.md)`.",
@@ -100,28 +108,43 @@ describe("lint-library", () => {
     );
     write(".agents/skills/demo/references/ok.md", "ok\n");
     expect(lintLibrary(dir)).toEqual([
-      'skill demo: dead link "references/nope.md" in .agents/skills/demo/SKILL.md:5',
-      'skill demo: dead link "../../../../standards/foo.md" in .agents/skills/demo/SKILL.md:5',
+      'skill demo: dead link "references/nope.md" in .agents/skills/demo/SKILL.md:7',
+      'skill demo: dead link "../../../../standards/foo.md" in .agents/skills/demo/SKILL.md:7',
     ]);
   });
 
   it("fails a core skill with no trigger eval, and skips the check outside core", () => {
-    setup([item()], "---\nname: demo\nlicense: MIT\n---\nBody\n");
+    setup([item()], "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\nBody\n");
     NodeFS.rmSync(NodePath.join(dir, ".agents/skills/demo/evals"), { recursive: true });
     expect(lintLibrary(dir)).toEqual(["skill demo: core skill has no evals/trigger.json"]);
     write(MANIFEST_PATH, JSON.stringify({ items: [item({ pack: "extra" })] }));
     expect(lintLibrary(dir)).toEqual([]);
   });
 
+  it("fails a skill with no job tag or an unknown one", () => {
+    setup([item({ pack: "extra" })], "---\nname: demo\nlicense: MIT\n---\nBody\n");
+    expect(lintLibrary(dir)).toEqual([
+      "skill demo: no metadata.job in SKILL.md, so it shows under Other",
+    ]);
+    setup([item()], "---\nname: demo\nlicense: MIT\nmetadata:\n  scope: x\n  job: cooking\n---\n");
+    expect(lintLibrary(dir)).toEqual(['skill demo: unknown metadata.job "cooking"']);
+  });
+
   it("fails a core pack over the cap", () => {
     const at = Array.from({ length: CORE_CAP }, (_, i) => item({ name: `s${i}` }));
     for (const one of at) {
-      write(`.agents/skills/${one.name}/SKILL.md`, `---\nname: ${one.name}\nlicense: MIT\n---\n`);
+      write(
+        `.agents/skills/${one.name}/SKILL.md`,
+        `---\nname: ${one.name}\nmetadata:\n  job: build\nlicense: MIT\n---\n`,
+      );
       write(`.agents/skills/${one.name}/evals/trigger.json`, "{}\n");
     }
     write(MANIFEST_PATH, JSON.stringify({ items: at }));
     expect(lintLibrary(dir)).toEqual([]);
-    write(".agents/skills/demo/SKILL.md", "---\nname: demo\nlicense: MIT\n---\n");
+    write(
+      ".agents/skills/demo/SKILL.md",
+      "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\n",
+    );
     write(".agents/skills/demo/evals/trigger.json", "{}\n");
     write(MANIFEST_PATH, JSON.stringify({ items: [...at, item()] }));
     expect(lintLibrary(dir)).toEqual([`core pack holds ${CORE_CAP + 1} skills (cap ${CORE_CAP})`]);
@@ -130,7 +153,7 @@ describe("lint-library", () => {
   it("ignores relative links in non-core skills", () => {
     setup(
       [item({ pack: "extra" })],
-      "---\nname: demo\nlicense: MIT\n---\nSee [aios](../../../../standards/foo.md).\n",
+      "---\nname: demo\nmetadata:\n  job: build\nlicense: MIT\n---\nSee [aios](../../../../standards/foo.md).\n",
     );
     expect(lintLibrary(dir)).toEqual([]);
   });

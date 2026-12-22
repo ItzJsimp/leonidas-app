@@ -43,6 +43,21 @@ export function isListedSkillFile(
   );
 }
 
+/**
+ * True when `cwd` is a project root, the AIOS root, or the folder that holds a listed skill's
+ * `.agents/skills` or `.claude/skills`. Any other folder could probe file existence on the host.
+ */
+export function isSkillRoot(
+  cwd: string,
+  roots: ReadonlyArray<string>,
+  listed: ReadonlyArray<{ readonly path: string }>,
+): boolean {
+  const skillRoots = listed.flatMap(
+    (skill) => /^(.*?)[\\/]\.(?:agents|claude)[\\/]skills[\\/]/i.exec(skill.path)?.[1] ?? [],
+  );
+  return [...roots, ...skillRoots].some((root) => NodePath.relative(root, cwd) === "");
+}
+
 /** A `needs` path resolved inside the root, or null when it would leave the root. */
 export function resolveNeed(root: string, need: string): string | null {
   const full = NodePath.resolve(root, need);

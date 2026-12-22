@@ -242,6 +242,13 @@ const handlers = {
       return yield* service.askUser(scope, input);
     }),
   ),
+  leo_plan_update: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.planUpdate(scope, input);
+    }),
+  ),
   leo_create_threads: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

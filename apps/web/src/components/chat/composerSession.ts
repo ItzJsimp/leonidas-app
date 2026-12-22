@@ -438,10 +438,9 @@ export function useComposerSession(input: ComposerSessionInput): ComposerSession
     projectModelSelection: activeProjectDefaultModelSelection,
     settings,
   });
-  const providerSendBlockReason = getAntigravitySendBlockReason(
-    resolved.selectedProviderEntry?.snapshot,
-    selectedModel,
-  );
+  const providerSendBlockReason = resolved.showProviderUnavailable
+    ? "Connect an AI account to send"
+    : getAntigravitySendBlockReason(resolved.selectedProviderEntry?.snapshot, selectedModel);
   const readSendSnapshot = () =>
     readComposerSendSnapshot(latestInputRef.current, {
       heldRequestIds: typingGuard.getHeldRequestIds(),

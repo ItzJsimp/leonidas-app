@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 
 /**
  * The composer swaps its button row as it collapses, expands or shows a question. The mic lives in
@@ -14,10 +14,16 @@ export function useVoiceHost(): HTMLElement {
 }
 
 /** Marks where the mic shows. Render one slot in each layout of the composer. */
-export function VoiceSlot({ host, className }: { host: HTMLElement; className?: string }) {
+export const VoiceSlot = memo(function VoiceSlot({
+  host,
+  className,
+}: {
+  host: HTMLElement;
+  className?: string;
+}) {
   const attach = (slot: HTMLDivElement | null) => {
     // Moving a focused node blurs it, and this ref runs on every render.
     if (slot && host.parentElement !== slot) slot.append(host);
   };
   return <div ref={attach} data-voice-slot="" className={className} />;
-}
+});

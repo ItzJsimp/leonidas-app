@@ -5,6 +5,8 @@ category: design
 scope: structural
 distribution: private
 license: MIT
+metadata:
+  job: build
 ---
 
 # Felt avatars

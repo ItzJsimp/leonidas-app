@@ -13,6 +13,8 @@ verified: 2026-10-12
 source: "https://github.com/chromedevtools/chrome-devtools-mcp (skills/memory-leak-debugging, , commit 7007680)"
 category: code
 license: Apache-2.0
+metadata:
+  job: build
 ---
 
 # Memory Leak Debugging

@@ -4,6 +4,8 @@ description: Test T3 Code's native iOS and Android app through its Device panel 
 category: code
 scope: structural
 license: MIT
+metadata:
+  job: build
 ---
 
 # Test T3 Mobile

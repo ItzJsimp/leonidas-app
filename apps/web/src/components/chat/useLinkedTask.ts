@@ -62,5 +62,5 @@ export function useLinkedTask(environmentId: EnvironmentId, threadId: string, po
     refresh();
   };
 
-  return { task, cards: chatCards(tasks ?? [], threadId), update };
+  return { task, member, cards: chatCards(tasks ?? [], threadId), update };
 }

@@ -2,6 +2,7 @@
 name: "peripherals-display-tuner"
 description: "Tune the keyboard, mouse, monitor and audio chain on a PC: key actuation, polling rate, refresh rate, colour, microphone path. Use when input feels wrong, a monitor looks wrong, or audio is noisy."
 metadata:
+  job: life
   scope: structural
   category: pc
   reach: aios

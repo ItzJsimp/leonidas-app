@@ -14,6 +14,8 @@ source: "https://github.com/vercel-labs/agent-skills (skills/react-native-skills
 category: code
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 # React Native Skills

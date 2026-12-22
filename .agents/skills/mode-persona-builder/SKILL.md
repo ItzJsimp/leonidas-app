@@ -15,6 +15,8 @@ related: ["modes-index", "modes-router", "master-instructions", "system-prompt-a
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Mode & Persona Builder

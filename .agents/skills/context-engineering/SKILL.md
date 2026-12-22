@@ -15,6 +15,8 @@ related: ["skills-index", "system-prompt-authoring", "context-budget", "prompt-o
 generated: false
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Context Engineering

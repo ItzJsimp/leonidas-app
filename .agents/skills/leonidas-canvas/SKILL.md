@@ -13,6 +13,8 @@ owner: "leonidas"
 verified: "2026-10-11"
 related: ["design", "design-audit", "prompt-composer"]
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Leonidas canvas

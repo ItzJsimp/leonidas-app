@@ -405,6 +405,12 @@ function findTaskListMarkerOffset(markdown: string, listItemStart: number): numb
   return listItemStart + firstLine.indexOf(match[1]);
 }
 
+/** Whether an ordered list starts right after another marker, as in "4. 45.". The number is then the answer. */
+function followsListMarker(markdown: string, listStart: number): boolean {
+  const lineStart = markdown.lastIndexOf("\n", listStart - 1) + 1;
+  return /(?:\d[.)]|[-*+])\s+$/.test(markdown.slice(lineStart, listStart));
+}
+
 /**
  * The default `1.25rem` marker gutter (`.chat-markdown ol`) fits one-character
  * markers. Wider markers can extend past it and get clipped by a collapsed
@@ -2855,13 +2861,18 @@ const CHAT_MARKDOWN_COMPONENTS = {
     );
   },
   ol: function MarkdownOrderedList({ node, start, style, ...props }) {
+    const { text } = use(ChatMarkdownRendererContext);
+    const listStart = node?.position?.start.offset;
     const itemCount =
       node?.children?.filter((child) => child.type === "element" && child.tagName === "li")
         .length ?? 0;
     const gutterStyle = orderedListGutterStyle(itemCount, start);
-    return (
-      <ol {...props} start={start} style={gutterStyle ? { ...style, ...gutterStyle } : style} />
-    );
+    // Nested lists count in letters, which would show the answer 45 as "as".
+    const decimalStyle =
+      typeof listStart === "number" && followsListMarker(text, listStart)
+        ? { listStyleType: "decimal" }
+        : undefined;
+    return <ol {...props} start={start} style={{ ...style, ...gutterStyle, ...decimalStyle }} />;
   },
   li: function MarkdownListItem({ node, children, ...props }) {
     const { text, skills, subagents } = use(ChatMarkdownRendererContext);

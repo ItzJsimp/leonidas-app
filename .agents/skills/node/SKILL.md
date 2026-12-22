@@ -14,6 +14,8 @@ source: "https://github.com/mcollina/skills (skills/node, MIT, commit 72b7275)"
 category: code
 disable-model-invocation: true
 license: MIT
+metadata:
+  job: build
 ---
 
 ## When to use

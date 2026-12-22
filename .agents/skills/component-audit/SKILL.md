@@ -6,6 +6,8 @@ category: system
 scope: "structural"
 distribution: template
 license: MIT
+metadata:
+  job: leonidas
 ---
 
 # Component Audit, Optimization & Architecture

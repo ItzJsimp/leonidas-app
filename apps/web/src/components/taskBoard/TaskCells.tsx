@@ -34,7 +34,7 @@ const ANYONE = "__anyone__";
 
 /** A cell's trigger: the value as it reads, a quiet chevron on hover, a visible focus ring. */
 const TRIGGER_CLASS =
-  "group/cell -mx-1 inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:opacity-64 disabled:hover:bg-transparent";
+  "group/cell -mx-1 inline-flex max-w-full min-w-0 [&>[data-slot=badge]]:shrink cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:opacity-64 disabled:hover:bg-transparent";
 
 function Chevron() {
   return (
@@ -76,7 +76,7 @@ export function ProjectFace({ name }: { readonly name: string | null }) {
   return (
     <span
       className={cn(
-        "inline-flex min-w-0 items-center gap-1 text-xs",
+        "inline-flex min-w-0 max-w-full items-center gap-1 text-xs",
         name ? "text-foreground" : "text-muted-foreground",
       )}
     >
@@ -93,7 +93,7 @@ export function DueFace({ task, now }: { readonly task: TaskView; readonly now: 
   return (
     <span
       className={cn(
-        "inline-flex min-w-0 items-center gap-1 text-xs tabular-nums",
+        "inline-flex min-w-0 max-w-full items-center gap-1 text-xs tabular-nums",
         overdue ? "font-medium text-error-foreground" : "text-muted-foreground",
       )}
     >

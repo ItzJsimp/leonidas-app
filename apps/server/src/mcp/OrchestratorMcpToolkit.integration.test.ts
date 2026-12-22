@@ -1743,6 +1743,35 @@ describe("orchestrator MCP toolkit", () => {
             });
             expect(yield* Ref.get(scheduledStore)).toHaveLength(0);
 
+            yield* invoke("leo_plan_update", {
+              steps: [
+                { text: "Read the code", status: "running" },
+                { text: "Write the fix", status: "pending" },
+              ],
+            });
+            const rewritten = yield* invoke("leo_plan_update", {
+              steps: [
+                { text: "Read the code", status: "completed" },
+                { text: "Fix the parser first", status: "running" },
+                { text: "Write the fix", status: "pending" },
+              ],
+              explanation: "The parser bug blocks the fix.",
+            });
+            expect(rewritten.structuredContent).toEqual({ steps: 3, completed: 1 });
+            const planned = yield* orchestrator.getThreadProjection(parentThreadId);
+            const todoPlans = planned.plans.filter((plan) => plan.kind === "todo_list");
+            expect(todoPlans).toHaveLength(1);
+            expect(todoPlans[0]).toMatchObject({
+              status: "active",
+              explanation: "The parser bug blocks the fix.",
+              steps: [
+                { id: "step-1", text: "Read the code", status: "completed" },
+                { id: "step-2", text: "Fix the parser first", status: "running" },
+                { id: "step-3", text: "Write the fix", status: "pending" },
+              ],
+            });
+            expect(planned.turnItems.filter((item) => item.type === "todo_list")).toHaveLength(1);
+
             const secretRequests = yield* SecretRequests.SecretRequests;
             const secretFiber = yield* invoke("leo_request_secret", {
               label: "GitHub webhook secret",
