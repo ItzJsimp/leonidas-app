@@ -47,6 +47,10 @@ export type {
 export interface OptimisticProjectFile {
   readonly data: ProjectReadFileResult;
   readonly confirmedAgainst: object | null | undefined;
+  /** The text on disk this draft started from. Undefined when it is not known. */
+  readonly base?: string | undefined;
+  /** The disk changed under this draft, so it waits for the user's choice. */
+  readonly conflict?: boolean;
 }
 
 export interface OptimisticProjectFileTarget {

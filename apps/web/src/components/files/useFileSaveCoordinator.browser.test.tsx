@@ -1,5 +1,6 @@
 import { render, fakeTimers } from "../../../test/render";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectWriteFileError } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode, useEffect } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -26,6 +27,12 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 }));
 
 import { setMarkdownTaskChecked } from "./filePreviewMode";
+import {
+  clearProjectFileQueryData,
+  getOptimisticProjectFileQueryData,
+  hasProjectFileConflict,
+  setProjectFileQueryData,
+} from "./projectFilesQueryState";
 import { useFileSaveCoordinator } from "./useFileSaveCoordinator";
 
 const environmentId = EnvironmentId.make("save-lifecycle-audit");
@@ -46,10 +53,12 @@ function setup() {
 
 async function mount(props = defaultProps) {
   let latestChange: (contents: string) => void = () => {};
+  let latestDiscard: () => void = () => {};
   function FileSurface(props: Parameters<typeof useFileSaveCoordinator>[0]) {
     const coordinator = useFileSaveCoordinator(props);
     useEffect(() => {
       latestChange = (contents) => coordinator.change(contents);
+      latestDiscard = () => coordinator.discard();
     });
     return null;
   }
@@ -61,13 +70,56 @@ async function mount(props = defaultProps) {
   const screen = await render(ui(props), { router: false });
   return {
     changeHandler: () => latestChange,
+    discard: () => latestDiscard(),
     rerender: (props: Parameters<typeof useFileSaveCoordinator>[0]) => screen.rerender(ui(props)),
     unmount: screen.unmount,
     [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
   };
 }
 
+const fileChanged = AsyncResult.failure(
+  Cause.fail(
+    new ProjectWriteFileError({
+      cwd: "/workspace",
+      relativePath: "file.txt",
+      failure: "file_changed",
+    }),
+  ),
+);
+
 describe("file-save React lifecycle", () => {
+  it("keeps the draft and stops saving when the file changed on disk", async () => {
+    setup();
+    using _timers = fakeTimers();
+    const file = [environmentId, "/workspace", "file.txt"] as const;
+    writeFile.mockResolvedValue(fileChanged);
+    const screen = await mount();
+    setProjectFileQueryData(...file, "my text");
+    screen.changeHandler()("my text");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(hasProjectFileConflict(...file)).toBe(true);
+
+    setProjectFileQueryData(...file, "my longer text");
+    screen.changeHandler()("my longer text");
+    await screen.unmount();
+    await vi.runAllTimersAsync();
+    expect(writeFile).toHaveBeenCalledTimes(1);
+    expect(getOptimisticProjectFileQueryData(...file)?.contents).toBe("my longer text");
+    clearProjectFileQueryData(...file);
+  });
+
+  it("does not save a discarded draft when the editor closes", async () => {
+    setup();
+    using _timers = fakeTimers();
+    const screen = await mount();
+    screen.changeHandler()("my text");
+    screen.discard();
+    await screen.unmount();
+    await vi.runAllTimersAsync();
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(onPendingChange).toHaveBeenLastCalledWith("file.txt", false);
+  });
+
   it("persists editor model changes after StrictMode setup replay", async () => {
     setup();
     using _timers = fakeTimers();

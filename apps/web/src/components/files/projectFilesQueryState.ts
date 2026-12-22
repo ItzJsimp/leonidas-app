@@ -80,6 +80,16 @@ export function getProjectFileQueryAtom(
   });
 }
 
+function readContents(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): string | undefined {
+  const result = appAtomRegistry.get(getProjectFileQueryAtom(environmentId, cwd, relativePath));
+  const data = Option.getOrUndefined(AsyncResult.value(result));
+  return data?.exists === false ? undefined : data?.contents;
+}
+
 export function setProjectFileQueryData(
   environmentId: EnvironmentId,
   cwd: string,
@@ -87,11 +97,19 @@ export function setProjectFileQueryData(
   contents: string,
 ): void {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const previous = appAtomRegistry.get(atom);
   if (!unsavedFileMounts.has(atom)) {
     unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
   }
   appAtomRegistry.set(atom, {
     confirmedAgainst: undefined,
+    base:
+      previous === null
+        ? readContents(environmentId, cwd, relativePath)
+        : previous.confirmedAgainst === undefined
+          ? previous.base
+          : previous.data.contents,
+    conflict: previous?.conflict === true,
     data: {
       relativePath,
       contents,
@@ -116,9 +134,67 @@ export function getProjectFileContents(
 ): string | undefined {
   const optimistic = getOptimisticProjectFileQueryData(environmentId, cwd, relativePath);
   if (optimistic) return optimistic.contents;
-  const result = appAtomRegistry.get(getProjectFileQueryAtom(environmentId, cwd, relativePath));
-  const data = Option.getOrUndefined(AsyncResult.value(result));
-  return data?.exists === false ? undefined : data?.contents;
+  return readContents(environmentId, cwd, relativePath);
+}
+
+/** The text on disk the unsaved draft started from, so a save can detect another writer. */
+export function getProjectFileDraftBase(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): string | undefined {
+  return appAtomRegistry.get(optimisticFileAtom(environmentId, cwd, relativePath))?.base;
+}
+
+export function hasProjectFileConflict(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): boolean {
+  return (
+    appAtomRegistry.get(optimisticFileAtom(environmentId, cwd, relativePath))?.conflict === true
+  );
+}
+
+export function useProjectFileConflict(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): boolean {
+  return useAtomValue(optimisticFileAtom(environmentId, cwd, relativePath))?.conflict === true;
+}
+
+export function markProjectFileConflict(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): void {
+  const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const draft = appAtomRegistry.get(atom);
+  if (draft) appAtomRegistry.set(atom, { ...draft, conflict: true });
+}
+
+/** The user chose their own text, so the next save replaces the disk without a check. */
+export function keepProjectFileDraft(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): string | null {
+  const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const draft = appAtomRegistry.get(atom);
+  if (!draft) return null;
+  appAtomRegistry.set(atom, { ...draft, base: undefined, conflict: false });
+  return draft.data.contents;
+}
+
+/** Drops the draft and reads the file again. */
+export function discardProjectFileDraft(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): void {
+  clearProjectFileQueryData(environmentId, cwd, relativePath);
+  appAtomRegistry.refresh(getProjectFileQueryAtom(environmentId, cwd, relativePath));
 }
 
 export function getUnsavedProjectFileQueryData(
@@ -138,7 +214,13 @@ export function confirmProjectFileQueryData(
 ): boolean {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
   const optimisticFile = appAtomRegistry.get(atom);
-  if (optimisticFile?.data.contents !== contents) return false;
+  if (optimisticFile?.data.contents !== contents) {
+    // An older save landed, so the newer draft now starts from that text.
+    if (optimisticFile?.confirmedAgainst === undefined && optimisticFile) {
+      appAtomRegistry.set(atom, { ...optimisticFile, base: contents });
+    }
+    return false;
+  }
 
   const queryAtom = getProjectFileQueryAtom(environmentId, cwd, relativePath);
   const confirmed = {
