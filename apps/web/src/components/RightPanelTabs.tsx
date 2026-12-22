@@ -47,7 +47,6 @@ import { Volume2, VolumeOff } from "lucide";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type ReactElement,
   type ReactNode,
   useEffect,
   useEffectEvent,
@@ -152,6 +151,8 @@ interface RightPanelTabsProps {
   graphAvailable?: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
+  /** An unsent chat in a Git project, where Changes waits for the first message. */
+  diffNeedsFirstMessage?: boolean;
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
@@ -176,16 +177,6 @@ export function shouldOpenDefaultBrowserProfileFromMenuClick(
   return pointerType !== "touch";
 }
 
-const SURFACE_DISABLED_REASONS = {
-  browser: "Browser previews are only available in the Leonidas desktop app.",
-  terminal: "The terminal is only available in a chat that has a project.",
-  files: "Files are only available when a project is open.",
-  diff: "Changes are only available for chats in Git projects.",
-  pullRequest: "This chat's branch has no pull request yet.",
-  pullRequests: "No linked pull requests are available for this chat.",
-  device: "Devices are only available in a chat.",
-} as const;
-
 // Closed keepMounted popups must stop blocking shortcuts once their exit transition ends.
 const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   "dialog-popup",
@@ -199,16 +190,6 @@ const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
 ]
   .map((slot) => `[data-slot="${slot}"]:is([data-open],[data-ending-style])`)
   .join(",");
-
-const SURFACE_UNAVAILABLE_HINTS = {
-  browser: "Only available in the desktop app.",
-  terminal: "Available when a project is open.",
-  files: "Available when a project is open.",
-  diff: "Available for Git projects.",
-  pullRequest: "No pull request on this branch yet.",
-  pullRequests: "No linked pull requests available.",
-  device: "Available from a chat.",
-} as const;
 
 type TabContextMenuAction =
   | "rename"
@@ -288,145 +269,167 @@ export function surfaceShortcutTargetsTypingContext(
   );
 }
 
-function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={props.trigger} />
-      <TooltipPopup side="top">{props.reason}</TooltipPopup>
-    </Tooltip>
-  );
+/** The one list of surfaces behind both the "+" menu and the empty state. */
+const SURFACE_DEFINITIONS = [
+  {
+    id: "browser",
+    label: "Browser",
+    icon: Globe2,
+    shortcut: "B",
+    disabledReason: "Only in the Leonidas desktop app.",
+  },
+  {
+    id: "terminal",
+    label: "Terminal",
+    icon: TerminalSquare,
+    shortcut: "T",
+    disabledReason: "Needs a chat that has a project.",
+  },
+  {
+    id: "files",
+    label: "Files",
+    icon: Files,
+    shortcut: "F",
+    disabledReason: "Needs an open project.",
+  },
+  {
+    id: "diff",
+    label: "Changes",
+    icon: FileDiff,
+    shortcut: "D",
+    disabledReason: "Needs a chat in a Git project.",
+  },
+  {
+    id: "pullRequest",
+    label: "Pull request",
+    icon: PullRequestGlyph.pullRequest,
+    shortcut: "P",
+    disabledReason: "This branch has no pull request yet.",
+  },
+  {
+    id: "pullRequests",
+    label: "Linked pull requests",
+    icon: PullRequestGlyph.link,
+    shortcut: "L",
+    disabledReason: "This chat has no linked pull requests.",
+  },
+  {
+    id: "device",
+    label: "Device",
+    icon: Smartphone,
+    shortcut: "M",
+    disabledReason: "Needs an open chat.",
+  },
+  {
+    id: "activity",
+    label: "Activity",
+    icon: Activity,
+    shortcut: "A",
+    disabledReason: "Not available here.",
+  },
+  {
+    id: "vault",
+    label: "Vault",
+    icon: BookOpen,
+    shortcut: "V",
+    disabledReason: "Not available here.",
+  },
+  {
+    id: "graph",
+    label: "3D Graph",
+    icon: Network,
+    shortcut: "G",
+    disabledReason: "Not available here.",
+  },
+] as const;
+
+type SurfaceId = (typeof SURFACE_DEFINITIONS)[number]["id"];
+
+type SurfaceActionProps = Pick<
+  RightPanelTabsProps,
+  | "onAddBrowser"
+  | "onAddTerminal"
+  | "onAddDiff"
+  | "onAddFiles"
+  | "onAddPullRequest"
+  | "onAddPullRequests"
+  | "onAddDevice"
+  | "onAddActivity"
+  | "onAddVault"
+  | "onAddGraph"
+  | "browserAvailable"
+  | "terminalAvailable"
+  | "diffAvailable"
+  | "diffNeedsFirstMessage"
+  | "filesAvailable"
+  | "pullRequestAvailable"
+  | "pullRequestsAvailable"
+  | "deviceAvailable"
+  | "vaultAvailable"
+  | "graphAvailable"
+>;
+
+function surfaceActions(props: SurfaceActionProps) {
+  const noop = () => {};
+  const state: Record<SurfaceId, { available: boolean; onClick: () => void }> = {
+    browser: { available: props.browserAvailable, onClick: props.onAddBrowser },
+    terminal: { available: props.terminalAvailable, onClick: props.onAddTerminal },
+    files: { available: props.filesAvailable, onClick: props.onAddFiles },
+    diff: { available: props.diffAvailable, onClick: props.onAddDiff },
+    pullRequest: { available: props.pullRequestAvailable, onClick: props.onAddPullRequest },
+    pullRequests: { available: props.pullRequestsAvailable, onClick: props.onAddPullRequests },
+    device: { available: props.deviceAvailable, onClick: props.onAddDevice },
+    activity: { available: Boolean(props.onAddActivity), onClick: props.onAddActivity ?? noop },
+    vault: { available: Boolean(props.vaultAvailable), onClick: props.onAddVault ?? noop },
+    graph: { available: Boolean(props.graphAvailable), onClick: props.onAddGraph ?? noop },
+  };
+  return SURFACE_DEFINITIONS.map((definition) => ({
+    ...definition,
+    ...state[definition.id],
+    disabledReason:
+      definition.id === "diff" && props.diffNeedsFirstMessage
+        ? "Send the first message to see changes."
+        : definition.disabledReason,
+  }));
 }
 
 function SurfaceMenuItem(props: {
   available: boolean;
-  disabledReason?: string;
+  disabledReason: string;
   shortcut: string;
   onClick: () => void;
-  children: ReactNode;
+  icon: ReactNode;
+  label: string;
 }) {
-  const item = (
+  return (
     <MenuItem
-      className={!props.available ? "data-disabled:pointer-events-auto" : undefined}
       onClick={props.onClick}
       disabled={!props.available}
       aria-keyshortcuts={props.shortcut}
     >
-      {props.children}
+      {props.icon}
+      {props.available ? (
+        props.label
+      ) : (
+        <span className="flex min-w-0 flex-col">
+          {props.label}
+          <span className="text-xs">{props.disabledReason}</span>
+        </span>
+      )}
       <MenuShortcut>{props.shortcut}</MenuShortcut>
     </MenuItem>
   );
-  if (props.available || !props.disabledReason) return item;
-  return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
 }
 
-function RightPanelEmptyState(props: {
-  onAddBrowser: () => void;
-  onAddBrowserInProfile: (profileId: string) => void;
-  browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  onAddTerminal: () => void;
-  onAddDiff: () => void;
-  onAddFiles: () => void;
-  onAddPullRequest: () => void;
-  onAddPullRequests: () => void;
-  onAddDevice: () => void;
-  onAddActivity?: () => void;
-  onAddVault?: () => void;
-  onAddGraph?: () => void;
-  browserAvailable: boolean;
-  vaultAvailable?: boolean;
-  graphAvailable?: boolean;
-  terminalAvailable: boolean;
-  diffAvailable: boolean;
-  filesAvailable: boolean;
-  pullRequestAvailable: boolean;
-  pullRequestsAvailable: boolean;
-  deviceAvailable: boolean;
-}) {
+function RightPanelEmptyState(
+  props: SurfaceActionProps &
+    Pick<RightPanelTabsProps, "onAddBrowserInProfile"> & {
+      browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+    },
+) {
   const [highlight, setHighlight] = useState(-1);
 
-  const actions = [
-    {
-      label: "Browser",
-      icon: Globe2,
-      shortcut: "B",
-      available: props.browserAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.browser,
-      onClick: props.onAddBrowser,
-    },
-    {
-      label: "Terminal",
-      icon: TerminalSquare,
-      shortcut: "T",
-      available: props.terminalAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.terminal,
-      onClick: props.onAddTerminal,
-    },
-    {
-      label: "Files",
-      icon: Files,
-      shortcut: "F",
-      available: props.filesAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.files,
-      onClick: props.onAddFiles,
-    },
-    {
-      label: "Changes",
-      icon: FileDiff,
-      shortcut: "D",
-      available: props.diffAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.diff,
-      onClick: props.onAddDiff,
-    },
-    {
-      label: "Pull request",
-      icon: PullRequestGlyph.pullRequest,
-      shortcut: "P",
-      available: props.pullRequestAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.pullRequest,
-      onClick: props.onAddPullRequest,
-    },
-    {
-      label: "Linked pull requests",
-      icon: PullRequestGlyph.link,
-      shortcut: "L",
-      available: props.pullRequestsAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.pullRequests,
-      onClick: props.onAddPullRequests,
-    },
-    {
-      label: "Device",
-      description: "Watch an iOS Simulator or Android Emulator.",
-      icon: Smartphone,
-      shortcut: "M",
-      available: props.deviceAvailable,
-      disabledReason: SURFACE_UNAVAILABLE_HINTS.device,
-      onClick: props.onAddDevice,
-    },
-    {
-      label: "Activity",
-      icon: Activity,
-      shortcut: "A",
-      available: Boolean(props.onAddActivity),
-      disabledReason: "Activity unavailable.",
-      onClick: props.onAddActivity ?? (() => {}),
-    },
-    {
-      label: "Vault",
-      icon: BookOpen,
-      shortcut: "V",
-      available: Boolean(props.vaultAvailable),
-      disabledReason: "Vault unavailable.",
-      onClick: props.onAddVault ?? (() => {}),
-    },
-    {
-      label: "3D Graph",
-      icon: Network,
-      shortcut: "G",
-      available: Boolean(props.graphAvailable),
-      disabledReason: "Knowledge graph unavailable.",
-      onClick: props.onAddGraph ?? (() => {}),
-    },
-  ] as const;
+  const actions = surfaceActions(props);
 
   type SurfaceAction = (typeof actions)[number];
 
@@ -496,11 +499,11 @@ function RightPanelEmptyState(props: {
       aria-label="Open a surface"
       data-surface-launcher-keys={availableActions.map((action) => action.shortcut).join("")}
       className={cn(
-        "scrollbar-gutter-both flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 outline-none",
+        "scrollbar-gutter-both flex min-h-0 flex-1 justify-center overflow-y-auto px-6 outline-none",
         "pb-(--workspace-topbar-height)",
       )}
     >
-      <div className="w-full max-w-xs py-6">
+      <div className="my-auto w-full max-w-xs py-6">
         <h3 className="mb-3 text-center font-medium text-foreground text-sm">Open a surface</h3>
         <div className="flex flex-col gap-0.5">
           {actions.map((action) =>
@@ -519,7 +522,7 @@ function RightPanelEmptyState(props: {
                   type="button"
                   onClick={action.onClick}
                   className={cn(
-                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
+                    "flex h-8 max-sm:h-11 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
                     isHighlighted(action) && "bg-accent/60",
                   )}
                 >
@@ -574,21 +577,20 @@ function RightPanelEmptyState(props: {
                 ) : null}
               </div>
             ) : (
-              <DisabledReasonTooltip
+              <div
                 key={action.label}
-                reason={action.disabledReason}
-                trigger={
-                  <div
-                    tabIndex={0}
-                    aria-disabled="true"
-                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
-                  >
-                    {actionIcon(action, "size-4")}
-                    <span className="min-w-0 flex-1 truncate">{action.label}</span>
-                    <Kbd>{action.shortcut}</Kbd>
-                  </div>
-                }
-              />
+                aria-disabled="true"
+                className="flex min-h-8 max-sm:min-h-11 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 py-1 text-left text-sm"
+              >
+                {actionIcon(action, "size-4 opacity-50")}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate opacity-50">{action.label}</span>
+                  <span className="text-muted-foreground text-xs">{action.disabledReason}</span>
+                </span>
+                <span className="inline-flex opacity-50">
+                  <Kbd>{action.shortcut}</Kbd>
+                </span>
+              </div>
             ),
           )}
         </div>
@@ -1094,88 +1096,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     });
   };
 
-  const addSurfaceActions = [
-    {
-      label: "Browser",
-      icon: Globe2,
-      shortcut: "B",
-      available: props.browserAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.browser,
-      onClick: props.onAddBrowser,
-    },
-    {
-      label: "Terminal",
-      icon: TerminalSquare,
-      shortcut: "T",
-      available: props.terminalAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.terminal,
-      onClick: props.onAddTerminal,
-    },
-    {
-      label: "Files",
-      icon: Files,
-      shortcut: "F",
-      available: props.filesAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.files,
-      onClick: props.onAddFiles,
-    },
-    {
-      label: "Changes",
-      icon: FileDiff,
-      shortcut: "D",
-      available: props.diffAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.diff,
-      onClick: props.onAddDiff,
-    },
-    {
-      label: "Pull request",
-      icon: PullRequestGlyph.pullRequest,
-      shortcut: "P",
-      available: props.pullRequestAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.pullRequest,
-      onClick: props.onAddPullRequest,
-    },
-    {
-      label: "Linked pull requests",
-      icon: PullRequestGlyph.link,
-      shortcut: "L",
-      available: props.pullRequestsAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.pullRequests,
-      onClick: props.onAddPullRequests,
-    },
-    {
-      label: "Device",
-      icon: Smartphone,
-      shortcut: "M",
-      available: props.deviceAvailable,
-      disabledReason: SURFACE_DISABLED_REASONS.device,
-      onClick: props.onAddDevice,
-    },
-    {
-      label: "Activity",
-      icon: Activity,
-      shortcut: "A",
-      available: Boolean(props.onAddActivity),
-      disabledReason: "Activity unavailable.",
-      onClick: props.onAddActivity ?? (() => {}),
-    },
-    {
-      label: "Vault",
-      icon: BookOpen,
-      shortcut: "V",
-      available: Boolean(props.vaultAvailable),
-      disabledReason: "Vault unavailable.",
-      onClick: props.onAddVault ?? (() => {}),
-    },
-    {
-      label: "3D Graph",
-      icon: Network,
-      shortcut: "G",
-      available: Boolean(props.graphAvailable),
-      disabledReason: "Knowledge graph unavailable.",
-      onClick: props.onAddGraph ?? (() => {}),
-    },
-  ] as const;
+  const addSurfaceActions = surfaceActions(props);
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const action = surfaceShortcutActionForKey(addSurfaceActions, event.nativeEvent);
@@ -1406,7 +1327,15 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
               })}
             </SortableTabList>
             {props.open !== false ? (
-              <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
+              <Menu
+                open={addSurfaceMenuOpen}
+                onOpenChange={(open, details) => {
+                  // Closing under a resting pointer also reports a hover close. Base UI would
+                  // then skip returning focus to the button, so drop that second close.
+                  if (!open && !addSurfaceMenuOpen) return details.cancel();
+                  setAddSurfaceMenuOpen(open);
+                }}
+              >
                 <MenuTrigger
                   ref={addSurfaceTriggerRef}
                   render={
@@ -1425,6 +1354,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                   side="bottom"
                   sideOffset={6}
                   onKeyDownCapture={handleAddSurfaceMenuKeyDown}
+                  className="sm:max-w-72"
                 >
                   {addSurfaceActions.map((action) => {
                     const Icon = action.icon;
@@ -1470,10 +1400,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                         disabledReason={action.disabledReason}
                         shortcut={action.shortcut}
                         onClick={action.onClick}
-                      >
-                        <Icon />
-                        {action.label}
-                      </SurfaceMenuItem>
+                        icon={<Icon />}
+                        label={action.label}
+                      />
                     );
                   })}
                 </MenuPopup>
@@ -1560,6 +1489,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
               : {})}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
+            {...(props.diffNeedsFirstMessage ? { diffNeedsFirstMessage: true } : {})}
             filesAvailable={props.filesAvailable}
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
