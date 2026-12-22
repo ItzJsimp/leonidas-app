@@ -20,7 +20,7 @@ import { ThreadFind, ThreadFindCanvas, type ThreadFindControls } from "./chat/Th
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { usageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
 import { quotaPreflightBannerItem, usageWarningBannerItem } from "./chat/QuotaPreflightBanner";
-import { getQuotaPreflightAdvice, getUsageWarning } from "./chat/quotaPreflight";
+import { getQuotaPreflightAdvice, getUsageWarning, windowsForModel } from "./chat/quotaPreflight";
 import { uiVerificationBannerItem } from "./chat/UiVerificationBanner";
 import { uiChangedPaths, uiVerificationPrompt } from "./chat/uiVerification";
 import { useComposerSubagents } from "./subagents/useComposerSubagents";
@@ -7578,20 +7578,16 @@ export default function ChatView(props: ChatViewProps) {
       (candidate) => candidate.instanceId === activeThreadShell.modelSelection.instanceId,
     );
     if (!entry) return null;
-    const recentTurnTokenUsages = (serverProjection?.providerTurns ?? [])
-      .flatMap((turn) => {
-        const usage = turn.turnTokenUsage;
-        return usage?.usageStatus === "complete" ? [usage.inputTokens + usage.outputTokens] : [];
-      })
-      .slice(-5);
     const advice = getQuotaPreflightAdvice({
       current: {
         instanceId: entry.instanceId,
         driverKind: entry.driverKind,
         label: entry.displayName,
-        windows: entry.snapshot.usageLimits?.windows ?? [],
+        windows: windowsForModel(
+          entry.snapshot.usageLimits?.windows ?? [],
+          activeThreadShell.modelSelection.model,
+        ),
       },
-      recentTurnTokenUsages,
       targets: getProviderFailoverTargets({
         entries: providerInstanceEntries,
         settings,
@@ -7621,7 +7617,6 @@ export default function ChatView(props: ChatViewProps) {
     dismissedQuotaPreflightId,
     isSendBusy,
     providerInstanceEntries,
-    serverProjection?.providerTurns,
     serverRuntime?.status,
     setComposerDraftModelSelection,
     settings,
@@ -7634,8 +7629,14 @@ export default function ChatView(props: ChatViewProps) {
     const entry = providerInstanceEntries.find(
       (candidate) => candidate.instanceId === activeThreadShell.modelSelection.instanceId,
     );
-    const warning = entry ? getUsageWarning(entry.snapshot.usageLimits?.windows ?? []) : null;
-    if (!entry || warning === null) return null;
+    if (!entry) return null;
+    const warning = getUsageWarning(
+      windowsForModel(
+        entry.snapshot.usageLimits?.windows ?? [],
+        activeThreadShell.modelSelection.model,
+      ),
+    );
+    if (warning === null) return null;
     // Dismissal holds per account and threshold step, so a higher reading warns again.
     const step = (percent: number | null) => (percent === null ? "-" : Math.floor(percent / 5));
     const dismissKey = `${entry.instanceId}:${step(warning.session)}:${step(warning.weekly)}`;

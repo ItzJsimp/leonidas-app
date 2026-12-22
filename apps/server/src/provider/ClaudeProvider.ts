@@ -780,6 +780,25 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   });
 });
 
+/** Dates usage the CLI served from its saved copy to when that copy was fetched. */
+export function withUsageReadTime(
+  capabilities: ClaudeCapabilitiesProbe,
+  fetchedAtMs: number | undefined,
+): ClaudeCapabilitiesProbe {
+  const { usageCheckedAt } = capabilities;
+  if (
+    usageCheckedAt === undefined ||
+    fetchedAtMs === undefined ||
+    fetchedAtMs >= Date.parse(usageCheckedAt)
+  ) {
+    return capabilities;
+  }
+  const fetchedAt = DateTime.make(fetchedAtMs);
+  return Option.isSome(fetchedAt)
+    ? { ...capabilities, usageCheckedAt: DateTime.formatIso(fetchedAt.value) }
+    : capabilities;
+}
+
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
 export const makePendingClaudeProvider = Effect.fn("ClaudeProvider.makePendingClaudeProvider")(

@@ -55,6 +55,7 @@ import {
   makePendingClaudeProvider,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
+  withUsageReadTime,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
@@ -267,8 +268,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.all([
             probeClaudeCapabilities(effectiveConfig, processEnv, stateDir),
             ClaudeResetCredits.readClaudeOrganizationId(accountConfigPath),
+            // Runs after the probe, so a live read has already updated the saved time.
+            ClaudeResetCredits.readClaudeUsageFetchedAt(accountConfigPath),
           ]).pipe(
-            Effect.flatMap(([capabilities, workspaceId]) => {
+            Effect.flatMap(([probed, workspaceId, usageFetchedAt]) => {
+              const capabilities = probed && withUsageReadTime(probed, usageFetchedAt);
               const fresh =
                 capabilities && workspaceId ? { ...capabilities, workspaceId } : capabilities;
               if (fresh !== undefined) {

@@ -159,34 +159,6 @@ function makeWindow(
   };
 }
 
-/**
- * Utilization is a 0–1 fraction on the streamed event. An overage-included
- * event before any probe has named the bucket is dropped: guessing a name
- * would draw a row the next probe cannot reconcile.
- */
-export function claudeRateLimitEventToUpdate(
-  info: SDKRateLimitInfo,
-  names: ClaudeScopedLimitNames,
-): ProviderUsageLimitsUpdate | undefined {
-  const type: string | undefined = info.rateLimitType;
-  if (!type) {
-    return undefined;
-  }
-  const isRejected = info.status === "rejected";
-  if (typeof info.utilization !== "number" && !isRejected) {
-    return undefined;
-  }
-  const usedPercent = typeof info.utilization === "number" ? info.utilization * 100 : 100;
-  const resetsAt = isoFromEpochSeconds(info.resetsAt);
-  if (Object.hasOwn(WINDOWS, type)) {
-    return { windows: [makeWindow(type, usedPercent, resetsAt)] };
-  }
-  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
-    return { windows: [scopedWindow(names.overageIncluded, usedPercent, resetsAt)] };
-  }
-  return undefined;
-}
-
 const UnifiedWindow = Schema.Struct({
   utilization: Schema.optional(Schema.Number),
   resetsAt: Schema.optional(Schema.Number),
@@ -201,6 +173,55 @@ const decodeUnifiedWindows = Schema.decodeUnknownOption(
   }),
 );
 
+/** A streamed 0-1 fraction as a percent, without float noise that reads as a drop (0.29 * 100). */
+const percentFromFraction = (utilization: number) => Math.round(utilization * 1000) / 10;
+
+/** The event's own window. A rejected event with no utilization is a spent window. */
+function eventWindow(
+  info: SDKRateLimitInfo,
+  names: ClaudeScopedLimitNames,
+): ServerProviderUsageWindow | undefined {
+  const type: string | undefined = info.rateLimitType;
+  if (!type || (typeof info.utilization !== "number" && info.status !== "rejected")) {
+    return undefined;
+  }
+  const usedPercent =
+    typeof info.utilization === "number" ? percentFromFraction(info.utilization) : 100;
+  const resetsAt = isoFromEpochSeconds(info.resetsAt);
+  if (Object.hasOwn(WINDOWS, type)) return makeWindow(type, usedPercent, resetsAt);
+  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
+    return scopedWindow(names.overageIncluded, usedPercent, resetsAt);
+  }
+  return undefined;
+}
+
+/**
+ * Every window a streamed event carries. Most events name no utilization of their own but
+ * still carry both plan windows. An overage-included event before any probe has named the
+ * bucket is dropped: guessing a name would draw a row the next probe cannot reconcile.
+ */
+export function claudeRateLimitEventToUpdate(
+  info: SDKRateLimitInfo,
+  names: ClaudeScopedLimitNames,
+): ProviderUsageLimitsUpdate | undefined {
+  const own = eventWindow(info, names);
+  const unified = Option.getOrUndefined(decodeUnifiedWindows(info))?.unifiedWindows;
+  const windows = (["five_hour", "seven_day"] as const).flatMap((id) => {
+    const value = unified?.[id];
+    return typeof value?.utilization !== "number" || own?.id === id
+      ? []
+      : [
+          makeWindow(
+            id,
+            percentFromFraction(value.utilization),
+            isoFromEpochSeconds(value.resetsAt),
+          ),
+        ];
+  });
+  if (own) windows.push(own);
+  return windows.length > 0 ? { windows } : undefined;
+}
+
 /** Both plan windows from one streamed event, as 0–100 percents, for per-chat attribution. */
 export function claudeRateLimitEventToChatQuota(
   info: SDKRateLimitInfo,
@@ -209,7 +230,10 @@ export function claudeRateLimitEventToChatQuota(
 ): ChatQuotaReading | undefined {
   const toWindow = (value: typeof UnifiedWindow.Type | undefined) =>
     typeof value?.utilization === "number"
-      ? { usedPercent: value.utilization * 100, resetsAt: isoFromEpochSeconds(value.resetsAt) }
+      ? {
+          usedPercent: percentFromFraction(value.utilization),
+          resetsAt: isoFromEpochSeconds(value.resetsAt),
+        }
       : undefined;
   const unified = decodeUnifiedWindows(info);
   const fromType = (type: string) =>

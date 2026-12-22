@@ -335,6 +335,28 @@ describe("claudeRateLimitEventToUpdate", () => {
     ).toBeUndefined();
   });
 
+  it("updates both plan windows from an event with no utilization of its own", () => {
+    const info = {
+      status: "allowed",
+      rateLimitType: "five_hour",
+      unifiedWindows: {
+        five_hour: { utilization: 0.29, resetsAt: 1794123000 },
+        seven_day: { utilization: 0.27, resetsAt: 1794481200 },
+      },
+    } as Parameters<typeof claudeRateLimitEventToUpdate>[0];
+    expect(claudeRateLimitEventToUpdate(info, noNames)?.windows).toMatchObject([
+      { id: "five_hour", usedPercent: 29, resetsAt: "2026-11-08T07:30:00.000Z" },
+      { id: "seven_day", usedPercent: 27, resetsAt: "2026-11-12T11:00:00.000Z" },
+    ]);
+    // A rejected window stays spent whatever its unified percent says.
+    expect(
+      claudeRateLimitEventToUpdate({ ...info, status: "rejected" }, noNames)?.windows,
+    ).toMatchObject([
+      { id: "seven_day", usedPercent: 27 },
+      { id: "five_hour", usedPercent: 100 },
+    ]);
+  });
+
   it("treats rejected events without utilization as 100% used", () => {
     expect(
       claudeRateLimitEventToUpdate({ status: "rejected", rateLimitType: "five_hour" }, noNames),

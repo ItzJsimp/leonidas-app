@@ -11,6 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse, UrlParams } from "effect/http";
 import { describe, expect, it } from "vite-plus/test";
 
+import { withUsageReadTime } from "./ClaudeProvider.ts";
 import * as ClaudeResetCredits from "./claudeResetCredits.ts";
 
 const NOW = Date.parse("2026-09-22T12:00:00.000Z");
@@ -364,5 +365,33 @@ describe("parseRetryAfterMs", () => {
     expect(ClaudeResetCredits.parseRetryAfterMs("Tue, 22 Sep 2026 12:01:30 GMT", NOW)).toBe(90_000);
     expect(ClaudeResetCredits.parseRetryAfterMs(undefined, NOW)).toBe(5 * 60_000);
     expect(ClaudeResetCredits.parseRetryAfterMs("soon", NOW)).toBe(5 * 60_000);
+  });
+});
+
+describe("saved CLI usage", () => {
+  const probedAt = "2026-12-22T00:46:46.000Z";
+  const probe = { slashCommands: [], usageCheckedAt: probedAt } as unknown as Parameters<
+    typeof withUsageReadTime
+  >[0];
+
+  effectIt.effect("dates a saved reading to when the CLI fetched it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { accountConfigPath } = yield* writeLogin;
+      const readFetchedAt = ClaudeResetCredits.readClaudeUsageFetchedAt(accountConfigPath);
+      expect(yield* readFetchedAt).toBeUndefined();
+
+      const fetchedAt = "2026-12-22T00:41:34.350Z";
+      yield* fs.writeFileString(
+        accountConfigPath,
+        `{"cachedUsageUtilization":{"fetchedAtMs":${Date.parse(fetchedAt)},"utilization":{}}}`,
+      );
+      expect(withUsageReadTime(probe, yield* readFetchedAt).usageCheckedAt).toBe(fetchedAt);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it("keeps the probe time for a live read or when the CLI saved nothing", () => {
+    expect(withUsageReadTime(probe, Date.parse(probedAt) + 200)).toBe(probe);
+    expect(withUsageReadTime(probe, undefined)).toBe(probe);
   });
 });

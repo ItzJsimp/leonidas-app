@@ -43,6 +43,11 @@ const Config = Schema.Struct({
     Schema.Struct({ organizationUuid: Schema.optional(Schema.String) }),
   ),
 });
+const SavedUsage = Schema.Struct({
+  cachedUsageUtilization: Schema.optional(
+    Schema.NullOr(Schema.Struct({ fetchedAtMs: Schema.Finite })),
+  ),
+});
 const Grant = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(GRANT_ID)),
   resets_left: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -284,6 +289,16 @@ export const readClaudeOauthUsage = Effect.fn("readClaudeOauthUsage")(
 export const readClaudeOrganizationId = (accountConfigPath: string) =>
   readJson(Config, accountConfigPath).pipe(
     Effect.map((config) => config.oauthAccount?.organizationUuid?.trim() || undefined),
+    Effect.orElseSucceed(() => undefined),
+  );
+
+/**
+ * When the CLI fetched the usage it saved. `get_usage` hands back that saved copy, with no
+ * mark, when the usage endpoint refuses a read.
+ */
+export const readClaudeUsageFetchedAt = (accountConfigPath: string) =>
+  readJson(SavedUsage, accountConfigPath).pipe(
+    Effect.map((config) => config.cachedUsageUtilization?.fetchedAtMs),
     Effect.orElseSucceed(() => undefined),
   );
 

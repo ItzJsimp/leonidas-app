@@ -34,7 +34,7 @@ export function usageWarningBannerItem(input: {
           <EyeIcon />
         </PopoverTrigger>
         <PopoverPopup aria-label="About this usage warning" tooltipStyle side="top">
-          Warns at 75% of the 5-hour limit and 90% of the weekly limit.
+          Warns at 70% of the 5-hour limit and 90% of the weekly limit.
         </PopoverPopup>
       </Popover>
     ),
