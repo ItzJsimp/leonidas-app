@@ -172,6 +172,24 @@ export const make = Effect.gen(function* () {
     const groups = Map.groupBy(threads, (thread) =>
       JSON.stringify([thread.projectId, thread.worktreePath, thread.branch]),
     );
+    // Asked once per project, before any lookup: signed out, every one of them would fail.
+    const branchProjectIds = new Set(
+      threads.filter((thread) => thread.branch !== null).map((thread) => thread.projectId),
+    );
+    const signedOutProjectIds = new Set(
+      (yield* Effect.forEach(
+        branchProjectIds,
+        (projectId) => {
+          const project = projects.get(projectId);
+          return project === undefined
+            ? Effect.succeed(null)
+            : git
+                .isPullRequestHostSignedOut(project.workspaceRoot)
+                .pipe(Effect.map((signedOut) => (signedOut ? projectId : null)));
+        },
+        { concurrency: 8 },
+      )).filter((projectId) => projectId !== null),
+    );
 
     yield* Effect.forEach(
       groups.values(),
@@ -180,6 +198,8 @@ export const make = Effect.gen(function* () {
           const first = group[0]!;
           const project = projects.get(first.projectId);
           if (project === undefined) return finishBackfill(group);
+          // Leave the threads and any pending backfill as they are, for the sweep after sign-in.
+          if (first.branch !== null && signedOutProjectIds.has(project.id)) return;
           const { project: resolvedProject, repository } =
             yield* resolveProjectForPullRequestDiscovery(project, repositoryIdentities, {
               refresh: request.refresh,

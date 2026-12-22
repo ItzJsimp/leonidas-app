@@ -11905,6 +11905,7 @@ export default function ChatView(props: ChatViewProps) {
             browserAvailable={canOperatePreview && browserAvailable}
             terminalAvailable={activeProject !== null && canOperateTerminal}
             diffAvailable={isServerThread && isGitRepo}
+            diffNeedsFirstMessage={!isServerThread && isGitRepo}
             filesAvailable={activeProject !== null}
             pullRequestAvailable={pullRequestSurfaceAvailable}
             pullRequestsAvailable={pullRequestsSurfaceAvailable}
@@ -11972,6 +11973,7 @@ export default function ChatView(props: ChatViewProps) {
               browserAvailable={canOperatePreview && browserAvailable}
               terminalAvailable={activeProject !== null && canOperateTerminal}
               diffAvailable={isServerThread && isGitRepo}
+              diffNeedsFirstMessage={!isServerThread && isGitRepo}
               filesAvailable={activeProject !== null}
               pullRequestAvailable={pullRequestSurfaceAvailable}
               pullRequestsAvailable={pullRequestsSurfaceAvailable}
