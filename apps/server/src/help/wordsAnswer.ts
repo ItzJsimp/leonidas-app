@@ -43,7 +43,10 @@ export function wordsPrompt(input: WordsAskInput): string {
   ].join("\n");
 }
 
-/** A local model goes first, then the free online steps. `makeFreeChat` refuses any paid step. */
+/**
+ * A local model goes first, then the free online steps. `makeFreeChat` refuses any paid step.
+ * A scan runs on its own for each new reply, so it never leaves this PC.
+ */
 export async function answerWords(
   input: WordsAskInput,
   options: {
@@ -54,7 +57,8 @@ export async function answerWords(
 ): Promise<HelpAskResult> {
   const fetcher = options.fetch ?? fetch;
   const local = await localStep(fetcher);
-  const steps = local ? [local, ...options.onlineSteps] : options.onlineSteps;
+  const onlineSteps = input.kind === "scan" ? [] : options.onlineSteps;
+  const steps = local ? [local, ...onlineSteps] : onlineSteps;
   if (steps.length === 0) return { status: "not-set-up", answer: null };
   const reply = await makeFreeChat(steps, {
     fetch: fetcher,
