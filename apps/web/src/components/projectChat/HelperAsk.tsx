@@ -54,7 +54,7 @@ export function HelperAsk(props: {
     >
       <h4 className="text-xs font-medium">{peek.title}</h4>
       {loading ? (
-        <div className="mt-2 h-9 animate-skeleton rounded-md bg-muted" />
+        <div className="mt-2 h-9 animate-skeleton rounded-md bg-input" />
       ) : question ? (
         <p className="mt-1 whitespace-pre-wrap break-words text-sm">{question.text}</p>
       ) : peek.detail ? (

@@ -43,6 +43,7 @@ const HELPER_STATE: Record<WorkHelper["state"], { readonly dot: string; readonly
     approval: { dot: "bg-warning", label: "Needs your approval" },
     question: { dot: "bg-warning", label: "Has a question" },
     failed: { dot: "bg-destructive", label: "Failed" },
+    blocked: { dot: "bg-warning", label: "Blocked" },
     working: { dot: "bg-state", label: "Working" },
     idle: { dot: "bg-muted-foreground/50", label: "Not running" },
   };
@@ -114,7 +115,12 @@ function WorkItemRow(props: {
             onOpen={props.onOpenChat}
           />
           {helper.error ? (
-            <p className="mb-1 line-clamp-3 break-words text-xs text-error-foreground">
+            <p
+              className={cn(
+                "mb-1 line-clamp-3 break-words text-xs",
+                helper.state === "failed" ? "text-error-foreground" : "text-warning-foreground",
+              )}
+            >
               {helper.error}
             </p>
           ) : null}

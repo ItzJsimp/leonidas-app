@@ -27,14 +27,20 @@ export const WORK_GROUP_LABEL: Record<ProjectWorkGroup, string> = {
 
 type Shell = Pick<
   EnvironmentThreadShell,
-  "id" | "title" | "modelSelection" | "runtime" | "hasPendingApprovals" | "hasPendingUserInput"
+  | "id"
+  | "title"
+  | "modelSelection"
+  | "runtime"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "lastReplyStatus"
 >;
 
 export interface WorkHelper {
   readonly threadId: string;
   readonly title: string;
   readonly model: string;
-  readonly state: "approval" | "question" | "failed" | "working" | "idle";
+  readonly state: "approval" | "question" | "failed" | "blocked" | "working" | "idle";
   /** Set for a helper this chat started; a chat of the user has no run clock here. */
   readonly timing: Pick<
     ReturnType<typeof projectedSubagentsToRuntime>[number],
@@ -64,6 +70,20 @@ export type WorkRow =
 const askOf = (shell: Shell) =>
   shell.hasPendingApprovals ? "approval" : shell.hasPendingUserInput ? "question" : null;
 
+/** A finished chat whose last reply says it is blocked or needs the user. */
+const isBlocked = (shell: Shell | undefined) =>
+  shell?.lastReplyStatus === "blocked" || shell?.lastReplyStatus === "need-you";
+
+/** The status line of a report that ended blocked. Helpers often drop parts of the full status bar. */
+const BLOCKED_LINE = /^\W*(blocked|need you)\s*(·|$)/iu;
+
+/** The report's first real line: the line above it is the status bar. */
+const reason = (report: string | null) =>
+  report
+    ?.split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "" && !BLOCKED_LINE.test(line)) ?? null;
+
 /**
  * A helper's state comes from this chat's own record of it, the same record that carries its
  * report. So a row never says Working after the report arrived, also when the helper's chat lags.
@@ -81,7 +101,9 @@ function subagentHelper(
       ? "failed"
       : isOrchestrationV2WorkActive(agent.status)
         ? "working"
-        : "idle");
+        : isBlocked(shell) || BLOCKED_LINE.test(agent.result?.trimStart().split("\n", 1)[0] ?? "")
+          ? "blocked"
+          : "idle");
   // The record often names only the model; the helper's own chat also holds the effort.
   const selection =
     agent.modelSelection ??
@@ -93,7 +115,7 @@ function subagentHelper(
     model: selection ? helperModelLine(selection) : "",
     state,
     timing: projectedSubagentsToRuntime([agent])[0] ?? null,
-    error: state === "failed" ? agent.result : null,
+    error: state === "failed" ? agent.result : state === "blocked" ? reason(agent.result) : null,
   } satisfies WorkHelper;
 }
 
@@ -109,7 +131,9 @@ function chatHelper(shell: Shell): WorkHelper {
         ? "failed"
         : run === "running" || run === "starting" || run === "preparing" || run === "waiting"
           ? "working"
-          : "idle"),
+          : isBlocked(shell)
+            ? "blocked"
+            : "idle"),
     timing: null,
     error: run === "failed" ? (shell.runtime?.lastError ?? null) : null,
   };
@@ -188,8 +212,9 @@ export function buildWork(input: {
     for (const id of ids) {
       const state = helpers.get(id)?.state;
       if (state === "working") running.add(id);
+      const ended = state === "failed" || state === "blocked";
       // An older failure is over once a newer chat took the card.
-      if (state === "approval" || state === "question" || (state === "failed" && id === newest)) {
+      if (state === "approval" || state === "question" || (ended && id === newest)) {
         waiting.add(id);
       }
     }

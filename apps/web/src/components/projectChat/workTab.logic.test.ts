@@ -95,6 +95,25 @@ describe("buildWork", () => {
     ).toEqual({ working: ["a"] });
   });
 
+  it("keeps a helper that ended blocked in Waiting on you, with its reason", () => {
+    const cards = [card("a", { threadIds: ["h"] })];
+    const result = "❌ Blocked · README fix\n\nThe folder is read only.\n";
+    const subagents = [agent("h", "completed", { result })];
+    const blocked = build({
+      cards,
+      subagents,
+      shells: [shell("h", { lastReplyStatus: "blocked" })],
+    });
+    expect(blocked.waiting[0]?.helpers[0]).toMatchObject({
+      state: "blocked",
+      error: "The folder is read only.",
+    });
+    expect(layout({ cards, subagents })).toEqual({ waiting: ["a"] });
+    const plain = [agent("h", "completed", { result: "Blocked users now see a notice." })];
+    const done = build({ cards, subagents: plain, shells: [shell("h")] });
+    expect(done.idle[0]?.helpers[0]?.state).toBe("idle");
+  });
+
   it("shows a helper that no card names, and one deeper in the tree that asks", () => {
     expect(
       layout({
