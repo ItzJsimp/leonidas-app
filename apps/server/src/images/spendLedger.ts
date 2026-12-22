@@ -8,6 +8,8 @@ import * as NodePath from "node:path";
 
 import { IMAGES_DEFAULT_MONTHLY_CAP_USD, type ImagesCloudState } from "@t3tools/contracts";
 
+import { keepDamagedCopy } from "../damagedFile.ts";
+
 export interface SpendCaps {
   readonly dayUsd: number | null;
   readonly weekUsd: number | null;
@@ -36,7 +38,11 @@ const mondayOf = (d: Date) => {
 };
 const usd = (value: number) => `$${value.toFixed(2)}`;
 
+/** A damaged file blocks paid images, because the lost limits and spend are not known. */
+const BLOCKED_CAPS: SpendCaps = { dayUsd: 0, weekUsd: 0, monthUsd: 0 };
+
 const readSaved = (file: string): Saved => {
+  if (!NodeFS.existsSync(file)) return { days: {}, caps: DEFAULT_CAPS };
   try {
     const raw = JSON.parse(NodeFS.readFileSync(file, "utf8")) as Partial<Saved>;
     const cap = (value: unknown, fallback: number | null) =>
@@ -57,7 +63,8 @@ const readSaved = (file: string): Saved => {
       },
     };
   } catch {
-    return { days: {}, caps: DEFAULT_CAPS };
+    keepDamagedCopy(file);
+    return { days: {}, caps: BLOCKED_CAPS };
   }
 };
 
