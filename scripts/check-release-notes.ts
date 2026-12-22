@@ -29,6 +29,7 @@ const INTERNAL_SCOPES = new Set([
   "release",
   "tooling",
 ]);
+const INTERNAL_SCOPE_LIST = [...INTERNAL_SCOPES].filter((s) => s !== "tests").join(", ");
 const VERBS = /^(Added|Improved|Fixed|Changed|Removed)\b/;
 const FILLER = /behind-the-scenes|reliability improvements?/i;
 const PRODUCT_NAMES = /\b(macOS|iOS|iPadOS|iPhone|iPad)\b/g;
@@ -109,7 +110,15 @@ export function checkReleaseNotes(input: {
     .flatMap(({ body }) => trailers(body, "Release-Note"))
     .filter((note) => note.toLowerCase() !== "none");
   if (!internalOnly && notes.length === 0) {
-    reasons.push("User-visible feat or fix commits have no Release-Note trailer");
+    // By now every `Release-Note` trailer in the range is `none`, or there is none at all.
+    const saidNone = input.commits.some(
+      ({ subject, body }) => isUserVisible(subject) && trailers(body, "Release-Note").length > 0,
+    );
+    reasons.push(
+      saidNone
+        ? `Release-Note: none does not count for feat or fix commits with this scope. Use a plain note of 8 to 18 words, or an internal scope (${INTERNAL_SCOPE_LIST}).`
+        : "User-visible feat or fix commits have no Release-Note trailer",
+    );
   }
   for (const note of notes) {
     const problems = noteProblems(note);
@@ -140,7 +149,7 @@ function main() {
   }
   console.log(
     `FAIL: release notes for ${range}\n${result.reasons.map((r) => `- ${r}`).join("\n")}\n` +
-      "Fix: add a plain `Release-Note: <Added|Improved|Fixed|Changed|Removed> ...` trailer to each user-visible commit (see .agents/skills/leonidas-release/SKILL.md), or `Release-Note: none` for internal work.",
+      "Fix: add a plain `Release-Note: <Added|Improved|Fixed|Changed|Removed> ...` trailer to each user-visible commit (see .agents/skills/leonidas-release/SKILL.md). `Release-Note: none` counts only for internal work.",
   );
   process.exitCode = 1;
 }

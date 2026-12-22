@@ -63,6 +63,19 @@ describe("release notes check", () => {
     }
   });
 
+  it("says that none does not count on a user-visible commit", () => {
+    const reasons = (body: string) =>
+      checkReleaseNotes({
+        commits: [{ subject: "feat(web): add a menu", body }],
+        kind: "patch",
+        root: project({}),
+      }).reasons;
+    expect(reasons("Release-Note: none")).toEqual([
+      "Release-Note: none does not count for feat or fix commits with this scope. Use a plain note of 8 to 18 words, or an internal scope (ci, docs, test, scripts, dev, deps, build, release, tooling).",
+    ]);
+    expect(reasons("")).toEqual(["User-visible feat or fix commits have no Release-Note trailer"]);
+  });
+
   it("ignores a Release-Note of none", () => {
     const result = checkReleaseNotes({
       commits: [
