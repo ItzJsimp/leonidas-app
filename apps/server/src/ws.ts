@@ -4403,6 +4403,9 @@ export const layerWsRpc = (
                   (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
                 ),
                 Stream.drop(1),
+                // Debounce before the hash check: it must only remember metadata
+                // that is really sent, or a dropped update leaves the client stale.
+                Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
                 Stream.map((providers) => {
                   const nextHash = hashServerProviderMetadata(providers);
                   if (
@@ -4424,7 +4427,6 @@ export const layerWsRpc = (
                     payload: { providers },
                   };
                 }),
-                Stream.debounce(Duration.millis(PROVIDER_STATUS_DEBOUNCE_MS)),
               );
               // Gated on the subscriber's capability flag because an
               // already-shipped client decodes this stream against the old

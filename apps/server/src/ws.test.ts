@@ -8,6 +8,7 @@ import {
   type OrchestrationProjectShell,
   AuthSessionId,
   EnvironmentId,
+  hashServerProviderMetadata,
   WS_METHODS,
   WsSubscribeServerConfigRpc,
   type ServerConfig,
@@ -586,6 +587,69 @@ const layerConfigSources = Layer.mergeAll(
   Layer.provideMerge(NodeServices.layer),
 );
 
+// A config subscription RPC server whose chunks land on `responses`.
+const makeConfigRpcServer = <A, E, R>(
+  responses: Queue.Queue<ServerConfigStreamEvent>,
+  services: Layer.Layer<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const configRpcServices = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+        resolveTargets: () => Effect.succeed([]),
+      }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({ resolve: () => Effect.succeed([]) }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        scratchRoot: Effect.succeedNone,
+        namedProjectsRoot: process.cwd(),
+      }),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({
+        getDescriptor: Effect.succeed({
+          environmentId: EnvironmentId.make("config-test"),
+          label: "Config test",
+          platform: { os: "linux", arch: "x64" },
+          serverVersion: "0.0.0",
+          capabilities: { repositoryIdentity: false },
+        }),
+      }),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+        getDescriptor: () =>
+          Effect.succeed({
+            policy: "loopback-browser",
+            bootstrapMethods: [],
+            sessionMethods: ["browser-session-cookie"],
+            sessionCookieName: "config-test-session",
+          }),
+      }),
+      services,
+    );
+    return yield* RpcServer.makeNoSerialization(RpcGroup.make(WsSubscribeServerConfigRpc), {
+      ...WS_RPC_SERVER_OPTIONS,
+      onFromServer: (response) =>
+        response._tag === "Chunk"
+          ? Effect.forEach(response.values, (event) => Queue.offer(responses, event), {
+              discard: true,
+            })
+          : Effect.void,
+    }).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("config-test"),
+            subject: "config-test",
+            method: "browser-session-cookie",
+            scopes: [],
+          },
+          {},
+          {},
+          yield* PreviewAutomationBroker.PreviewAutomationBroker,
+          yield* ServerBrowser.ServerBrowser,
+        ).pipe(Layer.provide(configRpcServices)),
+      ),
+    );
+  });
+
 it.effect(
   "preserves settings during discovery and keybindings during snapshot ACK at the config RPC boundary",
   () =>
@@ -605,85 +669,33 @@ it.effect(
       const discoveryStarted = yield* Deferred.make<void>();
       const finishDiscovery = yield* Deferred.make<void>();
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
-      const configRpcServices = Layer.mergeAll(
-        layerUnusedConfigRpcServices,
-        Layer.mock(ExternalLauncher.ExternalLauncher)({
-          resolveAvailableEditors: () =>
-            Deferred.succeed(discoveryStarted, undefined).pipe(
-              Effect.andThen(Deferred.await(finishDiscovery)),
-              Effect.as([]),
-            ),
-          resolveFileManagerRevealKind: () => Effect.succeed(undefined),
-        }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([]),
-          streamChanges: Stream.never,
-        }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
-        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
-          resolveTargets: () => Effect.succeed([]),
-        }),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({ resolve: () => Effect.succeed([]) }),
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          scratchRoot: Effect.succeedNone,
-          namedProjectsRoot: process.cwd(),
-        }),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getDescriptor: Effect.succeed({
-            environmentId: EnvironmentId.make("config-test"),
-            label: "Config test",
-            platform: { os: "linux", arch: "x64" },
-            serverVersion: "0.0.0",
-            capabilities: { repositoryIdentity: false },
+      const server = yield* makeConfigRpcServer(
+        responses,
+        Layer.mergeAll(
+          Layer.mock(ExternalLauncher.ExternalLauncher)({
+            resolveAvailableEditors: () =>
+              Deferred.succeed(discoveryStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(finishDiscovery)),
+                Effect.as([]),
+              ),
+            resolveFileManagerRevealKind: () => Effect.succeed(undefined),
           }),
-        }),
-        Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-          getDescriptor: () =>
-            Effect.succeed({
-              policy: "loopback-browser",
-              bootstrapMethods: [],
-              sessionMethods: ["browser-session-cookie"],
-              sessionCookieName: "config-test-session",
-            }),
-        }),
-        // Signal subscription on either accessor so the test also fails, rather
-        // than hangs, against a handler that subscribes after the snapshot.
-        Layer.succeed(Keybindings.Keybindings, {
-          ...keybindings,
-          streamChanges: Stream.unwrap(keybindingsChanges),
-          subscribeChanges: keybindingsChanges,
-        }),
-        Layer.succeed(ServerSettings.ServerSettingsService, {
-          ...settings,
-          streamChanges: Stream.unwrap(settingsChanges),
-          subscribeChanges: settingsChanges,
-        }),
-      );
-      const server = yield* RpcServer.makeNoSerialization(
-        RpcGroup.make(WsSubscribeServerConfigRpc),
-        {
-          ...WS_RPC_SERVER_OPTIONS,
-          onFromServer: (response) =>
-            response._tag === "Chunk"
-              ? Effect.forEach(response.values, (event) => Queue.offer(responses, event), {
-                  discard: true,
-                })
-              : Effect.void,
-        },
-      ).pipe(
-        Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("config-test"),
-              subject: "config-test",
-              method: "browser-session-cookie",
-              scopes: [],
-            },
-            {},
-            {},
-            yield* PreviewAutomationBroker.PreviewAutomationBroker,
-            yield* ServerBrowser.ServerBrowser,
-          ).pipe(Layer.provide(configRpcServices)),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({
+            getProviders: Effect.succeed([]),
+            streamChanges: Stream.never,
+          }),
+          // Signal subscription on either accessor so the test also fails, rather
+          // than hangs, against a handler that subscribes after the snapshot.
+          Layer.succeed(Keybindings.Keybindings, {
+            ...keybindings,
+            streamChanges: Stream.unwrap(keybindingsChanges),
+            subscribeChanges: keybindingsChanges,
+          }),
+          Layer.succeed(ServerSettings.ServerSettingsService, {
+            ...settings,
+            streamChanges: Stream.unwrap(settingsChanges),
+            subscribeChanges: settingsChanges,
+          }),
         ),
       );
       const requestId = RpcMessage.RequestId("config");
@@ -750,6 +762,79 @@ it.effect(
       ),
       Effect.scoped,
     ),
+);
+
+// Only the last update of a debounce window reaches the client, so only a sent
+// event may mark provider metadata as known to the client.
+it.effect("sends new provider metadata when the debounce drops the update that added it", () =>
+  Effect.gen(function* () {
+    const withSkill = (name: string, checkedAt: string) =>
+      [
+        {
+          instanceId: "codex",
+          driver: "codex",
+          checkedAt,
+          skills: [{ name, path: `/skills/${name}`, enabled: true }],
+          slashCommands: [],
+        },
+      ] as unknown as ServerConfig["providers"];
+    const initialProviders = withSkill("old", "2026-01-01T00:00:00.000Z");
+    const added = withSkill("new", "2026-01-01T00:00:01.000Z");
+    const rechecked = withSkill("new", "2026-01-01T00:00:02.000Z");
+    const changesConsumed = yield* Deferred.make<void>();
+    const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
+    const server = yield* makeConfigRpcServer(
+      responses,
+      Layer.mergeAll(
+        Layer.mock(ExternalLauncher.ExternalLauncher)({
+          resolveAvailableEditors: () => Effect.succeed([]),
+          resolveFileManagerRevealKind: () => Effect.succeed(undefined),
+        }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed(initialProviders),
+          // One chunk, so both land inside the same debounce window.
+          streamChanges: Stream.fromIterable([added, rechecked]).pipe(
+            Stream.concat(Stream.fromEffectDrain(Deferred.succeed(changesConsumed, undefined))),
+            Stream.concat(Stream.never),
+          ),
+        }),
+      ),
+    );
+    const requestId = RpcMessage.RequestId("config");
+    const acknowledge = server.write(0, { _tag: "Ack", requestId });
+    yield* server.write(0, {
+      _tag: "Request",
+      id: requestId,
+      tag: WS_METHODS.subscribeServerConfig,
+      payload: {
+        carryUnchangedProviderMetadata: true,
+        knownProviderMetadataHash: hashServerProviderMetadata(initialProviders)!,
+      },
+      headers: Headers.empty,
+    });
+    const snapshot = yield* Queue.take(responses);
+    assert.equal(snapshot.type, "snapshot");
+    yield* acknowledge;
+
+    yield* Deferred.await(changesConsumed);
+    yield* TestClock.adjust(Duration.seconds(1));
+
+    const event = yield* Queue.take(responses);
+    assert.equal(event.type, "providerStatuses");
+    if (event.type !== "providerStatuses") return yield* Effect.die("Missing provider update");
+    assert.notEqual(event.providersMetadataUnchanged, true);
+    assert.deepEqual(event.payload.providers, rechecked);
+    yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.fresh(layerConfigSources),
+        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
+        Layer.mock(ServerBrowser.ServerBrowser)({}),
+      ),
+    ),
+    Effect.scoped,
+  ),
 );
 
 // Compaction keeps the oldest and newest event per message, so a cursor older
