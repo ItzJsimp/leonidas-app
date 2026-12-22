@@ -64,7 +64,6 @@
   "apps/server/src/localModels/LocalModelsService.ts\tt3code(no-global-process-runtime)": 1,
   "apps/server/src/localModels/LocalModelsService.ts\tt3code(prefer-effect-fn)": 1,
   "apps/server/src/marketing/marketingRpc.ts\tt3code(prefer-effect-fn)": 1,
-  "apps/server/src/mcp/DelegatedTaskAcceptance.ts\tt3code(prefer-effect-fn)": 1,
   "apps/server/src/mcp/LegacyToolNames.ts\tt3code(prefer-effect-fn)": 1,
   "apps/server/src/mcp/OrchestratorMcpService.ts\tt3code(prefer-effect-fn)": 34,
   "apps/server/src/mcp/toolkits/content/handlers.ts\tt3code(prefer-effect-fn)": 1,
