@@ -195,9 +195,8 @@ export const makeAutoLog = (deps: {
     Effect.gen(function* () {
       const projects = yield* deps.allProjects;
       const marker = runMarker(run.id);
-      const linked = (yield* tasks(projects)).filter(
-        (item) => isLinked(item, threadId) && !hasMarker(item, marker),
-      );
+      const all = yield* tasks(projects);
+      const linked = all.filter((item) => isLinked(item, threadId) && !hasMarker(item, marker));
       // One git call per run, shared by every linked card; a failure only drops the list.
       const found =
         linked.length === 0 || !deps.commitsOf
@@ -224,10 +223,16 @@ export const makeAutoLog = (deps: {
               .pipe(Effect.catchCause(() => Effect.succeed(undefined)))
           : undefined;
       const point = stoppingPointFromReply(reply, run.status);
+      // A parent with open child cards is not ready to check, whatever the run did.
+      const hasOpenChild = (task: TaskBoardTask) =>
+        all.some(
+          (child) =>
+            child.parent === task.id && child.status !== "done" && child.status !== "retired",
+        );
       // Proof closes a finished card with no human look. Gates and the agent's verified flag are
       // checked first, so Git runs only when a card could close.
       const finishes = (task: TaskBoardTask) =>
-        run.status === "completed" && task.status === "in_progress";
+        run.status === "completed" && task.status === "in_progress" && !hasOpenChild(task);
       const landed =
         deps.landedOf && linked.some((task) => finishes(task) && proofComplete(task, true))
           ? yield* deps

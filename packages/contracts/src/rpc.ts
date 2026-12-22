@@ -93,6 +93,9 @@ import {
   TaskBoardWorkspaceInput,
   TaskBoardWorkspaceSnapshot,
   TaskBoardCardUpdateInput,
+  TaskBoardDailyReview,
+  TaskBoardDailyReviewInput,
+  TaskBoardProofReopenInput,
   TaskBoardRequestAnswerInput,
   TaskBoardCapSetInput,
   TaskBoardSavedView,
@@ -857,6 +860,8 @@ export const WS_METHODS = {
   taskBoardCardCreate: "taskBoard.cardCreate",
   taskBoardApplyChangeSet: "taskBoard.applyChangeSet",
   taskBoardCapSet: "taskBoard.capSet",
+  taskBoardDailyReview: "taskBoard.dailyReview",
+  taskBoardProofReopen: "taskBoard.proofReopen",
   taskBoardViews: "taskBoard.views",
   taskBoardViewsSet: "taskBoard.viewsSet",
   aiosLimits: "aiosLimits.list",
@@ -2573,6 +2578,22 @@ const WsTaskBoardCardUpdateRpc = defineWsRpc(WS_METHODS.taskBoardCardUpdate, {
   scope: AuthOrchestrationOperateScope,
   category: "workspace",
   payload: TaskBoardCardUpdateInput,
+  success: TaskBoardTask,
+  error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsTaskBoardDailyReviewRpc = defineWsRpc(WS_METHODS.taskBoardDailyReview, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: TaskBoardDailyReviewInput,
+  success: TaskBoardDailyReview,
+  error: Schema.Union([TaskBoardReadError, EnvironmentAuthorizationError]),
+});
+
+const WsTaskBoardProofReopenRpc = defineWsRpc(WS_METHODS.taskBoardProofReopen, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: TaskBoardProofReopenInput,
   success: TaskBoardTask,
   error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
 });
@@ -5254,6 +5275,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsFocusAttachmentRpc,
   WsTaskBoardUpdateRpc,
   WsTaskBoardWorkspaceRpc,
+  WsTaskBoardDailyReviewRpc,
+  WsTaskBoardProofReopenRpc,
   WsTaskBoardCardUpdateRpc,
   WsTaskBoardRequestAnswerRpc,
   WsTaskBoardCardCreateRpc,

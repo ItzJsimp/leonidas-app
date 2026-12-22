@@ -325,6 +325,31 @@ export const TaskBoardWorkspaceInput = Schema.Struct({
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
 
+/** A calendar day on the client's clock, `YYYY-MM-DD`. */
+const LocalDay = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
+
+export const TaskBoardDailyReviewInput = Schema.Struct({
+  ...workspaceScope,
+  today: LocalDay,
+  // The last day the client opened the review. Absent on a first review.
+  lastReviewDay: Schema.optional(LocalDay),
+});
+export type TaskBoardDailyReviewInput = typeof TaskBoardDailyReviewInput.Type;
+
+export const TaskBoardDailyReview = Schema.Struct({
+  needsEyes: Schema.Array(TaskBoardTask),
+  closedByProof: Schema.Array(TaskBoardTask),
+});
+export type TaskBoardDailyReview = typeof TaskBoardDailyReview.Type;
+
+/** Puts a card that proof closed back in review. */
+export const TaskBoardProofReopenInput = Schema.Struct({
+  ...workspaceScope,
+  taskId: TrimmedNonEmptyString,
+  actor: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+});
+export type TaskBoardProofReopenInput = typeof TaskBoardProofReopenInput.Type;
+
 // Patches one AIOS card in place. `projectSlug: null` unlinks it from its project.
 export const TaskBoardChecklistTick = Schema.Struct({
   item: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
