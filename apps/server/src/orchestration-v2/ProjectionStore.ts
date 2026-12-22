@@ -442,6 +442,10 @@ export interface ProjectionStoreV2Shape {
     Effect.Effect<OrchestrationV2ThreadShellSnapshot, ProjectionStoreV2Error>,
     ProjectionStoreV2Error
   >;
+  /** The project's Project chat, or null. An archived one still counts; a deleted one does not. */
+  readonly getProjectChatId: (
+    projectId: ProjectId,
+  ) => Effect.Effect<ThreadId | null, ProjectionStoreV2Error>;
   readonly getThreadShell: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, ProjectionStoreV2Error>;
@@ -1742,6 +1746,7 @@ export function threadShellFromProjection(
     appGoal: projection.thread.appGoal ?? null,
     attachedSubagent: projection.thread.attachedSubagent ?? null,
     role: projection.thread.role ?? null,
+    ...(projection.thread.projectChat === true ? { projectChat: true } : {}),
     replyStyle: projection.thread.replyStyle ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
     limitRecovery: projection.thread.limitRecovery ?? null,
@@ -2075,6 +2080,7 @@ function shellFromState(input: {
     appGoal: input.state.thread.appGoal ?? null,
     attachedSubagent: input.state.thread.attachedSubagent ?? null,
     role: input.state.thread.role ?? null,
+    ...(input.state.thread.projectChat === true ? { projectChat: true } : {}),
     replyStyle: input.state.thread.replyStyle ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,
     limitRecovery: input.state.thread.limitRecovery ?? null,
@@ -6744,6 +6750,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         .withTransaction(readShellSnapshotRows(options))
         .pipe(Effect.mapError(shellSnapshotReadError), Effect.flatMap(decodeShellSnapshot));
 
+    const getProjectChatId: ProjectionStoreV2Shape["getProjectChatId"] = (projectId) =>
+      sql<{ readonly thread_id: string }>`
+        SELECT thread_id FROM orchestration_v2_projection_threads
+        WHERE project_id = ${projectId}
+          AND deleted_at IS NULL
+          AND json_extract(payload_json, '$.projectChat') = 1
+        LIMIT 1
+      `.pipe(
+        Effect.map((rows) => (rows[0] === undefined ? null : ThreadId.make(rows[0].thread_id))),
+        Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+      );
+
     const getThreadShell: ProjectionStoreV2Shape["getThreadShell"] = (threadId) =>
       sql
         .withTransaction(
@@ -6830,6 +6848,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       apply,
       getShellSnapshot,
       readShellSnapshot,
+      getProjectChatId,
       getThreadShell,
       getThread,
       getSettlementCandidates,
@@ -6938,6 +6957,18 @@ export const layerMemory: Layer.Layer<ProjectionStoreV2> = Layer.effect(
       }),
       readShellSnapshot: (options) =>
         service.getShellSnapshot(options).pipe(Effect.map(Effect.succeed)),
+      getProjectChatId: (projectId) =>
+        Ref.get(replayState).pipe(
+          Effect.map(
+            (state) =>
+              [...state.projections.values()].find(
+                ({ thread }) =>
+                  thread.projectId === projectId &&
+                  thread.projectChat === true &&
+                  thread.deletedAt === null,
+              )?.thread.id ?? null,
+          ),
+        ),
       getThreadShell: Effect.fn("ProjectionStore.getThreadShell")(function* (threadId) {
         const existing = (yield* Ref.get(replayState)).projections;
         if (!existing.has(threadId)) {

@@ -462,6 +462,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+  /** The one Project chat of its project: the default chat that opening the project lands in. */
+  projectChat: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -2031,6 +2033,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+  projectChat: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -2902,6 +2905,8 @@ export const OrchestrationV2Command = Schema.Union([
     attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     /** Mark (home) or clear (null) this chat's role; absent leaves it unchanged. */
     role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+    /** Make this the Project chat of its project; refused when the project has one. */
+    projectChat: Schema.optional(Schema.Literal(true)),
     /** Choose (slug) or clear (null) this chat's reply style; absent leaves it unchanged. */
     replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     /** Star (true) or unstar (false) this chat; absent leaves it unchanged. */

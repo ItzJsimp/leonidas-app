@@ -87,6 +87,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { makeProjectChats } from "./ProjectChat.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import {
   isCheckpointRestoreIsolated,
@@ -996,6 +997,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const projectChats = yield* makeProjectChats;
 
   const mapDispatchError =
     (command: OrchestrationV2ServerCommand) =>
@@ -3433,6 +3435,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ? {}
               : { attachedSubagent: command.attachedSubagent }),
             ...(command.role === undefined ? {} : { role: command.role }),
+            // The Project chat keeps its place: it never settles after idle days.
+            ...(command.projectChat === undefined
+              ? {}
+              : { projectChat: true, autoSettleDisabledAt: thread.autoSettleDisabledAt ?? now }),
             ...(command.replyStyle === undefined ? {} : { replyStyle: command.replyStyle }),
             ...(command.starred === undefined
               ? {}
@@ -12724,6 +12730,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandThreadId(command),
       dispatchWithReceiptEffect(command),
     );
+    if (command.type === "thread.metadata.update" && command.projectChat === true)
+      return yield* projectChats.claim(
+        command.threadId,
+        (cause) =>
+          new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause,
+          }),
+        dispatch,
+      );
     if (
       command.type !== "message.dispatch" ||
       (command.createdBy !== "user" && command.creationSource !== "mcp")
@@ -12744,6 +12761,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // of the new session then run as ordinary dispatches, so this starts after the lock is free.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
     const result = yield* dispatchLockedWithReceipt(command);
+    if (
+      command.type === "message.dispatch" &&
+      command.createdBy === "user" &&
+      command.scheduledTaskId === undefined &&
+      (yield* projectChats.isFirstTalk(command.threadId))
+    ) {
+      // A lost claim (another chat was first) or a failed read must not fail the sent message.
+      yield* dispatchLockedWithReceipt({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(`${command.commandId}:project-chat`),
+        threadId: command.threadId,
+        projectChat: true,
+      }).pipe(Effect.catch((cause) => Effect.logDebug("project chat not claimed", { cause })));
+    }
     if (command.type === "thread.handoff" && !startedHandoffs.has(command.commandId)) {
       startedHandoffs.add(command.commandId);
       yield* Effect.forkDetach(
