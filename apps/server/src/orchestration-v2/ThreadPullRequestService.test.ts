@@ -229,6 +229,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
             }),
             Layer.mock(GitManager.GitManager)({
               branchPullRequest: () => Effect.succeed(null),
+              isPullRequestHostSignedOut: () => Effect.succeed(false),
             }),
             Layer.mock(PullRequestService.PullRequestService)({
               summary: () =>
@@ -430,6 +431,97 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           yield* TestClock.adjust("1 minute");
           expect(yield* Queue.take(reads)).toEqual({ location: "active", unsettledOnly: true });
           yield* service.drain;
+        }).pipe(Effect.provide(layerDependencies));
+      }),
+    ),
+  );
+
+  it.effect("makes no lookups while signed out, and resumes after sign-in", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const threads = ["one", "two"].map((id) => ({
+          ...threadShell(id),
+          branch: `feature/${id}`,
+        }));
+        const project: OrchestrationProjectShell = {
+          id: threads[0]!.projectId,
+          title: "Project",
+          workspaceRoot: "/workspace/project",
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: "2026-08-01T00:00:00.000Z",
+          updatedAt: "2026-08-01T00:00:00.000Z",
+        };
+        let signedOut = true;
+        const lookups: Array<string> = [];
+        const activation = yield* Deferred.make<void>();
+        const reads = yield* Queue.unbounded<void>();
+        const layerDependencies = Layer.mergeAll(
+          Layer.mock(Orchestrator.OrchestratorV2)({
+            streamDomainEvents: Stream.never,
+            getShellSnapshot: () =>
+              Queue.offer(reads, undefined).pipe(
+                Effect.as({
+                  schemaVersion: 2,
+                  snapshotSequence: 1,
+                  threads,
+                  archivedThreads: [],
+                }),
+              ),
+          }),
+          Layer.mock(ProjectStore.ProjectStoreV2)({
+            listShells: () => Effect.succeed([project]),
+          }),
+          Layer.mock(GitManager.GitManager)({
+            isPullRequestHostSignedOut: () => Effect.sync(() => signedOut),
+            branchPullRequest: ({ branch }) =>
+              Effect.sync(() => {
+                lookups.push(branch);
+                return null;
+              }),
+          }),
+          Layer.mock(PullRequestService.PullRequestService)({}),
+          Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+            resolve: () =>
+              Effect.succeed({
+                canonicalKey: "github.com/acme/project",
+                locator: {
+                  source: "git-remote" as const,
+                  remoteName: "origin",
+                  remoteUrl: "git@github.com:acme/project.git",
+                },
+                provider: "github" as const,
+                owner: "acme",
+                name: "project",
+              }),
+          }),
+          Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
+          Layer.succeed(
+            Crypto.Crypto,
+            Crypto.make({
+              randomBytes: (size) => new Uint8Array(size).fill(1),
+              digest: (_algorithm, data) => Effect.succeed(data),
+            }),
+          ),
+          FileSystem.layerNoop({}),
+        );
+
+        yield* Effect.gen(function* () {
+          const service = yield* ThreadPullRequestService.make;
+          yield* service.start();
+          yield* Deferred.succeed(activation, undefined);
+          yield* Queue.take(reads);
+          yield* service.drain;
+          yield* TestClock.adjust("1 minute");
+          yield* Queue.take(reads);
+          yield* service.drain;
+          expect(lookups).toEqual([]);
+
+          signedOut = false;
+          yield* TestClock.adjust("1 minute");
+          yield* Queue.take(reads);
+          yield* service.drain;
+          expect(lookups.toSorted()).toEqual(["feature/one", "feature/two"]);
         }).pipe(Effect.provide(layerDependencies));
       }),
     ),

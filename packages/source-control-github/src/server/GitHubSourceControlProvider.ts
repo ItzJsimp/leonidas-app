@@ -902,6 +902,18 @@ export const make = Effect.gen(function* () {
       if (!match) return undefined;
       return readLinkSubject(input, `repos/${match[1]}/${match[2]}/issues/${match[3]}`);
     },
+    isSignedOut: (input) =>
+      resolveRepository({ ...input, host: contextHost(input.context) }).pipe(
+        Effect.flatMap((locator) => api.credential(locator.host)),
+        Effect.as(false),
+        Effect.catchTags({
+          GitHubCliMissingError: () => Effect.succeed(true),
+          GitHubHostDisabledError: () => Effect.succeed(true),
+          GitHubNotSignedInError: () => Effect.succeed(true),
+        }),
+        // Anything else, such as a keyring timeout, says nothing about the sign-in.
+        Effect.orElseSucceed(() => false),
+      ),
     listChangeRequests: (input) =>
       (input.state === "open" ? Effect.succeed(true) : SourceControlRateLimit.Interactive).pipe(
         Effect.flatMap((allowReserve) =>

@@ -149,6 +149,8 @@ export class GitManager extends Context.Service<
       input: { readonly cwd: string; readonly branch: string },
       options?: { readonly refresh?: boolean; readonly freshGitState?: boolean },
     ) => Effect.Effect<GitBranchPullRequest | null, GitManagerServiceError>;
+    /** True when no pull request lookup for this checkout can succeed until a sign-in. */
+    readonly isPullRequestHostSignedOut: (cwd: string) => Effect.Effect<boolean>;
     readonly invalidateLocalStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateRemoteStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateStatus: (cwd: string) => Effect.Effect<void, never>;
@@ -2689,6 +2691,11 @@ export const make = Effect.gen(function* () {
       freshGitState: true,
     });
   });
+  const isPullRequestHostSignedOut: GitManager["Service"]["isPullRequestHostSignedOut"] = (cwd) =>
+    sourceControlProvider(cwd).pipe(
+      Effect.flatMap((provider) => provider.isSignedOut?.({ cwd }) ?? Effect.succeed(false)),
+      Effect.orElseSucceed(() => false),
+    );
   const invalidateLocalStatus: GitManager["Service"]["invalidateLocalStatus"] = Effect.fn(
     "invalidateLocalStatus",
   )(function* (cwd) {
@@ -3283,6 +3290,7 @@ export const make = Effect.gen(function* () {
     remoteStatus,
     status,
     branchPullRequest,
+    isPullRequestHostSignedOut,
     invalidateLocalStatus,
     invalidateRemoteStatus,
     invalidateStatus,
