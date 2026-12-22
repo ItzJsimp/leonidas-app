@@ -82,6 +82,12 @@ describe("column layout", () => {
     );
   });
 
+  it("keeps the icon and 3 characters visible at the minimum width", () => {
+    const statusChromePx = 50; // measured live: trigger and chip padding, icon, gaps, chevron
+    const charPx = 7; // text-xs
+    expect(COLUMN_MIN - statusChromePx).toBeGreaterThanOrEqual(3 * charPx);
+  });
+
   it("stops a column before the title loses its room", () => {
     expect(maxWidthFor(900, ["status", "owner"], DEFAULT_LAYOUT, "status")).toBeLessThan(
       COLUMN_MAX,
