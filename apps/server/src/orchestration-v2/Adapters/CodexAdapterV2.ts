@@ -703,7 +703,7 @@ const CODEX_TOOL_PROMPTS_ONLY = {
     sandbox_approval: false,
     skill_approval: false,
   },
-} as const satisfies CodexSchema.V2TurnStartParams__AskForApproval;
+} as const satisfies CodexSchema.AskForApproval;
 
 function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   readonly approvalPolicy: CodexSchema.AskForApproval;

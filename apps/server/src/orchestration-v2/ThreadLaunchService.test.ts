@@ -1,4 +1,5 @@
 import { spawnGateServices } from "../mcp/spawnGate.test-fixtures.ts";
+import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import { SpawnApprovals } from "../subagents/SpawnApprovals.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SavedItems from "../savedItems/SavedItemService.ts";
@@ -23,6 +24,7 @@ import {
   type ChatAttachment,
   CommandId,
   DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
   GitCommandError,
   MessageId,
   ProjectId,
