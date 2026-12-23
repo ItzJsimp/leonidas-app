@@ -123,8 +123,6 @@
   "apps/web/src/components/aiosFile/AiosFileView.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/aiosFile/useOpenAiosFile.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/automations/AutomationsPage.tsx\tt3code(no-manual-memo)": 5,
-  "apps/web/src/components/brain/BrainVisualizer.tsx\treact(set-state-in-effect)": 1,
-  "apps/web/src/components/brain/BrainVisualizer.tsx\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/BranchToolbar.panel.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/BranchToolbar.panel.test.tsx\tt3code(require-disposable-render)": 4,
   "apps/web/src/components/BranchToolbar.tsx\treact(exhaustive-effect-dependencies)": 1,
