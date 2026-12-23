@@ -4939,10 +4939,12 @@ export default function ChatView(props: ChatViewProps) {
   const visiblePullRequestCount = visiblePullRequests.length;
   const pullRequestsSurfaceAvailable =
     isServerThread && supportsThreadPullRequests && visiblePullRequestCount > 0;
+  // The panel also opens with no links: its empty state is where the user links the first one.
+  const canOpenPullRequestsSurface = isServerThread && supportsThreadPullRequests;
   const addPullRequestsSurface = useCallback(() => {
-    if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
+    if (!activeThreadRef || !canOpenPullRequestsSurface) return;
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
-  }, [activeThreadRef, pullRequestsSurfaceAvailable]);
+  }, [activeThreadRef, canOpenPullRequestsSurface]);
   const { state: deviceState, loaded: deviceStateLoaded } = useDeviceState(
     activeThreadRef?.environmentId ?? null,
   );
@@ -10844,6 +10846,7 @@ export default function ChatView(props: ChatViewProps) {
         <ActivityPanel
           activity={runActivity}
           live={activityLive}
+          status={activityRun?.status ?? null}
           startedAt={activeWorkStartedAt}
           onOpenFile={openFileSurface}
           onShowItem={showActivityItem}
@@ -11839,7 +11842,7 @@ export default function ChatView(props: ChatViewProps) {
             diffNeedsFirstMessage={!isServerThread && isGitRepo}
             filesAvailable={activeProject !== null}
             pullRequestAvailable={pullRequestSurfaceAvailable}
-            pullRequestsAvailable={pullRequestsSurfaceAvailable}
+            pullRequestsAvailable={canOpenPullRequestsSurface}
             deviceAvailable={activeThreadRef !== null}
           >
             {rightPanelContent}
@@ -11906,7 +11909,7 @@ export default function ChatView(props: ChatViewProps) {
               diffNeedsFirstMessage={!isServerThread && isGitRepo}
               filesAvailable={activeProject !== null}
               pullRequestAvailable={pullRequestSurfaceAvailable}
-              pullRequestsAvailable={pullRequestsSurfaceAvailable}
+              pullRequestsAvailable={canOpenPullRequestsSurface}
               deviceAvailable={activeThreadRef !== null}
             >
               {rightPanelContent}
