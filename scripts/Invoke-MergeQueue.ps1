@@ -53,6 +53,12 @@ $id = $null
 if ($Branch) {
     git rev-parse --verify -q "refs/heads/$Branch" | Out-Null
     if ($LASTEXITCODE) { Write-Error "No local branch '$Branch'."; exit 1 }
+    # A blocked commit leaves its files staged. Queueing then gates the old commit and costs a round.
+    $wt = (git for-each-ref --format='%(worktreepath)' "refs/heads/$Branch" | Out-String).Trim()
+    if ($wt) {
+        git -C $wt diff --cached --quiet
+        if ($LASTEXITCODE -eq 1) { Write-Error "$Branch has staged changes in $wt. Commit first, then queue."; exit 1 }
+    }
     $dup = Pending | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json).branch -eq $Branch } | Select-Object -First 1
     if ($dup) { $id = $dup.BaseName; "already queued: $Branch as $id" }
     else {

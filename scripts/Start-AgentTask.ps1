@@ -45,6 +45,8 @@ if ($Release) {
 # In a builder's AIOS (two folders above this checkout), no card means no claim: work starts from a task card.
 $aios = Split-Path (Split-Path (Split-Path $common))
 if ($aios -and (Test-Path -LiteralPath (Join-Path $aios 'AGENTS.md')) -and (Test-Path -LiteralPath (Join-Path $aios 'tasks'))) {
+    # The board names a card task-<slug>; its file is <slug>.md.
+    if ($Card -like 'task-*' -and -not (Test-Path -LiteralPath (Join-Path $aios "tasks/$Card.md"))) { $Card = $Card.Substring(5) }
     if (-not $Card -or -not (Test-Path -LiteralPath (Join-Path $aios "tasks/$Card.md"))) {
         Write-Error "No task card: pass -Card <name> for an existing tasks/<name>.md. Create one first: pwsh $aios/scripts/New-Task.ps1 -Name '<verb-first title>'"
         exit 1
@@ -53,6 +55,18 @@ if ($aios -and (Test-Path -LiteralPath (Join-Path $aios 'AGENTS.md')) -and (Test
 
 $worktree = (Join-Path $Root $Task) -replace '\\', '/'
 $branch = "task/$Task"
+# A claim stays ready=false until its checkout ends. When the process that made it is gone, nobody was told
+# the worktree is theirs, so this run takes the claim over and finishes the checkout. The move is atomic: one wins.
+$old = try { Get-Content -LiteralPath $file -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null }
+if ($old -and $old.ready -eq $false) {
+    $maker = Get-Process -Id $old.pid -ErrorAction SilentlyContinue
+    if (-not $maker -or $maker.StartTime -gt ([datetime]$old.claimedAt)) {
+        try {
+            [System.IO.File]::Move($file, "$file.$PID"); Remove-Item -LiteralPath "$file.$PID"
+            "resuming: an earlier claim of $Task stopped before its checkout ended"
+        } catch { }
+    }
+}
 try {
     $stream = [System.IO.File]::Open($file, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read)
 } catch [System.IO.IOException] {
@@ -71,7 +85,7 @@ try {
     exit 2
 }
 try {
-    $json = [ordered]@{ task = $Task; owner = $Owner; worktree = $worktree; branch = $branch; claimedAt = (Get-Date).ToString('o'); card = $Card } | ConvertTo-Json
+    $json = [ordered]@{ task = $Task; owner = $Owner; worktree = $worktree; branch = $branch; claimedAt = (Get-Date).ToString('o'); card = $Card; ready = [bool]$NoWorktree; pid = $PID } | ConvertTo-Json
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
     $stream.Write($bytes, 0, $bytes.Length)
 } finally { $stream.Dispose() }
@@ -81,12 +95,25 @@ if (-not $NoWorktree) {
     git fetch -q origin main 2>$null
     # Reuse a parked worktree. Moving its entry file is atomic, so one agent wins each entry.
     $reused = $false
-    foreach ($m in @(Get-ChildItem -LiteralPath (Join-Path $common 'leonidas-pool') -Filter *.json -ErrorAction SilentlyContinue)) {
+    # A stopped run can leave the branch, its worktree or both. A branch with no worktree and no work of its own goes.
+    $half = (git for-each-ref --format='%(worktreepath)' "refs/heads/$branch" | Out-String).Trim()
+    if ($half -and -not (Test-Path -LiteralPath $half)) { git worktree unlock $half 2>$null; git worktree prune; $half = '' }
+    if (-not $half) { git branch -q -d $branch 2>$null }
+    if ($half) {
+        # Only a half-made checkout may be reset: a finished one can hold an agent's work.
+        if (-not $old -or $old.ready -ne $false) {
+            Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+            Write-Error "Claim released: $branch is already checked out in $half."; exit 1
+        }
+        $worktree = $half
+    }
+    foreach ($m in @(if (-not $half) { Get-ChildItem -LiteralPath (Join-Path $common 'leonidas-pool') -Filter *.json -ErrorAction SilentlyContinue })) {
         $mine = "$($m.FullName).$PID"
         try { [System.IO.File]::Move($m.FullName, $mine) } catch { continue }
         $p = (Get-Content -LiteralPath $mine -Raw).Trim()
         Remove-Item -LiteralPath $mine
         if (-not (Test-Path -LiteralPath (Join-Path $p '.git')) -or (git -C $p status --porcelain)) { continue }
+        Write-Host "checkout: updating the parked worktree $p"
         git -C $p checkout -q -b $branch origin/main 2>$null
         if ($LASTEXITCODE -eq 0) {
             $worktree = $p -replace '\\', '/'; $reused = $true
@@ -96,8 +123,9 @@ if (-not $NoWorktree) {
         }
     }
     # Parallel worktree adds collide on git lock files: retry with a random wait.
-    if (-not $reused) { foreach ($try in 1..8) {
-        $err = git worktree add -q $worktree -b $branch origin/main 2>&1 | Out-String
+    # The add writes no files. The checkout below does, so it can print progress and be run again.
+    if (-not $reused -and -not $half) { foreach ($try in 1..8) {
+        $err = git worktree add -q --no-checkout $worktree -b $branch origin/main 2>&1 | Out-String
         if ($LASTEXITCODE -eq 0) { break }
         if ($err -notmatch '\.lock|lock') { break }
         git worktree prune 2>$null
@@ -105,11 +133,25 @@ if (-not $NoWorktree) {
         if ((git rev-parse -q --verify "refs/heads/$branch" 2>$null) -eq (git rev-parse origin/main)) { git branch -q -D $branch 2>$null }
         Start-Sleep -Milliseconds (Get-Random -Minimum 100 -Maximum 600)
     } }
-    if (-not $reused -and $LASTEXITCODE) {
+    if (-not $reused -and -not $half -and $LASTEXITCODE) {
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         Write-Error "Claim released: git worktree add $worktree -b $branch failed: $($err.Trim())"
         exit 1
     }
+    if (-not $reused) {
+        # A killed git leaves index.lock. Windows refuses the delete while a git still holds it, so a live one is safe.
+        $lock = (git -C $worktree rev-parse --path-format=absolute --git-path index.lock).Trim()
+        if (Test-Path -LiteralPath $lock) {
+            try { Remove-Item -LiteralPath $lock -Force }
+            catch { Remove-Item -LiteralPath $file; Write-Error "Claim released: a git process still writes $worktree. Run this again when it ends."; exit 1 }
+        }
+        Write-Host "checkout: writing files into $worktree (several minutes on a large repo)"
+        git -C $worktree checkout --progress --force $branch
+        if ($LASTEXITCODE) { Write-Error "Checkout failed in $worktree. Run this command again to finish it."; exit 1 }
+        Write-Host 'checkout: done'
+    }
+    $c = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json; $c.ready = $true
+    $c | ConvertTo-Json | Set-Content -LiteralPath $file
     # In a builder's AIOS (two folders above this checkout), link the AIOS skills this project uses into the new
     # worktree, git-excluded. A worktree holds only committed skills otherwise. A failure never blocks the claim.
     try {
@@ -142,7 +184,8 @@ if (-not $NoWorktree) {
         Push-Location $worktree
         $previousCi = $env:CI
         $env:CI = 'true'
-        try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE }
+        Write-Host "install: vp i --frozen-lockfile (10 minutes or more in a new worktree)"
+        try { & $vpExe i --frozen-lockfile 2>&1 | ForEach-Object { Write-Host "$_" }; $installCode = $LASTEXITCODE }
         catch { $installCode = 127 } # vp missing: take the warning branch below, not a crash
         finally { Pop-Location; $env:CI = $previousCi }
         if ($installCode -eq 0) { "installed: dependencies are ready in $worktree" }
