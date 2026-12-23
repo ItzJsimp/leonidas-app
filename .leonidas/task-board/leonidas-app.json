@@ -2,20 +2,20 @@
   "version": 1,
   "tasks": [
     {
-      "id": "task-halve-the-leonidas-repo-keep-every-feature",
+      "id": "task-redesign-the-files-editor-save-find-tree-actions",
       "project": "leonidas-app",
-      "title": "Halve the Leonidas repo, keep every feature",
+      "title": "Redesign the Files editor: save, find, tree actions",
       "description": "",
-      "status": "in_progress",
+      "status": "done",
       "priority": "high",
       "claimedBy": "ItzJsimp",
-      "claimedAt": 1797995040000,
+      "claimedAt": 1797996600000,
       "claimedAgent": null,
-      "completedBy": null,
-      "completedAt": null,
+      "completedBy": "ItzJsimp",
+      "completedAt": 1798009200000,
       "completionSummary": null,
-      "createdAt": 1797922800000,
-      "updatedAt": 1797995058005.588,
+      "createdAt": 1797577200000,
+      "updatedAt": 1798029388828.4622,
       "labels": [
         "leonidas"
       ],
@@ -28,7 +28,45 @@
       "startFiles": [],
       "blockedBy": [],
       "checklist": {
-        "done": 0,
+        "done": 3,
+        "total": 4
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": "ItzJsimp",
+      "sourceId": "task-redesign-the-files-editor-save-find-tree-actions",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
+      "id": "task-halve-the-leonidas-repo-keep-every-feature",
+      "project": "leonidas-app",
+      "title": "Halve the Leonidas repo, keep every feature",
+      "description": "",
+      "status": "done",
+      "priority": "high",
+      "claimedBy": "ItzJsimp",
+      "claimedAt": 1797995040000,
+      "claimedAgent": null,
+      "completedBy": "ItzJsimp",
+      "completedAt": 1797922800000,
+      "completionSummary": null,
+      "createdAt": 1797922800000,
+      "updatedAt": 1798005356845.764,
+      "labels": [
+        "leonidas"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": null,
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 6,
         "total": 6
       },
       "shared": true,
@@ -1297,16 +1335,16 @@
       "project": "leonidas-app",
       "title": "Fix the brain map and memory search found in the December memory audit",
       "description": "",
-      "status": "review",
+      "status": "done",
       "priority": "medium",
       "claimedBy": "ItzJsimp",
       "claimedAt": 1797903180000,
       "claimedAgent": null,
-      "completedBy": null,
-      "completedAt": null,
+      "completedBy": "ItzJsimp",
+      "completedAt": 1797922800000,
       "completionSummary": null,
       "createdAt": 1797836400000,
-      "updatedAt": 1797920282438.5083,
+      "updatedAt": 1797998216729.5835,
       "labels": [
         "leonidas"
       ],
@@ -1319,7 +1357,7 @@
       "startFiles": [],
       "blockedBy": [],
       "checklist": {
-        "done": 2,
+        "done": 3,
         "total": 3
       },
       "shared": true,
@@ -2095,7 +2133,7 @@
       "project": "leonidas-app",
       "title": "Refuse to queue a branch with staged changes",
       "description": "",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium",
       "claimedBy": null,
       "claimedAt": null,
@@ -2104,7 +2142,7 @@
       "completedAt": null,
       "completionSummary": null,
       "createdAt": 1797836400000,
-      "updatedAt": 1797844140154.4512,
+      "updatedAt": 1797996339616.9841,
       "labels": [
         "leonidas"
       ],
@@ -3556,7 +3594,7 @@
       "project": "leonidas-app",
       "title": "Make Start-AgentTask survive slow checkouts and board ids",
       "description": "",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium",
       "claimedBy": null,
       "claimedAt": null,
@@ -3565,7 +3603,7 @@
       "completedAt": null,
       "completionSummary": null,
       "createdAt": 1797750000000,
-      "updatedAt": 1797778704021.5796,
+      "updatedAt": 1797996339616.9841,
       "labels": [
         "leonidas"
       ],
@@ -10555,44 +10593,6 @@
       "history": []
     },
     {
-      "id": "task-redesign-the-files-editor-save-find-tree-actions",
-      "project": "leonidas-app",
-      "title": "Redesign the Files editor: save, find, tree actions",
-      "description": "",
-      "status": "todo",
-      "priority": "high",
-      "claimedBy": "ItzJsimp",
-      "claimedAt": 1797635100000,
-      "claimedAgent": null,
-      "completedBy": null,
-      "completedAt": null,
-      "completionSummary": null,
-      "createdAt": 1797577200000,
-      "updatedAt": 1797995685445.538,
-      "labels": [
-        "leonidas"
-      ],
-      "source": "aios_card",
-      "projectSlug": "leonidas-app",
-      "effort": null,
-      "due": null,
-      "milestone": null,
-      "verify": null,
-      "startFiles": [],
-      "blockedBy": [],
-      "checklist": {
-        "done": 0,
-        "total": 4
-      },
-      "shared": true,
-      "sharedBy": "ItzJsimp",
-      "assignee": "ItzJsimp",
-      "sourceId": "task-redesign-the-files-editor-save-find-tree-actions",
-      "sourceFile": null,
-      "issueUrl": null,
-      "history": []
-    },
-    {
       "id": "task-handoff-p3-auto-handoff-replaces-compaction",
       "project": "leonidas-app",
       "title": "Handoff P3: auto handoff replaces compaction",
@@ -11391,7 +11391,7 @@
       "project": "leonidas-app",
       "title": "Run the merge queue gate before landing",
       "description": "",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "medium",
       "claimedBy": null,
       "claimedAt": null,
@@ -11400,7 +11400,7 @@
       "completedAt": null,
       "completionSummary": null,
       "createdAt": 1797577200000,
-      "updatedAt": 1797592112330.5015,
+      "updatedAt": 1797996339616.9841,
       "labels": [
         "draft"
       ],
@@ -19548,6 +19548,158 @@
           "note": "Imported from the project's issue tracker"
         }
       ]
+    },
+    {
+      "id": "task-show-why-enter-does-not-send-when-no-ai-is-connected",
+      "project": "leonidas-app",
+      "title": "Show why Enter does not send when no AI is connected",
+      "description": "",
+      "status": "todo",
+      "priority": "high",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1797922800000,
+      "updatedAt": 1797996827302.4402,
+      "labels": [
+        "leonidas"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": null,
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 4
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-show-why-enter-does-not-send-when-no-ai-is-connected",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
+      "id": "task-fix-the-leftover-side-panel-audit-defects",
+      "project": "leonidas-app",
+      "title": "Fix the leftover side panel audit defects",
+      "description": "",
+      "status": "todo",
+      "priority": "medium",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1798009200000,
+      "updatedAt": 1798029382703.786,
+      "labels": [
+        "leonidas"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": null,
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 4
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-fix-the-leftover-side-panel-audit-defects",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
+      "id": "task-fix-doop-canvas-drift",
+      "project": "leonidas-app",
+      "title": "Fix Doop canvas drift",
+      "description": "",
+      "status": "todo",
+      "priority": "low",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1798009200000,
+      "updatedAt": 1798021891376.749,
+      "labels": [
+        "grill"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": null,
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 1
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-fix-doop-canvas-drift",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
+    },
+    {
+      "id": "task-add-file-delete-to-the-files-tree",
+      "project": "leonidas-app",
+      "title": "Add file delete to the Files tree",
+      "description": "",
+      "status": "todo",
+      "priority": "medium",
+      "claimedBy": null,
+      "claimedAt": null,
+      "claimedAgent": null,
+      "completedBy": null,
+      "completedAt": null,
+      "completionSummary": null,
+      "createdAt": 1797922800000,
+      "updatedAt": 1797998622147.1406,
+      "labels": [
+        "leonidas"
+      ],
+      "source": "aios_card",
+      "projectSlug": "leonidas-app",
+      "effort": null,
+      "due": null,
+      "milestone": null,
+      "verify": null,
+      "startFiles": [],
+      "blockedBy": [],
+      "checklist": {
+        "done": 0,
+        "total": 2
+      },
+      "shared": true,
+      "sharedBy": "ItzJsimp",
+      "assignee": null,
+      "sourceId": "task-add-file-delete-to-the-files-tree",
+      "sourceFile": null,
+      "issueUrl": null,
+      "history": []
     }
   ]
 }
