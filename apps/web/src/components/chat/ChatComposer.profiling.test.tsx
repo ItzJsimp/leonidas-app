@@ -13,9 +13,8 @@ const MESSAGE_CREATED_AT = "2026-08-11T00:00:00.000Z";
 let renderCount = 0;
 
 // Track ChatComposer renders by wrapping or spying
-vi.mock("./ChatComposer", async (importOriginal) => {
+vi.mock("./ChatComposer", async () => {
   const ReactActual = await import("react");
-  const Actual = await importOriginal<typeof import("./ChatComposer")>();
 
   const ProfiledComposer = ReactActual.memo((props: any) => {
     renderCount++;
@@ -26,10 +25,7 @@ vi.mock("./ChatComposer", async (importOriginal) => {
     });
   });
 
-  return {
-    ...Actual,
-    ChatComposer: ProfiledComposer,
-  };
+  return { ChatComposer: ProfiledComposer };
 });
 
 describe("ChatComposer active conversation rendering profile", () => {
