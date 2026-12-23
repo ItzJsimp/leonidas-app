@@ -31,6 +31,7 @@ import {
   clearProjectFileQueryData,
   getOptimisticProjectFileQueryData,
   hasProjectFileConflict,
+  renameProjectFile,
   setProjectFileQueryData,
 } from "./projectFilesQueryState";
 import { useFileSaveCoordinator } from "./useFileSaveCoordinator";
@@ -274,5 +275,17 @@ describe("file-save React lifecycle", () => {
     await vi.runAllTimersAsync();
     expect(writeFile).toHaveBeenCalledTimes(1);
     expect(writeFile.mock.calls[0]![0].input.contents).toBe("current contents");
+  });
+
+  it("does not write the old path again after the file is renamed", async () => {
+    setup();
+    using _timers = fakeTimers();
+    const file = [environmentId, "/workspace", "file.txt"] as const;
+    const screen = await mount();
+    screen.changeHandler()("typed before the rename");
+    await renameProjectFile(...file, "renamed.txt", async () => true);
+    await screen.unmount();
+    await vi.runAllTimersAsync();
+    expect(writeFile).not.toHaveBeenCalled();
   });
 });

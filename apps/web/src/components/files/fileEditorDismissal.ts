@@ -1,3 +1,5 @@
+import { isFileFindOpen } from "./fileEditorShortcuts";
+
 interface FileEditorDismissalOptions {
   root: HTMLElement;
   editor: {
@@ -39,6 +41,8 @@ export function installFileEditorDismissal({
   };
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || isBlocked() || !isFileEditorFocused(root)) return;
+    // The first Escape closes the find panel, which Pierre does itself.
+    if (isFileFindOpen(root)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     dismissFileEditorInteraction({ root, editor, onDismiss });

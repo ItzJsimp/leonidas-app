@@ -522,6 +522,7 @@ import {
   ProjectSearchEntriesError,
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
+  ProjectRenameFileInput,
   ProjectWriteFileError,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
@@ -1025,6 +1026,7 @@ export const WS_METHODS = {
   instructionFilesRead: "instructionFiles.read",
   instructionFilesWrite: "instructionFiles.write",
   projectsWriteFile: "projects.writeFile",
+  projectsRenameFile: "projects.renameFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -3772,6 +3774,14 @@ const WsProjectsWriteFileRpc = defineWsRpc(WS_METHODS.projectsWriteFile, {
   error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsRenameFileRpc = defineWsRpc(WS_METHODS.projectsRenameFile, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: ProjectRenameFileInput,
+  success: ProjectWriteFileResult,
+  error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsMutateRpc = defineWsRpc(WS_METHODS.projectsMutate, {
   scope: AuthOrchestrationOperateScope,
   category: "orchestration",
@@ -5420,6 +5430,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
   WsProjectsWriteFileRpc,
+  WsProjectsRenameFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,

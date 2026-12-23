@@ -458,6 +458,7 @@ export const ProjectFileFailure = Schema.Literals([
   "path_not_file",
   "binary_file",
   "file_changed",
+  "path_exists",
   "operation_failed",
 ]);
 export type ProjectFileFailure = typeof ProjectFileFailure.Type;
@@ -472,6 +473,7 @@ export const ProjectFileOperation = Schema.Literals([
   "make-directory",
   "write-file",
   "rename-project-file",
+  "rename-file",
 ]);
 export type ProjectFileOperation = typeof ProjectFileOperation.Type;
 
@@ -517,6 +519,8 @@ export const ProjectWriteFileInput = Schema.Struct({
   contents: Schema.String,
   // The text the edit started from. The write fails with `file_changed` when the disk differs.
   expectedContents: Schema.optional(Schema.String),
+  // New file: the write fails with `path_exists` when the path is taken.
+  createOnly: Schema.optional(Schema.Boolean),
   // Writing leonidas.json: first rename a tracked t3.json with `git mv`.
   renameLegacyProjectFile: Schema.optional(Schema.Boolean),
 });
@@ -526,6 +530,16 @@ export const ProjectWriteFileResult = Schema.Struct({
   relativePath: TrimmedNonEmptyString,
 });
 export type ProjectWriteFileResult = typeof ProjectWriteFileResult.Type;
+
+/** Renames one file inside the workspace. An existing target is never replaced. */
+export const ProjectRenameFileInput = Schema.Struct({
+  cwd: TrimmedNonEmptyString,
+  relativePath: TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_WRITE_FILE_PATH_MAX_LENGTH)),
+  newRelativePath: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(PROJECT_WRITE_FILE_PATH_MAX_LENGTH),
+  ),
+});
+export type ProjectRenameFileInput = typeof ProjectRenameFileInput.Type;
 
 export const ProjectEnsureScratchResult = Schema.Struct({
   projectId: ProjectId,

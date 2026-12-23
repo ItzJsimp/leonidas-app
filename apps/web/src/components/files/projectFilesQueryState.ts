@@ -15,6 +15,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
+import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 
 const EMPTY_PROJECT_FILE_PATH = "";
@@ -35,9 +36,23 @@ export function optimisticFileAtom(
 // Dirty contents must survive a closed preview, including failed or unauthorized saves.
 const unsavedFileMounts = new Map<ReturnType<typeof optimisticFileAtom>, () => void>();
 
+function warnBeforeUnsavedClose(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
+function retainUnsavedFile(atom: ReturnType<typeof optimisticFileAtom>): void {
+  if (unsavedFileMounts.has(atom)) return;
+  unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
+  // Listens only while text is unsaved, so a normal close never asks.
+  globalThis.addEventListener?.("beforeunload", warnBeforeUnsavedClose);
+}
+
 function releaseUnsavedFile(atom: ReturnType<typeof optimisticFileAtom>): void {
   const unmount = unsavedFileMounts.get(atom);
   unsavedFileMounts.delete(atom);
+  if (unsavedFileMounts.size === 0) {
+    globalThis.removeEventListener?.("beforeunload", warnBeforeUnsavedClose);
+  }
   unmount?.();
 }
 
@@ -98,9 +113,7 @@ export function setProjectFileQueryData(
 ): void {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
   const previous = appAtomRegistry.get(atom);
-  if (!unsavedFileMounts.has(atom)) {
-    unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
-  }
+  retainUnsavedFile(atom);
   appAtomRegistry.set(atom, {
     confirmedAgainst: undefined,
     base:
@@ -174,6 +187,100 @@ export function markProjectFileConflict(
   if (draft) appAtomRegistry.set(atom, { ...draft, conflict: true });
 }
 
+export function setProjectFileSaveFailed(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+  saveFailed: boolean,
+): void {
+  const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const draft = appAtomRegistry.get(atom);
+  if (!draft || draft.confirmedAgainst !== undefined) return;
+  if ((draft.saveFailed === true) !== saveFailed)
+    appAtomRegistry.set(atom, { ...draft, saveFailed });
+}
+
+export type ProjectFileSaveStatus = "saved" | "saving" | "failed" | "conflict";
+
+export function getProjectFileSaveStatus(
+  draft: OptimisticProjectFile | null,
+): ProjectFileSaveStatus {
+  if (!draft || draft.confirmedAgainst !== undefined) return "saved";
+  if (draft.conflict) return "conflict";
+  return draft.saveFailed ? "failed" : "saving";
+}
+
+export function useProjectFileSaveStatus(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): ProjectFileSaveStatus {
+  return getProjectFileSaveStatus(
+    useAtomValue(optimisticFileAtom(environmentId, cwd, relativePath)),
+  );
+}
+
+// Renames by old path. An editor still open on the old path must not save there again.
+const fileRenames = new Map<string, Promise<boolean>>();
+const fileRenameKey = (environmentId: EnvironmentId, cwd: string, relativePath: string) =>
+  JSON.stringify([environmentId, cwd, relativePath]);
+
+/** Resolves to true when the file left this path. Undefined when nobody renamed it. */
+export function getProjectFileRename(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): Promise<boolean> | undefined {
+  return fileRenames.get(fileRenameKey(environmentId, cwd, relativePath));
+}
+
+/** A newly opened editor means a file has this path again. */
+export function forgetProjectFileRename(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): void {
+  const key = fileRenameKey(environmentId, cwd, relativePath);
+  const rename = fileRenames.get(key);
+  void rename?.then(() => {
+    if (fileRenames.get(key) === rename) fileRenames.delete(key);
+  });
+}
+
+/** Runs the server rename, then moves unsaved text to the new path. */
+export async function renameProjectFile(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+  newRelativePath: string,
+  renameOnServer: () => Promise<boolean>,
+): Promise<boolean> {
+  const key = fileRenameKey(environmentId, cwd, relativePath);
+  const rename = renameOnServer().then((renamed) => {
+    if (!renamed) {
+      fileRenames.delete(key);
+      return false;
+    }
+    const draft = appAtomRegistry.get(optimisticFileAtom(environmentId, cwd, relativePath));
+    if (draft && draft.confirmedAgainst === undefined) {
+      const atom = optimisticFileAtom(environmentId, cwd, newRelativePath);
+      retainUnsavedFile(atom);
+      appAtomRegistry.set(atom, {
+        ...draft,
+        saveFailed: false,
+        data: { ...draft.data, relativePath: newRelativePath },
+      });
+    }
+    clearProjectFileQueryData(environmentId, cwd, relativePath);
+    for (const path of [relativePath, newRelativePath]) {
+      appAtomRegistry.refresh(getProjectFileQueryAtom(environmentId, cwd, path));
+    }
+    return true;
+  });
+  fileRenames.set(key, rename);
+  return rename;
+}
+
 /** The user chose their own text, so the next save replaces the disk without a check. */
 export function keepProjectFileDraft(
   environmentId: EnvironmentId,
@@ -183,7 +290,7 @@ export function keepProjectFileDraft(
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
   const draft = appAtomRegistry.get(atom);
   if (!draft) return null;
-  appAtomRegistry.set(atom, { ...draft, base: undefined, conflict: false });
+  appAtomRegistry.set(atom, { ...draft, base: undefined, conflict: false, saveFailed: false });
   return draft.data.contents;
 }
 

@@ -877,4 +877,135 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       }),
     );
   });
+
+  describe("createOnly", () => {
+    it.effect("creates a new file and never replaces an existing one", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const input = { cwd, relativePath: "docs/new.md", contents: "", createOnly: true };
+
+        yield* workspaceFileSystem.writeFile(input);
+        yield* fileSystem.writeFileString(path.join(cwd, "docs/new.md"), "kept\n");
+        const error = yield* workspaceFileSystem.writeFile(input).pipe(Effect.flip);
+
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspacePathExistsError);
+        expect(yield* fileSystem.readFileString(path.join(cwd, "docs/new.md"))).toBe("kept\n");
+      }),
+    );
+  });
+
+  describe("renameFile", () => {
+    it.effect("renames a file, including a change of case only", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "src/old.ts", "text\n");
+
+        const result = yield* workspaceFileSystem.renameFile({
+          cwd,
+          relativePath: "src/old.ts",
+          newRelativePath: "src/new.ts",
+        });
+        expect(result).toEqual({ relativePath: "src/new.ts" });
+        yield* workspaceFileSystem.renameFile({
+          cwd,
+          relativePath: "src/new.ts",
+          newRelativePath: "src/New.ts",
+        });
+
+        expect(yield* fileSystem.readDirectory(path.join(cwd, "src"))).toEqual(["New.ts"]);
+        expect(yield* fileSystem.readFileString(path.join(cwd, "src/New.ts"))).toBe("text\n");
+      }),
+    );
+
+    it.effect("refuses an existing file or folder as the target", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "a.txt", "a\n");
+        yield* writeTextFile(cwd, "b.txt", "b\n");
+        yield* writeTextFile(cwd, "folder/c.txt", "c\n");
+
+        for (const newRelativePath of ["b.txt", "folder"]) {
+          const error = yield* workspaceFileSystem
+            .renameFile({ cwd, relativePath: "a.txt", newRelativePath })
+            .pipe(Effect.flip);
+          expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspacePathExistsError);
+        }
+        expect(yield* fileSystem.readFileString(path.join(cwd, "a.txt"))).toBe("a\n");
+        expect(yield* fileSystem.readFileString(path.join(cwd, "b.txt"))).toBe("b\n");
+      }),
+    );
+
+    it.effect("refuses paths outside the root, git folders and unknown workspaces", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const parent = yield* makeTempDir;
+        const cwd = path.join(parent, "project");
+        yield* writeTextFile(cwd, "a.txt", "a\n");
+        yield* writeTextFile(cwd, ".git/config", "[core]\n");
+        yield* writeTextFile(parent, "secret.txt", "secret\n");
+
+        for (const [relativePath, newRelativePath] of [
+          ["a.txt", "../stolen.txt"],
+          ["a.txt", path.join(parent, "stolen.txt")],
+          ["../secret.txt", "secret.txt"],
+          [path.join(parent, "secret.txt"), "secret.txt"],
+          ["a.txt", ".git/hooks"],
+          [".git/config", "config"],
+        ] as const) {
+          const error = yield* workspaceFileSystem
+            .renameFile({ cwd, relativePath, newRelativePath })
+            .pipe(Effect.flip);
+          expect(["WorkspacePathOutsideRootError", "WorkspaceFilePathEscapeError"]).toContain(
+            error._tag,
+          );
+        }
+        expect(yield* fileSystem.readFileString(path.join(cwd, "a.txt"))).toBe("a\n");
+        expect(yield* fileSystem.readFileString(path.join(parent, "secret.txt"))).toBe("secret\n");
+        expect(yield* fileSystem.exists(path.join(parent, "stolen.txt"))).toBe(false);
+
+        const unknown = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: UNKNOWN_WORKSPACE_PREFIX,
+        });
+        yield* writeTextFile(unknown, "a.txt", "a\n");
+        const error = yield* workspaceFileSystem
+          .renameFile({ cwd: unknown, relativePath: "a.txt", newRelativePath: "b.txt" })
+          .pipe(Effect.flip);
+        expect(error._tag).toBe("UnknownWorkspaceError");
+      }),
+    );
+
+    it.effect.skipIf(!symlinksSupported)("refuses links and links that leave the root", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const outside = yield* makeTempDir;
+        yield* writeTextFile(cwd, "a.txt", "a\n");
+        yield* fileSystem.symlink(path.join(cwd, "a.txt"), path.join(cwd, "link.txt"));
+        yield* fileSystem.symlink(outside, path.join(cwd, "out"));
+
+        const link = yield* workspaceFileSystem
+          .renameFile({ cwd, relativePath: "link.txt", newRelativePath: "b.txt" })
+          .pipe(Effect.flip);
+        expect(link._tag).toBe("WorkspacePathNotFileError");
+        const escape = yield* workspaceFileSystem
+          .renameFile({ cwd, relativePath: "a.txt", newRelativePath: "out/a.txt" })
+          .pipe(Effect.flip);
+        expect(escape._tag).toBe("WorkspaceFilePathEscapeError");
+        expect(yield* fileSystem.readFileString(path.join(cwd, "a.txt"))).toBe("a\n");
+      }),
+    );
+  });
 });
