@@ -211,13 +211,15 @@ describe("regeneration plan", () => {
       ".repos/x/routeTree.gen.ts",
       "apps/web/src/a.ts",
       "apps/mobile/pnpm-lock.yaml",
+      "packages/effect-codex-app-server/src/_generated/schema.gen.ts",
     ]);
     expect(steps.map((s) => s.path)).toEqual([
       "pnpm-lock.yaml",
       "apps/web/src/routeTree.gen.ts",
       "apps/mobile/pnpm-lock.yaml",
+      "packages/effect-codex-app-server/src/_generated/schema.gen.ts",
     ]);
-    expect(uniqueCommands(steps)).toHaveLength(2);
+    expect(uniqueCommands(steps)).toHaveLength(3);
   });
 });
 

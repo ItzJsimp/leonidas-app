@@ -12,6 +12,11 @@ export interface RegenStep {
 const GENERATED: ReadonlyArray<{ test: RegExp; command: string[]; cwd: string }> = [
   { test: /(^|\/)pnpm-lock\.yaml$/, command: ["vp", "install", "--no-frozen-lockfile"], cwd: "." },
   { test: /(^|\/)routeTree\.gen\.tsx?$/, command: ["vp", "build"], cwd: "apps/web" },
+  {
+    test: /^packages\/effect-codex-app-server\/src\/_generated\//,
+    command: ["node", "scripts/generate.ts"],
+    cwd: "packages/effect-codex-app-server",
+  },
 ];
 
 export function regenPlan(conflicted: readonly string[]): RegenStep[] {

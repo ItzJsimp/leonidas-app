@@ -12,6 +12,8 @@ import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { mergeDefinitions } from "./mergeDefinitions.ts";
+
 const UPSTREAM_REF = "687a119f0fcaace47e1f1abcc77cec6c813fd6da";
 const USER_AGENT = "effect-codex-app-server-generator";
 const GITHUB_API_BASE =
@@ -168,6 +170,14 @@ const DefinitionOverrides: Record<string, Schema.Json> = {
     ],
   },
 };
+
+// Unions of every message. The generated method tables carry the same types per method.
+const AGGREGATE_FILES = new Set([
+  "ClientNotification.json",
+  "ClientRequest.json",
+  "ServerNotification.json",
+  "ServerRequest.json",
+]);
 
 const getGeneratedPaths = Effect.fn("getGeneratedPaths")(function* () {
   const path = yield* Path.Path;
@@ -550,6 +560,7 @@ function buildJsonSchemaFiles(
       (entry) =>
         entry.type === "file" &&
         entry.name.endsWith(".json") &&
+        !AGGREGATE_FILES.has(entry.name) &&
         entry.download_url !== null &&
         !entry.name.startsWith("codex_app_server_protocol."),
     )
@@ -650,10 +661,14 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
   const exportNameByQualifiedName = new Map(
     jsonSchemaFiles.map((file) => [file.qualifiedName, file.exportName]),
   );
-  const aggregateSchemas: Record<string, Schema.Json> = {};
+  const rawSchemas = yield* Effect.forEach(
+    jsonSchemaFiles,
+    (file) => Effect.map(fetchText(file.downloadUrl), (raw) => ({ file, raw })),
+    { concurrency: 16 },
+  );
+  let aggregateSchemas: Record<string, Schema.Json> = {};
 
-  for (const file of jsonSchemaFiles) {
-    const raw = yield* fetchText(file.downloadUrl);
+  for (const { file, raw } of rawSchemas) {
     const parsed = yield* decodeJsonSchemaDocument(raw);
     const localDefinitionNames = new Map(
       Object.keys(parsed.definitions ?? {}).map((definitionName) => [
@@ -700,12 +715,20 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
     }
   }
 
+  aggregateSchemas = mergeDefinitions(
+    Object.fromEntries(
+      Object.entries(aggregateSchemas).map(([name, schema]) => [
+        name,
+        adaptSchemaForEffect(schema),
+      ]),
+    ),
+  );
+
   const generator = makeJsonSchemaGenerator();
   for (const [name, schema] of Object.entries(aggregateSchemas).toSorted(([left], [right]) =>
     left.localeCompare(right),
   )) {
-    aggregateSchemas[name] = adaptSchemaForEffect(schema);
-    generator.addSchema(name, aggregateSchemas[name] as never);
+    generator.addSchema(name, schema as never);
   }
 
   const generatedEntries = new Map<string, string>();

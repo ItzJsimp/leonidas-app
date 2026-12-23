@@ -22,15 +22,7 @@ it("keeps async questions in live notifications and thread history", () => {
       { title: "What should it be named?" },
     ],
   } as const;
-  for (const schema of [
-    CodexSchema.ServerNotification__ThreadItem,
-    CodexSchema.V2ItemStartedNotification__ThreadItem,
-    CodexSchema.V2ItemCompletedNotification__ThreadItem,
-    CodexSchema.V2ThreadReadResponse__ThreadItem,
-    CodexSchema.V2ThreadResumeResponse__ThreadItem,
-  ]) {
-    assert.deepEqual(Schema.decodeSync(schema)(item), item);
-  }
+  assert.deepEqual(Schema.decodeSync(CodexSchema.ThreadItem)(item), item);
 });
 
 it("keeps partial answers in notifications and persisted thread histories", () => {
@@ -40,17 +32,7 @@ it("keeps partial answers in notifications and persisted thread histories", () =
     text: "A stable answer before more tool work.",
     phase: "partial_answer",
   } as const;
-  for (const schema of [
-    CodexSchema.ServerNotification__ThreadItem,
-    CodexSchema.V2ItemStartedNotification__ThreadItem,
-    CodexSchema.V2ItemCompletedNotification__ThreadItem,
-    CodexSchema.V2ThreadReadResponse__ThreadItem,
-    CodexSchema.V2ThreadResumeResponse__ThreadItem,
-    CodexSchema.V2ThreadForkResponse__ThreadItem,
-    CodexSchema.V2TurnCompletedNotification__ThreadItem,
-  ]) {
-    assert.deepEqual(Schema.decodeSync(schema)(item), item);
-  }
+  assert.deepEqual(Schema.decodeSync(CodexSchema.ThreadItem)(item), item);
   const response = {
     approvalPolicy: "never",
     approvalsReviewer: "user",
@@ -80,31 +62,13 @@ it("keeps partial answers in notifications and persisted thread histories", () =
 });
 
 it("accepts Codex 0.150 multi-agent values", () => {
-  const schemas = [
-    CodexSchema.ServerNotification__SubAgentActivityKind,
-    CodexSchema.V2ItemStartedNotification__SubAgentActivityKind,
-    CodexSchema.V2ItemCompletedNotification__SubAgentActivityKind,
-    CodexSchema.V2ThreadReadResponse__SubAgentActivityKind,
-    CodexSchema.V2ThreadResumeResponse__SubAgentActivityKind,
-  ];
-
-  for (const schema of schemas) {
-    assert.equal(Schema.is(schema)("completed"), true);
-  }
+  assert.equal(Schema.is(CodexSchema.SubAgentActivityKind)("completed"), true);
 
   for (const tool of ["sendMessage", "followupTask", "interruptAgent", "listAgents"]) {
-    assert.equal(Schema.is(CodexSchema.ServerNotification__CollabAgentTool)(tool), true);
-    assert.equal(Schema.is(CodexSchema.V2ThreadResumeResponse__CollabAgentTool)(tool), true);
+    assert.equal(Schema.is(CodexSchema.CollabAgentTool)(tool), true);
   }
 
-  assert.equal(
-    Schema.is(CodexSchema.ServerNotification__CollabAgentToolCallStatus)("interrupted"),
-    true,
-  );
-  assert.equal(
-    Schema.is(CodexSchema.V2ThreadResumeResponse__CollabAgentToolCallStatus)("interrupted"),
-    true,
-  );
+  assert.equal(Schema.is(CodexSchema.CollabAgentToolCallStatus)("interrupted"), true);
 
   const resumeResponse = {
     approvalPolicy: "never",
