@@ -694,6 +694,17 @@ const isProviderAdapterRuntimeRequestResponseError = Schema.is(
   ProviderAdapter.ProviderAdapterRuntimeRequestResponseError,
 );
 
+/** Codex may prompt for an app tool call, and may not ask to leave its sandbox. */
+const CODEX_TOOL_PROMPTS_ONLY = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+} as const satisfies CodexSchema.AskForApproval;
+
 function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   readonly approvalPolicy: CodexSchema.AskForApproval;
   readonly approvalsReviewer: CodexSchema.ApprovalsReviewer;
@@ -755,12 +766,18 @@ export function buildCodexTurnStartParams(input: {
 }) {
   return Effect.gen(function* () {
     const runtimeModeDefaults = codexRuntimeModeTurnDefaults(input.runtimePolicy.runtimeMode);
-    const approvalPolicy =
+    // A Project chat changes no file: the OS sandbox is read-only and nothing can ask to leave it.
+    // Where the user's setting asks, tool calls (so each helper start) still do.
+    const projectChat = input.runtimePolicy.projectChat === true;
+    const modeApprovalPolicy =
       input.runtimePolicy.approvalPolicy === undefined
         ? runtimeModeDefaults.approvalPolicy
         : yield* decodeTurnApprovalPolicy(input.runtimePolicy.approvalPolicy);
-    const sandboxPolicy =
-      input.runtimePolicy.sandboxPolicy === undefined
+    const approvalPolicy =
+      !projectChat || modeApprovalPolicy === "never" ? modeApprovalPolicy : CODEX_TOOL_PROMPTS_ONLY;
+    const sandboxPolicy = projectChat
+      ? ({ type: "readOnly" } as const)
+      : input.runtimePolicy.sandboxPolicy === undefined
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
     // The picker shows the override as the default, so a turn with no choice must send it.
@@ -1396,16 +1413,27 @@ export function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      // The launch args' `features.multi_agent*=false` lose to a model catalog that
+      // selects multi-agent v2. `agents.enabled` removes the tools on any model.
+      ...(input.runtimePolicy?.projectChat === true ? { "agents.enabled": false } : {}),
       ...(mcpSession === undefined
         ? {}
         : {
             mcp_servers: {
-              ...codexUserMcpServers(mcpSession.userMcpServers),
+              // The user's servers run outside the sandbox, so a Project chat gets none.
+              ...(input.runtimePolicy?.projectChat === true
+                ? {}
+                : codexUserMcpServers(mcpSession.userMcpServers)),
               [MCP_SERVER_NAME]: {
                 url: mcpSession.endpoint,
                 http_headers: {
                   Authorization: mcpSession.authorizationHeader,
                 },
+                // Full access asks nothing, so there the app's own tools must not need a prompt.
+                ...(input.runtimePolicy?.projectChat === true &&
+                input.runtimePolicy.runtimeMode === "full-access"
+                  ? { default_tools_approval_mode: "approve" }
+                  : {}),
               },
             },
           }),
