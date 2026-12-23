@@ -523,7 +523,6 @@
   "apps/web/src/hooks/useAccountLoad.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/hooks/useConnectedUsageAccounts.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/hooks/useHandleNewThread.ts\tt3code(no-manual-memo)": 3,
-  "apps/web/src/hooks/useLimitView.ts\tt3code(no-hookless-use-function)": 1,
   "apps/web/src/hooks/useSettings.ts\treact(memo-dependencies)": 1,
   "apps/web/src/hooks/useThreadActionMenu.ts\tt3code(no-manual-memo)": 3,
   "apps/web/src/hooks/useTurnDiffSummaries.ts\tt3code(no-manual-memo)": 2,
