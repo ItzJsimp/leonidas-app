@@ -347,12 +347,6 @@ export const PreviewAutomationSelectResult = Schema.Struct({
 });
 export type PreviewAutomationSelectResult = typeof PreviewAutomationSelectResult.Type;
 
-/** Its JSON schema keeps only the description on its last check. */
-const DescribedLocator = (description: string) =>
-  Schema.String.check(Schema.isTrimmed())
-    .check(Schema.isNonEmpty({ description }))
-    .annotateKey({ description });
-
 export const PreviewAutomationDragInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
   source: Locator,

@@ -9,7 +9,6 @@ import {
   getDesktopUpdateDisabledReason,
   getDesktopUpdateIdleTooltip,
   getDesktopUpdateInstallConfirmationMessage,
-  getWhatsNewItems,
   isDesktopUpdateButtonDisabled,
   resolveCrashRecoveryStep,
   resolveDesktopUpdateButtonAction,

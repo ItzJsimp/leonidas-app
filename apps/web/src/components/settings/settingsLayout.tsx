@@ -12,7 +12,6 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from "react";

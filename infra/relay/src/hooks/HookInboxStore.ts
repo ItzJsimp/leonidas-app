@@ -34,7 +34,7 @@ const MAX_COUNTED_FAILURES = 25;
  * 10 s. After that the environment is likely gone again: 30 s, 1 min, 2 min,
  * ... up to 10 min.
  */
-export const retrySchedule = Schedule.spaced("10 seconds").pipe(
+const retrySchedule = Schedule.spaced("10 seconds").pipe(
   Schedule.upTo({ times: 18 }),
   Schedule.concat(
     Schedule.exponential("30 seconds").pipe(

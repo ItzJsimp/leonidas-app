@@ -8,7 +8,7 @@ import * as NodeURL from "node:url";
 
 export const MAX_WEBP_BYTES = 2 * 1024 * 1024;
 // Highest quality first. The first encode that fits the limit wins.
-export const WEBP_QUALITIES = [0.92, 0.85, 0.78, 0.7, 0.6, 0.5, 0.4, 0.3];
+const WEBP_QUALITIES = [0.92, 0.85, 0.78, 0.7, 0.6, 0.5, 0.4, 0.3];
 
 const SCREEN_ID = /^[a-z0-9][a-z0-9-]*$/;
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
@@ -204,7 +204,7 @@ function parseArgs(argv: readonly string[]) {
   return { manifestPath, pairingUrl, outDir };
 }
 
-export async function main(argv: readonly string[]): Promise<void> {
+async function main(argv: readonly string[]): Promise<void> {
   const started = Date.now();
   const args = parseArgs(argv);
   const manifest = parseManifest(

@@ -38,7 +38,7 @@ export function __resetApnsProviderTokenCacheForTest(): void {
   isolateTokenCache.clear();
 }
 
-export function quantizedApnsJwtIssuedAt(nowUnixSeconds: number): number {
+function quantizedApnsJwtIssuedAt(nowUnixSeconds: number): number {
   return Math.floor(nowUnixSeconds / APNS_JWT_REUSE_SECONDS) * APNS_JWT_REUSE_SECONDS;
 }
 

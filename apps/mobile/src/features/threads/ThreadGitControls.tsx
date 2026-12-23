@@ -19,7 +19,6 @@ import {
 import { useNavigation } from "@react-navigation/native";
 
 import { useEnvironmentScope } from "../../state/session";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import {
   basename,
   getTerminalStatusLabel,

@@ -32,7 +32,7 @@ import {
   type TriageSuggestion,
 } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
-import { isOfflineFailure, replayPatch, type QueuedEdit } from "./offlineQueue.logic";
+import { isOfflineFailure, replayPatch } from "./offlineQueue.logic";
 import { canReapply, isStaleFailure, type TaskConflict } from "./taskConflict.logic";
 import { editLabel, inversePatch, type CardPatch } from "./taskUndo.logic";
 import { useOfflineQueue } from "./useOfflineQueue";

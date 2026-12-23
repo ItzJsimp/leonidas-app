@@ -124,7 +124,6 @@ export const OllamaDriver: ProviderDriver<OllamaSettings, OllamaDriverEnv, Path.
       const { cwd } = yield* ServerConfig.ServerConfig;
       const httpClient = yield* HttpClient.HttpClient;
       const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
-      const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
       const catalogService = yield* ModelCatalog.ModelCatalog;
       const claudeModelCatalog = catalogService
         .current(CLAUDE_DRIVER_KIND)

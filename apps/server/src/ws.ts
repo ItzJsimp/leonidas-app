@@ -95,7 +95,6 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
 import { layaStatus, startLayaInstall, wireLayaProject } from "./laya/layaSetup.ts";
 import { makeThreadHandoff, makeThreadSweep } from "./laya/threadSweepService.ts";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -104,7 +103,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCoreSkillUpdate, takeCoreSkill } from "./provider/CoreSkillLinks.ts";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
@@ -112,7 +110,6 @@ import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import { subscribeCodexAuthCallback } from "./provider/CodexAuthCallback.ts";
 import {
-  DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
   DEFAULT_SUBAGENT_FREE_TIER_MODELS,
   SubagentEditError,
   AcpRegistryOperationError,
@@ -157,7 +154,6 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -328,7 +324,6 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import { projectMutationOperation } from "./project/ProjectMutation.ts";
 import { describeProjectMutationFailure } from "./project/projectMutationMessage.ts";
-import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
@@ -1454,7 +1449,6 @@ export const layerWsRpc = (
       const mail = yield* Mail.Mail;
       const apiKeyHttpClient = yield* HttpClient.HttpClient;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
-      const projectSetupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const repositoryIdentityResolver =

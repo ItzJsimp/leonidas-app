@@ -15,7 +15,7 @@ const FAILOVER_SUPPORTED_DRIVERS: ReadonlySet<string> = new Set([
   "cursor",
 ]);
 
-export function isProviderUsageWindowExhausted(
+function isProviderUsageWindowExhausted(
   window: ServerProviderUsageWindow,
   nowMs = Date.now(),
 ): boolean {

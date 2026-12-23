@@ -1,9 +1,8 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Effect's File.Info has no ctime or sub-millisecond mtime, which the cache tests compare.
 import * as NodeFSP from "node:fs/promises";
-import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, it, vi } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -11,12 +10,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as Tracer from "effect/Tracer";
 
 import {
   makeAntigravityUsageCache,
   readAntigravityUsage,
-  decodeAntigravityTurnTokenUsage,
   readLatestAntigravityTurnTokenUsage,
   summarizeAntigravityTurnUsage,
   analyzeAntigravitySessionTokenRoi,
