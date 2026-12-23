@@ -16,10 +16,19 @@ export interface FolderPrompt {
   readonly mtimeMs: number;
 }
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 
 function unquote(value: string): string {
   const trimmed = value.trim();
+  if (trimmed.startsWith('"')) {
+    // The app writes titles as JSON strings, so read them back the same way.
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (typeof parsed === "string") return parsed;
+    } catch {
+      // A hand-written title such as "C:\my" is not JSON; strip the quotes below.
+    }
+  }
   return /^(["']).*\1$/.test(trimmed) ? trimmed.slice(1, -1) : trimmed;
 }
 
@@ -113,7 +122,7 @@ function renderFolderPrompt(
       "owner: shared",
     ].join("\n");
   } else if (/^title:/m.test(frontmatter)) {
-    frontmatter = frontmatter.replace(/^title:.*$/m, `title: ${quoted(input.title)}`);
+    frontmatter = frontmatter.replace(/^title:.*$/m, () => `title: ${quoted(input.title)}`);
   } else {
     frontmatter = `${frontmatter}\ntitle: ${quoted(input.title)}`;
   }

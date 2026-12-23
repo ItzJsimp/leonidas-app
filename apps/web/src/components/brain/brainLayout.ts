@@ -1,3 +1,4 @@
+import { areaLabel } from "../twoState/areaRows";
 import type { BrainGraphData, BrainNode, BrainViewMode, NodePosition } from "./brainTypes";
 
 export interface LayoutGuide {
@@ -12,119 +13,115 @@ export interface LayoutResult {
   guides: LayoutGuide[];
 }
 
-const AREA_ORDER = ["core", "business", "system", "dev", "personal"];
 const GOLDEN_ANGLE = 2.399963229728653;
+/** More days than this and their names touch, so the timeline groups by month. */
+const MAX_DAY_COLUMNS = 8;
 
-function areaRank(area: string): number {
-  const index = AREA_ORDER.indexOf(area);
-  return index < 0 ? AREA_ORDER.length : index;
+/** The folders on the map, in the order the graph lists them. */
+export function graphAreas(nodes: readonly BrainNode[]): ReadonlyArray<BrainNode["area"]> {
+  return nodes.filter((node) => node.kind === "area").map((node) => node.area);
 }
 
-/** Group nodes by area so colors sit together, then by label so order is stable. */
-function sortedNodes(nodes: readonly BrainNode[]): BrainNode[] {
-  return [...nodes].toSorted(
-    (a, b) => areaRank(a.area) - areaRank(b.area) || a.label.localeCompare(b.label),
-  );
-}
+/** The angle of item `i` of `count`, clockwise from the top. */
+const turn = (i: number, count: number) => (i / count) * Math.PI * 2 - Math.PI / 2;
 
+/** One ring per folder, newest note at the top. The hubs sit close to the center. */
 function ringLayout(nodes: readonly BrainNode[], w: number, h: number): LayoutResult {
   const cx = w / 2;
   const cy = h / 2;
   const reach = Math.min(cx, cy) - 36;
-  const fractions: Record<string, number> = {
-    core: 0.16,
-    memory: 0.4,
-    skills: 0.66,
-    routines: 0.82,
-    apps: 0.95,
-    runs: 1,
-  };
-  const byLayer = new Map<string, BrainNode[]>();
-  for (const node of sortedNodes(nodes)) {
-    if (node.id === "root") continue;
-    const list = byLayer.get(node.layer) ?? [];
-    list.push(node);
-    byLayer.set(node.layer, list);
-  }
+  const areas = graphAreas(nodes);
   const pos: Record<string, NodePosition> = { root: { x: cx, y: cy, z: 1 } };
   const guides: LayoutGuide[] = [];
-  for (const [layer, list] of byLayer) {
-    const radius = reach * (fractions[layer] ?? 0.7);
-    list.forEach((node, i) => {
-      const angle = (i / list.length) * Math.PI * 2 - Math.PI / 2;
+  areas.forEach((area, ring) => {
+    const hubAngle = turn(ring, areas.length);
+    pos[area] = {
+      x: cx + Math.cos(hubAngle) * reach * 0.32,
+      y: cy + Math.sin(hubAngle) * reach * 0.32,
+      z: 1,
+    };
+    const radius = reach * (0.52 + (0.44 * (ring + 1)) / areas.length);
+    const notes = nodes.filter((node) => node.kind === "note" && node.area === area);
+    notes.forEach((node, i) => {
+      const angle = turn(i, notes.length);
       pos[node.id] = { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius, z: 1 };
     });
-    guides.push({ text: layer, x: cx, y: cy - radius - 8, align: "center" });
-  }
+    guides.push({ text: areaLabel(area), x: cx, y: cy - radius - 10, align: "center" });
+  });
   return { pos, guides };
 }
 
+/** One group per folder, spread around the center. */
 function areaLayout(nodes: readonly BrainNode[], w: number, h: number): LayoutResult {
   const spacing = Math.min(w, h) * 0.0155;
-  const centers: Record<string, [number, number]> = {
-    core: [0.5, 0.17],
-    system: [0.17, 0.5],
-    business: [0.83, 0.5],
-    dev: [0.5, 0.64],
-    personal: [0.84, 0.86],
-  };
-  const pos: Record<string, NodePosition> = {};
-  const counters: Record<string, number> = {};
-  for (const node of sortedNodes(nodes)) {
-    const [fx, fy] = centers[node.area] ?? [0.5, 0.5];
-    const cx = fx * w;
-    const cy = fy * h;
-    if (node.kind === "area" || node.id === "root") {
-      pos[node.id] = { x: cx, y: cy, z: 1 };
-      continue;
-    }
-    const index = (counters[node.area] = (counters[node.area] ?? 0) + 1);
-    const radius = spacing * Math.sqrt(index) + spacing;
-    const angle = index * GOLDEN_ANGLE;
-    pos[node.id] = { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius, z: 1 };
-  }
+  const areas = graphAreas(nodes);
+  const pos: Record<string, NodePosition> = { root: { x: w / 2, y: h / 2, z: 1 } };
+  areas.forEach((area, group) => {
+    const at = turn(group, areas.length);
+    const cx = w / 2 + Math.cos(at) * w * 0.27;
+    const cy = h / 2 + Math.sin(at) * h * 0.27;
+    pos[area] = { x: cx, y: cy, z: 1 };
+    nodes
+      .filter((node) => node.kind === "note" && node.area === area)
+      .forEach((node, i) => {
+        const radius = spacing * Math.sqrt(i + 1) + spacing;
+        const angle = (i + 1) * GOLDEN_ANGLE;
+        pos[node.id] = {
+          x: cx + Math.cos(angle) * radius,
+          y: cy + Math.sin(angle) * radius,
+          z: 1,
+        };
+      });
+  });
   return { pos, guides: [] };
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function dayLabel(day: string): string {
-  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
-  if (!match) return day || "unknown";
-  return `${MONTHS[Number(match[1]) - 1] ?? match[1]} ${Number(match[2])}`;
+/** "Dec 20" for a day key, "Dec 2026" for a month key. */
+function columnLabel(key: string): string {
+  const [year, month, day] = key.split("-");
+  const name = MONTHS[Number(month) - 1];
+  if (!name) return "No date";
+  return day ? `${name} ${Number(day)}` : `${name} ${year}`;
 }
 
-/** One column per day, oldest left, newest right; busy days wrap into sub-columns. */
+/** One column per day or month, oldest left, newest right. Busy columns wrap into sub-columns. */
 function timelineLayout(nodes: readonly BrainNode[], w: number, h: number): LayoutResult {
+  const notes = nodes.filter((node) => node.kind === "note");
+  const byDay = new Set(notes.map((node) => node.changed ?? "")).size <= MAX_DAY_COLUMNS;
+  const columns = new Map<string, BrainNode[]>();
+  for (const node of notes) {
+    const key = (node.changed ?? "").slice(0, byDay ? 10 : 7);
+    columns.set(key, [...(columns.get(key) ?? []), node]);
+  }
   const side = 36;
   const top = 28;
   const bottom = 56;
   const dot = 9;
-  const rowsPerColumn = Math.max(4, Math.floor((h - top - bottom) / dot));
-  const days = [...new Set(nodes.map((node) => node.changed ?? ""))].toSorted();
-  const columnsPerDay = days.map(
-    (day) =>
-      Math.ceil(nodes.filter((node) => (node.changed ?? "") === day).length / rowsPerColumn) || 1,
-  );
-  const totalColumns = columnsPerDay.reduce((sum, n) => sum + n, 0);
-  const gapColumns = Math.max(0, days.length - 1);
-  const step = Math.min(14, (w - side * 2) / Math.max(1, totalColumns + gapColumns * 1.5));
+  const rows = Math.max(4, Math.floor((h - top - bottom) / dot));
+  const keys = [...columns.keys()].toSorted();
+  const slot = (w - side * 2) / Math.max(1, keys.length);
   const pos: Record<string, NodePosition> = {};
   const guides: LayoutGuide[] = [];
-  let x = side;
-  days.forEach((day, d) => {
-    const list = sortedNodes(nodes.filter((node) => (node.changed ?? "") === day));
+  // Every second name when a narrow window cannot hold them all.
+  const every = Math.ceil(64 / Math.max(1, slot));
+  keys.forEach((key, column) => {
+    const list = columns.get(key)!;
+    const wraps = Math.ceil(list.length / rows);
+    const step = Math.min(dot, slot / (wraps + 1));
+    const center = side + slot * (column + 0.5);
+    const left = center - ((wraps - 1) * step) / 2;
     list.forEach((node, i) => {
       pos[node.id] = {
-        x: x + Math.floor(i / rowsPerColumn) * step,
-        y: h - bottom - (i % rowsPerColumn) * dot,
+        x: left + Math.floor(i / rows) * step,
+        y: h - bottom - (i % rows) * dot,
         z: 1,
       };
     });
-    const width = (columnsPerDay[d]! - 1) * step;
-    guides.push({ text: dayLabel(day), x: x + width / 2, y: h - bottom + 22, align: "center" });
-    guides.push({ text: `${list.length}`, x: x + width / 2, y: h - bottom + 38, align: "center" });
-    x += columnsPerDay[d]! * step + step * 1.5;
+    if ((keys.length - 1 - column) % every !== 0) return;
+    guides.push({ text: columnLabel(key), x: center, y: h - bottom + 22, align: "center" });
+    guides.push({ text: `${list.length}`, x: center, y: h - bottom + 38, align: "center" });
   });
   return { pos, guides };
 }
@@ -141,7 +138,7 @@ function orbitLayout(
   const distance = radius * 3.2;
   const tilt = 0.35;
   const pos: Record<string, NodePosition> = {};
-  const others = sortedNodes(nodes).filter((node) => node.id !== "root");
+  const others = nodes.filter((node) => node.id !== "root");
   others.forEach((node, i) => {
     const y = 1 - (2 * (i + 0.5)) / others.length;
     const ring = Math.sqrt(1 - y * y);
