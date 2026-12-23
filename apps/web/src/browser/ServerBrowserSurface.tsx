@@ -714,9 +714,12 @@ export function ServerBrowserSurface(props: {
     >
       <div
         className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+          "pointer-events-auto visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
           controlPosition === "bottom" ? "order-last border-t" : "border-b",
         )}
+        style={
+          controlPosition === "bottom" ? undefined : { height: SERVER_BROWSER_CONTROL_BAR_HEIGHT }
+        }
       >
         <span role="status" className="text-xs text-muted-foreground">
           {previewStreamControlLabel(control)}
@@ -899,6 +902,9 @@ export function ServerBrowserSurface(props: {
     </div>
   );
 }
+
+/** Height of the control bar, which stays above an empty or unreachable page. */
+export const SERVER_BROWSER_CONTROL_BAR_HEIGHT = 40;
 
 interface AgentCursorPlacement {
   readonly phase: PreviewStreamPointer["phase"];
