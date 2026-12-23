@@ -100,7 +100,7 @@ export function countTiers(hunks: readonly Pick<Hunk, "ours" | "theirs">[]): Tie
   return { hunks: hunks.length, lines, byTier };
 }
 
-export const TOKENS_PER_LINE = 12;
+const TOKENS_PER_LINE = 12;
 
 export function estimateTokens(lines: number): number {
   return Math.ceil(lines * TOKENS_PER_LINE);

@@ -10,7 +10,6 @@ import {
 
 export const USER_INPUT_AUTO_ADVANCE_DELAY_MS = 150;
 export const USER_INPUT_STEP_CHANGE_GUARD_MS = 300;
-export const USER_INPUT_AUTO_SUBMIT_DELAY_MS = 150;
 
 export interface UserInputSubmitPayload {
   readonly answers: Record<string, string | ReadonlyArray<string>>;
@@ -251,7 +250,7 @@ function preserveDraftAttachments(
   };
 }
 
-export function selectPendingUserInputOptionDraft(
+function selectPendingUserInputOptionDraft(
   question: ThreadUserInputQuestion,
   draft: PendingUserInputDraftAnswer | undefined,
   optionValue: string,

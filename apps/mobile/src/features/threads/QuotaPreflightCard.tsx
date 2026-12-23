@@ -1,9 +1,6 @@
 import { useServerConfigs } from "../../state/entities";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import {
-  selectProviderFailoverTargets,
-  type ProviderFailoverTarget,
-} from "@t3tools/client-runtime/state/provider-failover";
+import { selectProviderFailoverTargets } from "@t3tools/client-runtime/state/provider-failover";
 import { getQuotaPreflightAdvice } from "@t3tools/client-runtime/state/quota-preflight";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ModelSelection } from "@t3tools/contracts";

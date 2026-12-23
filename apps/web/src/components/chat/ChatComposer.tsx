@@ -51,7 +51,6 @@ import type {
   ModelSelection,
   ProjectId,
   PullRequestListInput,
-  PreviewAnnotationPayload,
   ProviderApprovalDecision,
   ThreadContextRecord,
   ProviderInteractionMode,

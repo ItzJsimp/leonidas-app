@@ -76,7 +76,7 @@ export function buildShowcaseAgentActivity(
   };
 }
 
-export function showcaseAgentAlert(activity: AgentActivityProps) {
+function showcaseAgentAlert(activity: AgentActivityProps) {
   const row = activity.activities[0];
   if (!row) return null;
   return {

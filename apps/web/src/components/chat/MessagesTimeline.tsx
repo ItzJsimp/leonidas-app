@@ -112,8 +112,6 @@ import { cn } from "~/lib/utils";
 
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
-
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import {
@@ -181,7 +179,6 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END = {
     layout: true,
   },
 } as const satisfies MaintainScrollAtEndOptions;
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
 // Streamed text lands a paragraph at a time. A smooth scroll to the end
 // turns each landing into a short glide instead of a jump. Thread switches

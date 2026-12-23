@@ -4,7 +4,7 @@ import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/c
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { FolderPlusIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { heroGreeting } from "./heroGreeting";
 
 import { openCommandPalette } from "~/commandPaletteBus";
@@ -46,7 +46,6 @@ import { useAiosProjectRoot } from "../workspace/useAiosProjectRoot";
 import { groupPickerEntriesByWorkspace } from "../workspace/projectPickerGroups";
 import { AiosRootTip } from "./AiosRootTip";
 import { DraftProjectName } from "./DraftProjectName";
-import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 const ADD_PROJECT_VALUE = "add-project";

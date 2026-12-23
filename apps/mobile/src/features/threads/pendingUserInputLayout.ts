@@ -10,12 +10,6 @@ export const ESTIMATED_KEYBOARD_HEIGHT = 336;
  */
 export const USER_INPUT_TOGGLE_DURATION_MS = 220;
 
-/**
- * Brief confirmation tick before auto-submitting the final single-select
- * answer so the user sees their selection register.
- */
-export const USER_INPUT_AUTO_SUBMIT_DELAY_MS = 150;
-
 export function derivePendingUserInputMaxHeight(input: {
   readonly windowHeight: number;
   readonly keyboardHeight: number;
