@@ -6,6 +6,7 @@ import { useStartupSettled } from "../../hooks/useStartupSettled";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { pickerModelStats } from "../../lib/pickerModelStats";
+import { isInFilesPanel } from "../../lib/previewFocus";
 import { estimateSwitchCost, withSwitchCost } from "../../lib/switchCost";
 import {
   cacheObservation,
@@ -4741,6 +4742,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       // Always claim the shortcut so the browser save dialog never opens,
       // even when the composer is in a state that can't stash.
       event.preventDefault();
+      // The open file saves on the same shortcut.
+      if (isInFilesPanel(event.target)) return;
       event.stopPropagation();
       if (isCommandPaletteOpen() || isRevertingCheckpoint) {
         return;

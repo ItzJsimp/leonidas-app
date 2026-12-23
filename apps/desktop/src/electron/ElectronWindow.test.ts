@@ -16,6 +16,7 @@ const {
   getFocusedWindowMock,
   loadWindowsForegroundApiMock,
   shellHostedForegroundMock,
+  showMessageBoxSyncMock,
   startWindowsForegroundFocusThreadMock,
   windowsForegroundFocusMock,
   windowsForegroundPrepareMock,
@@ -29,6 +30,7 @@ const {
   getFocusedWindowMock: vi.fn(),
   loadWindowsForegroundApiMock: vi.fn<() => Promise<{ getForegroundWindow: () => bigint }>>(),
   shellHostedForegroundMock: vi.fn(),
+  showMessageBoxSyncMock: vi.fn(),
   startWindowsForegroundFocusThreadMock: vi.fn(),
   windowsForegroundFocusMock: vi.fn(),
   windowsForegroundPrepareMock: vi.fn(),
@@ -49,6 +51,7 @@ vi.mock("electron", () => ({
   app: {
     focus: appFocusMock,
   },
+  dialog: { showMessageBoxSync: showMessageBoxSyncMock },
   BrowserWindow: Object.assign(browserWindowMock, {
     getAllWindows: getAllWindowsMock,
     getFocusedWindow: getFocusedWindowMock,
@@ -552,6 +555,23 @@ describe("ElectronWindow", () => {
       assert.deepEqual(calls, ["window.dispatchEvent(new Event('pagehide'))", "flush", "destroy"]);
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it("confirmQuit asks only when a page has unsaved text", async () => {
+    const page = (answer: () => Promise<unknown>) =>
+      [
+        { isDestroyed: () => false, webContents: { executeJavaScript: vi.fn(answer) } },
+      ] as unknown as Electron.BrowserWindow[];
+    getAllWindowsMock.mockReturnValueOnce(page(async () => true));
+    assert.isTrue(await ElectronWindow.confirmQuit());
+    getAllWindowsMock.mockReturnValueOnce(page(() => Promise.reject(new Error("gone"))));
+    assert.isTrue(await ElectronWindow.confirmQuit());
+    assert.equal(showMessageBoxSyncMock.mock.calls.length, 0);
+
+    getAllWindowsMock.mockReturnValue(page(async () => false));
+    showMessageBoxSyncMock.mockReturnValueOnce(0).mockReturnValueOnce(1);
+    assert.isFalse(await ElectronWindow.confirmQuit());
+    assert.isTrue(await ElectronWindow.confirmQuit());
+  });
 
   it("signalCleanClose never rejects when the page is gone", async () => {
     const window = {

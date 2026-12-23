@@ -27,8 +27,12 @@ import {
   confirmProjectFileQueryData,
   getOptimisticProjectFileQueryData,
   getProjectFileDraftBase,
+  getProjectFileRename,
+  getProjectFileSaveStatus,
   getUnsavedProjectFileQueryData,
+  renameProjectFile,
   resolveProjectFileQueryData,
+  setProjectFileSaveFailed,
   setProjectFileQueryData,
 } from "./projectFilesQueryState";
 
@@ -206,5 +210,72 @@ describe("project files queries", () => {
     expect(
       confirmProjectFileQueryData(environmentId, "/repo", "convex.json", '{"nodeVersion":"22"}'),
     ).toBe(true);
+  });
+
+  it("shows a failed save until the next edit or a finished save", () => {
+    vi.stubGlobal("window", {});
+    const file = [environmentId, "/repo", "convex.json"] as const;
+    const status = () => getProjectFileSaveStatus(appAtomRegistry.get(optimisticFile));
+    expect(status()).toBe("saved");
+    setProjectFileQueryData(...file, "draft");
+    expect(status()).toBe("saving");
+    setProjectFileSaveFailed(...file, true);
+    expect(status()).toBe("failed");
+    setProjectFileQueryData(...file, "longer draft");
+    expect(status()).toBe("saving");
+    confirmProjectFileQueryData(...file, "longer draft");
+    setProjectFileSaveFailed(...file, true);
+    expect(status()).toBe("saved");
+  });
+
+  it("asks before the window closes only while text is unsaved", () => {
+    const target = new EventTarget();
+    vi.stubGlobal("addEventListener", target.addEventListener.bind(target));
+    vi.stubGlobal("removeEventListener", target.removeEventListener.bind(target));
+    const closes = () => target.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(closes()).toBe(true);
+    setProjectFileQueryData(environmentId, "/repo", "convex.json", "draft");
+    expect(closes()).toBe(false);
+    confirmProjectFileQueryData(environmentId, "/repo", "convex.json", "draft");
+    expect(closes()).toBe(true);
+  });
+
+  it("moves unsaved text to the new path after a rename", async () => {
+    vi.stubGlobal("window", {});
+    const from = [environmentId, "/repo", "convex.json"] as const;
+    const to = [environmentId, "/repo", "renamed.json"] as const;
+    setProjectFileQueryData(...from, "saved");
+    confirmProjectFileQueryData(...from, "saved");
+    setProjectFileQueryData(...from, "draft");
+
+    let finish!: (renamed: boolean) => void;
+    const rename = renameProjectFile(
+      ...from,
+      "renamed.json",
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    // Typed while the server renames the file.
+    setProjectFileQueryData(...from, "longer draft");
+    finish(true);
+    expect(await rename).toBe(true);
+
+    expect(getUnsavedProjectFileQueryData(...from)).toBeNull();
+    expect(getUnsavedProjectFileQueryData(...to)).toMatchObject({
+      relativePath: "renamed.json",
+      contents: "longer draft",
+    });
+    expect(getProjectFileDraftBase(...to)).toBe("saved");
+    // The old editor asks this before it writes, so it cannot bring the old name back.
+    expect(await getProjectFileRename(...from)).toBe(true);
+    clearProjectFileQueryData(...to);
+  });
+
+  it("keeps unsaved text at its path when the server refuses a rename", async () => {
+    vi.stubGlobal("window", {});
+    const file = [environmentId, "/repo", "convex.json"] as const;
+    setProjectFileQueryData(...file, "draft");
+    expect(await renameProjectFile(...file, "taken.json", async () => false)).toBe(false);
+    expect(getUnsavedProjectFileQueryData(...file)?.contents).toBe("draft");
+    expect(getProjectFileRename(...file)).toBeUndefined();
   });
 });

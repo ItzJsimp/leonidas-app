@@ -678,6 +678,10 @@ export const make = Effect.gen(function* () {
       event.preventDefault();
       window.setTitle(environment.displayName);
     });
+    // Electron cancels a close or reload silently when the page has unsaved text.
+    window.webContents.on("will-prevent-unload", (event) => {
+      if (ElectronWindow.confirmDiscardUnsavedText(window)) event.preventDefault();
+    });
     window.on("resize", scheduleBoundsPersist);
     window.on("move", scheduleBoundsPersist);
     window.on("maximize", scheduleBoundsPersist);

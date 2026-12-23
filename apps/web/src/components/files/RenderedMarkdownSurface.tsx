@@ -3,6 +3,8 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { ScrollArea } from "~/components/ui/scroll-area";
 
 import { FileConflictBar } from "./FileConflictBar";
+import { FileEditorStatusBar } from "./FileEditorStatusBar";
+import { useFileEditorShortcuts } from "./fileEditorShortcuts";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { setMarkdownTaskChecked } from "./filePreviewMode";
 import { setFrontmatterValue } from "./frontmatter.logic";
@@ -36,6 +38,7 @@ export function RenderedMarkdownSurface({
     relativePath,
     onPendingChange,
   });
+  useFileEditorShortcuts({ onSave: saveCoordinator.flush });
   const updateContents = (change: (current: string) => string) => {
     const currentContents =
       getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? contents;
@@ -75,6 +78,14 @@ export function RenderedMarkdownSurface({
           }
         />
       </ScrollArea>
+      {readOnly ? null : (
+        <FileEditorStatusBar
+          environmentId={environmentId}
+          cwd={cwd}
+          relativePath={relativePath}
+          onSave={saveCoordinator.flush}
+        />
+      )}
     </>
   );
 }
