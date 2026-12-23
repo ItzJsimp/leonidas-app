@@ -1587,4 +1587,24 @@ describe("rightPanelStore", () => {
     expect(surfaceIds()).toEqual(["browser:tab-a", "terminal:term-1", "diff", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
+
+  it("keeps a renamed file in its tab", () => {
+    const store = useRightPanelStore.getState();
+    store.openFile(refA, "src/old.ts");
+    store.openFile(refA, "src/other.ts");
+    store.openFile(refA, "src/old.ts");
+    store.renameFile(refA, "src/old.ts", "src/new.ts");
+
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(panel.activeSurfaceId).toBe("file:src/new.ts");
+    expect(panel.surfaces.map((surface) => surface.id)).toEqual([
+      "file:src/new.ts",
+      "file:src/other.ts",
+    ]);
+
+    store.renameFile(refA, "src/not-open.ts", "src/x.ts");
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces,
+    ).toHaveLength(2);
+  });
 });

@@ -1,29 +1,15 @@
-/**
- * Brain Visualizer Type Definitions
- * Adheres to Card 5 of the MAPS framework and standards/screen-standard.md
- */
-
-export type BrainNodeKind =
-  | "root"
-  | "area"
-  | "project"
-  | "skill"
-  | "memory"
-  | "note"
-  | "routine"
-  | "run"
-  | "app";
-
-export type BrainNodeLayer = "core" | "memory" | "skills" | "routines" | "apps" | "runs";
+import type { AiosNoteFolder } from "@t3tools/contracts";
 
 export interface BrainNode {
   id: string;
-  kind: BrainNodeKind;
+  kind: "root" | "area" | "note";
   label: string;
-  area: string;
-  layer: BrainNodeLayer;
+  /** The folder the node belongs to. */
+  area: AiosNoteFolder | "root";
+  /** AIOS-relative. Empty for the root. */
   path: string;
   note?: string;
+  /** The day of the note, `2026-12-20`. */
   changed?: string;
 }
 
@@ -32,17 +18,7 @@ export interface BrainLink {
   t: string;
 }
 
-export interface BrainGraphSummary {
-  total_nodes: number;
-  total_links: number;
-  layers: string[];
-  areas: string[];
-}
-
 export interface BrainGraphData {
-  generated_at?: string;
-  version?: string;
-  summary?: BrainGraphSummary;
   nodes: BrainNode[];
   links: BrainLink[];
 }

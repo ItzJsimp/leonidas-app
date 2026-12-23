@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { useState } from "react";
 
 import { environmentIdsKey } from "~/state/environmentAtomList";

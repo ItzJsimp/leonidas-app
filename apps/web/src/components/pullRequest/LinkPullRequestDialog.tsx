@@ -145,11 +145,13 @@ function LinkPullRequestDialog({
         <DialogPanel>
           <Input
             ref={inputRef}
+            aria-label="Pull request URL or number"
             placeholder="Pull request URL or #42"
             value={reference}
             onChange={(event) => {
               setDirty(true);
               setReference(event.target.value);
+              setSubmitError(null);
             }}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
@@ -163,7 +165,9 @@ function LinkPullRequestDialog({
             </p>
           ) : null}
           {(validation ?? submitError) ? (
-            <p className="text-destructive text-xs">{validation ?? submitError}</p>
+            <p role="alert" className="text-destructive text-xs">
+              {validation ?? submitError}
+            </p>
           ) : null}
         </DialogPanel>
         <DialogFooter>

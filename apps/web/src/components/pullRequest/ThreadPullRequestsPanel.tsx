@@ -288,8 +288,10 @@ function LinkRowImpl({
         className={cn(
           "absolute right-0 bottom-0.5 flex items-center rounded-r-md bg-background pr-1 pl-5",
           "[mask-image:linear-gradient(to_right,transparent,black_1rem)]",
-          // Hidden means untouchable too: on a touch screen there is no hover, and an invisible
-          // layer over the right of the row would otherwise swallow the tap meant for the link.
+          // Hidden means untouchable too: an invisible layer over the right of the row would
+          // swallow the click meant for the link. Touch has no hover, so there the menu takes its
+          // own place at the end of the row.
+          "pointer-coarse:pointer-events-auto pointer-coarse:static pointer-coarse:bg-transparent pointer-coarse:pl-1 pointer-coarse:opacity-100 pointer-coarse:[mask-image:none]",
           // oxlint-disable-next-line t3code/no-hover-only-reveal -- an always-shown layer would swallow taps on the row link (see comment above)
           "pointer-events-none opacity-0 group-hover/pr-row:pointer-events-auto group-hover/pr-row:opacity-100",
           "has-[[data-popup-open]]:pointer-events-auto has-[[data-popup-open]]:opacity-100",
@@ -298,7 +300,7 @@ function LinkRowImpl({
           speedMode && hasQuickActions && "hidden",
         )}
       >
-        <span aria-hidden className="absolute inset-0 bg-accent/60" />
+        <span aria-hidden className="absolute inset-0 bg-accent/60 pointer-coarse:hidden" />
         <Menu
           open={menuOpen}
           onOpenChange={(open) => {

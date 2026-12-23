@@ -26,5 +26,4 @@ The Idea to Ship commands read this file first. Rules come from [AGENTS.md](../A
 
 ## Never
 
-- Edit `.repos/` (vendored, read only).
 - Commit motion videos (upload them to GitHub).

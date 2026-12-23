@@ -321,7 +321,7 @@ const SURFACE_DEFINITIONS = [
     label: "Linked pull requests",
     icon: PullRequestGlyph.link,
     shortcut: "L",
-    disabledReason: "This chat has no linked pull requests.",
+    disabledReason: "Send the first message to link one.",
   },
   {
     id: "device",
@@ -354,6 +354,10 @@ const SURFACE_DEFINITIONS = [
 ] as const;
 
 type SurfaceId = (typeof SURFACE_DEFINITIONS)[number]["id"];
+
+/** The tab, the "+" menu and the empty state must call a surface by one name. */
+const surfaceLabel = (id: SurfaceId): string =>
+  SURFACE_DEFINITIONS.find((definition) => definition.id === id)?.label ?? id;
 
 type SurfaceActionProps = Pick<
   RightPanelTabsProps,
@@ -613,16 +617,16 @@ function RightPanelEmptyState(
   );
 }
 
-function surfaceTitle(
+export function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
 ): string {
   switch (surface.kind) {
     case "diff":
-      return "Diff";
+      return surfaceLabel("diff");
     case "files":
-      return "Files";
+      return surfaceLabel("files");
     case "file":
       return surface.relativePath.slice(
         Math.max(surface.relativePath.lastIndexOf("/"), surface.relativePath.lastIndexOf("\\")) + 1,
@@ -635,17 +639,17 @@ function surfaceTitle(
     case "pull-request":
       return `#${surface.number}`;
     case "pull-requests":
-      return "Pull requests";
+      return surfaceLabel("pullRequests");
     case "device":
-      return surface.title ?? surface.target?.name ?? "Device";
+      return surface.title ?? surface.target?.name ?? surfaceLabel("device");
     case "activity":
-      return "Activity";
+      return surfaceLabel("activity");
     case "work":
-      return "Work";
+      return surfaceLabel("work");
     case "vault":
-      return "Vault";
+      return surfaceLabel("vault");
     case "graph":
-      return "3D Graph";
+      return surfaceLabel("graph");
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -999,7 +1003,7 @@ function RightPanelTab(
                 onDoubleClick={() => {
                   if (surface.kind === "device" && props.canRename) onStartRename(surface.id);
                 }}
-                className="cursor-pointer flex min-w-0 items-center"
+                className="relative flex min-w-0 cursor-pointer items-center pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5"
                 onClick={() => onActivate(surface)}
               >
                 <span className="truncate">{title}</span>

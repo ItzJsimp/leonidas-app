@@ -242,8 +242,7 @@ jobs:
         env:
           CHECKOUT_REF: ${{ github.sha }}
           GIT_TERMINAL_PROMPT: "0"
-        # Anonymous fetch avoids checkout's credential cleanup, which fails on
-        # orphaned gitlinks in .repos even when that directory is excluded.
+        # This repository is public, so Git needs no credentials.
         run: |
           set -euo pipefail
           git init .

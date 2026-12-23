@@ -34,7 +34,6 @@ import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import { cn } from "~/lib/utils";
 import { useChatHeaderLeading } from "./ChatHeaderLeading";
 import { LocalVmPanel } from "../localVm/LocalVmPanel";
-import { userErrorToastFields } from "~/lib/userErrorToast";
 
 interface ChatHeaderProps {
   /** The goal dialog; the title menu opens it through `onOpenGoal`. */

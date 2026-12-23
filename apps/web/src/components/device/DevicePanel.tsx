@@ -20,7 +20,7 @@ import { deviceEnvironment, useDeviceState } from "~/state/device";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { DeviceLoadingView } from "./DeviceLoadingView";
-import { DeviceSetup, deviceHubReadiness, isAndroidDiscoveryUncertain } from "./DeviceSetup";
+import { DeviceSetup, deviceHostLine, deviceHubReadiness, showsAndroidHint } from "./DeviceSetup";
 import { DeviceWorkspace } from "./DeviceWorkspace";
 import { PreviewPanelShell, type PreviewPanelMode } from "../preview/PreviewPanelShell";
 
@@ -158,11 +158,6 @@ export function DevicePanel(props: {
       ? [{ hostId: host.id, label: host.label, detail }]
       : [];
   });
-  const unavailablePlatforms = state.hosts.flatMap((host) =>
-    host.platforms
-      .filter((platform) => !platform.available)
-      .map((platform) => ({ ...platform, hostId: host.id, hostLabel: host.label })),
-  );
 
   if (loaded && (!state.onboardingCompleted || hostDisabled)) {
     return (
@@ -231,11 +226,7 @@ export function DevicePanel(props: {
           ) : loading ? (
             <DeviceLoadingView
               name={pendingDevice?.name ?? "Devices"}
-              description={
-                pendingDevice
-                  ? `${state.hosts.find((host) => host.id === pendingDevice.hostId)?.label ?? "Device computer"} · ${pendingDevice.version}`
-                  : ""
-              }
+              description={pendingDevice ? deviceHostLine(state.hosts, pendingDevice) : ""}
               stage="opening"
               message={
                 pendingDevice
@@ -291,7 +282,7 @@ export function DevicePanel(props: {
                                   {device.name}
                                 </span>
                                 <span className="truncate text-xs text-muted-foreground">
-                                  {`${state.hosts.find((host) => host.id === device.hostId)?.label} · ${device.version} · ${device.booted ? "Running" : "Stopped"}`}
+                                  {`${deviceHostLine(state.hosts, device)} · ${device.booted ? "Running" : "Stopped"}`}
                                 </span>
                               </div>
                               <Button
@@ -317,10 +308,7 @@ export function DevicePanel(props: {
                     ))}
                   </div>
                 ) : null}
-                {hostReady &&
-                !isAndroidDiscoveryUncertain(state) &&
-                !state.devices.some((device) => device.platform === "android") &&
-                !unavailablePlatforms.some((platform) => platform.platform === "android") ? (
+                {showsAndroidHint(state) ? (
                   <p className="max-w-sm text-xs">
                     No Android virtual devices found. Create one in Android Studio's Device Manager,
                     then refresh.

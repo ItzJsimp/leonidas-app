@@ -5,6 +5,7 @@ import {
   ChevronRightIcon,
   CircleDotIcon,
   CircleIcon,
+  CircleStopIcon,
   CircleXIcon,
   DatabaseIcon,
   EyeIcon,
@@ -20,6 +21,8 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts";
 
 import type { AccessedFile, AgentActivity } from "../../agentActivity";
 import type { ActivityKind } from "../../agentActivityAccess";
@@ -420,6 +423,34 @@ function ToolCallsSection({
   );
 }
 
+/** How a run that no longer works ended. Only a completed run earns the green check. */
+function RunOutcome({ status }: { readonly status: OrchestrationV2RunStatus | null }) {
+  if (status === "completed") {
+    return (
+      <>
+        <CheckIcon aria-hidden className="size-3.5 text-success" />
+        <span className="font-medium">Finished</span>
+      </>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <>
+        <CircleXIcon aria-hidden className="size-3.5 text-destructive" />
+        <span className="font-medium text-destructive">Failed</span>
+      </>
+    );
+  }
+  const stopped = status === "interrupted" || status === "cancelled" || status === "rolled_back";
+  const Icon = stopped ? CircleStopIcon : CircleIcon;
+  return (
+    <>
+      <Icon aria-hidden className="size-3.5 text-muted-foreground" />
+      <span className="font-medium">{stopped ? "Stopped" : "Waiting"}</span>
+    </>
+  );
+}
+
 /**
  * The Activity side panel: what the agent does now, its plan, everything it used
  * (skills, AIOS files, project files, tools) and its latest tool calls.
@@ -427,6 +458,7 @@ function ToolCallsSection({
 export function ActivityPanel({
   activity,
   live,
+  status,
   startedAt,
   onOpenFile,
   onShowItem,
@@ -434,6 +466,8 @@ export function ActivityPanel({
   readonly activity: AgentActivity | null;
   /** The run is still working; a finished run shows its record. */
   readonly live: boolean;
+  /** The status of the shown run. */
+  readonly status: OrchestrationV2RunStatus | null;
   readonly startedAt: string | null;
   readonly onOpenFile: (path: string) => void;
   readonly onShowItem: (itemId: string) => void;
@@ -451,18 +485,23 @@ export function ActivityPanel({
     <ScrollArea className="h-full" data-activity-panel="true">
       <div className="flex items-center gap-2 border-b border-border/60 px-4 py-3 text-sm">
         {live ? (
-          <Spinner size="sm" tone="muted" aria-hidden />
+          <>
+            <Spinner size="sm" tone="muted" aria-hidden />
+            <span className="font-medium">Working</span>
+          </>
         ) : (
-          <CheckIcon aria-hidden className="size-3.5 text-success" />
+          <RunOutcome status={status} />
         )}
-        <span className="font-medium">{live ? "Working" : "Finished"}</span>
         {live && startedAt ? (
           <span className="ms-auto text-xs text-muted-foreground tabular-nums">
             <AgentElapsed agent={{ status: "running", startedAt, completedAt: null }} />
           </span>
         ) : null}
       </div>
-      <NowSection activity={activity} live={live} onShowItem={onShowItem} />
+      {/* A run that ended before its first action has no last action to show. */}
+      {live || activity.now.kind !== "idle" ? (
+        <NowSection activity={activity} live={live} onShowItem={onShowItem} />
+      ) : null}
       <PlanSection activity={activity} live={live} />
       <UsedSection activity={activity} onOpenFile={onOpenFile} />
       <ToolCallsSection activity={activity} onShowItem={onShowItem} />

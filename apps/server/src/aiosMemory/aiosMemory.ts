@@ -8,6 +8,23 @@ const INDEX_FILE = NodePath.join(".leonidas", "memory.sqlite");
 export const MAX_READ_CHARS = 20_000;
 const MAX_QUERY_CHARS = 500;
 
+/** Folders read when the AIOS has no built index, most useful first, because the cap cuts the tail. */
+const SCAN_FOLDERS = ["memory", "decisions", "wiki", "logs"];
+// shortcut: 500 notes and 200 KB a note keep this synchronous read short, build the index in the app when bigger folders need it.
+const SCAN_MAX_NOTES = 500;
+const SCAN_MAX_CHARS = 200_000;
+/** A note saved in a chat must be found soon after, so the scan is reused only for a burst of calls. */
+const SCAN_TTL_MS = 10_000;
+
+/** Words that match almost every note. The AIOS index builder drops the same kind of words. */
+const STOP_WORDS = new Set(
+  (
+    "a an the and or of to in on at for is are was were be been it its this that what which who " +
+    "how why when where does do did can should would with from by as into than then there their " +
+    "they them we our he his she her my me i you your now"
+  ).split(" "),
+);
+
 export interface MemoryHit {
   readonly path: string;
   readonly name: string;
@@ -18,19 +35,84 @@ export interface MemoryHit {
   readonly line?: number;
 }
 
-const termsOf = (query: string) =>
-  query
+function termsOf(query: string): ReadonlyArray<string> {
+  const words = query
     .slice(0, MAX_QUERY_CHARS)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(/\s+/)
     .filter((term) => term.length > 1);
+  const useful = words.filter((term) => !STOP_WORDS.has(term));
+  // A query of only common words still searches, instead of finding nothing.
+  return useful.length > 0 ? useful : words;
+}
 
-/** Runs `use` on the index, or returns null when the AIOS has not built one. The handle always closes. */
+/** AIOS-relative paths of the notes under `folder`. Linked, hidden, `_staged` and retired folders stay out. */
+function notePaths(root: string, folder: string, into: string[]): void {
+  let entries: NodeFS.Dirent[];
+  try {
+    if (NodeFS.lstatSync(NodePath.join(root, folder)).isSymbolicLink()) return;
+    entries = NodeFS.readdirSync(NodePath.join(root, folder), { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (into.length >= SCAN_MAX_NOTES) return;
+    if (/^[._]/.test(entry.name) || entry.isSymbolicLink()) continue;
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name !== "retired") notePaths(root, path, into);
+    } else if (entry.name.endsWith(".md") && !entry.name.endsWith("-index.md")) into.push(path);
+  }
+}
+
+const FRONTMATTER = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+
+let scanned: {
+  readonly root: string;
+  readonly at: number;
+  readonly db: NodeSqlite.DatabaseSync;
+} | null = null;
+
+/** The same table as the built index, in memory, from the notes on disk. Null when there are none. */
+function scanIndex(root: string): NodeSqlite.DatabaseSync | null {
+  if (scanned?.root === root && performance.now() - scanned.at < SCAN_TTL_MS) return scanned.db;
+  scanned?.db.close();
+  scanned = null;
+  const paths: string[] = [];
+  for (const folder of SCAN_FOLDERS) notePaths(root, folder, paths);
+  if (paths.length === 0) return null;
+  const db = new NodeSqlite.DatabaseSync(":memory:");
+  db.exec(
+    "CREATE VIRTUAL TABLE memory_fts USING fts5(path, name, desc, body, tokenize='porter unicode61')",
+  );
+  const insert = db.prepare("INSERT INTO memory_fts(path, name, desc, body) VALUES (?, ?, ?, ?)");
+  for (const path of paths) {
+    try {
+      const text = NodeFS.readFileSync(NodePath.join(root, path), "utf8").slice(0, SCAN_MAX_CHARS);
+      const head = FRONTMATTER.exec(text);
+      const description = /^description:\s*"?(.*?)"?\s*$/m.exec(head?.[1] ?? "")?.[1] ?? "";
+      const name = NodePath.basename(path, ".md").replace(/-/g, " ");
+      insert.run(path, name, description, head ? text.slice(head[0].length) : text);
+    } catch {
+      // A note that vanished or cannot be read is skipped; the next scan retries it.
+    }
+  }
+  scanned = { root, at: performance.now(), db };
+  return db;
+}
+
+/**
+ * Runs `use` on the built index, else on a scan of the notes, so memory works in a new AIOS too.
+ * Null means there is no index and no note.
+ */
 function withIndex<A>(root: string, use: (db: NodeSqlite.DatabaseSync) => A): A | null {
   const file = NodePath.join(root, INDEX_FILE);
-  if (!NodeFS.existsSync(file)) return null;
+  if (!NodeFS.existsSync(file)) {
+    const db = scanIndex(root);
+    return db === null ? null : use(db);
+  }
   const db = new NodeSqlite.DatabaseSync(file, { readOnly: true });
   try {
     return use(db);
@@ -53,7 +135,7 @@ function lineOf(root: string, path: string, terms: ReadonlyArray<string>): numbe
   }
 }
 
-/** Ranked hits, best first. `null` means the index is not built. A query with no usable word finds nothing. */
+/** Ranked hits, best first. `null` means there is no index and no note to scan. A query with no usable word finds nothing. */
 export function searchMemory(
   root: string,
   query: string,

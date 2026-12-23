@@ -51,6 +51,8 @@ export interface OptimisticProjectFile {
   readonly base?: string | undefined;
   /** The disk changed under this draft, so it waits for the user's choice. */
   readonly conflict?: boolean;
+  /** The last save failed, so this draft waits for a retry or the next edit. */
+  readonly saveFailed?: boolean;
 }
 
 export interface OptimisticProjectFileTarget {
@@ -64,7 +66,7 @@ function optimisticProjectFileKey(target: OptimisticProjectFileTarget): string {
 }
 
 function writtenFilePaths(
-  input: EnvironmentRpcInput<typeof WS_METHODS.projectsWriteFile>,
+  input: { readonly cwd: string; readonly relativePath: string },
   result: EnvironmentRpcSuccess<typeof WS_METHODS.projectsWriteFile>,
 ) {
   return new Set(
@@ -250,6 +252,28 @@ export function createProjectEnvironmentAtoms<R, E>(
       },
       execute: (input) =>
         requestGuarded(WS_METHODS.projectsWriteFile, input).pipe(
+          Effect.tap((result) =>
+            Effect.forEach(writtenFilePaths(input, result), fileMetadata.invalidate),
+          ),
+        ),
+      onSuccess: ({ environmentId, input }, registry, result) =>
+        Effect.sync(() => {
+          for (const path of writtenFilePaths(input, result))
+            fileMetadata.refreshPath(environmentId, path, registry);
+        }),
+    }),
+    renameFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:rename-file",
+      tag: WS_METHODS.projectsRenameFile,
+      scheduler: fileScheduler,
+      // The same key as writeFile, so a save already on its way lands before the rename.
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.cwd, input.relativePath]),
+      },
+      execute: (input) =>
+        requestGuarded(WS_METHODS.projectsRenameFile, input).pipe(
           Effect.tap((result) =>
             Effect.forEach(writtenFilePaths(input, result), fileMetadata.invalidate),
           ),

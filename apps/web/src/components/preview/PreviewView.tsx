@@ -97,7 +97,11 @@ import { shouldShowPreviewEmptyState } from "./previewEmptyStateLogic";
 import { Badge } from "~/components/ui/badge";
 import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
 import { alternatePreviewRuntime, useRendersServerTabNatively } from "~/browser/previewRuntime";
-import { ServerBrowserSurface, type ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
+import {
+  SERVER_BROWSER_CONTROL_BAR_HEIGHT,
+  ServerBrowserSurface,
+  type ServerBrowserHandle,
+} from "~/browser/ServerBrowserSurface";
 import { cn } from "~/lib/utils";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { usePreviewSession } from "./usePreviewSession";
@@ -255,6 +259,8 @@ export function PreviewView({
   const refreshDisabled = navStatus._tag === "Idle";
   const isUnreachable = navStatus._tag === "LoadFailed";
   const showEmptyState = shouldShowPreviewEmptyState(snapshot);
+  // The server browser's control bar stays usable above a cover, so the cover starts below it.
+  const coverTop = isServerTab ? SERVER_BROWSER_CONTROL_BAR_HEIGHT : 0;
   const serverStreamPending =
     isServerTab && !showEmptyState && !isUnreachable && serverFrameTabId !== runtimeTabId;
   const controller = desktopOverlay?.controller ?? "none";
@@ -1149,14 +1155,16 @@ export function PreviewView({
           )
         ) : null}
         {showEmptyState ? (
-          <PreviewEmptyState
-            threadRef={threadRef}
-            environmentId={threadRef.environmentId}
-            configuredUrls={configuredUrls}
-            recentEntries={recentHistoryEntries}
-            onRemoveRecent={(url) => removeUrlForThread(threadRef, url)}
-            onOpenUrl={(next) => void handleOpenServerUrl(next)}
-          />
+          <div className="h-full" style={{ paddingTop: coverTop }}>
+            <PreviewEmptyState
+              threadRef={threadRef}
+              environmentId={threadRef.environmentId}
+              configuredUrls={configuredUrls}
+              recentEntries={recentHistoryEntries}
+              onRemoveRecent={(url) => removeUrlForThread(threadRef, url)}
+              onOpenUrl={(next) => void handleOpenServerUrl(next)}
+            />
+          </div>
         ) : null}
         {snapshot && desktopOverlay ? (
           <ZoomIndicator zoomFactor={desktopOverlay.zoomFactor} />
@@ -1173,7 +1181,7 @@ export function PreviewView({
           />
         ) : null}
         {navStatus._tag === "LoadFailed" && navStatus.download ? (
-          <div className="absolute inset-0 z-10 bg-background">
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-background" style={{ top: coverTop }}>
             <ServerTabFileNotShown
               threadRef={threadRef}
               tabId={snapshot?.tabId ?? ""}
@@ -1182,7 +1190,7 @@ export function PreviewView({
             />
           </div>
         ) : navStatus._tag === "LoadFailed" ? (
-          <div className="absolute inset-0 z-10 bg-background">
+          <div className="absolute inset-x-0 bottom-0 z-10 bg-background" style={{ top: coverTop }}>
             <PreviewUnreachable
               url={navStatus.url}
               code={navStatus.code}

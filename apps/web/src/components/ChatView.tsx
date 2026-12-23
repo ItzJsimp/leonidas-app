@@ -14,7 +14,6 @@ import { KeepWarmControl } from "./chat/KeepWarmControl";
 import { useArchiveRetroBanner } from "./chat/ArchiveRetroBanner";
 import { GoalBannerActions } from "./chat/GoalBannerActions";
 import { ShellCornerControls } from "./shellCorner/ShellCornerControls";
-import { parseThreadGoalCommand } from "@t3tools/shared/threadGoalCommand";
 import type { ThreadGoalControl } from "@t3tools/contracts";
 import { ThreadFind, ThreadFindCanvas, type ThreadFindControls } from "./chat/ThreadFindProvider";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
@@ -24,7 +23,7 @@ import { getQuotaPreflightAdvice, getUsageWarning, windowsForModel } from "./cha
 import { uiVerificationBannerItem } from "./chat/UiVerificationBanner";
 import { uiChangedPaths, uiVerificationPrompt } from "./chat/uiVerification";
 import { useComposerSubagents } from "./subagents/useComposerSubagents";
-import { resolveAttachedSubagent, withAttachedSubagent } from "./subagents/subagentThread.logic";
+import { resolveAttachedSubagent } from "./subagents/subagentThread.logic";
 import { useSubagentAttachStore } from "../state/subagentAttach";
 import { getProviderFailoverTargets, type ProviderFailoverTarget } from "./chat/providerFailover";
 import { accountHeadroom } from "../lib/accountHeadroom";
@@ -38,7 +37,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { restorePlanFollowUpComposer } from "./ChatView.logic";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
-import { prepareQueuedEditAttachments, recoverQueuedMessageEdit } from "./chat/queuedMessageEdit";
+import { recoverQueuedMessageEdit } from "./chat/queuedMessageEdit";
 import {
   isPaintOnlyThreadTimeline,
   peekHeldThreadTimeline,
@@ -58,13 +57,8 @@ import {
   latestRootProviderFailure,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
-import {
-  collectProviderUsageLimits,
-  hasProviderUsageLimits,
-  isUsageLimitsCommand,
-} from "@t3tools/shared/usageLimits";
+import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { openStuck, STUCK_ENABLED } from "./community/stuckStore";
-import { isStuckPhrase } from "~/lib/community/stuckReport";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
@@ -107,7 +101,6 @@ import {
   type KeybindingCommand,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProviderInteractionMode,
-  ProviderDriverKind,
   resolveEnvironmentMachineKind,
   RuntimeMode,
   TerminalOpenInput,
@@ -115,10 +108,6 @@ import {
 } from "@t3tools/contracts";
 import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 
-import {
-  wasBootstrapThreadDeleted,
-  wasBootstrapThreadNotCreated,
-} from "@t3tools/client-runtime/errors";
 import { readPastedComposerContext } from "./composerInlineTokenPaste";
 import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
@@ -138,9 +127,7 @@ import {
 import { threadSupportsProviderHandoff } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   codexFeedbackMessage,
-  parseCodexFeedbackCommand,
   shouldShowLoadEarlierControl,
-  submitCodexFeedback,
   type CodexFeedbackSubmission,
 } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadLastVisitedAt } from "./Sidebar.logic";
@@ -152,10 +139,8 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import {
-  applyClaudePromptEffortPrefix,
   createModelSelection,
   formatModelSlugName,
-  resolvePromptInjectedEffort,
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import {
@@ -212,11 +197,7 @@ import { isElectron } from "../env";
 import { readLocalApi } from "../localApi";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import {
-  type ComposerSubmissionIntent,
-  collapseExpandedComposerCursor,
-  parseStandaloneComposerSlashCommand,
-} from "../composer-logic";
+import { type ComposerSubmissionIntent, collapseExpandedComposerCursor } from "../composer-logic";
 import {
   derivePendingApprovals,
   derivePendingUserInputs,
@@ -256,11 +237,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-requests";
 import { useUiStateStore } from "../uiStateStore";
 import { useWorkspaceMutationRefresh } from "../hooks/useWorkspaceMutationRefresh";
-import {
-  buildPlanImplementationThreadTitle,
-  buildPlanImplementationPrompt,
-  resolvePlanFollowUpSubmission,
-} from "../proposedPlan";
+import { buildPlanImplementationThreadTitle, buildPlanImplementationPrompt } from "../proposedPlan";
 import {
   DEFAULT_INTERACTION_MODE,
   DEFAULT_THREAD_TERMINAL_ID,
@@ -269,7 +246,6 @@ import {
 } from "../types";
 import { useTheme } from "../hooks/useTheme";
 import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { friendlyErrorMessage } from "./chat/friendlyError";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
@@ -296,7 +272,7 @@ import {
   setActivePreviewTab,
   useThreadPreviewState,
 } from "../previewStateStore";
-import { BrowserSettingsReadError, openUrlInPreview } from "../browser/openFileInPreview";
+import { openUrlInPreview } from "../browser/openFileInPreview";
 import { resolveDiscoveredServerUrl } from "../browser/browserTargetResolver";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { addBrowserSurface } from "./preview/addBrowserSurface";
@@ -365,7 +341,6 @@ import {
 } from "~/projectScripts";
 import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
 import { registerFaviconProjectForThread } from "~/browserFaviconStore";
-import { getProviderModelCapabilities } from "../providerModels";
 import { NO_PROVIDER_MODEL_SELECTION, shouldShowInstanceBadge } from "../providerInstances";
 import {
   useClientSettings,
@@ -409,26 +384,14 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "../composerDraftStore";
-import { formatTerminalContextLabel, type TerminalContextSelection } from "../lib/terminalContext";
-import {
-  ensureInlineContextReferences,
-  removeInlineContextReference,
-  stripInlineContextReferences,
-} from "../lib/composerContextReferences";
+import { type TerminalContextSelection } from "../lib/terminalContext";
+import { stripInlineContextReferences } from "../lib/composerContextReferences";
 import { submitArena } from "./chat/arenaSubmission";
 import { dispatchTurn } from "./chat/turnDispatch";
 import { handleTurnFailure } from "./chat/turnFailure";
 import { redirectPendingApprovals } from "./chat/approvalRedirect";
 import { prepareOutgoingTurn } from "./chat/turnPreparation";
-import { serializeLegacyContextMessage } from "@t3tools/shared/composerContextLegacySend";
-import {
-  buildMessageContext,
-  previewAnnotationContextLabel,
-  previewAnnotationContextReference,
-  reviewCommentContextLabel,
-  terminalContextReference,
-} from "../lib/composerContextRecords";
-import { type ReviewCommentContext } from "../reviewCommentContext";
+import { buildMessageContext } from "../lib/composerContextRecords";
 import { environmentCatalog } from "../connection/catalog";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useEnvironmentDisconnectDelay } from "../hooks/useEnvironmentDisconnectDelay";
@@ -573,7 +536,6 @@ import {
   buildLocalDraftThread,
   collectUserMessageBlobPreviewUrls,
   deriveCommittedServerUserMessageIds,
-  deriveComposerSendState,
   dismissBranchMismatchForSession,
   hasEnvironmentReconnectWarningGraceElapsed,
   scheduleEnvironmentReconnectWarning,
@@ -4981,10 +4943,12 @@ export default function ChatView(props: ChatViewProps) {
   const visiblePullRequestCount = visiblePullRequests.length;
   const pullRequestsSurfaceAvailable =
     isServerThread && supportsThreadPullRequests && visiblePullRequestCount > 0;
+  // The panel also opens with no links: its empty state is where the user links the first one.
+  const canOpenPullRequestsSurface = isServerThread && supportsThreadPullRequests;
   const addPullRequestsSurface = useCallback(() => {
-    if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
+    if (!activeThreadRef || !canOpenPullRequestsSurface) return;
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
-  }, [activeThreadRef, pullRequestsSurfaceAvailable]);
+  }, [activeThreadRef, canOpenPullRequestsSurface]);
   const { state: deviceState, loaded: deviceStateLoaded } = useDeviceState(
     activeThreadRef?.environmentId ?? null,
   );
@@ -5255,7 +5219,6 @@ export default function ChatView(props: ChatViewProps) {
         linkedThreadPullRequest.number,
       ])
     : null;
-  const threadRepository = linkedThreadPullRequest?.repository ?? activeProjectRepository;
   const threadPrRelinkKeysRef = useRef(new Map<string, string>());
   const threadPrRelinkWriteRef = useRef(Promise.resolve());
   useEffect(() => {
@@ -7569,17 +7532,6 @@ export default function ChatView(props: ChatViewProps) {
       }),
     [feedbackSubmissions, routeThreadKey],
   );
-  const failoverTargets =
-    activeThreadShell &&
-    serverRuntime?.status === "failed" &&
-    serverRuntime.lastErrorClass === "usage_limit"
-      ? getProviderFailoverTargets({
-          entries: providerInstanceEntries,
-          settings,
-          current: activeThreadShell.modelSelection,
-          supportsHandoff: supportsProviderSwitchingViaHandoff,
-        })
-      : [];
   const [dismissedQuotaPreflightId, setDismissedQuotaPreflightId] = useState<string | null>(null);
   const quotaPreflightBanner = useMemo(() => {
     if (!activeThread || !activeThreadShell || isSendBusy || serverRuntime?.status === "failed") {
@@ -10904,6 +10856,7 @@ export default function ChatView(props: ChatViewProps) {
         <ActivityPanel
           activity={runActivity}
           live={activityLive}
+          status={activityRun?.status ?? null}
           startedAt={activeWorkStartedAt}
           onOpenFile={openFileSurface}
           onShowItem={showActivityItem}
@@ -11908,7 +11861,7 @@ export default function ChatView(props: ChatViewProps) {
             diffNeedsFirstMessage={!isServerThread && isGitRepo}
             filesAvailable={activeProject !== null}
             pullRequestAvailable={pullRequestSurfaceAvailable}
-            pullRequestsAvailable={pullRequestsSurfaceAvailable}
+            pullRequestsAvailable={canOpenPullRequestsSurface}
             deviceAvailable={activeThreadRef !== null}
           >
             {rightPanelContent}
@@ -11976,7 +11929,7 @@ export default function ChatView(props: ChatViewProps) {
               diffNeedsFirstMessage={!isServerThread && isGitRepo}
               filesAvailable={activeProject !== null}
               pullRequestAvailable={pullRequestSurfaceAvailable}
-              pullRequestsAvailable={pullRequestsSurfaceAvailable}
+              pullRequestsAvailable={canOpenPullRequestsSurface}
               deviceAvailable={activeThreadRef !== null}
             >
               {rightPanelContent}

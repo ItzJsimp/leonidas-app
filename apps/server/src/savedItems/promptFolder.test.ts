@@ -53,4 +53,12 @@ describe("promptFolder", () => {
     deleteFolderPrompt(dir, "fresh.md");
     expect(NodeFS.existsSync(NodePath.join(dir, "fresh.md"))).toBe(false);
   });
+
+  it("keeps a title with quotes, a backslash or a dollar sign the same after each save", () => {
+    const dir = tempDir();
+    const title = 'Say "hi" to C:\\shop for $& $1';
+    writeFolderPrompt(dir, { file: "a.md", title, body: "One" });
+    writeFolderPrompt(dir, { file: "a.md", title, body: "Two" });
+    expect(readFolderPrompts(dir)?.map((p) => [p.title, p.body])).toEqual([[title, "Two"]]);
+  });
 });

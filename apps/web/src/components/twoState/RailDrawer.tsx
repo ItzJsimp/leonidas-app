@@ -7,7 +7,7 @@ import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
-import { PhoneChatList, PhoneDrawerSearch } from "./PhoneDrawerExtras";
+import { PhoneChatList } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
 import { useTwoStateCounts } from "./useTwoStateData";

@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   ArchiveIcon,
-  BlocksIcon,
   BotIcon,
   CalendarClockIcon,
   CpuIcon,

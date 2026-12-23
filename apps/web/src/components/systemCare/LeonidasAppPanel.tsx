@@ -46,7 +46,6 @@ import {
   shouldShowResourceMonitorRetry,
   visibleResourceTelemetryProcesses,
 } from "./leonidasApp.logic";
-import { useRelativeTimeTick } from "../settings/settingsLayout";
 import { Card, ErrorNote, Segmented, Stat } from "./SystemCareCharts";
 import { userErrorToastFields } from "~/lib/userErrorToast";
 

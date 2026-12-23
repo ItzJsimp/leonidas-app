@@ -10,7 +10,8 @@ import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide";
-import { useEffect, useRef, useState } from "react";
+import { FilePlusIcon, PencilIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
@@ -27,7 +28,8 @@ import { readLocalApi } from "~/localApi";
 import { T3_PIERRE_ICONS } from "~/pierre-icons";
 import { PIERRE_TREE_UNSAFE_CSS, pierreTreeStyle } from "~/pierre-tree-theme";
 
-import { joinHostPath } from "./filePath";
+import { FileNameDialog, type FileNameRequest } from "./FileNameDialog";
+import { fileBreadcrumbParent, joinHostPath } from "./filePath";
 import { createFileTreeDragMentionController } from "./fileTreeDragMention";
 import { areAllDirectoriesExpanded, setAllDirectoriesExpanded } from "./fileTreeExpansion";
 import { buildFileTreePathUpdates } from "./fileTreePathReconciliation";
@@ -51,6 +53,8 @@ interface FileBrowserPanelProps {
    */
   hostFolder?: boolean;
   onRefreshSelectedFile?: () => void;
+  /** Set when this connection can write files. Turns on New file and Rename. */
+  onFileRenamed?: (relativePath: string, newRelativePath: string) => void;
   workspaceMutationId: string | null;
 }
 
@@ -75,6 +79,33 @@ function RefreshFilesButton(props: { isPending: boolean; onRefresh: () => void }
         <RefreshIcon refreshing={props.isPending} />
       </TooltipTrigger>
       <TooltipPopup>{props.isPending ? "Refreshing…" : "Refresh files"}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
+function FileTreeAction(props: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={props.label}
+            disabled={props.disabled ?? false}
+            onClick={props.onPress}
+          />
+        }
+      >
+        {props.children}
+      </TooltipTrigger>
+      <TooltipPopup>{props.label}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -147,6 +178,7 @@ export default function FileBrowserPanel({
   selectedPathRevealId,
   onOpenFile,
   onRefreshSelectedFile,
+  onFileRenamed,
   workspaceMutationId,
   hostFolder = false,
 }: FileBrowserPanelProps) {
@@ -172,6 +204,13 @@ export default function FileBrowserPanel({
   );
   const { entries, entryKinds, treePaths, directoryPaths, expandableDirectoryPaths } =
     buildTreeEntries(directoryEntries, pathSearch.entries, pathSearch.isPending, query);
+  const canEditFiles = onFileRenamed !== undefined && !hostFolder;
+  const [nameRequest, setNameRequest] = useState<FileNameRequest | null>(null);
+  const requestRename = (path: string | null | undefined) => {
+    if (canEditFiles && path && entryKinds.get(path) === "file") {
+      setNameRequest({ kind: "rename", relativePath: path });
+    }
+  };
   const entryKindsRef = useRef(entryKinds);
   const previousTreePathsRef = useRef<readonly string[] | null>(null);
   const syncingSelectionRef = useRef(false);
@@ -211,6 +250,13 @@ export default function FileBrowserPanel({
         const clicked = await api.contextMenu.show(
           [
             ...fileMenuItems,
+            ...(canEditFiles
+              ? [
+                  item.kind === "directory"
+                    ? ({ id: "new-file", label: "New file in this folder" } as const)
+                    : ({ id: "rename", label: "Rename" } as const),
+                ]
+              : []),
             { id: "copy-mention", label: "Copy mention" },
             { id: "add-to-chat", label: "Add to chat" },
           ],
@@ -223,6 +269,14 @@ export default function FileBrowserPanel({
           fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
         if (isFileMenuAction) {
           await fileContextMenu.activate(clicked as FileContextMenuAction, fileTarget);
+          return;
+        }
+        if (clicked === "new-file") {
+          setNameRequest({ kind: "new", folder: relativePath });
+          return;
+        }
+        if (clicked === "rename") {
+          requestRename(relativePath);
           return;
         }
         if (clicked === "copy-mention") {
@@ -511,9 +565,14 @@ export default function FileBrowserPanel({
       ref={panelRef}
       className="flex min-h-0 flex-1 flex-col bg-background"
       data-file-browser-panel={`${environmentId}:${cwd}`}
+      onKeyDown={(event) => {
+        if (event.key !== "F2") return;
+        event.preventDefault();
+        requestRename(model.getFocusedPath() ?? selectedPath);
+      }}
     >
       <div
-        className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-1 in-data-[preview-panel-mode=inline]:h-9 in-data-[preview-panel-mode=inline]:min-h-9 in-data-[preview-panel-mode=inline]:border-b-transparent"
+        className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 pointer-coarse:gap-5 pointer-coarse:px-4 in-data-[preview-panel-mode=inline]:mb-1 in-data-[preview-panel-mode=inline]:h-9 in-data-[preview-panel-mode=inline]:min-h-9 in-data-[preview-panel-mode=inline]:border-b-transparent"
         data-surface-subheader
       >
         <RefreshFilesButton isPending={isPending} onRefresh={handleRefresh} />
@@ -524,6 +583,31 @@ export default function FileBrowserPanel({
           onValueChange={handleSearchValueChange}
           onClose={closeSearch}
         />
+        {canEditFiles ? (
+          <>
+            <FileTreeAction
+              label="New file"
+              onPress={() =>
+                setNameRequest({
+                  kind: "new",
+                  folder:
+                    selectedPath && entryKinds.get(selectedPath) === "directory"
+                      ? selectedPath
+                      : (fileBreadcrumbParent(selectedPath ?? "") ?? ""),
+                })
+              }
+            >
+              <FilePlusIcon className="size-3.5" />
+            </FileTreeAction>
+            <FileTreeAction
+              label="Rename open file"
+              disabled={!selectedPath || entryKinds.get(selectedPath) !== "file"}
+              onPress={() => requestRename(selectedPath)}
+            >
+              <PencilIcon className="size-3.5" />
+            </FileTreeAction>
+          </>
+        ) : null}
         {directoryPaths.length > 0 && !hostFolder ? (
           <Tooltip>
             <TooltipTrigger
@@ -592,6 +676,23 @@ export default function FileBrowserPanel({
           style={pierreTreeStyle(resolvedTheme)}
         />
       )}
+      {nameRequest ? (
+        <FileNameDialog
+          environmentId={environmentId}
+          cwd={cwd}
+          request={nameRequest}
+          onClose={() => setNameRequest(null)}
+          onCreated={(relativePath) => {
+            handleRefresh();
+            void load(fileBreadcrumbParent(relativePath) ?? "");
+            onOpenFile(relativePath);
+          }}
+          onRenamed={(from, to) => {
+            onFileRenamed?.(from, to);
+            handleRefresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

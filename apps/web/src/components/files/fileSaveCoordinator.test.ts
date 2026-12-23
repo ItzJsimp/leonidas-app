@@ -253,4 +253,85 @@ describe("FileSaveCoordinator", () => {
 
     expect(persist).toHaveBeenCalledTimes(2);
   });
+
+  it("saves at once when flushed, and does not save again when the debounce ends", async () => {
+    vi.useFakeTimers();
+    const persist = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+    const onPendingChange = vi.fn();
+    const coordinator = new FileSaveCoordinator({
+      debounceMs: 500,
+      persist,
+      onPendingChange,
+      onConfirmed: vi.fn(),
+    });
+
+    coordinator.change("typed");
+    coordinator.flush();
+    expect(persist).toHaveBeenCalledExactlyOnceWith("typed");
+    await vi.runAllTimersAsync();
+    expect(persist).toHaveBeenCalledOnce();
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+
+    coordinator.flush();
+    expect(persist).toHaveBeenCalledOnce();
+  });
+
+  it("saves a flushed edit as soon as the write in progress ends", async () => {
+    vi.useFakeTimers();
+    const inFlight = deferred();
+    const persist = vi
+      .fn()
+      .mockReturnValueOnce(inFlight.promise)
+      .mockResolvedValue(AsyncResult.success(undefined));
+    const coordinator = new FileSaveCoordinator({
+      debounceMs: 500,
+      persist,
+      onPendingChange: vi.fn(),
+      onConfirmed: vi.fn(),
+    });
+
+    coordinator.change("first");
+    coordinator.flush();
+    coordinator.change("latest");
+    coordinator.flush();
+    inFlight.resolve(AsyncResult.success(undefined));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(persist).toHaveBeenLastCalledWith("latest");
+  });
+
+  it("reports a failed save and clears the report when a retry works", async () => {
+    vi.useFakeTimers();
+    let canWrite = true;
+    const persist = vi
+      .fn()
+      .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("write failed"))))
+      .mockResolvedValue(AsyncResult.success(undefined));
+    const onPendingChange = vi.fn();
+    const onFailedChange = vi.fn();
+    const coordinator = new FileSaveCoordinator({
+      debounceMs: 500,
+      canPersist: () => canWrite,
+      persist,
+      onPendingChange,
+      onFailedChange,
+      onConfirmed: vi.fn(),
+    });
+
+    coordinator.change("latest");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onFailedChange).toHaveBeenLastCalledWith(true);
+    expect(onPendingChange).not.toHaveBeenCalledWith(false);
+
+    canWrite = false;
+    coordinator.flush();
+    expect(persist).toHaveBeenCalledOnce();
+    expect(onFailedChange).toHaveBeenLastCalledWith(true);
+
+    canWrite = true;
+    coordinator.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(persist).toHaveBeenLastCalledWith("latest");
+    expect(onFailedChange).toHaveBeenLastCalledWith(false);
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+  });
 });
