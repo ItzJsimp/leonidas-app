@@ -1,7 +1,13 @@
 import type { DeviceServiceState } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { deviceHostDiagnostics, deviceHubReadiness, platformSetupStatus } from "./DeviceSetup";
+import {
+  deviceHostDiagnostics,
+  deviceHostLine,
+  deviceHubReadiness,
+  platformSetupStatus,
+  showsAndroidHint,
+} from "./DeviceSetup";
 
 const deviceState = (overrides: Partial<DeviceServiceState> = {}): DeviceServiceState => ({
   hosts: [
@@ -184,5 +190,29 @@ describe("device setup guidance", () => {
         unknown: { status: "ready", detail: "Stale host warning." },
       }),
     ).toEqual([]);
+  });
+});
+
+describe("device list text", () => {
+  const iphone = {
+    id: "iphone",
+    hostId: "local",
+    name: "iPhone",
+    platform: "ios",
+    version: "iOS 26.1",
+    booted: false,
+  } as DeviceServiceState["devices"][number];
+
+  it("names a computer that left instead of printing undefined", () => {
+    expect(deviceHostLine(deviceState().hosts, iphone)).toBe("This machine · iOS 26.1");
+    expect(deviceHostLine([], iphone)).toBe("Device computer · iOS 26.1");
+  });
+
+  it("shows the Android hint beside other devices, never beside the empty message", () => {
+    expect(showsAndroidHint(deviceState())).toBe(false);
+    expect(showsAndroidHint(deviceState({ devices: [iphone] }))).toBe(true);
+    expect(
+      showsAndroidHint(deviceState({ devices: [iphone, { ...iphone, platform: "android" }] })),
+    ).toBe(false);
   });
 });
