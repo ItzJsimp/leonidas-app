@@ -223,8 +223,14 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
     Schema.Struct({
       command: TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)).annotate({
         description:
-          "Shell command run once in the child's worktree when the child completes. Exit code 0 passes.",
+          "Command run once in the child's worktree when it completes. On Windows it runs in PowerShell (pwsh, else powershell.exe), elsewhere in sh. Exit code 0 passes, so end a test with `exit 1` when it fails: printing False still exits 0.",
       }),
+      gate: Schema.optional(
+        PositiveInt.annotate({
+          description:
+            "Number of the card's Done when item, from 1, that this command proves. A pass ticks it. Optional when the card has one item.",
+        }),
+      ),
     }).annotate({
       description:
         "Optional check on the child's work. The result has an `acceptance` block (verdict, output tail). The child is not retried.",

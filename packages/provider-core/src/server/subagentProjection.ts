@@ -65,6 +65,10 @@ export function makeSubagentChildThread(input: {
     historyOrigin: undefined,
     // A child never inherits the Home role: only the Home chat gets the team list.
     role: undefined,
+    // One Project chat per project, so a child takes neither the flag nor its no-settle.
+    ...(input.parentThread.projectChat === true
+      ? { projectChat: undefined, autoSettleDisabledAt: null }
+      : {}),
     providerInstanceId: input.providerInstanceId,
     modelSelection: input.modelSelection,
     activeProviderThreadId: input.activeProviderThreadId,

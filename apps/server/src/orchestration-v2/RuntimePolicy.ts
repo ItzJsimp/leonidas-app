@@ -19,6 +19,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import { loadReplyStyle } from "@t3tools/provider-core/server/replyStyles";
 import * as ServerSettings from "../serverSettings.ts";
 import { homeAgentBlock } from "../subagents/homeAgentInstructions.ts";
+import { PROJECT_CHAT_BLOCK } from "../subagents/projectChatDelegation.ts";
 import { listSubagents, subagentSources } from "../subagents/subagentCatalog.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 
@@ -163,7 +164,16 @@ export const layerFromProjectStore: Layer.Layer<
           interactionMode: input.thread.interactionMode,
           cwd,
           replyStyle: replyStyle.body,
-          ...(homeAgent === undefined ? {} : { homeAgent }),
+          // The same block slot: a chat is the Home chat or a Project chat, never both.
+          ...(input.thread.projectChat === true &&
+          (yield* serverSettings.getSettings.pipe(
+            Effect.map((settings) => settings.projectChatEnabled),
+            Effect.orElseSucceed(() => false),
+          ))
+            ? { homeAgent: PROJECT_CHAT_BLOCK, projectChat: true }
+            : homeAgent === undefined
+              ? {}
+              : { homeAgent }),
         });
       }),
     });

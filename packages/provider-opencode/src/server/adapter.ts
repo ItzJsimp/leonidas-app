@@ -610,6 +610,24 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
 ): PermissionRuleset {
+  const rules = openCodeModeRules(runtimePolicy);
+  // Last match wins: whatever its mode allows, a Project chat writes no file, runs no
+  // command and has no `task` tool. All of that goes to a delegated helper.
+  return runtimePolicy.projectChat === true
+    ? [
+        ...rules,
+        ...(["edit", "bash", "task"] as const).map((permission) => ({
+          permission,
+          pattern: "*",
+          action: "deny" as const,
+        })),
+      ]
+    : rules;
+}
+
+function openCodeModeRules(
+  runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
+): PermissionRuleset {
   const sandboxPolicy = recordValue(runtimePolicy, "sandboxPolicy");
   const sandboxType = recordString(sandboxPolicy, "type");
   const rawApprovalPolicy = runtimePolicy.approvalPolicy;

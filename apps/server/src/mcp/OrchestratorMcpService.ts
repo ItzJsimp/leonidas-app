@@ -99,11 +99,19 @@ import {
   spawnApprovalId,
 } from "../subagents/spawnCardDetails.ts";
 import { instanceForModel } from "../subagents/instanceForModel.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { personaEngineSupport } from "../subagents/personaEngines.ts";
 import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.ts";
 import { resolveDelegateContext } from "../subagents/delegateContext.ts";
+import {
+  briefWithOriginalWords,
+  checkFolder,
+  helperCard,
+  helperWrites,
+  missingBriefParts,
+} from "../subagents/projectChatDelegation.ts";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { seedTitle } from "@t3tools/shared/String";
 import { linkedThreadIds, taskPresence } from "@t3tools/shared/taskPresence";
@@ -154,6 +162,7 @@ import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -1256,6 +1265,8 @@ const make = Effect.gen(function* () {
   const taskAcceptance = yield* Effect.serviceOption(DelegatedTaskAcceptance);
   // Optional: only a server with a state folder keeps Duty state.
   const dutyConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  const gitWorkflow = yield* Effect.serviceOption(GitWorkflowService.GitWorkflowService);
+  const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
 
   /** The user's task cards plus the board's view of which Leonidas project each section belongs to. */
   const boardProjects = projects.snapshot.pipe(
@@ -1936,19 +1947,23 @@ const make = Effect.gen(function* () {
             null);
       const resultTransfer = taskResultTransfer(parentProjection, childProjection, task) ?? null;
       const terminalStatus = terminalRun === undefined ? null : taskStatusForRun(terminalRun);
-      // The check runs once, when the child completes, in its worktree or else the project root.
+      // The check runs once, when the child completes, in its worktree. A shared-folder child
+      // uses the project root; a worktree child with no path fails instead.
       const acceptance =
         Option.isSome(taskAcceptance) && status === "completed"
           ? yield* Effect.gen(function* () {
               const worktreePath = task.worktreePath ?? childProjection.thread.worktreePath ?? null;
-              const cwd =
-                worktreePath ??
-                (yield* projects.getById(childProjection.thread.projectId).pipe(
-                  Effect.map((project) =>
-                    Option.isSome(project) ? project.value.workspaceRoot : null,
-                  ),
-                  Effect.orElseSucceed(() => null),
-                ));
+              // Only a shared-folder child needs the project root.
+              const root =
+                worktreePath !== null
+                  ? null
+                  : yield* projects.getById(childProjection.thread.projectId).pipe(
+                      Effect.map((project) =>
+                        Option.isSome(project) ? project.value.workspaceRoot : null,
+                      ),
+                      Effect.orElseSucceed(() => null),
+                    );
+              const cwd = checkFolder({ ...task, worktreePath }, root);
               return yield* taskAcceptance.value.evaluate(
                 task.id,
                 cwd,
@@ -3196,6 +3211,54 @@ const make = Effect.gen(function* () {
         if (contextDecision.kind === "error") {
           return yield* failure("invalid_request", contextDecision.message);
         }
+        const fromProjectChat =
+          delegationSettings.projectChatEnabled && parent.thread.projectChat === true;
+        const missing = fromProjectChat ? missingBriefParts(input.task) : [];
+        if (missing.length > 0) {
+          return yield* failure(
+            "invalid_request",
+            `The Project chat sends a rewritten brief. Add these lines to \`task\`: ${missing
+              .map((part) => `\`${part}:\``)
+              .join(", ")}.`,
+          );
+        }
+        // The card the brief's Context names, so the app can show it in progress and tick it.
+        const namedCard = fromProjectChat
+          ? helperCard(
+              input.task,
+              yield* boardWorkspace.pipe(
+                Effect.map((workspace) => workspace.tasks),
+                Effect.catchCause(() => Effect.succeed([])),
+              ),
+              input.acceptance?.gate,
+              input.acceptance !== undefined,
+            )
+          : undefined;
+        // A worktree when asked for, and by default for a Project chat helper that writes.
+        const wantsWorktree =
+          input.workspaceStrategy === undefined &&
+          (input.isolation === "worktree" ||
+            (fromProjectChat &&
+              input.isolation !== "shared" &&
+              helperWrites(
+                input.role,
+                persona !== undefined
+                  ? personaTools(persona.spec)
+                  : contextDecision.kind === "raw"
+                    ? contextDecision.persona.tools
+                    : undefined,
+              ) &&
+              // A folder without git has no worktree to make, so the helper shares it.
+              (Option.isNone(gitWorkflow) ||
+                (yield* parentCwd.pipe(
+                  Effect.flatMap((cwd) => gitWorkflow.value.isRepository(cwd ?? "")),
+                  Effect.orElseSucceed(() => false),
+                )))));
+        const workspaceStrategy =
+          input.workspaceStrategy ??
+          (wantsWorktree
+            ? { type: "worktree" as const, baseRef: parent.thread.branch ?? "HEAD" }
+            : undefined);
         const targetProvider = providers.find(
           (provider) => provider.instanceId === target.modelSelection.instanceId,
         );
@@ -3320,7 +3383,14 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             parentRunId: parentRun.id,
             parentNodeId: parentRun.rootNodeId,
-            task: taskPrompt(input),
+            task: fromProjectChat
+              ? briefWithOriginalWords(
+                  taskPrompt(input),
+                  parent.messages.findLast(
+                    (message) => message.role === "user" && message.createdBy === "user",
+                  )?.text,
+                )
+              : taskPrompt(input),
             ...(input.title === undefined ? {} : { title: input.title }),
             modelSelection: target.modelSelection,
             ...(persona === undefined
@@ -3337,26 +3407,27 @@ const make = Effect.gen(function* () {
                 }),
             runtimeMode,
             interactionMode,
+            ...(namedCard === undefined ? {} : { card: namedCard }),
             // Async delegations wake the parent on every child terminal; wait
             // delegations deliver through the blocking tool call, so a wake is
             // only needed if the parent settled first (timeout, disconnect).
             completionWake: input.mode === "wait" ? "settled_only" : "always",
-            ...(input.workspaceStrategy !== undefined
+            ...(workspaceStrategy !== undefined
               ? {
-                  workspaceStrategy: input.workspaceStrategy,
-                  ...(input.workspaceStrategy.type === "existing_worktree"
+                  workspaceStrategy: workspaceStrategy,
+                  ...(workspaceStrategy.type === "existing_worktree"
                     ? {
-                        worktreePath: input.workspaceStrategy.worktreePath,
-                        branch: input.workspaceStrategy.branch ?? null,
+                        worktreePath: workspaceStrategy.worktreePath,
+                        branch: workspaceStrategy.branch ?? null,
                       }
-                    : input.workspaceStrategy.type === "root"
+                    : workspaceStrategy.type === "root"
                       ? {
                           worktreePath: null,
-                          branch: input.workspaceStrategy.branch ?? null,
+                          branch: workspaceStrategy.branch ?? null,
                         }
-                      : input.workspaceStrategy.branch !== undefined
+                      : workspaceStrategy.branch !== undefined
                         ? {
-                            branch: input.workspaceStrategy.branch,
+                            branch: workspaceStrategy.branch,
                           }
                         : {}),
                 }
@@ -3382,8 +3453,36 @@ const make = Effect.gen(function* () {
           );
         }
         const taskId = taskEvent.event.payload.id;
+        // Registered before the worktree is prepared, so the child cannot finish first.
         if (input.acceptance !== undefined && Option.isSome(taskAcceptance)) {
           yield* taskAcceptance.value.register(taskId, input.acceptance.command);
+        }
+        // A worktree child waits in `preparing` until its checkout is made. A failure
+        // there fails the child's run, so it never hangs.
+        const childThreadId = taskEvent.event.payload.childThreadId;
+        if (workspaceStrategy?.type === "worktree" && childThreadId !== null) {
+          const { runs } = yield* threadManagement
+            .getThreadRecords(childThreadId, ["runs"])
+            .pipe(
+              Effect.mapError((error) =>
+                failure(
+                  "orchestration_error",
+                  `Unable to prepare the child's worktree: ${errorMessage(error)}`,
+                ),
+              ),
+            );
+          const preparing = runs.find((run) => run.status === "preparing");
+          if (preparing !== undefined) {
+            yield* threadLaunch.prepareRun({
+              commandId: stableCommandId({
+                scope,
+                requestKey: key,
+                operation: "delegate-task-prepare",
+              }),
+              threadId: childThreadId,
+              runId: preparing.id,
+            });
+          }
         }
 
         if (input.mode !== "wait") {
@@ -4023,6 +4122,7 @@ export const layer: Layer.Layer<
   never,
   | Crypto.Crypto
   | ThreadManagementService.ThreadManagementService
+  | ThreadLaunchService.ThreadLaunchService
   | ProviderRegistry.ProviderRegistry
   | ProviderAdapterRegistry.ProviderAdapterRegistryV2
   | ScheduledTaskService.ScheduledTaskService

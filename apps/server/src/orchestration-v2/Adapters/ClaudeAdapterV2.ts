@@ -1441,6 +1441,31 @@ function claudeLiveSelectionFlagSettings(
   };
 }
 
+/**
+ * The only built-ins a Project chat has: they read, search and ask. Nothing here writes a file,
+ * runs a command or starts a helper, so all work goes to a delegated helper.
+ */
+const CLAUDE_PROJECT_CHAT_TOOLS = [
+  "Read",
+  "Glob",
+  "Grep",
+  "WebFetch",
+  "WebSearch",
+  "TodoWrite",
+  "AskUserQuestion",
+  "ToolSearch",
+];
+
+/** Read-only built-ins and the app's own tools. The user's MCP servers can write, so none load. */
+function claudeProjectChatToolShape(mcpServers: ClaudeQueryOptions["mcpServers"]) {
+  const app = mcpServers?.[MCP_SERVER_NAME];
+  return {
+    tools: [...CLAUDE_PROJECT_CHAT_TOOLS],
+    mcpServers: app === undefined ? {} : { [MCP_SERVER_NAME]: app },
+    strictMcpConfig: true,
+  };
+}
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly nativeThreadId: string;
@@ -1451,6 +1476,8 @@ export function makeClaudeQueryOptions(input: {
   readonly replyStyle?: string | undefined;
   /** The Home chat's `<home_agent>` block; absent for every other chat. */
   readonly homeAgent?: string | undefined;
+  /** A Project chat: Claude's own helper tools are removed. */
+  readonly projectChat?: boolean | undefined;
   /**
    * The attachments dir grant lets the agent Read/copy pasted images at the
    * paths appended to the turn text, without an approval prompt. It is a leaf
@@ -1604,7 +1631,11 @@ export function makeClaudeQueryOptions(input: {
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
-  return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  const placed = input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  // Last, over whatever the runtime mode chose.
+  return input.projectChat === true
+    ? { ...placed, ...claudeProjectChatToolShape(input.mcpServers) }
+    : placed;
 }
 
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__leonidas__*";
@@ -10052,6 +10083,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             cwd: turnInput.runtimePolicy.cwd,
             replyStyle: turnInput.runtimePolicy.replyStyle,
             homeAgent: turnInput.runtimePolicy.homeAgent,
+            projectChat: turnInput.runtimePolicy.projectChat,
             attachmentsDir,
             ...(corePluginDir === undefined ? {} : { corePluginDir }),
             settings: adapterOptions.settings,

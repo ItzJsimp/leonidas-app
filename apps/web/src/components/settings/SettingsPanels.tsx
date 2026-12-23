@@ -198,6 +198,7 @@ import {
   rememberEnabledProjectGroupingMode,
   resolveBackgroundActivityProfileOption,
 } from "./SettingsPanels.logic";
+import { ProjectChatSetting } from "./ProjectChatSetting";
 import {
   PolicyTooltip,
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
@@ -3667,9 +3668,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
       ) : null}
       {page === "labs" ? (
         <SettingsSection title="Labs">
-          <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
-            Nothing to try here yet.
-          </p>
+          <ProjectChatSetting />
         </SettingsSection>
       ) : null}
     </SettingsPageContainer>

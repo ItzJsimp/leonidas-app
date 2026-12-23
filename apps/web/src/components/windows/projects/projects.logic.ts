@@ -5,6 +5,8 @@ export interface ProjectGroup {
   readonly name: string;
   /** `environmentId:projectId` of each folder the project covers. */
   readonly memberKeys: ReadonlyArray<string>;
+  /** Where a new Project chat starts; set only while the Labs switch is on for that machine. */
+  readonly projectChatIn?: { readonly environmentId: string; readonly projectId: string };
 }
 
 export interface ProjectChat {
@@ -14,6 +16,8 @@ export interface ProjectChat {
   /** Last activity, an ISO time. */
   readonly at: string | null;
   readonly archived: boolean;
+  /** The project's Project chat, set only while its machine has the Labs switch on. */
+  readonly projectChat?: boolean;
 }
 
 export interface ProjectRow {
@@ -22,6 +26,8 @@ export interface ProjectRow {
   readonly chats: number;
   readonly lastActivity: number | null;
   readonly newest: { readonly environmentId: string; readonly id: string } | null;
+  readonly projectChat: { readonly environmentId: string; readonly id: string } | null;
+  readonly projectChatIn: NonNullable<ProjectGroup["projectChatIn"]> | null;
 }
 
 /** One row per project: its open chats and last activity. Newest activity first, then by name. */
@@ -52,6 +58,8 @@ export function projectRows(
         chats: list.length,
         lastActivity: top && top.at > 0 ? top.at : null,
         newest: top ? { environmentId: top.chat.environmentId, id: top.chat.id } : null,
+        projectChat: list.find((item) => item.chat.projectChat)?.chat ?? null,
+        projectChatIn: group.projectChatIn ?? null,
       };
     })
     .toSorted(
