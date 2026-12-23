@@ -27,6 +27,8 @@ export interface DeleteRuleResult {
 export function applyDeleteRule(cwd: string, dryRun = false): DeleteRuleResult {
   const removed: string[] = [];
   const needDecision: string[] = [];
+  // T3 Code vendors library source here. Leonidas deleted it, so each merge must drop it again.
+  if (!dryRun) git(["rm", "-rqf", "--sparse", "--ignore-unmatch", "--", ".repos"], cwd);
   for (const path of deletedByThem(cwd)) {
     if (isTestFile(path)) {
       if (!dryRun) git(["rm", "-q", "--", path], cwd);

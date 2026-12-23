@@ -248,6 +248,9 @@ describe("delete rule", () => {
       sh(dir, "commit", "-q", "-m", "base");
       sh(dir, "checkout", "-q", "-b", "upstream");
       sh(dir, "rm", "-q", "src/panel.ts", "src/panel.test.ts");
+      NodeFS.mkdirSync(NodePath.join(dir, ".repos"));
+      NodeFS.writeFileSync(NodePath.join(dir, ".repos/lib.ts"), "export {};\n");
+      sh(dir, "add", ".repos");
       sh(dir, "commit", "-q", "-m", "upstream deletes");
       sh(dir, "checkout", "-q", "main");
       NodeFS.writeFileSync(NodePath.join(dir, "src/panel.ts"), "export const a = 2;\n");
@@ -261,6 +264,7 @@ describe("delete rule", () => {
 
       const done = applyDeleteRule(dir);
       expect(done.removed).toEqual(["src/panel.test.ts"]);
+      expect(NodeFS.existsSync(NodePath.join(dir, ".repos/lib.ts"))).toBe(false);
       expect(done.needDecision).toEqual(["src/panel.ts"]);
       expect(NodeFS.existsSync(NodePath.join(dir, "src/panel.test.ts"))).toBe(false);
       expect(NodeFS.existsSync(NodePath.join(dir, "src/panel.ts"))).toBe(true);
