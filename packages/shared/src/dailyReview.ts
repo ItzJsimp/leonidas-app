@@ -42,5 +42,7 @@ export const dailyReviewDigest = ({ needsEyes, closedByProof }: DailyReview): st
   if (closedByProof.length === 0) return `${waiting} No cards were closed by proof.`;
   const titles = closedByProof.slice(0, DIGEST_TITLES).map((task) => shortTitle(task.title));
   const more = closedByProof.length - titles.length;
-  return `${waiting} Proof closed ${cards(closedByProof.length)}: ${titles.join("; ")}${more > 0 ? `; and ${more} more` : ""}.`;
+  const list = `${titles.join("; ")}${more > 0 ? `; and ${more} more` : ""}`;
+  // A shortened last title already ends in an ellipsis, which takes the place of the full stop.
+  return `${waiting} Proof closed ${cards(closedByProof.length)}: ${list}${list.endsWith("…") ? "" : "."}`;
 };

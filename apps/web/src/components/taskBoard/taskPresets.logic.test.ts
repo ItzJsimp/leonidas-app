@@ -12,13 +12,8 @@ const apply = (base: TasksPrefs, id: Parameters<typeof presetPrefs>[0]): TasksPr
 });
 
 describe("view presets", () => {
-  it("offers the four tabs in order", () => {
-    expect(PRESETS.map((preset) => preset.label)).toEqual([
-      "All open",
-      "Today",
-      "In review",
-      "My work",
-    ]);
+  it("offers the preset tabs in order", () => {
+    expect(PRESETS.map((preset) => preset.label)).toEqual(["All open", "Today", "My work"]);
   });
 
   it("All open clears every filter a tab can set", () => {
@@ -42,15 +37,14 @@ describe("view presets", () => {
     expect(next.flag).toBeNull();
   });
 
-  it("Today focuses the day, In review filters to review, My work uses the mine lens", () => {
+  it("Today focuses the day and My work uses the mine lens", () => {
     expect(presetPrefs("today").focus).toBe("today");
-    expect(presetPrefs("in-review").statuses).toEqual(["review"]);
     expect(presetPrefs("my-work").owner).toBe("mine");
   });
 
   it("keeps the project scope and the view when a tab is picked", () => {
     const base: TasksPrefs = { ...DEFAULT_TASKS_PREFS, section: "leonidas-code", view: "board" };
-    const next = apply(base, "in-review");
+    const next = apply(base, "today");
     expect(next.section).toBe("leonidas-code");
     expect(next.view).toBe("board");
   });
@@ -110,7 +104,6 @@ describe("presetCounts", () => {
     expect(presetCounts(tasks, { section: null, viewer: "Jake", team: [], now })).toEqual({
       "all-open": 4,
       today: 2,
-      "in-review": 2,
       "my-work": 2,
     });
   });
@@ -119,7 +112,6 @@ describe("presetCounts", () => {
     expect(presetCounts(tasks, { section: "scribe", viewer: "Jake", team: [], now })).toEqual({
       "all-open": 2,
       today: 1,
-      "in-review": 1,
       "my-work": 0,
     });
   });

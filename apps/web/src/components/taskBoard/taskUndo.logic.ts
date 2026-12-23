@@ -108,7 +108,9 @@ export function inversePatch(task: TaskView, patch: CardPatch): CardPatch | null
 
 /** The toast text for one edit. */
 export function editLabel(patch: CardPatch): string {
-  const keys = Object.keys(patch).filter((key) => key !== "expectedUpdatedAt" && key !== "note");
+  const keys = Object.keys(patch).filter(
+    (key) => key !== "expectedUpdatedAt" && key !== "note" && key !== "verified",
+  );
   if (keys.length !== 1) return "Task changed";
   if (patch.status) return `Status set to ${statusLabel(patch.status)}`;
   if (patch.priority) return `Priority set to ${priorityLabel(patch.priority)}`;

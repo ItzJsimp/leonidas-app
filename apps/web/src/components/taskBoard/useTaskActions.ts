@@ -412,6 +412,9 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     [reportResult, track],
   );
 
+  // Keeps one identity until the busy set changes, so a memoized view can take it.
+  const isBusy = useCallback((taskId: string) => busy.has(taskId), [busy]);
+
   const actions = useMemo<TaskActions>(
     () => ({
       canEdit,
@@ -422,6 +425,12 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
           // A note skips the version check in patchAction, so this one carries it itself.
           note ? { status, note, expectedUpdatedAt: task.updatedAt } : { status },
           "Could not change status",
+        ),
+      sendBack: (task, note) =>
+        void patchAction(
+          task,
+          { status: "in_progress", verified: false, note, expectedUpdatedAt: task.updatedAt },
+          "Could not send the task back",
         ),
       setTitle: (task, title) => void patchAction(task, { title }, "Could not rename the task"),
       setDue: (task, due) => void patchAction(task, { due }, "Could not change due date"),
@@ -481,7 +490,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       editGates: (task, gates) => void patchAction(task, { gates }, "Could not change the items"),
       tickGate: (task, item, done) =>
         void patchAction(task, { check: [{ item, done }] }, "Could not change the item"),
-      isBusy: (taskId) => busy.has(taskId),
+      isBusy,
       canShare: (task) => {
         const project = sections.find((item) => item.slug === task.section);
         return Boolean(project?.projectId && project.repository);
@@ -490,7 +499,7 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
     }),
     [
       answerRequest,
-      busy,
+      isBusy,
       conflict,
       offlineQueue.queue.length,
       offlineQueue.retrying,
