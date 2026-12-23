@@ -51,6 +51,7 @@ import { useRouteOrShownThreadRef } from "./twoState/shownChatContext";
 import { useClientSettings, useUpdateClientSettings } from "../hooks/useSettings";
 import { formatShortTimestamp } from "../timestampFormat";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
+import { diffEmptyMessage } from "./diffPanel.logic";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
@@ -450,9 +451,8 @@ export default function DiffPanel({
   const isLoadingSelectedPatch = selectedTurn
     ? activeCheckpointDiff.isPending
     : branchDiffPreview.isPending;
+  const retrySelectedPatch = selectedTurn ? activeCheckpointDiff.refresh : refreshPreviewQuery;
   const selectedPatchError = selectedTurn ? activeCheckpointDiff.error : branchDiffPreview.error;
-  const hasResolvedPatch = typeof selectedPatch === "string";
-  const hasNoNetChanges = hasResolvedPatch && selectedPatch.trim().length === 0;
   const lazySource =
     !selectedTurn && selectedGitSource?.truncated && selectedGitSource.files
       ? selectedGitSource
@@ -738,7 +738,7 @@ export default function DiffPanel({
 
   const headerRow = (
     <>
-      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 @max-[26rem]/diff-panel:basis-full [-webkit-app-region:no-drag]">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="xs" variant="secondary" />}
@@ -756,12 +756,12 @@ export default function DiffPanel({
               <DropdownMenuRadioItem value="unstaged" closeOnClick>
                 <span>Uncommitted</span>
               </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="latest" closeOnClick>
+              <DropdownMenuRadioItem value="latest" closeOnClick disabled={!latestTurn}>
                 <span>Latest reply</span>
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Reply</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger disabled={!latestTurn}>Reply</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuRadioGroup value={selectedTurnValue} onValueChange={selectScopeValue}>
                   {orderedTurnDiffSummaries.map((summary) => {
@@ -921,7 +921,7 @@ export default function DiffPanel({
           </div>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+      <div className="ml-auto flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
         {codeViewFiles.length > 0 || (!selectedTurn && selectedGitSource?.files?.length) ? (
           <DiffStatLabel
             additions={diffLineStat.additions}
@@ -1090,11 +1090,6 @@ export default function DiffPanel({
                 {selectedGitSource?.files ? " Totals include all changes." : ""}
               </p>
             )}
-            {selectedPatchError && !renderablePatch && (
-              <div className="px-3">
-                <p className="mb-2 text-2xs text-error/80">{selectedPatchError}</p>
-              </div>
-            )}
             {!renderablePatch && !lazySource ? (
               isLoadingSelectedPatch ? (
                 <DiffPanelLoadingState
@@ -1106,17 +1101,30 @@ export default function DiffPanel({
                         : "Loading changes..."
                   }
                 />
+              ) : selectedPatchError ? (
+                <div
+                  role="alert"
+                  className="flex h-full flex-col items-center justify-center gap-3 px-5 py-2 text-center text-xs"
+                >
+                  <p className="text-sm font-medium">Could not load the changes</p>
+                  <p className="max-w-sm break-words text-muted-foreground">{selectedPatchError}</p>
+                  <Button size="sm" variant="outline" onClick={retrySelectedPatch}>
+                    Try again
+                  </Button>
+                </div>
               ) : (
-                <div className="flex h-full items-center justify-center px-3 py-2 text-xs text-muted-foreground/70">
+                <div className="flex h-full items-center justify-center px-5 py-2 text-center text-xs text-muted-foreground">
                   <p>
-                    {hasNoNetChanges
-                      ? "This selection has no net changes. Choose another reply to see its changes."
-                      : "No changes to show for this selection. Choose another reply to see its changes."}
+                    {diffEmptyMessage({
+                      scope: selectedTurn ? "turn" : selectedGitScope,
+                      baseRef: selectedGitSource?.baseRef ?? null,
+                      replyCount: orderedTurnDiffSummaries.length,
+                    })}
                   </p>
                 </div>
               )
             ) : lazySource || renderablePatch?.kind === "files" ? (
-              <div className="flex min-h-0 flex-1 overflow-hidden">
+              <div className="flex min-h-0 flex-1 overflow-hidden @max-[26rem]/diff-panel:flex-col-reverse">
                 <div
                   className="min-h-0 min-w-0 flex-1"
                   onClickCapture={(event) => {
@@ -1234,7 +1242,7 @@ export default function DiffPanel({
                   />
                 </div>
                 {fileTreeOpen ? (
-                  <aside className="flex w-[min(16rem,40%)] min-w-40 shrink-0 border-l border-border/60">
+                  <aside className="flex w-[min(16rem,40%)] min-w-40 shrink-0 border-l border-border/60 @max-[26rem]/diff-panel:h-2/5 @max-[26rem]/diff-panel:w-full @max-[26rem]/diff-panel:border-b @max-[26rem]/diff-panel:border-l-0">
                     <DiffFileTree
                       ariaLabel={`${reviewSectionTitle} files`}
                       entries={fileTreeEntries}
