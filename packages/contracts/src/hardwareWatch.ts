@@ -1,12 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import {
-  CommandId,
-  NonNegativeInt,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "./baseSchemas.ts";
+import { NonNegativeInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 const NullableNumber = Schema.NullOr(Schema.Number);
 const NullableString = Schema.NullOr(Schema.String);

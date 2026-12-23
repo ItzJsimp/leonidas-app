@@ -54,3 +54,6 @@ node_modules/
 __pycache__/
 # The /build skill folder (Idea to Ship) is source, not build output.
 !/.agents/skills/build/
+
+# A brain map data file holds names of private files. Never commit it.
+apps/web/public/data/brain.json

@@ -139,6 +139,44 @@ export async function signalCleanClose(window: Electron.BrowserWindow): Promise<
   }
 }
 
+/** Asks before text that is not saved to disk is lost. True means close anyway. */
+export function confirmDiscardUnsavedText(window: Electron.BrowserWindow): boolean {
+  return (
+    Electron.dialog.showMessageBoxSync(window, {
+      type: "warning",
+      message: "A file has text that is not saved.",
+      detail: "If you close now, you lose that text.",
+      buttons: ["Keep open", "Close and lose the text"],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    }) === 1
+  );
+}
+
+/**
+ * A quit destroys the windows, which fires no beforeunload, so ask each page the same question
+ * here. A page that does not answer in time never blocks the quit.
+ */
+export async function confirmQuit(): Promise<boolean> {
+  try {
+    for (const window of Electron.BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed()) continue;
+      const mayClose = await Promise.race([
+        window.webContents.executeJavaScript(
+          "window.dispatchEvent(new Event('beforeunload', { cancelable: true }))",
+        ),
+        // @effect-diagnostics-next-line globalTimers:off - A plain helper outside any Effect.
+        new Promise((resolve) => setTimeout(resolve, 500, true)),
+      ]);
+      if (mayClose === false && !confirmDiscardUnsavedText(window)) return false;
+    }
+  } catch {
+    // Best effort, like signalCleanClose.
+  }
+  return true;
+}
+
 /** @public Service construction is part of the canonical Effect module API. */
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;

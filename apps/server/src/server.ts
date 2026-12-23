@@ -22,7 +22,6 @@ import * as ScribeEngine from "./scribe/ScribeEngine.ts";
 import * as VoiceLogMemory from "./scribe/VoiceLogMemory.ts";
 import * as ScribeStatus from "./scribe/ScribeStatus.ts";
 import * as ScribeSupervisor from "./scribe/ScribeSupervisor.ts";
-import * as Clock from "effect/Clock";
 import * as Random from "effect/Random";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";

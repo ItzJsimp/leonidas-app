@@ -6,7 +6,7 @@
   "ignoreBinaries": ["eas", "file", "mkfifo", "pkill", "pkg-config", "plutil", "sips"],
   "workspaces": {
     ".": {
-      // Keep vendored reference repositories outside the root project.
+      // Each workspace below owns its own files.
       "project": ["*.{js,mjs,cjs,ts,mts,cts}", ".github/**/*.cjs"],
       "entry": [
         // CodeRabbit loads its configuration by filename.

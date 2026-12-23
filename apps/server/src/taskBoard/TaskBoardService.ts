@@ -185,12 +185,6 @@ class BoardProjectKey extends Data.Class<BoardProject> {}
 
 type Database = typeof TaskBoardProjectDatabase.Type;
 type LoadedDatabase = { readonly data: Database; readonly sha: string | null };
-type GhResult = {
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly code: number;
-  readonly timedOut: boolean;
-};
 
 function slugify(value: string): string {
   return (

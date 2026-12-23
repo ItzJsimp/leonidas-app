@@ -1,7 +1,7 @@
 // The Library tab's pure logic: strict readers for the course files and a search index.
 // The caller reads the files (containment and size caps live on the server). This module does no I/O.
 
-export class LibraryError extends Error {
+class LibraryError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "LibraryError";
@@ -16,7 +16,7 @@ const MAX_TERMS = 8;
 const STALE_DAYS = 30;
 const DAY_MS = 86_400_000;
 
-export const MANIFEST_COLUMNS = [
+const MANIFEST_COLUMNS = [
   "chapter",
   "chapter_title",
   "lesson",
@@ -38,7 +38,7 @@ export const isWebUrl = (value: string): boolean =>
   value.length <= 2_000 && /^https?:\/\//i.test(value) && URL.canParse(value);
 
 /** Splits CSV text into rows of cells. Handles quotes, doubled quotes, CRLF and a byte order mark. */
-export function parseCsvRows(text: string): string[][] {
+function parseCsvRows(text: string): string[][] {
   const src = text.startsWith("﻿") ? text.slice(1) : text;
   const rows: string[][] = [];
   let row: string[] = [];

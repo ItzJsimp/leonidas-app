@@ -4,7 +4,6 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -20,7 +19,6 @@ import {
 } from "lucide-react";
 import {
   AuthTerminalOperateScope,
-  type ProviderInstanceId,
   type ResolvedKeybindingsConfig,
   type ScopedThreadRef,
   type ThreadId,
@@ -30,10 +28,8 @@ import * as Schema from "effect/Schema";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
-import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
 import {
   isDiffToggleShortcut,
   isTerminalClearShortcut,
@@ -44,18 +40,11 @@ import {
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../keybindings";
-import {
-  DEFAULT_THREAD_TERMINAL_HEIGHT,
-  MAX_TERMINALS_PER_GROUP,
-  type ThreadTerminalGroup,
-} from "../types";
-import { readLocalApi } from "~/localApi";
+import { MAX_TERMINALS_PER_GROUP, type ThreadTerminalGroup } from "../types";
 import { confirmTerminalClose } from "~/lib/terminalCloseConfirm";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
-import { useAtomCommand } from "../state/use-atom-command";
 import { terminalEnvironment } from "../state/terminal";
-import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../appearanceFonts";
 import {
   clampDrawerHeight,

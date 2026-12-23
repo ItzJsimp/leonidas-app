@@ -8,6 +8,7 @@ import type {
   FilesystemGetMetadataResult,
   ProjectReadFileInput,
   ProjectReadFileResult,
+  ProjectRenameFileInput,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "@t3tools/contracts";
@@ -52,6 +53,7 @@ export class WorkspaceFileSystemOperationError extends Schema.TaggedError<Worksp
       "make-directory",
       "write-file",
       "rename-project-file",
+      "rename-file",
     ]),
     cause: Schema.Defect(),
   },
@@ -114,12 +116,26 @@ export class WorkspaceFileChangedError extends Schema.TaggedError<WorkspaceFileC
   }
 }
 
+export class WorkspacePathExistsError extends Schema.TaggedError<WorkspacePathExistsError>()(
+  "WorkspacePathExistsError",
+  {
+    workspaceRoot: Schema.String,
+    relativePath: Schema.String,
+    resolvedPath: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Workspace path '${this.relativePath}' in '${this.workspaceRoot}' already exists.`;
+  }
+}
+
 export const WorkspaceFileSystemError = Schema.Union([
   WorkspaceFileSystemOperationError,
   WorkspaceFilePathEscapeError,
   WorkspacePathNotFileError,
   WorkspaceBinaryFileError,
   WorkspaceFileChangedError,
+  WorkspacePathExistsError,
 ]);
 export type WorkspaceFileSystemError = typeof WorkspaceFileSystemError.Type;
 
@@ -139,6 +155,15 @@ export class WorkspaceFileSystem extends Context.Service<
     /** Writes inside a known workspace only. */
     readonly writeFile: (
       input: ProjectWriteFileInput,
+    ) => Effect.Effect<
+      ProjectWriteFileResult,
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+      | KnownWorkspaces.UnknownWorkspaceError
+    >;
+    /** Renames one regular file inside a known workspace. Never replaces an existing path. */
+    readonly renameFile: (
+      input: ProjectRenameFileInput,
     ) => Effect.Effect<
       ProjectWriteFileResult,
       | WorkspaceFileSystemError
@@ -466,7 +491,7 @@ export const make = Effect.gen(function* () {
    * rejected rather than written through.
    */
   const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
-    input: ProjectWriteFileInput,
+    input: Pick<ProjectWriteFileInput, "cwd" | "relativePath">,
   ) {
     // An absolute path edits a host file the panel opened in place. It must already
     // exist (realpath fails otherwise), so a write never creates files outside the root.
@@ -681,7 +706,7 @@ export const make = Effect.gen(function* () {
           flag:
             NodeFS.constants.O_WRONLY |
             NodeFS.constants.O_CREAT |
-            NodeFS.constants.O_TRUNC |
+            (input.createOnly === true ? NodeFS.constants.O_EXCL : NodeFS.constants.O_TRUNC) |
             (NodeFS.constants.O_NOFOLLOW ?? 0),
         }),
       catch: (cause) =>
@@ -693,12 +718,99 @@ export const make = Effect.gen(function* () {
           operation: "write-file",
           cause,
         }),
-    });
+    }).pipe(
+      Effect.catchIf(
+        (error) =>
+          input.createOnly === true &&
+          ["EEXIST", "EISDIR"].includes((error.cause as NodeJS.ErrnoException).code ?? ""),
+        () =>
+          new WorkspacePathExistsError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath: realTargetPath,
+          }),
+      ),
+    );
     yield* workspaceEntries.refresh(input.cwd);
     return { relativePath: target.relativePath };
   });
 
-  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });
+  const renameFile: WorkspaceFileSystem["Service"]["renameFile"] = Effect.fn(
+    "WorkspaceFileSystem.renameFile",
+  )(function* (input) {
+    yield* knownWorkspaces.assertContains(input.cwd);
+    // resolveWriteTarget lets an absolute path edit a host file; a rename stays in the workspace.
+    for (const relativePath of [input.relativePath, input.newRelativePath]) {
+      if (path.isAbsolute(relativePath.trim())) {
+        return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
+          workspaceRoot: input.cwd,
+          relativePath,
+        });
+      }
+    }
+    const source = yield* resolveWriteTarget(input);
+    const target = yield* resolveWriteTarget({
+      cwd: input.cwd,
+      relativePath: input.newRelativePath,
+    });
+    // An existing target resolves to its name on disk, so keep the requested spelling: on
+    // Windows and macOS `readme.md` to `README.md` names the same file.
+    const newPath = path.join(
+      path.dirname(target.realTargetPath),
+      path.basename(target.relativePath),
+    );
+    const refused = yield* Effect.tryPromise({
+      try: async () => {
+        // Not followed: renaming a link would move the file it points to.
+        const from = await NodeFSP.lstat(path.resolve(input.cwd, input.relativePath.trim()), {
+          bigint: true,
+        });
+        if (!from.isFile()) return "not-file" as const;
+        const existing = await NodeFSP.lstat(newPath, { bigint: true }).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === "ENOENT") return null;
+            throw error;
+          },
+        );
+        const isCaseChange =
+          existing?.ino === from.ino &&
+          existing.dev === from.dev &&
+          newPath.toLowerCase() === source.realTargetPath.toLowerCase();
+        if (existing !== null && !isCaseChange) return "exists" as const;
+        // shortcut: a file created between the check and the rename is replaced. Use link and
+        // unlink when every supported file system has hard links.
+        await NodeFSP.rename(source.realTargetPath, newPath);
+        return null;
+      },
+      catch: (cause) =>
+        new WorkspaceFileSystemOperationError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
+          resolvedPath: source.realTargetPath,
+          operationPath: newPath,
+          operation: "rename-file",
+          cause,
+        }),
+    });
+    if (refused === "not-file") {
+      return yield* new WorkspacePathNotFileError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: source.realTargetPath,
+      });
+    }
+    if (refused === "exists") {
+      return yield* new WorkspacePathExistsError({
+        workspaceRoot: input.cwd,
+        relativePath: input.newRelativePath,
+        resolvedPath: newPath,
+      });
+    }
+    yield* workspaceEntries.refresh(input.cwd);
+    return { relativePath: target.relativePath };
+  });
+
+  return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile, renameFile });
 });
 
 export const layer = Layer.effect(WorkspaceFileSystem, make);

@@ -144,7 +144,7 @@ export function canCheckForUpdate(state: DesktopUpdateState | null): boolean {
 const WHATS_NEW_MAX_ITEMS = 8;
 
 /** Show every note for this build; keep the old bounded fallback for multi-release feeds. */
-export function getWhatsNewItems(
+function getWhatsNewItems(
   state: DesktopUpdateState,
   version?: string | null,
 ): ReadonlyArray<string> {
