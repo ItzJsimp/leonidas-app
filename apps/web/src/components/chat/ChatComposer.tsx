@@ -325,6 +325,7 @@ import type { ComposerContextSlice } from "./composerContextSlice";
 import type { ComposerAttachmentSlice } from "./composerAttachments";
 import type { ComposerLayoutSlice } from "./composerLayout";
 
+import { PhoneChatSettings } from "./PhoneChatSettings";
 import { computePromptDraftStats, formatPromptDraftStats } from "./promptDraftStats";
 import {
   providerSupportsManualCompaction,
@@ -369,6 +370,7 @@ const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<Pull
   [];
 
 import { Button } from "../ui/button";
+import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerSnipButton, useDesktopSnips } from "./ComposerSnipButton";
@@ -597,6 +599,8 @@ export interface ChatComposerProps {
   queuedRunsControl?: ReactNode;
   /** The chat's task card tab. It is always the tab directly on the message box. */
   taskBar?: ReactNode;
+  /** Folder and branch rows for the phone settings sheet. */
+  phoneWorkspaceRows: ReactNode;
 
   // Callbacks
   onSend: (
@@ -1386,6 +1390,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerFooterCompact, setIsComposerFooterCompact] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
+  const [isPhoneSettingsOpen, setIsPhoneSettingsOpen] = useState(false);
+  const [isWritingFullScreen, setIsWritingFullScreen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
   const isTouchInput = useMediaQuery("(pointer: coarse)");
   const {
@@ -1410,12 +1416,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const voiceHost = useVoiceHost();
   // A message about a take (an error, a retry) opens above the mic, so the composer stays open for it.
   const [isDictationHeld, setIsDictationHeld] = useState(false);
-  const isComposerCollapsedMobile =
-    isMobileViewport &&
-    !forceExpandedOnMobile &&
-    !isComposerFocused &&
-    !hasMultilinePrompt &&
-    !isDictationHeld;
+  // shortcut: the phone never collapses now (one box at rest and typing); the collapsed branches
+  // below are unreachable and want their own cleanup change.
+  const isComposerCollapsedMobile = false as boolean;
   // On expand the editor paints first and the footer controls mount one render later, to keep the tap fast.
   const isFooterDeferred = useDeferredValue(isComposerCollapsedMobile);
 
@@ -4211,6 +4214,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     hasMultilinePrompt,
     timelineOverflows,
   });
+  if (isWritingFullScreen && prompt.length === 0) setIsWritingFullScreen(false);
+  const showExpandWriting =
+    isMobileViewport &&
+    (isWritingFullScreen || prompt.length > 200 || prompt.split("\n").length > 5);
   const promptDraftStats = useMemo(
     () => (isComposerResting || prompt.length === 0 ? null : computePromptDraftStats(prompt)),
     [isComposerResting, prompt],
@@ -4439,16 +4446,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // On the new chat screen the settings (permission, reply style) sit under the card, not in the bar.
   const settingsHost = showProviderUnavailable ? null : settingsControlsHost;
   const controlSize = composerControlsCollapsed || settingsHost ? "xs" : "sm";
-  const restingHiddenBlockCount = settingsHost
-    ? 0
-    : composerControlsCollapsed
-      ? restingControlsHiddenBlockCount
-      : expandedControlsLayout.hiddenBlockCount;
-  const iconOnlyBlockCount = settingsHost
-    ? 0
-    : composerControlsCollapsed
-      ? restingControlsIconOnlyBlockCount
-      : expandedControlsLayout.iconOnlyBlockCount;
+  // The phone settings sheet has room for every control, so none folds away there.
+  const restingHiddenBlockCount =
+    settingsHost || isMobileViewport
+      ? 0
+      : composerControlsCollapsed
+        ? restingControlsHiddenBlockCount
+        : expandedControlsLayout.hiddenBlockCount;
+  const iconOnlyBlockCount =
+    settingsHost || isMobileViewport
+      ? 0
+      : composerControlsCollapsed
+        ? restingControlsIconOnlyBlockCount
+        : expandedControlsLayout.iconOnlyBlockCount;
   const restingBlockDefs = [
     {
       id: "mode",
@@ -4665,6 +4675,49 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       )}
     </>
   );
+  // A function: its handlers are declared further down.
+  const attachActions = () =>
+    showComposerAttachAction ? (
+      <>
+        <input
+          ref={attachmentInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            // Inserting a chip refocuses the editor after the draft renders;
+            // focusing synchronously here would report the editor's stale text
+            // over the prompt that was just written.
+            void addComposerAttachments(files).then((inserted) => {
+              if (!inserted) focusComposer();
+            });
+          }}
+        />
+        <ComposerPlusMenu
+          onAttach={onAttachClick}
+          attachShortcutLabel={attachShortcutLabel}
+          snips={snips}
+          skills={selectedProviderSkills}
+          onSelectSkill={onSelectSkill}
+          autoPick={autoPick}
+          renderLibrary={renderPromptLibrary}
+        />
+        <ComposerSavedItems
+          environmentId={environmentId}
+          projectId={savedItemsProjectId}
+          target={composerDraftTarget}
+          modelSelection={selectedModelSelection}
+          runtimeMode={runtimeMode}
+          interactionMode={interactionMode}
+          canSave={canOperateThread}
+          threadId={routeKind === "server" ? activeThreadId : null}
+          sheet={savedItemsSheet}
+        />
+        <ComposerSnipButton onSnip={onSnipFile} />
+      </>
+    ) : null;
   const showTasksTab =
     !hasBannerItems &&
     !showComposerTopDrawer &&
@@ -6646,6 +6699,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         containerClassName={cn(isComposerResting && "min-w-0 flex-1")}
                         className={cn(
                           showMobilePendingAnswerActions && "max-sm:pb-12",
+                          showExpandWriting && "pr-10",
+                          isWritingFullScreen &&
+                            "max-h-[calc(var(--app-height,100dvh)-15rem)] min-h-[calc(var(--app-height,100dvh)-15rem)]",
                           "transition-[max-height] duration-300 ease-out motion-reduce:transition-none",
                           isComposerDraftCompacted &&
                             "max-h-[7.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)]",
@@ -6678,7 +6734,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         disabled={isConnecting || projectSelectionRequired}
                       />
                     </ComposerContextActionsContext>
-                    {promptDraftStats ? (
+                    {showExpandWriting ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                          isWritingFullScreen ? "Leave full screen" : "Write in full screen"
+                        }
+                        aria-pressed={isWritingFullScreen}
+                        className="absolute -top-2 -right-2 size-11"
+                        onPointerDown={(event) => event.preventDefault()}
+                        onClick={() => setIsWritingFullScreen(!isWritingFullScreen)}
+                      >
+                        {isWritingFullScreen ? <Minimize2Icon /> : <Maximize2Icon />}
+                      </Button>
+                    ) : null}
+                    {promptDraftStats && (!isMobileViewport || isWritingFullScreen) ? (
                       <Tooltip>
                         <TooltipTrigger
                           render={
@@ -6767,7 +6838,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         isComposerResting && "hidden",
                       )}
                     >
-                      {composerControlsCollapsed ? null : composerControls}
+                      {isMobileViewport && !showProviderUnavailable ? (
+                        <>
+                          {attachActions()}
+                          <PhoneChatSettings
+                            model={
+                              resolveContextWindowModelDisplayName(
+                                selectedModelSelection,
+                                modelOptionsByInstance,
+                              ) ?? "Model"
+                            }
+                            effort={modelTraits.effortLabel ?? null}
+                            // The model command opens the picker, which lives in this sheet.
+                            open={isPhoneSettingsOpen || isComposerModelPickerOpen}
+                            onOpenChange={setIsPhoneSettingsOpen}
+                            onHandoff={onHandoff}
+                            handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
+                            controls={composerControls}
+                            workspace={props.phoneWorkspaceRows}
+                          />
+                        </>
+                      ) : composerControlsCollapsed ? null : (
+                        composerControls
+                      )}
                     </div>
 
                     {/* Right side: send / stop button */}
@@ -6780,47 +6873,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       }
                       className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                     >
-                      {showComposerAttachAction ? (
-                        <>
-                          <input
-                            ref={attachmentInputRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(event) => {
-                              const files = Array.from(event.currentTarget.files ?? []);
-                              event.currentTarget.value = "";
-                              // Inserting a chip refocuses the editor after the draft renders;
-                              // focusing synchronously here would report the editor's stale text
-                              // over the prompt that was just written.
-                              void addComposerAttachments(files).then((inserted) => {
-                                if (!inserted) focusComposer();
-                              });
-                            }}
-                          />
-                          <ComposerPlusMenu
-                            onAttach={onAttachClick}
-                            attachShortcutLabel={attachShortcutLabel}
-                            snips={snips}
-                            skills={selectedProviderSkills}
-                            onSelectSkill={onSelectSkill}
-                            autoPick={autoPick}
-                            renderLibrary={renderPromptLibrary}
-                          />
-                          <ComposerSavedItems
-                            environmentId={environmentId}
-                            projectId={savedItemsProjectId}
-                            target={composerDraftTarget}
-                            modelSelection={selectedModelSelection}
-                            runtimeMode={runtimeMode}
-                            interactionMode={interactionMode}
-                            canSave={canOperateThread}
-                            threadId={routeKind === "server" ? activeThreadId : null}
-                            sheet={savedItemsSheet}
-                          />
-                          <ComposerSnipButton onSnip={onSnipFile} />
-                        </>
-                      ) : null}
+                      {isMobileViewport ? null : attachActions()}
                       {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
                       <ComposerFooterPrimaryActions
                         compact={isComposerResting || isComposerPrimaryActionsCompact}

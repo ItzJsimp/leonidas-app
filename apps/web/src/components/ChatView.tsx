@@ -11449,7 +11449,9 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ComposerSurface.Shell
-                      contextStrip={showComposerContextStrip || showComposerModelStrip}
+                      contextStrip={
+                        !isMobileViewport && (showComposerContextStrip || showComposerModelStrip)
+                      }
                     >
                       <ComposerSurface.Host
                         inert={isSavingQueuedEdit}
@@ -11637,6 +11639,84 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}
+                              phoneWorkspaceRows={
+                                isMobileViewport && mountComposerContextStrip && activeThread ? (
+                                  <div className="flex flex-col">
+                                    <BranchToolbar
+                                      layout="panel"
+                                      panelSection="workspace"
+                                      forceNewWorktree={multipleModelSelections !== null}
+                                      environmentId={activeThread.environmentId}
+                                      threadId={activeThread.id}
+                                      showGitControls={isGitRepo}
+                                      {...(routeKind === "draft" && draftId ? { draftId } : {})}
+                                      onEnvModeChange={onEnvModeChange}
+                                      startFromOrigin={startFromOrigin}
+                                      onStartFromOriginChange={onStartFromOriginChange}
+                                      envMode={envMode}
+                                      {...(canOverrideServerThreadEnvMode
+                                        ? {
+                                            activeThreadBranchOverride: activeThreadBranch,
+                                            onActiveThreadBranchOverrideChange:
+                                              setPendingServerThreadBranch,
+                                          }
+                                        : {})}
+                                      envLocked={envLocked}
+                                      onComposerFocusRequest={scheduleComposerFocus}
+                                      {...(canCheckoutPullRequestIntoThread
+                                        ? { onCheckoutPullRequestRequest: openPullRequestDialog }
+                                        : {})}
+                                      {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
+                                      autoEnvironmentLabel={autoEnvironmentLabel}
+                                      onAutoEnvironment={
+                                        draftId &&
+                                        !envLocked &&
+                                        canAutoBalanceEnvironments &&
+                                        loadBalancingSettings.loadBalancingEnabled
+                                          ? onAutoEnvironment
+                                          : undefined
+                                      }
+                                      availableEnvironments={logicalProjectEnvironments}
+                                    />
+                                    <BranchToolbar
+                                      layout="panel"
+                                      panelSection="branch"
+                                      forceNewWorktree={multipleModelSelections !== null}
+                                      environmentId={activeThread.environmentId}
+                                      threadId={activeThread.id}
+                                      showGitControls={isGitRepo}
+                                      {...(routeKind === "draft" && draftId ? { draftId } : {})}
+                                      onEnvModeChange={onEnvModeChange}
+                                      startFromOrigin={startFromOrigin}
+                                      onStartFromOriginChange={onStartFromOriginChange}
+                                      envMode={envMode}
+                                      {...(canOverrideServerThreadEnvMode
+                                        ? {
+                                            activeThreadBranchOverride: activeThreadBranch,
+                                            onActiveThreadBranchOverrideChange:
+                                              setPendingServerThreadBranch,
+                                          }
+                                        : {})}
+                                      envLocked={envLocked}
+                                      onComposerFocusRequest={scheduleComposerFocus}
+                                      {...(canCheckoutPullRequestIntoThread
+                                        ? { onCheckoutPullRequestRequest: openPullRequestDialog }
+                                        : {})}
+                                      {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
+                                      autoEnvironmentLabel={autoEnvironmentLabel}
+                                      onAutoEnvironment={
+                                        draftId &&
+                                        !envLocked &&
+                                        canAutoBalanceEnvironments &&
+                                        loadBalancingSettings.loadBalancingEnabled
+                                          ? onAutoEnvironment
+                                          : undefined
+                                      }
+                                      availableEnvironments={logicalProjectEnvironments}
+                                    />
+                                  </div>
+                                ) : null
+                              }
                               onOpenProviderSetup={openProviderSetup}
                               getModelDisabledReason={getModelDisabledReason}
                               toggleInteractionMode={toggleInteractionMode}
@@ -11649,7 +11729,7 @@ export default function ChatView(props: ChatViewProps) {
                           )}
                         </div>
                       </ComposerSurface.Host>
-                      <div className="min-h-0">
+                      <div className="min-h-0 max-sm:hidden">
                         <div
                           data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                           className="relative z-0"
@@ -11708,7 +11788,10 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 availableEnvironments={logicalProjectEnvironments}
                                 composerControlsHostRef={setRestingComposerControlsHost}
-                                settingsControlsHostRef={setSettingsControlsHost}
+                                // A phone keeps the settings in its sheet, not under the card.
+                                {...(isMobileViewport
+                                  ? {}
+                                  : { settingsControlsHostRef: setSettingsControlsHost })}
                                 contextStripVisible={showComposerContextStrip}
                               />
                             </div>
