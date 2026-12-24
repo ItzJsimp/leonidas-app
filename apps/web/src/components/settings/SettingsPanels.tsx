@@ -1538,8 +1538,8 @@ export function AppearanceSettingsPanel() {
           {...searchableSetting("calm-motion")}
           description="Full also slides panels open and closed. Off stops all animation."
           resetAction={
-            motionLevel !== "reduced" ? (
-              <SettingResetButton label="motion" onClick={() => setMotionLevel("reduced")} />
+            motionLevel !== "full" ? (
+              <SettingResetButton label="motion" onClick={() => setMotionLevel("full")} />
             ) : null
           }
           control={

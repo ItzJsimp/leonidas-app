@@ -6,6 +6,7 @@ Verdict: PASS (0 P0, 0 P1, 3 P2) · Heuristics 34/40 · Settings (window, sideba
 - **Reference:** three screenshots from the operator: an icon-and-name sidebar, an Appearance page and a Memory page with flat rows.
 - **Evidence:** first-run isolated dev build. [Appearance at 1920 px](./evidence/2026-12-24-appearance-1920.png), [Appearance with Advanced on at 1280 px](./evidence/2026-12-24-appearance-advanced-1280.png), [Settings list at 390 px](./evidence/2026-12-24-settings-list-390.png).
 - **Measured window:** 1024 x 1152 at 2560 x 1440, 960 x 864 at 1920 x 1080, 960 x 640 at 1280 x 800. At 390 px it fills the screen.
+- **Resized later on 2026-12-24** at the operator's request: 72 percent high and 30 percent wider. Now 1331 x 1037 at 2560 x 1440, 1248 x 778 at 1920 x 1080, and 1152 x 576 at 1280 x 800 ([capture](./evidence/2026-12-24-appearance-72x52-1280.png)).
 - **Measured sidebar:** text and icon have the same color as the foreground token at rest, in dark and light mode. Hover and the open tab change only the background.
 
 ## Findings, fixed

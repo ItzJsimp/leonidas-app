@@ -8,7 +8,7 @@ It does not need the Claude in Chrome extension or a matching Claude account.
 
 1. Open **Settings > Agents**.
 2. Select the computer that will run the browser.
-3. Turn on **Shared browser** under **Website logins**.
+3. Check that **Shared browser** is on under **Website logins**. It is on by default.
 4. Select **Open shared browser**. The app checks browser startup and opens the browser in a chat.
 5. Enter your site's address in the browser and sign in yourself.
 

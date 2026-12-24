@@ -217,7 +217,7 @@ export const TerminalFontSize = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_TERMINAL_FONT_SIZE, maximum: MAX_TERMINAL_FONT_SIZE }),
 );
 export type TerminalFontSize = typeof TerminalFontSize.Type;
-const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 12;
+const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 13;
 
 export const EnvironmentIdentificationMode = Schema.Literals(["artwork", "pill", "none"]);
 export type EnvironmentIdentificationMode = typeof EnvironmentIdentificationMode.Type;
@@ -430,7 +430,12 @@ export type WordHelpLevel = typeof WordHelpLevel.Type;
 export const AgentActivity = Schema.Literals(["simple", "detailed"]);
 export type AgentActivity = typeof AgentActivity.Type;
 
+/** Raise this and add a step to `updateClientDefaults` to move saved old defaults once. */
+const CLIENT_DEFAULTS_REVISION = 1;
+
 export const ClientSettingsSchema = Schema.Struct({
+  // Which one-time default update this device already took. A file without it predates them all.
+  defaultsRevision: Schema.Int.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   // Desktop cards fire only once the OS grants permission; without it only the sound plays.
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("notifications-and-sound" as const)),
@@ -668,7 +673,30 @@ export const ClientSettingsSchema = Schema.Struct({
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
-export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientSettingsSchema)({});
+export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
+  ...Schema.decodeSync(ClientSettingsSchema)({}),
+  defaultsRevision: CLIENT_DEFAULTS_REVISION,
+};
+
+/**
+ * Clients save every key, so a changed default never reaches an install that saved the old one.
+ * This moves each value that still equals its old default, once. A later choice stays.
+ */
+export function updateClientDefaults(settings: ClientSettings): ClientSettings {
+  if (settings.defaultsRevision >= CLIENT_DEFAULTS_REVISION) return settings;
+  const move = <K extends keyof ClientSettings>(key: K, oldDefault: ClientSettings[K]) =>
+    settings[key] === oldDefault ? DEFAULT_CLIENT_SETTINGS[key] : settings[key];
+  return {
+    ...settings,
+    defaultsRevision: CLIENT_DEFAULTS_REVISION,
+    followUpBehavior: move("followUpBehavior", "queue"),
+    proactivePanelsEnabled: move("proactivePanelsEnabled", false),
+    notificationMode: move("notificationMode", "off"),
+    inAppNotificationsEnabled: move("inAppNotificationsEnabled", false),
+    fontSizeTerminal: move("fontSizeTerminal", 12),
+    panelAnimationDurationMs: move("panelAnimationDurationMs", 0),
+  };
+}
 
 const UsageModelTokenPrice = Schema.Number.check(
   Schema.isFinite(),
@@ -1468,7 +1496,7 @@ export const ServerSettings = Schema.Struct({
 
   enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Environment-owned opt-in to persistent website logins shared across providers. */
-  enableSharedBrowser: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  enableSharedBrowser: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Labs switch for the Project chat: one default chat per project. */
   projectChatEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
@@ -1517,16 +1545,16 @@ export const ServerSettings = Schema.Struct({
   /** Beta: send a retro turn to an idle Claude chat over 200K tokens, before its prompt cache expires. */
   retroIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: archiving a Claude chat over 200K tokens with a warm prompt cache runs a retro first, then archives. */
-  retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Shows the Advanced settings on every Settings tab, for every device that uses this server. */
   showAdvancedSettings: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
   threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
   ),
-  snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Hand a chat off to a fresh session when a run ends with its context 55% full. */
-  autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
   limitAutoResumeReset: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1545,7 +1573,7 @@ export const ServerSettings = Schema.Struct({
   /** Helpers that may run at once in one chat. A user request in the chat raises it for that chat. */
   subagentMaxRunningChildren: Schema.Number.check(
     Schema.isBetween({ minimum: 1, maximum: 8 }),
-  ).pipe(Schema.withDecodingDefault(Effect.succeed(2))),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(3))),
   /** Models `leo_rank_models` never ranks. An AIOS `model-tiers.json` adds to this list. */
   subagentBannedModels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),

@@ -247,14 +247,14 @@ Stopping the chat, sending a new message, archiving or settling it also prevents
 send. The environment must be running at that time; it sends overdue continuations
 after a restart. The card says how many tokens a late send reads again.
 
-To schedule every limit stop, turn on **Auto-continue after a usage limit** in
-**Settings > Chats**. The switch is off by default. An update turned it off once for
-chats and settings from earlier versions. On mobile, choose **Continue 2 minutes
+By default, a chat that reaches a limit leaves the list and comes back at the reset.
+It sends nothing by itself. Change this in **Settings > Chats**, **When a chat hits a
+usage limit**: **Wait for me**, **Continue automatically**, or **Pause until the reset**.
+On mobile, choose **Continue 2 minutes
 after reset** on the chat.
 
 Choose **Snooze this chat until the reset** to hide it until then. Snooze alone wakes
-the chat without a message. Enable **Pause chats that reach a usage limit** to snooze
-limit stops by default. Providers without a reset time offer a manual retry.
+the chat without a message. Providers without a reset time offer a manual retry.
 
 On web and desktop, use **Agents** to follow work delegated to subagents.
 Stop on a thread also stops the subagents it delegated to.

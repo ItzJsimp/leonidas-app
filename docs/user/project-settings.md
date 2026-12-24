@@ -177,8 +177,10 @@ are, and cleanup covers both the default folder and the custom one.
 
 ## Storage cleanup
 
-Open **Settings → Code** to enable automatic cleanup on one machine or all connected
-environments. Policies are off by default and run on the server at startup, when changed, and
+Open **Settings → Code** to change automatic cleanup on one machine or all connected
+environments. By default, Leonidas removes a separate copy after its branch merges or after 14
+inactive days, browser captures after 14 days, and logs after 30 days. If you set your own cleanup
+rules before, they stay as they are. Policies run on the server at startup, when changed, and
 hourly. Offline machines keep their existing policies.
 
 Select a project to set **Automatic cleanup of separate copies** to **Inherit**, **Off**, or **Custom**.

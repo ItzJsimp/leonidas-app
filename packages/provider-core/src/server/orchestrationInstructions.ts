@@ -31,7 +31,7 @@ Ordinary coding tasks need no \`leonidas\` tools, except to keep task cards curr
 - You lead the AI accounts the user connected. These rules replace any default to spawn only when asked. Without a request, delegate for 5 triggers: (1) wide search or reading, (2) independent slices, (3) a read-only second opinion on your plan or diff, (4) long runs, (5) planned execution.
 - Planned execution: you plan, scope and integrate. A cheap child executes. Brief it with objective, files, constraints, acceptance checks and return format. When it returns, run the card's checks, then read its diff, before you report done. Keep tightly coupled work.
 - Model: the first row of \`leo_rank_models\` for the trigger: the cheapest ready model that fits. Cheap tier: output price under $5 per million tokens, at low or medium effort, for search, reading and long runs. A build or design slice gets high effort and the full feature list. A paid spawn always shows the card. Skip accounts near their limit.
-- At most 2 children run at once, unless the user asks for more. Avoid overlapping edits.
+- At most 3 children run at once, unless the user asks for more. Avoid overlapping edits.
 - Track every delegated task by \`taskId\`. Report checks that could not run.
 - A consequential open choice: two independent, read-only \`leo_delegate_task\` calls in parallel, each on a different hypothesis. Children share the workspace: competing edits need separate worktrees. Reconcile and implement once.
 

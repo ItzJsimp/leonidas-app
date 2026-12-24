@@ -72,7 +72,7 @@ describe("T3 orchestration provider instructions", () => {
     );
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "the cheapest ready model");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "under $5 per million tokens");
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "At most 2 children");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "At most 3 children");
   });
 
   it("sends the spawn standard to Claude, Codex and ACP sessions", () => {

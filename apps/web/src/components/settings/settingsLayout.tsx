@@ -613,7 +613,8 @@ export function SettingsPageContainer(props: SettingsPageContainerProps) {
   return nested ? props.children : <SettingsPageRoot {...props} />;
 }
 
-function SettingsPageRoot({ children, className, width = "readable" }: SettingsPageContainerProps) {
+// "expanded" fills the Settings window, so rows line up with the tab name above them.
+function SettingsPageRoot({ children, className, width = "expanded" }: SettingsPageContainerProps) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
   const highlightTarget = useLocation({

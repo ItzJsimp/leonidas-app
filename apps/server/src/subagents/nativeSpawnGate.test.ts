@@ -135,10 +135,10 @@ describe("native spawn gate", () => {
         allow: false,
         message: expect.stringContaining("cannot start subagents"),
       });
-      const crowded = yield* check({}, { ...facts, runningChildren: 2 });
+      const crowded = yield* check({}, { ...facts, runningChildren: 3 });
       expect(yield* crowded.verdict).toMatchObject({
         allow: false,
-        message: expect.stringContaining("2 subagents already run"),
+        message: expect.stringContaining("3 subagents already run"),
       });
     }),
   );

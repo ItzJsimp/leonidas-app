@@ -448,6 +448,8 @@ function fallbackTextGenerationProvider(settings: ServerSettings): ServerSetting
 
 const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "backgroundActivity",
+  // Written whole: a file with only some cleanup keys would read the missing ones as off.
+  "storageCleanup",
   "automaticGitFetchInterval",
   "providerHealthRefreshInterval",
   "sourceControlWriterModelSelection",

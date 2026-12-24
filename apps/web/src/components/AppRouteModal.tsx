@@ -13,8 +13,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
  * backdrop returns to the page that opened it. Keyboard guards that skip dialogs exempt
  * `[data-app-modal]`, because these pages own their shortcuts.
  * Adapted from upstream T3 Code #24847. `fullWindow` fills the window, for Settings in its
- * own window where nothing sits behind it. `size="compact"` leaves 10% free above and below and
- * 30% left and right, with a floor that keeps settings rows readable on small screens.
+ * own window where nothing sits behind it. `size="compact"` is 72% high and 52% wide,
+ * with a 78rem floor (90% of a small window) that keeps settings rows readable.
  */
 export function AppRouteModal({
   label,
@@ -79,7 +79,7 @@ export function AppRouteModal({
               !fullWindow && "sm:rounded-2xl sm:border sm:shadow-2xl/40",
               !fullWindow &&
                 (size === "compact"
-                  ? "bg-popover md:h-[80dvh] md:w-[max(40vw,min(60rem,100%))]"
+                  ? "bg-popover md:h-[72dvh] md:w-[max(52vw,min(78rem,90vw))]"
                   : "sm:max-h-[60rem] sm:max-w-[80rem]"),
             )}
           >

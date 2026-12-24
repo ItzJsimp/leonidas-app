@@ -104,6 +104,8 @@ Rows the first map did not name:
 - Update AI tools automatically (new): on.
 - Show advanced settings: off.
 
+Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
+
 ## Upstream ports (Phase 3)
 
 All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-implement each with the upstream pull request as the spec.
