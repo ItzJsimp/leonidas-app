@@ -46,6 +46,7 @@ export default async function setup() {
   NodeFS.writeFileSync(
     NodePath.join(home, "userdata", "settings.json"),
     JSON.stringify({
+      projectChatEnabled: true,
       providerInstances: {
         codex: {
           driver: "codex",
