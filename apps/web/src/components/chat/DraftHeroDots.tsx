@@ -4,7 +4,13 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useSnowTheme } from "../../hooks/useSnowTheme";
 import { cn } from "../../lib/utils";
 import { createHeroDots, stepHeroDots } from "./heroDots";
-import { createSnowflakes, drawCrystal, drawSnowflakes, stepSnowflakes } from "./snowField";
+import {
+  createSnowflakes,
+  drawCrystal,
+  drawFlake,
+  drawSnowflakes,
+  stepSnowflakes,
+} from "./snowField";
 
 // 30 frames a second is plenty for a slow drift and halves the cost.
 const FRAME_MS = 1000 / 30;
@@ -64,7 +70,7 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
     if (!canvas || !ctx) return;
     const dots = snow ? [] : createHeroDots();
     const flakes = snow ? createSnowflakes() : [];
-    const soft = createSprite();
+    const round = createSprite();
     const crystal = createSprite();
     let width = 0;
     let height = 0;
@@ -76,9 +82,9 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
       for (const dot of dots) {
         const size = dot.r * HALO * 2;
         ctx.globalAlpha = dot.alpha;
-        ctx.drawImage(soft, dot.x * width - size / 2, dot.y * height - size / 2, size, size);
+        ctx.drawImage(round, dot.x * width - size / 2, dot.y * height - size / 2, size, size);
       }
-      drawSnowflakes(ctx, flakes, { soft, crystal }, width, height);
+      drawSnowflakes(ctx, flakes, { flake: round, crystal }, width, height);
     };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
@@ -115,7 +121,7 @@ export function DraftHeroDots({ dim = false }: { readonly dim?: boolean }) {
       canvas.height = height;
       ctx.imageSmoothingQuality = "high";
       const { color } = getComputedStyle(canvas);
-      tintSprite(soft, paintSoftDot, color);
+      tintSprite(round, snow ? drawFlake : paintSoftDot, color);
       if (snow) tintSprite(crystal, drawCrystal, color);
       draw();
       sync();

@@ -16,20 +16,20 @@ export interface Snowflake {
   /** Drawn size in CSS pixels, soft edge included. */
   size: number;
   alpha: number;
-  /** A small six-armed crystal. The rest are soft round flakes. */
+  /** A small six-armed crystal. The rest are small round flakes. */
   crystal: boolean;
 }
 
-export const SNOWFLAKE_COUNT = 110;
+export const SNOWFLAKE_COUNT = 54;
 /** One in this many flakes is a crystal. */
-const CRYSTAL_EVERY = 8;
+const CRYSTAL_EVERY = 6;
 /** Flakes enter and leave this far outside the canvas, so none pops in at an edge. */
 const MARGIN = 24;
 
 export function createSnowflakes(count = SNOWFLAKE_COUNT, seed = 25): Snowflake[] {
   const random = mulberry32(seed);
   return Array.from({ length: count }, (_, index) => {
-    // 0 is far away: small, slow and faint. 1 is near: large, quick and out of focus.
+    // 0 is far away: small, slow and faint. 1 is near: a little larger, quicker and brighter.
     const depth = random() ** 1.8;
     const crystal = index % CRYSTAL_EVERY === 0;
     return {
@@ -39,8 +39,8 @@ export function createSnowflakes(count = SNOWFLAKE_COUNT, seed = 25): Snowflake[
       sway: 6 + random() * 16,
       swayRate: 0.25 + random() * 0.45,
       phase: random() * Math.PI * 2,
-      size: crystal ? 9 + random() * 6 : 5 + depth * 17,
-      alpha: crystal ? 0.4 + random() * 0.25 : 0.75 - depth * 0.4,
+      size: crystal ? 9 + random() * 6 : 3 + depth * 3.5,
+      alpha: crystal ? 0.4 + random() * 0.25 : 0.35 + depth * 0.35,
       crystal,
     };
   });
@@ -57,7 +57,7 @@ export function stepSnowflakes(flakes: Snowflake[], seconds: number): void {
 export function drawSnowflakes(
   ctx: CanvasRenderingContext2D,
   flakes: readonly Snowflake[],
-  sprites: { readonly soft: HTMLCanvasElement; readonly crystal: HTMLCanvasElement },
+  sprites: { readonly flake: HTMLCanvasElement; readonly crystal: HTMLCanvasElement },
   width: number,
   height: number,
 ): void {
@@ -65,13 +65,24 @@ export function drawSnowflakes(
     const { size } = flake;
     ctx.globalAlpha = flake.alpha;
     ctx.drawImage(
-      flake.crystal ? sprites.crystal : sprites.soft,
+      flake.crystal ? sprites.crystal : sprites.flake,
       flake.x * (width + MARGIN * 2) - MARGIN + Math.sin(flake.phase) * flake.sway - size / 2,
       flake.y * (height + MARGIN * 2) - MARGIN - size / 2,
       size,
       size,
     );
   }
+}
+
+/** A small round flake: solid in the middle, soft only at the rim, so it reads as snow and not as a glow. */
+export function drawFlake(ctx: CanvasRenderingContext2D, px: number): void {
+  const half = px / 2;
+  const fade = ctx.createRadialGradient(half, half, 0, half, half, half);
+  fade.addColorStop(0, "rgb(0 0 0)");
+  fade.addColorStop(0.45, "rgb(0 0 0 / 0.9)");
+  fade.addColorStop(1, "rgb(0 0 0 / 0)");
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, px, px);
 }
 
 /** Draws one crystal centred in a square of `px` pixels, as an opaque shape to be tinted. */

@@ -191,7 +191,7 @@ export function ThreadDetailsCard({
             data-density={density}
             data-thread-details-panel="inline"
             // An empty card is one thin line, and snow on that looks like a floating bar.
-            data-snow-cap={contentHeights.full > 40 ? "" : undefined}
+            data-snow-cap={contentHeights.full > 40 ? "card" : undefined}
           >
             <DetailsPanelMark kind="inline" />
             {card}

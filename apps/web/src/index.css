@@ -1458,27 +1458,18 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --terminal-selection-background: var(--app-theme-terminal-selection-background);
 }
 
-/* Snowfall theme: snow that rests on a few edges. The falling snow is `snowField.ts`, the snow
-   on the helmet and the greeting is in `DraftHeroHeadline.tsx`. Static images, so they cost
-   nothing while the app is idle. */
+/* Snowfall theme: snow that rests on a few edges. The falling snow is `snowField.ts` and the
+   snow on the helmet is in `DraftHeroHeadline.tsx`. Static images, so they cost nothing while
+   the app is idle. */
 html[data-theme-id="snowfall"] {
-  --snow-flake: oklch(0.74 0.05 250);
-  --snow-bright: oklch(0.9 0.032 250);
-  --snow-shade: oklch(0.62 0.07 255);
-  --snow-title: var(--foreground);
+  --snow-flake: oklch(0.7 0.06 250);
 
   @variant dark {
     --snow-flake: oklch(0.96 0.015 250);
-    --snow-bright: oklch(1 0 0);
-    --snow-title: oklch(0.76 0.055 250);
   }
 
-  .snow-title {
-    color: var(--snow-title);
-    filter: url("#snow-on-text");
-  }
-
-  /* `--snow-cap-size` scales one long strip. The strip rests on the edge at 22/36 of its height. */
+  /* Each strip has two corners drawn for one radius (16 px, or 8 px for the small one) and a
+     middle that stretches. The image has 8 px of headroom above the edge it rests on. */
   :is(
     [data-slot="composer-host"],
     [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty))
@@ -1488,36 +1479,36 @@ html[data-theme-id="snowfall"] {
     content: "";
     position: absolute;
     z-index: 30;
-    top: calc(var(--snow-cap-size, 36px) * -22 / 36);
-    right: var(--snow-cap-inset, 9px);
-    left: var(--snow-cap-inset, 9px);
-    height: var(--snow-cap-size, 36px);
+    inset: -8px 0 auto;
+    height: 26px;
     pointer-events: none;
-    background: url("/snow/cap.webp") var(--snow-cap-shift, 0) 0 / auto 100% repeat-x;
-    /* Round the ends off, so the snow thins out over the corners of the surface. */
-    mask:
-      radial-gradient(40px 54% at 100% 74%, #000 94%, transparent) 0 0 / 40px 100% no-repeat,
-      linear-gradient(#000 0 0) center / calc(100% - 79px) 100% no-repeat,
-      radial-gradient(40px 54% at 0 74%, #000 94%, transparent) 100% 0 / 40px 100% no-repeat;
+    border: 0 solid transparent;
+    border-width: 0 22px;
+    border-image: url("/snow/cap-wide.webp") 0 44 fill / 0 22px stretch;
+  }
+
+  [data-snow-cap="card"]::before {
+    border-image-source: url("/snow/cap-narrow.webp");
+  }
+
+  /* The search field has a 1 px border, and the strip follows its outer edge. */
+  [data-snow-cap="field"]::before {
+    inset: -9px -1px auto;
+    height: 18px;
+    border-width: 0 14px;
+    border-image: url("/snow/cap-small.webp") 0 28 fill / 0 14px stretch;
   }
 
   /* A banner covers the top edge of the message box and can be any width, so the snow drops to
-     the box below it, small enough to stay clear of the banner text. */
+     the box below it. */
   [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty)) {
     &::before {
       content: none;
     }
 
     [data-chat-composer-surface] {
-      --snow-cap-size: 20px;
       position: relative;
     }
-  }
-
-  [data-snow-cap="small"] {
-    --snow-cap-size: 22px;
-    --snow-cap-inset: 4px;
-    --snow-cap-shift: -310px;
   }
 }
 

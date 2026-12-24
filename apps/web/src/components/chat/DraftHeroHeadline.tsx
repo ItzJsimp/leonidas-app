@@ -43,7 +43,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { InlineButton } from "../ui/button";
 import { openNewAiosProject } from "../workspace/newAiosProjectStore";
 import { useSnowTheme } from "../../hooks/useSnowTheme";
-import { cn } from "../../lib/utils";
 import { useAiosProjectRoot } from "../workspace/useAiosProjectRoot";
 import { groupPickerEntriesByWorkspace } from "../workspace/projectPickerGroups";
 import { AiosRootTip } from "./AiosRootTip";
@@ -70,46 +69,6 @@ const HELMET_GLOW: CSSProperties = {
   background:
     "radial-gradient(closest-side,color-mix(in oklab,var(--primary) 22%,transparent),color-mix(in oklab,var(--primary) 16%,transparent) 15%,color-mix(in oklab,var(--primary) 10%,transparent) 30%,color-mix(in oklab,var(--primary) 5%,transparent) 48%,color-mix(in oklab,var(--primary) 2%,transparent) 65%,color-mix(in oklab,var(--primary) .6%,transparent) 82%,transparent)",
 };
-
-/**
- * Piles snow on the top edges of the greeting. The band is each letter minus the same letter
- * moved down, so it follows any text. `.snow-title` in index.css applies it.
- */
-function SnowOnTextFilter() {
-  return (
-    <svg aria-hidden className="absolute size-0">
-      <filter
-        id="snow-on-text"
-        x="-2%"
-        y="-25%"
-        width="104%"
-        height="150%"
-        colorInterpolationFilters="sRGB"
-      >
-        <feOffset in="SourceAlpha" dy="2.4" result="lowered" />
-        <feComposite in="SourceAlpha" in2="lowered" operator="out" result="edge" />
-        <feMorphology in="edge" operator="dilate" radius="0.5" result="thick" />
-        <feTurbulence type="fractalNoise" baseFrequency="0.09 0.05" numOctaves="2" seed="4" />
-        <feDisplacementMap in="thick" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
-        <feGaussianBlur stdDeviation="0.6" />
-        <feComponentTransfer>
-          <feFuncA type="linear" slope="3" intercept="-0.7" />
-        </feComponentTransfer>
-        <feOffset dy="-1.4" result="snow" />
-        <feFlood style={{ floodColor: "var(--snow-shade)" }} />
-        <feComposite in2="snow" operator="in" />
-        <feOffset dy="0.9" result="shade" />
-        <feFlood style={{ floodColor: "var(--snow-bright)" }} />
-        <feComposite in2="snow" operator="in" result="bright" />
-        <feMerge>
-          <feMergeNode in="SourceGraphic" />
-          <feMergeNode in="shade" />
-          <feMergeNode in="bright" />
-        </feMerge>
-      </filter>
-    </svg>
-  );
-}
 
 /** The greeting sits this far above the composer. */
 export const DRAFT_HERO_GREETING_GAP = "1.5rem";
@@ -493,13 +452,7 @@ export function DraftHeroHeadline({
           />
         ) : null}
       </span>
-      {snow ? <SnowOnTextFilter /> : null}
-      <h1
-        className={cn(
-          "w-full text-center font-normal text-3xl text-foreground tracking-tight sm:text-4xl",
-          snow && "snow-title",
-        )}
-      >
+      <h1 className="w-full text-center font-normal text-3xl text-foreground tracking-tight sm:text-4xl">
         {greeting.title}
       </h1>
       <h2

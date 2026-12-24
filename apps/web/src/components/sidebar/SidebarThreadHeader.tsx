@@ -162,7 +162,7 @@ export function SidebarThreadHeader({
       <div className="flex items-center gap-1.5 border-b border-sidebar-border/65 pb-3">
         <div
           ref={searchFieldRef}
-          data-snow-cap="small"
+          data-snow-cap="field"
           className="relative flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-sidebar-border bg-sidebar-control-surface px-2 text-sm text-sidebar-muted-foreground transition-colors hover:border-input hover:text-sidebar-foreground focus-within:border-input focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70 motion-reduce:transition-none"
         >
           <SearchIcon aria-hidden className="size-3.5 shrink-0 text-(--sidebar-icon-color)" />
