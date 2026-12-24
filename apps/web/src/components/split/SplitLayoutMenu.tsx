@@ -107,7 +107,7 @@ export const SplitLayoutMenu = memo(function SplitLayoutMenu() {
         <TooltipPopup side="bottom">Chat panes{shortcut ? ` (${shortcut})` : ""}</TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" sideOffset={6}>
-        <MenuGroup aria-label="Split this pane" className="flex justify-between gap-1">
+        <MenuGroup aria-label="Split this pane" className="flex justify-between">
           {SPLITS.map(({ side, label, Icon }) => (
             <MenuItem
               key={side}
