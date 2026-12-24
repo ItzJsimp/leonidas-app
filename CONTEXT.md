@@ -274,6 +274,10 @@ _Avoid_: capture, SnapShot
 **Composer capture**:
 The state in which a Scribe dictation goes into the Leonidas composer and not into another app.
 
+**Copy count**:
+The number of times the copy button of a code block or quote block in an agent reply was used in one thread. Blocks with the same text share it. Nobody can reset it.
+_Avoid_: copy tracker, used mark
+
 ### Settings and help
 
 **Setting**:

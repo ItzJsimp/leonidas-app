@@ -134,6 +134,13 @@ import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { MarkdownCodeBlockFrame } from "./MarkdownCodeBlockFrame";
 import {
+  BlockCopyCount,
+  BlockCopyScope,
+  QuoteCopyActions,
+  quoteSource,
+  useRecordBlockCopy,
+} from "./chat/blockCopies";
+import {
   revealInFileExplorerLabelForKind,
   revealInFileExplorerLabelForOs,
 } from "./preview/fileExplorerLabel";
@@ -791,6 +798,7 @@ function MarkdownCodeBlock({
   const [copied, setCopied] = useState(false);
   const [wrapped, setWrapped] = useState(readInitialWordWrapSetting);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordCopy = useRecordBlockCopy();
   const wrapLabel = wrapped ? "Disable line wrap" : "Wrap lines";
   const copyLabel = copied ? "Copied" : "Copy code";
   const command = code.trim();
@@ -806,12 +814,11 @@ function MarkdownCodeBlock({
     !/[\p{Cc}\p{Cf}]/u.test(code.slice(0, -1));
 
   const handleCopy = useCallback(() => {
-    if (typeof navigator === "undefined" || focusedClipboard() == null) {
-      return;
-    }
-    void focusedClipboard()
-      .writeText(code)
-      .then(() => {
+    // writeTextToClipboard also works where navigator.clipboard is missing (phone on plain http).
+    void writeTextToClipboard(code, "code block")
+      .then((didCopy) => {
+        if (!didCopy) return;
+        recordCopy(code);
         if (copiedTimerRef.current != null) {
           clearTimeout(copiedTimerRef.current);
         }
@@ -831,7 +838,7 @@ function MarkdownCodeBlock({
           cause,
         );
       });
-  }, [code, fenceTitle, language]);
+  }, [code, fenceTitle, language, recordCopy]);
 
   useEffect(
     () => () => {
@@ -844,22 +851,25 @@ function MarkdownCodeBlock({
   );
 
   const copyButton = (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost-muted"
-            size="icon-xs"
-            onClick={handleCopy}
-            aria-label={copyLabel}
-          />
-        }
-      >
-        <MorphIcon className="size-3" icon={copied ? Check : Copy} />
-      </TooltipTrigger>
-      <TooltipPopup side="top">{copyLabel}</TooltipPopup>
-    </Tooltip>
+    <span className="flex items-center gap-0.5">
+      <BlockCopyCount text={code} />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost-muted"
+              size="icon-xs"
+              onClick={handleCopy}
+              aria-label={copyLabel}
+            />
+          }
+        >
+          <MorphIcon className="size-3" icon={copied ? Check : Copy} />
+        </TooltipTrigger>
+        <TooltipPopup side="top">{copyLabel}</TooltipPopup>
+      </Tooltip>
+    </span>
   );
 
   if (diagram) {
@@ -2834,11 +2844,23 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const { skills, subagents } = use(ChatMarkdownRendererContext);
     return <p {...props}>{renderSkillInlineMarkdownChildren(children, skills, subagents)}</p>;
   },
-  blockquote: function MarkdownBlockquote({ node: _node, children, ...props }) {
+  blockquote: function MarkdownBlockquote({ node, children, ...props }) {
+    const { text } = use(ChatMarkdownRendererContext);
+    const counted = use(BlockCopyScope) !== null;
     const alert =
       GITHUB_ALERT_PRESENTATIONS[String((props as Record<string, unknown>)["data-alert"] ?? "")];
     if (!alert) {
-      return <blockquote {...props}>{children}</blockquote>;
+      const start = node?.position?.start.offset;
+      const end = node?.position?.end.offset;
+      if (!counted || start === undefined || end === undefined) {
+        return <blockquote {...props}>{children}</blockquote>;
+      }
+      return (
+        <blockquote {...props} className={cn(props.className, "relative pr-16")}>
+          {children}
+          <QuoteCopyActions source={quoteSource(text.slice(start, end))} />
+        </blockquote>
+      );
     }
     // Not a <blockquote>: the stylesheet mutes those, and an alert's body is ordinary
     // text under a colored title — which is how the host renders it.

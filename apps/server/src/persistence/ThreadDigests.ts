@@ -85,6 +85,7 @@ const make = Effect.gen(function* () {
     remove: (threadId) =>
       sql`DELETE FROM thread_digests WHERE thread_id = ${threadId}`.pipe(
         Effect.andThen(sql`DELETE FROM thread_deep_notes WHERE thread_id = ${threadId}`),
+        Effect.andThen(sql`DELETE FROM thread_block_copies WHERE thread_id = ${threadId}`),
         Effect.mapError(failed("removeThreadDigest")),
         Effect.asVoid,
       ),
