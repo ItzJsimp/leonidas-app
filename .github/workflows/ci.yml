@@ -10,8 +10,10 @@ on:
 permissions:
   contents: read
 
+# Pushes to main share one group: one run at a time, and only the newest waiting push runs next.
+# GitHub cancels an older waiting run before it starts. A running run always finishes.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
