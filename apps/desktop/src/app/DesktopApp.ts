@@ -9,7 +9,7 @@ import { DEFAULT_CLIENT_SETTINGS, type DesktopServerExposureMode } from "@t3tool
 import * as NetService from "@t3tools/shared/Net";
 import * as Crypto from "effect/Crypto";
 import * as Electron from "electron";
-import { DUTY_PAUSE_ACCELERATOR, toggleDutyPause } from "../ipc/methods/dutyTray.ts";
+import { DUTY_PAUSE_ACCELERATOR, toggleDutyPause } from "./DesktopTray.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { CAPTURE_MENU_ACTION, registerCaptureHotkey } from "../capture/DesktopCaptureHotkey.ts";
 import * as DictationHotkey from "../dictationHotkey/DictationHotkey.ts";

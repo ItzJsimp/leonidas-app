@@ -1128,7 +1128,7 @@ export interface DesktopBridge {
   getClientPlatform?: () => string;
   setScribeWorkspace?: (workspaceRoot: string | null) => Promise<void>;
   setNotificationBadge?: (badge: { count: number; image: string | null }) => Promise<void>;
-  /** Shows the Duty status in the tray. A null image removes the tray icon. */
+  /** Shows the Duty status in the tray. A null image means no agent is on duty. */
   setDutyTray?: (state: {
     running: number;
     blocked: number;
@@ -1262,6 +1262,11 @@ export interface DesktopBridge {
   loginItem?: {
     getState: () => Promise<{ supported: boolean; openAtLogin: boolean }>;
     setOpenAtLogin: (enabled: boolean) => Promise<{ supported: boolean; openAtLogin: boolean }>;
+  };
+  /** Settings → keep running in the background. Optional: older desktop builds lack it. */
+  backgroundMode?: {
+    getState: () => Promise<{ supported: boolean; enabled: boolean }>;
+    setEnabled: (enabled: boolean) => Promise<{ supported: boolean; enabled: boolean }>;
   };
   /** Settings → `t3` command. Optional: older desktop builds lack it. */
   cliCommand?: {

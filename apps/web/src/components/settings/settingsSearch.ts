@@ -557,6 +557,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["launch login startup boot open at login auto start"],
   },
   {
+    id: "keep-running-in-background",
+    title: "Keep running in the background",
+    to: "/settings/general",
+    targetId: "about",
+    desktopOnly: true,
+    searchTerms: ["tray close window scheduled tasks always on agents duty quit minimize"],
+  },
+  {
     id: "default-reasoning-effort",
     title: "Default reasoning effort",
     to: "/settings/threads",

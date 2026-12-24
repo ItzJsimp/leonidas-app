@@ -6,9 +6,10 @@ import {
   revealMainWindow,
 } from "./methods/providerAuth.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
+import { getBackgroundMode, setBackgroundMode } from "./methods/backgroundMode.ts";
 import { getLoginItemState, setLoginItemOpenAtLogin } from "./methods/loginItem.ts";
 import { setScribeWorkspace } from "./methods/scribeWorkspace.ts";
-import { installDutyTray } from "./methods/dutyTray.ts";
+import { setDutyTray } from "./methods/dutyTray.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
 import {
@@ -104,7 +105,7 @@ import {
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   yield* installNotificationBadge();
-  yield* installDutyTray();
+  yield* ipc.handle(setDutyTray);
   yield* ipc.handle(setScribeWorkspace);
   yield* PreviewIpc.installPreviewEventForwarding();
 
@@ -193,6 +194,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(releaseControl);
   yield* ipc.handle(getLoginItemState);
   yield* ipc.handle(setLoginItemOpenAtLogin);
+  yield* ipc.handle(getBackgroundMode);
+  yield* ipc.handle(setBackgroundMode);
   yield* ipc.handle(getCliCommandState);
   yield* ipc.handle(installCliCommand);
   yield* ipc.handle(uninstallCliCommand);

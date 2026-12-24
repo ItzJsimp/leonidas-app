@@ -8,12 +8,15 @@ export class DesktopState extends Context.Service<
   {
     readonly backendReady: Ref.Ref<boolean>;
     readonly quitting: Ref.Ref<boolean>;
+    /** The app runs with no window, from the tray. */
+    readonly background: Ref.Ref<boolean>;
   }
 >()("@t3tools/desktop/app/DesktopState") {}
 
 const make = Effect.all({
   backendReady: Ref.make(false),
   quitting: Ref.make(false),
+  background: Ref.make(false),
 });
 
 export const layer = Layer.effect(DesktopState, make);
