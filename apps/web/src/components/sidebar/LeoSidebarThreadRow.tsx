@@ -1579,8 +1579,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                           ) : null}
                           {/* The label alone is the live region: a role="status"
                             wrapper around the ticking duration would make
-                            screen readers announce every second. */}
-                          <span role="status">{topStatus.label}</span>
+                            screen readers announce every second. Done
+                            shows as its check alone; the word stays for them. */}
+                          <span
+                            role="status"
+                            className={topStatus.icon === "done" ? "sr-only" : undefined}
+                          >
+                            {topStatus.label}
+                          </span>
                           {status === "working" ? (
                             <span aria-hidden>
                               <WorkingDuration startedAt={resolveWorkingStartedAt(thread)} />
