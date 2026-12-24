@@ -55,16 +55,19 @@ function DutyTray() {
     [bridge, environmentId, currentlyPaused, setPaused],
   );
 
+  const loaded = status != null;
   const active = status?.duties.some((duty) => duty.onDuty) === true;
   const running = status?.runs.length ?? 0;
   const blocked = status?.blocked ?? 0;
   const paused = status?.paused ?? false;
   useEffect(() => {
-    if (!bridge?.setDutyTray) return;
+    // Until the status loads, the desktop app keeps what it knew: a null image would tell it that no
+    // agent is on duty, and closing the window would then quit.
+    if (!bridge?.setDutyTray || !loaded) return;
     // With no agent on duty the tray icon goes away.
     const image = active ? trayImage(running, blocked, paused) : null;
     void bridge.setDutyTray({ running, blocked, paused, image });
-  }, [bridge, active, running, blocked, paused]);
+  }, [bridge, loaded, active, running, blocked, paused]);
 
   return null;
 }

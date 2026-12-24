@@ -243,6 +243,7 @@ function layerTest(input: {
   const layerDesktopAppSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
     get: Effect.sync(() => desktopSettings),
     load: Effect.sync(() => desktopSettings),
+    setKeepRunningInBackground: () => Effect.die("unexpected background mode update"),
     setMainWindowBounds: (bounds, isMaximized) =>
       Effect.gen(function* () {
         if (input.beforeMainWindowBoundsUpdate) {
@@ -457,7 +458,12 @@ const makeSplashScenario = (createOutcomes: readonly (Electron.BrowserWindow | n
       ),
     );
 
-    return { layer, createCalls, mainWindow, revealedWindows } as const;
+    return {
+      layer: layer.pipe(Layer.merge(DesktopState.layer)),
+      createCalls,
+      mainWindow,
+      revealedWindows,
+    } as const;
   });
 
 const captureOne = DesktopSnapShotId.make("11111111-1111-4111-8111-111111111111");
@@ -1713,6 +1719,30 @@ describe("DesktopWindow", () => {
           assert.deepEqual(yield* Ref.get(scenario.revealedWindows), [splash.window]);
         }).pipe(Effect.provide(scenario.layer));
       }),
+  );
+
+  it.effect("opens no window for a server restart while the app runs from the tray", () =>
+    Effect.gen(function* () {
+      const main = makeFakeBrowserWindow();
+      const scenario = yield* makeSplashScenario([main.window]);
+      const url = new URL("http://127.0.0.1:3773");
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        const state = yield* DesktopState.DesktopState;
+        yield* Ref.set(state.background, true);
+
+        yield* desktopWindow.handleBackendReady(url);
+        assert.equal(yield* Ref.get(scenario.createCalls), 0);
+
+        // Opening from the tray during a restart shows the window once the server is back.
+        yield* desktopWindow.handleBackendNotReady;
+        yield* desktopWindow.activate;
+        assert.equal(yield* Ref.get(scenario.createCalls), 0);
+        yield* desktopWindow.handleBackendReady(url);
+        assert.equal(yield* Ref.get(scenario.createCalls), 1);
+      }).pipe(Effect.provide(scenario.layer));
+    }),
   );
 
   it.effect("does not dispatch menu actions to the splash before the backend is ready", () =>

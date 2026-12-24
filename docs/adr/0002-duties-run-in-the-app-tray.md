@@ -18,6 +18,7 @@ Hermes Desktop was the always-on orchestrator until Jake retired it on 2026-12-0
 5. A Steward runs free script checks (duplicates, card loops, stuck runs). An agent wakes only for a judgment call.
 6. A failed run retries once, then the card goes to Blocked and Needs you, with a toast.
 7. When the board needs an AIOS and none exists, Duties show a disabled state with the reason.
+8. Closing the last window destroys it but keeps the app and server on while an agent is on duty, paused or not. The tray icon then offers Open and Quit. Users with no agent on duty can turn on "Keep running in the background" (off by default). If no tray icon can be shown, the app quits, so it never runs unseen. (Added 2026-12-24.)
 
 ## Considered Options
 

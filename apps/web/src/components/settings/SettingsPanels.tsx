@@ -10,6 +10,7 @@ import { StorageSections } from "./StorageSettings";
 import { SkillFoldersEditor } from "./SkillFoldersEditor";
 import { useSkillFoldersMirror } from "./useSkillFoldersMirror";
 import { ResetSectionButton } from "./ResetSectionButton";
+import { BackgroundModeSettings } from "./BackgroundModeSettings";
 import { LoginItemSettings } from "./LoginItemSettings";
 import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
 import { SettingsBackupSettings } from "./SettingsBackupSettings";
@@ -2718,6 +2719,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               />
             ) : null}
             <LoginItemSettings />
+            <BackgroundModeSettings />
           </SettingsSection>
           <SettingsSection id="voice" title="Voice">
             <VoiceSettingsRow />
