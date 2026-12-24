@@ -3681,7 +3681,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
         </SettingsSection>
       ) : null}
       {page === "labs" ? (
-        <SettingsSection title="Labs">
+        <SettingsSection {...searchableSetting("labs")}>
           <ProjectChatSetting />
         </SettingsSection>
       ) : null}

@@ -50,6 +50,13 @@ describe("searchSettings", () => {
     expect(searchSettings(query).map((item) => item.id)).toContain("send-shortcut");
   });
 
+  it.each([
+    ["Project chat", "project-chat"],
+    ["Labs", "labs"],
+  ])("finds %s on the Labs page", (query, id) => {
+    expect(searchSettings(query)[0]).toMatchObject({ id, to: "/settings/labs" });
+  });
+
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);

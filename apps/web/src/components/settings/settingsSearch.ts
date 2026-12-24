@@ -1161,6 +1161,19 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["pull request trusted environments shared credentials permissions read actions"],
   },
   {
+    id: "labs",
+    title: "Labs",
+    to: "/settings/labs",
+    searchTerms: ["experimental beta preview features"],
+  },
+  {
+    id: "project-chat",
+    title: "Project chat",
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: ["labs experimental main chat per project"],
+  },
+  {
     id: "archive",
     title: "Archived chats",
     to: "/settings/archived",
