@@ -110,9 +110,7 @@ async function delegate(part) {
       arguments: { task, title: `Helper to ${part}`, userRequested: true },
     },
   });
-  const text = await started.text();
-  if (process.env.LEONIDAS_E2E_LOG)
-    NodeFS.appendFileSync(process.env.LEONIDAS_E2E_LOG, `${text}\n`);
+  await started.text();
 }
 
 async function scriptedReply(prompt, threadId, turnId) {
