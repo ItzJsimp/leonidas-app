@@ -44,28 +44,41 @@ export function findProjectForChangeRequest(
 export function resolvePullRequestPreviewTarget({
   environmentId,
   projects,
-  pullRequestsEnabled,
+  capabilities,
   url,
 }: {
   environmentId: EnvironmentId | null;
   projects: ReadonlyArray<EnvironmentProject>;
-  pullRequestsEnabled: boolean;
+  capabilities:
+    | {
+        readonly pullRequests?: boolean | undefined;
+        readonly threadPullRequests?: boolean | undefined;
+      }
+    | undefined;
   url: string;
 }): { environmentId: EnvironmentId; input: PullRequestRef } | null {
-  if (!pullRequestsEnabled || environmentId === null) return null;
+  if (capabilities?.pullRequests !== true || environmentId === null) return null;
   const parsed = parseChangeRequestUrl(url);
   if (parsed === null) return null;
-  const project = findProjectForChangeRequest(
-    projects.filter((candidate) => candidate.environmentId === environmentId),
-    parsed,
-  );
+  const candidates = projects.filter((candidate) => candidate.environmentId === environmentId);
+  const own = findProjectForChangeRequest(candidates, parsed);
+  // A fork's project is identified by its upstream, so its own pull requests match by host only.
+  // Servers with `threadPullRequests` read any repository on a project's host.
+  const project =
+    own ??
+    (capabilities.threadPullRequests === true
+      ? findProjectOnChangeRequestHost(candidates, parsed)
+      : undefined);
   if (project === undefined) return null;
   return {
     environmentId,
     input: {
       projectId: project.id,
       host: parsed.authority ?? parsed.host,
-      repository: sourceControlRepositorySelector(project.repositoryIdentity) ?? parsed.repository,
+      repository:
+        own === undefined
+          ? parsed.repository
+          : (sourceControlRepositorySelector(own.repositoryIdentity) ?? parsed.repository),
       number: parsed.number,
     },
   };
@@ -77,7 +90,7 @@ export function usePullRequestPreviewTarget(environmentId: EnvironmentId | null,
   return resolvePullRequestPreviewTarget({
     environmentId,
     projects,
-    pullRequestsEnabled: serverConfig?.environment.capabilities.pullRequests === true,
+    capabilities: serverConfig?.environment.capabilities,
     url,
   });
 }

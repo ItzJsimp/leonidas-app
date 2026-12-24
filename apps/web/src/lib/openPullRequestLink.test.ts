@@ -8,9 +8,10 @@ import {
   matchesLinkedPullRequestUrl,
   parseChangeRequestUrl,
   pullRequestCandidateUrlFromReferenceAutolink,
+  resolvePullRequestPreviewTarget,
   shouldOpenPullRequestExternally,
 } from "./openPullRequestLink";
-import { ProjectId, type RepositoryIdentity } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, type RepositoryIdentity } from "@t3tools/contracts";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 
 function repositoryIdentity(
@@ -24,6 +25,43 @@ function repositoryIdentity(
     locator: { source: "git-remote", remoteName: "origin", remoteUrl },
   };
 }
+
+describe("resolvePullRequestPreviewTarget", () => {
+  const environmentId = EnvironmentId.make("environment");
+  const forkProject = {
+    id: ProjectId.make("fork"),
+    environmentId,
+    repositoryIdentity: {
+      ...repositoryIdentity("github", "github.com/parent/app", "https://github.com/parent/app.git"),
+      displayName: "parent/app",
+    },
+  } as never;
+  const resolve = (url: string, threadPullRequests: boolean) =>
+    resolvePullRequestPreviewTarget({
+      environmentId,
+      projects: [forkProject],
+      capabilities: { pullRequests: true, threadPullRequests },
+      url,
+    });
+
+  it("previews a pull request opened in the fork itself, not only in its upstream", () => {
+    const url = "https://github.com/me/app/pull/7";
+    expect(resolve(url, true)?.input).toEqual({
+      projectId: "fork",
+      host: "github.com",
+      repository: "me/app",
+      number: 7,
+    });
+    expect(resolve(url, false)).toBeNull();
+    expect(resolve("https://github.com/parent/app/pull/8", false)?.input.repository).toBe(
+      "parent/app",
+    );
+  });
+
+  it("does not preview a pull request on a host that no project uses", () => {
+    expect(resolve("https://github.acme.test/me/app/pull/7", true)).toBeNull();
+  });
+});
 
 describe("gitHubPullRequestBrowserUrl", () => {
   it("uses the requested GitHub repository instead of the project's default repository", () => {
