@@ -678,7 +678,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       data-pending-user-input-merged={merged ? "true" : undefined}
       data-pending-user-input-active-index={progress.questionIndex}
       className={cn(
-        "flex w-full min-w-0 flex-col overflow-hidden",
+        // Eases in once when the question arrives. A step to the next question stays still.
+        "flex w-full min-w-0 flex-col overflow-hidden transition-[opacity,translate] duration-240 ease-drawer starting:opacity-0 motion-safe:starting:translate-y-2",
         merged ? "rounded-[inherit]" : "rounded-2xl border border-border bg-card",
       )}
     >

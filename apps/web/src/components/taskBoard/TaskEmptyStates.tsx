@@ -50,7 +50,9 @@ export function TasksEmpty(props: TasksEmptyContext & { icon: ReactNode }) {
     <div className="grid gap-4">
       <Empty>
         <EmptyHeader>
-          <EmptyMedia variant="icon">{props.icon}</EmptyMedia>
+          <EmptyMedia variant="icon" fan={bare}>
+            {props.icon}
+          </EmptyMedia>
           <EmptyTitle>{title}</EmptyTitle>
           <EmptyDescription>{description}</EmptyDescription>
         </EmptyHeader>
@@ -80,7 +82,7 @@ export function RoadmapEmpty(props: { name: string; slug: string }) {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia variant="icon" fan>
           <RouteIcon />
         </EmptyMedia>
         <EmptyTitle>No update plan yet</EmptyTitle>

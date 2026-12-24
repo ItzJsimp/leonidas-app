@@ -6022,6 +6022,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {activePendingApproval ? (
                   <ComposerBanner.Row
                     layout="approval"
+                    // Only the row fades: opacity on the tray would switch its glass blur off.
+                    className="transition-opacity duration-150 ease-out-strong starting:opacity-0"
                     data-chat-composer-collapsed-controls="true"
                   >
                     <ComposerBanner.Icon>

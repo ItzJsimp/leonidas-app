@@ -246,7 +246,7 @@ export function ScribeRewriteTab({ environmentId, live }: ScribeTabProps) {
         {draft.length === 0 ? (
           <Empty size="compact">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
+              <EmptyMedia variant="icon" fan>
                 <WandSparklesIcon />
               </EmptyMedia>
               <EmptyTitle>No presets</EmptyTitle>

@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -161,12 +160,12 @@ export function SpotlightFrame({
   const left = rect
     ? Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
     : (window.innerWidth - width) / 2;
-  const placement: CSSProperties = !rect
-    ? { left, top: "50%", transform: "translateY(-50%)" }
-    : {
-        left,
-        ...(above ? { bottom: window.innerHeight - rect.top + 14 } : { top: rect.bottom + 14 }),
-      };
+  // One `translate` for every placement, so the card can glide from any stop to any other.
+  const top = !rect
+    ? `calc(${window.innerHeight / 2}px - 50%)`
+    : above
+      ? `calc(${rect.top - 14}px - 100%)`
+      : `${rect.bottom + 14}px`;
 
   // Where the card would sit with no nudge, from numbers, so a nudge never changes the answer.
   // It runs after each render, because new text changes the card height.
@@ -174,7 +173,7 @@ export function SpotlightFrame({
     const height = cardRef.current?.offsetHeight ?? 0;
     const help = document.querySelector(".leo-help:not(.leo-help-panel)")?.getBoundingClientRect();
     if (!help || help.width === 0 || height === 0) return setNudge(null);
-    const top = !rect
+    const cardTop = !rect
       ? (window.innerHeight - height) / 2
       : above
         ? rect.top - 14 - height
@@ -182,8 +181,8 @@ export function SpotlightFrame({
     const overlaps =
       left < help.right + 8 &&
       left + width > help.left - 8 &&
-      top < help.bottom + 8 &&
-      top + height > help.top - 8;
+      cardTop < help.bottom + 8 &&
+      cardTop + height > help.top - 8;
     setNudge(overlaps ? Math.max(8, help.left - 8 - width) : null);
   });
 
@@ -197,7 +196,7 @@ export function SpotlightFrame({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Popup
           initialFocus={initialFocus}
-          className="fixed inset-0 z-50 outline-none"
+          className="fixed inset-0 z-50 transition-opacity duration-240 ease-drawer outline-none starting:opacity-0"
           data-slot="spotlight"
         >
           {rect ? (
@@ -206,11 +205,10 @@ export function SpotlightFrame({
               tabIndex={-1}
               aria-hidden
               onClick={onHole}
-              className="absolute cursor-pointer rounded-lg outline-2 outline-white"
+              className="absolute top-0 left-0 cursor-pointer rounded-lg outline-2 outline-white transition-[translate] duration-240 ease-drawer motion-reduce:transition-none"
               style={{
                 boxShadow: "0 0 0 200vmax rgb(0 0 0 / 0.66)",
-                left: rect.left - 5,
-                top: rect.top - 5,
+                translate: `${rect.left - 5}px ${rect.top - 5}px`,
                 width: rect.width + 10,
                 height: rect.height + 10,
               }}
@@ -220,8 +218,8 @@ export function SpotlightFrame({
           )}
           <div
             ref={cardRef}
-            className="absolute flex flex-col gap-2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg"
-            style={{ ...placement, ...(nudge !== null ? { left: nudge } : {}), width }}
+            className="absolute top-0 left-0 flex flex-col gap-2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg transition-[translate,scale] duration-240 ease-drawer starting:scale-97 motion-reduce:transition-none"
+            style={{ translate: `${nudge ?? left}px ${top}`, width }}
           >
             {children}
           </div>

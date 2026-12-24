@@ -166,8 +166,11 @@ export function ChecklistBar({ checklist }: { readonly checklist: TaskBoardTask[
         className="h-1 w-16 overflow-hidden rounded-full bg-muted-foreground/70"
       >
         <div
-          className={cn("h-full rounded-full", percent >= 100 ? "bg-success" : "bg-state")}
-          style={{ width: `${percent}%` }}
+          className={cn(
+            "h-full w-full rounded-full transition-transform duration-240 ease-drawer motion-reduce:transition-none",
+            percent >= 100 ? "bg-success" : "bg-state",
+          )}
+          style={{ transform: `translateX(${percent - 100}%)` }}
         />
       </div>
       <span className="tabular-nums">
