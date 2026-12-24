@@ -183,12 +183,11 @@ export function applyEarlyMotionPreference(
       "client-settings.json",
     );
     const parsed = decodeEarlyMotionSettingsJson(input.readFileString(path));
-    if ((parsed.settings ?? parsed).alwaysAnimate === true) {
-      input.commandLine.appendSwitch("force-prefers-no-reduced-motion");
-    }
+    if ((parsed.settings ?? parsed).alwaysAnimate === false) return;
   } catch {
-    // First launch or unreadable settings: follow the system preference.
+    // First launch or unreadable settings: keep the default, which is on.
   }
+  input.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 }
 
 /** Remember the explicit Chromium scale across AppImage updates, which drop launch arguments. */
