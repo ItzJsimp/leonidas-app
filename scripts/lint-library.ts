@@ -35,7 +35,7 @@ function frontmatterLicense(text: string): string | undefined {
 const JOB_IDS: ReadonlySet<string> = new Set(SKILL_JOB_GROUPS.map(([id]) => id));
 
 /** `metadata.job` from the frontmatter: the Skills tab and the / menu group skills by it. */
-export function frontmatterJob(text: string): string | undefined {
+function frontmatterJob(text: string): string | undefined {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
   const metadata = /^metadata:[ \t]*\r?\n((?:[ \t]+.*(?:\r?\n|$))+)/m.exec(frontmatter)?.[1] ?? "";
   return /^[ \t]+job:[ \t]*"?([^"\r\n]*?)"?[ \t]*$/m.exec(metadata)?.[1] || undefined;

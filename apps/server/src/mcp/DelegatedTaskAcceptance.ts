@@ -1,4 +1,5 @@
 import type { OrchestratorMcpAcceptanceResult } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as NodeProcess from "node:process";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -25,23 +26,35 @@ export class DelegatedTaskAcceptance extends Context.Service<
       cwd: string | null,
       checkedAt: string,
     ) => Effect.Effect<Option.Option<OrchestratorMcpAcceptanceResult>>;
+    /** The task's check and its verdict so far, without running it. */
+    readonly lookup: (taskId: string) => Effect.Effect<
+      Option.Option<{
+        readonly command: string;
+        readonly result: OrchestratorMcpAcceptanceResult | null;
+      }>
+    >;
   }
 >()("t3/mcp/DelegatedTaskAcceptance") {}
 
-// On Windows the command goes in through stdin: argument quoting would mangle
-// any command that holds quotes or spaces. `exit /b` carries the last exit code.
-const shellInvocation = (command: string) =>
+// Agents on Windows write PowerShell, which cmd can exit 0 on without running the check. It goes
+// in encoded, so no quoting changes it. An error, or a last command that failed, fails the check.
+const powershellArgs = (command: string) => [
+  "-NoProfile",
+  "-NonInteractive",
+  "-EncodedCommand",
+  Buffer.from(
+    `$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n${command}\nif (-not $?) { exit 1 }\nexit [int]$LASTEXITCODE`,
+    "utf16le",
+  ).toString("base64"),
+];
+
+const shellInvocations = (command: string) =>
   NodeProcess.platform === "win32"
-    ? {
-        command: "cmd",
-        args: ["/d", "/q"],
-        stdin: `${command}
-
-exit /b %errorlevel%
-
-`,
-      }
-    : { command: "sh", args: ["-c", command], stdin: undefined };
+    ? ["pwsh.exe", "powershell.exe"].map((shell) => ({
+        command: shell,
+        args: powershellArgs(command),
+      }))
+    : [{ command: "sh", args: ["-c", command] }];
 
 const tail = (text: string) =>
   text.length > OUTPUT_TAIL_CHARS ? text.slice(text.length - OUTPUT_TAIL_CHARS) : text;
@@ -65,35 +78,55 @@ export const make = Effect.gen(function* () {
           exitCode: null,
           outputTail: "The task has no worktree to run the check in.",
         })
-      : processes
-          .run({
-            ...shellInvocation(command),
-            cwd,
-            timeout: CHECK_TIMEOUT,
-            timeoutBehavior: "timedOutResult",
-            outputMode: "truncate",
-            maxOutputBytes: 64 * 1024,
-          })
-          .pipe(
-            Effect.map((output) => ({
-              verdict: output.timedOut
-                ? ("error" as const)
-                : output.code === 0
-                  ? ("pass" as const)
-                  : ("fail" as const),
-              exitCode: output.code === null ? null : Number(output.code),
-              outputTail: output.timedOut
-                ? `The check timed out after ${CHECK_TIMEOUT}.`
-                : tail(`${output.stdout}${output.stderr}`),
-            })),
-            Effect.catch((error) =>
-              Effect.succeed({
-                verdict: "error" as const,
-                exitCode: null,
-                outputTail: tail(error.message),
-              }),
-            ),
-          );
+      : Effect.firstSuccessOf(
+          // The next shell is tried only when one cannot start.
+          shellInvocations(command).map((invocation) =>
+            processes.run({
+              ...invocation,
+              cwd,
+              timeout: CHECK_TIMEOUT,
+              timeoutBehavior: "timedOutResult",
+              outputMode: "truncate",
+              maxOutputBytes: 64 * 1024,
+            }),
+          ),
+        ).pipe(
+          Effect.map((output) => ({
+            verdict: output.timedOut
+              ? ("error" as const)
+              : output.code === 0
+                ? ("pass" as const)
+                : ("fail" as const),
+            exitCode: output.code === null ? null : Number(output.code),
+            outputTail: output.timedOut
+              ? `The check timed out after ${CHECK_TIMEOUT}.`
+              : tail(`${output.stdout}${output.stderr}`),
+          })),
+          Effect.catch((error) =>
+            Effect.succeed({
+              verdict: "error" as const,
+              exitCode: null,
+              outputTail: tail(error.message),
+            }),
+          ),
+        );
+
+  // The finishing helper and a status read can ask at once; the check still runs once.
+  const lock = yield* KeyedLock.make<string>();
+  const readRow = (taskId: string) =>
+    sql<AcceptanceRow>`
+      SELECT command, verdict, exit_code, output_tail
+      FROM delegated_task_acceptance WHERE task_id = ${taskId}
+    `.pipe(Effect.map((rows) => rows[0]));
+  const resultOf = (row: AcceptanceRow): OrchestratorMcpAcceptanceResult | null =>
+    row.verdict === null
+      ? null
+      : {
+          command: row.command,
+          verdict: row.verdict,
+          exitCode: row.exit_code,
+          outputTail: row.output_tail ?? "",
+        };
 
   return DelegatedTaskAcceptance.of({
     register: (taskId, command) =>
@@ -105,34 +138,40 @@ export const make = Effect.gen(function* () {
         Effect.asVoid,
         Effect.catch((error) => Effect.logWarning("acceptance check not saved", error)),
       ),
-    evaluate: (taskId, cwd, checkedAt) =>
-      Effect.gen(function* () {
-        const rows = yield* sql<AcceptanceRow>`
-          SELECT command, verdict, exit_code, output_tail
-          FROM delegated_task_acceptance WHERE task_id = ${taskId}
-        `;
-        const row = rows[0];
-        if (row === undefined) return Option.none();
-        if (row.verdict !== null) {
-          return Option.some({
-            command: row.command,
-            verdict: row.verdict,
-            exitCode: row.exit_code,
-            outputTail: row.output_tail ?? "",
-          });
-        }
-        const result = yield* run(row.command, cwd);
-        yield* sql`
-          UPDATE delegated_task_acceptance
-          SET verdict = ${result.verdict}, exit_code = ${result.exitCode},
-            output_tail = ${result.outputTail}, checked_at = ${checkedAt}
-          WHERE task_id = ${taskId}
-        `;
-        return Option.some({ command: row.command, ...result });
-      }).pipe(
+    lookup: (taskId) =>
+      readRow(taskId).pipe(
+        Effect.map((row) =>
+          row === undefined
+            ? Option.none()
+            : Option.some({ command: row.command, result: resultOf(row) }),
+        ),
         Effect.catch((error) =>
-          Effect.logWarning("acceptance check failed to read or save", error).pipe(
+          Effect.logWarning("acceptance check failed to read", error).pipe(
             Effect.as(Option.none()),
+          ),
+        ),
+      ),
+    evaluate: (taskId, cwd, checkedAt) =>
+      lock.withLock(
+        taskId,
+        Effect.gen(function* () {
+          const row = yield* readRow(taskId);
+          if (row === undefined) return Option.none();
+          const stored = resultOf(row);
+          if (stored !== null) return Option.some(stored);
+          const result = yield* run(row.command, cwd);
+          yield* sql`
+            UPDATE delegated_task_acceptance
+            SET verdict = ${result.verdict}, exit_code = ${result.exitCode},
+              output_tail = ${result.outputTail}, checked_at = ${checkedAt}
+            WHERE task_id = ${taskId}
+          `;
+          return Option.some({ command: row.command, ...result });
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("acceptance check failed to read or save", error).pipe(
+              Effect.as(Option.none()),
+            ),
           ),
         ),
       ),

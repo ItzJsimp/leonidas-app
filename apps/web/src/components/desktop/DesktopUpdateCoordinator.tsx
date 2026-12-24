@@ -39,7 +39,7 @@ export function DesktopUpdateCoordinator() {
     void Promise.resolve(window.desktopBridge?.setAutoInstall(autoUpdateWhenSafe)).catch(() => {});
   }, [autoUpdateWhenSafe]);
 
-  // Settings > About > Preview opens the same window with the newest notes.
+  // Settings > System > Preview opens the same window with the newest notes.
   useEffect(
     () =>
       onWhatsNewPreviewRequested(() => {

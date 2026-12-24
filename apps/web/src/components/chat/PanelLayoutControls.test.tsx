@@ -26,15 +26,15 @@ const props: PanelLayoutControlsProps = {
 const countButtons = (html: string) => html.match(/<button\b/g)?.length ?? 0;
 
 describe("PanelLayoutControls", () => {
-  it("groups the layout, terminal and side panel toggles into one menu on a chat pane", () => {
+  it("gives the terminal and side panel their own icons next to the layout menu", () => {
     const html = renderToStaticMarkup(
       <PanelLayoutControls {...props} showSplitLayoutControl showTerminalControl />,
     );
     expect(html).toContain('aria-label="Choose pane layout"');
-    expect(html).not.toContain("Show or hide the terminal");
-    expect(html).not.toContain("Show or hide the side panel");
-    // The layout menu and chat details; the chat header adds the bell and split view.
-    expect(countButtons(html)).toBe(2);
+    expect(html).toContain("Show or hide the terminal");
+    expect(html).toContain("Show or hide the side panel");
+    // Layout menu, chat details, terminal and side panel.
+    expect(countButtons(html)).toBe(4);
   });
 
   it("keeps the terminal and side panel toggles where there is no layout menu", () => {

@@ -61,6 +61,15 @@ export function hasThreadLinks(markdown: string): boolean {
   return markdown.includes(`](${THREAD_LINK_HREF_PREFIX}`);
 }
 
+/** Every chat a message links, once each and in order. A link inside code is skipped. */
+export function listThreadLinks(markdown: string): ThreadId[] {
+  if (!hasThreadLinks(markdown)) return [];
+  const ids = Array.from(markdown.matchAll(THREAD_LINK_OUTSIDE_CODE), ({ groups }) =>
+    groups?.href === undefined ? null : parseThreadLinkHref(groups.href),
+  );
+  return [...new Set(ids.filter((id) => id !== null))];
+}
+
 export function relabelThreadLinks(
   markdown: string,
   title: (threadId: ThreadId) => string | undefined,

@@ -701,6 +701,8 @@ const sidebarMenuButtonVariants = cva(
       },
       variant: {
         default: "font-medium text-sidebar-muted-foreground/80",
+        // Settings: icon and name keep one color. Only the gray background marks hover and the open row.
+        nav: "font-normal text-sidebar-foreground [--sidebar-icon-color:currentColor] hover:bg-foreground/6 active:bg-foreground/12 data-[active=true]:bg-foreground/12 data-[active=true]:font-normal",
         outline: "bg-sidebar-control-surface ring-1 ring-sidebar-border",
       },
     },

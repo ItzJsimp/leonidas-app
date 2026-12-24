@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Sheet, SheetPopup } from "./ui/sheet";
 
@@ -8,6 +8,7 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
+  const popupRef = useRef<HTMLDivElement>(null);
   return (
     <Sheet
       open={props.open}
@@ -18,6 +19,14 @@ export function RightPanelSheet(props: {
       }}
     >
       <SheetPopup
+        ref={popupRef}
+        // The first control is the first tab's close button. Focus there scrolls the open tab
+        // out of view and leaves one Enter press away from closing the wrong tab.
+        initialFocus={() =>
+          popupRef.current?.querySelector<HTMLElement>("[data-surface-launcher-keys]") ??
+          popupRef.current
+        }
+        style={{ outline: "none" }}
         transitionDurationMs={props.animationDurationMs}
         side="right"
         showCloseButton={false}

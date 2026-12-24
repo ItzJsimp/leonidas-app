@@ -51,7 +51,7 @@ import { DutyEditor } from "./DutyEditor";
 import { DutyFeed } from "./DutyFeed";
 import { SubagentEditor, writeFailureMessage } from "./SubagentEditor";
 import { knownFreeModels } from "./subagentEdit.logic";
-import { formatStartCost, modelDisplayName } from "./spawnApproval.logic";
+import { formatStartCost } from "./spawnApproval.logic";
 import {
   countReady,
   entryId,

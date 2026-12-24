@@ -6,6 +6,9 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { ArrowLeftIcon, ArrowUpRightIcon } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { Button } from "../ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { useClientSettings } from "../../hooks/useSettings";
+import { formatChatTimestampTooltip } from "../../timestampFormat";
 import {
   Dialog,
   DialogDescription,
@@ -37,6 +40,32 @@ export function openReleaseHistoryDialog(): void {
 
 function closeReleaseHistoryDialog(): void {
   appAtomRegistry.set(releaseHistoryDialogOpenAtom, false);
+}
+
+/** A popover, not a tooltip: it also opens on tap, so a phone can read the time. */
+function ReleaseDate({ publishedAt }: { readonly publishedAt: string }) {
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const date = formatFriendlyReleaseDate(publishedAt);
+  if (!date) return null;
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={200}
+        render={
+          <button
+            type="button"
+            className="relative cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5"
+          />
+        }
+      >
+        <time dateTime={publishedAt}>{date}</time>
+      </PopoverTrigger>
+      <PopoverPopup tooltipStyle side="top">
+        {formatChatTimestampTooltip(publishedAt, timestampFormat)}
+      </PopoverPopup>
+    </Popover>
+  );
 }
 
 /** Load notes only when opened, with bounded pages and a retry for network failures. */
@@ -121,9 +150,13 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
           ) : null}
           <DialogTitle>{selected ? selected.article.title : "Update history"}</DialogTitle>
           <DialogDescription>
-            {selected
-              ? `Version ${selected.version} · ${formatFriendlyReleaseDate(selected.publishedAt)}`
-              : "See what is new and what we fixed in each update."}
+            {selected ? (
+              <>
+                Version {selected.version} · <ReleaseDate publishedAt={selected.publishedAt} />
+              </>
+            ) : (
+              "See what is new and what we fixed in each update."
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel className="max-h-[65dvh]">
@@ -191,11 +224,7 @@ function ReleaseHistoryDialog({ onClose }: { readonly onClose?: () => void }) {
                         {index === 0 ? (
                           <span className="font-medium text-foreground">Latest</span>
                         ) : null}
-                        {entry.publishedAt ? (
-                          <time dateTime={entry.publishedAt}>
-                            {formatFriendlyReleaseDate(entry.publishedAt)}
-                          </time>
-                        ) : null}
+                        <ReleaseDate publishedAt={entry.publishedAt} />
                       </div>
                       <h3 className="text-xl font-semibold tracking-tight">
                         {entry.article.title}

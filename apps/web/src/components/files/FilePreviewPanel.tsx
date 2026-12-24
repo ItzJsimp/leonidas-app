@@ -55,11 +55,13 @@ import { MediaActions, type MediaActionSource } from "~/components/media/MediaAc
 import { MorphIcon } from "~/components/MorphIcon";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { useClientSettings, useUpdateClientSettings } from "~/hooks/useSettings";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useTheme } from "~/hooks/useTheme";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { resolveDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
+import { FILES_PANEL_ATTRIBUTE } from "~/lib/previewFocus";
 import { cn } from "~/lib/utils";
 import type { ChatFileAttachment } from "~/types";
 import { isAbsolutePath } from "@t3tools/shared/path";
@@ -69,6 +71,7 @@ import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment } from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { previewEnvironment } from "~/state/preview";
@@ -83,6 +86,8 @@ import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
 import { FileConflictBar } from "./FileConflictBar";
+import { FileEditorStatusBar } from "./FileEditorStatusBar";
+import { isFileFindOpen, openFileFind, useFileEditorShortcuts } from "./fileEditorShortcuts";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { RenderedMarkdownSurface } from "./RenderedMarkdownSurface";
 import {
@@ -96,6 +101,7 @@ import {
 } from "./fileCommentAnnotations";
 import { installFileEditorDismissal } from "./fileEditorDismissal";
 import {
+  FILE_FIND_UNSAFE_CSS,
   FILE_LINK_REVEAL_ATTRIBUTE,
   FILE_LINK_REVEAL_UNSAFE_CSS,
   FILE_SURFACE_SUBHEADER_CLASS,
@@ -598,6 +604,8 @@ function useFileLineReveal(
   );
 }
 
+const FILE_EDITOR_UNSAFE_CSS = `${FILE_LINK_REVEAL_UNSAFE_CSS}${FILE_FIND_UNSAFE_CSS}`;
+
 const createFileEditor: EditorFactory<FileCommentAnnotationGroup, undefined> = (
   editorType,
   options,
@@ -709,6 +717,7 @@ function EditableFileSurface({
     relativePath,
     onPendingChange,
   });
+  useFileEditorShortcuts({ onSave: saveCoordinator.flush, findRoot: surfaceRef });
   // The editor owns the draft, so its own edits echoing back through the file
   // query keep the file identity. Only a change from elsewhere replaces it.
   const [externalFile, setExternalFile] = useState(() =>
@@ -915,7 +924,19 @@ function EditableFileSurface({
         relativePath={relativePath}
         saveCoordinator={saveCoordinator}
       />
-      <div ref={surfaceRef} className="flex min-h-0 flex-1">
+      <div
+        ref={surfaceRef}
+        className="flex min-h-0 flex-1 flex-col"
+        onKeyDown={(event) => {
+          // Pierre's own fields report its host element. A comment box reports itself.
+          const inEditor = (event.target as HTMLElement).localName === "diffs-container";
+          if (event.key !== "Escape" || !event.defaultPrevented || !inEditor) return;
+          // Closing the find panel removes the focused field, so return to the text.
+          if (!isFileFindOpen(surfaceRef.current)) {
+            editorRef.current?.focus({ preventScroll: true });
+          }
+        }}
+      >
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
           config={{
@@ -939,7 +960,7 @@ function EditableFileSurface({
               theme: resolveDiffThemeName(resolvedTheme),
               preferredHighlighter: PREFERRED_HIGHLIGHTER,
               themeType: resolvedTheme,
-              unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
+              unsafeCSS: FILE_EDITOR_UNSAFE_CSS,
               onPostRender: handlePostRender,
             }}
             selectedLines={selectedRange}
@@ -962,6 +983,13 @@ function EditableFileSurface({
             className="min-h-full"
           />
         </Virtualizer>
+        <FileEditorStatusBar
+          environmentId={environmentId}
+          cwd={cwd}
+          relativePath={relativePath}
+          onSave={saveCoordinator.flush}
+          onFind={() => openFileFind(surfaceRef.current)}
+        />
       </div>
     </EditProvider>
   );
@@ -1058,7 +1086,11 @@ export default function FilePreviewPanel({
   const isDirectory = file.isNotFile && !isHostFile;
   // Everything preview-related keys off previewPath; a folder has no preview.
   const previewPath = isDirectory ? null : relativePath;
-  const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
+  const [wideExplorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
+  // A phone has no room for both, so the list covers the file until the user picks another one.
+  const isPhone = useMediaQuery("max-sm");
+  const [phoneExplorerPath, setPhoneExplorerPath] = useState<string | null>(null);
+  const explorerOpen = isPhone ? phoneExplorerPath === relativePath : wideExplorerOpen;
   const showExplorer = shouldShowFileExplorer({
     relativePath: previewPath,
     explorerOpen,
@@ -1173,6 +1205,10 @@ export default function FilePreviewPanel({
   }, [relativePath]);
 
   const toggleExplorer = () => {
+    if (isPhone) {
+      setPhoneExplorerPath(explorerOpen ? null : relativePath);
+      return;
+    }
     setExplorerOpen((current) => {
       const next = !current;
       try {
@@ -1235,7 +1271,10 @@ export default function FilePreviewPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+    <div
+      {...{ [FILES_PANEL_ATTRIBUTE]: "" }}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+    >
       {relativePath && attachment === undefined ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
           <ScrollArea
@@ -1329,7 +1368,10 @@ export default function FilePreviewPanel({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
+          className={cn(
+            "min-w-0 flex-1 flex-col overflow-hidden",
+            previewPath && !(isPhone && showExplorer) ? "flex" : "hidden",
+          )}
         >
           {isDirectory ? null : relativePath && attachment ? (
             <AttachmentFilePreview
@@ -1514,7 +1556,7 @@ export default function FilePreviewPanel({
           <aside
             className={cn(
               "flex min-h-0 shrink-0 bg-background",
-              previewPath
+              previewPath && !isPhone
                 ? "w-[min(22rem,46%)] min-w-64 border-l border-border/60"
                 : "min-w-0 flex-1",
             )}
@@ -1527,6 +1569,14 @@ export default function FilePreviewPanel({
               selectedPath={relativePath}
               selectedPathRevealId={revealRequestId}
               onOpenFile={onOpenFile}
+              {...(canWriteFiles
+                ? {
+                    onFileRenamed: (from: string, to: string) => {
+                      onPendingChange(from, false);
+                      useRightPanelStore.getState().renameFile(threadRef, from, to);
+                    },
+                  }
+                : {})}
               workspaceMutationId={workspaceMutationId}
               {...(previewPath && !isMedia && !isPdf
                 ? {

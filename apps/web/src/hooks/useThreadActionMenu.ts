@@ -116,7 +116,6 @@ export function useThreadActionMenu(input: {
     reportFailure: false,
   });
   const handleNewThread = useNewThreadHandler();
-  const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onCopy: ({ path }) => {
@@ -346,18 +345,16 @@ export function useThreadActionMenu(input: {
             return;
           }
           case "delete": {
-            if (confirmThreadDelete) {
-              const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(
-                  [
-                    `Delete chat "${thread.title}"?`,
-                    "This permanently deletes the messages in this chat.",
-                  ].join("\n"),
-                  { variant: "destructive" },
-                ),
-              );
-              if (confirmed._tag === "Failure" || !confirmed.value) return;
-            }
+            const confirmed = await settlePromise(() =>
+              api.dialogs.confirm(
+                [
+                  `Delete chat "${thread.title}"?`,
+                  "This permanently deletes the messages in this chat.",
+                ].join("\n"),
+                { variant: "destructive" },
+              ),
+            );
+            if (confirmed._tag === "Failure" || !confirmed.value) return;
             const deleted = await deleteThread(threadRef);
             if (
               deleted._tag === "Failure" &&
@@ -378,7 +375,6 @@ export function useThreadActionMenu(input: {
     },
     [
       archiveThread,
-      confirmThreadDelete,
       unpinThread,
       copyBranchToClipboard,
       copyPathToClipboard,

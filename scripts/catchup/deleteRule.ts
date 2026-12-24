@@ -9,7 +9,7 @@ export function isTestFile(path: string): boolean {
 }
 
 /** Paths that are `deleted by them, modified by us` in the index of a merge in progress. */
-export function deletedByThem(cwd: string): string[] {
+function deletedByThem(cwd: string): string[] {
   const out = git(["status", "--porcelain=v1", "-z"], cwd);
   const paths: string[] = [];
   for (const entry of out.split("\0")) {
@@ -27,6 +27,8 @@ export interface DeleteRuleResult {
 export function applyDeleteRule(cwd: string, dryRun = false): DeleteRuleResult {
   const removed: string[] = [];
   const needDecision: string[] = [];
+  // T3 Code vendors library source here. Leonidas deleted it, so each merge must drop it again.
+  if (!dryRun) git(["rm", "-rqf", "--sparse", "--ignore-unmatch", "--", ".repos"], cwd);
   for (const path of deletedByThem(cwd)) {
     if (isTestFile(path)) {
       if (!dryRun) git(["rm", "-q", "--", path], cwd);

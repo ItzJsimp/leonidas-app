@@ -58,6 +58,78 @@ export const FILE_LINK_REVEAL_UNSAFE_CSS = `
   }
 `;
 
+/**
+ * Pierre's find panel in house tokens, with phone-size targets on touch screens. Pierre's own
+ * rules sit outside its CSS layers, so only `!important` wins over them.
+ */
+export const FILE_FIND_UNSAFE_CSS = `
+  [data-search-panel] [data-editor-widget] {
+    --diffs-widget-bg: var(--popover) !important;
+    --diffs-widget-fg: var(--popover-foreground) !important;
+    --diffs-widget-border: var(--border) !important;
+    font-family: var(--font-sans) !important;
+    padding: 6px !important;
+  }
+
+  [data-search-panel] [data-input-box] input {
+    background-color: var(--background) !important;
+    border-color: var(--input) !important;
+    color: var(--foreground) !important;
+  }
+
+  [data-search-panel] :is(input, button):focus-visible {
+    outline: 2px solid var(--ring) !important;
+    outline-offset: -2px !important;
+  }
+
+  [data-search-panel] [data-search-icon][aria-pressed="true"] {
+    background-color: var(--accent) !important;
+    color: var(--foreground) !important;
+  }
+
+  [data-search-panel] [data-matches] {
+    color: var(--muted-foreground) !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  @media (pointer: coarse) {
+    [data-search-panel] [data-editor-widget] {
+      max-width: calc(100% - 16px) !important;
+      margin-inline: auto !important;
+    }
+
+    [data-search-panel] [data-search-icon] {
+      --diffs-search-icon-size: 44px !important;
+    }
+
+    [data-search-panel] [data-search-toggles] [data-search-icon] {
+      --diffs-search-icon-size: 36px !important;
+    }
+
+    [data-search-panel] [data-search-close] {
+      top: 10px !important;
+      right: 10px !important;
+      transform: none !important;
+      background-color: transparent !important;
+      color: var(--foreground) !important;
+    }
+
+    /* 16px stops iPhone Safari from zooming the page into the field. */
+    [data-search-panel] [data-input-box] input {
+      font-size: 16px !important;
+      line-height: 42px !important;
+    }
+
+    [data-search-panel] [data-input-box][data-find] {
+      margin-inline-end: 48px !important;
+    }
+
+    [data-search-panel] [data-input-box][data-find] input {
+      padding-inline-end: 118px !important;
+    }
+  }
+`;
+
 export function FileSurfaceAction(props: {
   readonly label: string;
   readonly pressed?: boolean;

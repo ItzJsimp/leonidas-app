@@ -43,6 +43,28 @@ export function deviceHubReadiness(state: DeviceServiceState) {
   return { ready, busy };
 }
 
+/** `Mac Studio · iOS 26.1`: where a device lives. A host can leave before its devices do. */
+export function deviceHostLine(
+  hosts: ReadonlyArray<Pick<DeviceServiceState["hosts"][number], "id" | "label">>,
+  device: Pick<DeviceServiceState["devices"][number], "hostId" | "version">,
+) {
+  const label = hosts.find((host) => host.id === device.hostId)?.label ?? "Device computer";
+  return `${label} · ${device.version}`;
+}
+
+/** The Android hint adds to a list of other devices. With no devices the empty state speaks alone. */
+export function showsAndroidHint(state: DeviceServiceState) {
+  return (
+    deviceHubReadiness(state).ready &&
+    state.devices.length > 0 &&
+    !isAndroidDiscoveryUncertain(state) &&
+    !state.devices.some((device) => device.platform === "android") &&
+    !state.hosts.some((host) =>
+      host.platforms.some((platform) => platform.platform === "android" && !platform.available),
+    )
+  );
+}
+
 /** A ready host keeps its devices usable but may still carry a discovery warning. */
 export function deviceHostDiagnostics(
   hosts: ReadonlyArray<Pick<DeviceServiceState["hosts"][number], "id" | "label">>,

@@ -112,8 +112,6 @@ import { cn } from "~/lib/utils";
 
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
-
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import {
@@ -181,7 +179,6 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END = {
     layout: true,
   },
 } as const satisfies MaintainScrollAtEndOptions;
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
 // Streamed text lands a paragraph at a time. A smooth scroll to the end
 // turns each landing into a short glide instead of a jump. Thread switches
@@ -671,7 +668,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     readonly workspaceRoot: string | undefined;
     readonly projection: MessagesTimelineRowsProjection;
   } | null>(null);
-  const showStepUpdates = useClientSettings((settings) => settings.showStepUpdates);
+  // Find has to reach a running turn's steps, so it shows them for as long as it is open.
+  const simpleActivity =
+    useClientSettings((settings) => settings.agentActivity) === "simple" && !findActive;
   const rawRows = useMemo(() => {
     const previous = rowsProjectionRef.current;
     const projection = deriveMessagesTimelineRowsWithState(
@@ -688,7 +687,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         turnDiffSummaries,
         supportsConversationRollback,
         worktreeSetup,
-        showStepUpdates,
+        simpleActivity,
       },
       previous?.threadKey === listIdentityKey && previous.workspaceRoot === workspaceRoot
         ? previous.projection
@@ -712,7 +711,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     turnDiffSummaries,
     supportsConversationRollback,
     worktreeSetup,
-    showStepUpdates,
+    simpleActivity,
   ]);
   const allRows = useStableRows(rawRows, listIdentityKey);
   // Rows before the newest handoff brief fold behind its card until the user opens them.

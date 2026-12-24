@@ -29,7 +29,6 @@ import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
 import * as ImagesHandlers from "./handlers.ts";
 import { ImagesToolkit } from "./tools.ts";
 
-const threadId = ThreadId.make("thread:images");
 const project: Project = {
   id: ProjectId.make("project:mcp-test"),
   title: "Images test",

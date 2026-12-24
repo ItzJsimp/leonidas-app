@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -23,9 +23,23 @@ import { HelpButton } from "./HelpButton";
 
 const text = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
 
+/** The button shows from 728 px. */
+async function renderOnDesktop(ui: Parameters<typeof render>[0]) {
+  await page.viewport(1280, 800);
+  return render(ui);
+}
+
 describe("Help button", () => {
+  it("shows on a desktop and not on a phone", async () => {
+    await using screen = await renderOnDesktop(<HelpButton />);
+    const button = screen.container.querySelector<HTMLElement>('[aria-label="Help"]')!;
+    await expect.element(button).toBeVisible();
+    await page.viewport(390, 844);
+    await expect.element(button).not.toBeVisible();
+  });
+
   it("answers a suggested question in under 200 ms with no AI and no network", async () => {
-    await using screen = await render(<HelpButton />);
+    await using screen = await renderOnDesktop(<HelpButton />);
     await screen.getByRole("button", { name: "Help" }).click();
     const question = screen.getByRole("button", { name: "What should I try first?" });
     await expect.element(question).toBeVisible();
@@ -43,7 +57,7 @@ describe("Help button", () => {
 
   it("offers the AI plan for another question and sends nothing until the click", async () => {
     vi.clearAllMocks();
-    await using screen = await render(<HelpButton />);
+    await using screen = await renderOnDesktop(<HelpButton />);
     await screen.getByRole("button", { name: "Help" }).click();
     await screen.getByRole("textbox").fill("Why did my job fail?");
     await userEvent.keyboard("{Enter}");
@@ -58,7 +72,7 @@ describe("Help button", () => {
   });
 
   it("works from the keyboard: open, ask, Esc, and focus returns to the ?", async () => {
-    await using screen = await render(<HelpButton />);
+    await using screen = await renderOnDesktop(<HelpButton />);
     const button = screen.getByRole("button", { name: "Help" }).element() as HTMLElement;
     button.focus();
     await userEvent.keyboard("{Enter}");
@@ -71,7 +85,7 @@ describe("Help button", () => {
   });
 
   it("points at the real button", async () => {
-    await using screen = await render(
+    await using screen = await renderOnDesktop(
       <>
         <button type="button" data-guide="automations-new">
           New

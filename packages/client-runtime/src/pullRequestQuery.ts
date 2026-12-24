@@ -36,6 +36,20 @@ function boundedNames(names: ReadonlyArray<string>): string[] {
     .filter((name) => name.length > 0);
 }
 
+/**
+ * A typed query split into the qualifiers the hosts can act on and the text that is left. Written
+ * GitHub's way (`label:foo`, `-label:"needs design"`, `author:octocat`, `draft:true`,
+ * `review:approved`, `status:success`) because a project's labels are its own and a menu cannot
+ * list them.
+ *
+ * A key this does not know is read as a label of that whole name: repositories namespace their
+ * labels with a colon, `size:XXL`, `area:web`, `vouch:trusted`, and someone typing one means
+ * the label, not a description that happens to contain it. `-size:XXL` excludes the same way.
+ *
+ * Quoting is the way back to plain text: `"size:XXL"` is searched for as written, which is what
+ * makes a literal search for a colon still possible. A known key whose value it does not take is
+ * text too, so a search for "status:" itself is still findable.
+ */
 export function parsePullRequestQuery(raw: string): {
   readonly text: string;
   readonly filters: PullRequestListFilters;
@@ -53,6 +67,8 @@ export function parsePullRequestQuery(raw: string): {
     const negated = qualifier?.[1] === "-";
     switch (value.length === 0 ? "" : (qualifier?.[2]?.toLowerCase() ?? "")) {
       case "label": {
+        // GitHub's own OR: `label:a,b` is one qualifier satisfied by either name. Negated, the
+        // comma excludes each, a row carrying any of them goes.
         const names = boundedNames(splitQualifierList(qualifier?.[3] ?? ""));
         if (names.length === 0) break;
         if (negated) excludedLabels.push(...names);
@@ -83,7 +99,12 @@ export function parsePullRequestQuery(raw: string): {
       case "":
         break;
       default:
+        // An unknown key, read as the namespaced label it almost always is. A pasted link is
+        // not one, `https://…` would otherwise become a label named after its own scheme.
         if (!value.startsWith("/")) {
+          // The key names the namespace, so the bare parts of `size:S,XS` are both sizes. A part
+          // that already carries a colon names its whole label, `size:S,size:XS` is the same
+          // pair written out, and prefixing it again would ask for `size:size:XS`.
           const names = boundedNames(
             splitQualifierList(qualifier?.[3] ?? "").map((name) =>
               name.includes(":") ? name : `${qualifier?.[2] ?? ""}:${name}`,

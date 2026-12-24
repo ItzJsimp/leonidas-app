@@ -7,6 +7,7 @@ import type {
   TaskBoardTask,
 } from "@t3tools/contracts";
 import { readStoppingPoint } from "@t3tools/shared/stoppingPoint";
+import { ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,6 +17,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import { PROOF_CLOSE_MARK, proofComplete } from "./proofClose.ts";
@@ -23,6 +25,7 @@ import { readDailyReview, reopenProofClose } from "./dailyReview.ts";
 import * as TaskBoardServiceModule from "./TaskBoardService.ts";
 import {
   explicitTaskId,
+  helpersStillWorking,
   isLoggableRequest,
   makeAutoLog,
   titleFromRequest,
@@ -91,6 +94,7 @@ const withBoard = <A, E, R>(
       worked?: Parameters<typeof makeAutoLog>[0]["worked"],
       notify?: Parameters<typeof makeAutoLog>[0]["notify"],
       commitsOf?: Parameters<typeof makeAutoLog>[0]["commitsOf"],
+      helpersWorking?: Parameters<typeof makeAutoLog>[0]["helpersWorking"],
     ) => ReturnType<typeof makeAutoLog>;
   }) => Effect.Effect<A, E, R>,
 ) =>
@@ -116,13 +120,14 @@ const withBoard = <A, E, R>(
           root,
           project,
           board,
-          newLog: (worked, notify, commitsOf) =>
+          newLog: (worked, notify, commitsOf, helpersWorking) =>
             makeAutoLog({
               taskBoard: board,
               allProjects: Effect.succeed([project]),
               ...(worked ? { worked } : {}),
               ...(notify ? { notify } : {}),
               ...(commitsOf ? { commitsOf } : {}),
+              ...(helpersWorking ? { helpersWorking } : {}),
             }),
         });
       }).pipe(
@@ -280,6 +285,79 @@ describe("TaskAutoLog persistence", () => {
         const [task] = (yield* board.workspace([project])).tasks;
         expect(task!.status).toBe("review");
         expect(notes(task!).filter((note) => note.includes("[run run-1]"))).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("keeps a Project chat's card in progress until its helper finishes", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const threadId = ThreadId.make("thread-1");
+        const at = yield* DateTime.now;
+        const helper = (status: string) =>
+          projections.apply({
+            id: `event:helper:${status}`,
+            type: "subagent.updated",
+            threadId,
+            occurredAt: at,
+            payload: { id: "node:helper", origin: "app_owned", status, threadId },
+          } as never);
+        yield* projections.apply({
+          id: "event:thread",
+          type: "thread.created",
+          threadId,
+          occurredAt: at,
+          payload: { id: threadId, projectChat: true, lineage: {}, deletedAt: null },
+        } as never);
+        yield* helper("running");
+        const log = newLog(undefined, undefined, undefined, helpersStillWorking(projections));
+        yield* linkedCard(board, project, "thread-1");
+        yield* log.handle(runEvent("thread-1", "run-1", "completed"));
+        expect((yield* board.workspace([project])).tasks[0]!.status).toBe("in_progress");
+        yield* helper("completed");
+        yield* log.handle(runEvent("thread-1", "run-2", "completed"));
+        expect((yield* board.workspace([project])).tasks[0]!.status).toBe("review");
+      }),
+    ).pipe(Effect.provide(ProjectionStore.layerMemory)),
+  );
+
+  it.effect("claims the card a helper works on and ticks only the item its check proves", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        const card = yield* board.cardCreate(
+          {
+            title: "Fix the typo in the readme",
+            actor: "Mob",
+            projectSlug: "leonidas-code",
+            gates: ["The readme reads right", "The docs build passes"],
+            overrideCheck: true,
+          },
+          [project],
+        );
+        const log = newLog();
+        const helper = (patch: Record<string, unknown>) =>
+          log.handle({
+            type: "subagent.updated",
+            payload: {
+              id: "node:helper",
+              threadId: "thread-1",
+              card: { id: card.id, gate: 1 },
+              ...patch,
+            },
+          } as unknown as AutoLogEvent);
+        const current = () =>
+          board.workspace([project]).pipe(Effect.map((workspace) => workspace.tasks[0]!));
+        yield* helper({ status: "running" });
+        expect((yield* current()).status).toBe("in_progress");
+        expect((yield* current()).claimedAgent?.threadId).toBe("thread-1");
+        yield* helper({ status: "completed", checkPassed: false });
+        expect((yield* current()).checklist?.done).toBe(0);
+        yield* helper({ status: "completed", checkPassed: true });
+        yield* helper({ status: "completed", checkPassed: true });
+        const done = yield* current();
+        expect(done.gates?.map((gate) => gate.done)).toEqual([true, false]);
+        expect(done.status).toBe("in_progress");
       }),
     ),
   );

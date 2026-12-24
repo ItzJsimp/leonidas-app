@@ -1,11 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { MaintenanceSettingsPanel } from "../components/settings/SettingsPanels";
-
-function SettingsMaintenanceRoute() {
-  return <MaintenanceSettingsPanel />;
-}
-
-export const Route = createFileRoute("/_chat/settings/maintenance")({
-  component: SettingsMaintenanceRoute,
-});
+// Now part of /settings/system; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/maintenance")({});

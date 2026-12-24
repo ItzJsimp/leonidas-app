@@ -32,7 +32,7 @@ export function SubagentModelPicker(props: {
           <Button
             variant="outline"
             size="sm"
-            className="w-72 justify-between"
+            className="w-72 max-w-full justify-between"
             aria-label={props["aria-label"]}
           />
         }

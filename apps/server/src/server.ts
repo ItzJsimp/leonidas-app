@@ -22,7 +22,6 @@ import * as ScribeEngine from "./scribe/ScribeEngine.ts";
 import * as VoiceLogMemory from "./scribe/VoiceLogMemory.ts";
 import * as ScribeStatus from "./scribe/ScribeStatus.ts";
 import * as ScribeSupervisor from "./scribe/ScribeSupervisor.ts";
-import * as Clock from "effect/Clock";
 import * as Random from "effect/Random";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -565,6 +564,8 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(ProviderEventIngestor.layerAnalytics),
   Layer.provide(layerCheckpointStore),
   Layer.provide(layerGitWorkflow),
+  // The orchestrator runs a delegated task's check when it finishes; an optional service.
+  Layer.provide(DelegatedTaskAcceptance.layer.pipe(Layer.provide(ProcessRunner.layer))),
   Layer.provide(
     RunFinalizationService.layerObserver.pipe(
       Layer.provide(ProjectionStoreV2.layer),

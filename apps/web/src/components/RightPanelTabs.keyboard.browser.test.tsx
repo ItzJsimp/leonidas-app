@@ -354,3 +354,14 @@ describe("unavailable surface reasons", () => {
     expect(screen.container.textContent).not.toContain(reason);
   });
 });
+
+describe("the Work surface", () => {
+  it("is listed only when the chat offers it", async () => {
+    {
+      await using screen = await renderPanel();
+      expect(screen.container.textContent).not.toContain("Work");
+    }
+    await using screen = await renderPanel({ onAddWork: noop });
+    expect(screen.container.textContent).toContain("Work");
+  });
+});

@@ -1,7 +1,7 @@
 // Strict reader for `trading-pack.json`, on the `parsePackJson` pattern of the mail-autopilot pack.
 // A pack is untrusted input: unknown keys, `__proto__` and paths outside the pack folder fail.
 
-export class TradingPackError extends Error {
+class TradingPackError extends Error {
   constructor(path: string, message: string) {
     super(`Invalid pack at ${path}: ${message}`);
     this.name = "TradingPackError";
@@ -246,7 +246,7 @@ function parseFirstDay(v: unknown, path: string): PackFirstDay {
 }
 
 /** Validates untrusted pack data. Throws `TradingPackError` naming the first bad path. */
-export function parseTradingPack(input: unknown): TradingPack {
+function parseTradingPack(input: unknown): TradingPack {
   const p = obj(input, "pack", [
     "version",
     "firms",

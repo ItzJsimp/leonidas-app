@@ -18,36 +18,20 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   }),
 }));
 vi.mock("./SettingsPanels", () => ({
-  GeneralSettingsPanel: marker("general"),
   AppearanceSettingsPanel: marker("appearance"),
-  ChatSettingsPanel: marker("chat"),
-  DiffsSettingsPanel: marker("diffs"),
-  ThreadsSettingsPanel: marker("threads"),
-  WorktreesSettingsPanel: marker("worktrees"),
-  MaintenanceSettingsPanel: marker("maintenance"),
-  AboutSettingsPanel: marker("about"),
-  LabsSettingsPanel: marker("labs"),
-  ArchivedThreadsPanel: marker("archived"),
+  SettingsPagePanel: ({ page }: { page: string }) => <div data-page-panel={page} />,
 }));
-vi.mock("./IntegrationsSettings", () => ({
-  IntegrationsSettingsPanel: ({ view }: { view: string }) => <div data-page-panel={view} />,
+vi.mock("./SettingsTabPanels", () => ({
+  AgentsSettingsPanel: marker("agents"),
+  CodeSettingsPanel: marker("source-control"),
+  CaptureSettingsPanel: marker("snap-shot"),
+  SystemSettingsPanel: marker("system"),
 }));
-vi.mock("./ConnectionsSettings", () => ({
-  ConnectionsSettings: ({ view }: { view: string }) => <div data-page-panel={view} />,
-}));
-vi.mock("./LimitsSettings", () => ({ LimitsSettings: marker("limits") }));
-vi.mock("./McpServersSettings", () => ({ McpServersSettingsPanel: marker("tools") }));
+vi.mock("./ConnectionsSettings", () => ({ ConnectionsSettings: marker("environments") }));
 vi.mock("./ModelsSettings", () => ({ ModelsSettingsPanel: marker("models") }));
 vi.mock("./KeybindingsSettings", () => ({ KeybindingsSettingsPanel: marker("keybindings") }));
-vi.mock("./OpenSourceLicenses", () => ({
-  OpenSourceLicensesPanel: marker("open-source-licenses"),
-}));
 vi.mock("./ProjectsSettings", () => ({ ProjectsSettings: marker("projects") }));
 vi.mock("./ProviderSettingsPanel", () => ({ ProviderSettingsPanel: marker("providers") }));
-vi.mock("./SnapShotSettings", () => ({ SnapShotSettings: marker("snap-shot") }));
-vi.mock("./SourceControlSettings", () => ({
-  SourceControlSettingsPanel: marker("source-control"),
-}));
 vi.mock("./SettingsScopeContext", () => ({
   useSettingsScope: () => ({
     scope: { kind: "all" },
@@ -56,12 +40,6 @@ vi.mock("./SettingsScopeContext", () => ({
 }));
 
 const NAV_PATHS = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
-const EXPECTED_MARKER: Readonly<Record<string, string>> = {
-  "/settings/browser": "browser",
-  "/settings/devices": "devices",
-  "/settings/environments": "environments",
-  "/settings/access": "access",
-};
 
 let container: HTMLDivElement | undefined;
 
@@ -90,7 +68,7 @@ describe("settings routes", () => {
     const root = createRoot(container);
     await act(async () => root.render(<Page />));
     const marked = container.querySelector("[data-page-panel]");
-    expect(marked?.getAttribute("data-page-panel")).toBe(EXPECTED_MARKER[path] ?? slug);
+    expect(marked?.getAttribute("data-page-panel")).toBe(slug);
     await act(async () => root.unmount());
   });
 });

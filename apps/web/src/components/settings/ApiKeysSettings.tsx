@@ -1,4 +1,4 @@
-import { API_KEY_PROVIDERS, type ApiKeyProvider } from "@t3tools/shared/apiKeyProviders";
+import { type ApiKeyProvider, getApiKeyProvider } from "@t3tools/shared/apiKeyProviders";
 import { ExternalLinkIcon } from "lucide-react";
 
 import { useBenchmarkUi } from "../../benchmarkUiStore";
@@ -10,20 +10,12 @@ import { useApiKeyField } from "./useApiKeyField";
 
 type EnvironmentId = NonNullable<ReturnType<typeof usePrimaryEnvironmentId>>;
 
-/**
- * One guided card per free key. Write-only: a saved key is never shown, only whether one is set.
- * Add a service by adding one entry to the provider list.
- */
-export function ApiKeysSettings() {
+/** The guided key card for model scores. Write-only: a saved key is never shown, only whether one is set. */
+export function ArtificialAnalysisKeySettings() {
   const environmentId = usePrimaryEnvironmentId();
-  if (!environmentId) return null;
-  return (
-    <>
-      {API_KEY_PROVIDERS.map((provider) => (
-        <ApiKeyRow key={provider.id} environmentId={environmentId} provider={provider} />
-      ))}
-    </>
-  );
+  const provider = getApiKeyProvider("artificialAnalysis");
+  if (!environmentId || !provider) return null;
+  return <ApiKeyRow environmentId={environmentId} provider={provider} />;
 }
 
 function ApiKeyRow({
@@ -42,29 +34,28 @@ function ApiKeyRow({
   return (
     <SettingsRow
       title={`${provider.label} key`}
-      description={
+      description={`${provider.purpose} ${provider.freeTierNote}`}
+      status={
         <>
-          {provider.purpose} {provider.freeTierNote}
-          <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+          <ol className="list-decimal space-y-0.5 pl-4">
             {provider.steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <span className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="mt-1 flex flex-wrap items-center gap-2">
             <InlineButton
               render={<a href={provider.keyUrl} target="_blank" rel="noreferrer noopener" />}
             >
               Open page
               <ExternalLinkIcon aria-hidden className="size-3" />
             </InlineButton>
-            <span className="text-muted-foreground">{provider.keyUrl}</span>
             {provider.id === "artificialAnalysis" ? (
               <InlineButton onClick={openKeyDialog}>Set up with a guide</InlineButton>
             ) : null}
-          </span>
-          <span className="mt-1 block" role="status">
+          </div>
+          <div className="mt-1" role="status">
             {testResult ? testResult.message : saved ? "A key is saved." : "No key saved."}
-          </span>
+          </div>
         </>
       }
       control={

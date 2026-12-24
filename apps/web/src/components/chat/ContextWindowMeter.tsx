@@ -233,7 +233,6 @@ export function ContextWindowMeter(props: {
       : usage.maxTokens !== null
         ? `${usedPercentLabel(normalizedPercentage)}%`
         : formatContextWindowTokens(usage.usedTokens);
-  const usageColor = SEVERITY_COLOR[contextSeverity(normalizedPercentage)];
   const totalProcessedTokens = usage?.totalProcessedTokens ?? null;
   const showTotalProcessed = totalProcessedTokens !== null && totalProcessedTokens > 0;
   const reuseEnded = cache.state === "possibly-expired";

@@ -34,7 +34,6 @@ import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import { cn } from "~/lib/utils";
 import { useChatHeaderLeading } from "./ChatHeaderLeading";
 import { LocalVmPanel } from "../localVm/LocalVmPanel";
-import { userErrorToastFields } from "~/lib/userErrorToast";
 
 interface ChatHeaderProps {
   /** The goal dialog; the title menu opens it through `onOpenGoal`. */
@@ -271,10 +270,11 @@ export const ChatHeader = memo(function ChatHeader({
         // A phone spans the whole screen width, so a short title sits on the screen centre, not the
         // centre of the space beside the menu button. The menu button keeps its own column.
         "max-sm:-ms-(--workspace-titlebar-content-left) max-sm:w-[calc(100%+var(--workspace-titlebar-content-left)+var(--workspace-gutter-end))] max-sm:flex-none max-sm:grid-cols-[minmax(var(--workspace-titlebar-content-left),1fr)_minmax(0,auto)_minmax(var(--chat-header-end-guard),1fr)]",
-        // The fixed layout cluster: at most five buttons (maximize, layout menu, details, split, bell).
+        // The fixed layout cluster: at most six buttons (layout menu, details, terminal, side panel,
+        // split, bell).
         // Phones drop the pane-layout, terminal and memory buttons: details, side panel and New chat remain.
         rightPanelOpen
-          ? "[--chat-header-cluster:2.5rem]"
+          ? "[--chat-header-cluster:0px]"
           : hostsShellCorner
             ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:8.5rem]"
             : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:8.5rem]",

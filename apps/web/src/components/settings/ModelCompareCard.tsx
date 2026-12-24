@@ -13,6 +13,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
+import { SettingsRow } from "./settingsLayout";
 
 function ModelSelect({
   label,
@@ -66,10 +67,10 @@ export function ModelCompareCard({
 
   if (installed.length < 2) {
     return (
-      <div className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">Compare models.</span> Install two models to
-        compare their answers side by side.
-      </div>
+      <SettingsRow
+        title="Compare models"
+        description="Install two models to compare their answers side by side."
+      />
     );
   }
   const first = modelA || installed[0]!.id;
@@ -109,85 +110,90 @@ export function ModelCompareCard({
   };
 
   return (
-    <div className="grid gap-2 rounded-lg border border-border px-3 py-2">
-      <div className="text-sm font-medium">Compare models</div>
-      <p className="text-sm text-muted-foreground">
-        Both models answer one prompt. You see the answers as A and B and pick the better one. Then
-        the names show.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <ModelSelect label="Model 1" value={first} models={installed} onChange={setModelA} />
-        <ModelSelect label="Model 2" value={second} models={installed} onChange={setModelB} />
-      </div>
-      <Textarea
-        aria-label="Prompt for both models"
-        placeholder="Write the prompt both models answer"
-        value={prompt}
-        maxLength={4000}
-        onChange={(event) => setPrompt(event.target.value)}
-      />
-      <div className="flex items-center gap-2">
-        <Button
-          size="xs"
-          disabled={busy || prompt.trim().length === 0 || first === second}
-          onClick={() => void start()}
-        >
-          {busy && result === null ? <Spinner size="sm" /> : null}
-          {busy && result === null ? "Asking both models" : "Compare"}
-        </Button>
-        {first === second ? (
-          <span className="text-2xs text-muted-foreground">Choose two different models.</span>
+    <SettingsRow
+      title="Compare models"
+      description="Both models answer one prompt as A and B. Pick the better one, then the names show."
+    >
+      <div className="grid gap-2 pt-2 pb-2">
+        <div className="flex flex-wrap gap-2">
+          <ModelSelect label="Model 1" value={first} models={installed} onChange={setModelA} />
+          <ModelSelect label="Model 2" value={second} models={installed} onChange={setModelB} />
+        </div>
+        <Textarea
+          aria-label="Prompt for both models"
+          placeholder="Write the prompt both models answer"
+          value={prompt}
+          maxLength={4000}
+          onChange={(event) => setPrompt(event.target.value)}
+        />
+        <div className="flex items-center gap-2">
+          <Button
+            size="xs"
+            disabled={busy || prompt.trim().length === 0 || first === second}
+            onClick={() => void start()}
+          >
+            {busy && result === null ? <Spinner size="sm" /> : null}
+            {busy && result === null ? "Asking both models" : "Compare"}
+          </Button>
+          {first === second ? (
+            <span className="text-2xs text-muted-foreground">Choose two different models.</span>
+          ) : null}
+        </div>
+        {error !== null ? <p className="text-sm text-destructive-foreground">{error}</p> : null}
+        {result !== null ? (
+          <>
+            <div className="grid gap-2 md:grid-cols-2">
+              {result.answers.map((answer) => (
+                <div key={answer.label} className="min-w-0 rounded-md border border-border/60 p-2">
+                  <div className="mb-1 text-xs font-medium">
+                    Answer {answer.label}
+                    {revealed !== null ? ` · ${nameOf(revealed.models[answer.label])}` : ""}
+                    {revealed !== null ? (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        ·{" "}
+                        {answer.tokensPerSecond === null
+                          ? "n/a"
+                          : `${answer.tokensPerSecond} tok/s`}{" "}
+                        · {answer.seconds} s
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="max-h-64 overflow-auto text-sm whitespace-pre-wrap">
+                    {answer.text.length > 0 ? answer.text : "No answer."}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {revealed === null ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm">Which answer is better?</span>
+                <Button size="xs" disabled={busy} onClick={() => void pick("A")}>
+                  A is better
+                </Button>
+                <Button size="xs" disabled={busy} onClick={() => void pick("B")}>
+                  B is better
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void pick("tie")}
+                >
+                  Tie
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm">
+                {revealed.winner === null
+                  ? "You called it a tie."
+                  : `You picked ${nameOf(revealed.winner)}.`}{" "}
+                <span className="text-muted-foreground">The pick is saved on this computer.</span>
+              </p>
+            )}
+          </>
         ) : null}
       </div>
-      {error !== null ? <p className="text-sm text-destructive-foreground">{error}</p> : null}
-      {result !== null ? (
-        <>
-          <div className="grid gap-2 md:grid-cols-2">
-            {result.answers.map((answer) => (
-              <div key={answer.label} className="min-w-0 rounded-md border border-border/60 p-2">
-                <div className="mb-1 text-xs font-medium">
-                  Answer {answer.label}
-                  {revealed !== null ? ` · ${nameOf(revealed.models[answer.label])}` : ""}
-                  {revealed !== null ? (
-                    <span className="font-normal text-muted-foreground">
-                      {" "}
-                      ·{" "}
-                      {answer.tokensPerSecond === null
-                        ? "n/a"
-                        : `${answer.tokensPerSecond} tok/s`}{" "}
-                      · {answer.seconds} s
-                    </span>
-                  ) : null}
-                </div>
-                <div className="max-h-64 overflow-auto text-sm whitespace-pre-wrap">
-                  {answer.text.length > 0 ? answer.text : "No answer."}
-                </div>
-              </div>
-            ))}
-          </div>
-          {revealed === null ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm">Which answer is better?</span>
-              <Button size="xs" disabled={busy} onClick={() => void pick("A")}>
-                A is better
-              </Button>
-              <Button size="xs" disabled={busy} onClick={() => void pick("B")}>
-                B is better
-              </Button>
-              <Button size="xs" variant="outline" disabled={busy} onClick={() => void pick("tie")}>
-                Tie
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm">
-              {revealed.winner === null
-                ? "You called it a tie."
-                : `You picked ${nameOf(revealed.winner)}.`}{" "}
-              <span className="text-muted-foreground">The pick is saved on this computer.</span>
-            </p>
-          )}
-        </>
-      ) : null}
-    </div>
+    </SettingsRow>
   );
 }

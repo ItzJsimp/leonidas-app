@@ -7,7 +7,9 @@ import {
   ClientSettingsSchema,
   ClientSettingsPatch,
   ClaudeSettings,
+  DEFAULT_CLIENT_SETTINGS,
   DEFAULT_SERVER_SETTINGS,
+  updateClientDefaults,
   effectiveAiLevel,
   requiredScopesForProjectMutation,
   resolveProjectProviderInstanceEnabled,
@@ -24,10 +26,33 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+describe("updateClientDefaults", () => {
+  it("moves saved old defaults once and keeps every other choice", () => {
+    const saved = decodeClientSettings({
+      followUpBehavior: "queue",
+      notificationMode: "sound",
+      fontSizeTerminal: 12,
+      panelAnimationDurationMs: 75,
+    });
+    const updated = updateClientDefaults(saved);
+    expect(updated).toMatchObject({
+      followUpBehavior: "steer",
+      notificationMode: "sound",
+      fontSizeTerminal: 13,
+      panelAnimationDurationMs: 75,
+    });
+
+    const chosenLater = { ...updated, followUpBehavior: "queue" as const };
+    expect(updateClientDefaults(chosenLater).followUpBehavior).toBe("queue");
+    const freshInstallChoice = { ...DEFAULT_CLIENT_SETTINGS, followUpBehavior: "queue" as const };
+    expect(updateClientDefaults(freshInstallChoice).followUpBehavior).toBe("queue");
+  });
+});
+
 describe("shared browser access", () => {
-  it("starts disconnected and round-trips the environment opt-in", () => {
-    expect(decodeServerSettings({}).enableSharedBrowser).toBe(false);
-    const input = { enableSharedBrowser: true };
+  it("starts on and round-trips the environment opt-out", () => {
+    expect(decodeServerSettings({}).enableSharedBrowser).toBe(true);
+    const input = { enableSharedBrowser: false };
     expect(decodeServerSettingsPatch(input)).toEqual(input);
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
   });
@@ -663,7 +688,7 @@ describe("ClientSettings appearance contrast", () => {
 
 describe("ClientSettings panel animations", () => {
   it("defaults to instant changes", () => {
-    expect(decodeClientSettings({}).panelAnimationDurationMs).toBe(0);
+    expect(decodeClientSettings({}).panelAnimationDurationMs).toBe(200);
   });
 
   it.each([0, 400])("accepts a panel animation duration: %s", (value) => {

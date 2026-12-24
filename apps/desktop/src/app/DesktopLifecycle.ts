@@ -114,8 +114,9 @@ function handleBeforeQuit(
   }
 
   event.preventDefault();
-  void runEffect(
+  const shutdown = runEffect(
     Effect.gen(function* () {
+      if (!(yield* Effect.promise(() => ElectronWindow.confirmQuit()))) return false;
       const state = yield* DesktopState.DesktopState;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       yield* Ref.set(state.quitting, true);
@@ -127,8 +128,10 @@ function handleBeforeQuit(
           ),
         ),
       );
+      return true;
     }).pipe(Effect.withSpan("desktop.lifecycle.beforeQuit")),
-  ).finally(() => {
+  );
+  const quit = () => {
     markQuitAllowed();
     void runEffect(
       Effect.gen(function* () {
@@ -136,7 +139,10 @@ function handleBeforeQuit(
         yield* electronApp.quit;
       }).pipe(Effect.withSpan("desktop.lifecycle.quitAfterShutdown")),
     );
-  });
+  };
+  void shutdown.then((confirmed) => {
+    if (confirmed) quit();
+  }, quit);
 }
 
 function quitFromSignal(

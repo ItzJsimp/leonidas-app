@@ -68,7 +68,7 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 
 - Micro feedback 150 ms, entrances 240 ms, `--ease-drawer` for things that slide in.
 - Animate `opacity` and `transform` only. Loading uses the stepped `animate-skeleton`.
-- Honor `prefers-reduced-motion` and the Calm switch. No motion on actions done many times a day.
+- Stillness comes from the Calm switch. The desktop "Always animate" setting is on by default, so the OS "Animation effects" switch does not stop motion there. A browser still follows `prefers-reduced-motion`. No motion on actions done many times a day.
 
 ## Component rules
 
@@ -79,6 +79,9 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 - **Progress:** track `muted-foreground/70`, fill `state`, green only at 100 percent.
 - **Tabs:** selected tab has a `border-primary` underline and `font-medium` text.
 - **Rail:** the current page icon is `text-primary` on `bg-primary/14`. Other icons are muted and turn white on hover.
+- **Settings window:** 72 percent of the window height and 52 percent of its width, with a minimum width of 1248 px or 90 percent of a small window (`AppRouteModal` `size="compact"`). It never goes past the window edge.
+- **Settings sidebar:** one icon and one short name per row, both in `text-sidebar-foreground` at rest. Only a gray background marks hover and the open tab (`SidebarMenuButton` `variant="nav"`). Dividers separate the groups, with no visible group titles.
+- **Settings pages:** flat rows with a 1 px hairline between them (`SettingsGroup`), and no card border or fill. The label is on the left, the control is on the right. Selects show no box at rest. A helper line shows only when the label is not enough. Titles use `font-sans`.
 - **Focus:** a 2 px inset gray ring on every focusable control. On a `bg-primary` button the ring is `primary-foreground` (white), because gray on red measures 1.47:1.
 - **Lone field:** a single input on a card (for example the pairing code) uses `strongBorder` (`--color-input-strong`, 3:1 or more against the card). Other fields keep `border-input`.
 - **Empty and error states:** an empty state teaches and offers one action. An error says what failed and what to do next.
@@ -155,6 +158,7 @@ One card holds **Run**, **Context** and **Limits**, in that order. `Ctrl+Shift+B
 - **Context:** the card shows the model, its effort, a ring and a segmented bar. On a new chat it shows the model the composer will send with, not the project default.
 - **Targets and tokens:** icon buttons are at least 24 by 24 px. Status chips use a solid fill. No colored `border-left` thicker than 1 px. No hex in components.
 - **New chat hero:** the red helmet at 60 percent, a time-of-day greeting with the project picker, and slow red dots. Jake's pick (Doop `MJ2ukUgbs-`) is dots only, with no haze. The dots have soft edges, show behind every chat (half strength behind an active chat) and always drift: Jake chose that they ignore `prefers-reduced-motion`, the one exception to the motion rule above. The Calm motion setting still freezes them. The helmet glow is 406 px wide and fades out from the helmet. The question line sits 24 px above the composer.
+- **Snowfall theme:** the holiday theme swaps the red dots for falling snow under the same motion rules. Flakes are few, small and crisp, never large and blurred. Thin static snow rests on the helmet, the composer, the chat search and the details card (`data-snow-cap`), and follows their corner radius. Text never carries snow. Keep it to these edges. Snow on rows, bubbles or buttons is too much. Other themes never show snow.
 
 ## Usage Quota tab
 

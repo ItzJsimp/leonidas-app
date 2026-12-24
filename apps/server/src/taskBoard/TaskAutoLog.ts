@@ -3,6 +3,7 @@ import type {
   FeedEventDraft,
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
+  OrchestrationV2Subagent,
   Project,
   TaskBoardTask,
   ThreadId,
@@ -91,7 +92,8 @@ export type AutoLogEvent =
       readonly type: "run.updated";
       readonly threadId: ThreadId;
       readonly payload: AutoLogRun;
-    };
+    }
+  | { readonly type: "subagent.updated"; readonly payload: OrchestrationV2Subagent };
 
 /**
  * Keeps the cards a chat already works on current: later messages and each run outcome go to the
@@ -134,6 +136,8 @@ export const makeAutoLog = (deps: {
     readonly threadId: ThreadId;
     readonly run: AutoLogRun;
   }) => Effect.Effect<boolean>;
+  /** True while a helper of this chat still works on its cards, so a finished turn moves none. */
+  readonly helpersWorking?: (threadId: ThreadId) => Effect.Effect<boolean>;
 }) => {
   const { taskBoard } = deps;
 
@@ -229,10 +233,15 @@ export const makeAutoLog = (deps: {
           (child) =>
             child.parent === task.id && child.status !== "done" && child.status !== "retired",
         );
+      const waiting =
+        linked.length > 0 && deps.helpersWorking ? yield* deps.helpersWorking(threadId) : false;
       // Proof closes a finished card with no human look. Gates and the agent's verified flag are
       // checked first, so Git runs only when a card could close.
       const finishes = (task: TaskBoardTask) =>
-        run.status === "completed" && task.status === "in_progress" && !hasOpenChild(task);
+        !waiting &&
+        run.status === "completed" &&
+        task.status === "in_progress" &&
+        !hasOpenChild(task);
       const landed =
         deps.landedOf && linked.some((task) => finishes(task) && proofComplete(task, true))
           ? yield* deps
@@ -281,12 +290,44 @@ export const makeAutoLog = (deps: {
       }
     });
 
+  // A helper working on a card claims it for the Project chat, and a passed check ticks the one
+  // item it proves. Nothing here closes a card: that still needs proof for every item.
+  const logHelper = Effect.fn("TaskAutoLog.logHelper")(function* (helper: OrchestrationV2Subagent) {
+    const card = helper.card;
+    if (card === undefined) return;
+    const passed =
+      helper.status === "completed" && helper.checkPassed === true && card.gate !== undefined;
+    if (helper.status !== "running" && !passed) return;
+    const projects = yield* deps.allProjects;
+    const task = (yield* tasks(projects)).find((candidate) => candidate.id === card.id);
+    const marker = `[${passed ? "check" : "helper"} ${helper.id}]`;
+    if (task === undefined || hasMarker(task, marker)) return;
+    yield* taskBoard.cardUpdate(
+      {
+        taskId: task.id,
+        actor: ACTOR,
+        ...(task.status === "todo" ? { status: "in_progress" as const } : {}),
+        ...(isLinked(task, helper.threadId) || task.claimedAgent?.threadId !== undefined
+          ? {}
+          : { agent: { threadId: helper.threadId } }),
+        ...(passed ? { check: [{ item: card.gate!, done: true }] } : {}),
+        note: passed
+          ? `The helper's check passed. ${marker}`
+          : `A helper started on this task. ${marker}`,
+      },
+      projects,
+    );
+  });
+
   const skip = (what: string) => (cause: Cause.Cause<unknown>) =>
     Effect.logWarning(`task auto-log skipped: ${what}`, { cause: Cause.pretty(cause) });
 
   const handle = (event: AutoLogEvent) => {
     if (event.type === "message.updated" && isLoggableRequest(event.payload)) {
       return logRequest(event.payload).pipe(Effect.catchCause(skip("request")));
+    }
+    if (event.type === "subagent.updated") {
+      return logHelper(event.payload).pipe(Effect.catchCause(skip("helper")));
     }
     if (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) {
       return logOutcome(event.threadId, event.payload).pipe(Effect.catchCause(skip("outcome")));
@@ -361,6 +402,23 @@ export const makeAutoLog = (deps: {
   return { handle, sweep, replay };
 };
 
+/**
+ * A Project chat hands its card's work to helpers and ends its turn while they run. True until
+ * every helper has finished and its report has started on its way back.
+ */
+export const helpersStillWorking =
+  (projections: ProjectionStore.ProjectionStoreV2["Service"]) => (threadId: ThreadId) =>
+    Effect.gen(function* () {
+      if ((yield* projections.getThread(threadId)).projectChat !== true) return false;
+      const { subagents } = yield* projections.getThreadRecords(threadId, ["subagents"]);
+      return subagents.some(
+        (task) =>
+          task.origin === "app_owned" &&
+          (!["completed", "failed", "cancelled", "interrupted"].includes(task.status) ||
+            task.completionDelivery?.state === "pending"),
+      );
+    }).pipe(Effect.catchCause(() => Effect.succeed(false)));
+
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -372,6 +430,7 @@ export const make = Effect.gen(function* () {
 
   const log = makeAutoLog({
     taskBoard,
+    helpersWorking: helpersStillWorking(projections),
     notify: (draft) =>
       projectService.snapshot.pipe(
         Effect.flatMap(({ projects }) => taskBoard.aiosRoot(projects)),
@@ -504,7 +563,9 @@ export const make = Effect.gen(function* () {
           ? log.handle({ type: event.type, payload: event.payload })
           : event.type === "run.updated"
             ? log.handle({ type: event.type, threadId: event.threadId, payload: event.payload })
-            : Effect.void,
+            : event.type === "subagent.updated"
+              ? log.handle({ type: event.type, payload: event.payload })
+              : Effect.void,
       ),
     );
   });

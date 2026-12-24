@@ -2,6 +2,7 @@ import { CircleXIcon, ClockIcon, PanelRightIcon } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import type { AgentActivity } from "../../agentActivity";
+import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { modelDisplayName } from "../subagents/spawnApproval.logic";
 import { subagentWaitDetail } from "../subagents/subagentThread.logic";
@@ -70,6 +71,7 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
   const activity = progress.activity;
   const now = activity?.now ?? null;
   const longRunning = useIsPast(now?.running ? now.since : null, LONG_RUN_MS);
+  const simple = useClientSettings((settings) => settings.agentActivity) === "simple";
   if (progress.totalSteps <= 0 && !activity) return null;
 
   const view = now ? activityBarView(now, longRunning) : null;
@@ -83,13 +85,17 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
     completedSteps: progress.completedSteps,
     totalSteps: progress.totalSteps,
   });
+  // In Simple activity the chat's live line already names the step. A wait on a helper or on
+  // the provider is not a step, so the bar still says it, and it still warns about a long call.
+  const repeatsChat = simple && now !== null && now.kind !== "agent" && now.kind !== "idle";
+  const quiet = repeatsChat && view?.tone !== "warning";
   const showItem = now?.itemId && activity ? () => activity.onShowItem(now.itemId!) : undefined;
   const words = (
     <>
       <span className={cn("shrink-0 font-medium", TONE_TEXT[view?.tone ?? "neutral"])}>
         {view?.verb ?? progress.step}
       </span>
-      {target ? (
+      {target && !repeatsChat ? (
         <span
           className={cn("min-w-0 truncate text-foreground/70", view?.mono && "font-mono text-2xs")}
         >
@@ -101,55 +107,61 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
 
   const row = (
     <ComposerBanner.Row data-composer-activity-bar="true" data-tone={view?.tone ?? "neutral"}>
-      <ComposerBanner.Icon className={cn("[&>svg]:size-3.5", TONE_TEXT[view?.tone ?? "neutral"])}>
-        {view?.icon === "failed" ? (
-          <CircleXIcon />
-        ) : view?.icon === "long" ? (
-          <ClockIcon />
-        ) : view?.icon === "kind" && now ? (
-          <ActivityKindIcon kind={now.kind} />
-        ) : view?.icon === "thinking" ? (
-          <ActivityKindIcon kind="think" className="text-muted-foreground" />
-        ) : (
-          <Spinner size="sm" tone="muted" aria-hidden />
-        )}
-      </ComposerBanner.Icon>
-      <ComposerBanner.Content className="gap-1.5">
-        {showItem ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={showItem}
-                  aria-label={`${view?.verb ?? ""} ${target ?? ""}. Show it in the chat.`.trim()}
-                  className="-ms-1 flex min-w-0 items-baseline gap-1.5 rounded-md px-1 py-0.5 text-start transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                />
-              }
-            >
-              {words}
-            </TooltipTrigger>
-            {/* The raw command shows here when the bar shortens it. */}
-            {now?.full && now.full !== target ? (
-              <TooltipPopup side="top" variant="code">
-                {now.full}
-              </TooltipPopup>
+      {quiet ? null : (
+        <>
+          <ComposerBanner.Icon
+            className={cn("[&>svg]:size-3.5", TONE_TEXT[view?.tone ?? "neutral"])}
+          >
+            {view?.icon === "failed" ? (
+              <CircleXIcon />
+            ) : view?.icon === "long" ? (
+              <ClockIcon />
+            ) : view?.icon === "kind" && now ? (
+              <ActivityKindIcon kind={now.kind} />
+            ) : view?.icon === "thinking" ? (
+              <ActivityKindIcon kind="think" className="text-muted-foreground" />
             ) : (
-              <TooltipPopup side="top">Show it in the chat</TooltipPopup>
+              <Spinner size="sm" tone="muted" aria-hidden />
             )}
-          </Tooltip>
-        ) : (
-          <span className="flex min-w-0 items-baseline gap-1.5">{words}</span>
-        )}
-        {now && now.alsoRunning > 0 ? (
-          <span className="shrink-0 text-muted-foreground tabular-nums">
-            +{now.alsoRunning}
-            <span className="sr-only"> more running</span>
-          </span>
-        ) : null}
-      </ComposerBanner.Content>
-      <ComposerBanner.Actions className="flex-nowrap gap-1.5">
-        {since ? (
+          </ComposerBanner.Icon>
+          <ComposerBanner.Content className="gap-1.5">
+            {showItem ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={showItem}
+                      aria-label={`${view?.verb ?? ""} ${target ?? ""}. Show it in the chat.`.trim()}
+                      className="-ms-1 flex min-w-0 items-baseline gap-1.5 rounded-md px-1 py-0.5 text-start transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                    />
+                  }
+                >
+                  {words}
+                </TooltipTrigger>
+                {/* The raw command shows here when the bar shortens it. */}
+                {now?.full && now.full !== target ? (
+                  <TooltipPopup side="top" variant="code">
+                    {now.full}
+                  </TooltipPopup>
+                ) : (
+                  <TooltipPopup side="top">Show it in the chat</TooltipPopup>
+                )}
+              </Tooltip>
+            ) : (
+              <span className="flex min-w-0 items-baseline gap-1.5">{words}</span>
+            )}
+            {now && now.alsoRunning > 0 ? (
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                +{now.alsoRunning}
+                <span className="sr-only"> more running</span>
+              </span>
+            ) : null}
+          </ComposerBanner.Content>
+        </>
+      )}
+      <ComposerBanner.Actions className="ms-auto flex-nowrap gap-1.5">
+        {since && !quiet ? (
           <span className="text-muted-foreground tabular-nums">
             <AgentElapsed
               compact

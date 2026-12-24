@@ -289,8 +289,11 @@ function captureMode(platform: NodeJS.Platform): DesktopSnapShotState["mode"] {
   return platform === "darwin" || platform === "win32" ? "direct" : "unavailable";
 }
 
-export function shouldAnimateSnapShot(settings: SnapShotSystemAnimationSettings): boolean {
-  return settings.shouldRenderRichAnimation && !settings.prefersReducedMotion;
+export function shouldAnimateSnapShot(
+  system: SnapShotSystemAnimationSettings,
+  alwaysAnimate = false,
+): boolean {
+  return alwaysAnimate || (system.shouldRenderRichAnimation && !system.prefersReducedMotion);
 }
 
 export function snapShotThumbnailSize(active: ActiveWindow | undefined): Electron.Size {
@@ -505,7 +508,10 @@ async function captureSource({
           flash: settings.snapShotFlash,
           animate:
             settings.snapShotAnimations &&
-            shouldAnimateSnapShot(Electron.systemPreferences.getAnimationSettings()),
+            shouldAnimateSnapShot(
+              Electron.systemPreferences.getAnimationSettings(),
+              settings.alwaysAnimate,
+            ),
         },
         kdeCapturePaths,
         hyprlandCapturePaths,
@@ -690,7 +696,10 @@ async function showCaptureFeedback(
   const bounds = snapShotFlashBounds(active, platform);
   const animationsEnabled =
     settings.snapShotAnimations &&
-    shouldAnimateSnapShot(Electron.systemPreferences.getAnimationSettings());
+    shouldAnimateSnapShot(
+      Electron.systemPreferences.getAnimationSettings(),
+      settings.alwaysAnimate,
+    );
   if (animationsEnabled) {
     try {
       await transition.begin(

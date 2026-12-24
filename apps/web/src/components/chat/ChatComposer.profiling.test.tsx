@@ -1,22 +1,20 @@
 // @vitest-environment jsdom
 
-import { EnvironmentId, MessageId } from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts";
 import type { ChatMessage } from "~/types";
-import React, { act, createRef, type ReactNode } from "react";
+import React, { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ComposerAttachmentSlice } from "./composerAttachments";
 import type { ComposerLayoutSlice } from "./composerLayout";
 
-const ENVIRONMENT_ID = EnvironmentId.make("environment-local");
 const MESSAGE_CREATED_AT = "2026-08-11T00:00:00.000Z";
 
 let renderCount = 0;
 
 // Track ChatComposer renders by wrapping or spying
-vi.mock("./ChatComposer", async (importOriginal) => {
+vi.mock("./ChatComposer", async () => {
   const ReactActual = await import("react");
-  const Actual = await importOriginal<typeof import("./ChatComposer")>();
 
   const ProfiledComposer = ReactActual.memo((props: any) => {
     renderCount++;
@@ -27,10 +25,7 @@ vi.mock("./ChatComposer", async (importOriginal) => {
     });
   });
 
-  return {
-    ...Actual,
-    ChatComposer: ProfiledComposer,
-  };
+  return { ChatComposer: ProfiledComposer };
 });
 
 describe("ChatComposer active conversation rendering profile", () => {

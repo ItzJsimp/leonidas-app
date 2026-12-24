@@ -29,59 +29,10 @@
           "description": "## Goal\nCheck what bundling Scribe needs (runtime size, capture exes, hotkey conflicts with the app).\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Written bundling plan with size estimate.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nWritten bundling plan with size estimate.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: audit-scribe-bundling-on-windows"
         },
         {
-          "key": "write-the-launch-cost-sheet",
-          "title": "Write the launch cost sheet",
-          "priority": "medium",
-          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: write-the-launch-cost-sheet"
-        },
-        {
           "key": "read-provider-terms-for-apps-driving-a-users-own-login",
           "title": "Read provider terms for apps driving a user's own login",
           "priority": "high",
           "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: read-provider-terms-for-apps-driving-a-users-own-login"
-        }
-      ]
-    },
-    {
-      "version": "0.36.0",
-      "title": "Guided mode by default, and the feasibility review closes",
-      "goal": "New users start in Guided mode: the agent shows its plan and asks before meaningful changes. The 14-day feasibility review is written and a beta target is set.",
-      "tasks": [
-        {
-          "key": "make-guided-the-default-for-new-installs",
-          "title": "Make Guided the default for new installs",
-          "priority": "medium",
-          "description": "## Goal\nSwitch the new-install default from full access to plan plus approval; existing users keep their setting.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Fresh profile starts in Guided; an existing profile is unchanged; focused settings test passes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFresh profile starts in Guided; an existing profile is unchanged; focused settings test passes.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: make-guided-the-default-for-new-installs"
-        },
-        {
-          "key": "rename-modes-in-plain-words",
-          "title": "Rename modes in plain words",
-          "priority": "medium",
-          "description": "## Goal\nShow the existing modes as Guided, Project autonomy and Full access, with one sentence each and a visible way back.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] A beginner can name what each mode does after reading the picker once.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA beginner can name what each mode does after reading the picker once.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: rename-modes-in-plain-words"
-        },
-        {
-          "key": "always-confirm-publishing-spending-and-wider-access",
-          "title": "Always confirm publishing, spending and wider access",
-          "priority": "high",
-          "description": "## Goal\nIn every mode, ask before pushing, publishing, purchases or access outside the project folder.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Tests cover each of the four triggers in all three modes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTests cover each of the four triggers in all three modes.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: always-confirm-publishing-spending-and-wider-access"
-        },
-        {
-          "key": "write-the-14-day-feasibility-report",
-          "title": "Write the 14-day feasibility report",
-          "priority": "high",
-          "description": "## Goal\nCombine the Windows smoke results, provider verdicts, cost sheet, provider terms and merchant check into one readiness review with a beta target date.\n\n## Dependencies\nv0.35 exit gate\n\n## Done when\n- [ ] Report filed; Jake approves; Mob has reviewed it.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nReport filed; Jake approves; Mob has reviewed it.\n\nSize: M.  Needs: Jake, Mob.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: write-the-14-day-feasibility-report"
-        },
-        {
-          "key": "check-merchant-of-record-eligibility-and-full-fees",
-          "title": "Check merchant-of-record eligibility and full fees",
-          "priority": "medium",
-          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: check-merchant-of-record-eligibility-and-full-fees"
-        },
-        {
-          "key": "draft-the-partner-agreement",
-          "title": "Draft the partner agreement (Jake)",
-          "priority": "medium",
-          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: draft-the-partner-agreement"
         }
       ]
     },
@@ -97,28 +48,10 @@
           "description": "## Goal\nPackage the Scribe runtime with the installer; the desktop app starts, supervises and stops it.\n\n## Dependencies\none-leonidas-app card decision\n\n## Done when\n- [ ] Clean Windows VM: one installer, dictation works, also with the window closed.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean Windows VM: one installer, dictation works, also with the window closed.\n\nSize: L.  Needs: Jake.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake approves the bundling plan from \"Audit Scribe bundling on Windows\".\n\nRoadmap key: bundle-scribe-as-a-sidecar-of-the-desktop-app"
         },
         {
-          "key": "finish-the-scribe-local-api",
-          "title": "Finish the Scribe local API",
-          "priority": "high",
-          "description": "## Goal\nAdd start, stop, cancel and recent history beside the existing status endpoint the app already reads.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] API self-test passes; existing Scribe regression suite passes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAPI self-test passes; existing Scribe regression suite passes.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: finish-the-scribe-local-api"
-        },
-        {
           "key": "dictate-straight-into-the-composer",
           "title": "Dictate straight into the composer",
           "priority": "high",
           "description": "## Goal\nA mic button and the hotkey put the transcript into the composer, not wherever the cursor was.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Ten dictations land in the composer with no lost text.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen dictations land in the composer with no lost text.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: dictate-straight-into-the-composer"
-        },
-        {
-          "key": "delete-raw-audio-after-a-good-transcript",
-          "title": "Delete raw audio after a good transcript",
-          "priority": "medium",
-          "description": "## Goal\nKeep transcripts; delete raw audio after success unless the user keeps it; failed captures stay briefly with a retry button.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Tests cover success, keep-audio and failed-capture recovery.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTests cover success, keep-audio and failed-capture recovery.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: delete-raw-audio-after-a-good-transcript"
-        },
-        {
-          "key": "measure-installer-size-and-antivirus-friction",
-          "title": "Measure installer size and antivirus friction",
-          "priority": "medium",
-          "description": "## Goal\nRecord installer size and memory before and after bundling, and note SmartScreen and Defender behavior.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Before/after numbers recorded per the performance gate.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nBefore/after numbers recorded per the performance gate.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: measure-installer-size-and-antivirus-friction"
         }
       ]
     },
@@ -138,24 +71,6 @@
           "title": "Keep secrets out of clipboard history",
           "priority": "medium",
           "description": "## Goal\nSkip or mask copied keys and tokens, reusing the prediction secret filter.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Test fixtures with API keys are never stored.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTest fixtures with API keys are never stored.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: keep-secrets-out-of-clipboard-history"
-        },
-        {
-          "key": "connect-geminiantigravity-in-one-flow",
-          "title": "Connect Gemini/Antigravity in one flow",
-          "priority": "high",
-          "description": "## Goal\nSame detect, sign-in and green-check flow as Claude and ChatGPT.\n\n## Dependencies\nv0.35 provider verdicts\n\n## Done when\n- [ ] Clean profile reaches a green check and runs a turn.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean profile reaches a green check and runs a turn.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: connect-geminiantigravity-in-one-flow"
-        },
-        {
-          "key": "connect-grok-in-one-flow",
-          "title": "Connect Grok in one flow",
-          "priority": "high",
-          "description": "## Goal\nSame flow for Grok using the existing adapter.\n\n## Dependencies\nv0.35 provider verdicts\n\n## Done when\n- [ ] Clean profile reaches a green check and runs a turn.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean profile reaches a green check and runs a turn.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: connect-grok-in-one-flow"
-        },
-        {
-          "key": "show-limits-honestly-for-every-provider",
-          "title": "Show limits honestly for every provider",
-          "priority": "medium",
-          "description": "## Goal\nWhere a provider exposes no quota, say so instead of showing empty bars.\n\n## Dependencies\nTasks 3-4\n\n## Done when\n- [ ] Each provider shows limits or a clear not-available note.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach provider shows limits or a clear not-available note.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: show-limits-honestly-for-every-provider"
         }
       ]
     },
@@ -187,12 +102,6 @@
           "title": "Audit for credential exposure",
           "priority": "high",
           "description": "## Goal\nConfirm no tokens appear in logs, predictions, exports or clipboard history.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Secret scan of a full session's files finds nothing.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSecret scan of a full session's files finds nothing.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: audit-for-credential-exposure"
-        },
-        {
-          "key": "time-the-connect-step",
-          "title": "Time the connect step",
-          "priority": "medium",
-          "description": "## Goal\nRecord local, content-free timestamps from first launch to connected.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Median of 3 runs recorded.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nMedian of 3 runs recorded.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: time-the-connect-step"
         }
       ]
     },
@@ -206,166 +115,6 @@
           "title": "Short interview in the welcome wizard",
           "priority": "high",
           "description": "## Goal\nFive or fewer questions, typed or dictated, building on the existing goals and AIOS steps.\n\n## Dependencies\nv0.39\n\n## Done when\n- [ ] Interview finishes in 3 minutes or less in 3 internal runs.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nInterview finishes in 3 minutes or less in 3 internal runs.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: short-interview-in-the-welcome-wizard"
-        },
-        {
-          "key": "name-the-assistant-and-workspace",
-          "title": "Name the assistant and workspace",
-          "priority": "medium",
-          "description": "## Goal\nStore the assistant name, workspace name and accent in the AIOS; the app itself stays Leonidas.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Names show in chat and sidebar after restart; a bad file falls back to defaults.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nNames show in chat and sidebar after restart; a bad file falls back to defaults.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: name-the-assistant-and-workspace"
-        },
-        {
-          "key": "save-memories-with-their-source",
-          "title": "Save memories with their source",
-          "priority": "high",
-          "description": "## Goal\nRoutine facts save with where they came from, plus edit and undo; sensitive guesses and instruction changes need approval.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Edit, undo and approval paths tested.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEdit, undo and approval paths tested.\n\nSize: L. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: save-memories-with-their-source"
-        },
-        {
-          "key": "cut-the-starter-skills-to-a-validated-set",
-          "title": "Cut the starter skills to a validated set",
-          "priority": "high",
-          "description": "## Goal\nKeep only starter skills that pass a smoke prompt for each goal.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each kept skill has a recorded pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach kept skill has a recorded pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: cut-the-starter-skills-to-a-validated-set"
-        },
-        {
-          "key": "record-the-setup-complete-moment-locally",
-          "title": "Record the setup-complete moment locally",
-          "priority": "medium",
-          "description": "## Goal\nMark provider connected plus AIOS created on the device; this is the future founding-seat event.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Event recorded once per profile, no work content stored.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEvent recorded once per profile, no work content stored.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: record-the-setup-complete-moment-locally"
-        }
-      ]
-    },
-    {
-      "version": "0.41.0",
-      "title": "Suggest a small build from your own work",
-      "goal": "After setup Leonidas offers a small build drawn from the interview and folders the user chose: an adapted workflow, a scoped custom task, or a goal.",
-      "tasks": [
-        {
-          "key": "pick-folders-and-see-what-the-ai-can-read",
-          "title": "Pick folders and see what the AI can read",
-          "priority": "high",
-          "description": "## Goal\nA folder picker with a plain summary of what will be read and sent to the provider.\n\n## Dependencies\nv0.40\n\n## Done when\n- [ ] User can add, remove and inspect shared folders.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nUser can add, remove and inspect shared folders.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: pick-folders-and-see-what-the-ai-can-read"
-        },
-        {
-          "key": "write-5-to-8-reviewed-starter-workflows",
-          "title": "Write 5 to 8 reviewed starter workflows",
-          "priority": "high",
-          "description": "## Goal\nSmall builds (page, tracker, script, tool) each tested to finish in 5 minutes or less with Guided approvals.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each workflow has 3 timed passing runs.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach workflow has 3 timed passing runs.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: write-5-to-8-reviewed-starter-workflows"
-        },
-        {
-          "key": "adapt-workflows-to-the-user",
-          "title": "Adapt workflows to the user",
-          "priority": "high",
-          "description": "## Goal\nMatch the interview and folders to a workflow, fill in the user's content and say why it helps.\n\n## Dependencies\nTasks 1-2\n\n## Done when\n- [ ] Suggestion appears within 90 seconds of setup ending.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSuggestion appears within 90 seconds of setup ending.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: adapt-workflows-to-the-user"
-        },
-        {
-          "key": "scope-check-custom-tasks",
-          "title": "Scope-check custom tasks",
-          "priority": "high",
-          "description": "## Goal\nEstimate a custom request; simplify it or offer a fallback when it will not fit the first session.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Ten oversized requests each get a smaller offer.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen oversized requests each get a smaller offer.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: scope-check-custom-tasks"
-        },
-        {
-          "key": "offer-a-goal-based-build",
-          "title": "Offer a goal-based build",
-          "priority": "medium",
-          "description": "## Goal\nTurn one interview goal into a build option.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Option shows when the interview captured a goal.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nOption shows when the interview captured a goal.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: offer-a-goal-based-build"
-        }
-      ]
-    },
-    {
-      "version": "0.42.0",
-      "title": "A guided first build that runs",
-      "goal": "The user approves the plan and changes, sees the result running, and can undo it.",
-      "tasks": [
-        {
-          "key": "tie-the-build-to-a-task-and-thread",
-          "title": "Tie the build to a task and thread",
-          "priority": "high",
-          "description": "## Goal\nThe chosen suggestion becomes a task linked to its thread; a failed or cancelled run never marks it done.\n\n## Dependencies\nv0.41\n\n## Done when\n- [ ] Success, failure and cancel tests pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSuccess, failure and cancel tests pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: tie-the-build-to-a-task-and-thread"
-        },
-        {
-          "key": "open-the-running-result-automatically",
-          "title": "Open the running result automatically",
-          "priority": "high",
-          "description": "## Goal\nStart the preview for the built page or tool and show it beside the chat.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] All starter workflows open a running result.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAll starter workflows open a running result.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: open-the-running-result-automatically"
-        },
-        {
-          "key": "stop-and-retry-without-duplicate-work",
-          "title": "Stop and retry without duplicate work",
-          "priority": "high",
-          "description": "## Goal\nVisible stop and retry that keep history and never run twice at once.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Stop/retry tests pass on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nStop/retry tests pass on Windows.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: stop-and-retry-without-duplicate-work"
-        },
-        {
-          "key": "undo-in-plain-words",
-          "title": "Undo in plain words",
-          "priority": "medium",
-          "description": "## Goal\nExpose the existing rewind as Undo this change on the first build.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] A tester undoes a change without help.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA tester undoes a change without help.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: undo-in-plain-words"
-        },
-        {
-          "key": "time-the-whole-first-win",
-          "title": "Time the whole first win",
-          "priority": "medium",
-          "description": "## Goal\nRecord first launch to confirmed running result, locally and content-free.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Timer output matches a stopwatch within 10 seconds.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTimer output matches a stopwatch within 10 seconds.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: time-the-whole-first-win"
-        }
-      ]
-    },
-    {
-      "version": "0.43.0",
-      "title": "Your work stays yours",
-      "goal": "Users can export everything, make and restore a manual backup, and import an existing AIOS as a previewed separate copy.",
-      "tasks": [
-        {
-          "key": "export-everything",
-          "title": "Export everything",
-          "priority": "high",
-          "description": "## Goal\nExport the AIOS, projects and transcripts to a folder or zip the user picks.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Round trip on Unicode paths passes on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nRound trip on Unicode paths passes on Windows.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: export-everything"
-        },
-        {
-          "key": "manual-backup-and-restore-with-preview",
-          "title": "Manual backup and restore with preview",
-          "priority": "high",
-          "description": "## Goal\nRestore shows what changes and never overwrites without confirmation.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Interrupted restore leaves previous data readable.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nInterrupted restore leaves previous data readable.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: manual-backup-and-restore-with-preview"
-        },
-        {
-          "key": "import-an-existing-aios-as-a-separate-copy",
-          "title": "Import an existing AIOS as a separate copy",
-          "priority": "high",
-          "description": "## Goal\nPreview, list conflicts, filter credentials and personal data, leave the original untouched.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Source folder hash unchanged after import; filter fixtures pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSource folder hash unchanged after import; filter fixtures pass.\n\nSize: L. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: import-an-existing-aios-as-a-separate-copy"
-        },
-        {
-          "key": "audit-for-data-loss",
-          "title": "Audit for data loss",
-          "priority": "high",
-          "description": "## Goal\nKill the app mid-build, mid-dictation and mid-update and check nothing is lost.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each crash case recorded with result.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach crash case recorded with result.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: audit-for-data-loss"
-        }
-      ]
-    },
-    {
-      "version": "0.44.0",
-      "title": "Five-user private beginner test",
-      "goal": "Five fresh beginners each try first launch to a guided running build without help; blockers are fixed.",
-      "tasks": [
-        {
-          "key": "write-the-test-protocol",
-          "title": "Write the test protocol",
-          "priority": "medium",
-          "description": "## Goal\nClock starts at first launch; install and signup timed separately; consent and a simple recording sheet.\n\n## Dependencies\nv0.42, v0.43\n\n## Done when\n- [ ] Protocol reviewed by Mob.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nProtocol reviewed by Mob.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: write-the-test-protocol"
-        },
-        {
-          "key": "recruit-five-fresh-beginners",
-          "title": "Recruit five fresh beginners",
-          "priority": "medium",
-          "description": "## Goal\nVoluntary testers with an existing AI account.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Five sessions booked.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFive sessions booked.\n\nSize: S.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: recruit-five-fresh-beginners"
-        },
-        {
-          "key": "run-the-sessions-hands-off",
-          "title": "Run the sessions hands-off",
-          "priority": "high",
-          "description": "## Goal\nObserve only; log every stuck point and its time.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Five sheets complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFive sheets complete.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: run-the-sessions-hands-off"
-        },
-        {
-          "key": "fix-the-top-blockers",
-          "title": "Fix the top blockers",
-          "priority": "high",
-          "description": "## Goal\nFix what stopped testers, ranked by how many it stopped.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Each fix verified by rerunning its step.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach fix verified by rerunning its step.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: fix-the-top-blockers"
         }
       ]
     },
@@ -375,96 +124,10 @@
       "goal": "Pilot users get tested stable updates that install only when idle and recover if one fails; a beta channel is opt-in.",
       "tasks": [
         {
-          "key": "split-stable-and-beta-channels",
-          "title": "Split stable and beta channels",
-          "priority": "high",
-          "description": "## Goal\nPublish development, beta and stable builds separately; the app follows stable unless the user opts in.\n\n## Dependencies\nMob agreement (team-release.yml)\n\n## Done when\n- [ ] A stable install ignores beta builds in a mock feed.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA stable install ignores beta builds in a mock feed.\n\nSize: M.  Needs: Mob.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Mob confirms the two team-release.yml edits with Jake in the status log.\n\nRoadmap key: split-stable-and-beta-channels"
-        },
-        {
-          "key": "install-only-when-idle",
-          "title": "Install only when idle",
-          "priority": "high",
-          "description": "## Goal\nNever install during a running agent turn, dictation or meeting.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Ten simulated updates during active work never interrupt.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen simulated updates during active work never interrupt.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: install-only-when-idle"
-        },
-        {
           "key": "recover-from-a-failed-update",
           "title": "Recover from a failed update",
           "priority": "high",
           "description": "## Goal\nKeep the previous version runnable and roll back on a bad start.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] A deliberately broken update rolls back on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA deliberately broken update rolls back on Windows.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: recover-from-a-failed-update"
-        },
-        {
-          "key": "prove-safe-upgrades-from-existing-installs",
-          "title": "Prove safe upgrades from existing installs",
-          "priority": "high",
-          "description": "## Goal\nVersioned migration fixtures for current and older data.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Upgrade and failed-migration recovery evidence; no live data written.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nUpgrade and failed-migration recovery evidence; no live data written.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: prove-safe-upgrades-from-existing-installs"
-        }
-      ]
-    },
-    {
-      "version": "0.46.0",
-      "title": "Pilot ready",
-      "goal": "Pilot users can reach their host from a browser, find help, report private bugs and share a local usage summary if they choose.",
-      "tasks": [
-        {
-          "key": "verify-remote-web-access-on-a-windows-host",
-          "title": "Verify remote web access on a Windows host",
-          "priority": "high",
-          "description": "## Goal\nRun a guided build from a browser on another device against a Windows host.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Three internal remote builds complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nThree internal remote builds complete.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: verify-remote-web-access-on-a-windows-host"
-        },
-        {
-          "key": "recover-after-disconnects",
-          "title": "Recover after disconnects",
-          "priority": "high",
-          "description": "## Goal\nRefresh state after reconnect, keep unsent text, no duplicate submits.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Disconnect and duplicate-submit tests pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nDisconnect and duplicate-submit tests pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: recover-after-disconnects"
-        },
-        {
-          "key": "local-usage-summary-users-can-share",
-          "title": "Local usage summary users can share",
-          "priority": "high",
-          "description": "## Goal\nOn-device count of active days and finished tasks, no work content; user exports it to share.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Summary matches a manual log for one week.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSummary matches a manual log for one week.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: local-usage-summary-users-can-share"
-        },
-        {
-          "key": "beginner-guides-and-help-route",
-          "title": "Beginner guides and help route",
-          "priority": "high",
-          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: beginner-guides-and-help-route"
-        },
-        {
-          "key": "pilot-recruitment-plan",
-          "title": "Pilot recruitment plan",
-          "priority": "medium",
-          "description": "## Goal\nWho, where and how 20 users are invited; nothing posted without Jake's explicit go.\n\n## Dependencies\nv0.44 gate\n\n## Done when\n- [ ] Plan approved by Jake.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nPlan approved by Jake.\n\nSize: S.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: pilot-recruitment-plan"
-        }
-      ]
-    },
-    {
-      "version": "0.47.0",
-      "title": "20-user pilot",
-      "goal": "Twenty activated users use Leonidas for two weeks; weekly fix releases ship from their reports.",
-      "tasks": [
-        {
-          "key": "invite-and-activate-20-users",
-          "title": "Invite and activate 20 users",
-          "priority": "high",
-          "description": "## Goal\nRun the approved recruitment plan.\n\n## Dependencies\nv0.46\n\n## Done when\n- [ ] 20 users reach setup complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\n20 users reach setup complete.\n\nSize: M.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: invite-and-activate-20-users"
-        },
-        {
-          "key": "collect-week-two-evidence",
-          "title": "Collect week-two evidence",
-          "priority": "high",
-          "description": "## Goal\nGather shared summaries and check-ins and record results by hand.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Week-two table complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nWeek-two table complete.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: collect-week-two-evidence"
-        },
-        {
-          "key": "interview-ten-users",
-          "title": "Interview ten users",
-          "priority": "high",
-          "description": "## Goal\nAsk for a completed outcome and when they would use Leonidas again.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Ten interview notes filed.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen interview notes filed.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: interview-ten-users"
-        },
-        {
-          "key": "ship-weekly-fixes",
-          "title": "Ship weekly fixes",
-          "priority": "high",
-          "description": "## Goal\nReliability and access bugs first, then a shortlist weighted by activation and repeat use.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] One fix release per pilot week.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nOne fix release per pilot week.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: ship-weekly-fixes"
         }
       ]
     },
@@ -473,30 +136,6 @@
       "title": "Accounts, founding seats and offline-safe access",
       "goal": "Leonidas knows whether a user is a founding member, on trial, paid or lapsed, and keeps working through short license outages.",
       "tasks": [
-        {
-          "key": "design-the-access-model",
-          "title": "Design the access model",
-          "priority": "high",
-          "description": "## Goal\nFounding lifetime, trial, paid and lapsed (read and export only), plus cached access with 7-day outage grace.\n\n## Dependencies\nv0.47 gate\n\n## Done when\n- [ ] Model reviewed by Jake and Mob.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nModel reviewed by Jake and Mob.\n\nSize: M.  Needs: Jake, Mob.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: design-the-access-model"
-        },
-        {
-          "key": "allocate-founding-seats-exactly-once",
-          "title": "Allocate founding seats exactly once",
-          "priority": "high",
-          "description": "## Goal\nOne seat per unique person at setup complete; count stays exact under concurrent signups.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] 200 simulated concurrent activations allocate exactly 100.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\n200 simulated concurrent activations allocate exactly 100.\n\nSize: L. \n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake finishes \"Design the access model\".\n\nRoadmap key: allocate-founding-seats-exactly-once"
-        },
-        {
-          "key": "cache-access-for-seven-days",
-          "title": "Cache access for seven days",
-          "priority": "high",
-          "description": "## Goal\nUse the last verified status offline for up to 7 days; cancellation ends at its stated date.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Day 8 offline: paid features lock, read and export still work.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nDay 8 offline: paid features lock, read and export still work.\n\nSize: M. \n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake finishes \"Design the access model\".\n\nRoadmap key: cache-access-for-seven-days"
-        },
-        {
-          "key": "never-block-a-users-own-work",
-          "title": "Never block a user's own work",
-          "priority": "medium",
-          "description": "## Goal\nLapsed users always open, read and export their AIOS and projects.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Lapse tests pass on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nLapse tests pass on Windows.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: never-block-a-users-own-work"
-        },
         {
           "key": "draft-terms-and-privacy-for-legal-review",
           "title": "Draft terms and privacy for legal review",
@@ -511,28 +150,10 @@
       "goal": "A new user can start a 7-day card-free trial and subscribe for $19/month; installers open without security warnings.",
       "tasks": [
         {
-          "key": "connect-merchant-of-record-checkout-in-test-mode",
-          "title": "Connect merchant-of-record checkout in test mode",
-          "priority": "high",
-          "description": "## Goal\n$19/month plan, trial without a card, 14-day first-payment refund.\n\n## Dependencies\nv0.48; merchant approved\n\n## Done when\n- [ ] Test purchase, cancel and refund all pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTest purchase, cancel and refund all pass.\n\nSize: L.  Needs: Money, Legal.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake picks the processor on the cost sheet and merchant review.\n\nRoadmap key: connect-merchant-of-record-checkout-in-test-mode"
-        },
-        {
           "key": "sign-the-windows-installer",
           "title": "Sign the Windows installer",
           "priority": "high",
           "description": "## Goal\nUse the signing option the cost sheet chose.\n\n## Dependencies\nCost approval\n\n## Done when\n- [ ] Clean Windows PC installs with no SmartScreen warning.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean Windows PC installs with no SmartScreen warning.\n\nSize: M.  Needs: Money, Jake.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake approves the signing purchase from the cost sheet.\n\nRoadmap key: sign-the-windows-installer"
-        },
-        {
-          "key": "build-the-landing-page-not-public",
-          "title": "Build the landing page (not public)",
-          "priority": "high",
-          "description": "## Goal\nProduct line, build demos, live seat counter, pricing and download.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Page reviewed by Jake on a private URL.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nPage reviewed by Jake on a private URL.\n\nSize: M.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: build-the-landing-page-not-public"
-        },
-        {
-          "key": "prove-the-seat-counter-is-honest",
-          "title": "Prove the seat counter is honest",
-          "priority": "medium",
-          "description": "## Goal\nCounter on the page always equals allocated seats.\n\n## Dependencies\nv0.48\n\n## Done when\n- [ ] Concurrency test shows no drift.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nConcurrency test shows no drift.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: prove-the-seat-counter-is-honest"
         }
       ]
     },
@@ -552,18 +173,6 @@
           "title": "Performance pass on the core workflow",
           "priority": "high",
           "description": "## Goal\nMeasure memory, CPU and startup on Windows and fix regressions.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Before/after numbers recorded per the performance gate.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nBefore/after numbers recorded per the performance gate.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: performance-pass-on-the-core-workflow"
-        },
-        {
-          "key": "keyboard-and-screen-reader-pass-on-core-screens",
-          "title": "Keyboard and screen-reader pass on core screens",
-          "priority": "high",
-          "description": "## Goal\nSetup, composer, approvals and export.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] WCAG 2.2 AA findings closed for those screens.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nWCAG 2.2 AA findings closed for those screens.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: keyboard-and-screen-reader-pass-on-core-screens"
-        },
-        {
-          "key": "rerun-the-beginner-test-on-the-candidate",
-          "title": "Rerun the beginner test on the candidate",
-          "priority": "high",
-          "description": "## Goal\nSame five-user protocol on the signed build.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] At least 4 of 5 within 10 minutes unassisted.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAt least 4 of 5 within 10 minutes unassisted.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: rerun-the-beginner-test-on-the-candidate"
         },
         {
           "key": "prepare-support-and-recovery",
@@ -620,6 +229,348 @@
           "title": "Ship native mobile task planning and delegation",
           "priority": "high",
           "description": "## Goal\nImplement Inbox/Today/Upcoming/projects, milestone display, detail edits and explicit delegation with shared contracts. Reuse permissions and reconnect behavior.\n\n## Start files\napps/mobile navigation/screens; packages/client-runtime\n\n## Dependencies\nComplete the V0.25.0 release gate before accepting this milestone.\n\n## Done when\n- [ ] iOS and Android integrated task flows verified against isolated state; offline failures retain input.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\niOS and Android integrated task flows verified against isolated state; offline failures retain input.\n\nRoadmap key: mobile-task-workflow"
+        },
+        {
+          "key": "write-the-launch-cost-sheet",
+          "title": "Write the launch cost sheet",
+          "priority": "medium",
+          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: write-the-launch-cost-sheet"
+        },
+        {
+          "key": "make-guided-the-default-for-new-installs",
+          "title": "Make Guided the default for new installs",
+          "priority": "medium",
+          "description": "## Goal\nSwitch the new-install default from full access to plan plus approval; existing users keep their setting.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Fresh profile starts in Guided; an existing profile is unchanged; focused settings test passes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFresh profile starts in Guided; an existing profile is unchanged; focused settings test passes.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: make-guided-the-default-for-new-installs"
+        },
+        {
+          "key": "rename-modes-in-plain-words",
+          "title": "Rename modes in plain words",
+          "priority": "medium",
+          "description": "## Goal\nShow the existing modes as Guided, Project autonomy and Full access, with one sentence each and a visible way back.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] A beginner can name what each mode does after reading the picker once.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA beginner can name what each mode does after reading the picker once.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: rename-modes-in-plain-words"
+        },
+        {
+          "key": "always-confirm-publishing-spending-and-wider-access",
+          "title": "Always confirm publishing, spending and wider access",
+          "priority": "high",
+          "description": "## Goal\nIn every mode, ask before pushing, publishing, purchases or access outside the project folder.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Tests cover each of the four triggers in all three modes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTests cover each of the four triggers in all three modes.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: always-confirm-publishing-spending-and-wider-access"
+        },
+        {
+          "key": "write-the-14-day-feasibility-report",
+          "title": "Write the 14-day feasibility report",
+          "priority": "high",
+          "description": "## Goal\nCombine the Windows smoke results, provider verdicts, cost sheet, provider terms and merchant check into one readiness review with a beta target date.\n\n## Dependencies\nv0.35 exit gate\n\n## Done when\n- [ ] Report filed; Jake approves; Mob has reviewed it.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nReport filed; Jake approves; Mob has reviewed it.\n\nSize: M.  Needs: Jake, Mob.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: write-the-14-day-feasibility-report"
+        },
+        {
+          "key": "check-merchant-of-record-eligibility-and-full-fees",
+          "title": "Check merchant-of-record eligibility and full fees",
+          "priority": "medium",
+          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: check-merchant-of-record-eligibility-and-full-fees"
+        },
+        {
+          "key": "draft-the-partner-agreement",
+          "title": "Draft the partner agreement (Jake)",
+          "priority": "medium",
+          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: draft-the-partner-agreement"
+        },
+        {
+          "key": "finish-the-scribe-local-api",
+          "title": "Finish the Scribe local API",
+          "priority": "high",
+          "description": "## Goal\nAdd start, stop, cancel and recent history beside the existing status endpoint the app already reads.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] API self-test passes; existing Scribe regression suite passes.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAPI self-test passes; existing Scribe regression suite passes.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: finish-the-scribe-local-api"
+        },
+        {
+          "key": "delete-raw-audio-after-a-good-transcript",
+          "title": "Delete raw audio after a good transcript",
+          "priority": "medium",
+          "description": "## Goal\nKeep transcripts; delete raw audio after success unless the user keeps it; failed captures stay briefly with a retry button.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Tests cover success, keep-audio and failed-capture recovery.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTests cover success, keep-audio and failed-capture recovery.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: delete-raw-audio-after-a-good-transcript"
+        },
+        {
+          "key": "measure-installer-size-and-antivirus-friction",
+          "title": "Measure installer size and antivirus friction",
+          "priority": "medium",
+          "description": "## Goal\nRecord installer size and memory before and after bundling, and note SmartScreen and Defender behavior.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Before/after numbers recorded per the performance gate.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nBefore/after numbers recorded per the performance gate.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: measure-installer-size-and-antivirus-friction"
+        },
+        {
+          "key": "connect-geminiantigravity-in-one-flow",
+          "title": "Connect Gemini/Antigravity in one flow",
+          "priority": "high",
+          "description": "## Goal\nSame detect, sign-in and green-check flow as Claude and ChatGPT.\n\n## Dependencies\nv0.35 provider verdicts\n\n## Done when\n- [ ] Clean profile reaches a green check and runs a turn.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean profile reaches a green check and runs a turn.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: connect-geminiantigravity-in-one-flow"
+        },
+        {
+          "key": "connect-grok-in-one-flow",
+          "title": "Connect Grok in one flow",
+          "priority": "high",
+          "description": "## Goal\nSame flow for Grok using the existing adapter.\n\n## Dependencies\nv0.35 provider verdicts\n\n## Done when\n- [ ] Clean profile reaches a green check and runs a turn.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nClean profile reaches a green check and runs a turn.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: connect-grok-in-one-flow"
+        },
+        {
+          "key": "show-limits-honestly-for-every-provider",
+          "title": "Show limits honestly for every provider",
+          "priority": "medium",
+          "description": "## Goal\nWhere a provider exposes no quota, say so instead of showing empty bars.\n\n## Dependencies\nTasks 3-4\n\n## Done when\n- [ ] Each provider shows limits or a clear not-available note.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach provider shows limits or a clear not-available note.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: show-limits-honestly-for-every-provider"
+        },
+        {
+          "key": "time-the-connect-step",
+          "title": "Time the connect step",
+          "priority": "medium",
+          "description": "## Goal\nRecord local, content-free timestamps from first launch to connected.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Median of 3 runs recorded.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nMedian of 3 runs recorded.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: time-the-connect-step"
+        },
+        {
+          "key": "name-the-assistant-and-workspace",
+          "title": "Name the assistant and workspace",
+          "priority": "medium",
+          "description": "## Goal\nStore the assistant name, workspace name and accent in the AIOS; the app itself stays Leonidas.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Names show in chat and sidebar after restart; a bad file falls back to defaults.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nNames show in chat and sidebar after restart; a bad file falls back to defaults.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: name-the-assistant-and-workspace"
+        },
+        {
+          "key": "save-memories-with-their-source",
+          "title": "Save memories with their source",
+          "priority": "high",
+          "description": "## Goal\nRoutine facts save with where they came from, plus edit and undo; sensitive guesses and instruction changes need approval.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Edit, undo and approval paths tested.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEdit, undo and approval paths tested.\n\nSize: L. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: save-memories-with-their-source"
+        },
+        {
+          "key": "cut-the-starter-skills-to-a-validated-set",
+          "title": "Cut the starter skills to a validated set",
+          "priority": "high",
+          "description": "## Goal\nKeep only starter skills that pass a smoke prompt for each goal.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each kept skill has a recorded pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach kept skill has a recorded pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: cut-the-starter-skills-to-a-validated-set"
+        },
+        {
+          "key": "record-the-setup-complete-moment-locally",
+          "title": "Record the setup-complete moment locally",
+          "priority": "medium",
+          "description": "## Goal\nMark provider connected plus AIOS created on the device; this is the future founding-seat event.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Event recorded once per profile, no work content stored.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEvent recorded once per profile, no work content stored.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: record-the-setup-complete-moment-locally"
+        },
+        {
+          "key": "pick-folders-and-see-what-the-ai-can-read",
+          "title": "Pick folders and see what the AI can read",
+          "priority": "high",
+          "description": "## Goal\nA folder picker with a plain summary of what will be read and sent to the provider.\n\n## Dependencies\nv0.40\n\n## Done when\n- [ ] User can add, remove and inspect shared folders.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nUser can add, remove and inspect shared folders.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: pick-folders-and-see-what-the-ai-can-read"
+        },
+        {
+          "key": "write-5-to-8-reviewed-starter-workflows",
+          "title": "Write 5 to 8 reviewed starter workflows",
+          "priority": "high",
+          "description": "## Goal\nSmall builds (page, tracker, script, tool) each tested to finish in 5 minutes or less with Guided approvals.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each workflow has 3 timed passing runs.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach workflow has 3 timed passing runs.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: write-5-to-8-reviewed-starter-workflows"
+        },
+        {
+          "key": "adapt-workflows-to-the-user",
+          "title": "Adapt workflows to the user",
+          "priority": "high",
+          "description": "## Goal\nMatch the interview and folders to a workflow, fill in the user's content and say why it helps.\n\n## Dependencies\nTasks 1-2\n\n## Done when\n- [ ] Suggestion appears within 90 seconds of setup ending.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSuggestion appears within 90 seconds of setup ending.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: adapt-workflows-to-the-user"
+        },
+        {
+          "key": "scope-check-custom-tasks",
+          "title": "Scope-check custom tasks",
+          "priority": "high",
+          "description": "## Goal\nEstimate a custom request; simplify it or offer a fallback when it will not fit the first session.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Ten oversized requests each get a smaller offer.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen oversized requests each get a smaller offer.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: scope-check-custom-tasks"
+        },
+        {
+          "key": "offer-a-goal-based-build",
+          "title": "Offer a goal-based build",
+          "priority": "medium",
+          "description": "## Goal\nTurn one interview goal into a build option.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Option shows when the interview captured a goal.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nOption shows when the interview captured a goal.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: offer-a-goal-based-build"
+        },
+        {
+          "key": "tie-the-build-to-a-task-and-thread",
+          "title": "Tie the build to a task and thread",
+          "priority": "high",
+          "description": "## Goal\nThe chosen suggestion becomes a task linked to its thread; a failed or cancelled run never marks it done.\n\n## Dependencies\nv0.41\n\n## Done when\n- [ ] Success, failure and cancel tests pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSuccess, failure and cancel tests pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: tie-the-build-to-a-task-and-thread"
+        },
+        {
+          "key": "open-the-running-result-automatically",
+          "title": "Open the running result automatically",
+          "priority": "high",
+          "description": "## Goal\nStart the preview for the built page or tool and show it beside the chat.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] All starter workflows open a running result.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAll starter workflows open a running result.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: open-the-running-result-automatically"
+        },
+        {
+          "key": "stop-and-retry-without-duplicate-work",
+          "title": "Stop and retry without duplicate work",
+          "priority": "high",
+          "description": "## Goal\nVisible stop and retry that keep history and never run twice at once.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Stop/retry tests pass on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nStop/retry tests pass on Windows.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: stop-and-retry-without-duplicate-work"
+        },
+        {
+          "key": "undo-in-plain-words",
+          "title": "Undo in plain words",
+          "priority": "medium",
+          "description": "## Goal\nExpose the existing rewind as Undo this change on the first build.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] A tester undoes a change without help.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA tester undoes a change without help.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: undo-in-plain-words"
+        },
+        {
+          "key": "time-the-whole-first-win",
+          "title": "Time the whole first win",
+          "priority": "medium",
+          "description": "## Goal\nRecord first launch to confirmed running result, locally and content-free.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Timer output matches a stopwatch within 10 seconds.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTimer output matches a stopwatch within 10 seconds.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: time-the-whole-first-win"
+        },
+        {
+          "key": "export-everything",
+          "title": "Export everything",
+          "priority": "high",
+          "description": "## Goal\nExport the AIOS, projects and transcripts to a folder or zip the user picks.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Round trip on Unicode paths passes on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nRound trip on Unicode paths passes on Windows.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: export-everything"
+        },
+        {
+          "key": "manual-backup-and-restore-with-preview",
+          "title": "Manual backup and restore with preview",
+          "priority": "high",
+          "description": "## Goal\nRestore shows what changes and never overwrites without confirmation.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Interrupted restore leaves previous data readable.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nInterrupted restore leaves previous data readable.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: manual-backup-and-restore-with-preview"
+        },
+        {
+          "key": "import-an-existing-aios-as-a-separate-copy",
+          "title": "Import an existing AIOS as a separate copy",
+          "priority": "high",
+          "description": "## Goal\nPreview, list conflicts, filter credentials and personal data, leave the original untouched.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Source folder hash unchanged after import; filter fixtures pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSource folder hash unchanged after import; filter fixtures pass.\n\nSize: L. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: import-an-existing-aios-as-a-separate-copy"
+        },
+        {
+          "key": "audit-for-data-loss",
+          "title": "Audit for data loss",
+          "priority": "high",
+          "description": "## Goal\nKill the app mid-build, mid-dictation and mid-update and check nothing is lost.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Each crash case recorded with result.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach crash case recorded with result.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: audit-for-data-loss"
+        },
+        {
+          "key": "write-the-test-protocol",
+          "title": "Write the test protocol",
+          "priority": "medium",
+          "description": "## Goal\nClock starts at first launch; install and signup timed separately; consent and a simple recording sheet.\n\n## Dependencies\nv0.42, v0.43\n\n## Done when\n- [ ] Protocol reviewed by Mob.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nProtocol reviewed by Mob.\n\nSize: S. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: write-the-test-protocol"
+        },
+        {
+          "key": "recruit-five-fresh-beginners",
+          "title": "Recruit five fresh beginners",
+          "priority": "medium",
+          "description": "## Goal\nVoluntary testers with an existing AI account.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Five sessions booked.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFive sessions booked.\n\nSize: S.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: recruit-five-fresh-beginners"
+        },
+        {
+          "key": "run-the-sessions-hands-off",
+          "title": "Run the sessions hands-off",
+          "priority": "high",
+          "description": "## Goal\nObserve only; log every stuck point and its time.\n\n## Dependencies\nTask 2\n\n## Done when\n- [ ] Five sheets complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nFive sheets complete.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: run-the-sessions-hands-off"
+        },
+        {
+          "key": "fix-the-top-blockers",
+          "title": "Fix the top blockers",
+          "priority": "high",
+          "description": "## Goal\nFix what stopped testers, ranked by how many it stopped.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Each fix verified by rerunning its step.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nEach fix verified by rerunning its step.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: fix-the-top-blockers"
+        },
+        {
+          "key": "split-stable-and-beta-channels",
+          "title": "Split stable and beta channels",
+          "priority": "high",
+          "description": "## Goal\nPublish development, beta and stable builds separately; the app follows stable unless the user opts in.\n\n## Dependencies\nMob agreement (team-release.yml)\n\n## Done when\n- [ ] A stable install ignores beta builds in a mock feed.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nA stable install ignores beta builds in a mock feed.\n\nSize: M.  Needs: Mob.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Mob confirms the two team-release.yml edits with Jake in the status log.\n\nRoadmap key: split-stable-and-beta-channels"
+        },
+        {
+          "key": "install-only-when-idle",
+          "title": "Install only when idle",
+          "priority": "high",
+          "description": "## Goal\nNever install during a running agent turn, dictation or meeting.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Ten simulated updates during active work never interrupt.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen simulated updates during active work never interrupt.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: install-only-when-idle"
+        },
+        {
+          "key": "prove-safe-upgrades-from-existing-installs",
+          "title": "Prove safe upgrades from existing installs",
+          "priority": "high",
+          "description": "## Goal\nVersioned migration fixtures for current and older data.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Upgrade and failed-migration recovery evidence; no live data written.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nUpgrade and failed-migration recovery evidence; no live data written.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: prove-safe-upgrades-from-existing-installs"
+        },
+        {
+          "key": "verify-remote-web-access-on-a-windows-host",
+          "title": "Verify remote web access on a Windows host",
+          "priority": "high",
+          "description": "## Goal\nRun a guided build from a browser on another device against a Windows host.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Three internal remote builds complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nThree internal remote builds complete.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: verify-remote-web-access-on-a-windows-host"
+        },
+        {
+          "key": "recover-after-disconnects",
+          "title": "Recover after disconnects",
+          "priority": "high",
+          "description": "## Goal\nRefresh state after reconnect, keep unsent text, no duplicate submits.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Disconnect and duplicate-submit tests pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nDisconnect and duplicate-submit tests pass.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: recover-after-disconnects"
+        },
+        {
+          "key": "local-usage-summary-users-can-share",
+          "title": "Local usage summary users can share",
+          "priority": "high",
+          "description": "## Goal\nOn-device count of active days and finished tasks, no work content; user exports it to share.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] Summary matches a manual log for one week.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nSummary matches a manual log for one week.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: local-usage-summary-users-can-share"
+        },
+        {
+          "key": "beginner-guides-and-help-route",
+          "title": "Beginner guides and help route",
+          "priority": "high",
+          "description": "## Goal\nJake-owned business task. No Mob action needed; details stay in Jake's private notes.\n\n## Lane\nJake and his agents.\n\nRoadmap key: beginner-guides-and-help-route"
+        },
+        {
+          "key": "pilot-recruitment-plan",
+          "title": "Pilot recruitment plan",
+          "priority": "medium",
+          "description": "## Goal\nWho, where and how 20 users are invited; nothing posted without Jake's explicit go.\n\n## Dependencies\nv0.44 gate\n\n## Done when\n- [ ] Plan approved by Jake.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nPlan approved by Jake.\n\nSize: S.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: pilot-recruitment-plan"
+        },
+        {
+          "key": "invite-and-activate-20-users",
+          "title": "Invite and activate 20 users",
+          "priority": "high",
+          "description": "## Goal\nRun the approved recruitment plan.\n\n## Dependencies\nv0.46\n\n## Done when\n- [ ] 20 users reach setup complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\n20 users reach setup complete.\n\nSize: M.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: invite-and-activate-20-users"
+        },
+        {
+          "key": "collect-week-two-evidence",
+          "title": "Collect week-two evidence",
+          "priority": "high",
+          "description": "## Goal\nGather shared summaries and check-ins and record results by hand.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Week-two table complete.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nWeek-two table complete.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: collect-week-two-evidence"
+        },
+        {
+          "key": "interview-ten-users",
+          "title": "Interview ten users",
+          "priority": "high",
+          "description": "## Goal\nAsk for a completed outcome and when they would use Leonidas again.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Ten interview notes filed.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTen interview notes filed.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: interview-ten-users"
+        },
+        {
+          "key": "ship-weekly-fixes",
+          "title": "Ship weekly fixes",
+          "priority": "high",
+          "description": "## Goal\nReliability and access bugs first, then a shortlist weighted by activation and repeat use.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] One fix release per pilot week.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nOne fix release per pilot week.\n\nSize: L. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: ship-weekly-fixes"
+        },
+        {
+          "key": "design-the-access-model",
+          "title": "Design the access model",
+          "priority": "high",
+          "description": "## Goal\nFounding lifetime, trial, paid and lapsed (read and export only), plus cached access with 7-day outage grace.\n\n## Dependencies\nv0.47 gate\n\n## Done when\n- [ ] Model reviewed by Jake and Mob.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nModel reviewed by Jake and Mob.\n\nSize: M.  Needs: Jake, Mob.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: design-the-access-model"
+        },
+        {
+          "key": "allocate-founding-seats-exactly-once",
+          "title": "Allocate founding seats exactly once",
+          "priority": "high",
+          "description": "## Goal\nOne seat per unique person at setup complete; count stays exact under concurrent signups.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] 200 simulated concurrent activations allocate exactly 100.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\n200 simulated concurrent activations allocate exactly 100.\n\nSize: L. \n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake finishes \"Design the access model\".\n\nRoadmap key: allocate-founding-seats-exactly-once"
+        },
+        {
+          "key": "cache-access-for-seven-days",
+          "title": "Cache access for seven days",
+          "priority": "high",
+          "description": "## Goal\nUse the last verified status offline for up to 7 days; cancellation ends at its stated date.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Day 8 offline: paid features lock, read and export still work.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nDay 8 offline: paid features lock, read and export still work.\n\nSize: M. \n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake finishes \"Design the access model\".\n\nRoadmap key: cache-access-for-seven-days"
+        },
+        {
+          "key": "never-block-a-users-own-work",
+          "title": "Never block a user's own work",
+          "priority": "medium",
+          "description": "## Goal\nLapsed users always open, read and export their AIOS and projects.\n\n## Dependencies\nTask 3\n\n## Done when\n- [ ] Lapse tests pass on Windows.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nLapse tests pass on Windows.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: never-block-a-users-own-work"
+        },
+        {
+          "key": "connect-merchant-of-record-checkout-in-test-mode",
+          "title": "Connect merchant-of-record checkout in test mode",
+          "priority": "high",
+          "description": "## Goal\n$19/month plan, trial without a card, 14-day first-payment refund.\n\n## Dependencies\nv0.48; merchant approved\n\n## Done when\n- [ ] Test purchase, cancel and refund all pass.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nTest purchase, cancel and refund all pass.\n\nSize: L.  Needs: Money, Legal.\n\n## Lane\nMob and his agents, after a Jake go. Start when: Jake picks the processor on the cost sheet and merchant review.\n\nRoadmap key: connect-merchant-of-record-checkout-in-test-mode"
+        },
+        {
+          "key": "build-the-landing-page-not-public",
+          "title": "Build the landing page (not public)",
+          "priority": "high",
+          "description": "## Goal\nProduct line, build demos, live seat counter, pricing and download.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] Page reviewed by Jake on a private URL.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nPage reviewed by Jake on a private URL.\n\nSize: M.  Needs: Jake.\n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: build-the-landing-page-not-public"
+        },
+        {
+          "key": "prove-the-seat-counter-is-honest",
+          "title": "Prove the seat counter is honest",
+          "priority": "medium",
+          "description": "## Goal\nCounter on the page always equals allocated seats.\n\n## Dependencies\nv0.48\n\n## Done when\n- [ ] Concurrency test shows no drift.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nConcurrency test shows no drift.\n\nSize: S. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: prove-the-seat-counter-is-honest"
+        },
+        {
+          "key": "keyboard-and-screen-reader-pass-on-core-screens",
+          "title": "Keyboard and screen-reader pass on core screens",
+          "priority": "high",
+          "description": "## Goal\nSetup, composer, approvals and export.\n\n## Dependencies\nNone\n\n## Done when\n- [ ] WCAG 2.2 AA findings closed for those screens.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nWCAG 2.2 AA findings closed for those screens.\n\nSize: M. \n\n## Lane\nMob and his agents (fully scoped, no questions needed).\n\nRoadmap key: keyboard-and-screen-reader-pass-on-core-screens"
+        },
+        {
+          "key": "rerun-the-beginner-test-on-the-candidate",
+          "title": "Rerun the beginner test on the candidate",
+          "priority": "high",
+          "description": "## Goal\nSame five-user protocol on the signed build.\n\n## Dependencies\nTask 1\n\n## Done when\n- [ ] At least 4 of 5 within 10 minutes unassisted.\n- [ ] Report changed files, scoped checks and remaining limitations; preserve unrelated work.\n\n## Verification\nAt least 4 of 5 within 10 minutes unassisted.\n\nSize: M. \n\n## Lane\nJake and his agents (product, look, business or legal decision).\n\nRoadmap key: rerun-the-beginner-test-on-the-candidate"
         }
       ]
     }

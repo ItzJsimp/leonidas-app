@@ -1,10 +1,10 @@
 import {
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type SetStateAction,
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import {
   AuthTerminalOperateScope,
-  type ProviderInstanceId,
   type ResolvedKeybindingsConfig,
   type ScopedThreadRef,
   type ThreadId,
@@ -30,10 +29,8 @@ import * as Schema from "effect/Schema";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
-import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
 import {
   isDiffToggleShortcut,
   isTerminalClearShortcut,
@@ -44,18 +41,11 @@ import {
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../keybindings";
-import {
-  DEFAULT_THREAD_TERMINAL_HEIGHT,
-  MAX_TERMINALS_PER_GROUP,
-  type ThreadTerminalGroup,
-} from "../types";
-import { readLocalApi } from "~/localApi";
+import { MAX_TERMINALS_PER_GROUP, type ThreadTerminalGroup } from "../types";
 import { confirmTerminalClose } from "~/lib/terminalCloseConfirm";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
-import { useAtomCommand } from "../state/use-atom-command";
 import { terminalEnvironment } from "../state/terminal";
-import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../appearanceFonts";
 import {
   clampDrawerHeight,
@@ -128,6 +118,10 @@ interface TerminalActionButtonProps {
   children: ReactNode;
   disabled?: boolean;
 }
+
+/** Finger-sized terminal actions on a phone. */
+const PHONE_ACTIONS_CLASS =
+  "max-sm:[&_button]:inline-flex max-sm:[&_button]:size-11 max-sm:[&_button]:items-center max-sm:[&_button]:justify-center";
 
 function TerminalActionButton({
   label,
@@ -591,8 +585,22 @@ export default function ThreadTerminalDrawer({
       ) : null}
 
       {!hasTerminalSidebar && (
-        <div className="pointer-events-none absolute right-2 top-2 z-20">
-          <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+        <div
+          className={
+            isPanel
+              ? // A bar of its own: floating buttons would cover the prompt on the first line.
+                "flex shrink-0 justify-end border-b border-border/60 px-2 py-1"
+              : "pointer-events-none absolute right-2 top-2 z-20"
+          }
+        >
+          <div
+            className={cn(
+              "pointer-events-auto inline-flex items-center overflow-hidden",
+              isPanel
+                ? PHONE_ACTIONS_CLASS
+                : "rounded-md border border-border/80 bg-background shadow-xs",
+            )}
+          >
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className={`p-1 text-foreground/90 transition-colors ${
@@ -645,21 +653,21 @@ export default function ThreadTerminalDrawer({
           className={cn(
             "flex h-full min-h-0 bg-(--terminal-background)",
             hasTerminalSidebar && "gap-1.5",
+            // A phone has no width for a side list, so the list sits above the terminal.
+            hasTerminalSidebar && isPanel && "max-sm:flex-col-reverse",
           )}
         >
-          <div className="min-w-0 flex-1">
+          <div className="min-h-0 min-w-0 flex-1">
             {isSplitView ? (
               <div
-                className="grid h-full w-full min-w-0 gap-0 overflow-hidden"
-                style={
+                className={cn(
+                  "grid h-full w-full min-w-0 gap-0 overflow-hidden",
+                  // Side by side leaves each terminal about 12 columns on a phone.
                   splitDirection === "vertical"
-                    ? {
-                        gridTemplateRows: `repeat(${visibleTerminalIds.length}, minmax(0, 1fr))`,
-                      }
-                    : {
-                        gridTemplateColumns: `repeat(${visibleTerminalIds.length}, minmax(0, 1fr))`,
-                      }
-                }
+                    ? "grid-rows-[repeat(var(--terminal-panes),minmax(0,1fr))]"
+                    : "grid-cols-[repeat(var(--terminal-panes),minmax(0,1fr))] max-sm:grid-cols-1 max-sm:grid-rows-[repeat(var(--terminal-panes),minmax(0,1fr))]",
+                )}
+                style={{ "--terminal-panes": visibleTerminalIds.length } as CSSProperties}
               >
                 {visibleTerminalIds.map((terminalId) => {
                   const terminalLaunchLocation = resolveTerminalLaunchLocation(terminalId);
@@ -669,7 +677,7 @@ export default function ThreadTerminalDrawer({
                       className={`min-h-0 min-w-0 ${
                         splitDirection === "vertical"
                           ? "border-t first:border-t-0"
-                          : "border-l first:border-l-0"
+                          : "border-l first:border-l-0 max-sm:border-t max-sm:border-l-0 max-sm:first:border-t-0"
                       } ${
                         terminalId === resolvedActiveTerminalId
                           ? "border-border"
@@ -739,9 +747,21 @@ export default function ThreadTerminalDrawer({
           </div>
 
           {hasTerminalSidebar && (
-            <aside className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10">
-              <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
-                <div className="inline-flex h-full items-stretch">
+            <aside
+              className={cn(
+                "flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10",
+                isPanel && "max-sm:max-h-40 max-sm:w-full max-sm:shrink-0 max-sm:border-x-0",
+              )}
+            >
+              <div
+                className={cn(
+                  "flex h-[22px] shrink-0 items-stretch justify-end border-b border-border/70",
+                  isPanel && "max-sm:h-11",
+                )}
+              >
+                <div
+                  className={cn("inline-flex h-full items-stretch", isPanel && PHONE_ACTIONS_CLASS)}
+                >
                   <TerminalActionButton
                     disabled={!canOperateTerminal}
                     className={`inline-flex h-full items-center px-1 text-foreground/90 transition-colors ${
@@ -837,6 +857,7 @@ export default function ThreadTerminalDrawer({
                               key={terminalId}
                               className={cn(
                                 "group/tab flex h-6 w-full items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+                                isPanel && "max-sm:h-11",
                                 isActive
                                   ? "bg-accent text-foreground"
                                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

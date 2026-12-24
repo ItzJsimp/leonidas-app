@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import type { TaskBoardTask } from "@t3tools/contracts";
 
-import { onlyCardsLinkedTo, taskChats, taskPresence } from "./taskPresence.ts";
+import { onlyCardsLinkedTo, onlyProjectCards, taskChats, taskPresence } from "./taskPresence.ts";
 
 const shell = (id: string, activityRunStatus: string | null | undefined) =>
   [
@@ -100,5 +100,52 @@ describe("onlyCardsLinkedTo", () => {
     ] as unknown as ReadonlyArray<Card>;
     expect(onlyCardsLinkedTo(cards, "t1").map((card) => card.id)).toEqual(["a", "b"]);
     expect(onlyCardsLinkedTo(cards, "none")).toEqual([]);
+  });
+});
+
+describe("onlyProjectCards", () => {
+  const board = {
+    projects: [
+      { projectId: "p1", slug: "alpha", name: "Alpha" },
+      { projectId: "p2", slug: "beta", name: "Beta" },
+    ],
+    tasks: [
+      { id: "own", projectId: "p1", projectSlug: "alpha" },
+      { id: "other-id", projectId: "p2", projectSlug: "alpha" },
+      { id: "legacy", projectSlug: "alpha" },
+      { id: "legacy-other", projectSlug: "beta" },
+      { id: "orphan" },
+      { id: "null-slug", projectSlug: null },
+    ],
+  } as never as Parameters<typeof onlyProjectCards>[0];
+
+  it("keeps a card with the matching projectId", () => {
+    expect(onlyProjectCards(board, "p1").tasks.map((task) => task.id)).toContain("own");
+  });
+
+  it("drops a card with another projectId even when its projectSlug matches", () => {
+    expect(onlyProjectCards(board, "p1").tasks.map((task) => task.id)).not.toContain("other-id");
+  });
+
+  it("keeps a card with no projectId when its projectSlug belongs to a project with that projectId", () => {
+    expect(onlyProjectCards(board, "p1").tasks.map((task) => task.id)).toContain("legacy");
+    expect(onlyProjectCards(board, "p2").tasks.map((task) => task.id)).not.toContain("legacy");
+  });
+
+  it("drops a card with neither a projectId nor a matching projectSlug", () => {
+    const ids = onlyProjectCards(board, "p1").tasks.map((task) => task.id);
+    expect(ids).not.toContain("orphan");
+    expect(ids).not.toContain("null-slug");
+    expect(ids).not.toContain("legacy-other");
+  });
+
+  it("narrows projects to the matching ones", () => {
+    expect(onlyProjectCards(board, "p2").projects.map((project) => project.projectId)).toEqual([
+      "p2",
+    ]);
+  });
+
+  it("gives the same result when called twice", () => {
+    expect(onlyProjectCards(board, "p1")).toEqual(onlyProjectCards(board, "p1"));
   });
 });

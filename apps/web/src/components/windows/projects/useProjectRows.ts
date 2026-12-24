@@ -45,17 +45,28 @@ export function useProjectRows(): { readonly rows: ProjectRow[] | null } {
       settings,
       primaryEnvironmentId,
       resolveEnvironmentLabel: (id) => labels.get(id) ?? null,
-    }).map((group) => ({
-      key: group.projectKey,
-      name: group.displayName,
-      memberKeys: group.memberProjects.map((member) => `${member.environmentId}:${member.id}`),
-    }));
+    }).map((group) => {
+      const home = group.memberProjects.find(
+        (member) => configs.get(member.environmentId)?.settings.projectChatEnabled === true,
+      );
+      return {
+        key: group.projectKey,
+        name: group.displayName,
+        memberKeys: group.memberProjects.map((member) => `${member.environmentId}:${member.id}`),
+        ...(home
+          ? { projectChatIn: { environmentId: home.environmentId, projectId: home.id } }
+          : {}),
+      };
+    });
     const chats: ProjectChat[] = scoped.threads.map((thread) => ({
       id: thread.id,
       environmentId: thread.environmentId,
       projectKey: `${thread.environmentId}:${thread.projectId}`,
       at: thread.lastActivityAt ?? thread.updatedAt,
       archived: thread.archivedAt !== null,
+      projectChat:
+        thread.projectChat === true &&
+        configs.get(thread.environmentId)?.settings.projectChatEnabled === true,
     }));
     return { rows: projectRows(groups, chats) };
   }, [

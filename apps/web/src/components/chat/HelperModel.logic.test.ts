@@ -10,7 +10,7 @@ describe("helperModelLine", () => {
   });
 
   it("shows the model alone when no effort option is set", () => {
-    expect(helperModelLine({ model: "gpt-5-codex" })).toBe("gpt-5-codex");
+    expect(helperModelLine({ model: "gpt-5-codex" })).toBe("GPT-5-Codex");
     expect(helperModelLine({ model: "m", options: [{ id: "fastMode", value: true }] })).toBe("m");
   });
 });

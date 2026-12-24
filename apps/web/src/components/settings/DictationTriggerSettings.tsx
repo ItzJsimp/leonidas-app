@@ -43,7 +43,7 @@ const SAVED_KEYS = {
   mouse: "dictationMouseKey",
 } as const;
 
-/** Settings → Voice: record the global dictation shortcuts. Windows desktop only for now. */
+/** Settings → Capture: record the global dictation shortcuts. Windows desktop only for now. */
 export function DictationTriggerSettings() {
   const updateSettings = useUpdateClientSettings();
   const saved = useClientSettings((s) => ({
