@@ -56,9 +56,11 @@ function createPopoutRouter(router: AppRouter): AppRouter {
   return Object.create(router, { navigate: { value: navigate } });
 }
 
-// The system draws this window's title bar and there is no app rail, so the chat header keeps no
-// room for either.
+// The system draws this window's title bar, and there is no app rail or menu bar. So the chat
+// header keeps no room for them, and the layout buttons sit in that header.
 const POPOUT_LAYOUT = {
+  "--workspace-controls-height": "var(--workspace-topbar-height)",
+  "--workspace-tabs-reserve": "10rem",
   "--workspace-controls-left": "0.75rem",
   "--workspace-controls-right": "0.75rem",
   "--workspace-native-controls-inset": "0.75rem",
