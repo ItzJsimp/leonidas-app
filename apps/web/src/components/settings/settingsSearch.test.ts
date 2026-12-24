@@ -6,6 +6,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
+  isAdvancedSetting,
   isSettingsOverviewVisible,
   isSettingsSearchScopeAvailable,
   searchableSetting,
@@ -24,7 +25,7 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
     id: "network-access",
     title: "Network access",
-    to: "/settings/access",
+    to: "/settings/environments",
     searchTerms: ["remote pairing backend"],
   },
   {
@@ -53,14 +54,14 @@ describe("searchSettings", () => {
   it.each([
     ["Project chat", "project-chat"],
     ["Labs", "labs"],
-  ])("finds %s on the Labs page", (query, id) => {
-    expect(searchSettings(query)[0]).toMatchObject({ id, to: "/settings/labs" });
+  ])("finds %s in Labs on the System page", (query, id) => {
+    expect(searchSettings(query)[0]).toMatchObject({ id, to: "/settings/system" });
   });
 
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
-    expect(searchSettings("sharing", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
+    expect(searchSettings("computers", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
     expect(searchSettings("claude", ITEMS).map((item) => item.id)).toEqual(["providers"]);
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
   });
@@ -68,7 +69,7 @@ describe("searchSettings", () => {
   it("matches normalized title substrings", () => {
     expect(searchSettings("  WORD   WRAP  ", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("glass").map((item) => item.id)).toEqual(["setting-glass-opacity"]);
-    expect(searchSettings("panel animations").map((item) => item.id)).toEqual(["panel-animations"]);
+    expect(searchSettings("panel animations").map((item) => item.id)).toEqual(["calm-motion"]);
     expect(searchSettings("thè\u{1ab0}mes")[0]?.id).toBe("theme");
     const localeLowerCase = vi.spyOn(String.prototype, "toLocaleLowerCase").mockReturnValue("gıt");
     try {
@@ -109,10 +110,6 @@ describe("searchSettings", () => {
     expect(searchSettings("administrative access")[0]?.id).toBe("connections-environment");
   });
 
-  it("lists thread confirmations in panel order", () => {
-    expect(searchSettings("confirmation").map((item) => item.id)).toEqual(["delete-confirmation"]);
-  });
-
   it.each(["usage providers", "CLIProxyAPI", "CLI proxy hub", "management key"])(
     "finds usage-provider management by %s",
     (query) => {
@@ -137,8 +134,8 @@ describe("searchSettings", () => {
   it("finds the About update rows", () => {
     expect(searchSettings("check for updates").map((item) => item.id)).toContain("app-version");
     expect(SETTINGS_SEARCH_ITEMS.find((item) => item.id === "update-track")).toMatchObject({
-      title: "Update type",
-      to: "/settings/about",
+      title: "Update channel",
+      to: "/settings/general",
       releaseChannelOnly: true,
     });
   });
@@ -156,7 +153,7 @@ describe("searchSettings", () => {
     expect(SETTINGS_SEARCH_ITEMS.find((item) => item.id === "wsl-backend")).toMatchObject({
       id: "wsl-backend",
       title: "WSL",
-      to: "/settings/access",
+      to: "/settings/environments",
       desktopOnly: true,
       windowsOnly: true,
     });
@@ -178,7 +175,6 @@ describe("searchSettings", () => {
       "network-access",
       "publish-agent-activity",
       "cursor-keychain-usage",
-      "source-control-writer-model",
       "review-guide-model",
       "review-guide-instructions",
       "source-control-writing-style",
@@ -307,7 +303,7 @@ describe("searchSettings", () => {
   });
 
   it("serves anchor props to panels from the catalog", () => {
-    expect(searchableSetting("word-wrap")).toEqual({ id: "word-wrap", title: "Word wrap" });
+    expect(searchableSetting("word-wrap")).toEqual({ id: "word-wrap", title: "Wrap long lines" });
     expect(searchableSetting("archive")).toEqual({ id: "archive", title: "Archived chats" });
   });
 
@@ -318,7 +314,7 @@ describe("searchSettings", () => {
     });
     expect(searchSettings("word wrap")[0]).toMatchObject({
       id: "word-wrap",
-      to: "/settings/appearance",
+      to: "/settings/source-control",
     });
     expect(searchSettings("environment identification")[0]).toMatchObject({
       id: "environment-identification",
@@ -344,14 +340,14 @@ describe("searchSettings", () => {
       ["snap-shot-shortcut", "snap-shot-enabled"],
       ["snap-shot-sound", "snap-shot-enabled"],
       ["snap-shot-flash", "snap-shot-enabled"],
-      ["snap-shot-animations", "snap-shot-enabled"],
+      ["snap-shot-flash", "snap-shot-enabled"],
     ]);
   });
 
   it("routes where links open to the browser page", () => {
     expect(searchSettings("open links in")[0]).toMatchObject({
       id: "browser-link-target",
-      to: "/settings/browser",
+      to: "/settings/agents",
     });
     expect(searchSettings("external links")[0]).toMatchObject({ id: "browser-link-target" });
   });
@@ -359,7 +355,7 @@ describe("searchSettings", () => {
   it("finds the default browser profile action in the profiles list", () => {
     expect(searchSettings("default profile")[0]).toMatchObject({
       id: "browser-default-profile",
-      to: "/settings/browser",
+      to: "/settings/agents",
       targetId: "browser-profiles",
     });
   });
@@ -367,7 +363,7 @@ describe("searchSettings", () => {
   it.each([
     ["default model", "default-model", "/settings/threads"],
     ["new threads", "new-threads", "/settings/threads"],
-    ["agent browser access", "agent-browser-access", "/settings/browser"],
+    ["agent browser access", "agent-browser-access", "/settings/agents"],
     ["automatically pull", "automatic-pull", "/settings/source-control"],
     ["actions", "project-actions", "/settings/projects"],
     ["project overview", "project-overview", "/settings/projects"],
@@ -557,4 +553,26 @@ describe("settings sidebar scope", () => {
 it("finds cache warning and snooze controls", () => {
   expect(searchSettings("cache expiry").some((item) => item.id === "cache-warnings")).toBe(true);
   expect(searchSettings("cache snooze").some((item) => item.id === "cache-warnings")).toBe(true);
+});
+
+describe("advanced settings", () => {
+  it("still finds hidden rows and gives them their own anchor", () => {
+    const advanced: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS.filter((item) =>
+      isAdvancedSetting(item.id),
+    );
+    expect(advanced.length).toBeGreaterThan(15);
+    for (const item of advanced) {
+      // Search leaves out desktop and macOS rows in this test environment.
+      if (!item.desktopOnly && !item.macOnly && !item.releaseChannelOnly)
+        expect(searchSettings(item.title).map(({ id }) => id)).toContain(item.id);
+      // The page turns the switch on from the anchor, so it must name the row and not its section.
+      expect(item.targetId).toBeUndefined();
+    }
+  });
+
+  it("knows which rows are advanced", () => {
+    expect(isAdvancedSetting("background-activity")).toBe(true);
+    expect(isAdvancedSetting("theme")).toBe(false);
+    expect(isAdvancedSetting(null)).toBe(false);
+  });
 });

@@ -61,6 +61,8 @@ import { HandoffSessionCard } from "./HandoffSessionCard";
 import { compactionReceiptDetail, handoffStrategyLabel } from "./contextReceipt";
 import { HelperRowExtras } from "../projectChat/HelperRowExtras";
 import { useHelperAsk, useIsProjectChat } from "../projectChat/useProjectChat";
+import { costText } from "../projectChat/helperCost.logic";
+import { useRefreshOnChange, useThreadCosts } from "../../state/threadCosts";
 import { helperModelLine } from "./HelperModel.logic";
 
 const LIFECYCLE_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
@@ -497,6 +499,12 @@ function SubagentTimelineLink(props: {
   );
   const modelSelection = agent?.modelSelection ?? child?.modelSelection;
   const liveStatus = agent?.status ?? props.status;
+  // Every row of this chat names the same chat, so they share one request.
+  const costs = useThreadCosts(
+    props.parentRef.environmentId,
+    inProjectChat ? [props.parentRef.threadId] : [],
+  );
+  useRefreshOnChange(costs.refresh, SETTLED_SUBAGENT_STATUSES.has(liveStatus));
   const status = props.event ? props.event.status : liveStatus;
   const statusLabel =
     props.event?.label ??
@@ -558,14 +566,26 @@ function SubagentTimelineLink(props: {
             <span className="block truncate">{detail}</span>
           )}
         </span>
-        {agent?.routingReason ? (
+        {inProjectChat ? (
+          <>
+            <span className="block truncate text-2xs text-muted-foreground tabular-nums">
+              {[
+                modelSelection ? helperModelLine(modelSelection) : null,
+                costText(costs.costOf(threadId)?.withHelpers),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {agent?.routingReason ? (
+              <span className="line-clamp-2 text-2xs text-muted-foreground">
+                Why this model: {agent.routingReason}
+              </span>
+            ) : null}
+          </>
+        ) : agent?.routingReason ? (
           <span className="block text-2xs text-muted-foreground">
             Chose {agent.model} on {props.provider?.displayName ?? agent.providerInstanceId}:{" "}
             {agent.routingReason}.
-          </span>
-        ) : inProjectChat && modelSelection ? (
-          <span className="block truncate text-2xs text-muted-foreground">
-            {helperModelLine(modelSelection)}
           </span>
         ) : null}
       </span>

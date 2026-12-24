@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { McpServersSettingsPanel } from "../components/settings/McpServersSettings";
-
-export const Route = createFileRoute("/_chat/settings/tools")({
-  component: McpServersSettingsPanel,
-});
+// Now part of /settings/agents; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/tools")({});

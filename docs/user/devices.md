@@ -22,7 +22,7 @@ Choose **Float device over the chat** in the toolbar to keep watching and tappin
 device in a small window while the right panel shows something else; drag the
 window by its handle, resize it from any edge, and use **Open in right panel**
 to bring it back.
-Turn off the device hub in **Settings → Devices** to stop the
+Set **Settings → Agents → Device access** to **Off** to stop the
 helper processes; simulators and emulators keep running until you power them
 off.
 
@@ -70,7 +70,7 @@ back from the device after a change.
 
 When an agent opens a device, it floats over the chat in web and desktop clients
 connected to the thread, the same way an agent-driven browser does. Turn off
-**Auto-show floating preview** in **Settings → Browser** to open a
+**Auto-show floating preview** in **Settings → Agents** to open a
 right-panel tab instead. In the mobile app, open the agent's thread and tap the
 device button above the composer to watch the live screen and control it.
 If the thread has several devices open, choose one in the viewer. Closing the
@@ -83,8 +83,8 @@ taps build a small test runner on first use, which takes a couple of minutes
 once per server. Restart an existing agent session after granting access so it
 receives the device CLI environment.
 
-To keep agents away from simulators, turn off **Agent device access** in
-**Settings → Devices**. This hides the device tools from agents
+To keep agents away from simulators, set **Settings → Agents → Device access** to
+**Only me**. This hides the device tools from agents
 started from then on; your own Device panel is unaffected.
 
 ## Remote connections
@@ -96,7 +96,7 @@ still-image stream and Android cannot show video.
 
 ## SSH device hosts
 
-In Settings → Devices, choose the environments that should use
+In Settings → Agents, choose the environments that should use
 the host and add it under **Device hosts**. Enter an SSH alias or `user@host`, with
 an optional identity file and port. These resolve on the environment server,
 so use the SSH configuration and keys available there. Password prompts are

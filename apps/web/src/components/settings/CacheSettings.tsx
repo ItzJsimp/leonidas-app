@@ -2,6 +2,7 @@ import type { CacheWarningCategory } from "@t3tools/client-runtime/cache-awarene
 import { useClientSettings, useUpdateClientSettings } from "../../hooks/useSettings";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
+import { searchableSetting } from "./settingsSearch";
 
 const CATEGORIES: readonly CacheWarningCategory[] = [
   "model",
@@ -18,8 +19,8 @@ export function CacheSettings() {
   const update = useUpdateClientSettings();
   return (
     <SettingsRow
-      title="Cache warnings"
-      description="Warn in a chat before a change would lose its saved prompt and cost more. Applies across chats on this device. Cache status stays visible."
+      {...searchableSetting("cache-warnings")}
+      description="Warns you before a change makes the next reply cost more."
       control={
         <Switch
           aria-label="Cache warnings"

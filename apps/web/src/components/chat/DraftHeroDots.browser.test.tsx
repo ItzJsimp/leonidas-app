@@ -11,6 +11,8 @@ vi.mock(import("../../hooks/useSettings"), async (importOriginal) => ({
 }));
 
 import { DraftHeroDots } from "./DraftHeroDots";
+import { HERO_DOT_COUNT } from "./heroDots";
+import { SNOWFLAKE_COUNT } from "./snowField";
 
 // Fixes the pointer type so a touch test machine does not hide the drift. Disposing
 // restores the browser functions and the Calm motion value.
@@ -100,5 +102,23 @@ describe("DraftHeroDots and the Calm motion setting", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     expect(frames.caf).toHaveBeenCalled();
     expect(frames.raf).not.toHaveBeenCalled();
+  });
+
+  it("draws snow only while the Snowfall theme is painted", async () => {
+    using _frames = setup(true);
+    const drawn = vi.spyOn(CanvasRenderingContext2D.prototype, "drawImage");
+    const root = document.documentElement;
+    const before = root.dataset.themeId;
+    try {
+      await using _screen = await render(<DraftHeroDots />, { router: false });
+      await vi.waitFor(() => expect(drawn).toHaveBeenCalledTimes(HERO_DOT_COUNT));
+
+      drawn.mockClear();
+      root.dataset.themeId = "snowfall";
+      await vi.waitFor(() => expect(drawn).toHaveBeenCalledTimes(SNOWFLAKE_COUNT));
+    } finally {
+      if (before === undefined) delete root.dataset.themeId;
+      else root.dataset.themeId = before;
+    }
   });
 });

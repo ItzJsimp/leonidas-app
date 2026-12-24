@@ -950,7 +950,32 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  :is(html[data-theme-id="t3-chat"], html[data-theme-id="ocean"], html[data-theme-id="iris"]) {
+  html[data-theme-id="snowfall"] {
+    --stage-art-top: oklch(0.86 0.045 245);
+    --stage-art-mid: oklch(0.68 0.075 250);
+    --stage-art-bottom: oklch(0.42 0.075 257);
+    --stage-art-highlight: oklch(0.985 0.008 245);
+    --stage-art-secondary: oklch(0.72 0.08 165);
+    --stage-art-tertiary: oklch(0.6 0.15 25);
+    --stage-art-line: oklch(0.985 0.008 245);
+
+    @variant dark {
+      --stage-art-top: oklch(0.45 0.07 255);
+      --stage-art-mid: oklch(0.31 0.06 258);
+      --stage-art-bottom: oklch(0.2 0.04 262);
+      --stage-art-highlight: oklch(0.95 0.02 245);
+      --stage-art-secondary: oklch(0.58 0.08 165);
+      --stage-art-tertiary: oklch(0.52 0.15 25);
+      --stage-art-line: oklch(0.96 0.015 245);
+    }
+  }
+
+  :is(
+    html[data-theme-id="t3-chat"],
+    html[data-theme-id="ocean"],
+    html[data-theme-id="iris"],
+    html[data-theme-id="snowfall"]
+  ) {
     --stage-night-top: color-mix(in oklch, var(--stage-art-top) 38%, var(--stage-night-base-top));
     --stage-night-mid: color-mix(in oklch, var(--stage-art-mid) 38%, var(--stage-night-base-mid));
     --stage-night-bottom: color-mix(
@@ -977,7 +1002,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     html[data-theme-id="grove"],
     html[data-theme-id="ocean"],
     html[data-theme-id="ember"],
-    html[data-theme-id="iris"]
+    html[data-theme-id="iris"],
+    html[data-theme-id="snowfall"]
   ) {
     --stage-art-celeste-highlight: var(--stage-art-highlight);
     --stage-art-celeste-secondary: var(--stage-art-secondary);
@@ -1430,6 +1456,60 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --terminal-foreground: var(--app-theme-terminal-foreground);
   --terminal-cursor: var(--app-theme-terminal-cursor);
   --terminal-selection-background: var(--app-theme-terminal-selection-background);
+}
+
+/* Snowfall theme: snow that rests on a few edges. The falling snow is `snowField.ts` and the
+   snow on the helmet is in `DraftHeroHeadline.tsx`. Static images, so they cost nothing while
+   the app is idle. */
+html[data-theme-id="snowfall"] {
+  --snow-flake: oklch(0.7 0.06 250);
+
+  @variant dark {
+    --snow-flake: oklch(0.96 0.015 250);
+  }
+
+  /* Each strip has two corners drawn for one radius (16 px, or 8 px for the small one) and a
+     middle that stretches. The image has 8 px of headroom above the edge it rests on. */
+  :is(
+    [data-slot="composer-host"],
+    [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty))
+      [data-chat-composer-surface],
+    [data-snow-cap]
+  )::before {
+    content: "";
+    position: absolute;
+    z-index: 30;
+    inset: -8px 0 auto;
+    height: 26px;
+    pointer-events: none;
+    border: 0 solid transparent;
+    border-width: 0 22px;
+    border-image: url("/snow/cap-wide.webp") 0 44 fill / 0 22px stretch;
+  }
+
+  [data-snow-cap="card"]::before {
+    border-image-source: url("/snow/cap-narrow.webp");
+  }
+
+  /* The search field has a 1 px border, and the strip follows its outer edge. */
+  [data-snow-cap="field"]::before {
+    inset: -9px -1px auto;
+    height: 18px;
+    border-width: 0 14px;
+    border-image: url("/snow/cap-small.webp") 0 28 fill / 0 14px stretch;
+  }
+
+  /* A banner covers the top edge of the message box and can be any width, so the snow drops to
+     the box below it. */
+  [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty)) {
+    &::before {
+      content: none;
+    }
+
+    [data-chat-composer-surface] {
+      position: relative;
+    }
+  }
 }
 
 /* Theme-token dependency probes are restored synchronously, before paint. Keep

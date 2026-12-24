@@ -27,13 +27,19 @@ import {
 import { useThemeSnapshot } from "~/wallpaper/WallpaperLayer";
 
 import { searchableSetting } from "./settingsSearch";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  AdvancedOnly,
+  useShowAdvancedSettings,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import { rovingGroup } from "~/lib/rovingGroup";
 
 const THEME_LABELS = new Map(BUILT_IN_THEMES.map((theme) => [theme.id, theme.label]));
 
 /** Settings > Appearance > Wallpaper: pick an image, then tune blur, brightness and contrast. */
 export function WallpaperSettings() {
+  const showAdvanced = useShowAdvancedSettings();
   const { settings, update } = useWallpaperSettings();
   const customUrl = useCustomWallpaperUrl();
   const { themeId } = useThemeSnapshot();
@@ -66,7 +72,7 @@ export function WallpaperSettings() {
       {...searchableSetting("setting-wallpaper")}
       title="Wallpaper"
       headerAction={
-        slidersChanged ? (
+        slidersChanged && showAdvanced ? (
           <Button
             size="xs"
             variant="ghost"
@@ -184,34 +190,36 @@ export function WallpaperSettings() {
           </p>
         ) : null}
       </SettingsRow>
-      <WallpaperSlider
-        label="Blur"
-        unit="px"
-        settingKey="blur"
-        range={WALLPAPER_BLUR}
-        settings={settings}
-        disabled={off}
-        update={update}
-        commitOnRelease
-      />
-      <WallpaperSlider
-        label="Brightness"
-        unit="%"
-        settingKey="brightness"
-        range={WALLPAPER_BRIGHTNESS}
-        settings={settings}
-        disabled={off}
-        update={update}
-      />
-      <WallpaperSlider
-        label="Image contrast"
-        unit="%"
-        settingKey="contrast"
-        range={WALLPAPER_CONTRAST}
-        settings={settings}
-        disabled={off}
-        update={update}
-      />
+      <AdvancedOnly>
+        <WallpaperSlider
+          label="Blur"
+          unit="px"
+          settingKey="blur"
+          range={WALLPAPER_BLUR}
+          settings={settings}
+          disabled={off}
+          update={update}
+          commitOnRelease
+        />
+        <WallpaperSlider
+          label="Brightness"
+          unit="%"
+          settingKey="brightness"
+          range={WALLPAPER_BRIGHTNESS}
+          settings={settings}
+          disabled={off}
+          update={update}
+        />
+        <WallpaperSlider
+          label="Image contrast"
+          unit="%"
+          settingKey="contrast"
+          range={WALLPAPER_CONTRAST}
+          settings={settings}
+          disabled={off}
+          update={update}
+        />
+      </AdvancedOnly>
     </SettingsSection>
   );
 }

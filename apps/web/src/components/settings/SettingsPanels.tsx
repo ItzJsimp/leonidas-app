@@ -1,17 +1,13 @@
 import { useEnvironmentProviders } from "../../state/environments";
 import { CacheSettings } from "./CacheSettings";
 import { OWN_YOUR_BRAIN_LINE } from "../../onboarding/ownYourBrain";
-import { ApiKeysSettings } from "./ApiKeysSettings";
 import { LeaderboardSettings } from "./LeaderboardSettings";
 import { UsageAnalyticsSettings } from "./UsageAnalyticsSettings";
-import { AdvancedSettings } from "./AdvancedSettings";
-import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { StorageSections } from "./StorageSettings";
 import { SkillFoldersEditor } from "./SkillFoldersEditor";
 import { useSkillFoldersMirror } from "./useSkillFoldersMirror";
 import { ResetSectionButton } from "./ResetSectionButton";
 import { LoginItemSettings } from "./LoginItemSettings";
-import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
 import { SettingsBackupSettings } from "./SettingsBackupSettings";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { Spinner } from "~/components/ui/spinner";
@@ -50,7 +46,6 @@ import {
   MAX_CODE_FONT_SIZE,
   MAX_GLASS_OPACITY,
   MAX_INTERFACE_FONT_SIZE,
-  MAX_PANEL_ANIMATION_DURATION_MS,
   MAX_PROMPT_FONT_SIZE,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MAX_TERMINAL_FONT_SIZE,
@@ -58,7 +53,6 @@ import {
   MIN_APPEARANCE_CONTRAST,
   MIN_GLASS_OPACITY,
   MIN_INTERFACE_FONT_SIZE,
-  MIN_PANEL_ANIMATION_DURATION_MS,
   MIN_PROMPT_FONT_SIZE,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_TERMINAL_FONT_SIZE,
@@ -74,8 +68,6 @@ import { APP_VERSION_LABEL, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from 
 import { IS_NIGHTLY_BUILD, NightlyMobileBetaRow } from "../NightlyMobileBeta";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { ReleaseBatchRow } from "./ReleaseBatchRow";
-import { DictationTriggerSettings } from "./DictationTriggerSettings";
-import { VoiceSettingsRow } from "./VoiceSettingsRow";
 import { ShowTabsSection } from "./ShowTabsSection";
 import { WallpaperSettings } from "./WallpaperSettings";
 import {
@@ -112,7 +104,7 @@ import {
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
+import { ProjectDefaultsSettings, WorktreeSubmodulesRow } from "./ProjectDefaultsSettings";
 import { SnoozePresetsRow } from "./SnoozePresetsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -201,17 +193,17 @@ import {
 } from "./SettingsPanels.logic";
 import { ProjectChatSetting } from "./ProjectChatSetting";
 import {
+  AdvancedOnly,
+  useShowAdvancedSettings,
   PolicyTooltip,
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingResetButton,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
-  useSettingsSearchTargetId,
 } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { userErrorToastFields } from "~/lib/userErrorToast";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -232,6 +224,20 @@ const WORD_HELP_LEVEL_LABELS = {
   new: "New",
   learning: "Learning",
   pro: "Pro",
+} as const;
+
+const FULL_PANEL_ANIMATION_MS = 200;
+const MOTION_LEVEL_LABELS = { full: "Full", reduced: "Reduced", off: "Off" } as const;
+
+const LIMIT_ACTION_LABELS = {
+  wait: "Wait for me",
+  continue: "Continue automatically",
+  pause: "Pause until the reset",
+} as const;
+const LIMIT_ACTION_DESCRIPTIONS = {
+  wait: "The chat stays where it stopped.",
+  continue: "The chat continues 2 minutes after the reset, with up to 2 retries.",
+  pause: "The chat leaves your list and comes back when the limit resets.",
 } as const;
 
 const TIMESTAMP_FORMAT_LABELS = {
@@ -354,50 +360,14 @@ function NewUserSetupPreviewRow() {
 }
 
 function AboutVersionSection() {
-  const autoUpdateWhenSafe = useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe);
-  const setAutoUpdateWhenSafe = useUpdatePreferencesStore((store) => store.setAutoUpdateWhenSafe);
-  const updateNotice = useUpdatePreferencesStore((store) => store.updateNotice);
-  const setUpdateNotice = useUpdatePreferencesStore((store) => store.setUpdateNotice);
   const updateState = useDesktopUpdateState();
-  const [isChangingUpdateChannel, setIsChangingUpdateChannel] = useState(false);
   const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
 
   const hasDesktopBridge = typeof window !== "undefined" && Boolean(window.desktopBridge);
   const selectedUpdateChannel = updateState?.channel ?? "latest";
-  const selectedHostedAppChannel = hasDesktopBridge ? null : HOSTED_APP_CHANNEL;
   // Show the beta app links as soon as someone picks Nightly, before the update installs.
   const showNightlyMobileBeta =
     IS_NIGHTLY_BUILD || (hasDesktopBridge && selectedUpdateChannel === "nightly");
-
-  const handleUpdateChannelChange = useCallback(
-    (channel: DesktopUpdateChannel) => {
-      const bridge = window.desktopBridge;
-      if (
-        !bridge ||
-        typeof bridge.setUpdateChannel !== "function" ||
-        channel === selectedUpdateChannel
-      ) {
-        return;
-      }
-
-      setIsChangingUpdateChannel(true);
-      void bridge
-        .setUpdateChannel(channel)
-        .catch((error: unknown) => {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: "Could not change the update type",
-              ...userErrorToastFields(error),
-            }),
-          );
-        })
-        .finally(() => {
-          setIsChangingUpdateChannel(false);
-        });
-    },
-    [selectedUpdateChannel],
-  );
 
   const handleButtonClick = useCallback(async () => {
     const bridge = window.desktopBridge;
@@ -541,6 +511,55 @@ function AboutVersionSection() {
         }
       />
       {import.meta.env.DEV ? <NewUserSetupPreviewRow /> : null}
+
+      {showNightlyMobileBeta ? <NightlyMobileBetaRow /> : null}
+      {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
+    </>
+  );
+}
+
+/** How this app updates: install, notices and the update channel. */
+function UpdateSettingsSection() {
+  const updateState = useDesktopUpdateState();
+  const autoUpdateWhenSafe = useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe);
+  const setAutoUpdateWhenSafe = useUpdatePreferencesStore((store) => store.setAutoUpdateWhenSafe);
+  const updateNotice = useUpdatePreferencesStore((store) => store.updateNotice);
+  const setUpdateNotice = useUpdatePreferencesStore((store) => store.setUpdateNotice);
+  const [isChangingUpdateChannel, setIsChangingUpdateChannel] = useState(false);
+  const hasDesktopBridge = typeof window !== "undefined" && Boolean(window.desktopBridge);
+  const selectedUpdateChannel = updateState?.channel ?? "latest";
+  const selectedHostedAppChannel = hasDesktopBridge ? null : HOSTED_APP_CHANNEL;
+  const handleUpdateChannelChange = useCallback(
+    (channel: DesktopUpdateChannel) => {
+      const bridge = window.desktopBridge;
+      if (
+        !bridge ||
+        typeof bridge.setUpdateChannel !== "function" ||
+        channel === selectedUpdateChannel
+      ) {
+        return;
+      }
+
+      setIsChangingUpdateChannel(true);
+      void bridge
+        .setUpdateChannel(channel)
+        .catch((error: unknown) => {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: "Could not change the update type",
+              ...userErrorToastFields(error),
+            }),
+          );
+        })
+        .finally(() => {
+          setIsChangingUpdateChannel(false);
+        });
+    },
+    [selectedUpdateChannel],
+  );
+  const section = (
+    <SettingsSection id="updates" title="Updates">
       {hasDesktopBridge ? (
         <SettingsRow
           title="Install updates automatically"
@@ -652,10 +671,10 @@ function AboutVersionSection() {
           }
         />
       ) : null}
-      {showNightlyMobileBeta ? <NightlyMobileBetaRow /> : null}
-      {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
-    </>
+    </SettingsSection>
   );
+  // The hosted app has only the Advanced row.
+  return hasDesktopBridge ? section : <AdvancedOnly>{section}</AdvancedOnly>;
 }
 
 export function useSettingsRestore(onRestored?: () => void) {
@@ -704,6 +723,9 @@ export function useSettingsRestore(onRestored?: () => void) {
         ? ["Panel animations"]
         : []),
       ...(settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? ["Calm motion"] : []),
+      ...(settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate
+        ? ["Always animate"]
+        : []),
       ...(settings.environmentIdentificationMode !==
       DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
         ? ["Build label"]
@@ -795,9 +817,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
         ? ["Retro before archive"]
         : []),
-      ...(settings.confirmThreadDelete !== DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete
-        ? ["Delete confirmation"]
-        : []),
       ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? ["Quit shortcut"] : []),
       ...(isTextGenerationModelDirty ? ["Model for writing text"] : []),
       ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
@@ -828,7 +847,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.confirmQuit,
       settings.agentActivity,
       settings.retroBeforeArchive,
-      settings.confirmThreadDelete,
       settings.composerCollapseOnScroll,
       settings.composerPromptPredictionEnabled,
       settings.composerRichTextEnabled,
@@ -851,6 +869,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.fontSizeTerminal,
       settings.glassOpacity,
       settings.panelAnimationDurationMs,
+      settings.alwaysAnimate,
       settings.calmMotion,
       settings.sidebarAutoSettleAfterDays,
       settings.sidebarAutoSettleOnMerge,
@@ -960,6 +979,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
       calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion,
+      alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate,
       sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
@@ -979,7 +999,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity,
       retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
-      confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
@@ -1336,13 +1355,19 @@ export function AppearanceSettingsPanel() {
     "--settings-slider-progress": `${appearanceContrastRatio * 100}%`,
     "--settings-slider-fill-offset": `${0.5 - appearanceContrastRatio}rem`,
   } as CSSProperties;
-  const panelAnimationDurationRatio =
-    (settings.panelAnimationDurationMs - MIN_PANEL_ANIMATION_DURATION_MS) /
-    (MAX_PANEL_ANIMATION_DURATION_MS - MIN_PANEL_ANIMATION_DURATION_MS);
-  const panelAnimationDurationSliderStyle = {
-    "--settings-slider-progress": `${panelAnimationDurationRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - panelAnimationDurationRatio}rem`,
-  } as CSSProperties;
+  const motionLevel = settings.calmMotion
+    ? "off"
+    : settings.panelAnimationDurationMs === 0
+      ? "reduced"
+      : "full";
+  const setMotionLevel = (level: keyof typeof MOTION_LEVEL_LABELS) =>
+    updateSettings({
+      calmMotion: level === "off",
+      panelAnimationDurationMs: level === "full" ? FULL_PANEL_ANIMATION_MS : 0,
+    });
+  const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
+    readLastEnabledProjectGroupingMode(),
+  );
 
   return (
     <SettingsPageContainer>
@@ -1367,24 +1392,6 @@ export function AppearanceSettingsPanel() {
       <WallpaperSettings />
 
       <SettingsSection id="appearance-interface" title="Interface">
-        <SettingsRow
-          title="Your name"
-          description="Shown in the new chat greeting, for example Good morning, Jake."
-          control={
-            <Input
-              key={settings.greetingName}
-              defaultValue={settings.greetingName}
-              placeholder="Your first name"
-              aria-label="Your name"
-              className="w-48"
-              maxLength={40}
-              onBlur={(event) => {
-                const greetingName = event.currentTarget.value.trim();
-                if (greetingName !== settings.greetingName) updateSettings({ greetingName });
-              }}
-            />
-          }
-        />
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description="Adjust the contrast of colors and borders across the interface."
@@ -1597,53 +1604,6 @@ export function AppearanceSettingsPanel() {
         ) : null}
 
         <SettingsRow
-          {...searchableSetting("diff-color-scheme")}
-          description="Choose colors for added and removed lines, including the counts."
-          resetAction={
-            settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
-              <SettingResetButton
-                label="colors for changes"
-                onClick={() =>
-                  updateSettings({ diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.diffColorScheme}
-                onValueChange={(value) => {
-                  if (value === "red-green" || value === "blue-orange")
-                    updateSettings({ diffColorScheme: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Colors for changes">
-                  <span
-                    aria-hidden="true"
-                    className={
-                      settings.diffColorScheme === "blue-orange"
-                        ? "flex shrink-0 flex-row-reverse gap-1"
-                        : "flex shrink-0 gap-1"
-                    }
-                  >
-                    <span className="size-2 rounded-full bg-diff-deletion" />
-                    <span className="size-2 rounded-full bg-diff-addition" />
-                  </span>
-                  <SelectValue>
-                    {settings.diffColorScheme === "blue-orange" ? "Blue & orange" : "Red & green"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="red-green">Red & green (default)</SelectItem>
-                  <SelectItem value="blue-orange">Blue & orange</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-
-        <SettingsRow
           {...searchableSetting("chat-width")}
           description="Set how wide messages and the message box can be on large screens."
           resetAction={
@@ -1675,6 +1635,58 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+        <SettingsRow
+          {...searchableSetting("calm-motion")}
+          description="Full also slides panels open and closed. Off stops all animation."
+          resetAction={
+            motionLevel !== "reduced" ? (
+              <SettingResetButton label="motion" onClick={() => setMotionLevel("reduced")} />
+            ) : null
+          }
+          control={
+            <Select
+              value={motionLevel}
+              onValueChange={(value) => {
+                if (value === "full" || value === "reduced" || value === "off")
+                  setMotionLevel(value);
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Motion">
+                <SelectValue>{MOTION_LEVEL_LABELS[motionLevel]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {(["full", "reduced", "off"] as const).map((level) => (
+                  <SelectItem hideIndicator key={level} value={level}>
+                    {MOTION_LEVEL_LABELS[level]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        {isElectron ? (
+          <SettingsRow
+            {...searchableSetting("always-animate")}
+            description="Keep animations when your computer turns them off. Restart to apply."
+            resetAction={
+              settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate ? (
+                <SettingResetButton
+                  label="always animate"
+                  onClick={() =>
+                    updateSettings({ alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.alwaysAnimate}
+                onCheckedChange={(checked) => updateSettings({ alwaysAnimate: Boolean(checked) })}
+                aria-label="Always animate"
+              />
+            }
+          />
+        ) : null}
         <SettingsRow
           {...searchableSetting("word-help")}
           description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words. If you ask AI about a word and this computer has no local model, the reply text goes to your free online AI."
@@ -1712,80 +1724,110 @@ export function AppearanceSettingsPanel() {
         />
       </SettingsSection>
 
-      <ShowTabsSection />
-
-      <SettingsSection id="motion" title="Motion">
+      <SettingsSection id="organization" title="Sidebar">
         <SettingsRow
-          {...searchableSetting("calm-motion")}
-          description="Turn off all animation."
+          {...searchableSetting("project-grouping")}
+          description="Put matching projects from different computers in one group."
           resetAction={
-            settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? (
+            settings.sidebarProjectGroupingMode !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
               <SettingResetButton
-                label="calm motion"
-                onClick={() => updateSettings({ calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion })}
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.calmMotion}
-              onCheckedChange={(checked) => updateSettings({ calmMotion: Boolean(checked) })}
-              aria-label="Calm motion"
-            />
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("panel-animations")}
-          description="Set how fast panels open and close."
-          control={
-            <div className="grid w-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 sm:w-auto sm:grid-cols-[7rem_13rem] sm:gap-4">
-              <PanelAnimationsPreview durationMs={settings.panelAnimationDurationMs} />
-              <div className="flex w-full items-center gap-3">
-                <output
-                  className="min-w-16 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                  htmlFor="panel-animation-duration"
-                >
-                  {settings.panelAnimationDurationMs} ms
-                </output>
-                <input
-                  aria-label="Panel animation duration"
-                  className="settings-slider min-w-0 flex-1"
-                  id="panel-animation-duration"
-                  max={MAX_PANEL_ANIMATION_DURATION_MS}
-                  min={MIN_PANEL_ANIMATION_DURATION_MS}
-                  onChange={(event) => {
-                    const panelAnimationDurationMs = Number(event.currentTarget.value);
-                    if (
-                      Number.isInteger(panelAnimationDurationMs) &&
-                      panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
-                      panelAnimationDurationMs <= MAX_PANEL_ANIMATION_DURATION_MS
-                    ) {
-                      updateSettings({ panelAnimationDurationMs });
-                    }
-                  }}
-                  step={25}
-                  style={panelAnimationDurationSliderStyle}
-                  type="range"
-                  value={settings.panelAnimationDurationMs}
-                />
-              </div>
-            </div>
-          }
-          resetAction={
-            settings.panelAnimationDurationMs !==
-            DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ? (
-              <SettingResetButton
-                label="panel animations"
+                label="project grouping"
                 onClick={() =>
                   updateSettings({
-                    panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+                    sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
                   })
                 }
               />
             ) : null
           }
+          control={
+            <Switch
+              checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
+              onCheckedChange={(checked) => {
+                if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
+                  lastEnabledProjectGroupingMode.current = settings.sidebarProjectGroupingMode;
+                  rememberEnabledProjectGroupingMode(settings.sidebarProjectGroupingMode);
+                }
+                updateSettings({
+                  sidebarProjectGroupingMode: projectGroupingModeFromToggle(
+                    checked,
+                    lastEnabledProjectGroupingMode.current,
+                  ),
+                });
+              }}
+              aria-label="Project grouping"
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("project-order")}
+          description="The order of projects in the sidebar project list and the command palette."
+          resetAction={
+            settings.sidebarProjectSortOrder !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
+              <SettingResetButton
+                label="project order"
+                onClick={() =>
+                  updateSettings({
+                    sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.sidebarProjectSortOrder}
+              onValueChange={(value) => {
+                if (isSidebarProjectSortOrder(value)) {
+                  updateSettings({ sidebarProjectSortOrder: value });
+                }
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label="Project order">
+                <SelectValue>
+                  {SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder]}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {SidebarProjectSortOrder.literals.map((sortOrder) => (
+                  <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
+                    {SIDEBAR_PROJECT_SORT_ORDER_LABELS[sortOrder]}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("working-shelf")}
+          description="Put chats that are working or being watched in a Working section. They go back to the top of the chat list when they need you."
+          resetAction={
+            settings.sidebarWorkingShelfEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
+              <SettingResetButton
+                label="working section"
+                onClick={() =>
+                  updateSettings({
+                    sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarWorkingShelfEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
+              }
+              aria-label="Working section"
+            />
+          }
         />
       </SettingsSection>
+      <ShowTabsSection />
 
       <TypographySection />
     </SettingsPageContainer>
@@ -1917,7 +1959,24 @@ function CodeFontRow({
 
 function TerminalFontRow() {
   const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
+  const update = useUpdateScopedSettings();
+  // The terminal follows the code font until the user changes it here.
+  const [separate, setSeparate] = useLocalStorage(
+    TYPOGRAPHY_ADVANCED_STORAGE_KEY,
+    false,
+    Schema.Boolean,
+  );
+  const updateSettings: typeof update = (patch) => {
+    if (!separate) {
+      setSeparate(true);
+      return update({
+        fontFamilyTerminal: settings.fontFamilyCode,
+        fontSizeTerminal: settings.fontSizeCode,
+        ...patch,
+      });
+    }
+    return update(patch);
+  };
   const defaults = useFontDefaultFamilies();
   return (
     <FontFamilySettingsRow
@@ -1925,31 +1984,32 @@ function TerminalFontRow() {
       description="Terminal output. Code blocks and changes have their own size."
       defaultFamily={defaults.code}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal}
-      value={settings.fontFamilyTerminal}
+      value={separate ? settings.fontFamilyTerminal : settings.fontFamilyCode}
       onValueChange={(fontFamilyTerminal) => updateSettings({ fontFamilyTerminal })}
-      onReset={() =>
-        updateSettings({
+      onReset={() => {
+        update({
           fontFamilyTerminal: DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal,
           fontSizeTerminal: DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal,
-        })
-      }
+        });
+        setSeparate(false);
+      }}
       requireMonospace
       size={{
         label: "Terminal font size",
         min: MIN_TERMINAL_FONT_SIZE,
         max: MAX_TERMINAL_FONT_SIZE,
-        value: settings.fontSizeTerminal,
+        value: separate ? settings.fontSizeTerminal : settings.fontSizeCode,
         defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal,
         onChange: (fontSizeTerminal) => updateSettings({ fontSizeTerminal }),
       }}
       preview={
         <TerminalFontPreview
           family={resolveTerminalFontPreference({
-            advanced: true,
+            advanced: separate,
             code: settings.fontFamilyCode,
             terminal: settings.fontFamilyTerminal,
           })}
-          size={settings.fontSizeTerminal}
+          size={separate ? settings.fontSizeTerminal : settings.fontSizeCode}
         />
       }
     />
@@ -2030,6 +2090,11 @@ function FontSettingsGroup() {
  */
 function SimpleFontRows() {
   const settings = useScopedSettings();
+  const [separateTerminal] = useLocalStorage(
+    TYPOGRAPHY_ADVANCED_STORAGE_KEY,
+    false,
+    Schema.Boolean,
+  );
   return (
     <>
       <InterfaceFontRow preview={<PromptFontPreview />} />
@@ -2041,12 +2106,12 @@ function SimpleFontRows() {
             <CodeFontPreview />
             <TerminalFontPreview
               family={resolveTerminalFontPreference({
-                advanced: false,
+                advanced: separateTerminal,
                 code: settings.fontFamilyCode,
                 terminal: settings.fontFamilyTerminal,
               })}
               size={resolveTerminalFontSizePreference({
-                advanced: false,
+                advanced: separateTerminal,
                 code: settings.fontSizeCode,
                 terminal: settings.fontSizeTerminal,
               })}
@@ -2058,57 +2123,12 @@ function SimpleFontRows() {
   );
 }
 
-// Font smoothing only renders on macOS, so a search jump to it elsewhere
-// must not flip the section - the target would never mount to be scrolled to.
-const ADVANCED_TYPOGRAPHY_TARGET_IDS: ReadonlySet<string> = new Set([
-  "prompt-font",
-  "terminal-font",
-  ...(typeof navigator !== "undefined" && isMacPlatform(navigator.platform)
-    ? ["font-smoothing"]
-    : []),
-]);
-
-/**
- * The two-font view by default - one sans, one monospace, each cascading to
- * every surface it reaches - with an Advanced switch in the section header
- * that reveals the per-surface override rows. The choice persists locally,
- * and a settings-search jump to an override row flips Advanced on so the
- * target exists to scroll to.
- */
+/** One sans and one monospace font by default. Advanced settings add a row per surface. */
 function TypographySection() {
-  const [advanced, setAdvanced] = useLocalStorage(
-    TYPOGRAPHY_ADVANCED_STORAGE_KEY,
-    false,
-    Schema.Boolean,
-  );
-  const searchTargetId = useSettingsSearchTargetId();
-  // Flip Advanced on once per search jump so the hidden target can mount and
-  // scroll; tracking the handled id lets the user turn it back off without
-  // the still-set target immediately re-expanding the section.
-  const lastExpandedTargetRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (searchTargetId === null || !ADVANCED_TYPOGRAPHY_TARGET_IDS.has(searchTargetId)) return;
-    if (lastExpandedTargetRef.current === searchTargetId) return;
-    lastExpandedTargetRef.current = searchTargetId;
-    setAdvanced(true);
-  }, [searchTargetId, setAdvanced]);
+  const advanced = useShowAdvancedSettings();
   return (
-    <SettingsSection
-      id="typography"
-      title="Typography"
-      headerAction={
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
-          Advanced
-          <Switch
-            checked={advanced}
-            onCheckedChange={(checked) => setAdvanced(Boolean(checked))}
-            aria-label="Show advanced typography settings"
-          />
-        </label>
-      }
-    >
+    <SettingsSection id="typography" title="Fonts">
       {advanced ? <FontSettingsGroup /> : <SimpleFontRows />}
-      <WordWrapRow />
     </SettingsSection>
   );
 }
@@ -2355,7 +2375,7 @@ function AutoSettleDaysInput({
   );
 }
 
-function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
+export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
   const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
   const sendShortcutOptions = [
     { value: "enter", label: "Enter" },
@@ -2375,9 +2395,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const hasServerTargets = connectedEnvironments.length > 0;
   const [backgroundActivityDialogOpen, setBackgroundActivityDialogOpen] = useState(false);
-  const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
-    readLastEnabledProjectGroupingMode(),
-  );
   const providersByEnvironment = useEnvironmentProviders();
   const serverProviders =
     (environment ? providersByEnvironment.get(environment.environmentId) : undefined) ??
@@ -2431,6 +2448,15 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
   const activeBackgroundActivityProfile = resolvedBackgroundActivity.profile;
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
   const mixedBackgroundActivity = useScopedSettingsMixed(["backgroundActivity"]);
+  const limitAction = settings.autoResumeLimitedThreads
+    ? "continue"
+    : settings.snoozeLimitedThreads
+      ? "pause"
+      : "wait";
+  const mixedLimitAction = useScopedSettingsMixed([
+    "autoResumeLimitedThreads",
+    "snoozeLimitedThreads",
+  ]);
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
   const backgroundActivityDescription =
@@ -2448,115 +2474,27 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
     <SettingsPageContainer>
       {page === "general" ? (
         <>
-          <SettingsSection id="menu-bar" title="Menu bar">
+          <SettingsSection id="startup" title="General">
+            <SettingsRow
+              {...searchableSetting("greeting-name")}
+              description="Shown in the new chat greeting, for example Good morning, Jake."
+              control={
+                <Input
+                  key={settings.greetingName}
+                  defaultValue={settings.greetingName}
+                  placeholder="Your first name"
+                  aria-label="Your name"
+                  className="w-48"
+                  maxLength={40}
+                  onBlur={(event) => {
+                    const greetingName = event.currentTarget.value.trim();
+                    if (greetingName !== settings.greetingName) updateSettings({ greetingName });
+                  }}
+                />
+              }
+            />
+            <LoginItemSettings />
             <MenuBarSettingsRow />
-          </SettingsSection>
-          <SettingsSection id="organization" title="Organization">
-            <SettingsRow
-              {...searchableSetting("project-grouping")}
-              description="Put matching projects from different computers in one group."
-              resetAction={
-                settings.sidebarProjectGroupingMode !==
-                DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
-                  <SettingResetButton
-                    label="project grouping"
-                    onClick={() =>
-                      updateSettings({
-                        sidebarProjectGroupingMode:
-                          DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
-                  onCheckedChange={(checked) => {
-                    if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
-                      lastEnabledProjectGroupingMode.current = settings.sidebarProjectGroupingMode;
-                      rememberEnabledProjectGroupingMode(settings.sidebarProjectGroupingMode);
-                    }
-                    updateSettings({
-                      sidebarProjectGroupingMode: projectGroupingModeFromToggle(
-                        checked,
-                        lastEnabledProjectGroupingMode.current,
-                      ),
-                    });
-                  }}
-                  aria-label="Project grouping"
-                />
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("project-order")}
-              description="The order of projects in the sidebar project list and the command palette."
-              resetAction={
-                settings.sidebarProjectSortOrder !==
-                DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
-                  <SettingResetButton
-                    label="project order"
-                    onClick={() =>
-                      updateSettings({
-                        sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={settings.sidebarProjectSortOrder}
-                  onValueChange={(value) => {
-                    if (isSidebarProjectSortOrder(value)) {
-                      updateSettings({ sidebarProjectSortOrder: value });
-                    }
-                  }}
-                >
-                  <SelectTrigger size="sm" className="w-full sm:w-44" aria-label="Project order">
-                    <SelectValue>
-                      {SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder]}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {SidebarProjectSortOrder.literals.map((sortOrder) => (
-                      <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
-                        {SIDEBAR_PROJECT_SORT_ORDER_LABELS[sortOrder]}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("working-shelf")}
-              description="Put chats that are working or being watched in a Working section. They go back to the top of the chat list when they need you."
-              resetAction={
-                settings.sidebarWorkingShelfEnabled !==
-                DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
-                  <SettingResetButton
-                    label="working section"
-                    onClick={() =>
-                      updateSettings({
-                        sidebarWorkingShelfEnabled:
-                          DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.sidebarWorkingShelfEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
-                  }
-                  aria-label="Working section (beta)"
-                />
-              }
-            />
-
             <SettingsRow
               {...searchableSetting("time-format")}
               description="System default follows the clock setting of your browser or computer."
@@ -2598,104 +2536,14 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 </Select>
               }
             />
-
-            <SettingsRow
-              {...searchableSetting("agent-activity")}
-              description="Simple shows one live line while the agent works. Detailed lists every step."
-              resetAction={
-                settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity ? (
-                  <SettingResetButton
-                    label="agent activity"
-                    onClick={() =>
-                      updateSettings({ agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={settings.agentActivity}
-                  onValueChange={(value) =>
-                    updateSettings({ agentActivity: value as AgentActivity })
-                  }
-                >
-                  <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Agent activity">
-                    <SelectValue>
-                      {settings.agentActivity === "simple" ? "Simple" : "Detailed"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem hideIndicator value="simple">
-                      Simple
-                    </SelectItem>
-                    <SelectItem hideIndicator value="detailed">
-                      Detailed
-                    </SelectItem>
-                  </SelectPopup>
-                </Select>
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("retro-before-archive")}
-              description="Run a retro in a big chat before it archives, while its prompt cache is warm. Skip stops it."
-              resetAction={
-                settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive ? (
-                  <SettingResetButton
-                    label="retro before archive"
-                    onClick={() =>
-                      updateSettings({
-                        retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.retroBeforeArchive}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ retroBeforeArchive: Boolean(checked) })
-                  }
-                  aria-label="Run a retro before archiving"
-                />
-              }
-            />
-
-            <SettingsRow
-              {...searchableSetting("delete-confirmation")}
-              description="Ask before deleting a chat and its history."
-              resetAction={
-                settings.confirmThreadDelete !== DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete ? (
-                  <SettingResetButton
-                    label="delete confirmation"
-                    onClick={() =>
-                      updateSettings({
-                        confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.confirmThreadDelete}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ confirmThreadDelete: Boolean(checked) })
-                  }
-                  aria-label="Confirm chat deletion"
-                />
-              }
-            />
-
             {isElectron ? (
               <SettingsRow
                 {...searchableSetting("quit-confirmation")}
-                description="Hold mode also quits when you press twice, fast."
+                description="Direct quits at once. Hold needs the keys held for a moment. Double press needs two quick presses."
                 resetAction={
                   settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? (
                     <SettingResetButton
-                      label="quit shortcut behavior"
+                      label="quit key behavior"
                       onClick={() =>
                         updateSettings({ confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit })
                       }
@@ -2714,7 +2562,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     <SelectTrigger
                       size="sm"
                       className="w-full sm:w-40"
-                      aria-label="Quit shortcut behavior"
+                      aria-label="Quit key behavior"
                     >
                       <SelectValue>
                         {QUIT_CONFIRMATION_MODE_LABELS[settings.confirmQuit]}
@@ -2731,20 +2579,11 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 }
               />
             ) : null}
-            <LoginItemSettings />
           </SettingsSection>
-          <SettingsSection id="voice" title="Voice">
-            <VoiceSettingsRow />
-            <DictationTriggerSettings />
-          </SettingsSection>
-          <SettingsSection id="usage-sharing" title="Privacy">
-            <UsageAnalyticsSettings />
-            <LeaderboardSettings />
-          </SettingsSection>
-          <FoldedSettingsSection
+          <SettingsSection
             id="notifications"
             title="Notifications"
-            control={
+            headerAction={
               <ResetSectionButton
                 label="notification"
                 keys={[
@@ -2761,28 +2600,32 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <NotificationSettings />
             <NotificationQuietHoursSettings />
             <NotificationVolumeSettings />
-            <SettingsRow
-              {...searchableSetting("in-app-notifications")}
-              description="Show a small notice when another chat finishes, fails, or needs permission while this app is in front."
-              control={
-                <Switch
-                  checked={settings.inAppNotificationsEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ inAppNotificationsEnabled: checked })
-                  }
-                  aria-label="In-app notifications"
-                />
-              }
-            />
-          </FoldedSettingsSection>
-          <FoldedSettingsSection id="api-keys" title="API keys">
-            <ApiKeysSettings />
-          </FoldedSettingsSection>
+          </SettingsSection>
+          {isElectron || HOSTED_APP_CHANNEL ? <UpdateSettingsSection /> : null}
+          <SettingsSection id="usage-sharing" title="Privacy">
+            <UsageAnalyticsSettings />
+            <LeaderboardSettings />
+          </SettingsSection>
         </>
       ) : null}
-      {page === "chat" ? (
+      {page === "threads" ? (
         <>
-          <SettingsSection id="messaging" title="Sending">
+          <ProjectDefaultsSettings category="general" />
+          <SettingsSection
+            id="composer"
+            title="Message box"
+            headerAction={
+              <ResetSectionButton
+                label="composer"
+                keys={[
+                  "skillFolders",
+                  "composerPromptPredictionEnabled",
+                  "composerRichTextEnabled",
+                  "composerCollapseOnScroll",
+                ]}
+              />
+            }
+          >
             <SettingsRow
               {...searchableSetting("send-shortcut")}
               description="Choose when Enter sends a message or adds a new line"
@@ -2834,10 +2677,9 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("follow-up-behavior")}
               description={
-                "Choose what happens when you send a message while the AI works. A message can wait, or it can go to the AI right now. " +
-                (settings.sendShortcut === "mod-enter-multiline"
+                settings.sendShortcut === "mod-enter-multiline"
                   ? `Press ${modifierLabel} + Enter for single-line messages or ${modifierLabel} + Shift + Enter for multiline messages to do the opposite for one message.`
-                  : `Press ${modifierLabel}${settings.sendShortcut === "mod-enter" ? " + Shift" : ""} + Enter to do the opposite for one message.`)
+                  : `Press ${modifierLabel}${settings.sendShortcut === "mod-enter" ? " + Shift" : ""} + Enter to do the opposite for one message.`
               }
               resetAction={
                 settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior ? (
@@ -2863,63 +2705,21 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   <SelectTrigger
                     size="sm"
                     className="w-auto min-w-0"
-                    aria-label="Follow-up behavior"
+                    aria-label="Sending during a reply"
                   >
                     <SelectValue>
-                      {settings.followUpBehavior === "queue" ? "Queue" : "Steer"}
+                      {settings.followUpBehavior === "queue"
+                        ? "Wait until the reply ends"
+                        : "Send right now"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="queue">Queue</SelectItem>
-                    <SelectItem value="steer">Steer</SelectItem>
+                    <SelectItem value="queue">Wait until the reply ends</SelectItem>
+                    <SelectItem value="steer">Send right now</SelectItem>
                   </SelectPopup>
                 </Select>
               }
             />
-          </SettingsSection>
-          <SettingsSection
-            id="composer"
-            title="Message box"
-            headerAction={
-              <ResetSectionButton
-                label="composer"
-                keys={[
-                  "skillFolders",
-                  "composerPromptPredictionEnabled",
-                  "composerRichTextEnabled",
-                  "composerCollapseOnScroll",
-                ]}
-              />
-            }
-          >
-            <SettingsRow
-              {...searchableSetting("skill-folders")}
-              description="Put skills in your own folders. The / menu shows each folder as one row. Skills with a category or a source also group themselves."
-            >
-              <SkillFoldersEditor
-                prefs={settings.skillFolders}
-                aiosRoot={settings.aiosRoot}
-                availableSkills={serverProviders.flatMap((provider) => provider.skills)}
-                onChange={(skillFolders) => {
-                  updateSettings({ skillFolders });
-                  mirrorSkillFolders(skillFolders);
-                }}
-              />
-            </SettingsRow>
-            <SettingsRow
-              {...searchableSetting("prompt-prediction")}
-              description="Finish your draft with help from this chat and your past messages. Tab accepts it. Escape hides it."
-              control={
-                <Switch
-                  checked={settings.composerPromptPredictionEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ composerPromptPredictionEnabled: Boolean(checked) })
-                  }
-                  aria-label="Message prediction"
-                />
-              }
-            />
-
             <SettingsRow
               {...searchableSetting("composer-rich-text")}
               description="Show formatted Markdown as you type."
@@ -2972,172 +2772,106 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 />
               }
             />
-          </SettingsSection>
-        </>
-      ) : null}
-      {page === "diffs" ? (
-        <>
-          <SettingsSection
-            id="diffs"
-            title="Changes"
-            headerAction={
-              <ResetSectionButton
-                label="diff"
-                keys={["diffIgnoreWhitespace", "diffFilesCollapsed"]}
-              />
-            }
-          >
             <SettingsRow
-              {...searchableSetting("hide-whitespace-changes")}
-              description="Choose if the changes panel hides edits that only change spaces."
-              resetAction={
-                settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace ? (
-                  <SettingResetButton
-                    label="space-only changes"
-                    onClick={() =>
-                      updateSettings({
-                        diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
-                      })
-                    }
-                  />
-                ) : null
-              }
+              {...searchableSetting("prompt-prediction")}
+              description="Finish your draft with help from this chat and your past messages. Tab accepts it. Escape hides it."
               control={
                 <Switch
-                  checked={settings.diffIgnoreWhitespace}
+                  checked={settings.composerPromptPredictionEnabled}
                   onCheckedChange={(checked) =>
-                    updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
+                    updateSettings({ composerPromptPredictionEnabled: Boolean(checked) })
                   }
-                  aria-label="Hide space-only changes by default"
+                  aria-label="Message prediction"
                 />
               }
             />
             <SettingsRow
-              {...searchableSetting("default-diff-file-state")}
-              description="Open changed files expanded or collapsed when you open changes or the Code tab of a pull request."
+              {...searchableSetting("skill-folders")}
+              description="Put skills in your own folders. The / menu shows each folder as one row. Skills with a category or a source also group themselves."
+            >
+              <SkillFoldersEditor
+                prefs={settings.skillFolders}
+                aiosRoot={settings.aiosRoot}
+                availableSkills={serverProviders.flatMap((provider) => provider.skills)}
+                onChange={(skillFolders) => {
+                  updateSettings({ skillFolders });
+                  mirrorSkillFolders(skillFolders);
+                }}
+              />
+            </SettingsRow>
+          </SettingsSection>
+          <SettingsSection id="chats" title="Chat behavior">
+            <SettingsRow
+              {...searchableSetting("agent-activity")}
+              description="Simple shows one live line while the agent works. Detailed lists every step."
               resetAction={
-                settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed ? (
+                settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity ? (
                   <SettingResetButton
-                    label="default state of changed files"
+                    label="agent activity"
                     onClick={() =>
-                      updateSettings({
-                        diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
-                      })
+                      updateSettings({ agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity })
                     }
                   />
                 ) : null
               }
               control={
                 <Select
-                  value={settings.diffFilesCollapsed ? "collapsed" : "expanded"}
-                  onValueChange={(value) => {
-                    if (value === "expanded" || value === "collapsed") {
-                      updateSettings({ diffFilesCollapsed: value === "collapsed" });
-                    }
-                  }}
+                  value={settings.agentActivity}
+                  onValueChange={(value) =>
+                    updateSettings({ agentActivity: value as AgentActivity })
+                  }
                 >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full sm:w-40"
-                    aria-label="Default state of changed files"
-                  >
+                  <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Agent activity">
                     <SelectValue>
-                      {settings.diffFilesCollapsed ? "Collapsed" : "Expanded"}
+                      {settings.agentActivity === "simple" ? "Simple" : "Detailed"}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem hideIndicator value="expanded">
-                      Expanded
+                    <SelectItem hideIndicator value="simple">
+                      Simple
                     </SelectItem>
-                    <SelectItem hideIndicator value="collapsed">
-                      Collapsed
+                    <SelectItem hideIndicator value="detailed">
+                      Detailed
                     </SelectItem>
                   </SelectPopup>
                 </Select>
               }
             />
-          </SettingsSection>
-          <SettingsSection id="panels" title="Panels">
-            <SettingsRow
-              {...searchableSetting("proactive-panels")}
-              description="Open linked pull requests first. If there is none, open Changes when the AI edits at least 3 files or 50 lines."
-              resetAction={
-                settings.proactivePanelsEnabled !==
-                DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
-                  <SettingResetButton
-                    label="proactive panels"
-                    onClick={() =>
-                      updateSettings({
-                        proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
-                      })
-                    }
-                  />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.proactivePanelsEnabled}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ proactivePanelsEnabled: Boolean(checked) })
-                  }
-                  aria-label="Proactive panels"
-                />
-              }
-            />
-          </SettingsSection>
-        </>
-      ) : null}
-      {page === "threads" ? (
-        <>
-          <ProjectDefaultsSettings category="general" />
-          <SettingsSection id="chats" title="Chats">
             <SettingsRow
               serverScoped
               {...searchableSetting("auto-resume-limited-threads")}
-              description="Off unless you turn it on. Applies to every chat that stops at a usage limit: it sends 2 minutes after the reset, with up to 2 retries."
-              settingKeys={["autoResumeLimitedThreads"]}
+              description={LIMIT_ACTION_DESCRIPTIONS[limitAction]}
+              settingKeys={["autoResumeLimitedThreads", "snoozeLimitedThreads"]}
               control={
-                <ScopedSwitch
-                  settingKeys={["autoResumeLimitedThreads"]}
-                  checked={settings.autoResumeLimitedThreads}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-                  }
-                  aria-label="Auto-continue after a usage limit"
-                />
+                <Select
+                  value={mixedLimitAction ? null : limitAction}
+                  onValueChange={(value) => {
+                    if (value !== "wait" && value !== "continue" && value !== "pause") return;
+                    updateSettings({
+                      autoResumeLimitedThreads: value === "continue",
+                      snoozeLimitedThreads: value === "pause",
+                    });
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full sm:w-52"
+                    aria-label="When a chat hits a usage limit"
+                  >
+                    <SelectValue>
+                      {mixedLimitAction ? "Mixed" : LIMIT_ACTION_LABELS[limitAction]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {(["wait", "continue", "pause"] as const).map((action) => (
+                      <SelectItem hideIndicator key={action} value={action}>
+                        {LIMIT_ACTION_LABELS[action]}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
               }
             />
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("snooze-limited-threads")}
-              description="Pause a chat that stopped at a usage limit until the limit resets. Use it with the setting above to continue when the chat wakes."
-              settingKeys={["snoozeLimitedThreads"]}
-              control={
-                <ScopedSwitch
-                  settingKeys={["snoozeLimitedThreads"]}
-                  checked={settings.snoozeLimitedThreads}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ snoozeLimitedThreads: Boolean(checked) })
-                  }
-                  aria-label="Pause chats that reach a usage limit"
-                />
-              }
-            />
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("auto-handoff")}
-              description="When a reply ends with the context 55% full, hand the chat off to a fresh session with a short brief. Off unless you turn it on."
-              settingKeys={["autoHandoff"]}
-              control={
-                <ScopedSwitch
-                  settingKeys={["autoHandoff"]}
-                  checked={settings.autoHandoff}
-                  onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
-                  aria-label="Hand off full chats automatically"
-                />
-              }
-            />
-            <SnoozePresetsRow />
             {supportsAutoSettlement ? (
               <>
                 <SettingsRow
@@ -3170,7 +2904,6 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     />
                   }
                 />
-
                 <SettingsRow
                   serverScoped
                   settingKeys={["sidebarAutoSettleAfterDays"]}
@@ -3219,50 +2952,194 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 ) : null}
               </>
             ) : null}
+            <ThreadTitleInstructionsSettings />
+            <SnoozePresetsRow />
             <SettingsRow
               serverScoped
-              settingKeys={["addProjectBaseDirectory"]}
-              {...searchableSetting("add-project-starts-in")}
-              description='Leave empty to start in "~/" when the Add project window opens.'
+              {...searchableSetting("auto-handoff")}
+              description="When a reply ends with the context 55% full, hand the chat off to a fresh session with a short brief. Off unless you turn it on."
+              settingKeys={["autoHandoff"]}
+              control={
+                <ScopedSwitch
+                  settingKeys={["autoHandoff"]}
+                  checked={settings.autoHandoff}
+                  onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
+                  aria-label="Hand off full chats automatically"
+                />
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("retro-before-archive")}
+              description="In a big chat, the AI writes what worked and what failed before the chat archives. This uses tokens."
               resetAction={
-                settings.addProjectBaseDirectory !==
-                DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory ? (
+                settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive ? (
                   <SettingResetButton
-                    label="start folder for Add project"
+                    label="retro before archive"
                     onClick={() =>
                       updateSettings({
-                        addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
+                        retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
                       })
                     }
                   />
                 ) : null
               }
               control={
-                <DraftInput
-                  size="sm"
-                  className="w-full sm:w-72"
-                  value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
-                  onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
-                  placeholder={mixedAddProjectBaseDirectory ? "Mixed" : "~/"}
-                  spellCheck={false}
-                  aria-label="Start folder for Add project"
+                <Switch
+                  checked={settings.retroBeforeArchive}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ retroBeforeArchive: Boolean(checked) })
+                  }
+                  aria-label="Run a retro before archiving"
                 />
               }
             />
           </SettingsSection>
-          <SettingsSection id="behavior" title="AI">
-            <ReasoningEffortSettings />
+        </>
+      ) : null}
+      {page === "agents" ? (
+        <>
+          <SettingsSection id="helpers" title="Helpers">
             <SettingsRow
               serverScoped
-              settingKeys={["textGenerationModelSelection"]}
+              {...searchableSetting("subagent-agent-starts")}
+              description="Off stops agents from starting helpers on their own. A helper you ask for in the chat still runs."
+              settingKeys={["subagentAgentStartsEnabled"]}
+              control={
+                <Switch
+                  checked={settings.subagentAgentStartsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ subagentAgentStartsEnabled: Boolean(checked) })
+                  }
+                  aria-label="Let agents start helpers"
+                />
+              }
+            />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("subagent-max-running")}
+              description="Most helpers one chat runs at once. When you ask for more in the chat, that chat may run more."
+              settingKeys={["subagentMaxRunningChildren"]}
+              control={
+                <NumberField
+                  value={settings.subagentMaxRunningChildren}
+                  min={1}
+                  max={8}
+                  step={1}
+                  size="sm"
+                  className="w-32"
+                  onValueChange={(value) => {
+                    if (value !== null && value >= 1 && value <= 8)
+                      updateSettings({ subagentMaxRunningChildren: Math.round(value) });
+                  }}
+                >
+                  <NumberFieldGroup>
+                    <NumberFieldDecrement aria-label="Fewer helpers at once" />
+                    <NumberFieldInput aria-label="Helpers at once" />
+                    <NumberFieldIncrement aria-label="More helpers at once" />
+                  </NumberFieldGroup>
+                </NumberField>
+              }
+            />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("subagent-daily-cap")}
+              description="For API-key accounts: agents that a chat starts stop when their cost today reaches this amount. You get a warning at 80 percent. Subscription accounts use the usage limit instead."
+              settingKeys={["subagentDailyCapUsd"]}
+              control={
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">US dollars per day</span>
+                  <NumberField
+                    value={settings.subagentDailyCapUsd}
+                    min={0.5}
+                    step={0.5}
+                    size="sm"
+                    className="w-32"
+                    onValueChange={(value) => {
+                      if (value !== null && value > 0)
+                        updateSettings({ subagentDailyCapUsd: value });
+                    }}
+                  >
+                    <NumberFieldGroup>
+                      <NumberFieldDecrement aria-label="Decrease the daily cap" />
+                      <NumberFieldInput aria-label="Daily spend cap for agents in US dollars" />
+                      <NumberFieldIncrement aria-label="Increase the daily cap" />
+                    </NumberFieldGroup>
+                  </NumberField>
+                </div>
+              }
+            />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("subagent-pinned-models")}
+              description="Entries in your AIOS model-tiers.json also apply."
+              settingKeys={["subagentPinnedModels", "subagentBannedModels"]}
+              control={
+                <div className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                  <span>Try first</span>
+                  <SubagentModelPicker
+                    providers={serverProviders}
+                    selected={settings.subagentPinnedModels}
+                    onChange={(next) =>
+                      updateSettings({
+                        subagentPinnedModels: next,
+                        subagentBannedModels: settings.subagentBannedModels.filter(
+                          (model) => !next.includes(model),
+                        ),
+                      })
+                    }
+                    aria-label="Helper models agents try first"
+                  />
+                  <span>Never use</span>
+                  <SubagentModelPicker
+                    providers={serverProviders}
+                    selected={settings.subagentBannedModels}
+                    onChange={(next) =>
+                      updateSettings({
+                        subagentBannedModels: next,
+                        subagentPinnedModels: settings.subagentPinnedModels.filter(
+                          (model) => !next.includes(model),
+                        ),
+                      })
+                    }
+                    aria-label="Helper models agents never pick"
+                  />
+                </div>
+              }
+            />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("subagent-free-tier-models")}
+              description="A helper on a ticked model starts at once. Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
+              settingKeys={["subagentFreeTierModels"]}
+              control={
+                <SubagentModelPicker
+                  providers={serverProviders}
+                  selected={settings.subagentFreeTierModels}
+                  onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
+                  aria-label="Helper models that start without asking"
+                />
+              }
+            />
+          </SettingsSection>
+          <SettingsSection id="writing-text" title="Writing text">
+            <SettingsRow
+              serverScoped
+              settingKeys={["textGenerationModelSelection", "sourceControlWriterModelSelection"]}
               {...searchableSetting("text-generation-model")}
-              description="Used for chat titles and other text that the AI writes on connected devices. The source control settings can use a different model."
+              description={
+                settings.sourceControlWriterModelSelection
+                  ? "Writes chat titles. Commit messages and pull requests use another model until you pick one here."
+                  : "Writes chat titles, commit messages, pull requests and branch names."
+              }
               resetAction={
-                hasServerTargets && isTextGenerationModelDirty ? (
+                hasServerTargets &&
+                (isTextGenerationModelDirty ||
+                  settings.sourceControlWriterModelSelection !== null) ? (
                   <SettingResetButton
                     label="model for writing text"
                     onClick={() =>
                       updateSettings({
+                        sourceControlWriterModelSelection: null,
                         textGenerationModelSelection:
                           DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
                       })
@@ -3312,6 +3189,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                           return;
                         }
                         updateSettings({
+                          sourceControlWriterModelSelection: null,
                           textGenerationModelSelection: resolveAppModelSelectionState(
                             {
                               ...settings,
@@ -3341,6 +3219,7 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                         triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                         onModelOptionsChange={(nextOptions) => {
                           updateSettings({
+                            sourceControlWriterModelSelection: null,
                             textGenerationModelSelection: resolveAppModelSelectionState(
                               {
                                 ...settings,
@@ -3360,133 +3239,10 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 )
               }
             />
-            <ThreadTitleInstructionsSettings />
-            <AdvancedSettings
-              targetIds={[
-                searchableSetting("subagent-free-tier-models").id,
-                searchableSetting("subagent-agent-starts").id,
-                searchableSetting("subagent-max-running").id,
-                searchableSetting("subagent-banned-models").id,
-                searchableSetting("subagent-pinned-models").id,
-                searchableSetting("subagent-daily-cap").id,
-              ]}
-            >
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-free-tier-models")}
-                description="A helper on a ticked model starts at once. Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
-                settingKeys={["subagentFreeTierModels"]}
-                control={
-                  <SubagentModelPicker
-                    providers={serverProviders}
-                    selected={settings.subagentFreeTierModels}
-                    onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
-                    aria-label="Helper models that start without asking"
-                  />
-                }
-              />
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-agent-starts")}
-                description="Off stops agents from starting helpers on their own. A helper you ask for in the chat still runs."
-                settingKeys={["subagentAgentStartsEnabled"]}
-                control={
-                  <Switch
-                    checked={settings.subagentAgentStartsEnabled}
-                    onCheckedChange={(checked) =>
-                      updateSettings({ subagentAgentStartsEnabled: Boolean(checked) })
-                    }
-                    aria-label="Let agents start helpers on their own"
-                  />
-                }
-              />
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-max-running")}
-                description="Most helpers one chat runs at once. When you ask for more in the chat, that chat may run more."
-                settingKeys={["subagentMaxRunningChildren"]}
-                control={
-                  <NumberField
-                    value={settings.subagentMaxRunningChildren}
-                    min={1}
-                    max={8}
-                    step={1}
-                    size="sm"
-                    className="w-32"
-                    onValueChange={(value) => {
-                      if (value !== null && value >= 1 && value <= 8)
-                        updateSettings({ subagentMaxRunningChildren: Math.round(value) });
-                    }}
-                  >
-                    <NumberFieldGroup>
-                      <NumberFieldDecrement aria-label="Fewer helpers at once" />
-                      <NumberFieldInput aria-label="Helpers at once" />
-                      <NumberFieldIncrement aria-label="More helpers at once" />
-                    </NumberFieldGroup>
-                  </NumberField>
-                }
-              />
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-banned-models")}
-                description="Agents never pick a ticked model as a helper. A banned entry in your AIOS model-tiers.json also applies."
-                settingKeys={["subagentBannedModels"]}
-                control={
-                  <SubagentModelPicker
-                    providers={serverProviders}
-                    selected={settings.subagentBannedModels}
-                    onChange={(next) => updateSettings({ subagentBannedModels: next })}
-                    aria-label="Helper models agents never pick"
-                  />
-                }
-              />
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-pinned-models")}
-                description="Agents try a ticked model first when it fits the job. A pinned entry in your AIOS model-tiers.json goes before these."
-                settingKeys={["subagentPinnedModels"]}
-                control={
-                  <SubagentModelPicker
-                    providers={serverProviders}
-                    selected={settings.subagentPinnedModels}
-                    onChange={(next) => updateSettings({ subagentPinnedModels: next })}
-                    aria-label="Helper models agents try first"
-                  />
-                }
-              />
-              <SettingsRow
-                serverScoped
-                {...searchableSetting("subagent-daily-cap")}
-                description="For API-key accounts: agents that a chat starts stop when their cost today reaches this amount. You get a warning at 80 percent. Subscription accounts use the usage limit instead."
-                settingKeys={["subagentDailyCapUsd"]}
-                control={
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">US dollars per day</span>
-                    <NumberField
-                      value={settings.subagentDailyCapUsd}
-                      min={0.5}
-                      step={0.5}
-                      size="sm"
-                      className="w-32"
-                      onValueChange={(value) => {
-                        if (value !== null && value > 0)
-                          updateSettings({ subagentDailyCapUsd: value });
-                      }}
-                    >
-                      <NumberFieldGroup>
-                        <NumberFieldDecrement aria-label="Decrease the daily cap" />
-                        <NumberFieldInput aria-label="Daily spend cap for agents in US dollars" />
-                        <NumberFieldIncrement aria-label="Increase the daily cap" />
-                      </NumberFieldGroup>
-                    </NumberField>
-                  </div>
-                }
-              />
-            </AdvancedSettings>
           </SettingsSection>
         </>
       ) : null}
-      {page === "worktrees" ? (
+      {page === "code" ? (
         <>
           <SettingsSection id="worktree-start" title="New separate copies">
             <SettingsRow
@@ -3519,20 +3275,188 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 />
               }
             />
+            <WorktreeSubmodulesRow />
           </SettingsSection>
           <StorageSections view="worktrees" />
+          <SettingsSection
+            id="diffs"
+            title="Changes view"
+            headerAction={
+              <ResetSectionButton
+                label="diff"
+                keys={["diffIgnoreWhitespace", "diffFilesCollapsed"]}
+              />
+            }
+          >
+            <SettingsRow
+              {...searchableSetting("hide-whitespace-changes")}
+              resetAction={
+                settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace ? (
+                  <SettingResetButton
+                    label="space-only changes"
+                    onClick={() =>
+                      updateSettings({
+                        diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.diffIgnoreWhitespace}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
+                  }
+                  aria-label="Hide whitespace-only changes"
+                />
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("default-diff-file-state")}
+              description="Applies to Changes and to the Code tab of a pull request."
+              resetAction={
+                settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed ? (
+                  <SettingResetButton
+                    label="changed files start collapsed"
+                    onClick={() =>
+                      updateSettings({
+                        diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.diffFilesCollapsed}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ diffFilesCollapsed: Boolean(checked) })
+                  }
+                  aria-label="Changed files start collapsed"
+                />
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("diff-color-scheme")}
+              description="Choose colors for added and removed lines, including the counts."
+              resetAction={
+                settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
+                  <SettingResetButton
+                    label="colors for changes"
+                    onClick={() =>
+                      updateSettings({ diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <div className="w-full sm:w-40">
+                  <Select
+                    value={settings.diffColorScheme}
+                    onValueChange={(value) => {
+                      if (value === "red-green" || value === "blue-orange")
+                        updateSettings({ diffColorScheme: value });
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-full min-w-0"
+                      aria-label="Colors for changes"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={
+                          settings.diffColorScheme === "blue-orange"
+                            ? "flex shrink-0 flex-row-reverse gap-1"
+                            : "flex shrink-0 gap-1"
+                        }
+                      >
+                        <span className="size-2 rounded-full bg-diff-deletion" />
+                        <span className="size-2 rounded-full bg-diff-addition" />
+                      </span>
+                      <SelectValue>
+                        {settings.diffColorScheme === "blue-orange"
+                          ? "Blue & orange"
+                          : "Red & green"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end" alignItemWithTrigger={false}>
+                      <SelectItem value="red-green">Red & green (default)</SelectItem>
+                      <SelectItem value="blue-orange">Blue & orange</SelectItem>
+                    </SelectPopup>
+                  </Select>
+                </div>
+              }
+            />
+            <WordWrapRow />
+            <SettingsRow
+              {...searchableSetting("proactive-panels")}
+              description="Open linked pull requests first. If there is none, open Changes when the AI edits at least 3 files or 50 lines."
+              resetAction={
+                settings.proactivePanelsEnabled !==
+                DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
+                  <SettingResetButton
+                    label="opening panels"
+                    onClick={() =>
+                      updateSettings({
+                        proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.proactivePanelsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ proactivePanelsEnabled: Boolean(checked) })
+                  }
+                  aria-label="Open panels when the AI changes files"
+                />
+              }
+            />
+          </SettingsSection>
+          <AdvancedOnly>
+            <SettingsSection id="project-folders" title="Project folders">
+              <SettingsRow
+                serverScoped
+                settingKeys={["addProjectBaseDirectory"]}
+                {...searchableSetting("add-project-starts-in")}
+                description='Leave empty to start in "~/" when the Add project window opens.'
+                resetAction={
+                  settings.addProjectBaseDirectory !==
+                  DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory ? (
+                    <SettingResetButton
+                      label="start folder for Add project"
+                      onClick={() =>
+                        updateSettings({
+                          addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
+                        })
+                      }
+                    />
+                  ) : null
+                }
+                control={
+                  <DraftInput
+                    size="sm"
+                    className="w-full sm:w-72"
+                    value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
+                    onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
+                    placeholder={mixedAddProjectBaseDirectory ? "Mixed" : "~/"}
+                    spellCheck={false}
+                    aria-label="Start folder for Add project"
+                  />
+                }
+              />
+            </SettingsSection>
+          </AdvancedOnly>
         </>
       ) : null}
-      {page === "maintenance" ? (
+      {page === "system" ? (
         <>
-          <SettingsSection id="settings-backup-section" title="Settings backup">
-            <SettingsBackupSettings />
-          </SettingsSection>
-          <SettingsSection id="cache" title="Cache">
-            <CacheSettings />
-          </SettingsSection>
-          <SettingsSection id="upkeep" title="Upkeep">
-            <AdvancedSettings targetIds={[searchableSetting("background-activity").id]}>
+          <AdvancedOnly>
+            <SettingsSection id="upkeep" title="Upkeep">
               <SettingsRow
                 serverScoped
                 settingKeys={["backgroundActivity"]}
@@ -3627,108 +3551,78 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   </>
                 }
               />
-            </AdvancedSettings>
-          </SettingsSection>
+            </SettingsSection>
+          </AdvancedOnly>
           <StorageSections view="maintenance" />
+          <SettingsSection id="cache" title="Cache">
+            <CacheSettings />
+          </SettingsSection>
+          <SettingsSection id="settings-backup-section" title="Settings backup">
+            <SettingsBackupSettings />
+          </SettingsSection>
         </>
-      ) : null}
-      {page === "about" ? (
-        <SettingsSection id="about" title="About">
-          <SettingsRow title="Your AI, your files" description={OWN_YOUR_BRAIN_LINE} />
-          <SettingsRow
-            title="Update history"
-            description="See what changed in every version."
-            control={<ReleaseHistoryButton />}
-          />
-          {isElectron || HOSTED_APP_CHANNEL ? (
-            <AboutVersionSection />
-          ) : (
-            <>
-              <SettingsRow
-                id={searchableSetting("app-version").id}
-                title={<AboutVersionTitle />}
-                description="This is the current version of Leonidas."
-              />
-              {IS_NIGHTLY_BUILD ? <NightlyMobileBetaRow /> : null}
-            </>
-          )}
-          <SettingsRow
-            {...searchableSetting("privacy-policy")}
-            description="How we handle your data, including the anonymous usage data Leonidas collects."
-            control={
-              <Button
-                render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
-                size="sm"
-                variant="outline"
-              >
-                View policy
-              </Button>
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("open-source-licenses")}
-            description="Notices for the parts, images, and extra tools that Leonidas uses."
-            control={
-              <Button
-                render={<Link to="/settings/open-source-licenses" />}
-                size="sm"
-                variant="outline"
-              >
-                View licenses
-              </Button>
-            }
-          />
-        </SettingsSection>
-      ) : null}
-      {page === "labs" ? (
-        <SettingsSection {...searchableSetting("labs")}>
-          <ProjectChatSetting />
-        </SettingsSection>
       ) : null}
     </SettingsPageContainer>
   );
 }
 
-export type SettingsPage =
-  | "general"
-  | "chat"
-  | "diffs"
-  | "threads"
-  | "worktrees"
-  | "maintenance"
-  | "about"
-  | "labs";
+export type SettingsPage = "general" | "threads" | "agents" | "code" | "system";
 
-export function GeneralSettingsPanel() {
-  return <SettingsPagePanel page="general" />;
-}
-
-export function ChatSettingsPanel() {
-  return <SettingsPagePanel page="chat" />;
-}
-
-export function DiffsSettingsPanel() {
-  return <SettingsPagePanel page="diffs" />;
-}
-
-export function ThreadsSettingsPanel() {
-  return <SettingsPagePanel page="threads" />;
-}
-
-export function WorktreesSettingsPanel() {
-  return <SettingsPagePanel page="worktrees" />;
-}
-
-export function MaintenanceSettingsPanel() {
-  return <SettingsPagePanel page="maintenance" />;
-}
-
-export function AboutSettingsPanel() {
-  return <SettingsPagePanel page="about" />;
-}
-
-export function LabsSettingsPanel() {
-  return <SettingsPagePanel page="labs" />;
+/** Labs and About close the System page. */
+export function AboutSettingsSections() {
+  return (
+    <>
+      <SettingsSection {...searchableSetting("labs")}>
+        <ProjectChatSetting />
+      </SettingsSection>
+      <SettingsSection id="about" title="About">
+        <SettingsRow title="Your AI, your files" description={OWN_YOUR_BRAIN_LINE} />
+        <SettingsRow
+          title="Update history"
+          description="See what changed in every version."
+          control={<ReleaseHistoryButton />}
+        />
+        {isElectron || HOSTED_APP_CHANNEL ? (
+          <AboutVersionSection />
+        ) : (
+          <>
+            <SettingsRow
+              id={searchableSetting("app-version").id}
+              title={<AboutVersionTitle />}
+              description="This is the current version of Leonidas."
+            />
+            {IS_NIGHTLY_BUILD ? <NightlyMobileBetaRow /> : null}
+          </>
+        )}
+        <SettingsRow
+          {...searchableSetting("privacy-policy")}
+          description="How we handle your data, including the anonymous usage data Leonidas collects."
+          control={
+            <Button
+              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
+              size="sm"
+              variant="outline"
+            >
+              View policy
+            </Button>
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("open-source-licenses")}
+          description="Notices for the parts, images, and extra tools that Leonidas uses."
+          control={
+            <Button
+              render={<Link to="/settings/open-source-licenses" />}
+              size="sm"
+              variant="outline"
+            >
+              View licenses
+            </Button>
+          }
+        />
+      </SettingsSection>
+    </>
+  );
 }
 
 export function ArchivedThreadsPanel() {

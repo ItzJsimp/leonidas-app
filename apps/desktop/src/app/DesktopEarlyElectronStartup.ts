@@ -160,6 +160,37 @@ export function resolveEarlyLinuxElectronOptions(
   };
 }
 
+const EarlyMotionSettings = Schema.Struct({ alwaysAnimate: Schema.optionalKey(Schema.Unknown) });
+const decodeEarlyMotionSettingsJson = Schema.decodeSync(
+  fromLenientJson(
+    Schema.Struct({
+      ...EarlyMotionSettings.fields,
+      settings: Schema.optionalKey(EarlyMotionSettings),
+    }),
+  ),
+);
+
+/** Chromium takes the reduced-motion override only from the command line, before it starts. */
+export function applyEarlyMotionPreference(
+  input: EarlyDesktopSettingsInput & {
+    readonly commandLine: { readonly appendSwitch: (name: string) => void };
+  },
+): void {
+  try {
+    const path = input.joinPath(
+      resolveEarlyDesktopSettingsPath(input),
+      "..",
+      "client-settings.json",
+    );
+    const parsed = decodeEarlyMotionSettingsJson(input.readFileString(path));
+    if ((parsed.settings ?? parsed).alwaysAnimate === true) {
+      input.commandLine.appendSwitch("force-prefers-no-reduced-motion");
+    }
+  } catch {
+    // First launch or unreadable settings: follow the system preference.
+  }
+}
+
 /** Remember the explicit Chromium scale across AppImage updates, which drop launch arguments. */
 export function restoreEarlyLinuxDeviceScaleFactor(
   input: EarlyDesktopSettingsInput & {

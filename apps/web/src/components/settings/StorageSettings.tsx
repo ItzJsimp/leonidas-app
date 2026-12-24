@@ -578,28 +578,17 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
                 }
               />
               <SettingsRow
-                title="Delete merged separate copies"
-                status={ruleStatus("worktreeOnMerge")}
-                description="Remove separate copies when their pull request is merged and the default branch has all their commits."
+                title="Delete finished separate copies"
+                status={ruleStatus("worktreeOnMerge") ?? ruleStatus("worktreeUnchanged")}
+                description="Remove separate copies that are merged or that have no commits of their own."
                 serverScoped={!isProjectScope}
                 control={
                   <Switch
-                    aria-label="Delete merged separate copies"
-                    checked={settings.worktreeOnMerge}
-                    onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
-                  />
-                }
-              />
-              <SettingsRow
-                title="Delete unchanged separate copies"
-                status={ruleStatus("worktreeUnchanged")}
-                description="Remove separate copies that have no commits that the default branch does not have."
-                serverScoped={!isProjectScope}
-                control={
-                  <Switch
-                    aria-label="Delete unchanged separate copies"
-                    checked={settings.worktreeUnchanged}
-                    onCheckedChange={(worktreeUnchanged) => updateWorktree({ worktreeUnchanged })}
+                    aria-label="Delete finished separate copies"
+                    checked={settings.worktreeOnMerge || settings.worktreeUnchanged}
+                    onCheckedChange={(finished) =>
+                      updateWorktree({ worktreeOnMerge: finished, worktreeUnchanged: finished })
+                    }
                   />
                 }
               />
@@ -652,7 +641,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
       ) : null}
 
       {view === "maintenance" && !isProjectScope && (
-        <SettingsSection id="storage-artifacts" title="Artifacts and logs">
+        <SettingsSection id="storage-artifacts" title="Delete old files">
           <SettingsRow
             title="Delete old browser artifacts"
             status={ruleStatus("browserArtifactsAfterDays")}

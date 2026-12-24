@@ -29,8 +29,8 @@ describe("mobileThemeRuntime", () => {
       (operation) => operation.kind === "update-text-variables",
     );
 
-    expect(variableOperations).toHaveLength(16);
-    expect(variableOperations.at(-1)?.themeName).toBe("iris-dark");
+    expect(variableOperations).toHaveLength(18);
+    expect(variableOperations.at(-1)?.themeName).toBe("snowfall-dark");
     expect(operations.at(-1)).toEqual({
       kind: "set-appearance-mode",
       appearance: "light",
@@ -69,11 +69,11 @@ describe("mobileThemeRuntime", () => {
       baseFontSize: 18,
     });
 
-    expect(operations).toHaveLength(16);
+    expect(operations).toHaveLength(18);
     expect(operations.every((operation) => operation.kind === "update-text-variables")).toBe(true);
     expect(operations.at(-1)).toMatchObject({
       kind: "update-text-variables",
-      themeName: "iris-dark",
+      themeName: "snowfall-dark",
     });
   });
 

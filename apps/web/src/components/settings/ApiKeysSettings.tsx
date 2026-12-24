@@ -1,4 +1,4 @@
-import { API_KEY_PROVIDERS, type ApiKeyProvider } from "@t3tools/shared/apiKeyProviders";
+import { type ApiKeyProvider, getApiKeyProvider } from "@t3tools/shared/apiKeyProviders";
 import { ExternalLinkIcon } from "lucide-react";
 
 import { useBenchmarkUi } from "../../benchmarkUiStore";
@@ -10,20 +10,12 @@ import { useApiKeyField } from "./useApiKeyField";
 
 type EnvironmentId = NonNullable<ReturnType<typeof usePrimaryEnvironmentId>>;
 
-/**
- * One guided card per free key. Write-only: a saved key is never shown, only whether one is set.
- * Add a service by adding one entry to the provider list.
- */
-export function ApiKeysSettings() {
+/** The guided key card for model scores. Write-only: a saved key is never shown, only whether one is set. */
+export function ArtificialAnalysisKeySettings() {
   const environmentId = usePrimaryEnvironmentId();
-  if (!environmentId) return null;
-  return (
-    <>
-      {API_KEY_PROVIDERS.map((provider) => (
-        <ApiKeyRow key={provider.id} environmentId={environmentId} provider={provider} />
-      ))}
-    </>
-  );
+  const provider = getApiKeyProvider("artificialAnalysis");
+  if (!environmentId || !provider) return null;
+  return <ApiKeyRow environmentId={environmentId} provider={provider} />;
 }
 
 function ApiKeyRow({

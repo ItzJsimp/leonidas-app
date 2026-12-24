@@ -7,12 +7,12 @@ import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWork
 import { useAiosHome } from "~/components/twoState/useTwoStateData";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
-import { aiosLimitsQuery, taskBoardWorkspaceQuery, voiceLimitQuery } from "~/state/taskBoard";
+import { aiosLimitsQuery, taskBoardWorkspaceQuery } from "~/state/taskBoard";
 
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AiosLimitEditor } from "./AiosLimitEditor";
-import { VoiceLimitEditor } from "./VoiceLimitEditor";
+import { searchableSetting } from "./settingsSearch";
 
 /** Every limit the app enforces, each with its current value and an editor. */
 export function LimitsSettings() {
@@ -26,9 +26,6 @@ export function LimitsSettings() {
     environmentId && scopeReady ? aiosLimitsQuery({ environmentId, input: scope }) : null,
   );
   const noFolder = useAiosHome().data?.root === null;
-  const voiceLimit = useEnvironmentQuery(
-    environmentId ? voiceLimitQuery({ environmentId, input: {} }) : null,
-  );
   const entries = useMemo(
     () =>
       buildRailEntries(mergeTasks(data?.tasks ?? [], []), data?.projects ?? []).filter(
@@ -48,7 +45,7 @@ export function LimitsSettings() {
           projectsSlot.minHeight === undefined ? undefined : { minHeight: projectsSlot.minHeight }
         }
       >
-        <SettingsSection title="Open tasks per project">
+        <SettingsSection {...searchableSetting("task-limits")}>
           <SettingsRow
             title="Inbox"
             description="Tasks with no project. This limit is fixed at 30."
@@ -81,48 +78,31 @@ export function LimitsSettings() {
           ) : null}
         </SettingsSection>
       </div>
-      <SettingsSection title={noFolder ? "Voice" : "AIOS rules"}>
-        {noFolder ? null : (
-          <>
-            {limits.isPending && limits.data === null ? (
-              <SettingsRow title="Loading AIOS rules" />
-            ) : null}
-            {limits.error ? (
-              <SettingsRow title="Could not load AIOS rules" description={limits.error} />
-            ) : null}
-            {limits.data?.length === 0 ? <SettingsRow title="No AIOS rules" /> : null}
-            {limits.data?.map((limit) => (
-              <SettingsRow
-                key={limit.id}
-                title={limit.label}
-                description={limit.unit}
-                control={
-                  <AiosLimitEditor
-                    environmentId={environmentId}
-                    limit={limit}
-                    onSaved={limits.refresh}
-                  />
-                }
-              />
-            ))}
-          </>
-        )}
-        {voiceLimit.data !== null ? (
-          <SettingsRow
-            title="Voice throttle per source"
-            description="Seconds. Zero turns the throttle off."
-            control={
-              <VoiceLimitEditor
-                environmentId={environmentId}
-                seconds={voiceLimit.data}
-                onSaved={voiceLimit.refresh}
-              />
-            }
-          />
-        ) : voiceLimit.error ? (
-          <SettingsRow title="Voice throttle per source" description="Voice is unavailable." />
-        ) : null}
-      </SettingsSection>
+      {noFolder ? null : (
+        <SettingsSection title="AIOS rules">
+          {limits.isPending && limits.data === null ? (
+            <SettingsRow title="Loading AIOS rules" />
+          ) : null}
+          {limits.error ? (
+            <SettingsRow title="Could not load AIOS rules" description={limits.error} />
+          ) : null}
+          {limits.data?.length === 0 ? <SettingsRow title="No AIOS rules" /> : null}
+          {limits.data?.map((limit) => (
+            <SettingsRow
+              key={limit.id}
+              title={limit.label}
+              description={limit.unit}
+              control={
+                <AiosLimitEditor
+                  environmentId={environmentId}
+                  limit={limit}
+                  onSaved={limits.refresh}
+                />
+              }
+            />
+          ))}
+        </SettingsSection>
+      )}
     </SettingsPageContainer>
   );
 }

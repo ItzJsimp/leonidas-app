@@ -126,7 +126,13 @@ describe("DesktopPreReadyPlatform", () => {
 
     return Effect.gen(function* () {
       yield* DesktopPreReadyPlatform.make;
-      assert.deepEqual(readFileSyncMock.mock.calls, []);
+      // The motion preference is the one startup read on every platform.
+      assert.deepEqual(
+        readFileSyncMock.mock.calls.filter(
+          ([path]) => !String(path).endsWith("client-settings.json"),
+        ),
+        [],
+      );
       assert.deepEqual(writeFileSyncMock.mock.calls, []);
       assert.deepEqual(appendSwitchMock.mock.calls, []);
     }).pipe(Effect.provideService(HostProcess.Platform, platform));

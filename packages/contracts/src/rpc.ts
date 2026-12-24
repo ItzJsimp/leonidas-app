@@ -178,6 +178,8 @@ import {
   SubagentRunsError,
   SubagentRunsInput,
   SubagentRunsResult,
+  ThreadCostsInput,
+  ThreadCostsResult,
 } from "./archive.ts";
 import {
   ImagesCancelInput,
@@ -1014,6 +1016,7 @@ export const WS_METHODS = {
   filesList: "files.list",
   filesDelete: "files.delete",
   subagentRunsList: "subagentRuns.list",
+  subagentRunsThreadCosts: "subagentRuns.threadCosts",
   projectsPromptCandidates: "projects.promptCandidates",
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
@@ -2573,6 +2576,15 @@ const WsSubagentRunsListRpc = defineWsRpc(WS_METHODS.subagentRunsList, {
   category: "workspace",
   payload: SubagentRunsInput,
   success: SubagentRunsResult,
+  error: Schema.Union([SubagentRunsError, EnvironmentAuthorizationError]),
+});
+
+/** What chats and the helpers under them cost, estimated from their reported tokens. */
+const WsSubagentRunsThreadCostsRpc = defineWsRpc(WS_METHODS.subagentRunsThreadCosts, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: ThreadCostsInput,
+  success: ThreadCostsResult,
   error: Schema.Union([SubagentRunsError, EnvironmentAuthorizationError]),
 });
 
@@ -5416,6 +5428,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsFilesListRpc,
   WsFilesDeleteRpc,
   WsSubagentRunsListRpc,
+  WsSubagentRunsThreadCostsRpc,
   WsProjectsPromptCandidatesRpc,
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,

@@ -223,10 +223,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const service = yield* ServerSettingsModule.ServerSettingsService;
       assert.equal((yield* service.getSettings).defaultRuntimeMode, "auto");
-      const persisted = yield* decodeServerSettingsJson(
-        yield* fs.readFileString(config.settingsPath),
-      );
-      assert.equal(persisted.defaultRuntimeMode, "auto");
+      const raw = yield* fs.readFileString(config.settingsPath);
+      assert.equal((yield* decodeServerSettingsJson(raw)).defaultRuntimeMode, "auto");
+      // A value in the file counts as the user's choice, so the seeded defaults must stay out of it.
+      assert.notInclude(raw, "storageCleanup");
+      assert.notInclude(raw, "branchNamingMode");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

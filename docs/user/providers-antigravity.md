@@ -6,7 +6,7 @@ which models and account access are available through this agent.
 
 ## Set up Antigravity
 
-On web or desktop, open **Settings > AI services**, choose the environment that runs
+On web or desktop, open **Settings > AI accounts**, choose the environment that runs
 your project, and enable Antigravity. Install its runtime there, then choose
 **Sign in** and complete the browser sign-in. Wait for Leonidas to confirm
 account access and load models before starting a thread. Once the runtime is installed,
@@ -106,7 +106,7 @@ inspect activity.
 ## Accounts and removal
 
 Add an Antigravity provider instance for each Google account in
-**Settings > AI services** on web or desktop. Each has its own sign-in; downloaded
+**Settings > AI accounts** on web or desktop. Each has its own sign-in; downloaded
 runtimes are shared on the environment.
 
 | Action                    | Effect                                                            |

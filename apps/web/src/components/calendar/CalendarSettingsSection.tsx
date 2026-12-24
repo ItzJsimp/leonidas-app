@@ -12,7 +12,7 @@ import { formatSynced } from "./calendar.logic";
 import { ConnectCalendarDialog } from "./ConnectCalendarDialog";
 import { bumpCalendars, useAgendaEvents, useCalendarCommands } from "./useCalendar";
 
-/** Settings > Integrations > Calendars: what is connected, whether it syncs, and the way to add more. */
+/** Settings > Agents > Calendars: what is connected, whether it syncs, and the way to add more. */
 export function CalendarSettingsSection() {
   const query = useAgendaEvents(1);
   const commands = useCalendarCommands();

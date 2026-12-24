@@ -34,6 +34,7 @@ type Shell = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "lastReplyStatus"
+  | "pullRequests"
 >;
 
 export interface WorkHelper {
@@ -47,7 +48,10 @@ export interface WorkHelper {
     "status" | "startedAt" | "completedAt"
   > | null;
   readonly error: string | null;
+  readonly pullRequests: Shell["pullRequests"];
 }
+
+const NO_PULL_REQUESTS: Shell["pullRequests"] = [];
 
 export interface WorkItem {
   readonly id: string;
@@ -116,10 +120,12 @@ function subagentHelper(
     state,
     timing: projectedSubagentsToRuntime([agent])[0] ?? null,
     error: state === "failed" ? agent.result : state === "blocked" ? reason(agent.result) : null,
+    pullRequests: (shell ?? asking)?.pullRequests ?? NO_PULL_REQUESTS,
   } satisfies WorkHelper;
 }
 
-function chatHelper(shell: Shell): WorkHelper {
+/** A chat read from its own record, for a chat that this one did not start. */
+export function chatHelper(shell: Shell): WorkHelper {
   const run = shell.runtime?.status;
   return {
     threadId: shell.id,
@@ -136,6 +142,7 @@ function chatHelper(shell: Shell): WorkHelper {
             : "idle"),
     timing: null,
     error: run === "failed" ? (shell.runtime?.lastError ?? null) : null,
+    pullRequests: shell.pullRequests,
   };
 }
 

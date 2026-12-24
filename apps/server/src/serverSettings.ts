@@ -825,6 +825,11 @@ const make = Effect.gen(function* () {
     const current = seedsNewFile
       ? { ...resetAutoResume, defaultRuntimeMode: "auto" as const }
       : resetAutoResume;
+    // The writer strips these seeded defaults. Without them the file would record the bare schema
+    // values as the user's own choice, and a fresh install would lose every team default.
+    const seeded = settingsFileTrusted
+      ? applyTeamSettingsDefaults(current, settingsFileKeys)
+      : current;
     if (
       seedsNewFile ||
       migrated !== loaded ||
@@ -832,19 +837,12 @@ const make = Effect.gen(function* () {
       (settingsFileTrusted && legacyProviders !== undefined) ||
       hasLegacySourceControl
     ) {
-      yield* writeSettingsAtomically(current);
+      yield* writeSettingsAtomically(seeded);
       for (const move of sourceControlMigration.secretMoves) {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
-    // Applied after the write so the seed stays an overlay: it never lands in
-    // the file, and a value the user later changes there wins on the next load.
-    return {
-      settings: settingsFileTrusted
-        ? applyTeamSettingsDefaults(current, settingsFileKeys)
-        : current,
-      parseFailure,
-    };
+    return { settings: seeded, parseFailure };
   });
 
   const settingsCache = yield* Cache.makeWith(

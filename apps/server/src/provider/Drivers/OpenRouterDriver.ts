@@ -277,7 +277,7 @@ export const OpenRouterDriver: ProviderDriver<OpenRouterSettings, OpenRouterDriv
                             : ("unknown" as const),
                         message:
                           error.status === 401 || error.status === 403
-                            ? "OpenRouter rejected this API key. Check it in Settings > Providers."
+                            ? "OpenRouter rejected this API key. Check it in Settings > AI accounts."
                             : "OpenRouter's model list is unavailable; showing the bundled models.",
                       }),
                   }),
@@ -328,7 +328,7 @@ export const OpenRouterDriver: ProviderDriver<OpenRouterSettings, OpenRouterDriv
                       models: bundledOpenRouterModels(openRouter),
                       authStatus: "unauthenticated" as const,
                       message:
-                        "OpenRouter API key not set. Add one in Settings > Providers to enable routing.",
+                        "OpenRouter API key not set. Add one in Settings > AI accounts to enable routing.",
                     });
                 return discoveredModels.pipe(
                   Effect.flatMap((discovery) =>

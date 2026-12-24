@@ -280,11 +280,11 @@ export const Route = createFileRoute("/_chat/settings")({
     if (location.pathname === "/settings" && !window.matchMedia("(max-width: 767px)").matches) {
       throw redirect({ to: "/settings/general", replace: true });
     }
-    // Old pages were split by concern: keep their links working, with the search and hash.
+    // Old pages are now sections of a tab: keep their links working, with the search and hash.
     const legacyTarget = resolveLegacySettingsRedirect(location.pathname, location.hash);
     if (legacyTarget) {
       throw redirect({
-        href: `${legacyTarget}${location.searchStr}${location.hash ? `#${location.hash.replace(/^#/, "")}` : ""}`,
+        href: `${legacyTarget.to}${location.searchStr}${legacyTarget.hash ? `#${legacyTarget.hash}` : ""}`,
         replace: true,
       });
     }

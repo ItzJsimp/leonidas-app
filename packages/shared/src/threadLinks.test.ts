@@ -3,6 +3,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import {
   formatThreadLink,
+  listThreadLinks,
   parseThreadLinkHref,
   relabelThreadLinks,
   resolveThreadLinkRef,
@@ -119,5 +120,17 @@ describe("thread links", () => {
         (threadId) => titles.get(threadId),
       ),
     ).toBe("See [Fix the build now](t3-thread://v1/renamed) and [Gone](t3-thread://v1/deleted).");
+  });
+});
+
+describe("listThreadLinks", () => {
+  it("lists each linked chat once, in order, and skips code and other links", () => {
+    const text = [
+      `Started ${formatThreadLink("b", "Fix title")} and ${formatThreadLink("a", "Read logs")}.`,
+      `${formatThreadLink("b", "Fix title")} is done. [Docs](https://example.com)`,
+      `\`${formatThreadLink("c", "In code")}\``,
+    ].join("\n");
+    expect(listThreadLinks(text)).toEqual(["b", "a"]);
+    expect(listThreadLinks("No links here")).toEqual([]);
   });
 });
