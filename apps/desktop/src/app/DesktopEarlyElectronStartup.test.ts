@@ -3,6 +3,7 @@ import * as NodePath from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+  applyEarlyMotionPreference,
   restoreEarlyLinuxDeviceScaleFactor,
   resolveEarlyLinuxElectronOptions,
   resolveEarlyLinuxPasswordStorePreference,
@@ -335,5 +336,28 @@ describe("Linux device scale persistence failures", () => {
     assert.deepEqual(writes, ["1"]);
     assert.deepEqual(reads, []);
     assert.deepEqual(applied, []);
+  });
+});
+
+describe("applyEarlyMotionPreference", () => {
+  const applied = (contents: string) => {
+    const switches: Array<string> = [];
+    applyEarlyMotionPreference({
+      env: {},
+      homeDirectory: "/home/test",
+      joinPath: NodePath.posix.join,
+      readFileString: () => contents,
+      commandLine: { appendSwitch: (name) => switches.push(name) },
+    });
+    return switches;
+  };
+
+  it("overrides reduced motion only when Always animate is on", () => {
+    const on = ["force-prefers-no-reduced-motion"];
+    assert.deepEqual(applied('{"alwaysAnimate":true}'), on);
+    assert.deepEqual(applied('{"settings":{"alwaysAnimate":true}}'), on);
+    assert.deepEqual(applied('{"alwaysAnimate":false}'), []);
+    assert.deepEqual(applied("{}"), []);
+    assert.deepEqual(applied("garbage"), []);
   });
 });
