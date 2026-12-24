@@ -144,6 +144,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
   --menu-bar-height: 32px;
+  --workspace-controls-height: var(--workspace-topbar-height);
+  --workspace-tabs-reserve: 13rem;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
@@ -185,6 +187,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-native-controls-inset: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
+}
+
+/* With the menu bar shown, the top-right buttons share its row, so tab strips need no room for them. */
+:root[data-menu-bar] {
+  --workspace-controls-height: var(--menu-bar-height);
+  --workspace-tabs-reserve: 0.75rem;
 }
 
 /* Categorical colors for kinds in timelines and charts. They never mean state or action,

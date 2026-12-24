@@ -352,12 +352,13 @@ describe("applyEarlyMotionPreference", () => {
     return switches;
   };
 
-  it("overrides reduced motion only when Always animate is on", () => {
+  it("overrides reduced motion unless Always animate is off", () => {
     const on = ["force-prefers-no-reduced-motion"];
     assert.deepEqual(applied('{"alwaysAnimate":true}'), on);
     assert.deepEqual(applied('{"settings":{"alwaysAnimate":true}}'), on);
     assert.deepEqual(applied('{"alwaysAnimate":false}'), []);
-    assert.deepEqual(applied("{}"), []);
-    assert.deepEqual(applied("garbage"), []);
+    assert.deepEqual(applied('{"settings":{"alwaysAnimate":false}}'), []);
+    assert.deepEqual(applied("{}"), on);
+    assert.deepEqual(applied("garbage"), on);
   });
 });
