@@ -704,6 +704,9 @@ export function useSettingsRestore(onRestored?: () => void) {
         ? ["Panel animations"]
         : []),
       ...(settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? ["Calm motion"] : []),
+      ...(settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate
+        ? ["Always animate"]
+        : []),
       ...(settings.environmentIdentificationMode !==
       DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
         ? ["Build label"]
@@ -851,6 +854,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.fontSizeTerminal,
       settings.glassOpacity,
       settings.panelAnimationDurationMs,
+      settings.alwaysAnimate,
       settings.calmMotion,
       settings.sidebarAutoSettleAfterDays,
       settings.sidebarAutoSettleOnMerge,
@@ -960,6 +964,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
       calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion,
+      alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate,
       sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
@@ -1715,6 +1720,30 @@ export function AppearanceSettingsPanel() {
       <ShowTabsSection />
 
       <SettingsSection id="motion" title="Motion">
+        {isElectron ? (
+          <SettingsRow
+            {...searchableSetting("always-animate")}
+            description="Keep animations when your computer turns them off. Restart to apply."
+            resetAction={
+              settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate ? (
+                <SettingResetButton
+                  label="always animate"
+                  onClick={() =>
+                    updateSettings({ alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.alwaysAnimate}
+                onCheckedChange={(checked) => updateSettings({ alwaysAnimate: Boolean(checked) })}
+                aria-label="Always animate"
+              />
+            }
+          />
+        ) : null}
+
         <SettingsRow
           {...searchableSetting("calm-motion")}
           description="Turn off all animation."

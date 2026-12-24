@@ -349,6 +349,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["explain words jargon glossary dictionary terms meaning learn underline"],
   },
   {
+    id: "always-animate",
+    title: "Always animate",
+    to: "/settings/appearance",
+    searchTerms: ["animation motion missing windows reduced effects"],
+  },
+  {
     id: "calm-motion",
     title: "Calm motion",
     to: "/settings/appearance",
