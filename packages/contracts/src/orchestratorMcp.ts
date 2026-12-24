@@ -176,6 +176,11 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   target: Schema.optional(OrchestratorMcpTarget),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
+  reason: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
+      description: "Why this model and effort fit the task, in a few words. The user sees it.",
+    }),
+  ),
   userRequested: Schema.optional(
     Schema.Boolean.annotate({
       description:

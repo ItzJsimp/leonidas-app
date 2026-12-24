@@ -3393,6 +3393,7 @@ const make = Effect.gen(function* () {
               : taskPrompt(input),
             ...(input.title === undefined ? {} : { title: input.title }),
             modelSelection: target.modelSelection,
+            ...(input.reason === undefined ? {} : { routingReason: input.reason }),
             ...(persona === undefined
               ? contextDecision.kind === "raw"
                 ? { persona: contextDecision.persona }
