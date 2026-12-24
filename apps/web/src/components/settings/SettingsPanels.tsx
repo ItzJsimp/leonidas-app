@@ -3519,7 +3519,7 @@ export type SettingsPage = "general" | "threads" | "agents" | "code" | "system";
 export function AboutSettingsSections() {
   return (
     <>
-      <SettingsSection id="labs" title="Labs">
+      <SettingsSection {...searchableSetting("labs")}>
         <ProjectChatSetting />
       </SettingsSection>
       <SettingsSection id="about" title="About">
