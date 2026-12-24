@@ -98,6 +98,9 @@ function layerDesktopWindow(
     dispatchSnapShotEvent: () => Effect.void,
     zoomMain: () => Effect.void,
     runMainContentsCommand: () => Effect.void,
+    allowThreadPopout: () => Effect.void,
+    revealThreadPopout: () => Effect.void,
+    isThreadPopout: () => Effect.succeed(false),
     syncAppearance: Effect.void,
   });
 }

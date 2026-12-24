@@ -1,3 +1,4 @@
+import { focusedDocument } from "~/threadPopoutStore";
 import {
   type ChatFileAttachment,
   isImageAttachment,
@@ -227,7 +228,7 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
   // image never starts importing that image somewhere else.
   const onBodyCopyCapture = (event: React.ClipboardEvent<HTMLDivElement>) => {
     if (resolvedContext.records.length === 0 || !event.clipboardData) return;
-    const selection = window.getSelection();
+    const selection = focusedDocument().getSelection();
     if (!selection || selection.isCollapsed) return;
     const copiedMarkdown: string[] = [];
     for (let index = 0; index < selection.rangeCount; index += 1) {

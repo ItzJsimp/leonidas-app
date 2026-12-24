@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { MessagesSquareIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 
@@ -5,6 +6,7 @@ import { useThreadContextDragGhost } from "./threadContextDrag";
 
 export function ThreadContextDragGhost() {
   const ghost = useThreadContextDragGhost();
+  const view = useOwnerWindow();
   if (ghost === null) return null;
   return createPortal(
     <div
@@ -20,6 +22,6 @@ export function ThreadContextDragGhost() {
         </span>
       ) : null}
     </div>,
-    document.body,
+    view.document.body,
   );
 }

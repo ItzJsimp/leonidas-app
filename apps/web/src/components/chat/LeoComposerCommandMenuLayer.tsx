@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { type ReactNode, useState, useLayoutEffect } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { createPortal } from "react-dom";
@@ -23,6 +24,7 @@ export function ComposerCommandMenuLayer(props: {
   children: ReactNode;
 }) {
   const [position, setPosition] = useState<ComposerCommandMenuPosition | null>(null);
+  const view = useOwnerWindow();
 
   useLayoutEffect(() => {
     const anchor = props.anchor;
@@ -38,9 +40,9 @@ export function ComposerCommandMenuLayer(props: {
       );
       const rect = (mainSurface ?? form ?? anchor).getBoundingClientRect();
       const rootFontSizePx =
-        Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+        Number.parseFloat(view.getComputedStyle(view.document.documentElement).fontSize) || 16;
       const drawerInsetRem = Number.parseFloat(
-        window.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
+        view.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
       );
       const drawerInset = drawerInsetRem * rootFontSizePx;
       // One extra pixel prevents fractional layout coordinates from exposing
@@ -48,7 +50,7 @@ export function ComposerCommandMenuLayer(props: {
       // Mirrors --chat-composer-attachment-overlap: calc(1rem + 1px).
       const composerOverlap = rootFontSizePx + 1;
       const next = {
-        bottom: window.innerHeight - rect.top - composerOverlap,
+        bottom: view.innerHeight - rect.top - composerOverlap,
         left: rect.left + drawerInset,
         maxHeight: Math.max(96, rect.top - 24 + composerOverlap),
         width: Math.max(0, rect.width - drawerInset * 2),
@@ -59,8 +61,8 @@ export function ComposerCommandMenuLayer(props: {
     };
 
     updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    view.addEventListener("resize", updatePosition);
+    view.addEventListener("scroll", updatePosition, true);
 
     // The composer is centered and capped at a max width, so opening a side
     // panel slides it sideways without ever resizing it. Watching the anchor
@@ -74,10 +76,10 @@ export function ComposerCommandMenuLayer(props: {
 
     return () => {
       stopObserving();
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      view.removeEventListener("resize", updatePosition);
+      view.removeEventListener("scroll", updatePosition, true);
     };
-  }, [props.anchor]);
+  }, [props.anchor, view]);
 
   if (!position) return null;
 
@@ -94,6 +96,6 @@ export function ComposerCommandMenuLayer(props: {
     >
       {props.children}
     </div>,
-    document.body,
+    view.document.body,
   );
 }

@@ -1,3 +1,12 @@
+import type {
+  BrowserWindow,
+  HandlerDetails,
+  WebContents,
+  WindowOpenHandlerResponse,
+} from "electron";
+
+import { isThreadPopoutName } from "./ThreadPopouts.ts";
+
 /** Only the app's settings pages may open a window with the desktop preload. */
 export function isSettingsWindowRequest(applicationUrl: string, url: string, frameName: string) {
   try {
@@ -13,7 +22,6 @@ export function isSettingsWindowRequest(applicationUrl: string, url: string, fra
     return false;
   }
 }
-import type { BrowserWindow, WebContents } from "electron";
 
 export function installSettingsWindowSupport(
   window: BrowserWindow,
@@ -21,6 +29,8 @@ export function installSettingsWindowSupport(
   preload: string,
   displayName: string,
   openExternal: (url: string) => void,
+  /** Answers for the app's other windows. Null means the request is not one of them. */
+  answerOther: (details: HandlerDetails) => WindowOpenHandlerResponse | null = () => null,
 ) {
   const protectNavigation = (contents: WebContents) => {
     contents.on("will-navigate", (event, url) => {
@@ -32,7 +42,10 @@ export function installSettingsWindowSupport(
     });
   };
   protectNavigation(window.webContents);
-  window.webContents.setWindowOpenHandler(({ url, frameName }) => {
+  window.webContents.setWindowOpenHandler((details) => {
+    const other = answerOther(details);
+    if (other) return other;
+    const { url, frameName } = details;
     if (!isSettingsWindowRequest(applicationUrl, url, frameName)) {
       openExternal(url);
       return { action: "deny" };
@@ -50,7 +63,8 @@ export function installSettingsWindowSupport(
       },
     };
   });
-  window.webContents.on("did-create-window", (popup) => {
+  window.webContents.on("did-create-window", (popup, details) => {
+    if (isThreadPopoutName(details.frameName)) return;
     popup.webContents.setWindowOpenHandler(({ url }) => {
       openExternal(url);
       return { action: "deny" };

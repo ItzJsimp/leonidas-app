@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   MessageId,
@@ -49,6 +50,7 @@ export function AssistantSelectionToolbar({
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [explained, setExplained] = useState<WordEntry | string | null>(null);
   const [explaining, setExplaining] = useState(false);
+  const view = useOwnerWindow();
   const wordHelpLevel = useClientSettings((settings) => settings.wordHelpLevel);
   const askWords = useWordsAsk();
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -57,8 +59,8 @@ export function AssistantSelectionToolbar({
     const toolbar = toolbarRef.current;
     if (!toolbar || !selection) return;
     const rect = toolbar.getBoundingClientRect();
-    toolbar.style.left = `${Math.max(8, Math.min(selection.position.x, window.innerWidth - rect.width - 8))}px`;
-    toolbar.style.top = `${Math.max(8, Math.min(selection.position.y, window.innerHeight - rect.height - 8))}px`;
+    toolbar.style.left = `${Math.max(8, Math.min(selection.position.x, view.innerWidth - rect.width - 8))}px`;
+    toolbar.style.top = `${Math.max(8, Math.min(selection.position.y, view.innerHeight - rect.height - 8))}px`;
   }); // Every render: the Explain card changes the height after the selection is set.
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export function AssistantSelectionToolbar({
       setExplained(null);
     };
     const update = (pointer: SelectionActionPoint | null) => {
-      const nativeSelection = window.getSelection();
+      const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
       if (!captured || !messageId) {
@@ -83,14 +85,14 @@ export function AssistantSelectionToolbar({
       }
       // A selection can cross blocks with different clipping ancestors.
       const common = captured.range.commonAncestorContainer;
-      const walker = document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
+      const walker = view.document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
       let node = common.nodeType === Node.TEXT_NODE ? common : walker.nextNode();
       let visible = false;
       for (; node && !visible; node = walker.nextNode()) {
         if (!captured.range.intersectsNode(node)) continue;
         if (node.parentElement && getComputedStyle(node.parentElement).userSelect === "none")
           continue;
-        const fragment = document.createRange();
+        const fragment = view.document.createRange();
         fragment.selectNodeContents(node);
         if (node === captured.range.startContainer) {
           fragment.setStart(node, captured.range.startOffset);
@@ -149,7 +151,7 @@ export function AssistantSelectionToolbar({
           bounds: viewportRect,
           selectionRect: rects.item(rects.length - 1) ?? rect,
           pointer: pointerOnText ? pointer : null,
-          viewport: { width: window.innerWidth, height: window.innerHeight },
+          viewport: { width: view.innerWidth, height: view.innerHeight },
         }),
       });
     };
@@ -182,15 +184,15 @@ export function AssistantSelectionToolbar({
       event.stopPropagation();
       first.focus({ preventScroll: true });
     };
-    document.addEventListener("keydown", focusActions, true);
-    document.addEventListener("selectionchange", actions.selectionChanged);
+    view.document.addEventListener("keydown", focusActions, true);
+    view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
-      document.removeEventListener("keydown", focusActions, true);
-      document.removeEventListener("selectionchange", actions.selectionChanged);
+      view.document.removeEventListener("keydown", focusActions, true);
+      view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
       actionsRef.current = null;
     };
-  }, [threadRef, viewport]);
+  }, [threadRef, viewport, view]);
 
   if (!selection) return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
@@ -237,7 +239,7 @@ export function AssistantSelectionToolbar({
   };
   const cite = () => {
     if (tooLong || !onCite(selection.citation, selection.sourceAnchor)) return false;
-    window.getSelection()?.removeAllRanges();
+    view.getSelection()?.removeAllRanges();
     dismiss();
     return true;
   };
@@ -302,6 +304,6 @@ export function AssistantSelectionToolbar({
         </div>
       )}
     </div>,
-    document.body,
+    view.document.body,
   );
 }

@@ -1,3 +1,4 @@
+import { focusedDocument } from "~/threadPopoutStore";
 import { createDictationPreviewPlugin, dictationPreviewKey } from "./dictationPreviewPlugin";
 import { createPromptPredictionPlugin, promptPredictionKey } from "./promptPredictionPlugin";
 import type { PromptCandidate } from "@t3tools/shared/promptPrediction";
@@ -1215,7 +1216,7 @@ function ComposerPromptEditorTiptapInner(
             !event.ctrlKey &&
             !event.isComposing
           ) {
-            const selection = window.getSelection();
+            const selection = focusedDocument().getSelection();
             if (
               selection?.anchorNode &&
               view.dom.contains(selection.anchorNode) &&
@@ -1675,7 +1676,9 @@ function ComposerPromptEditorTiptapInner(
     };
     setIsEmpty(value.length === 0);
     const rootElement = editor.view.dom;
-    const isFocused = Boolean(rootElement && document.activeElement === rootElement);
+    const isFocused = Boolean(
+      rootElement && rootElement.ownerDocument.activeElement === rootElement,
+    );
     if (!initialSelection && previousSnapshot.value === value && !isFocused) return;
 
     isApplyingControlledUpdateRef.current = true;
@@ -1841,7 +1844,7 @@ function ComposerPromptEditorTiptapInner(
           return false;
         }
         const rootElement = editor?.view.dom;
-        const selection = window.getSelection();
+        const selection = focusedDocument().getSelection();
         if (
           !rootElement ||
           !selection ||

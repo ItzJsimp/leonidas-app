@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { EditorId, EnvironmentId, ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { useEffect } from "react";
 
@@ -23,6 +24,7 @@ export function useOpenFavoriteEditorShortcut({
   const openInEditorMutation = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   const [preferredEditor] = usePreferredEditor(availableEditors);
   const remote = useRemoteOpenState(environmentId);
+  const view = useOwnerWindow();
 
   useEffect(() => {
     if (!enabled || remote.mode !== "local-exec") return;
@@ -39,7 +41,7 @@ export function useOpenFavoriteEditorShortcut({
         },
       });
     };
-    window.addEventListener("keydown", handler);
+    view.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [
     enabled,
@@ -49,5 +51,6 @@ export function useOpenFavoriteEditorShortcut({
     openInEditorMutation,
     preferredEditor,
     remote.mode,
+    view,
   ]);
 }

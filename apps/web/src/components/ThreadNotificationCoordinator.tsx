@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type PendingSubagentRequest,
   presentThreadShell,
@@ -26,6 +27,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { feedEventOpenTarget, openFeedEvent } from "../eventFeedOpen";
 import { useEventFeedStore } from "../eventFeedStore";
+import { isThreadPopoutFocused, isThreadPoppedOut } from "../threadPopoutStore";
 import { popsUp } from "../notificationRules";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useEnvironmentIds } from "../state/environments";
@@ -186,9 +188,13 @@ function usePresentFeedEvent(
     if (snoozedUntil != null && DateTime.toEpochMillis(snoozedUntil) > Date.now()) return;
     // One window, one alert: a chat on screen needs no toast, sound or system alert.
     const windowShown = document.visibilityState !== "hidden";
+    const threadRef =
+      thread === undefined ? null : scopeThreadRef(environmentId, thread as ThreadId);
+    if (threadRef !== null && isThreadPopoutFocused(threadRef)) return;
     if (
       windowShown &&
-      thread !== undefined &&
+      threadRef !== null &&
+      !isThreadPoppedOut(threadRef) &&
       active.current.environmentId === environmentId &&
       active.current.threadId === thread
     )

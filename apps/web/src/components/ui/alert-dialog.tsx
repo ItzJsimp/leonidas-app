@@ -8,6 +8,7 @@ import {
   DIALOG_MOBILE_SHEET_CLASS,
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
+import { usePortalContainer } from "./portal-container";
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -49,8 +50,9 @@ function AlertDialogPopup({
   elevated?: boolean;
   portalContainer?: AlertDialogPrimitive.Portal.Props["container"];
 }) {
+  const windowContainer = usePortalContainer();
   return (
-    <AlertDialogPortal container={portalContainer}>
+    <AlertDialogPortal container={portalContainer ?? windowContainer}>
       <AlertDialogBackdrop className={elevated ? "z-[140]" : undefined} />
       <AlertDialogViewport
         className={cn(

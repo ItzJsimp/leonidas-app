@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -189,6 +190,7 @@ export default function ThreadTerminalDrawer({
   terminalLaunchLocationsById,
 }: ThreadTerminalDrawerProps) {
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
+  const view = useOwnerWindow();
   const isPanel = mode === "panel";
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
@@ -197,7 +199,7 @@ export default function ThreadTerminalDrawer({
   );
   // The stored height is the user's preference; the window only clamps what renders.
   const controlledDrawerHeight = height;
-  const [windowMaxDrawerHeight, setWindowMaxDrawerHeight] = useState(maxDrawerHeight);
+  const [windowMaxDrawerHeight, setWindowMaxDrawerHeight] = useState(() => maxDrawerHeight(view));
   const [drawerHeightState, setDrawerHeightState] = useState(() => ({
     threadId,
     height: controlledDrawerHeight,
@@ -449,20 +451,24 @@ export default function ThreadTerminalDrawer({
 
   // Writes the height straight to the drawer while dragging so the edge lands in
   // the pointer's frame; React state commits once on release.
-  const handleResizePointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    const resizeState = resizeStateRef.current;
-    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    const clampedHeight = clampDrawerHeight(
-      resizeState.startHeight + (resizeState.startY - event.clientY),
-    );
-    if (clampedHeight === drawerHeightRef.current) {
-      return;
-    }
-    didResizeDuringDragRef.current = true;
-    drawerHeightRef.current = clampedHeight;
-    resizeState.drawer?.style.setProperty("height", `${clampedHeight}px`);
-  }, []);
+  const handleResizePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const resizeState = resizeStateRef.current;
+      if (!resizeState || resizeState.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      const clampedHeight = clampDrawerHeight(
+        resizeState.startHeight + (resizeState.startY - event.clientY),
+        maxDrawerHeight(view),
+      );
+      if (clampedHeight === drawerHeightRef.current) {
+        return;
+      }
+      didResizeDuringDragRef.current = true;
+      drawerHeightRef.current = clampedHeight;
+      resizeState.drawer?.style.setProperty("height", `${clampedHeight}px`);
+    },
+    [view],
+  );
 
   const handleResizePointerEnd = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -477,7 +483,10 @@ export default function ThreadTerminalDrawer({
       if (!didResizeDuringDragRef.current || drawerHeightRef.current === resizeState.startHeight) {
         // React skips the write when the rendered height did not change, so put
         // back the preference as the current window caps it.
-        const renderedHeight = clampDrawerHeight(preferredDrawerHeightRef.current);
+        const renderedHeight = clampDrawerHeight(
+          preferredDrawerHeightRef.current,
+          maxDrawerHeight(view),
+        );
         drawerHeightRef.current = renderedHeight;
         resizeState.drawer?.style.setProperty("height", `${renderedHeight}px`);
         return;
@@ -486,7 +495,7 @@ export default function ThreadTerminalDrawer({
       syncHeight(drawerHeightRef.current);
       setResizeEpoch((value) => value + 1);
     },
-    [setDrawerHeight, syncHeight],
+    [setDrawerHeight, syncHeight, view],
   );
 
   useEffect(() => {
@@ -497,27 +506,27 @@ export default function ThreadTerminalDrawer({
     const onWindowResize = () => {
       // React only renders the stored preference, so clamp a live drag height here.
       const resizeState = resizeStateRef.current;
-      const liveHeight = clampDrawerHeight(drawerHeightRef.current);
+      const liveHeight = clampDrawerHeight(drawerHeightRef.current, maxDrawerHeight(view));
       if (resizeState && liveHeight !== drawerHeightRef.current) {
         drawerHeightRef.current = liveHeight;
         resizeState.drawer?.style.setProperty("height", `${liveHeight}px`);
       }
-      setWindowMaxDrawerHeight(maxDrawerHeight());
+      setWindowMaxDrawerHeight(maxDrawerHeight(view));
       setResizeEpoch((value) => value + 1);
     };
-    window.addEventListener("resize", onWindowResize);
+    view.addEventListener("resize", onWindowResize);
     return () => {
-      window.removeEventListener("resize", onWindowResize);
+      view.removeEventListener("resize", onWindowResize);
     };
-  }, [visible]);
+  }, [visible, view]);
 
   useEffect(() => {
     if (!visible) {
       return;
     }
-    setWindowMaxDrawerHeight(maxDrawerHeight());
+    setWindowMaxDrawerHeight(maxDrawerHeight(view));
     setResizeEpoch((value) => value + 1);
-  }, [visible]);
+  }, [visible, view]);
 
   useEffect(() => {
     return () => {

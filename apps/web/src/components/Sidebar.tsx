@@ -148,6 +148,8 @@ import {
   buildThreadActionMenuItems,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
+import { popOutThread } from "../threadPopoutActions";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import {
   applySidebarThreadDrop,
   filterSidebarV2VisibleThreads,
@@ -3022,6 +3024,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                     isActive: projectScopeKeys.includes(threadProjectGroup.projectKey),
                   }
                 : null,
+              isPoppedOut: threadPopoutsSupported ? isThreadPoppedOut(threadRef) : null,
               isPinned,
               isStarred: thread.starredAt != null,
               isSettled,
@@ -3059,6 +3062,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           return;
         }
         switch (clicked.value) {
+          case "popout":
+            // Read again: the window can close while the menu is open.
+            if (isThreadPoppedOut(threadRef)) closeThreadPopout(threadRef);
+            else popOutThread(threadRef);
+            return;
           case "filter-by-project":
             // This item is the only scope control here, so picking the
             // already-scoped project again is the way back to all projects.

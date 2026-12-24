@@ -27,6 +27,7 @@ import {
   shouldRenderThreadScopedToast,
 } from "./toast.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./tooltip";
+import { focusedDocument, useWorkingThreadPopout } from "~/threadPopoutStore";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 
 export type ThreadToastData = {
@@ -482,7 +483,7 @@ function ThreadToastVisibleAutoDismiss({
     };
 
     const syncTimer = () => {
-      const shouldRun = document.visibilityState === "visible" && document.hasFocus();
+      const shouldRun = document.visibilityState === "visible" && focusedDocument().hasFocus();
       if (shouldRun) {
         start();
         return;
@@ -518,7 +519,10 @@ function ToastProvider({ children, position = "top-right", ...props }: ToastProv
 
 function Toasts({ position }: { position: ToastPosition }) {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const activeThreadRef = useActiveThreadRefFromRoute();
+  // Toasts show in the window the user is working in, for the chat that window shows.
+  const popout = useWorkingThreadPopout();
+  const routeThreadRef = useActiveThreadRefFromRoute();
+  const activeThreadRef = popout?.threadRef ?? routeThreadRef;
   const isTop = position.startsWith("top");
   const visibleToasts = toasts.filter((toast) =>
     shouldRenderThreadScopedToast(toast.data, activeThreadRef),
@@ -535,7 +539,7 @@ function Toasts({ position }: { position: ToastPosition }) {
   }, [toasts]);
 
   return (
-    <Toast.Portal data-slot="toast-portal">
+    <Toast.Portal container={popout?.popups} data-slot="toast-portal">
       <Toast.Viewport
         className={cn(
           "fixed z-[150] mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-header-offset:var(--workspace-topbar-height)] [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
@@ -677,10 +681,13 @@ function AnchoredToastProvider({ children, ...props }: Toast.Provider.Props) {
 
 function AnchoredToasts() {
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const activeThreadRef = useActiveThreadRefFromRoute();
+  // Toasts show in the window the user is working in, for the chat that window shows.
+  const popout = useWorkingThreadPopout();
+  const routeThreadRef = useActiveThreadRefFromRoute();
+  const activeThreadRef = popout?.threadRef ?? routeThreadRef;
 
   return (
-    <Toast.Portal data-slot="toast-portal-anchored">
+    <Toast.Portal container={popout?.popups} data-slot="toast-portal-anchored">
       <Toast.Viewport className="outline-none" data-slot="toast-viewport-anchored">
         {toasts
           .filter((toast) => shouldRenderThreadScopedToast(toast.data, activeThreadRef))

@@ -1,3 +1,5 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { focusedDocument } from "~/threadPopoutStore";
 import type { AssistantCitation } from "@t3tools/contracts";
 import {
   assistantCitationLabel,
@@ -50,6 +52,7 @@ export function AssistantCitationChip({
     onRestoreFocus?: () => void;
   };
 }) {
+  const view = useOwnerWindow();
   const navigate = useNavigate();
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const commentPopupRef = useRef<HTMLDivElement>(null);
@@ -81,14 +84,14 @@ export function AssistantCitationChip({
   });
   useEffect(() => {
     if (!commentOpen || sourceAnchor === unavailableSourceAnchor) return;
-    const anchor = sourceAnchor ?? findAssistantCitationSourceAnchor(document, citation);
+    const anchor = sourceAnchor ?? findAssistantCitationSourceAnchor(view.document, citation);
     if (!anchor) return;
     return observeAssistantCitationCommentSource({
       anchor,
       citation,
       onUnavailable: onSourceUnavailable,
     });
-  }, [citation, commentOpen, sourceAnchor, unavailableSourceAnchor]);
+  }, [citation, commentOpen, sourceAnchor, unavailableSourceAnchor, view]);
   const popupAnchor = activeSourceAnchor
     ? {
         contextElement: activeSourceAnchor.source,
@@ -185,9 +188,9 @@ export function AssistantCitationChip({
               finalFocus={
                 commentEditor.onRestoreFocus
                   ? () => {
-                      const activeElement = document.activeElement;
+                      const activeElement = focusedDocument().activeElement;
                       if (
-                        activeElement === document.body ||
+                        activeElement === focusedDocument().body ||
                         (activeElement !== null && commentPopupRef.current?.contains(activeElement))
                       ) {
                         commentEditor.onRestoreFocus?.();

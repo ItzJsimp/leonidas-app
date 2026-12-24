@@ -1142,6 +1142,10 @@ export interface DesktopBridge {
    * only the main process can spend a notification click's activation token.
    */
   revealWindow?: () => Promise<void>;
+  /** Lets the next `window.open("about:blank", name)` open a chat in its own window. */
+  allowThreadPopout?: (name: string) => Promise<void>;
+  /** Raises the chat window that was opened with this name. */
+  revealThreadPopout?: (name: string) => Promise<void>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * the packaged app ships only the `en-US` Chromium locale pak, so

@@ -7,6 +7,7 @@ import { useRouteOrShownThreadRef } from "../twoState/shownChatContext";
 import { useProjectAiosWorkspace } from "../workspace/useProjectAiosWorkspace";
 
 import { useEnvironmentQuery } from "~/state/query";
+import { useOwnThreadPopoutRef } from "~/threadPopoutStore";
 import { subagentsComposerQuery } from "~/state/subagents";
 import { composerSubagentOptions, type ComposerSubagentOption } from "./subagentThread.logic";
 
@@ -19,8 +20,11 @@ export function useComposerSubagents(
   const params = useParams({ strict: false });
   const route = useMemo(() => resolveThreadRouteTarget(params), [params]);
   const shown = useRouteOrShownThreadRef(null);
+  const popout = useOwnThreadPopoutRef();
   const resolvedTarget =
-    target ?? (route ? (route.kind === "server" ? route.threadRef : route.draftId) : shown);
+    target ??
+    popout ??
+    (route ? (route.kind === "server" ? route.threadRef : route.draftId) : shown);
   const serverThread = useThreadShell(typeof resolvedTarget === "object" ? resolvedTarget : null);
   const draft = useComposerDraftStore((store) =>
     typeof resolvedTarget === "string"

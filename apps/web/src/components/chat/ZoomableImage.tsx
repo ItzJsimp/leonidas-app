@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 
 import {
@@ -12,8 +13,10 @@ const MAX_ZOOM = 8;
 // The viewer lays out below the native caption strip so its controls never share a row with
 // the window buttons. ExpandedImageDialog and the media dialog viewport mirror this in CSS
 // through --native-titlebar-height.
-function readViewerSize() {
-  return { width: window.innerWidth, height: window.innerHeight - windowControlsOverlayHeight() };
+function readViewerSize(view: Window) {
+  // A chat's own window keeps the system title bar, so nothing covers its page.
+  const covered = view === window ? windowControlsOverlayHeight() : 0;
+  return { width: view.innerWidth, height: view.innerHeight - covered };
 }
 
 export interface ZoomableImageHandle {
@@ -35,7 +38,8 @@ export function ZoomableImage({
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
-  const [viewerSize, setViewerSize] = useState(readViewerSize);
+  const view = useOwnerWindow();
+  const [viewerSize, setViewerSize] = useState(() => readViewerSize(view));
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
   const anchorRef = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null);
@@ -121,17 +125,17 @@ export function ZoomableImage({
 
   useEffect(() => {
     const resize = () => {
-      setViewerSize(readViewerSize());
+      setViewerSize(readViewerSize(view));
       changeZoom(1);
     };
-    window.addEventListener("resize", resize);
+    view.addEventListener("resize", resize);
     // The caption strip can come and go around fullscreen without a matching resize event.
     const stopOverlayListener = onWindowControlsOverlayGeometryChange(resize);
     return () => {
-      window.removeEventListener("resize", resize);
+      view.removeEventListener("resize", resize);
       stopOverlayListener();
     };
-  }, [changeZoom]);
+  }, [changeZoom, view]);
 
   useEffect(() => {
     const viewport = viewportRef.current;

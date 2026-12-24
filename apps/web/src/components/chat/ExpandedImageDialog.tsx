@@ -1,3 +1,5 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { focusedDocument } from "~/threadPopoutStore";
 import { memo, useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { Image as ImageGlyph, Text as TextGlyph } from "lucide";
@@ -70,12 +72,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   onClose,
 }: ExpandedImageDialogProps) {
   const [imageOffset, setImageOffset] = useState(0);
+  const view = useOwnerWindow();
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
-  const [returnFocusTarget] = useState(() =>
-    document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
+  const [returnFocusTarget] = useState(() => {
+    const active = focusedDocument().activeElement;
+    return active instanceof HTMLElement ? active : null;
+  });
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   // JavaScript `%` keeps the sign of the dividend, and a negative index blanks the dialog.
   const imageCount = preview.images.length;
@@ -107,7 +111,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // composer that owned the opener reads that as a blur and rests.
   const openerRef = useRef<Element | null>(null);
   useEffect(() => {
-    openerRef.current = document.activeElement;
+    openerRef.current = focusedDocument().activeElement;
     return () => {
       const opener = openerRef.current;
       if (opener instanceof HTMLElement && opener.isConnected) {
@@ -144,9 +148,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       event.stopPropagation();
       onClose();
     };
-    window.addEventListener("keydown", onEscape, { capture: true });
-    return () => window.removeEventListener("keydown", onEscape, { capture: true });
-  }, [onClose]);
+    view.addEventListener("keydown", onEscape, { capture: true });
+    return () => view.removeEventListener("keydown", onEscape, { capture: true });
+  }, [onClose, view]);
 
   if (!item) return null;
   const mediaLabel = item.type === "video" ? "video" : "image";

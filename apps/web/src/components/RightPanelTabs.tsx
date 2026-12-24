@@ -1,3 +1,4 @@
+import { eventDocument, isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import {
   INCOGNITO_BROWSER_PROFILE_ID,
   pullRequestHostOf,
@@ -446,6 +447,7 @@ function RightPanelEmptyState(
     },
 ) {
   const [highlight, setHighlight] = useState(-1);
+  const view = useOwnerWindow();
 
   const actions = surfaceActions(props);
 
@@ -458,18 +460,18 @@ function RightPanelEmptyState(
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     const action = surfaceShortcutActionForKey(availableActions, event);
     if (!action) return;
-    if (document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
+    if (eventDocument(event).querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
     const target = event.composedPath()[0] ?? event.target;
-    if (target instanceof Element && surfaceShortcutTargetsTypingContext(target)) return;
+    if (isElementOfAnyWindow(target) && surfaceShortcutTargetsTypingContext(target)) return;
     event.preventDefault();
     event.stopPropagation();
     action.onClick();
   });
   useEffect(() => {
     const handler = (event: KeyboardEvent) => handleShortcut(event);
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
-  }, []);
+    view.addEventListener("keydown", handler, true);
+    return () => view.removeEventListener("keydown", handler, true);
+  }, [view]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;

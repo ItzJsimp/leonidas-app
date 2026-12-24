@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/dialog-styles";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { releaseVelocity, sheetOffset, shouldDismissSheet } from "~/components/ui/sheetDrag";
+import { usePortalContainer } from "./portal-container";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -154,7 +155,7 @@ function DialogPopup({
   variant?: "default" | "media" | "peek";
 }) {
   return (
-    <DialogPortal>
+    <DialogPortal container={usePortalContainer()}>
       {/* Media opens from inside other overlays (a composer chip, a popover), so it sits above them. */}
       <DialogBackdrop
         className={variant === "media" ? "z-[60]" : undefined}

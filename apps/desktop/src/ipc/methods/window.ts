@@ -36,6 +36,7 @@ import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
 import * as MacPermissions from "../../permissions/MacPermissions.ts";
 import { safariPermissionCheck } from "../../preview/BrowserImport/SafariPermission.ts";
@@ -351,11 +352,11 @@ export const pasteAsText = DesktopIpc.makeIpcMethod({
       return;
     }
     const focused = Electron.webContents.getFocusedWebContents();
-    if (
-      focused &&
-      !focused.isDestroyed() &&
-      Electron.BrowserWindow.fromWebContents(focused) === window.value
-    ) {
+    if (!focused || focused.isDestroyed()) return;
+    const owner = Electron.BrowserWindow.fromWebContents(focused);
+    if (owner === null) return;
+    const desktopWindow = yield* DesktopWindow.DesktopWindow;
+    if (owner === window.value || (yield* desktopWindow.isThreadPopout(owner))) {
       focused.paste();
     }
   }),
@@ -376,6 +377,39 @@ export const revealWindow = DesktopIpc.makeIpcMethod({
       return;
     }
     yield* electronWindow.reveal(window.value);
+  }),
+});
+
+/** Only the main window's page draws chat windows, so only it may open or raise one. */
+const requestFromMainWindow = Effect.fnUntraced(function* (
+  event: { readonly sender: { readonly id: number } } | undefined,
+) {
+  const window = yield* (yield* ElectronWindow.ElectronWindow).main;
+  return (
+    event !== undefined &&
+    Option.isSome(window) &&
+    !window.value.isDestroyed() &&
+    window.value.webContents.id === event.sender.id
+  );
+});
+
+export const allowThreadPopout = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.ALLOW_THREAD_POPOUT_CHANNEL,
+  payload: Schema.String,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.allowThreadPopout")(function* (name, event) {
+    if (!(yield* requestFromMainWindow(event))) return;
+    yield* (yield* DesktopWindow.DesktopWindow).allowThreadPopout(name);
+  }),
+});
+
+export const revealThreadPopout = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.REVEAL_THREAD_POPOUT_CHANNEL,
+  payload: Schema.String,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.revealThreadPopout")(function* (name, event) {
+    if (!(yield* requestFromMainWindow(event))) return;
+    yield* (yield* DesktopWindow.DesktopWindow).revealThreadPopout(name);
   }),
 });
 

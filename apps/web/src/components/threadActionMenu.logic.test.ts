@@ -10,6 +10,7 @@ const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
   projectFilter: null,
+  isPoppedOut: null,
   isPinned: false,
   isStarred: false,
   isSettled: false,
@@ -156,6 +157,15 @@ describe("buildThreadActionMenuItems", () => {
     expect(items[filterIndex]).toMatchObject({ label: "Show all projects", icon: "folder-tree" });
     expect(items[filterIndex - 1]?.id).toBe("mark-unread");
     expect(items[filterIndex + 1]?.id).toBe("auto-settle");
+  });
+
+  it("offers a chat window only where the app can open one, and the way back from it", () => {
+    const popout = (isPoppedOut: boolean | null) =>
+      buildThreadActionMenuItems({ ...baseState, isPoppedOut }).find((item) => item.id === "popout")
+        ?.label;
+    expect(popout(null)).toBeUndefined();
+    expect(popout(false)).toBe("Open in its own window");
+    expect(popout(true)).toBe("Return to main window");
   });
 
   it("includes branch items only for threads with a branch", () => {

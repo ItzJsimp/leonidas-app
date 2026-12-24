@@ -1,3 +1,4 @@
+import { focusedClipboard, focusedDocument } from "~/threadPopoutStore";
 import { MarkdownFindContext, useFindRevealRef } from "./chat/markdownFindContext";
 import {
   buildFileLinkParentSuffixByPath,
@@ -606,14 +607,14 @@ function MarkdownTable({ children, ...props }: React.ComponentProps<"table">) {
 
   const handleCopy = useCallback((format: "markdown" | "csv") => {
     const table = containerRef.current?.querySelector("table");
-    if (!table || typeof navigator === "undefined" || navigator.clipboard == null) {
+    if (!table || typeof navigator === "undefined" || focusedClipboard() == null) {
       return;
     }
     const text =
       format === "markdown"
         ? serializeTableElementToMarkdown(table)
         : serializeTableElementToCsv(table);
-    void navigator.clipboard
+    void focusedClipboard()
       .writeText(text)
       .then(() => {
         if (copiedTimerRef.current != null) {
@@ -804,10 +805,10 @@ function MarkdownCodeBlock({
     !/[\p{Cc}\p{Cf}]/u.test(code.slice(0, -1));
 
   const handleCopy = useCallback(() => {
-    if (typeof navigator === "undefined" || navigator.clipboard == null) {
+    if (typeof navigator === "undefined" || focusedClipboard() == null) {
       return;
     }
-    void navigator.clipboard
+    void focusedClipboard()
       .writeText(code)
       .then(() => {
         if (copiedTimerRef.current != null) {
@@ -1723,8 +1724,8 @@ function findMarkdownFragmentTarget(anchor: HTMLAnchorElement, href: string): HT
   }
 
   return (
-    document.getElementById(decodedId) ??
-    Array.from(document.querySelectorAll<HTMLElement>("[id]")).find(matchesFragment) ??
+    anchor.ownerDocument.getElementById(decodedId) ??
+    Array.from(anchor.ownerDocument.querySelectorAll<HTMLElement>("[id]")).find(matchesFragment) ??
     null
   );
 }
@@ -2010,7 +2011,7 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
 
   const handleCopy = useCallback(
     (value: string, title: string) => {
-      if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
+      if (typeof window === "undefined" || !focusedClipboard()?.writeText) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
@@ -2021,28 +2022,30 @@ const MarkdownFileLink = memo(function MarkdownFileLink({
         return;
       }
 
-      void navigator.clipboard.writeText(value).then(
-        () => {
-          toastManager.add({
-            type: "success",
-            title: `${title} copied`,
-            description: value,
-          });
-        },
-        (error) => {
-          reportMarkdownActionFailure(
-            { operation: "copy-file-path", target: targetPath, copyTarget: title },
-            error,
-          );
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: `Failed to copy ${title.toLowerCase()}`,
-              ...userErrorToastFields(error),
-            }),
-          );
-        },
-      );
+      void focusedClipboard()
+        .writeText(value)
+        .then(
+          () => {
+            toastManager.add({
+              type: "success",
+              title: `${title} copied`,
+              description: value,
+            });
+          },
+          (error) => {
+            reportMarkdownActionFailure(
+              { operation: "copy-file-path", target: targetPath, copyTarget: title },
+              error,
+            );
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: `Failed to copy ${title.toLowerCase()}`,
+                ...userErrorToastFields(error),
+              }),
+            );
+          },
+        );
     },
     [targetPath],
   );
@@ -2411,7 +2414,7 @@ function useChatMarkdownState({
   // Re-emit highlighted content as markdown so copying out of the rendered
   // view keeps links, emphasis, lists, and code fences intact.
   const handleCopy = useCallback((event: ReactClipboardEvent<HTMLElement>) => {
-    const selection = window.getSelection();
+    const selection = focusedDocument().getSelection();
     if (!selection || selection.isCollapsed || !event.clipboardData) return;
     const payload = chatMarkdownClipboardPayload(selection);
     if (!payload) return;

@@ -44,7 +44,7 @@ describe("settings window requests", () => {
         isDestroyed: () => false,
         close: vi.fn(),
       });
-      main.webContents.emit("did-create-window", popup);
+      main.webContents.emit("did-create-window", popup, { frameName: "leonidas-settings" });
       expect(main.listenerCount("closed")).toBe(before + 1);
       popup.emit("closed");
       expect(main.listenerCount("closed")).toBe(before);
