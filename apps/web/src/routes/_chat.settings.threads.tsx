@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ThreadsSettingsPanel } from "../components/settings/SettingsPanels";
+import { SettingsPagePanel } from "../components/settings/SettingsPanels";
 
 function SettingsThreadsRoute() {
-  return <ThreadsSettingsPanel />;
+  return <SettingsPagePanel page="threads" />;
 }
 
 export const Route = createFileRoute("/_chat/settings/threads")({

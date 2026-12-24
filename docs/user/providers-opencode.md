@@ -1,7 +1,7 @@
 # OpenCode
 
 Install and authenticate OpenCode on the machine running your environment, then
-enable it in **Settings > AI services**. See [provider setup](./install.md#providers).
+enable it in **Settings > AI accounts**. See [provider setup](./install.md#providers).
 Leonidas requires OpenCode 1.14.19 or newer, including when you connect an existing
 OpenCode server.
 

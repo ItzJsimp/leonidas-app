@@ -12,7 +12,9 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -26,6 +28,8 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
+import { isAdvancedSetting } from "./settingsSearch";
+import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import {
   isProjectScopedSettingKey,
   listProjectOverrides,
@@ -55,6 +59,19 @@ interface SettingsSearchTargetContextValue {
 }
 
 const noop = () => undefined;
+
+/** Null outside a settings page, where nothing is hidden. */
+const ShowAdvancedContext = createContext<boolean | null>(null);
+
+export function useShowAdvancedSettings(): boolean {
+  return useContext(ShowAdvancedContext) ?? true;
+}
+
+/** Hides its content until "Show advanced settings" is on. */
+export function AdvancedOnly({ children }: { children: ReactNode }) {
+  return useShowAdvancedSettings() ? children : null;
+}
+
 const SettingsSearchTargetContext = createContext<SettingsSearchTargetContextValue>({
   targetId: null,
   highlightTarget: true,
@@ -187,7 +204,7 @@ export function SettingsSearchTarget({
 /** Layout for the composer model/traits pickers in a settings row: drop the composer's max-width. */
 // Settings pickers reuse composer controls but match the bordered selects beside them.
 export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
+  "min-w-0 max-w-none shrink-0 border-transparent bg-transparent font-normal text-foreground hover:bg-accent [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
 
 export function PolicyTooltip({ children }: { readonly children: string }) {
   return (
@@ -235,13 +252,15 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLElement>(sectionProps.id);
+  const showAdvanced = useShowAdvancedSettings();
+  if (!showAdvanced && isAdvancedSetting(sectionProps.id)) return null;
 
   return (
     <section
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-2.5", className)}
+      className={cn(!hideTitle && "space-y-1", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
@@ -251,7 +270,7 @@ export function SettingsSection({
           className="flex min-h-7 items-start justify-between gap-4 px-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 font-display text-base font-semibold text-foreground">
+            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
               {icon}
               {title}
             </h2>
@@ -339,6 +358,7 @@ export function SettingsRow({
   children?: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
+  const showAdvanced = useShowAdvancedSettings();
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -470,6 +490,7 @@ export function SettingsRow({
       />
     ) : null;
   const renderedStatus = status;
+  if (!showAdvanced && isAdvancedSetting(rowProps.id)) return null;
 
   return (
     <div
@@ -478,12 +499,12 @@ export function SettingsRow({
       tabIndex={rowProps.id ? -1 : rowProps.tabIndex}
       data-slot="settings-row"
       className={cn(
-        "group/settings-row @container/settings-row rounded-xl px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
-        children ? "pt-3 pb-1" : "py-3",
+        "group/settings-row @container/settings-row px-3 sm:px-4 aria-disabled:opacity-64 aria-disabled:[&_*]:text-muted-foreground",
+        children ? "pt-3.5 pb-1.5" : "py-3.5",
         className,
       )}
     >
-      <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
+      <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className="text-sm font-medium text-foreground">{title}</h3>
@@ -506,14 +527,17 @@ export function SettingsRow({
             </span>
           </div>
           {description ? (
-            <p className="max-w-xl text-sm leading-normal text-muted-foreground">{description}</p>
+            <p className="max-w-lg text-sm leading-snug text-muted-foreground">{description}</p>
           ) : null}
           {renderedStatus ? (
             <div className="pt-0.5 text-xs text-muted-foreground">{renderedStatus}</div>
           ) : null}
         </div>
         {renderedControl ? (
-          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end">
+          <div
+            data-settings-control=""
+            className="flex w-full min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end"
+          >
             {renderedControl}
           </div>
         ) : null}
@@ -577,21 +601,35 @@ export function TermHint({ children, hint }: { children: ReactNode; hint: string
   );
 }
 
-export function SettingsPageContainer({
-  children,
-  className,
-  width = "readable",
-}: {
+interface SettingsPageContainerProps {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
-}) {
+}
+
+/** The scrolling settings page. Inside another page it adds only its rows, so a tab can hold panels. */
+export function SettingsPageContainer(props: SettingsPageContainerProps) {
+  const nested = useContext(ShowAdvancedContext) !== null;
+  return nested ? props.children : <SettingsPageRoot {...props} />;
+}
+
+// "expanded" fills the Settings window, so rows line up with the tab name above them.
+function SettingsPageRoot({ children, className, width = "expanded" }: SettingsPageContainerProps) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
   const highlightTarget = useLocation({
     select: (location) => location.state.settingsTargetHighlight !== false,
   });
   const targetId = hash.replace(/^#/, "") || null;
+  const { showAdvanced, setShowAdvanced } = useAdvancedSettingsSwitch();
+  // A link or a search result can point at a hidden row: turn the switch on once per target.
+  const revealedTarget = useRef<string | null>(null);
+  useEffect(() => {
+    if (targetId === null) revealedTarget.current = null;
+    if (showAdvanced || !isAdvancedSetting(targetId) || revealedTarget.current === targetId) return;
+    revealedTarget.current = targetId;
+    setShowAdvanced(true);
+  }, [setShowAdvanced, showAdvanced, targetId]);
   const clearTargetHash = () => {
     void navigate({
       hash: "",
@@ -603,21 +641,23 @@ export function SettingsPageContainer({
   };
 
   return (
-    <SettingsSearchTargetProvider
-      targetId={targetId}
-      highlightTarget={highlightTarget}
-      onTargetHandled={clearTargetHash}
-    >
-      <div
-        className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
-        data-settings-page-scroll
+    <ShowAdvancedContext value={showAdvanced}>
+      <SettingsSearchTargetProvider
+        targetId={targetId}
+        highlightTarget={highlightTarget}
+        onTargetHandled={clearTargetHash}
       >
-        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
-          <SettingsScopeSentence />
-          {children}
-        </WorkspacePageContainer>
-      </div>
-    </SettingsSearchTargetProvider>
+        <div
+          className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
+          data-settings-page-scroll
+        >
+          <WorkspacePageContainer width={width} className={cn("gap-10 sm:px-2", className)}>
+            <SettingsScopeSentence />
+            {children}
+          </WorkspacePageContainer>
+        </div>
+      </SettingsSearchTargetProvider>
+    </ShowAdvancedContext>
   );
 }
 

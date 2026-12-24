@@ -70,7 +70,7 @@ export const USAGE_PROVIDER_IDS: readonly string[] = Object.keys(PROVIDER_DISPLA
 export const USAGE_SETTING_KEYS: readonly string[] = [
   ...Object.keys(ServerSettings.fields),
   ...Object.keys(ClientSettingsSchema.fields),
-].filter((key) => key !== "onboardingCompletedAt");
+].filter((key) => key !== "onboardingCompletedAt" && key !== "defaultsRevision");
 
 /** Elements that carry `data-usage-id`. A click on any other element is never reported. */
 export const USAGE_UI_ELEMENT_IDS = [

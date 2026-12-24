@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useEffect, useState } from "react";
 
 import { isElectron } from "../../env";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../../keybindings";
@@ -44,6 +44,16 @@ export function MenuBar() {
       window.removeEventListener("pointerdown", reset);
     };
   }, [setHidden]);
+
+  // The top-right buttons move into this row while it shows.
+  useLayoutEffect(() => {
+    if (hidden) return;
+    const root = document.documentElement;
+    root.dataset.menuBar = "";
+    return () => {
+      delete root.dataset.menuBar;
+    };
+  }, [hidden]);
 
   const run = (entry: Exclude<MenuEntry, "separator">) => {
     if ("toggleBar" in entry) return void setHidden(true);

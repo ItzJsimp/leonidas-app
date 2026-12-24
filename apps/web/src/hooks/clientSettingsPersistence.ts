@@ -1,6 +1,7 @@
 import {
   ClientSettingsPatch as ClientSettingsPatchSchema,
   DEFAULT_CLIENT_SETTINGS,
+  updateClientDefaults,
   type ClientSettings,
   type ClientSettingsPatch,
 } from "@t3tools/contracts/settings";
@@ -122,7 +123,9 @@ export async function hydrateClientSettings(): Promise<void> {
         return;
       }
       if (persistedSettings) {
-        replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+        replaceClientSettingsSnapshot(
+          updateClientDefaults({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings }),
+        );
       }
       setClientSettingsHydrationStatus("ready");
     } catch (error) {

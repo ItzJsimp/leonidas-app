@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Split into /settings/maintenance; the settings route redirects old links.
+// Now part of /settings/system; the settings route redirects old links.
 export const Route = createFileRoute("/_chat/settings/storage")({});

@@ -58,6 +58,18 @@ describe("limitRecoveryCommand", () => {
     assert.isNull(limitRecoveryCommand(legacy, true, reset + minutes(60)));
   });
 
+  it("pauses by default, and Continue wins when both are on", () => {
+    const at = reset - minutes(1);
+    assert.deepInclude(limitRecoveryCommand(candidate({ limitRecovery: null }), false, at, true), {
+      type: "thread.metadata.update",
+    });
+    const both = limitRecoveryCommand(candidate({ limitRecovery: null }), true, at, true);
+    assert.equal(both?.type, "thread.metadata.update");
+    if (both?.type !== "thread.metadata.update") return;
+    assert.isTrue(both.limitRecovery?.autoResume);
+    assert.isFalse(both.limitRecovery?.snooze);
+  });
+
   it("schedules a retry when the provider repeats an old reset time", () => {
     const stoppedMs = reset + minutes(3);
     const command = limitRecoveryCommand(failedRetry(1, stoppedMs), false, stoppedMs);

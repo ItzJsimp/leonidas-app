@@ -350,7 +350,6 @@
   "apps/web/src/components/settings/AiosLimitEditor.test.tsx\tt3code(no-dom-test-environment)": 1,
   "apps/web/src/components/settings/AiosLimitEditor.test.tsx\tt3code(require-disposable-render)": 4,
   "apps/web/src/components/settings/ConnectAccountDialog.tsx\tt3code(no-manual-memo)": 1,
-  "apps/web/src/components/settings/ConnectionsSettings.tsx\treact(refs)": 4,
   "apps/web/src/components/settings/DictationTriggerSettings.tsx\treact(refs)": 1,
   "apps/web/src/components/settings/IntegrationsSettings.tsx\treact(refs)": 4,
   "apps/web/src/components/settings/LimitsSettings.tsx\treact(refs)": 4,

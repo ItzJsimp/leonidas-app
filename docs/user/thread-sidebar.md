@@ -53,7 +53,7 @@ existing live thread connection; click a row to open its chat.
 
 Command Center is read-only. Review approvals or continue work inside the chat.
 Archived and deleted threads are excluded. Disconnected environments show a warning
-and label their saved statuses; reconnect in **Settings > Connections** to restore
+and label their saved statuses; reconnect in **Settings > Computers** to restore
 live updates. Use the sidebar's **Back** button to return to the previous chat.
 
 Command Center also shows **Scribe** status for each environment on web and desktop:
@@ -139,8 +139,8 @@ To generate a fresh title from the conversation, open a thread's menu and choose
 **Regenerate title**. The action is unavailable while title generation is in progress
 or when the connected environment needs a server update.
 
-To change how titles are written, add **Thread title instructions** in **Settings → General →
-Text generation**, such as a length limit or an identifier to put first. They apply to new and
+To change how titles are written, turn on **Show advanced settings** and add **Chat title
+instructions** in **Settings → Chats**, such as a length limit or an identifier to put first. They apply to new and
 regenerated titles. Select a project to give it its own instructions.
 
 Agents connected through Leonidas can use the same server-owned metadata workflow to
@@ -148,9 +148,9 @@ rename a thread, regenerate its title, or link and unlink a pull request. These 
 appear on web, desktop, and mobile without requiring the originating browser to remain
 open.
 
-### Fold working threads (beta)
+### Fold working threads
 
-Turn on **Settings → General → Working section (beta)** on web and desktop, or **Settings →
+Turn on **Settings → Appearance → Working section** on web and desktop, or **Settings →
 Chat behavior → Working section** on iOS and Android, to move threads that are working or
 monitoring into a collapsed **Working** section below the active list. A thread returns to the top
 of the active list when it finishes, fails, or needs an approval or answer. The Working section
@@ -222,7 +222,7 @@ On web and desktop, open the command palette with `Cmd/Ctrl+K` to search threads
 across connected environments. Message search starts after two characters and
 includes your messages and final agent responses.
 
-Use **Settings → Keyboard shortcuts** to find or customize shortcuts for searching files
+Use **Settings → Shortcuts** to find or customize shortcuts for searching files
 and copying a thread reference. A copied reference uses the thread's pull request
 link when available, otherwise its thread ID. See [keybindings](./keybindings.md)
 for custom configuration.
@@ -247,14 +247,14 @@ Stopping the chat, sending a new message, archiving or settling it also prevents
 send. The environment must be running at that time; it sends overdue continuations
 after a restart. The card says how many tokens a late send reads again.
 
-To schedule every limit stop, turn on **Auto-continue after a usage limit** in
-**Settings > Chats**. The switch is off by default. An update turned it off once for
-chats and settings from earlier versions. On mobile, choose **Continue 2 minutes
+By default, a chat that reaches a limit leaves the list and comes back at the reset.
+It sends nothing by itself. Change this in **Settings > Chats**, **When a chat hits a
+usage limit**: **Wait for me**, **Continue automatically**, or **Pause until the reset**.
+On mobile, choose **Continue 2 minutes
 after reset** on the chat.
 
 Choose **Snooze this chat until the reset** to hide it until then. Snooze alone wakes
-the chat without a message. Enable **Pause chats that reach a usage limit** to snooze
-limit stops by default. Providers without a reset time offer a manual retry.
+the chat without a message. Providers without a reset time offer a manual retry.
 
 On web and desktop, use **Agents** to follow work delegated to subagents.
 Stop on a thread also stops the subagents it delegated to.
@@ -276,7 +276,7 @@ access to the environment and is not available on Windows.
 
 ## Snooze until later
 
-To change the choices in the snooze menu, open **Settings → General → Chats → Snooze options**.
+To change the choices in the snooze menu, turn on **Show advanced settings**, then open **Settings → Chats → Snooze options**.
 Each option is a duration, such as 3 hours, or a time on a day, such as 9:00 PM
 tomorrow. A weekday means the next one after today. Menus list the options soonest
 first and hide a today option after its time passes. Saved with **All environments**

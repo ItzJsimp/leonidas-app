@@ -2,7 +2,7 @@
 
 The app you use and the server running your agents can be on different machines.
 When a server is behind your web or desktop app, an update notice appears in the
-conversation and **Settings → Connections**. Update the machine named in that
+conversation and **Settings → Computers**. Update the machine named in that
 notice.
 
 ## Update everything at once
@@ -26,7 +26,7 @@ restarts.
 Server updates appear only after that version is published to npm. Remote
 desktop apps do not wait for npm. The confirmation lists each machine it skips
 and why, such as a machine that is offline or needs a manual update. Use the
-notice or **Settings → Connections** for those.
+notice or **Settings → Computers** for those.
 
 If a desktop app restarts on its old version, Leonidas tells you the update did
 not apply. It does not install that version again on its own, even when another
@@ -41,7 +41,7 @@ below.
 Server updates restart the connection and can interrupt active agents and
 terminal commands. Saved threads, settings, and project files remain.
 
-**Settings → Maintenance → Continue chats after restarts** is on by default.
+**Settings → System → Continue chats after restarts** is on by default.
 It resumes supported active threads after an update, crash, or machine
 restart. Changes are saved to connected environments that support this setting;
 update older servers first. If a supported environment was offline or has a
@@ -113,7 +113,7 @@ directory and pair with the running server.
 
 ## Update providers
 
-**Settings → AI services** shows provider updates for the selected environment.
+**Settings → AI accounts** shows provider updates for the selected environment.
 **Update all** updates every outdated provider on every connected environment
 at once. Hover it to see which providers it will update. Providers that only
 offer a manual update command are not included.
@@ -144,7 +144,7 @@ the machine instead.
 The same page lets you refresh provider status and update supported providers.
 These controls require a connected environment and permission to operate it.
 Provider update checks and restart continuation preferences are in
-**Settings → Maintenance**. If provider update checks are disabled, enable them
+**Settings → System**. If provider update checks are disabled, enable them
 there before refreshing to find newer versions. The same setting controls whether
 Leonidas downloads model catalog updates, so with it off new models may not appear
 until you enable it and refresh provider status.

@@ -68,8 +68,8 @@ describe("spawn gate on delegated spawns", () => {
           "capability_denied",
           expect.stringContaining("cannot start subagents"),
         ]);
-        const crowded = yield* refused({ runningChildren: 2 });
-        expect(crowded.message).toContain("2 subagents already run");
+        const crowded = yield* refused({ runningChildren: 3 });
+        expect(crowded.message).toContain("3 subagents already run");
         const spent = yield* refused({ todaySpendUsd: 2 });
         expect(spent.message).toContain("daily subagent cap of $2.00");
         // A refused spawn opens no card and starts nothing.
@@ -151,18 +151,19 @@ describe("spawn gate audit fixes (2026-12-12)", () => {
     }),
   );
 
-  it.effect("a third parallel spawn is refused even when each call read 0 running children", () =>
+  it.effect("a fourth parallel spawn is refused even when each call read 0 running children", () =>
     Effect.gen(function* () {
       const broker = yield* makeSpawnApprovals;
       const spawn = (approvalId: string) =>
         confirmDelegatedSpawn({ ...base, approvalId }).pipe(
           Effect.provideService(SpawnApprovals, broker),
         );
-      // Both slots stay taken: neither child is stored or released yet.
+      // All 3 slots stay taken: no child is stored or released yet.
       yield* spawn("spawn:a");
       yield* spawn("spawn:b");
-      const third = yield* Effect.flip(spawn("spawn:c"));
-      expect(third.message).toContain("2 subagents already run");
+      yield* spawn("spawn:c");
+      const fourth = yield* Effect.flip(spawn("spawn:d"));
+      expect(fourth.message).toContain("3 subagents already run");
     }),
   );
 
@@ -171,9 +172,9 @@ describe("spawn gate audit fixes (2026-12-12)", () => {
       const broker = yield* makeSpawnApprovals;
       const refused = yield* confirmDelegatedSpawn({
         ...base,
-        gate: { ...gate, runningChildren: 0, recountRunning: Effect.succeed(2) },
+        gate: { ...gate, runningChildren: 0, recountRunning: Effect.succeed(3) },
       }).pipe(Effect.provideService(SpawnApprovals, broker), Effect.flip);
-      expect(refused.message).toContain("2 subagents already run");
+      expect(refused.message).toContain("3 subagents already run");
     }),
   );
 });

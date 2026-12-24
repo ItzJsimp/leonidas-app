@@ -176,8 +176,8 @@ export const AppearanceContrast = Schema.Int.check(
 );
 export type AppearanceContrast = typeof AppearanceContrast.Type;
 const DEFAULT_APPEARANCE_CONTRAST: AppearanceContrast = 100;
-export const MIN_PANEL_ANIMATION_DURATION_MS = 0;
-export const MAX_PANEL_ANIMATION_DURATION_MS = 400;
+const MIN_PANEL_ANIMATION_DURATION_MS = 0;
+const MAX_PANEL_ANIMATION_DURATION_MS = 400;
 export const PanelAnimationDurationMs = Schema.Int.check(
   Schema.isBetween({
     minimum: MIN_PANEL_ANIMATION_DURATION_MS,
@@ -185,7 +185,7 @@ export const PanelAnimationDurationMs = Schema.Int.check(
   }),
 );
 export type PanelAnimationDurationMs = typeof PanelAnimationDurationMs.Type;
-const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 0;
+const DEFAULT_PANEL_ANIMATION_DURATION_MS: PanelAnimationDurationMs = 200;
 
 export const MIN_INTERFACE_FONT_SIZE = 12;
 export const MAX_INTERFACE_FONT_SIZE = 20;
@@ -217,7 +217,7 @@ export const TerminalFontSize = Schema.Int.check(
   Schema.isBetween({ minimum: MIN_TERMINAL_FONT_SIZE, maximum: MAX_TERMINAL_FONT_SIZE }),
 );
 export type TerminalFontSize = typeof TerminalFontSize.Type;
-const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 12;
+const DEFAULT_TERMINAL_FONT_SIZE: TerminalFontSize = 13;
 
 export const EnvironmentIdentificationMode = Schema.Literals(["artwork", "pill", "none"]);
 export type EnvironmentIdentificationMode = typeof EnvironmentIdentificationMode.Type;
@@ -427,7 +427,15 @@ export type SkillFolderPrefs = typeof SkillFolderPrefs.Type;
 export const WordHelpLevel = Schema.Literals(["off", "new", "learning", "pro"]);
 export type WordHelpLevel = typeof WordHelpLevel.Type;
 
+export const AgentActivity = Schema.Literals(["simple", "detailed"]);
+export type AgentActivity = typeof AgentActivity.Type;
+
+/** Raise this and add a step to `updateClientDefaults` to move saved old defaults once. */
+const CLIENT_DEFAULTS_REVISION = 1;
+
 export const ClientSettingsSchema = Schema.Struct({
+  // Which one-time default update this device already took. A file without it predates them all.
+  defaultsRevision: Schema.Int.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   // Desktop cards fire only once the OS grants permission; without it only the sound plays.
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("notifications-and-sound" as const)),
@@ -458,12 +466,14 @@ export const ClientSettingsSchema = Schema.Struct({
   appearanceContrast: AppearanceContrast.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_APPEARANCE_CONTRAST)),
   ),
-  // Panel motion defaults to zero because width and height transitions cause
-  // layout work on every frame, which is noticeable on lower-power clients.
+  // Width and height transitions cause layout work on every frame. A lower-power
+  // client can set this to zero.
   panelAnimationDurationMs: PanelAnimationDurationMs.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PANEL_ANIMATION_DURATION_MS)),
   ),
   calmMotion: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // Desktop only: ignore the system reduced-motion preference. Read once, before the window opens.
+  alwaysAnimate: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   browserDefaultViewport: PreviewViewportSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_VIEWPORT)),
   ),
@@ -514,9 +524,8 @@ export const ClientSettingsSchema = Schema.Struct({
   confirmQuit: QuitConfirmationModeSetting.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_QUIT_CONFIRMATION_MODE)),
   ),
-  confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Show the agent's step-by-step progress lines in the chat. Off keeps one live status line. */
-  showStepUpdates: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** How a running turn shows in the chat: one live line, or every step. */
+  agentActivity: AgentActivity.pipe(Schema.withDecodingDefault(Effect.succeed("simple" as const))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -664,7 +673,30 @@ export const ClientSettingsSchema = Schema.Struct({
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
-export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientSettingsSchema)({});
+export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
+  ...Schema.decodeSync(ClientSettingsSchema)({}),
+  defaultsRevision: CLIENT_DEFAULTS_REVISION,
+};
+
+/**
+ * Clients save every key, so a changed default never reaches an install that saved the old one.
+ * This moves each value that still equals its old default, once. A later choice stays.
+ */
+export function updateClientDefaults(settings: ClientSettings): ClientSettings {
+  if (settings.defaultsRevision >= CLIENT_DEFAULTS_REVISION) return settings;
+  const move = <K extends keyof ClientSettings>(key: K, oldDefault: ClientSettings[K]) =>
+    settings[key] === oldDefault ? DEFAULT_CLIENT_SETTINGS[key] : settings[key];
+  return {
+    ...settings,
+    defaultsRevision: CLIENT_DEFAULTS_REVISION,
+    followUpBehavior: move("followUpBehavior", "queue"),
+    proactivePanelsEnabled: move("proactivePanelsEnabled", false),
+    notificationMode: move("notificationMode", "off"),
+    inAppNotificationsEnabled: move("inAppNotificationsEnabled", false),
+    fontSizeTerminal: move("fontSizeTerminal", 12),
+    panelAnimationDurationMs: move("panelAnimationDurationMs", 0),
+  };
+}
 
 const UsageModelTokenPrice = Schema.Number.check(
   Schema.isFinite(),
@@ -1464,7 +1496,7 @@ export const ServerSettings = Schema.Struct({
 
   enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Environment-owned opt-in to persistent website logins shared across providers. */
-  enableSharedBrowser: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  enableSharedBrowser: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Labs switch for the Project chat: one default chat per project. */
   projectChatEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
@@ -1513,14 +1545,16 @@ export const ServerSettings = Schema.Struct({
   /** Beta: send a retro turn to an idle Claude chat over 200K tokens, before its prompt cache expires. */
   retroIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: archiving a Claude chat over 200K tokens with a warm prompt cache runs a retro first, then archives. */
-  retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Shows the Advanced settings on every Settings tab, for every device that uses this server. */
+  showAdvancedSettings: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
   threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
   ),
-  snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Hand a chat off to a fresh session when a run ends with its context 55% full. */
-  autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
   limitAutoResumeReset: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1539,7 +1573,7 @@ export const ServerSettings = Schema.Struct({
   /** Helpers that may run at once in one chat. A user request in the chat raises it for that chat. */
   subagentMaxRunningChildren: Schema.Number.check(
     Schema.isBetween({ minimum: 1, maximum: 8 }),
-  ).pipe(Schema.withDecodingDefault(Effect.succeed(2))),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(3))),
   /** Models `leo_rank_models` never ranks. An AIOS `model-tiers.json` adds to this list. */
   subagentBannedModels: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
@@ -1918,6 +1952,7 @@ export const ServerSettingsPatch = Schema.Struct({
   compactIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroBeforeArchive: Schema.optionalKey(Schema.Boolean),
+  showAdvancedSettings: Schema.optionalKey(Schema.Boolean),
   threadDigestMode: Schema.optionalKey(Schema.Literals(["off", "extract", "free"])),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
@@ -2070,6 +2105,7 @@ export const ClientSettingsPatch = Schema.Struct({
   appearanceContrast: Schema.optionalKey(AppearanceContrast),
   panelAnimationDurationMs: Schema.optionalKey(PanelAnimationDurationMs),
   calmMotion: Schema.optionalKey(Schema.Boolean),
+  alwaysAnimate: Schema.optionalKey(Schema.Boolean),
   browserDefaultViewport: Schema.optionalKey(PreviewViewportSetting),
   browserDefaultZoomFactor: Schema.optionalKey(PreviewZoomFactor),
   browserDefaultAppearance: Schema.optionalKey(PreviewAppearancePreference),
@@ -2082,8 +2118,7 @@ export const ClientSettingsPatch = Schema.Struct({
   browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
-  showStepUpdates: Schema.optionalKey(Schema.Boolean),
-  confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
+  agentActivity: Schema.optionalKey(AgentActivity),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),
   diffLayout: Schema.optionalKey(DiffLayout),

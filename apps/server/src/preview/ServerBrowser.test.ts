@@ -303,7 +303,9 @@ const dependencies = Layer.mergeAll(
   Layer.provideMerge(NodeServices.layer),
 );
 const layer = ServerBrowser.layer.pipe(
-  Layer.provideMerge(Layer.merge(dependencies, ServerSettings.layerTest())),
+  Layer.provideMerge(
+    Layer.merge(dependencies, ServerSettings.layerTest({ enableSharedBrowser: false })),
+  ),
 );
 const ready = Effect.gen(function* () {
   const browser = yield* ServerBrowser.ServerBrowser;

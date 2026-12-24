@@ -9,7 +9,7 @@ On web and desktop, use **Change theme** in the command palette to select a them
 Press **Cmd+Option+A** on macOS or **Ctrl+Alt+A** on Windows/Linux to open the theme picker directly.
 Use **Change appearance** in the command palette to choose System, Light, or Dark independently of
 the theme. **Cmd+Option+Shift+A** on macOS or **Ctrl+Alt+Shift+A** on Windows/Linux cycles through
-those modes. Customize these shortcuts under **Settings → Keyboard shortcuts**.
+those modes. Customize these shortcuts under **Settings → Shortcuts**.
 
 On mobile, open **Settings → Appearance**. Mobile has its own themes and text,
 code, and terminal preferences. It does not follow environment themes or defaults.
@@ -43,9 +43,9 @@ preference is saved separately on each device.
 
 ## Motion
 
-The main sidebar, right panel, and terminal drawer open and close immediately by default. Move the
-**Panel animations** slider above 0 ms to add motion, up to 400 ms, unless reduced motion is enabled
-in your operating system. Moving between threads always snaps to the selected thread's panel state
+The main sidebar, right panel, and terminal drawer open and close immediately by default. Set
+**Settings → Appearance → Motion** to **Full** to add motion, unless reduced motion is enabled in
+your operating system. **Off** stops all animation. Moving between threads always snaps to the selected thread's panel state
 without replaying its transitions.
 
 ## Custom themes

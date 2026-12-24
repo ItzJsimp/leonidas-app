@@ -59,7 +59,8 @@ export function limitRecoveryCommand(
         runId: thread.latestRunId,
         resetAt: thread.usageLimitResetAt,
         autoResume: resume,
-        snooze: snooze && resetMs > nowMs,
+        // Pause is the default, so a user who chose Continue has both on. Continue wins.
+        snooze: snooze && !resume && resetMs > nowMs,
         ...(resume || retry ? { attempt } : {}),
       },
     };
