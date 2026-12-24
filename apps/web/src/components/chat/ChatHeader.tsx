@@ -274,7 +274,7 @@ export const ChatHeader = memo(function ChatHeader({
         // split, bell).
         // Phones drop the pane-layout, terminal and memory buttons: details, side panel and New chat remain.
         rightPanelOpen
-          ? "[--chat-header-cluster:2.5rem]"
+          ? "[--chat-header-cluster:0px]"
           : hostsShellCorner
             ? "[--chat-header-cluster:14rem] max-sm:[--chat-header-cluster:8.5rem]"
             : "[--chat-header-cluster:11rem] max-sm:[--chat-header-cluster:8.5rem]",
