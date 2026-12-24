@@ -17,6 +17,7 @@ import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { ProviderReadinessControl } from "./ProviderReadinessControl";
 import { useModelBenchmarkIndex } from "../../hooks/useModelBenchmarkIndex";
+import { useParetoPicks } from "../../hooks/useParetoPicks";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   modelPickerLegacySectionKey,
@@ -289,6 +290,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const navigate = useNavigate();
   const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId);
   const benchmarkIndex = useModelBenchmarkIndex(props.environmentId);
+  const paretoPicks = useParetoPicks(props.environmentId, instanceEntries, modelOptionsByInstance);
 
   const focusSearchInput = useCallback(() => {
     searchInputRef.current?.focus({ preventScroll: true });
@@ -778,8 +780,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       activeModelKey,
       selectedModelKeySet,
       benchmarkIndex,
+      paretoPicks,
     }),
-    [favoritesSet, activeModelKey, selectedModelKeySet, benchmarkIndex],
+    [favoritesSet, activeModelKey, selectedModelKeySet, benchmarkIndex, paretoPicks],
   );
 
   useEffect(() => {
@@ -1081,6 +1084,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                               })
                             : null
                         }
+                        {...(paretoPicks.onLine.has(modelKey)
+                          ? {
+                              paretoSource: paretoPicks.source,
+                              bestEffort: paretoPicks.bestEffort.get(modelKey) ?? null,
+                            }
+                          : {})}
                         onToggleFavorite={() => toggleFavorite(model.instanceId, model.slug)}
                       />
                     );

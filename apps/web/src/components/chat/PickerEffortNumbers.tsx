@@ -26,7 +26,11 @@ export function EffortNumbers(props: { stats: PickerEffortStats | null }) {
 }
 
 /** The hover card for one effort: score, speed, cost per task, and the price (the same for every effort). */
-export function EffortNumbersCard(props: { label: string; stats: PickerEffortStats }) {
+export function EffortNumbersCard(props: {
+  label: string;
+  stats: PickerEffortStats;
+  isBestEffort?: boolean;
+}) {
   const { label, stats } = props;
   const rows: ReadonlyArray<readonly [string, string]> = [
     ["Score", stats.intelligence === null ? NONE : stats.intelligence.toFixed(1)],
@@ -47,6 +51,12 @@ export function EffortNumbersCard(props: { label: string; stats: PickerEffortSta
         </span>
       ))}
       {price === null ? null : <span className="text-muted-foreground">{price}</span>}
+      {props.isBestEffort ? (
+        <span className="max-w-52 text-muted-foreground">
+          Best effort for this model: the most score for its cost among these levels. Data from
+          Artificial Analysis.
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -81,6 +81,7 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 - **Rail:** the current page icon is `text-primary` on `bg-primary/14`. Other icons are muted and turn white on hover.
 - **Focus:** a 2 px inset gray ring on every focusable control. On a `bg-primary` button the ring is `primary-foreground` (white), because gray on red measures 1.47:1.
 - **Lone field:** a single input on a card (for example the pairing code) uses `strongBorder` (`--color-input-strong`, 3:1 or more against the card). Other fields keep `border-input`.
+- **Pareto mark:** a muted gem (`ParetoMark.tsx`) marks a model on the Pareto line, with its best effort beside it. The same gem marks that level in the effort list. It is a hint, so it never takes a color.
 - **Empty and error states:** an empty state teaches and offers one action. An error says what failed and what to do next.
 
 ## Tab done checklist

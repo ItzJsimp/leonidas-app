@@ -75,6 +75,35 @@ describe("PickerReasoningColumn", () => {
     ).toBe("");
   });
 
+  it("marks only the best effort effort level", () => {
+    const traits = resolveModelTraits({
+      provider: PROVIDER,
+      model: MODEL,
+      models: modelWith([
+        selectDescriptor("effort", [
+          { id: "low", label: "Low" },
+          { id: "high", label: "High", isDefault: true },
+        ]),
+      ]),
+      modelOptions: undefined,
+      defaultReasoningEffort: null,
+      planModeEnabled: true,
+    });
+    const markup = (bestEffort?: string) =>
+      renderToStaticMarkup(
+        <PickerReasoningColumn
+          traits={traits}
+          model={MODEL}
+          modelName={MODEL}
+          onPromptChange={() => {}}
+          draftId={DraftId.make("reasoning-column")}
+          {...(bestEffort ? { bestEffort } : {})}
+        />,
+      );
+    expect(markup()).not.toContain("Best effort");
+    expect(markup("low").match(/Best effort/g)).toHaveLength(1);
+  });
+
   it("hides prompt-injected Ultrathink and renders pickable effort levels", () => {
     const models = modelWith([
       selectDescriptor(

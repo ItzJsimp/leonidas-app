@@ -319,7 +319,7 @@ import {
 } from "./composerSlashCommandSearch";
 import { resolveModelTraits } from "../../modelTraits";
 import { DownshiftNotice } from "./DownshiftNotice";
-import { PickerReasoningColumn } from "./PickerReasoningColumn";
+import { ComposerReasoningColumn } from "./ComposerReasoningColumn";
 
 import type { ComposerContextSlice } from "./composerContextSlice";
 import type { ComposerAttachmentSlice } from "./composerAttachments";
@@ -2020,7 +2020,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : null;
   const providerReasoningColumn =
     traitPersistenceTarget && modelTraits.hasAnyControls && !modelTraits.modelIsUnavailable ? (
-      <PickerReasoningColumn
+      <ComposerReasoningColumn
+        environmentId={environmentId}
+        instanceEntries={providerInstanceEntries}
+        modelOptionsByInstance={modelOptionsByInstance}
         traits={modelTraits}
         instanceId={selectedInstanceId}
         {...traitPersistenceTarget}

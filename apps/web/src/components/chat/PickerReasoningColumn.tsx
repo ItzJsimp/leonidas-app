@@ -1,5 +1,5 @@
 import type { ProviderInstanceId } from "@t3tools/contracts";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, GemIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { rovingGroup } from "~/lib/rovingGroup";
 import { cn } from "~/lib/utils";
@@ -23,6 +23,8 @@ import {
 interface PickerColumnExtras {
   /** Benchmark numbers for the selected model; null while the catalog loads. */
   stats?: PickerModelStats | null;
+  /** The effort option with the most score for its cost; absent when no source measured one. */
+  bestEffort?: string;
   /** Opens the benchmarks window on this model. */
   onOpenBenchmarks?: () => void;
   /** Opens the Artificial Analysis key dialog. Only set while no key is saved. */
@@ -43,6 +45,7 @@ type Choice = {
   label: string;
   selected: boolean;
   isDefault?: boolean;
+  isBestEffort?: boolean;
   /** `undefined`: show no numbers. `null`: show "Not benchmarked". */
   numbers?: PickerEffortStats | null;
   hint?: string;
@@ -131,7 +134,13 @@ function ChoiceList(props: {
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="min-w-0 truncate">{choice.label}</span>
                 <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground/70">
-                  {choice.isDefault ? "Default" : choice.note}
+                  {choice.isDefault ? "Default" : choice.isBestEffort ? null : choice.note}
+                  {choice.isBestEffort ? (
+                    <span className="flex items-center gap-1 text-foreground">
+                      <GemIcon className="size-3 shrink-0" aria-hidden="true" />
+                      Best effort
+                    </span>
+                  ) : null}
                   {choice.selected ? (
                     <CheckIcon className="size-3.5 shrink-0 text-foreground" aria-hidden="true" />
                   ) : null}
@@ -141,7 +150,11 @@ function ChoiceList(props: {
             </button>
           );
           const card = choice.numbers ? (
-            <EffortNumbersCard label={choice.label} stats={choice.numbers} />
+            <EffortNumbersCard
+              label={choice.label}
+              stats={choice.numbers}
+              isBestEffort={choice.isBestEffort === true}
+            />
           ) : (
             choice.hint
           );
@@ -166,7 +179,7 @@ function ChoiceList(props: {
 export const PickerReasoningColumn = memo(function PickerReasoningColumn(
   props: PickerReasoningColumnProps,
 ) {
-  const { traits, modelName, stats, onOpenBenchmarks, onConnectKey } = props;
+  const { traits, modelName, stats, bestEffort, onOpenBenchmarks, onConnectKey } = props;
   const onTraitChange = useModelTraitChangeHandler(props);
 
   if (!hasTraitPersistenceTarget(props) || !traits.hasAnyControls || traits.modelIsUnavailable) {
@@ -209,6 +222,7 @@ export const PickerReasoningColumn = memo(function PickerReasoningColumn(
               label: option.label,
               selected: option.id === current,
               ...(option.isDefault ? { isDefault: true } : {}),
+              ...(isPrimary && option.id === bestEffort ? { isBestEffort: true } : {}),
               ...(option.description ? { hint: option.description } : {}),
               ...(isPrimary && EFFORT_NOTES[option.id] ? { note: EFFORT_NOTES[option.id] } : {}),
               ...(isPrimary && effortRowStats(stats, option.id) !== undefined
