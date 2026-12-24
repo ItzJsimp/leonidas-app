@@ -303,6 +303,7 @@ import { useDeviceState } from "~/state/device";
 
 import { Dialog } from "./ui/dialog";
 import { WizardPopup } from "./ui/wizard";
+import { useSoftwareKeyboardOpen } from "../hooks/useSoftwareKeyboardOpen";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -1075,6 +1076,7 @@ export default function ChatView(props: ChatViewProps) {
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
   const branchToolbarRef = useRef<BranchToolbarHandle>(null);
+  const softwareKeyboardOpen = useSoftwareKeyboardOpen();
   const pasteAsTextShortcutUntilRef = useRef(0);
   const [restingComposerControlsHost, setRestingComposerControlsHost] =
     useState<HTMLDivElement | null>(null);
@@ -11416,7 +11418,8 @@ export default function ChatView(props: ChatViewProps) {
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
-                  {isDraftHeroState ? (
+                  {/* An open phone keyboard leaves no room: the greeting slid under the header. */}
+                  {isDraftHeroState && !softwareKeyboardOpen ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
                         style={
