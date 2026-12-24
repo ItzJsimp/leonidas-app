@@ -553,6 +553,14 @@ export type TimelineLatestRun = Pick<
 >;
 
 const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
+const LIVE_LINE_ITEM_TYPES: ReadonlySet<WorkLogEntry["itemType"]> = new Set([
+  "command_execution",
+  "file_change",
+  "file_search",
+  "web_search",
+  "dynamic_tool",
+  "reasoning",
+]);
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
@@ -590,14 +598,19 @@ type MessagesTimelineRowContent =
       kind: "working";
       id: string;
       createdAt: string | null;
-      /** The agent's latest progress line, shown as the live status. */
-      stepNote?: string;
+      /** Simple activity: this row is the one live line and stands in for the hidden steps. */
+      live?: {
+        /** The step the line names. Absent while the agent writes or before its first step. */
+        entry?: WorkLogEntry;
+        /** Discloses the hidden steps. Absent until there is one. */
+        groupId?: string;
+        expanded: boolean;
+      };
     }
   | {
       kind: "thinking";
       id: string;
       createdAt: string | null;
-      stepNote?: string;
       /** Tool calls this row stands in for after the latest one failed. */
       groupId?: string;
       expanded?: boolean;
@@ -1543,8 +1556,8 @@ export function deriveMessagesTimelineRows(input: {
   liveAgentTaskIds?: ReadonlySet<string> | undefined;
   /** Live bootstrap progress. Renders a stage card under the first user message. */
   worktreeSetup?: WorktreeSetupSnapshot | null;
-  /** Draw the agent's mid-run progress lines. Off keeps one live status line. */
-  showStepUpdates?: boolean;
+  /** Hides the running turn's steps behind one live line. Finished turns fold as usual. */
+  simpleActivity?: boolean;
 }): MessagesTimelineRow[] {
   const timelineEntries = timelineRowEntries(input.timelineEntries);
   const turnDiffSummaryByAssistantMessageId = new Map<MessageId, TurnDiffSummary>();
@@ -1612,26 +1625,21 @@ export function deriveMessagesTimelineRows(input: {
   }
   const runIdIsActiveResponse = (runId: RunId | null | undefined) =>
     runId == null ? runlessWorkActive : activeVisualResponseRunIds.has(runId);
-  // Progress lines before the run's last reply stay out of the chat. The latest
-  // one becomes the live status line.
-  const hiddenStepEntryIds = new Set<string>();
-  let stepNote: string | undefined;
-  if (!input.showStepUpdates) {
+  // Simple activity keeps the running turn's tool calls and thoughts behind the live line.
+  // Failures stay in the chat, and so does everything that is not a tool call.
+  const liveHiddenEntries: Array<Extract<TimelineEntry, { kind: "work" }>> = [];
+  if (input.simpleActivity && input.isWorking) {
     for (const entry of timelineEntries) {
       if (
-        entry.kind === "message" &&
-        entry.message.role === "assistant" &&
-        !terminalAssistantMessageIds.has(entry.message.id) &&
-        !completeSupersededReplyIds.has(entry.id) &&
-        !questionMilestoneEntryIds.has(entry.id) &&
-        entry.attempt?.status !== "superseded" &&
-        runIdIsActiveResponse(entry.message.runId)
+        entry.kind === "work" &&
+        runIdIsActiveResponse(entry.entry.runId) &&
+        workEntryBelongsToLiveLine(entry.entry)
       ) {
-        hiddenStepEntryIds.add(entry.id);
-        stepNote = entry.message.text.trim().split("\n")[0]?.slice(0, 160) || stepNote;
+        liveHiddenEntries.push(entry);
       }
     }
   }
+  const liveHiddenEntryIds = new Set(liveHiddenEntries.map((entry) => entry.id));
   const workEntryIsInActiveRun = (entry: WorkLogEntry) =>
     input.isWorking &&
     entry.toolLifecycleStatus === "inProgress" &&
@@ -1639,16 +1647,18 @@ export function deriveMessagesTimelineRows(input: {
 
   // A steer continues the current turn. Keep its elapsed-time header below
   // the initiating prompt (or automatic wake), rather than moving it down.
-  const activeTurnHeaderIndex = input.isWorking
-    ? lastResponseBoundaryIndex(timelineEntries) + 1
-    : timelineEntries.length;
+  // The live line trails the turn, so it has no header slot in Simple activity.
+  const activeTurnHeaderIndex =
+    input.isWorking && !input.simpleActivity
+      ? lastResponseBoundaryIndex(timelineEntries) + 1
+      : timelineEntries.length;
 
   // Contiguous trailing work entries of the active run collapse into one live
   // row that survives between actions: while a tool runs it shows that tool,
   // and once everything settles it keeps the latest tool in past tense
   // instead of vanishing (#8984).
   const activeToolEntries: Array<Extract<TimelineEntry, { kind: "work" }>> = [];
-  if (input.isWorking && (unsettledRunId !== null || runlessWorkActive)) {
+  if (input.isWorking && !input.simpleActivity && (unsettledRunId !== null || runlessWorkActive)) {
     let tailAttemptId: string | null | undefined;
     for (let index = timelineEntries.length - 1; index >= activeTurnHeaderIndex; index -= 1) {
       const entry = timelineEntries[index]!;
@@ -1735,6 +1745,45 @@ export function deriveMessagesTimelineRows(input: {
       ),
     });
   };
+  const appendLiveLine = () => {
+    const first = liveHiddenEntries[0];
+    const groupId = first ? workGroupId(`live-line:${first.id}`) : undefined;
+    const expanded = groupId !== undefined && (input.expandedWorkGroupIds?.has(groupId) ?? false);
+    const running = liveHiddenEntries.findLast((entry) =>
+      workEntryIsActiveTurnActivity(entry.entry),
+    );
+    // Between calls the line keeps the latest step, until the agent writes after it.
+    const latest = timelineEntries.at(-1);
+    const step = (
+      running ??
+      (latest && liveHiddenEntryIds.has(latest.id) ? liveHiddenEntries.at(-1) : undefined)
+    )?.entry;
+    nextRows.push({
+      kind: "working",
+      id: "working-indicator-row",
+      createdAt: shiftPastUserWait(
+        input.activeTurnStartedAt ?? null,
+        timelineEntries.filter(
+          (entry) =>
+            entry.kind === "work" &&
+            input.latestRun != null &&
+            entry.entry.runId === input.latestRun.runId,
+        ),
+      ),
+      live: { ...(step ? { entry: step } : {}), ...(groupId ? { groupId } : {}), expanded },
+    });
+    if (first && groupId && expanded) {
+      nextRows.push(
+        expandedWorkGroupRow(
+          groupId,
+          first.createdAt,
+          liveHiddenEntries
+            .map((entry) => entry.entry)
+            .filter((entry) => workEntryIsVisibleInGroup(entry, true)),
+        ),
+      );
+    }
+  };
   let hasActivityRow = false;
   let hasActiveCompaction = false;
   const appendActiveWorkRows = () => {
@@ -1809,7 +1858,7 @@ export function deriveMessagesTimelineRows(input: {
       continue;
     }
 
-    if (activeWorkEntryIds.has(timelineEntry.id)) {
+    if (activeWorkEntryIds.has(timelineEntry.id) || liveHiddenEntryIds.has(timelineEntry.id)) {
       continue;
     }
 
@@ -1862,6 +1911,7 @@ export function deriveMessagesTimelineRows(input: {
           nextEntry.entry.itemType === "notification" ||
           nextEntry.entry.questionAnswer !== undefined ||
           activeWorkEntryIds.has(nextEntry.id) ||
+          liveHiddenEntryIds.has(nextEntry.id) ||
           collapsedEntryIds.has(nextEntry.id) ||
           collapsedSupersededEntryIds.has(nextEntry.id) ||
           foldsByAnchorEntryId.has(nextEntry.id) ||
@@ -2040,8 +2090,6 @@ export function deriveMessagesTimelineRows(input: {
       continue;
     }
 
-    if (hiddenStepEntryIds.has(timelineEntry.id)) continue;
-
     const assistantResponseStillInProgress =
       timelineEntry.message.role === "assistant" &&
       runIdIsActiveResponse(timelineEntry.message.runId);
@@ -2146,11 +2194,20 @@ export function deriveMessagesTimelineRows(input: {
   // A setup that owns the working slot sits under it and shows no activity
   // row of its own; every other state gets the usual tail.
   const hasWorkingRow = nextRows.some((row) => row.kind === "working");
-  if (input.isWorking && !hasWorkingRow && activeTurnHeaderIndex === timelineEntries.length) {
+  if (
+    !input.simpleActivity &&
+    input.isWorking &&
+    !hasWorkingRow &&
+    activeTurnHeaderIndex === timelineEntries.length
+  ) {
     appendWorkingRow();
+  }
+  if (input.isWorking && input.simpleActivity && !hasWorkingRow) {
+    appendLiveLine();
   }
   if (
     input.isWorking &&
+    !input.simpleActivity &&
     !setupOwnsWorkingSlot &&
     !hasActiveCompaction &&
     (!hasActivityRow || latestToolFailed)
@@ -2189,15 +2246,20 @@ export function deriveMessagesTimelineRows(input: {
   const result = attachTrailingToolGroupsToAssistant(
     attachCreatedThreadSummaries(nextRows, timelineEntries),
   );
-  return result.map((row, index) => {
-    const next =
-      timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])
-        ? { ...row, continuesWorkLog: true }
-        : row;
-    return stepNote && (next.kind === "working" || next.kind === "thinking")
-      ? { ...next, stepNote }
-      : next;
-  });
+  return result.map((row, index) =>
+    timelineRowIsWorkLog(row) && timelineRowIsWorkLog(result[index + 1])
+      ? { ...row, continuesWorkLog: true }
+      : row,
+  );
+}
+
+function workEntryBelongsToLiveLine(entry: WorkLogEntry): boolean {
+  return (
+    LIVE_LINE_ITEM_TYPES.has(entry.itemType) &&
+    entry.tone !== "error" &&
+    entry.questionAnswer === undefined &&
+    !workEntryDisplayIndicatesToolFailure(entry)
+  );
 }
 
 /** Adjacent work stays one visual list even when virtualization splits its groups. */
@@ -2492,8 +2554,15 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
   if (a.kind !== b.kind || a.id !== b.id) return false;
 
   switch (a.kind) {
-    case "working":
-      return a.createdAt === (b as typeof a).createdAt;
+    case "working": {
+      const bw = b as typeof a;
+      return (
+        a.createdAt === bw.createdAt &&
+        a.live?.entry === bw.live?.entry &&
+        a.live?.groupId === bw.live?.groupId &&
+        a.live?.expanded === bw.live?.expanded
+      );
+    }
     case "thinking": {
       const bt = b as typeof a;
       return a.createdAt === bt.createdAt && a.groupId === bt.groupId && a.expanded === bt.expanded;

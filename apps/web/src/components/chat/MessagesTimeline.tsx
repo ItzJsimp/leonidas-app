@@ -669,7 +669,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     readonly workspaceRoot: string | undefined;
     readonly projection: MessagesTimelineRowsProjection;
   } | null>(null);
-  const showStepUpdates = useClientSettings((settings) => settings.showStepUpdates);
+  // Find has to reach a running turn's steps, so it shows them for as long as it is open.
+  const simpleActivity =
+    useClientSettings((settings) => settings.agentActivity) === "simple" && !findActive;
   const rawRows = useMemo(() => {
     const previous = rowsProjectionRef.current;
     const projection = deriveMessagesTimelineRowsWithState(
@@ -686,7 +688,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         turnDiffSummaries,
         supportsConversationRollback,
         worktreeSetup,
-        showStepUpdates,
+        simpleActivity,
       },
       previous?.threadKey === listIdentityKey && previous.workspaceRoot === workspaceRoot
         ? previous.projection
@@ -710,7 +712,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     turnDiffSummaries,
     supportsConversationRollback,
     worktreeSetup,
-    showStepUpdates,
+    simpleActivity,
   ]);
   const allRows = useStableRows(rawRows, listIdentityKey);
   // Rows before the newest handoff brief fold behind its card until the user opens them.

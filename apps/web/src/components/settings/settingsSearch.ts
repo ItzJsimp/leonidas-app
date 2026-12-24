@@ -685,10 +685,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["auto retro big chat prompt cache skip"],
   },
   {
-    id: "show-step-updates",
-    title: "Show step updates",
+    id: "agent-activity",
+    title: "Agent activity",
     to: "/settings/general",
-    searchTerms: ["agent progress notes live status lines chat reply details"],
+    searchTerms: ["simple detailed working line tool calls commands steps chat"],
   },
   {
     id: "delete-confirmation",
