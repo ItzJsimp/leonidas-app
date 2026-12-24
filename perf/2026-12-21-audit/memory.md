@@ -2,6 +2,13 @@
 
 Card: name-the-top-3-renderer-heap-retainers. No product code changed. No snapshots committed.
 
+> **Correction (2026-12-23): the 140.7 MB/h below does not happen in the app.** The bench fed raw items to the
+> reducer. The server removes tool output from every item before a client gets it (`projectTurnItemForWire` in
+> [WireProjection.ts](../../apps/server/src/orchestration-v2/WireProjection.ts), already there when this audit ran), and an expanded
+> row loads its output on demand. With `--wire` the bench applies that step. Same machine, about 74,000 events,
+> 2 runs each, second half of the run scaled to 40 events/s: heap growth about 149 MB/h raw, 1.2 MB/h as clients receive it. Retainer 1 and
+> its fix idea are void. Stored tool output does not explain the 110 to 400 MB/h seen in a real renderer.
+
 ## Scope: what this run is and is not
 
 This run did NOT measure a real renderer. It measures the client state layer only: the real reducer

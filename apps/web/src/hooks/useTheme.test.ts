@@ -20,6 +20,7 @@ function createStorage(overrides: Partial<Storage> = {}): Storage {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.doUnmock("react");
   vi.resetModules();
   vi.restoreAllMocks();
@@ -202,5 +203,50 @@ describe("theme failure handling", () => {
       expect(attributes).not.toHaveProperty("cause");
       expect(JSON.stringify(attributes)).not.toContain(cause.message);
     }
+  });
+});
+
+describe("holiday default", () => {
+  function openApp(now: Date, saved: Record<string, string> = {}) {
+    vi.useFakeTimers({ now });
+    const localStorage = createStorage();
+    for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
+    const dataset: Record<string, string> = {};
+    const style = { setProperty: vi.fn(), removeProperty: vi.fn(), backgroundColor: "" };
+    vi.stubGlobal("window", { localStorage, matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
+    vi.stubGlobal("document", {
+      documentElement: {
+        dataset,
+        style,
+        classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() },
+      },
+    });
+    return { dataset };
+  }
+
+  it("shows Snowfall in dark mode to a user who never picked a theme", async () => {
+    const { dataset } = openApp(new Date(2026, 11, 25));
+    const { readAppearanceModePreference, readThemePreference } = await import("./useTheme");
+    expect(readThemePreference()).toBe("snowfall");
+    expect(readAppearanceModePreference("snowfall")).toBe("dark");
+    expect(dataset.themeId).toBe("snowfall");
+  });
+
+  it("goes back to Leonidas at New Year while the app stays open", async () => {
+    const { dataset } = openApp(new Date(2026, 11, 31, 23, 59));
+    const { readThemePreference } = await import("./useTheme");
+    expect(dataset.themeId).toBe("snowfall");
+    vi.advanceTimersByTime(60_000);
+    expect(readThemePreference()).toBe("dark");
+    expect(dataset.themeId).toBe("leonidas");
+  });
+
+  it.each(["dark", "grove", "snowfall"])("keeps a picked %s theme before and after", async (id) => {
+    openApp(new Date(2026, 11, 31, 23, 59), { "t3code:theme": id });
+    const { readThemePreference } = await import("./useTheme");
+    expect(readThemePreference()).toBe(id);
+    vi.advanceTimersByTime(60_000);
+    expect(readThemePreference()).toBe(id);
   });
 });

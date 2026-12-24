@@ -257,6 +257,23 @@ describe("index.html boot script", () => {
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
   });
 
+  it.each([
+    { saved: null, now: new Date(2026, 11, 31, 23, 59), themeId: "snowfall" },
+    { saved: null, now: new Date(2027, 0, 1), themeId: undefined },
+    { saved: "dark", now: new Date(2026, 11, 25), themeId: undefined },
+    { saved: "grove", now: new Date(2026, 11, 25), themeId: "grove" },
+  ])("opens saved theme $saved on $now as $themeId", ({ saved, now, themeId }) => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      const storage: Record<string, string> = saved === null ? {} : { [THEME_STORAGE_KEY]: saved };
+      const boot = runBootScript({ storage, prefersDark: false });
+      expect(boot.themeId).toBe(themeId);
+      expect(boot.isDark).toBe(saved !== "grove");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks built-in and custom themes on the document element", () => {
     const chat = runBootScript({
       storage: { [THEME_STORAGE_KEY]: "t3-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
@@ -374,10 +391,16 @@ describe("index.html boot script", () => {
   it.each([false, true])(
     "defaults to dark Leonidas colors when nothing is stored (OS dark=%s)",
     (dark) => {
-      const boot = runBootScript({ storage: {}, prefersDark: dark });
-      expect(boot.isDark).toBe(true);
-      expect(boot.backgroundColor).toBe("#000000");
-      expect(boot.metaContent).toBe("#000000");
+      // After the holiday default ends.
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 1) });
+      try {
+        const boot = runBootScript({ storage: {}, prefersDark: dark });
+        expect(boot.isDark).toBe(true);
+        expect(boot.backgroundColor).toBe("#000000");
+        expect(boot.metaContent).toBe("#000000");
+      } finally {
+        vi.useRealTimers();
+      }
     },
   );
 

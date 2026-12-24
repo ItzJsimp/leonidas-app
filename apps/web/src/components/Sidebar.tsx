@@ -189,6 +189,7 @@ import {
   sortWorkingThreadsBySend,
   useThreadJumpHintVisibility,
   type SidebarListItem,
+  resolveSidebarHeadingStatus,
   type SidebarSection,
   sidebarClockNow,
   addRecentSearch,
@@ -2112,6 +2113,17 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         return { kind: "thread", key, section };
       });
+    const hiddenStatus = (groupId: string, list: readonly EnvironmentThreadShell[]) =>
+      collapsedGroupIds[groupId] !== true
+        ? null
+        : resolveSidebarHeadingStatus(list, {
+            now: sidebarClockNow(nowMinute, snoozeWakeAt),
+            lastVisitedAt: (index) => {
+              const thread = list[index]!;
+              const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+              return resolveThreadLastVisitedAt(thread.lastVisitedAt, lastVisitedAtById[key]);
+            },
+          });
     if (
       pinnedThreads.length +
         activeThreads.length +
@@ -2125,7 +2137,13 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
     if (pinnedThreads.length > 0) {
-      items.push({ kind: "group", id: "pinned", label: "Pinned", count: pinnedThreads.length });
+      items.push({
+        kind: "group",
+        id: "pinned",
+        label: "Pinned",
+        count: pinnedThreads.length,
+        status: hiddenStatus("pinned", pinnedThreads),
+      });
       items.push(...rowsOf(visiblePinnedThreads, "pinned"));
     }
     items.push({ kind: "marker", marker: "pinned-divider" });
@@ -2139,6 +2157,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             id: group.id,
             label: group.label,
             count: group.items.length,
+            status: hiddenStatus(group.id, group.items),
           });
         }
         const isGroupExpanded = group.label === null || collapsedGroupIds[group.id] !== true;
@@ -2178,10 +2197,13 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     activeThreads,
     collapsedGroupIds,
     groupedSidebar,
-    pinnedThreads.length,
+    lastVisitedAtById,
+    nowMinute,
+    pinnedThreads,
     renderedSettledThreads,
     routeThreadKey,
     settledThreads.length,
+    snoozeWakeAt,
     snoozedThreads.length,
     subagentThreads.length,
     visiblePinnedThreads,
@@ -4015,6 +4037,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                                   id={item.id}
                                   label={item.label}
                                   count={item.count}
+                                  status={item.status}
                                   expanded={collapsedGroupIds[item.id] !== true}
                                   onToggle={() => toggleGroupCollapsed(item.id)}
                                   sortable={!groupedSidebar && item.id === "pinned"}

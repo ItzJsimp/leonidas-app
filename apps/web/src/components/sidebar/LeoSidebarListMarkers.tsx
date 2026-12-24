@@ -1,9 +1,18 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { type EnvironmentId, AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AlarmClockIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  MessageCircleQuestionIcon,
+  ShieldQuestionIcon,
+} from "lucide-react";
 import { type ReactNode } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import {
   animateSidebarLayoutChanges,
+  type SidebarHeadingStatus,
   type SidebarListMarker,
   sidebarMarkerId,
 } from "../Sidebar.logic";
@@ -216,6 +225,46 @@ export function SidebarSectionHeader(props: {
   );
 }
 
+/** Filled while the finish is unread, outline once seen. */
+export function DoneCheckIcon({ unread }: { unread: boolean }) {
+  return (
+    <CircleCheckIcon
+      aria-hidden
+      data-unread={unread || undefined}
+      className={cn("size-4 shrink-0", unread && "fill-current [&>path]:stroke-sidebar")}
+    />
+  );
+}
+
+const HEADING_STATUS = {
+  approval: {
+    label: "Needs permission",
+    Icon: ShieldQuestionIcon,
+    tone: "text-warning-foreground",
+  },
+  input: {
+    label: "Input",
+    Icon: MessageCircleQuestionIcon,
+    tone: "text-indigo-600 dark:text-indigo-300",
+  },
+  failed: { label: "Failed", Icon: CircleAlertIcon, tone: "text-error-foreground" },
+  limited: { label: "Limited", Icon: CircleAlertIcon, tone: "text-warning-foreground" },
+  woke: { label: "Woke", Icon: AlarmClockIcon, tone: "text-warning-foreground" },
+  done: { label: "Done, unread", Icon: null, tone: "text-success-foreground" },
+  working: { label: "Working", Icon: CircleDashedIcon, tone: "text-info-foreground" },
+} as const;
+
+/** What a collapsed heading is hiding, as one icon. */
+function HeadingStatus({ status }: { status: SidebarHeadingStatus }) {
+  const { label, Icon, tone } = HEADING_STATUS[status];
+  return (
+    <span data-testid={`sidebar-heading-status-${status}`} className={cn("inline-flex", tone)}>
+      {Icon ? <Icon aria-hidden className="size-3.5" /> : <DoneCheckIcon unread />}
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 // Collapsible Pinned / Date / Status / Project / Account section header matching shelf headers.
 export function SidebarGroupHeading(props: {
   id?: string;
@@ -225,13 +274,19 @@ export function SidebarGroupHeading(props: {
   onToggle?: () => void;
   tone?: "muted" | "emphasized" | "accent";
   sortable?: boolean;
+  status?: SidebarHeadingStatus | null | undefined;
 }) {
   const header = (
     <CollapsibleSectionHeader
       expanded={props.expanded ?? true}
       onClick={props.onToggle}
       tone={props.tone ?? "muted"}
-      accessory={<span className="text-2xs font-normal tabular-nums">{props.count}</span>}
+      accessory={
+        <span className="inline-flex items-center gap-1.5">
+          {props.status ? <HeadingStatus status={props.status} /> : null}
+          <span className="text-2xs font-normal tabular-nums">{props.count}</span>
+        </span>
+      }
       data-testid={props.id ? `sidebar-group-toggle-${props.id}` : undefined}
     >
       {props.label}
