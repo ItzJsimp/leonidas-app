@@ -68,7 +68,7 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 
 - Micro feedback 150 ms, entrances 240 ms, `--ease-drawer` for things that slide in.
 - Animate `opacity` and `transform` only. Loading uses the stepped `animate-skeleton`.
-- Honor `prefers-reduced-motion` and the Calm switch. No motion on actions done many times a day.
+- Stillness comes from the Calm switch. The desktop "Always animate" setting is on by default, so the OS "Animation effects" switch does not stop motion there. A browser still follows `prefers-reduced-motion`. No motion on actions done many times a day.
 
 ## Component rules
 
