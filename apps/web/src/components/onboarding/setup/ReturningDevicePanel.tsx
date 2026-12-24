@@ -86,7 +86,7 @@ export function ReturningDevicePanel({
       <section className="space-y-2 rounded-lg border bg-card p-4">
         <h2 className="text-sm font-medium">2. See your chats from the other computer, live</h2>
         <p className="text-xs text-muted-foreground">
-          On the other computer, open Settings, then Connections. Under Devices that can connect,
+          On the other computer, open Settings, then Computers. Under Devices that can connect,
           click Create link. Paste that link here. Both computers must be on the same network or the
           same Tailscale account.
         </p>

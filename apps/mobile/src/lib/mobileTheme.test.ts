@@ -291,7 +291,7 @@ describe("mobile themes", () => {
     }
   });
 
-  it.each(["grove", "ocean", "ember", "iris"] as const)(
+  it.each(["grove", "ocean", "ember", "iris", "snowfall"] as const)(
     "keeps %s grouped cards and floating controls visibly tinted",
     (themeId) => {
       const saturation = (hex: string) => {

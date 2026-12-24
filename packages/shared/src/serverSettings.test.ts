@@ -1004,7 +1004,7 @@ describe("team settings defaults", () => {
     expect(seeded.storageCleanup).toEqual({
       worktreeAfterDays: 14,
       worktreeKeepWhen: "uncommitted-changes",
-      worktreeOnMerge: false,
+      worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
       browserArtifactsAfterDays: 14,

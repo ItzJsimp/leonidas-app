@@ -126,9 +126,15 @@ describe("DesktopPreReadyPlatform", () => {
 
     return Effect.gen(function* () {
       yield* DesktopPreReadyPlatform.make;
-      assert.deepEqual(readFileSyncMock.mock.calls, []);
+      // The motion preference is the one startup read on every platform.
+      assert.deepEqual(
+        readFileSyncMock.mock.calls.filter(
+          ([path]) => !String(path).endsWith("client-settings.json"),
+        ),
+        [],
+      );
       assert.deepEqual(writeFileSyncMock.mock.calls, []);
-      assert.deepEqual(appendSwitchMock.mock.calls, []);
+      assert.deepEqual(appendSwitchMock.mock.calls, [["force-prefers-no-reduced-motion"]]);
     }).pipe(Effect.provideService(HostProcess.Platform, platform));
   });
 
@@ -320,7 +326,7 @@ describe("DesktopPreReadyPlatform", () => {
         });
         assert.deepEqual(events, ["pre-ready", "clerk"]);
         assert.equal(registerSchemesMock.mock.calls.length, 1);
-        assert.equal(appendSwitchMock.mock.calls.length, 0);
+        assert.deepEqual(appendSwitchMock.mock.calls, [["force-prefers-no-reduced-motion"]]);
         assert.equal(setDesktopNameMock.mock.calls.length, 0);
       }),
   );

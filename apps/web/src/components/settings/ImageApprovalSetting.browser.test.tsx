@@ -85,12 +85,12 @@ describe("ImageApprovalSetting", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("finds Image approval under Tools in settings search", () => {
+  it("finds Image approval under Agents in settings search", () => {
     expect(
       searchSettings("image approval").map((item) => ({ id: item.id, to: item.to })),
     ).toContainEqual({
       id: "image-approval",
-      to: "/settings/tools",
+      to: "/settings/agents",
     });
   });
 });

@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   request: null as { id: string; prompt: string } | null,
   respond: vi.fn(),
   navigate: vi.fn(),
+  shells: [] as unknown[],
+  costs: null as unknown,
+  costIds: [] as string[],
 }));
 
 vi.mock(import("@tanstack/react-router"), async (original) => ({
@@ -24,7 +27,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
-  useThreadShellsForProjectRefs: (() => []) as never,
+  useThreadShellsForProjectRefs: (() => state.shells) as never,
   useChildThreadInputs: (() => state.asking) as never,
   useThreadProjection: ((ref: ScopedThreadRef | null) =>
     ref === null
@@ -61,9 +64,27 @@ vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "env" })
 vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
   useActiveAiosWorkspace: () => ({ scope: {}, scopeReady: true }),
 }));
-vi.mock("~/state/query", () => ({
-  useEnvironmentQuery: () => ({ data: state.board, error: state.error, refresh: state.refresh }),
+vi.mock(import("~/state/query"), async (original) => ({
+  ...(await original()),
+  useEnvironmentQuery: (() => ({
+    data: state.board,
+    error: state.error,
+    refresh: state.refresh,
+  })) as never,
 }));
+vi.mock("~/state/threadCosts", () => ({
+  useRefreshOnChange: () => {},
+  useThreadCosts: (_env: unknown, ids: string[]) => {
+    const result = state.costs as { threads: { threadId: string }[] } | null;
+    state.costIds = ids;
+    return {
+      result,
+      costOf: (id: string) => result?.threads.find((cost) => cost.threadId === id),
+      refresh: () => {},
+    };
+  },
+}));
+vi.mock("~/lib/openPullRequestLink", () => ({ usePullRequestPreviewTarget: () => null }));
 vi.mock("~/state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => state.respond,
 }));
@@ -114,6 +135,31 @@ const ask = (id: string, title: string) => ({
   runtime: { status: "running" },
   hasPendingApprovals: true,
   hasPendingUserInput: false,
+  pullRequests: [],
+});
+const priced = (threadId: string, usd: number | null, partial = false) => ({
+  threadId,
+  own: { usd, partial },
+  withHelpers: { usd, partial },
+});
+const pullRequest = (number: number, state: "open" | "merged") => ({
+  host: "github.com",
+  repository: "acme/app",
+  number,
+  url: `https://github.com/acme/app/pull/${number}`,
+  source: "agent",
+  linkedAt: "2026-12-22T08:00:00.000Z",
+  stack: null,
+  snapshot: { state, isDraft: false, title: `Change ${number}` },
+});
+const shell = (id: string, pullRequests: unknown[]) => ({
+  id,
+  title: id,
+  modelSelection: { instanceId: "claude", model: "claude-haiku-5-5" },
+  runtime: null,
+  hasPendingApprovals: false,
+  hasPendingUserInput: false,
+  pullRequests,
 });
 const board = (tasks: unknown[]) => ({
   projects: [{ slug: "app", projectId: "project" }],
@@ -132,6 +178,17 @@ const reset = () => {
   state.error = null;
   state.navigate.mockReset();
   state.respond.mockReset().mockResolvedValue({ _tag: "Success" });
+  state.shells = [shell("h2", [pullRequest(71, "open"), pullRequest(68, "merged")])];
+  state.costs = {
+    threads: [
+      { ...priced("main", 0.4), withHelpers: { usd: 1.24, partial: true } },
+      priced("h1", 0.31),
+      priced("h2", 0.002),
+      priced("h3", 0.53, true),
+      priced("h4", null),
+    ],
+    total: { usd: 1.24, partial: true },
+  };
   state.request = { id: "request-1", prompt: "vp test run apps/web/src/components/settings" };
   state.asking = [ask("h1", "Fix the settings page title")];
   state.subagents = [
@@ -191,6 +248,37 @@ describe("WorkTab", () => {
     await expect.element(screen.getByText("Sort the skills list by last use")).toBeVisible();
   });
 
+  it("shows state, model, cost and pull requests for each helper, and a total that adds up", async () => {
+    reset();
+    await page.viewport(1280, 800);
+    await using screen = await mount(440);
+    const text = (value: string) => screen.getByText(value, { exact: true });
+    await expect.element(text("Not running · Claude Haiku 5.5 · under $0.01")).toBeVisible();
+    await expect.element(text("Working · Claude Opus 5.6 · Medium · at least $0.53")).toBeVisible();
+    // A helper with no price yet shows no cost, never $0.00.
+    await expect.element(text("Working · Claude Haiku 5.5")).toBeVisible();
+    await expect.element(text("at least $1.24")).toBeVisible();
+    await expect
+      .element(screen.getByText("This chat about $0.40 · Helpers at least $0.84", { exact: false }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Pull request 71, Open" }))
+      .toHaveAttribute("href", "https://github.com/acme/app/pull/71");
+    await expect
+      .element(screen.getByRole("link", { name: "Pull request 68, Merged" }))
+      .toBeVisible();
+    // The chat brings its own helpers, so the request names only the chat.
+    expect(state.costIds).toEqual(["main"]);
+  });
+
+  it("shows no cost line with a server that cannot price chats", async () => {
+    reset();
+    state.costs = null;
+    await using screen = await mount(440);
+    await expect.element(screen.getByText("Measure usage page load")).toBeVisible();
+    await expect.element(screen.getByText("Cost of this work")).not.toBeInTheDocument();
+  });
+
   it("sends the click's answer to the helper's own chat, once", async () => {
     reset();
     await using screen = await mount(440);
@@ -226,7 +314,7 @@ describe("WorkTab", () => {
     expect(
       screen.container.querySelector('[data-testid="panel"]')!.scrollWidth,
     ).toBeLessThanOrEqual(390);
-    const short = [...screen.container.querySelectorAll("button")]
+    const short = [...screen.container.querySelectorAll("button, a")]
       .map((button) => [button.textContent, button.getBoundingClientRect().height] as const)
       .filter(([, height]) => height < 44);
     expect(short).toEqual([]);

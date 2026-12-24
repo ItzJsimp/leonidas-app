@@ -6,6 +6,7 @@ const EXCLUDED_KEYS: ReadonlySet<string> = new Set([
   "browserProfiles",
   "browserDefaultProfileId",
   "onboardingCompletedAt",
+  "defaultsRevision",
   "favorites",
   "providerModelPreferences",
   "pullRequestMergeMethodOverrides",

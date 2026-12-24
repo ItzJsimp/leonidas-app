@@ -1,5 +1,7 @@
 # Settings inventory: Agents, Code and System tabs
 
+> Phase 2 (2026-12-23) moved these rows into 12 tabs. The tab names below are the old ones. For the current place of a row, read the tab map in [README.md](./README.md).
+
 Twelve tabs: AI services, Models, Project, Git, Separate copies, Computers, Sharing and access, Task limits, Maintenance, Labs, About, Archived chats.
 Written 2026-12-21 from the source. All paths are repo-relative. No source file was changed.
 

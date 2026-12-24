@@ -11,31 +11,20 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArchiveIcon,
   BotIcon,
-  CalendarClockIcon,
   CpuIcon,
-  FileDiffIcon,
-  FlaskConicalIcon,
-  FolderTreeIcon,
-  GaugeIcon,
   GitBranchIcon,
-  GlobeIcon,
-  InfoIcon,
   KeyboardIcon,
   LifeBuoyIcon,
-  MessageSquareTextIcon,
   MessageSquareWarningIcon,
   MessagesSquareIcon,
   PaletteIcon,
   PanelsTopLeftIcon,
-  PlugIcon,
   ScrollTextIcon,
   SearchIcon,
   ServerIcon,
   Settings2Icon,
-  ShieldCheckIcon,
-  SmartphoneIcon,
+  UsersIcon,
   WrenchIcon,
   XIcon,
   createLucideIcon,
@@ -45,6 +34,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
+import { Switch } from "../ui/switch";
 import {
   SidebarContent,
   SidebarFooter,
@@ -67,6 +57,7 @@ import {
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
 import { validateSettingsScopeSearch } from "./settingsScope";
 
@@ -98,37 +89,28 @@ const SETTINGS_SECTION_ICONS: Readonly<
 > = {
   "/settings/general": Settings2Icon,
   "/settings/appearance": PaletteIcon,
-  "/settings/chat": MessageSquareTextIcon,
-  "/settings/diffs": FileDiffIcon,
-  "/settings/projects": PanelsTopLeftIcon,
-  "/settings/keybindings": KeyboardIcon,
-  "/settings/snap-shot": SnapShotIcon,
+  "/settings/threads": MessagesSquareIcon,
   "/settings/providers": BotIcon,
   "/settings/models": CpuIcon,
-  "/settings/threads": MessagesSquareIcon,
-  "/settings/browser": GlobeIcon,
-  "/settings/devices": SmartphoneIcon,
-  "/settings/tools": PlugIcon,
-  "/settings/scheduled-tasks": CalendarClockIcon,
+  "/settings/agents": UsersIcon,
   "/settings/source-control": GitBranchIcon,
-  "/settings/worktrees": FolderTreeIcon,
+  "/settings/projects": PanelsTopLeftIcon,
   "/settings/environments": ServerIcon,
-  "/settings/access": ShieldCheckIcon,
-  "/settings/limits": GaugeIcon,
-  "/settings/maintenance": WrenchIcon,
-  "/settings/labs": FlaskConicalIcon,
-  "/settings/about": InfoIcon,
-  "/settings/archived": ArchiveIcon,
+  "/settings/snap-shot": SnapShotIcon,
+  "/settings/keybindings": KeyboardIcon,
+  "/settings/system": WrenchIcon,
 };
 
 // Detail pages without a nav entry highlight the page that links to them.
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/open-source-licenses": "/settings/about",
+  "/settings/open-source-licenses": "/settings/system",
 };
+
+const NAV_GROUP_CLASS_NAME = "border-t border-sidebar-border pt-3 pb-1 first:border-t-0 first:pt-0";
 
 function SettingsSectionIcon({ to }: { to: SettingsPath }) {
   const Icon = SETTINGS_SECTION_ICONS[to];
-  return <Icon className="mt-0.5 size-3.5 shrink-0 text-sidebar-muted-foreground/60" />;
+  return <Icon className="mt-0.5 size-3.5 shrink-0 text-sidebar-foreground" />;
 }
 
 // 44 px touch rows on phones, where `/settings` is the section list.
@@ -143,6 +125,7 @@ export function SettingsSidebarNav({
   header?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const advanced = useAdvancedSettingsSwitch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const currentSearch = useLocation({ select: (location) => location.search });
   const scopeSearch = useMemo(() => validateSettingsScopeSearch(currentSearch), [currentSearch]);
@@ -290,7 +273,7 @@ export function SettingsSidebarNav({
       aria-label="Settings sections"
       data-settings-nav=""
       className={cn(
-        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground",
+        "flex w-56 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground",
         onPhoneList
           ? "max-md:w-full max-md:border-e-0"
           : compactSearchOpen
@@ -298,6 +281,9 @@ export function SettingsSidebarNav({
             : "max-md:hidden",
       )}
     >
+      <h2 className="flex h-12 shrink-0 items-center border-b border-sidebar-border px-4 font-semibold text-sm max-md:hidden">
+        Settings
+      </h2>
       <SidebarContent
         className="overflow-x-hidden"
         // Back and Search stay put; the sections scroll under them and fade out.
@@ -306,15 +292,17 @@ export function SettingsSidebarNav({
             <div className="flex flex-col gap-2">
               {/* The narrow section page has its own back button in the page header. */}
               {header ? (
-                <div className={cn("flex flex-col", !expanded && "max-md:hidden")}>{header}</div>
+                <div className={cn("flex flex-col md:hidden", !expanded && "max-md:hidden")}>
+                  {header}
+                </div>
               ) : null}
               <div
                 className={cn(
-                  "flex h-8 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground pointer-coarse:h-11 pointer-coarse:py-0",
+                  "flex h-8 items-center gap-2 rounded-md bg-foreground/6 px-2 py-1.5 text-sm text-sidebar-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset pointer-coarse:h-11 pointer-coarse:py-0",
                   !expanded && "max-md:hidden",
                 )}
               >
-                <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground/80" />
+                <SearchIcon className="size-4 shrink-0 text-sidebar-foreground" />
                 <SidebarInput
                   ref={searchInputRef}
                   nativeInput
@@ -420,22 +408,14 @@ export function SettingsSidebarNav({
                     </SidebarMenuItem>
                   </SidebarMenu>
                 )}
-                {navGroups.map((group, index) => (
+                {navGroups.map((group) => (
                   <div
-                    key={group.heading ?? index}
-                    data-settings-nav-group={group.heading ?? ""}
-                    className="flex flex-col gap-0.5 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0"
+                    key={group.heading}
+                    data-settings-nav-group={group.heading}
+                    role="group"
+                    aria-label={group.heading}
+                    className={NAV_GROUP_CLASS_NAME}
                   >
-                    {group.heading ? (
-                      <p
-                        className={cn(
-                          "px-2 pt-2 pb-1 text-2xs font-medium tracking-wide text-sidebar-muted-foreground uppercase",
-                          !expanded && "max-md:hidden",
-                        )}
-                      >
-                        {group.heading}
-                      </p>
-                    ) : null}
                     <SidebarMenu>
                       {group.paths.map((to) => {
                         const Icon = SETTINGS_SECTION_ICONS[to];
@@ -444,6 +424,7 @@ export function SettingsSidebarNav({
                           <SidebarMenuItem key={to}>
                             <SidebarMenuButton
                               data-settings-section={to}
+                              variant="nav"
                               className={ROW_CLASS_NAME}
                               isActive={isActive}
                               aria-current={isActive ? "page" : undefined}
@@ -458,18 +439,11 @@ export function SettingsSidebarNav({
                     </SidebarMenu>
                   </div>
                 ))}
-                <div className="flex flex-col gap-0.5 max-md:border-t max-md:border-sidebar-border max-md:pt-2">
-                  <p
-                    className={cn(
-                      "px-2 pt-2 pb-1 text-2xs font-medium tracking-wide text-sidebar-muted-foreground uppercase",
-                      !expanded && "max-md:hidden",
-                    )}
-                  >
-                    Help
-                  </p>
+                <div role="group" aria-label="Help" className={NAV_GROUP_CLASS_NAME}>
                   <SidebarMenu>
                     <SidebarMenuItem>
                       <SidebarMenuButton
+                        variant="nav"
                         className={ROW_CLASS_NAME}
                         onClick={openReleaseHistoryDialog}
                       >
@@ -480,6 +454,7 @@ export function SettingsSidebarNav({
                     {STUCK_ENABLED ? (
                       <SidebarMenuItem>
                         <SidebarMenuButton
+                          variant="nav"
                           className={ROW_CLASS_NAME}
                           onClick={() => openStuck("button")}
                         >
@@ -491,6 +466,7 @@ export function SettingsSidebarNav({
                     {FEEDBACK_ENABLED ? (
                       <SidebarMenuItem>
                         <SidebarMenuButton
+                          variant="nav"
                           className={ROW_CLASS_NAME}
                           onClick={() => openFeedback({ source: "sidebar" })}
                         >
@@ -506,6 +482,22 @@ export function SettingsSidebarNav({
           </div>
         </SidebarGroup>
       </SidebarContent>
+      <div
+        className={cn(
+          "flex h-11 shrink-0 items-center justify-between gap-2 border-t border-sidebar-border px-4 text-sm",
+          !expanded && "max-md:hidden",
+        )}
+      >
+        <label className="whitespace-nowrap" htmlFor="show-advanced-settings">
+          Show advanced settings
+        </label>
+        <Switch
+          id="show-advanced-settings"
+          checked={advanced.showAdvanced}
+          disabled={!advanced.available}
+          onCheckedChange={(checked) => advanced.setShowAdvanced(Boolean(checked))}
+        />
+      </div>
       <SidebarFooter className="max-md:hidden">
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />

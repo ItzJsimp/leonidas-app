@@ -521,7 +521,6 @@ export function SnapShotSettings() {
               {typeof navigator !== "undefined" && isWindowsPlatform(navigator.platform) ? (
                 <SettingsRow
                   {...searchableSetting("snap-shot-shortcut-action")}
-                  description="Choose what the capture shortcut does."
                   control={
                     <Menu>
                       <MenuTrigger
@@ -553,7 +552,6 @@ export function SnapShotSettings() {
               ) : null}
               <SettingsRow
                 {...searchableSetting("snap-shot-sound")}
-                description="Choose the sound played when capture starts."
                 control={
                   <Menu>
                     <MenuTrigger
@@ -613,27 +611,19 @@ export function SnapShotSettings() {
               />
               <SettingsRow
                 {...searchableSetting("snap-shot-flash")}
-                description="Show a gentle cue on the captured window."
+                description="Flash the captured window and animate it into your draft."
                 status={feedbackUnavailable}
                 control={
                   <Switch
-                    checked={!feedbackUnavailable && settings.snapShotFlash}
+                    checked={
+                      !feedbackUnavailable &&
+                      (settings.snapShotFlash || settings.snapShotAnimations)
+                    }
                     disabled={!captureAvailable || Boolean(feedbackUnavailable)}
-                    aria-label="Flash captured window"
-                    onCheckedChange={(checked) => void save({ snapShotFlash: checked })}
-                  />
-                }
-              />
-              <SettingsRow
-                {...searchableSetting("snap-shot-animations")}
-                description="Animate captured windows into your draft."
-                status={feedbackUnavailable}
-                control={
-                  <Switch
-                    checked={!feedbackUnavailable && settings.snapShotAnimations}
-                    disabled={!captureAvailable || Boolean(feedbackUnavailable)}
-                    aria-label="Animate snapshots"
-                    onCheckedChange={(checked) => void save({ snapShotAnimations: checked })}
+                    aria-label="Capture effects"
+                    onCheckedChange={(checked) =>
+                      void save({ snapShotFlash: checked, snapShotAnimations: checked })
+                    }
                   />
                 }
               />

@@ -131,6 +131,37 @@ export const SubagentRunsResult = Schema.Struct({
 });
 export type SubagentRunsResult = typeof SubagentRunsResult.Type;
 
+export const ThreadCostsInput = Schema.Struct({
+  /** The chats to price. Every helper under them is priced too. */
+  threadIds: Schema.Array(ThreadId).check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+});
+export type ThreadCostsInput = typeof ThreadCostsInput.Type;
+
+/** An estimate from reported tokens and list prices. A subscription is not billed this way. */
+export const CostEstimate = Schema.Struct({
+  /** Null when nothing could be priced yet, never a false zero. */
+  usd: Schema.NullOr(Schema.Number),
+  /** True when some work reported no full token count or has no price, so the real cost is higher. */
+  partial: Schema.Boolean,
+});
+export type CostEstimate = typeof CostEstimate.Type;
+
+export const ThreadCost = Schema.Struct({
+  threadId: ThreadId,
+  /** The chat alone. */
+  own: CostEstimate,
+  /** The chat and every helper under it. */
+  withHelpers: CostEstimate,
+});
+export type ThreadCost = typeof ThreadCost.Type;
+
+export const ThreadCostsResult = Schema.Struct({
+  threads: Schema.Array(ThreadCost),
+  /** Every chat above, each counted once. */
+  total: CostEstimate,
+});
+export type ThreadCostsResult = typeof ThreadCostsResult.Type;
+
 export class SubagentRunsError extends Schema.TaggedError<SubagentRunsError>()(
   "SubagentRunsError",
   { cause: Schema.Defect() },

@@ -39,12 +39,12 @@ export function PhoneNewChatButton() {
 
 /**
  * The drawer's chat list is the desktop list: projects, branches, account icons, search and the
- * Display options (group by, sort by). A fixed height lets its own list scroll inside the drawer.
+ * Display options (group by, sort by). It fills the drawer and is the only part that scrolls.
  */
 export function PhoneChatList() {
   return (
-    <div className="mt-2 overflow-hidden rounded-lg border border-border [&_[data-sidebar-nav-block]]:hidden">
-      <Sidebar collapsible="none" role="navigation" aria-label="Chats" className="h-[65dvh] w-full">
+    <div className="mt-1 min-h-0 flex-1 overflow-hidden [&_[data-sidebar-nav-block]]:hidden">
+      <Sidebar collapsible="none" role="navigation" aria-label="Chats" className="h-full w-full">
         <ThreadSidebar embedded />
       </Sidebar>
     </div>

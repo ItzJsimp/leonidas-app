@@ -13,6 +13,7 @@ export const spawnGateServices = Layer.mergeAll(
     spawnContext: () =>
       Effect.succeed({ depth: 0, runningChildren: 0, callerCanSpawn: false, spendUsd: 0 }),
     measuredCosts: () => Effect.succeed([]),
+    threadCosts: () => Effect.succeed({ threads: [], total: { usd: null, partial: false } }),
   }),
   Layer.mock(UsageService.UsageService)({ rateFor: () => Effect.succeed(null) }),
 );

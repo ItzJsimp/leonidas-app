@@ -1,5 +1,6 @@
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
+import { searchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   useScopedSettings,
@@ -18,7 +19,7 @@ export function ProjectChatSetting() {
     <SettingsRow
       serverScoped
       settingKeys={["projectChatEnabled"]}
-      title="Project chat"
+      {...searchableSetting("project-chat")}
       description="Each project gets one main chat: the next one you start in it. Opening the project takes you there."
       control={
         <Switch

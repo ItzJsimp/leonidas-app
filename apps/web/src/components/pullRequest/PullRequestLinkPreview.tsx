@@ -18,7 +18,12 @@ import { useEnvironmentQuery } from "~/state/query";
 
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { PullRequestActorAvatar, resolvePullRequestState } from "./pullRequestPresentation";
+import {
+  PullRequestActorAvatar,
+  PullRequestDiffStat,
+  PullRequestMetaLine,
+  resolvePullRequestState,
+} from "./pullRequestPresentation";
 
 interface PullRequestLinkPreviewTarget {
   readonly environmentId: EnvironmentId;
@@ -85,18 +90,18 @@ export function PullRequestLinkPreview({
         })
       : link;
   const detail = detailQuery.data;
+  // Parsed links are lowercase, so take the repository's own spelling from the host's URL.
+  const repositoryStart = detail?.url.toLowerCase().indexOf(detail.repository.toLowerCase()) ?? -1;
+  const repository =
+    detail === null || repositoryStart === -1
+      ? detail?.repository
+      : detail.url.slice(repositoryStart, repositoryStart + detail.repository.length);
   const showCard = detail !== null || (detailQuery.error !== null && fallback !== undefined);
   const showUrlTooltip = open && detailQuery.error !== null && !showCard;
   const state =
     detail === null
       ? null
       : resolvePullRequestState({ state: detail.state, isDraft: detail.isDraft });
-  const authorLabel =
-    detail?.author === null
-      ? "ghost"
-      : detail?.author.name && detail.author.name !== detail.author.login
-        ? `${detail.author.name} (@${detail.author.login})`
-        : (detail?.author.login ?? null);
 
   return (
     <PreviewCard open={open} onOpenChange={setOpen} actionsRef={previewActionsRef}>
@@ -120,28 +125,38 @@ export function PullRequestLinkPreview({
               fallback
             ) : (
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
-                  <span className="min-w-0 truncate">{detail.repository}</span>
-                  <span className="shrink-0">#{detail.number}</span>
-                  <span aria-hidden>·</span>
-                  {state === null ? null : (
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <state.Icon aria-hidden className={`size-3 ${state.toneClassName}`} />
-                      {state.label}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty">
+                <p className="text-sm font-medium leading-snug text-foreground text-pretty">
                   {detail.title}
                 </p>
-                <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <PullRequestActorAvatar actor={detail.author} className="size-4" />
-                  <span className="min-w-0 truncate">{authorLabel}</span>
-                  <span aria-hidden>·</span>
-                  <span className="shrink-0">
-                    opened <RelativeTime timestamp={detail.createdAt} />
+                <p className="mt-1 truncate text-xs text-muted-foreground">
+                  {repository} #{detail.number}
+                </p>
+                <PullRequestMetaLine className="mt-2 flex-wrap text-xs text-muted-foreground">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <PullRequestActorAvatar actor={detail.author} className="size-4" />
+                    <span className="truncate">{detail.author?.login ?? "ghost"}</span>
                   </span>
-                </div>
+                  <RelativeTime timestamp={detail.createdAt} />
+                  {detail.additions + detail.deletions > 0 ? (
+                    <PullRequestDiffStat
+                      additions={detail.additions}
+                      deletions={detail.deletions}
+                    />
+                  ) : null}
+                  {/* Some hosts do not count files. They report 0. */}
+                  {detail.changedFiles > 0 ? (
+                    <span className="shrink-0">
+                      {detail.changedFiles.toLocaleString()}{" "}
+                      {detail.changedFiles === 1 ? "file" : "files"}
+                    </span>
+                  ) : null}
+                </PullRequestMetaLine>
+                {state === null ? null : (
+                  <span className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <state.Icon aria-hidden className={`size-3.5 ${state.toneClassName}`} />
+                    {state.label}
+                  </span>
+                )}
               </div>
             )}
           </div>

@@ -42,6 +42,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { InlineButton } from "../ui/button";
 import { openNewAiosProject } from "../workspace/newAiosProjectStore";
+import { useSnowTheme } from "../../hooks/useSnowTheme";
 import { useAiosProjectRoot } from "../workspace/useAiosProjectRoot";
 import { groupPickerEntriesByWorkspace } from "../workspace/projectPickerGroups";
 import { AiosRootTip } from "./AiosRootTip";
@@ -418,6 +419,7 @@ export function DraftHeroHeadline({
 
   // The question line holds the project picker, so its accessible name is set
   // as a whole sentence; the picker's widget state must not bleed into it.
+  const snow = useSnowTheme();
   const greeting = heroGreeting(new Date(), greetingName);
   const questionLabel = isScratchDraft
     ? "What should we work on?"
@@ -439,6 +441,16 @@ export function DraftHeroHeadline({
           className="relative size-[150px] opacity-60 mix-blend-screen"
           style={HELMET_STYLE}
         />
+        {snow ? (
+          // Same width as the helmet, with 15 px of headroom for the snow on the crest.
+          <img
+            src="/snow/helmet.webp"
+            alt=""
+            width={150}
+            height={165}
+            className="absolute -top-[15px] left-0 h-[165px] w-[150px] max-w-none"
+          />
+        ) : null}
       </span>
       <h1 className="w-full text-center font-normal text-3xl text-foreground tracking-tight sm:text-4xl">
         {greeting.title}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveLegacySettingsRedirect } from "./legacySettingsRoutes";
+import { LEGACY_SETTINGS_PAGES, resolveLegacySettingsRedirect } from "./legacySettingsRoutes";
 import {
   SETTINGS_NAV_GROUPS,
   SETTINGS_SEARCH_ITEMS,
@@ -27,8 +27,6 @@ const routeSource = (slug: string): string | undefined =>
   routeSources[`../../routes/_chat.settings.${slug}.tsx`];
 
 const NAV_PATHS = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
-// Routes with no nav row. Scheduled tasks moved to Automations: the old route only redirects.
-const PAGES_OUTSIDE_NAV: readonly SettingsPath[] = ["/settings/scheduled-tasks"];
 
 /** The block of a settings page inside the shared page panel. */
 function pageBlock(source: string, page: string): string {
@@ -39,28 +37,36 @@ function pageBlock(source: string, page: string): string {
 }
 
 describe("settings pages", () => {
-  it("lists every page once in the nav, in concern groups", () => {
+  it("lists exactly the 12 tabs, each group with a heading", () => {
     expect(new Set(NAV_PATHS).size).toBe(NAV_PATHS.length);
-    expect([...NAV_PATHS, ...PAGES_OUTSIDE_NAV].toSorted()).toEqual(
+    expect(NAV_PATHS.map((path) => SETTINGS_SECTION_LABELS[path])).toEqual([
+      "General",
+      "Appearance",
+      "Chats",
+      "AI accounts",
+      "Local models",
+      "Agents",
+      "Code",
+      "Project",
+      "Computers",
+      "Capture",
+      "Shortcuts",
+      "System",
+    ]);
+    expect(NAV_PATHS.toSorted()).toEqual(
       (Object.keys(SETTINGS_SECTION_LABELS) as SettingsPath[]).toSorted(),
     );
     expect(SETTINGS_NAV_GROUPS.map((group) => group.heading)).toEqual([
-      null,
+      "App",
       "AI",
-      "Code",
-      "Connections",
-      null,
+      "Work",
+      "Device",
     ]);
   });
 
-  it.each([...NAV_PATHS, ...PAGES_OUTSIDE_NAV])("%s has a route file", (path) => {
+  it.each(NAV_PATHS)("%s has a route file", (path) => {
     const slug = path.replace("/settings/", "");
     expect(routeSource(slug)).toBeDefined();
-  });
-
-  it("puts Models beside Providers under AI", () => {
-    const agents = SETTINGS_NAV_GROUPS.find((group) => group.heading === "AI");
-    expect(agents?.paths.slice(0, 2)).toEqual(["/settings/providers", "/settings/models"]);
   });
 
   it("points every search item at a page in the nav", () => {
@@ -82,14 +88,11 @@ describe("settings pages", () => {
 
     // Page, then the component its panel renders. The shared panel is scanned per page block.
     const rows: ReadonlyArray<readonly [string, string, string]> = [
-      ["API keys", "general", "<ApiKeysSettings"],
-      ["Voice", "general", "<VoiceSettingsRow"],
       ["Usage analytics", "general", "<UsageAnalyticsSettings"],
       ["Login item", "general", "<LoginItemSettings"],
-      ["Skill folders", "chat", "SkillFoldersEditor"],
-      ["Reasoning effort", "threads", "<ReasoningEffortSettings"],
-      ["Cache", "maintenance", "<CacheSettings"],
-      ["Settings backup", "maintenance", "<SettingsBackupSettings"],
+      ["Skill folders", "threads", "SkillFoldersEditor"],
+      ["Cache", "system", "<CacheSettings"],
+      ["Settings backup", "system", "<SettingsBackupSettings"],
       ["Reset section button", "general", "<ResetSectionButton"],
     ];
     it.each(rows)("%s renders on the %s page", (_label, page, tag) => {
@@ -103,6 +106,7 @@ describe("settings pages", () => {
         "PcAdvisorCard",
         "ModelCompareCard",
         "OllamaAccountNotice",
+        "ArtificialAnalysisKeySettings",
       ]) {
         expect(models).toContain(`<${card}`);
       }
@@ -112,33 +116,55 @@ describe("settings pages", () => {
       expect(sourceControl).toContain("<GitHubAccountSettings");
       expect(sourceControl).toContain("<GitHubTokenSettings");
       expect(read("ConnectionsSettings.tsx")).toContain("<GitHubRoutingSettings");
+      expect(read("SettingsTabPanels.tsx")).toContain("<VoiceSettingsRow");
+      expect(read("ProjectDefaultsSettings.tsx")).toContain("<ReasoningEffortSettings");
     });
   });
 });
 
 describe("old settings links", () => {
   it.each([
-    ["/settings/integrations", "", "/settings/browser"],
-    ["/settings/storage", "", "/settings/maintenance"],
-    ["/settings/connections", "", "/settings/environments"],
-    ["/settings/integrations", "#device-hub", "/settings/devices"],
-    ["/settings/integrations", "#devices", "/settings/devices"],
-    ["/settings/storage", "#storage-worktrees", "/settings/worktrees"],
-    ["/settings/storage", "#storage-artifacts", "/settings/maintenance"],
-    ["/settings/connections", "#network-access", "/settings/access"],
-    ["/settings/connections", "#remote-environments", "/settings/environments"],
-  ])("%s%s redirects to %s", (pathname, hash, expected) => {
-    expect(resolveLegacySettingsRedirect(pathname, hash)).toBe(expected);
+    ["chat", "threads", "composer"],
+    ["diffs", "source-control", "diffs"],
+    ["worktrees", "source-control", "storage-worktrees"],
+    ["browser", "agents", "browser-access"],
+    ["integrations", "agents", "browser-access"],
+    ["devices", "agents", "devices"],
+    ["tools", "agents", "tools"],
+    ["access", "environments", "network-access-section"],
+    ["connections", "environments", ""],
+    ["limits", "system", "task-limits"],
+    ["maintenance", "system", ""],
+    ["storage", "system", "storage-artifacts"],
+    ["labs", "system", "labs"],
+    ["about", "system", "about"],
+    ["archived", "system", "archive"],
+  ])("/settings/%s opens /settings/%s#%s", (slug, to, hash) => {
+    expect(resolveLegacySettingsRedirect(`/settings/${slug}`, "")).toEqual({
+      to: `/settings/${to}`,
+      hash,
+    });
+    // The old route must still match, or the link shows "not found" before the redirect runs.
+    expect(routeSource(slug)).toContain(`createFileRoute("/_chat/settings/${slug}")({})`);
+  });
+
+  it("covers every old page in the table above", () => {
+    expect(Object.keys(LEGACY_SETTINGS_PAGES)).toHaveLength(15);
+  });
+
+  it.each([
+    ["/settings/integrations", "#device-hub", "/settings/agents", "device-hub"],
+    ["/settings/storage", "#storage-worktrees", "/settings/source-control", "storage-worktrees"],
+    ["/settings/connections", "#network-access", "/settings/environments", "network-access"],
+    ["/settings/about", "#update-track", "/settings/general", "update-track"],
+    ["/settings/devices", "#agent-device-access", "/settings/agents", "device-hub"],
+    ["/settings/chat", "#unknown", "/settings/threads", "unknown"],
+  ])("%s%s follows the row to %s", (pathname, hash, to, anchor) => {
+    expect(resolveLegacySettingsRedirect(pathname, hash)).toEqual({ to, hash: anchor });
   });
 
   it("leaves current pages alone", () => {
-    expect(resolveLegacySettingsRedirect("/settings/browser", "")).toBeNull();
+    expect(resolveLegacySettingsRedirect("/settings/agents", "")).toBeNull();
     expect(resolveLegacySettingsRedirect("/settings/general", "#theme")).toBeNull();
-  });
-
-  it("keeps a stub route for each old page so the link still matches", () => {
-    for (const slug of ["integrations", "storage", "connections"]) {
-      expect(routeSource(slug)).toContain(`createFileRoute("/_chat/settings/${slug}")`);
-    }
   });
 });

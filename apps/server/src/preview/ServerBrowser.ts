@@ -472,7 +472,7 @@ const make = Effect.gen(function* () {
     if (profileId === SHARED_BROWSER_PROFILE_ID && !(await sharedBrowserEnabled()))
       throw new ServerBrowserPage.ServerBrowserOperationError(
         "SharedBrowserDisabledError",
-        "Shared browser access is off. Enable Shared browser and AI browser access in Settings > Browser.",
+        "Shared browser access is off. Enable Shared browser and AI browser access in Settings > Agents.",
       );
   };
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
@@ -2606,7 +2606,7 @@ const make = Effect.gen(function* () {
           if (!(await sharedBrowserEnabled()))
             throw new SharedBrowserSetupError({
               code: "disabled",
-              message: "Enable Shared browser in Settings > Integrations, then try again.",
+              message: "Enable Shared browser in Settings > Agents, then try again.",
             });
           await contexts.contextFor(SHARED_BROWSER_PROFILE_ID);
         },

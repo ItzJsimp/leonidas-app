@@ -54,6 +54,13 @@ export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const homeDirectory = yield* HostProcess.HomeDirectory;
   return yield* Effect.sync((): DesktopPreReadyElectronOptions["Service"] => {
+    DesktopEarlyElectronStartup.applyEarlyMotionPreference({
+      env: process.env,
+      homeDirectory,
+      joinPath: NodePath.join,
+      commandLine: Electron.app.commandLine,
+      readFileString: (path) => NodeFS.readFileSync(path, "utf8"),
+    });
     const linuxPasswordStoreCommandLine =
       platform === "linux"
         ? readCommandLineSwitchValue(Electron.app.commandLine, "password-store")
