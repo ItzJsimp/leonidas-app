@@ -1,5 +1,5 @@
 import type { ProviderInstanceId } from "@t3tools/contracts";
-import { CheckIcon, ChevronRightIcon, GemIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, ThumbsUpIcon } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { rovingGroup } from "~/lib/rovingGroup";
 import { cn } from "~/lib/utils";
@@ -134,12 +134,12 @@ function ChoiceList(props: {
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="min-w-0 truncate">{choice.label}</span>
                 <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground/70">
-                  {choice.isDefault ? "Default" : choice.isBestEffort ? null : choice.note}
+                  {choice.isDefault ? "Default" : choice.note}
                   {choice.isBestEffort ? (
-                    <span className="flex items-center gap-1 text-foreground">
-                      <GemIcon className="size-3 shrink-0" aria-hidden="true" />
-                      Best effort
-                    </span>
+                    <>
+                      <ThumbsUpIcon className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="sr-only">Best effort</span>
+                    </>
                   ) : null}
                   {choice.selected ? (
                     <CheckIcon className="size-3.5 shrink-0 text-foreground" aria-hidden="true" />

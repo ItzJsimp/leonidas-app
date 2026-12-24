@@ -52,9 +52,8 @@ export function EffortNumbersCard(props: {
       ))}
       {price === null ? null : <span className="text-muted-foreground">{price}</span>}
       {props.isBestEffort ? (
-        <span className="max-w-52 text-muted-foreground">
-          Best effort for this model: the most score for its cost among these levels. Data from
-          Artificial Analysis.
+        <span className="text-2xs text-muted-foreground">
+          Best score for its cost, Artificial Analysis
         </span>
       ) : null}
     </div>
