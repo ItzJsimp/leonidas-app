@@ -1,6 +1,8 @@
 // Replays synthetic turn-item.updated streams through the real client reducer, one thread, newest state only
 // (as threads.ts keeps it). Samples heap, RSS and GC pauses; writes heap snapshots to --snapdir (never in the repo).
 //   node --expose-gc --experimental-strip-types reducer-stream-bench.mjs --minutes 32 --snapdir <dir> --out samples.jsonl
+// Add --wire to send each item through the server's projectTurnItemForWire first, as every real client gets it.
+// Without it the bench feeds raw items that no client receives.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeV8 from "node:v8";
@@ -21,6 +23,9 @@ const { applyOrchestrationV2ProjectionEvent } = await imp(
 const { ThreadId, RunId, TurnItemId, ProjectId, ProviderInstanceId, MessageId } = await imp(
   "packages/contracts/src/index.ts",
 );
+const { projectTurnItemForWire } = argv.includes("--wire")
+  ? await imp("apps/server/src/orchestration-v2/WireProjection.ts")
+  : { projectTurnItemForWire: (item) => item };
 const DateTime = await imp("packages/client-runtime/node_modules/effect/dist/DateTime.js");
 
 const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
@@ -147,7 +152,9 @@ const sample = (tag) => {
 const snap = (n) => NodeV8.writeHeapSnapshot(NodePath.join(snapDir, `snap-${n}.heapsnapshot`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const apply = (payload) => {
-  const wire = JSON.parse(JSON.stringify(payload, (k, v) => (v && v._isDateTime ? v : v))); // fresh copy per event, as from the socket
+  const wire = JSON.parse(
+    JSON.stringify(projectTurnItemForWire(payload), (k, v) => (v && v._isDateTime ? v : v)),
+  ); // fresh copy per event, as from the socket
   // DateTime values do not survive JSON; keep the originals so the reducer sees the same shapes.
   wire.startedAt = payload.startedAt;
   wire.completedAt = payload.completedAt;
