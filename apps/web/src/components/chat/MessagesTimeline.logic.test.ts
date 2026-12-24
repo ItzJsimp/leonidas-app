@@ -1370,34 +1370,44 @@ describe("deriveMessagesTimelineRows", () => {
     expect(files("assistant-3")).toEqual(["c.ts:1"]);
   });
 
-  it("hides mid-run progress lines unless step updates are on", () => {
+  describe("simple activity", () => {
     const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`;
-    const message = (
-      id: string,
-      role: "user" | "assistant",
-      second: number,
-      streaming = false,
-    ) => ({
+    const message = (id: string, role: "user" | "assistant", second: number) => ({
       id: `${id}-entry`,
       kind: "message" as const,
       createdAt: at(second),
       message: {
         id: id as never,
         role,
-        text: id === "step-1" ? "Reading the code first.\nMore detail." : id,
+        text: id,
         runId: "turn-1" as never,
         ...(role === "user" ? { inputIntent: "turn_start" as const } : {}),
         createdAt: at(second),
         updatedAt: at(second),
-        streaming,
+        streaming: false,
       },
     });
-    const input = {
-      timelineEntries: [
-        message("user-1", "user", 0),
-        message("step-1", "assistant", 2),
-        message("answer", "assistant", 6, true),
-      ],
+    const work = (
+      id: string,
+      second: number,
+      toolLifecycleStatus: "completed" | "failed" | "inProgress" = "completed",
+    ) => ({
+      id: `${id}-entry`,
+      kind: "work" as const,
+      createdAt: at(second),
+      entry: {
+        id,
+        createdAt: at(second),
+        runId: "turn-1" as never,
+        label: id,
+        tone: "tool" as const,
+        itemType: "command_execution" as const,
+        command: id,
+        toolLifecycleStatus,
+      },
+    });
+    const input = (entries: ReadonlyArray<ReturnType<typeof message | typeof work>>) => ({
+      timelineEntries: [message("user-1", "user", 0), ...entries],
       latestRun: {
         runId: "turn-1" as never,
         status: "running" as const,
@@ -1408,16 +1418,66 @@ describe("deriveMessagesTimelineRows", () => {
       activeTurnStartedAt: at(0),
       turnDiffSummaries: [],
       supportsConversationRollback: false,
+      simpleActivity: true,
+    });
+    const liveLine = (rows: ReturnType<typeof deriveMessagesTimelineRows>) => {
+      const row = rows.at(-1);
+      return row?.kind === "working" ? row.live : undefined;
     };
 
-    const quiet = deriveMessagesTimelineRows(input);
-    expect(quiet.some((row) => row.id === "step-1-entry")).toBe(false);
-    expect(quiet.some((row) => row.id === "answer-entry")).toBe(true);
-    const live = quiet.find((row) => row.kind === "working" || row.kind === "thinking");
-    expect(live && "stepNote" in live ? live.stepNote : undefined).toBe("Reading the code first.");
+    it("keeps the agent's text and shows the steps as one trailing line", () => {
+      const rows = deriveMessagesTimelineRows(
+        input([work("read", 1), message("note", "assistant", 2), work("test", 3, "inProgress")]),
+      );
 
-    const loud = deriveMessagesTimelineRows({ ...input, showStepUpdates: true });
-    expect(loud.some((row) => row.id === "step-1-entry")).toBe(true);
+      expect(rows.map((row) => row.kind)).toEqual(["message", "message", "working"]);
+      expect(liveLine(rows)?.entry?.id).toBe("test");
+      expect(liveLine(rows)?.expanded).toBe(false);
+    });
+
+    it("stops naming a finished step once the agent writes after it", () => {
+      const between = deriveMessagesTimelineRows(input([work("read", 1)]));
+      expect(liveLine(between)?.entry?.id).toBe("read");
+
+      const writing = deriveMessagesTimelineRows(
+        input([work("read", 1), message("note", "assistant", 2)]),
+      );
+      expect(liveLine(writing)?.entry).toBeUndefined();
+    });
+
+    it("keeps a failed call in the chat", () => {
+      const rows = deriveMessagesTimelineRows(
+        input([work("broken", 1, "failed"), work("test", 2, "inProgress")]),
+      );
+
+      expect(
+        rows.flatMap((row) => (row.kind === "work" ? row.groupedEntries.map((e) => e.id) : [])),
+      ).toEqual(["broken"]);
+    });
+
+    it("lists the hidden steps when the line is opened", () => {
+      const entries = [work("read", 1), work("test", 2, "inProgress")];
+      const groupId = liveLine(deriveMessagesTimelineRows(input(entries)))?.groupId;
+      const rows = deriveMessagesTimelineRows({
+        ...input(entries),
+        expandedWorkGroupIds: new Set([groupId!]),
+      });
+
+      const opened = rows.at(-1);
+      expect(opened?.kind === "work" ? opened.groupedEntries.map((e) => e.id) : []).toEqual([
+        "read",
+        "test",
+      ]);
+    });
+
+    it("leaves every step listed when activity is detailed", () => {
+      const rows = deriveMessagesTimelineRows({
+        ...input([work("read", 1), message("note", "assistant", 2)]),
+        simpleActivity: false,
+      });
+
+      expect(rows.some((row) => row.kind === "work" || row.kind === "work-toggle")).toBe(true);
+    });
   });
 
   it("folds the first assistant message and settled work before the terminal response", () => {
@@ -5644,8 +5704,9 @@ describe("replies and answers around questions", () => {
       true,
     );
     const ids = rows.map((row) => row.id);
-    expect(ids).toEqual(expect.arrayContaining(["before", "question", "after", "latest"]));
-    expect(ids).not.toContain("progress");
+    expect(ids).toEqual(
+      expect.arrayContaining(["before", "question", "after", "progress", "latest"]),
+    );
   });
 
   it("folds only tool calls between settled question rounds", () => {

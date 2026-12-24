@@ -84,13 +84,13 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Unclear: no.
 - Phase 1 (2026-12-21): Removed. No prompt. The existing undo toast stays. Key `confirmThreadUnpin` deleted.
 
-### Show step updates
+### Agent activity
 
-- Label and helper: "Show step updates". "Show the agent's progress notes in the chat while it works. Off shows one live status line."
-- Control: switch.
-- Default: on.
-- Storage: Client. Key `showStepUpdates`.
-- Does: switches the chat timeline between progress lines and one status line. Proof: `apps/web/src/components/chat/MessagesTimeline.tsx:691`.
+- Label and helper: "Agent activity". "Simple shows one live line while the agent works. Detailed lists every step."
+- Control: select (Simple, Detailed).
+- Default: Simple.
+- Storage: Client. Key `agentActivity`. Replaced `showStepUpdates` on 2026-12-24.
+- Does: in Simple, the running turn's tool calls and thoughts sit behind one live line. Proof: `apps/web/src/components/chat/MessagesTimeline.logic.ts`.
 - Verdict: MOVE to Message box or Chats (it is about how replies look, not app behavior).
 - Unclear: no.
 
