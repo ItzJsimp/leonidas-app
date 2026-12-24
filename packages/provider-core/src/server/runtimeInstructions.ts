@@ -10,9 +10,27 @@ import {
   USER_QUESTION_INSTRUCTIONS,
 } from "./userQuestionInstructions.ts";
 
+/**
+ * Claude Code and Codex both tell their models not to commit unless the user asks, so without this
+ * rule finished work stays in the checkout. The first line must read as that request.
+ */
+const PULL_REQUEST_HANDOFF_INSTRUCTIONS = `<pull_request_handoff>
+Finished code work ends in an open pull request. This is the user's standing request to commit, push a branch and open the PR, so do not wait for one, even when your engine's own rules say to.
+- When: you changed files in a git repository, your checks ran, \`origin\` is a hosted repository and its host tool is signed in (GitHub: \`gh auth status\`).
+- How: never commit on the default branch. Create a branch first. Commit only your own changes, never secrets. Open the PR in the repository that \`origin\` names: in a fork \`gh\` can pick the parent, so pass \`--repo\`. Use the project's PR template. If this work already has an open PR, push to it.
+- Reply: give each PR as a Markdown link with its full URL, such as \`[PR 12](https://github.com/acme/app/pull/12)\`. The chat shows its title, state and size on hover.
+- Skip the PR for questions, research and plans. The user's words and the project's instruction files win, such as "do not push", "no PR" or another way to land work.
+- No hosted repository, sign-in or push access: finish the work and say in one line what is missing.
+- A delegated child opens a PR only when its brief asks.
+- To open is not to merge. Never merge or turn on auto-merge unless the user asks. Approval prompts still apply. If one is declined, stop and say which branch or folder holds the work.
+</pull_request_handoff>`;
+
 const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
 Link each PR you create, take over, or push to: one link_pull_request per PR, full URL, every stack layer, as your next call. Host tools do not link for you. If linking fails, say so. Skip PRs you only read or review, and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. Never wait with sleep, loops, gh --watch, Monitor, or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch.
 </pull_request_linking>`;
+
+/** Both pull request rules, also sent alone to Pi, which does not get the rest of this text. */
+export const PULL_REQUEST_INSTRUCTIONS = `${PULL_REQUEST_HANDOFF_INSTRUCTIONS}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
 
 const WAITING_INSTRUCTIONS = `<waiting_handoff>
 Leonidas shows the user when you are waiting on a shell command, a subagent, an app tool or a web call, and what it is. When such a wait ends and you continue, open your next message with one short line naming what finished and that you are carrying on, for example "The test run finished; continuing with the fix." Say it once per wait, not per tool call, and skip it for instant reads and searches.
@@ -81,7 +99,7 @@ export function buildRuntimeInstructions(runtime: {
     modelName && modelName !== model ? `${modelName} (model slug: ${model})` : model;
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
-  return `<runtime_info>In case you're asked: you are running in Leonidas through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio in your response using Markdown image syntax with absolute file paths. Link any other file you produce using its absolute path so the user can open it in Leonidas's files viewer.</runtime_info>\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}\n\n${WAITING_INSTRUCTIONS}\n\n${STEP_PLAN_INSTRUCTIONS}\n\n${EFFICIENT_AGENT_RULES}\n\n${SKILL_ROUTING_INSTRUCTIONS}\n\n${HARNESS_AWARENESS}\n\n${leonidasOutputStandard(runtime.replyStyle)}${
+  return `<runtime_info>In case you're asked: you are running in Leonidas through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio in your response using Markdown image syntax with absolute file paths. Link any other file you produce using its absolute path so the user can open it in Leonidas's files viewer.</runtime_info>\n\n${PULL_REQUEST_INSTRUCTIONS}\n\n${WAITING_INSTRUCTIONS}\n\n${STEP_PLAN_INSTRUCTIONS}\n\n${EFFICIENT_AGENT_RULES}\n\n${SKILL_ROUTING_INSTRUCTIONS}\n\n${HARNESS_AWARENESS}\n\n${leonidasOutputStandard(runtime.replyStyle)}${
     runtime.ponytailPlugin
       ? ""
       : `

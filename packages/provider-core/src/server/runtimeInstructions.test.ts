@@ -35,6 +35,17 @@ describe("buildRuntimeInstructions", () => {
       expect(prompt).toContain("leo_plan_update");
     }
   });
+  it("makes an open, linked pull request the normal end of code work on every harness", () => {
+    for (const harness of ["Codex", "Claude Code", "Cursor", "Grok", "Muse Code", "OpenCode"]) {
+      const prompt = buildRuntimeInstructions({ harness });
+      expect(prompt).toContain("Finished code work ends in an open pull request");
+      expect(prompt).toContain("the user's standing request to commit, push a branch");
+      expect(prompt).toContain("[PR 12](https://github.com/acme/app/pull/12)");
+      expect(prompt).toContain("the project's instruction files win");
+      expect(prompt).toContain("Never merge or turn on auto-merge unless the user asks");
+    }
+  });
+
   it("requires explicit registration of every PR and stack layer", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex" });
     expect(instructions).toContain("one link_pull_request per PR, full URL, every stack layer");
