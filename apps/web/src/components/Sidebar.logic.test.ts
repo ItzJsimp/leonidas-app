@@ -70,6 +70,7 @@ import {
   threadActivityTimestamp,
   waitingLabel,
   sidebarClockNow,
+  resolveSidebarHeadingStatus,
 } from "./Sidebar.logic";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
@@ -2762,5 +2763,35 @@ describe("addRecentSearch", () => {
     expect(next).toHaveLength(RECENT_SEARCH_LIMIT);
     expect(next[0]).toBe("fresh");
     expect(next).not.toContain(`q${RECENT_SEARCH_LIMIT - 1}`);
+  });
+});
+
+describe("resolveSidebarHeadingStatus", () => {
+  const chat = (status: string, extra: object = {}) =>
+    ({
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      pendingSubagentRequest: undefined,
+      blockedOnThreadWait: false,
+      runtime: null,
+      latestRun: { status, completedAt: "2026-11-19T10:00:00.000Z" },
+      ...extra,
+    }) as unknown as Parameters<typeof resolveSidebarHeadingStatus>[0][number];
+  const resolve = (chats: ReturnType<typeof chat>[], lastVisitedAt?: string) =>
+    resolveSidebarHeadingStatus(chats, {
+      now: "2026-11-19T11:00:00.000Z",
+      lastVisitedAt: () => lastVisitedAt,
+    });
+  const unread = "2026-11-19T09:00:00.000Z";
+
+  it("shows the most urgent hidden status", () => {
+    const chats = [chat("completed"), chat("completed", { hasPendingApprovals: true })];
+    expect(resolve(chats, unread)).toBe("approval");
+  });
+
+  it("shows unread finishes and stays quiet for seen or stopped ones", () => {
+    expect(resolve([chat("completed")], unread)).toBe("done");
+    expect(resolve([chat("completed")], "2026-11-19T10:30:00.000Z")).toBeNull();
+    expect(resolve([chat("interrupted")], unread)).toBeNull();
   });
 });

@@ -162,6 +162,8 @@ export type SidebarListItem =
       readonly id: string;
       readonly label: string;
       readonly count: number;
+      /** Set only while collapsed. */
+      readonly status?: SidebarHeadingStatus | null;
     };
 
 export function sidebarListItemId(item: SidebarListItem): string {
@@ -1004,6 +1006,45 @@ export function resolveSidebarV2TopStatus(input: {
     return "woke";
   }
   return input.isUnread ? "done" : null;
+}
+
+// Most urgent first: what a collapsed heading shows when its chats differ.
+const SIDEBAR_HEADING_STATUSES = [
+  "approval",
+  "input",
+  "failed",
+  "limited",
+  "woke",
+  "done",
+  "working",
+] as const;
+
+export type SidebarHeadingStatus = (typeof SIDEBAR_HEADING_STATUSES)[number];
+
+/** The one status a collapsed heading shows. Finishes already seen stay quiet. */
+export function resolveSidebarHeadingStatus(
+  threads: ReadonlyArray<
+    SidebarThreadStatusInput & Parameters<typeof isSidebarThreadUnreadOrWoke>[0]
+  >,
+  opts: {
+    readonly now: string;
+    readonly lastVisitedAt: (index: number) => string | undefined;
+  },
+): SidebarHeadingStatus | null {
+  const found = new Set<SidebarV2TopStatusKind | null>(
+    threads.map((thread, index) => {
+      const { isUnread, isWoke } = isSidebarThreadUnreadOrWoke(thread, {
+        now: opts.now,
+        lastVisitedAt: opts.lastVisitedAt(index),
+      });
+      return resolveSidebarV2TopStatus({
+        status: resolveSidebarThreadStatus(thread),
+        isUnread: isUnread && thread.latestRun?.status === "completed",
+        isWoke,
+      });
+    }),
+  );
+  return SIDEBAR_HEADING_STATUSES.find((status) => found.has(status)) ?? null;
 }
 
 export function shouldShowSidebarV2Duration(status: SidebarThreadStatus): boolean {
