@@ -1,4 +1,6 @@
 import type { LocalModelRow, LocalModelsState } from "@t3tools/contracts";
+import { ArtificialAnalysisKeySettings } from "./ApiKeysSettings";
+import { searchableSetting } from "./settingsSearch";
 import { useMemo, useState } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
@@ -438,6 +440,9 @@ export function ModelsSettingsPanel() {
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
+      <SettingsSection {...searchableSetting("artificial-analysis-key")}>
+        <ArtificialAnalysisKeySettings />
+      </SettingsSection>
     </SettingsPageContainer>
   );
 }

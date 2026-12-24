@@ -302,7 +302,6 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const sidebarThreadSortOrder = useClientSettings((settings) => settings.sidebarThreadSortOrder);
-  const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
   const clearComposerDraftForThread = useComposerDraftStore((store) => store.clearDraftThread);
   const clearProjectDraftThreadById = useComposerDraftStore(
     (store) => store.clearProjectDraftThreadById,
@@ -890,7 +889,7 @@ export function useThreadActions() {
     const localApi = readLocalApi();
     const resolved = resolveThreadTarget(target);
 
-    if (confirmThreadDelete && localApi) {
+    if (localApi) {
       const title = resolved?.thread.title ?? "this chat";
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(

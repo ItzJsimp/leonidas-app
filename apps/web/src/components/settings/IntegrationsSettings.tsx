@@ -2,8 +2,11 @@ import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { CalendarSettingsSection } from "../calendar/CalendarSettingsSection";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
-import { ScopedSwitch } from "./ScopedSwitch";
+import {
+  useScopedSettings,
+  useScopedSettingsMixed,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 import { DeviceHostsSettings } from "./DeviceHostsSettings";
 /**
  * Integrations settings - preferences for surfaces Leonidas embeds rather than
@@ -118,7 +121,6 @@ import {
 } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
-import { SharedBrowserSetting } from "./SharedBrowserSetting";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { BrowserImportWizard, type WizardTarget } from "./BrowserImportWizard";
 import type { ImportOutcome } from "./browserImportWizard.logic";
@@ -490,40 +492,29 @@ function BrowserAppearanceSetting({ disabled }: { readonly disabled: boolean }) 
 }
 
 function BrowserRecordingInputSettings({ disabled }: { readonly disabled: boolean }) {
-  const showKeys = useClientSettings((settings) => settings.browserRecordingShowKeyPresses);
-  const showMouse = useClientSettings((settings) => settings.browserRecordingShowMousePresses);
+  const showInput = useClientSettings(
+    (settings) =>
+      settings.browserRecordingShowKeyPresses || settings.browserRecordingShowMousePresses,
+  );
   const updateSettings = useUpdatePrimarySettings();
   return (
-    <>
-      <SettingsRow
-        {...searchableSetting("browser-recording-key-presses")}
-        description="Show the keys you press in new recordings. Password fields are not shown."
-        control={
-          <Switch
-            disabled={disabled}
-            checked={showKeys}
-            aria-label="Show key presses in recordings"
-            onCheckedChange={(checked) =>
-              updateSettings({ browserRecordingShowKeyPresses: Boolean(checked) })
-            }
-          />
-        }
-      />
-      <SettingsRow
-        {...searchableSetting("browser-recording-mouse-presses")}
-        description="Show mouse clicks and held buttons in new recordings."
-        control={
-          <Switch
-            disabled={disabled}
-            checked={showMouse}
-            aria-label="Show mouse presses in recordings"
-            onCheckedChange={(checked) =>
-              updateSettings({ browserRecordingShowMousePresses: Boolean(checked) })
-            }
-          />
-        }
-      />
-    </>
+    <SettingsRow
+      {...searchableSetting("browser-recording-key-presses")}
+      description="Keys and mouse clicks show in new recordings. Password fields do not."
+      control={
+        <Switch
+          disabled={disabled}
+          checked={showInput}
+          aria-label="Show my input in recordings"
+          onCheckedChange={(checked) =>
+            updateSettings({
+              browserRecordingShowKeyPresses: Boolean(checked),
+              browserRecordingShowMousePresses: Boolean(checked),
+            })
+          }
+        />
+      }
+    />
   );
 }
 
@@ -574,6 +565,8 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
   );
 }
 
+const DEVICE_ACCESS_LABELS = { off: "Off", me: "Only me", ai: "Me and the AI" } as const;
+
 function DeviceIntegrationSettings() {
   const { search, environment: selected } = useSettingsScope();
   const settings = useScopedSettings();
@@ -608,6 +601,10 @@ function DeviceIntegrationControls({
   const projectScope = scope.kind === "project" || scope.kind === "checkout";
   const anyHubEnabled = connectedEnvironments.some(
     (environment) => environment.serverConfig?.settings.enableDeviceSupport,
+  );
+  const access = !enabled ? "off" : agentAccessEnabled ? "ai" : "me";
+  const mixedAccess = useScopedSettingsMixed(
+    projectScope ? ["enableAgentDeviceAccess"] : ["enableDeviceSupport", "enableAgentDeviceAccess"],
   );
   const configure = useAtomCommand(deviceEnvironment.configure, { reportFailure: false });
   const list = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
@@ -775,8 +772,12 @@ function DeviceIntegrationControls({
       <SettingsRow
         {...searchableSetting("device-hub")}
         serverScoped
-        settingKeys={["enableDeviceSupport"]}
-        description={deviceHubDescription}
+        settingKeys={
+          projectScope
+            ? ["enableAgentDeviceAccess"]
+            : ["enableDeviceSupport", "enableAgentDeviceAccess"]
+        }
+        description={agentAccessEnabled ? agentDeviceDescription : deviceHubDescription}
         control={
           <>
             <DeviceToolVersions
@@ -784,26 +785,47 @@ function DeviceIntegrationControls({
               kind="hub"
               tools={state.hosts.find((host) => host.kind === "local")?.tools}
             />
+            {agentAccessEnabled ? (
+              <DeviceToolVersions
+                action={versionActions("agent")}
+                kind="agent"
+                tools={state.hosts.find((host) => host.kind === "local")?.tools}
+              />
+            ) : null}
             {pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null}
-            <ScopedSwitch
-              settingKeys={["enableDeviceSupport"]}
-              checked={enabled}
+            {pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null}
+            <Select
+              value={mixedAccess ? null : access}
               disabled={
                 !canConfigure ||
-                projectScope ||
-                !loaded ||
-                !environmentId ||
-                busy ||
-                pending !== null
+                connectedEnvironments.length === 0 ||
+                pending !== null ||
+                (projectScope ? !anyHubEnabled : !loaded || !environmentId || busy)
               }
-              aria-label="Device hub"
-              onCheckedChange={(checked) =>
-                void update("hub", {
-                  enabled: Boolean(checked),
-                  ...(checked ? {} : { agentAccessEnabled: false }),
-                })
-              }
-            />
+              onValueChange={(value) => {
+                if (value !== "off" && value !== "me" && value !== "ai") return;
+                if (projectScope) updateSettings({ enableAgentDeviceAccess: value === "ai" });
+                else
+                  void update(value === "ai" && enabled ? "agent" : "hub", {
+                    enabled: value !== "off",
+                    agentAccessEnabled: value === "ai",
+                  });
+              }}
+            >
+              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Device access">
+                <SelectValue>{mixedAccess ? "Mixed" : DEVICE_ACCESS_LABELS[access]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {/* A project can only add or remove the AI. The computer turns devices on. */}
+                {(projectScope ? (["me", "ai"] as const) : (["off", "me", "ai"] as const)).map(
+                  (value) => (
+                    <SelectItem hideIndicator key={value} value={value}>
+                      {DEVICE_ACCESS_LABELS[value]}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectPopup>
+            </Select>
           </>
         }
       />
@@ -822,38 +844,6 @@ function DeviceIntegrationControls({
           {platformRows}
         </div>
       )}
-      <SettingsRow
-        {...searchableSetting("agent-device-access")}
-        serverScoped
-        settingKeys={["enableAgentDeviceAccess"]}
-        description={agentDeviceDescription}
-        control={
-          <>
-            <DeviceToolVersions
-              action={versionActions("agent")}
-              kind="agent"
-              tools={state.hosts.find((host) => host.kind === "local")?.tools}
-            />
-            {pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null}
-            <ScopedSwitch
-              settingKeys={["enableAgentDeviceAccess"]}
-              checked={agentAccessEnabled}
-              disabled={
-                !canConfigure ||
-                connectedEnvironments.length === 0 ||
-                (!projectScope && (!loaded || !anyHubEnabled || busy)) ||
-                pending !== null
-              }
-              aria-label="AI device access"
-              onCheckedChange={(checked) =>
-                projectScope
-                  ? updateSettings({ enableAgentDeviceAccess: Boolean(checked) })
-                  : void update("agent", { agentAccessEnabled: Boolean(checked) })
-              }
-            />
-          </>
-        }
-      />
       {environmentId ? (
         <DeviceHostUpdates
           state={{ ...state, hosts: state.hosts.filter((host) => host.kind === "local") }}
@@ -1516,9 +1506,6 @@ export function IntegrationsSettingsPanel({ view }: { readonly view: "browser" |
           {/* Server-authoritative agent access is scoped by the header selection;
               the preview defaults below are device-local and ignore it. */}
           <ProjectDefaultsSettings category="integrations" />
-          <SettingsSection title="Website logins">
-            <SharedBrowserSetting />
-          </SettingsSection>
           <SettingsSection id="browser" title="Browser">
             {previewDefaultsDisabled ? (
               <SettingsUnavailableGroup message="Available only in the desktop app. Open Leonidas on your computer to use this.">

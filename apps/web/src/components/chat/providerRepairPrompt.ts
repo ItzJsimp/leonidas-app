@@ -14,7 +14,7 @@ export function buildProviderRepairPrompt(
       ? [
           `Run \`${cli} --version\`. Expect a version number.`,
           `If it fails, reinstall the CLI${reinstall}. Then run \`${cli} --version\` again.`,
-          `In Leonidas, open Settings > AI services > ${provider.displayName}, then click Check again.`,
+          `In Leonidas, open Settings > AI accounts > ${provider.displayName}, then click Check again.`,
         ]
       : readiness.action === "sign_in"
         ? [

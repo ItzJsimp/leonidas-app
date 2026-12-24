@@ -16,12 +16,11 @@ export function ShowTabsSection() {
   const { shown, toggle } = useRailShowAnyway(active?.id);
   if (active?.type === "business" || active?.type === "trading") return null;
   return (
-    <SettingsSection id="appearance-tabs" title="Tabs">
+    <SettingsSection id="appearance-tabs" title="Show in sidebar">
       {BUSINESS_TAB_SWITCHES.map((tab) => (
         <SettingsRow
           key={tab.id}
           title={tab.title}
-          description="Show in this workspace"
           control={
             <Switch
               checked={shown.includes(tab.id)}

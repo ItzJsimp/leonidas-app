@@ -6,6 +6,7 @@ Reference for every Leonidas Settings tab, row, default and scope. Agents read t
 
 - [inventory-app-and-ai.md](./inventory-app-and-ai.md): General, Appearance, Message box, Changes, Keyboard shortcuts, Screenshots, Chats, Browser, Devices, Tools, Scheduled tasks.
 - [inventory-agents-code-system.md](./inventory-agents-code-system.md): AI services, Models, Project, Git, Separate copies, Computers, Sharing and access, Task limits, Maintenance, Labs, About, Archived chats. It also explains the scope model (all computers, one computer, project, checkout).
+- [design-audit-2026-12-23.md](./design-audit-2026-12-23.md): the audit of the built 12-tab layout.
 - [upstream-t3code.md](./upstream-t3code.md): upstream T3 Code settings work since the fork on 2026-10-20.
 - Decisions: the sections below. They come from a design interview on 2026-12-21 (4 rounds).
 
@@ -21,7 +22,7 @@ Glossary terms: **Setting** and **Advanced setting** in [CONTEXT.md](../../../CO
 4. Power-user and quality-of-life features ship on when they are safe for a new user with one provider.
 5. Actions (buttons) and status displays are not settings. They can stay on a page, but they do not count against the bar.
 
-## Numbers today
+## Numbers before the redesign
 
 - 23 routed tabs, 21 in the sidebar for a new user (Project shows only with a project selected; Scheduled tasks redirects to `/automations`).
 - 213 rows across all tabs: draft verdicts were 117 KEEP, 43 MERGE, 17 MOVE, 19 RENAME, 9 DEFAULT-ON, 4 DEFAULT-CHANGE, 10 REMOVE.
@@ -29,11 +30,29 @@ Glossary terms: **Setting** and **Advanced setting** in [CONTEXT.md](../../../CO
 
 ## Status
 
-Decided on 2026-12-21 (grill rounds 1 to 4). Build in 3 phases: defaults and removals, then the tab layout, then the upstream ports. Each phase has a task card.
+Decided on 2026-12-21 (grill rounds 1 to 4). Phases 1 and 2 are built. Build in 3 phases: defaults and removals, then the tab layout, then the upstream ports. Each phase has a task card.
 
 ## Tab map (decided)
 
 12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. The "Show advanced settings" switch sits in the Settings sidebar footer, so it is visible from every tab. It ships off.
+
+The switch value is saved per server (server setting `showAdvancedSettings`), not per device. Every device that uses the server sees the same rows. Jake decided this on 2026-12-21.
+
+How it works in code (Phase 2, built 2026-12-23):
+
+- **Tabs:** `SETTINGS_NAV_GROUPS` in `settingsSearch.ts` has 4 groups: App, AI, Work, Device. `SettingsTabPanels.tsx` builds a tab from panels. A `SettingsPageContainer` inside another one adds only its rows.
+- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. `SettingsRow` and `SettingsSection` hide that id when the switch is off. Wrap other content in `AdvancedOnly`. An advanced item must not have a `targetId`.
+- **Search and links:** a result or link that points at a hidden row turns the switch on.
+- **Old links:** `legacySettingsRoutes.ts` maps each old page to its tab and section.
+
+Rows the first map did not name:
+
+- Project grouping, Project order, Working section: Appearance, "Sidebar".
+- Add project starts in (Adv): Code, "Project folders".
+- Calendars: Agents, after Browser.
+- Auto-pick skills: no row. It is an action in the message box plus menu, so there is nothing to turn on or off.
+- Run AI work here: an off switch always shows. If it were hidden, nobody could turn it on again.
+- Rows marked "(new)" arrive in Phase 3.
 
 1. **General:** Your name. Start with computer. Show menu bar. Time format. Quit key behavior. Keep this computer awake while agents work (new). Notifications: one select (Off, In app, Desktop, Desktop with sound), Quiet hours, Volume (shows only with sound). Updates: Install automatically, Tell me about updates, Update channel (Adv). Privacy: Help improve Leonidas (one switch for usage counts and crash data), Broadcast mode (new), Friends leaderboard, Show my nickname.
 2. **Appearance:** Color scheme. Theme. Wallpaper, Adjust image (Adv: blur, brightness, contrast). Interface contrast, Glass opacity (Adv). Leonidas theme extras (grid, glow). Interface font, Monospace font. Message font, Terminal font, Font smoothing (Adv). Chat width. Motion: one select (Full, Reduced, Off) that replaces Calm motion and Panel animations. Word help. Show in sidebar (Marketing, Content, Team). Sidebar rows (new, upstream #42576). Same side panel width in every chat (new, upstream #53406).

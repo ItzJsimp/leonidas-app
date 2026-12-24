@@ -1,5 +1,7 @@
 # Settings inventory: app and AI tabs
 
+> Phase 2 (2026-12-23) moved these rows into 12 tabs. The tab names below are the old ones. For the current place of a row, read the tab map in [README.md](./README.md).
+
 Written 2026-12-21 by a research sub-agent. Read-only audit of 11 Settings tabs. No source file was changed.
 
 Tabs covered: General, Appearance, Message box, Changes, Keyboard shortcuts, Screenshots, Chats, Browser, Devices, Tools, Scheduled tasks.

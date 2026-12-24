@@ -11,31 +11,20 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArchiveIcon,
   BotIcon,
-  CalendarClockIcon,
   CpuIcon,
-  FileDiffIcon,
-  FlaskConicalIcon,
-  FolderTreeIcon,
-  GaugeIcon,
   GitBranchIcon,
-  GlobeIcon,
-  InfoIcon,
   KeyboardIcon,
   LifeBuoyIcon,
-  MessageSquareTextIcon,
   MessageSquareWarningIcon,
   MessagesSquareIcon,
   PaletteIcon,
   PanelsTopLeftIcon,
-  PlugIcon,
   ScrollTextIcon,
   SearchIcon,
   ServerIcon,
   Settings2Icon,
-  ShieldCheckIcon,
-  SmartphoneIcon,
+  UsersIcon,
   WrenchIcon,
   XIcon,
   createLucideIcon,
@@ -45,6 +34,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
+import { Switch } from "../ui/switch";
 import {
   SidebarContent,
   SidebarFooter,
@@ -67,6 +57,7 @@ import {
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
 import { validateSettingsScopeSearch } from "./settingsScope";
 
@@ -98,32 +89,21 @@ const SETTINGS_SECTION_ICONS: Readonly<
 > = {
   "/settings/general": Settings2Icon,
   "/settings/appearance": PaletteIcon,
-  "/settings/chat": MessageSquareTextIcon,
-  "/settings/diffs": FileDiffIcon,
-  "/settings/projects": PanelsTopLeftIcon,
-  "/settings/keybindings": KeyboardIcon,
-  "/settings/snap-shot": SnapShotIcon,
+  "/settings/threads": MessagesSquareIcon,
   "/settings/providers": BotIcon,
   "/settings/models": CpuIcon,
-  "/settings/threads": MessagesSquareIcon,
-  "/settings/browser": GlobeIcon,
-  "/settings/devices": SmartphoneIcon,
-  "/settings/tools": PlugIcon,
-  "/settings/scheduled-tasks": CalendarClockIcon,
+  "/settings/agents": UsersIcon,
   "/settings/source-control": GitBranchIcon,
-  "/settings/worktrees": FolderTreeIcon,
+  "/settings/projects": PanelsTopLeftIcon,
   "/settings/environments": ServerIcon,
-  "/settings/access": ShieldCheckIcon,
-  "/settings/limits": GaugeIcon,
-  "/settings/maintenance": WrenchIcon,
-  "/settings/labs": FlaskConicalIcon,
-  "/settings/about": InfoIcon,
-  "/settings/archived": ArchiveIcon,
+  "/settings/snap-shot": SnapShotIcon,
+  "/settings/keybindings": KeyboardIcon,
+  "/settings/system": WrenchIcon,
 };
 
 // Detail pages without a nav entry highlight the page that links to them.
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/open-source-licenses": "/settings/about",
+  "/settings/open-source-licenses": "/settings/system",
 };
 
 function SettingsSectionIcon({ to }: { to: SettingsPath }) {
@@ -143,6 +123,7 @@ export function SettingsSidebarNav({
   header?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const advanced = useAdvancedSettingsSwitch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const currentSearch = useLocation({ select: (location) => location.search });
   const scopeSearch = useMemo(() => validateSettingsScopeSearch(currentSearch), [currentSearch]);
@@ -420,22 +401,20 @@ export function SettingsSidebarNav({
                     </SidebarMenuItem>
                   </SidebarMenu>
                 )}
-                {navGroups.map((group, index) => (
+                {navGroups.map((group) => (
                   <div
-                    key={group.heading ?? index}
-                    data-settings-nav-group={group.heading ?? ""}
+                    key={group.heading}
+                    data-settings-nav-group={group.heading}
                     className="flex flex-col gap-0.5 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0"
                   >
-                    {group.heading ? (
-                      <p
-                        className={cn(
-                          "px-2 pt-2 pb-1 text-2xs font-medium tracking-wide text-sidebar-muted-foreground uppercase",
-                          !expanded && "max-md:hidden",
-                        )}
-                      >
-                        {group.heading}
-                      </p>
-                    ) : null}
+                    <p
+                      className={cn(
+                        "px-2 pt-2 pb-1 text-2xs font-medium tracking-wide text-sidebar-muted-foreground uppercase",
+                        !expanded && "max-md:hidden",
+                      )}
+                    >
+                      {group.heading}
+                    </p>
                     <SidebarMenu>
                       {group.paths.map((to) => {
                         const Icon = SETTINGS_SECTION_ICONS[to];
@@ -506,6 +485,20 @@ export function SettingsSidebarNav({
           </div>
         </SidebarGroup>
       </SidebarContent>
+      <div
+        className={cn(
+          "flex h-11 shrink-0 items-center justify-between gap-3 border-t border-sidebar-border px-4 text-sm",
+          !expanded && "max-md:hidden",
+        )}
+      >
+        <label htmlFor="show-advanced-settings">Show advanced settings</label>
+        <Switch
+          id="show-advanced-settings"
+          checked={advanced.showAdvanced}
+          disabled={!advanced.available}
+          onCheckedChange={(checked) => advanced.setShowAdvanced(Boolean(checked))}
+        />
+      </div>
       <SidebarFooter className="max-md:hidden">
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />
