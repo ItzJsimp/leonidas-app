@@ -427,6 +427,9 @@ export type SkillFolderPrefs = typeof SkillFolderPrefs.Type;
 export const WordHelpLevel = Schema.Literals(["off", "new", "learning", "pro"]);
 export type WordHelpLevel = typeof WordHelpLevel.Type;
 
+export const AgentActivity = Schema.Literals(["simple", "detailed"]);
+export type AgentActivity = typeof AgentActivity.Type;
+
 export const ClientSettingsSchema = Schema.Struct({
   // Desktop cards fire only once the OS grants permission; without it only the sound plays.
   notificationMode: NotificationMode.pipe(
@@ -515,8 +518,8 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_QUIT_CONFIRMATION_MODE)),
   ),
   confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Show the agent's step-by-step progress lines in the chat. Off keeps one live status line. */
-  showStepUpdates: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** How a running turn shows in the chat: one live line, or every step. */
+  agentActivity: AgentActivity.pipe(Schema.withDecodingDefault(Effect.succeed("simple" as const))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2082,7 +2085,7 @@ export const ClientSettingsPatch = Schema.Struct({
   browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
-  showStepUpdates: Schema.optionalKey(Schema.Boolean),
+  agentActivity: Schema.optionalKey(AgentActivity),
   confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),

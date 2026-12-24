@@ -32,6 +32,7 @@ import {
   type ProviderInstanceId,
   type ScopedThreadRef,
   type SidebarProjectGroupingMode,
+  type AgentActivity,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -788,8 +789,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
         ? ["Start folder for Add project"]
         : []),
-      ...(settings.showStepUpdates !== DEFAULT_UNIFIED_SETTINGS.showStepUpdates
-        ? ["Step updates"]
+      ...(settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity
+        ? ["Agent activity"]
         : []),
       ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
         ? ["Retro before archive"]
@@ -825,7 +826,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.wordHelpLevel,
       settings.enableAgentBrowserAccess,
       settings.confirmQuit,
-      settings.showStepUpdates,
+      settings.agentActivity,
       settings.retroBeforeArchive,
       settings.confirmThreadDelete,
       settings.composerCollapseOnScroll,
@@ -976,7 +977,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
-      showStepUpdates: DEFAULT_UNIFIED_SETTINGS.showStepUpdates,
+      agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity,
       retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
       confirmThreadDelete: DEFAULT_UNIFIED_SETTINGS.confirmThreadDelete,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
@@ -2599,26 +2600,39 @@ function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
 
             <SettingsRow
-              {...searchableSetting("show-step-updates")}
-              description="Show the agent's progress notes in the chat while it works. Off shows one live status line."
+              {...searchableSetting("agent-activity")}
+              description="Simple shows one live line while the agent works. Detailed lists every step."
               resetAction={
-                settings.showStepUpdates !== DEFAULT_UNIFIED_SETTINGS.showStepUpdates ? (
+                settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity ? (
                   <SettingResetButton
-                    label="step updates"
+                    label="agent activity"
                     onClick={() =>
-                      updateSettings({ showStepUpdates: DEFAULT_UNIFIED_SETTINGS.showStepUpdates })
+                      updateSettings({ agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity })
                     }
                   />
                 ) : null
               }
               control={
-                <Switch
-                  checked={settings.showStepUpdates}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ showStepUpdates: Boolean(checked) })
+                <Select
+                  value={settings.agentActivity}
+                  onValueChange={(value) =>
+                    updateSettings({ agentActivity: value as AgentActivity })
                   }
-                  aria-label="Show step updates"
-                />
+                >
+                  <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Agent activity">
+                    <SelectValue>
+                      {settings.agentActivity === "simple" ? "Simple" : "Detailed"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem hideIndicator value="simple">
+                      Simple
+                    </SelectItem>
+                    <SelectItem hideIndicator value="detailed">
+                      Detailed
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
               }
             />
 
