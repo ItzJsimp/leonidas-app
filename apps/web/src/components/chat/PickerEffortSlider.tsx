@@ -1,4 +1,4 @@
-import { ThumbsUpIcon } from "lucide-react";
+import { CrownIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { cn } from "~/lib/utils";
@@ -146,7 +146,7 @@ export function PickerEffortSlider(props: {
               )}
             >
               {step.isBestEffort ? (
-                <ThumbsUpIcon className="absolute top-0.5 right-full size-2.5" aria-hidden="true" />
+                <CrownIcon className="absolute top-0.5 right-full size-2.5" aria-hidden="true" />
               ) : null}
               {SHORT_LABEL[step.id] ?? step.label}
             </span>

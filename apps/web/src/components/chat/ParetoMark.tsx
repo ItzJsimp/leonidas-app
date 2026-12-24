@@ -1,4 +1,4 @@
-import { ThumbsUpIcon } from "lucide-react";
+import { CrownIcon } from "lucide-react";
 
 import type { ParetoPicks } from "../../lib/paretoPicks";
 import { formatEffortLabel } from "../../lib/pickerModelStats";
@@ -25,7 +25,7 @@ export function ParetoMark(props: { source: ParetoPicks["source"]; effort: strin
           />
         }
       >
-        <ThumbsUpIcon className="size-3" aria-hidden="true" />
+        <CrownIcon className="size-3" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipPopup side="top">
         <div className="grid gap-0.5 text-2xs leading-snug">
