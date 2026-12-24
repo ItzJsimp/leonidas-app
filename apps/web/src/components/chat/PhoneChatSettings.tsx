@@ -15,7 +15,7 @@ export function PhoneChatSettings(props: {
   readonly onOpenChange: (open: boolean) => void;
   readonly onHandoff: () => void;
   readonly handoffDisabled: boolean;
-  /** The model, permission and reply style pickers. */
+  /** The model, effort, account, permission and reply style cards. */
   readonly controls: ReactNode;
   /** Folder and branch rows. */
   readonly workspace: ReactNode;
@@ -35,13 +35,20 @@ export function PhoneChatSettings(props: {
       </button>
       <Sheet open={props.open} onOpenChange={props.onOpenChange}>
         <SheetPopup side="bottom">
-          <div className="flex max-h-[75dvh] flex-col gap-3 overflow-y-auto p-4 pb-safe">
+          <div className="flex max-h-[85dvh] scrollbar-gutter-both flex-col gap-3 overflow-y-auto px-4 pt-2 pb-safe">
+            <span
+              aria-hidden
+              className="mx-auto h-1 w-9 shrink-0 rounded-full bg-muted-foreground/50"
+            />
             <SheetTitle>Chat settings</SheetTitle>
             <SheetDescription className="sr-only">Applies to your next message.</SheetDescription>
-            <div className="flex flex-col items-start gap-2">{props.controls}</div>
-            {props.workspace}
+            {props.controls}
+            {props.workspace ? (
+              <div className="shrink-0 rounded-xl border border-border py-1">{props.workspace}</div>
+            ) : null}
             <Button
               variant="outline"
+              className="h-12 shrink-0"
               disabled={props.handoffDisabled}
               onClick={() => {
                 props.onOpenChange(false);

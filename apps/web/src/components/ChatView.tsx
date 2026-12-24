@@ -11642,78 +11642,61 @@ export default function ChatView(props: ChatViewProps) {
                               phoneWorkspaceRows={
                                 isMobileViewport && mountComposerContextStrip && activeThread ? (
                                   <div className="flex flex-col">
-                                    <BranchToolbar
-                                      layout="panel"
-                                      panelSection="workspace"
-                                      forceNewWorktree={multipleModelSelections !== null}
-                                      environmentId={activeThread.environmentId}
-                                      threadId={activeThread.id}
-                                      showGitControls={isGitRepo}
-                                      {...(routeKind === "draft" && draftId ? { draftId } : {})}
-                                      onEnvModeChange={onEnvModeChange}
-                                      startFromOrigin={startFromOrigin}
-                                      onStartFromOriginChange={onStartFromOriginChange}
-                                      envMode={envMode}
-                                      {...(canOverrideServerThreadEnvMode
-                                        ? {
-                                            activeThreadBranchOverride: activeThreadBranch,
-                                            onActiveThreadBranchOverrideChange:
-                                              setPendingServerThreadBranch,
-                                          }
-                                        : {})}
-                                      envLocked={envLocked}
-                                      onComposerFocusRequest={scheduleComposerFocus}
-                                      {...(canCheckoutPullRequestIntoThread
-                                        ? { onCheckoutPullRequestRequest: openPullRequestDialog }
-                                        : {})}
-                                      {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
-                                      autoEnvironmentLabel={autoEnvironmentLabel}
-                                      onAutoEnvironment={
-                                        draftId &&
-                                        !envLocked &&
-                                        canAutoBalanceEnvironments &&
-                                        loadBalancingSettings.loadBalancingEnabled
-                                          ? onAutoEnvironment
-                                          : undefined
-                                      }
-                                      availableEnvironments={logicalProjectEnvironments}
-                                    />
-                                    <BranchToolbar
-                                      layout="panel"
-                                      panelSection="branch"
-                                      forceNewWorktree={multipleModelSelections !== null}
-                                      environmentId={activeThread.environmentId}
-                                      threadId={activeThread.id}
-                                      showGitControls={isGitRepo}
-                                      {...(routeKind === "draft" && draftId ? { draftId } : {})}
-                                      onEnvModeChange={onEnvModeChange}
-                                      startFromOrigin={startFromOrigin}
-                                      onStartFromOriginChange={onStartFromOriginChange}
-                                      envMode={envMode}
-                                      {...(canOverrideServerThreadEnvMode
-                                        ? {
-                                            activeThreadBranchOverride: activeThreadBranch,
-                                            onActiveThreadBranchOverrideChange:
-                                              setPendingServerThreadBranch,
-                                          }
-                                        : {})}
-                                      envLocked={envLocked}
-                                      onComposerFocusRequest={scheduleComposerFocus}
-                                      {...(canCheckoutPullRequestIntoThread
-                                        ? { onCheckoutPullRequestRequest: openPullRequestDialog }
-                                        : {})}
-                                      {...(hasMultipleEnvironments ? { onEnvironmentChange } : {})}
-                                      autoEnvironmentLabel={autoEnvironmentLabel}
-                                      onAutoEnvironment={
-                                        draftId &&
-                                        !envLocked &&
-                                        canAutoBalanceEnvironments &&
-                                        loadBalancingSettings.loadBalancingEnabled
-                                          ? onAutoEnvironment
-                                          : undefined
-                                      }
-                                      availableEnvironments={logicalProjectEnvironments}
-                                    />
+                                    {(["workspace", "branch"] as const).map((section) => (
+                                      <div
+                                        key={section}
+                                        className="flex min-h-12 items-center gap-3 px-3"
+                                      >
+                                        <span className="w-14 shrink-0 text-sm">
+                                          {section === "workspace" ? "Folder" : "Branch"}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <BranchToolbar
+                                            layout="panel"
+                                            panelSection={section}
+                                            forceNewWorktree={multipleModelSelections !== null}
+                                            environmentId={activeThread.environmentId}
+                                            threadId={activeThread.id}
+                                            showGitControls={isGitRepo}
+                                            {...(routeKind === "draft" && draftId
+                                              ? { draftId }
+                                              : {})}
+                                            onEnvModeChange={onEnvModeChange}
+                                            startFromOrigin={startFromOrigin}
+                                            onStartFromOriginChange={onStartFromOriginChange}
+                                            envMode={envMode}
+                                            {...(canOverrideServerThreadEnvMode
+                                              ? {
+                                                  activeThreadBranchOverride: activeThreadBranch,
+                                                  onActiveThreadBranchOverrideChange:
+                                                    setPendingServerThreadBranch,
+                                                }
+                                              : {})}
+                                            envLocked={envLocked}
+                                            onComposerFocusRequest={scheduleComposerFocus}
+                                            {...(canCheckoutPullRequestIntoThread
+                                              ? {
+                                                  onCheckoutPullRequestRequest:
+                                                    openPullRequestDialog,
+                                                }
+                                              : {})}
+                                            {...(hasMultipleEnvironments
+                                              ? { onEnvironmentChange }
+                                              : {})}
+                                            autoEnvironmentLabel={autoEnvironmentLabel}
+                                            onAutoEnvironment={
+                                              draftId &&
+                                              !envLocked &&
+                                              canAutoBalanceEnvironments &&
+                                              loadBalancingSettings.loadBalancingEnabled
+                                                ? onAutoEnvironment
+                                                : undefined
+                                            }
+                                            availableEnvironments={logicalProjectEnvironments}
+                                          />
+                                        </div>
+                                      </div>
+                                    ))}
                                   </div>
                                 ) : null
                               }

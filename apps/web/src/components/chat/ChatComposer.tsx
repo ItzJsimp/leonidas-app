@@ -326,6 +326,7 @@ import type { ComposerAttachmentSlice } from "./composerAttachments";
 import type { ComposerLayoutSlice } from "./composerLayout";
 
 import { PhoneChatSettings } from "./PhoneChatSettings";
+import { PhoneAccountRow, PhoneEffortGrid, PhonePermissionRows } from "./PhoneChatSettingsRows";
 import { computePromptDraftStats, formatPromptDraftStats } from "./promptDraftStats";
 import {
   providerSupportsManualCompaction,
@@ -4493,6 +4494,115 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const hiddenRestingBlockIds = restingBlockDefs
     .slice(restingBlockDefs.length - restingHiddenBlockCount)
     .map((def) => def.id);
+  const modelPicker = (
+    <ProviderModelPicker
+      row={isMobileViewport}
+      environmentId={environmentId}
+      compact={false}
+      isComposerOwned
+      reasoningColumn={providerReasoningColumn}
+      disabled={providerCatalogPending || isSendBusy}
+      {...(routeKind === "draft" && supportsMultipleModels
+        ? {
+            ...(multipleModelSelections !== null
+              ? { selectedModels: multipleModelSelections }
+              : {}),
+            onToggleModel: (instanceId: ProviderInstanceId, model: string) => {
+              const current = multipleModelSelections ?? [selectedModelSelection];
+              const matchesModel = (selection: ModelSelection) => {
+                if (selection.instanceId !== instanceId) return false;
+                const entry = providerInstanceEntries.find(
+                  (entry) => entry.instanceId === selection.instanceId,
+                );
+                const resolvedModel = resolveModelPickerSelectedModel({
+                  driverKind: entry?.driverKind,
+                  model: selection.model,
+                  options: modelOptionsByInstance.get(selection.instanceId) ?? [],
+                });
+                return (resolvedModel?.slug ?? selection.model) === model;
+              };
+              const exists = current.some(matchesModel);
+              const next = exists
+                ? current.filter((selection) => !matchesModel(selection))
+                : [...current, createModelSelection(instanceId, model)];
+              if (next.length > 1) {
+                cacheWarning.run(
+                  exists
+                    ? null
+                    : withSwitchCost(
+                        cacheActionImpact(
+                          activeThreadModelSelection,
+                          { instanceId, model, options: activeThreadModelSelection?.options },
+                          (activeContextWindow?.cachedInputTokens ?? 0) > 0,
+                        ),
+                        switchCostTo(instanceId, model),
+                      ),
+                  () => setMultipleModelSelections(next),
+                );
+              } else {
+                setMultipleModelSelections(null);
+                const remaining = next[0] ?? selectedModelSelection;
+                onProviderModelSelect(remaining.instanceId, remaining.model, {
+                  focusComposer: false,
+                });
+              }
+            },
+          }
+        : {})}
+      activeInstanceId={
+        providerCatalogPending
+          ? (activeThreadModelSelection?.instanceId ?? selectedInstanceId)
+          : selectedInstanceId
+      }
+      model={
+        providerCatalogPending
+          ? (activeThreadModelSelection?.model ?? selectedModelForPickerWithCustomFallback)
+          : selectedModelForPickerWithCustomFallback
+      }
+      speedIcon={modelTraits.speedIcon}
+      effortLabel={modelTraits.effortLabel}
+      lockedProvider={lockedProvider}
+      lockedContinuationGroupKey={lockedContinuationGroupKey}
+      instanceEntries={providerInstanceEntries}
+      keybindings={keybindings}
+      modelOptionsByInstance={modelOptionsByInstance}
+      size={composerControlsCollapsed ? "xs" : "sm"}
+      triggerClassName={cn(
+        // Phone width: icon only, so the model name never cuts to one letter.
+        "@max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
+        composerControlsCollapsed
+          ? cn(
+              "min-w-13 shrink text-xs!",
+              !showInlineRestingControls &&
+                "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
+            )
+          : "-ms-2.5 min-w-13",
+      )}
+      terminalOpen={terminalOpen}
+      open={isComposerModelPickerOpen}
+      instanceIndicatorBackground={
+        composerControlsCollapsed
+          ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
+          : "var(--contrast-input)"
+      }
+      {...(ultrathinkPickerIconClassName || composerControlsCollapsed
+        ? {
+            activeProviderIconClassName: cn(
+              ultrathinkPickerIconClassName,
+              composerControlsCollapsed &&
+                "fill-muted-foreground/70! text-muted-foreground/70! [&_path]:fill-muted-foreground/70! [&_rect]:fill-muted-foreground/70! [&_[data-icon-detail]]:fill-transparent!",
+            ),
+          }
+        : {})}
+      onOpenChange={setIsComposerModelPickerOpen}
+      getModelDisabledReason={getModelDisabledReason}
+      onInstanceModelChange={(instanceId, model) => {
+        setMultipleModelSelections(null);
+        onProviderModelSelect(instanceId, model);
+      }}
+      onOpenProviderSetup={onOpenProviderSetup}
+    />
+  );
   const composerControls = showProviderUnavailable ? (
     <ComposerControl
       type="button"
@@ -4508,6 +4618,46 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <CircleAlertIcon className="size-4" />
       {providerSetupInstanceId ? "Open AI account settings" : "No AI account is ready"}
     </ComposerControl>
+  ) : isMobileViewport ? (
+    <>
+      <div className="shrink-0 overflow-hidden rounded-xl border border-border py-1">
+        {modelPicker}
+        {traitPersistenceTarget && !modelTraits.modelIsUnavailable ? (
+          <PhoneEffortGrid
+            traits={modelTraits}
+            instanceId={selectedInstanceId}
+            {...traitPersistenceTarget}
+            model={selectedModel}
+            onPromptChange={setPromptFromTraits}
+          />
+        ) : null}
+        <PhoneAccountRow
+          account={
+            providerInstanceEntries.find((entry) => entry.instanceId === selectedInstanceId)
+              ?.displayName ?? "Default"
+          }
+          onOpen={() => setIsComposerModelPickerOpen(true)}
+        />
+      </div>
+      <div className="shrink-0 overflow-hidden rounded-xl border border-border py-1">
+        <PhonePermissionRows
+          mode={compatibleRuntimeMode}
+          options={compatibleRuntimeModeOptions}
+          onModeChange={handleRuntimeModeChange}
+          interactionMode={interactionMode}
+          showPlanToggle={planModeUiEnabled}
+          onTogglePlan={toggleInteractionMode}
+        />
+        <ComposerReplyStyleControl
+          row
+          threadRef={routeThreadRef}
+          serverValue={activeThreadShell?.replyStyle}
+          environmentId={routeThreadRef.environmentId}
+          projectId={savedItemsProjectId}
+          cwd={gitCwd}
+        />
+      </div>
+    </>
   ) : (
     <>
       {composerControlsCollapsed &&
@@ -4519,112 +4669,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           data-resting-controls-separator="true"
         />
       ) : null}
-      <ProviderModelPicker
-        environmentId={environmentId}
-        compact={false}
-        isComposerOwned
-        reasoningColumn={providerReasoningColumn}
-        disabled={providerCatalogPending || isSendBusy}
-        {...(routeKind === "draft" && supportsMultipleModels
-          ? {
-              ...(multipleModelSelections !== null
-                ? { selectedModels: multipleModelSelections }
-                : {}),
-              onToggleModel: (instanceId: ProviderInstanceId, model: string) => {
-                const current = multipleModelSelections ?? [selectedModelSelection];
-                const matchesModel = (selection: ModelSelection) => {
-                  if (selection.instanceId !== instanceId) return false;
-                  const entry = providerInstanceEntries.find(
-                    (entry) => entry.instanceId === selection.instanceId,
-                  );
-                  const resolvedModel = resolveModelPickerSelectedModel({
-                    driverKind: entry?.driverKind,
-                    model: selection.model,
-                    options: modelOptionsByInstance.get(selection.instanceId) ?? [],
-                  });
-                  return (resolvedModel?.slug ?? selection.model) === model;
-                };
-                const exists = current.some(matchesModel);
-                const next = exists
-                  ? current.filter((selection) => !matchesModel(selection))
-                  : [...current, createModelSelection(instanceId, model)];
-                if (next.length > 1) {
-                  cacheWarning.run(
-                    exists
-                      ? null
-                      : withSwitchCost(
-                          cacheActionImpact(
-                            activeThreadModelSelection,
-                            { instanceId, model, options: activeThreadModelSelection?.options },
-                            (activeContextWindow?.cachedInputTokens ?? 0) > 0,
-                          ),
-                          switchCostTo(instanceId, model),
-                        ),
-                    () => setMultipleModelSelections(next),
-                  );
-                } else {
-                  setMultipleModelSelections(null);
-                  const remaining = next[0] ?? selectedModelSelection;
-                  onProviderModelSelect(remaining.instanceId, remaining.model, {
-                    focusComposer: false,
-                  });
-                }
-              },
-            }
-          : {})}
-        activeInstanceId={
-          providerCatalogPending
-            ? (activeThreadModelSelection?.instanceId ?? selectedInstanceId)
-            : selectedInstanceId
-        }
-        model={
-          providerCatalogPending
-            ? (activeThreadModelSelection?.model ?? selectedModelForPickerWithCustomFallback)
-            : selectedModelForPickerWithCustomFallback
-        }
-        speedIcon={modelTraits.speedIcon}
-        effortLabel={modelTraits.effortLabel}
-        lockedProvider={lockedProvider}
-        lockedContinuationGroupKey={lockedContinuationGroupKey}
-        instanceEntries={providerInstanceEntries}
-        keybindings={keybindings}
-        modelOptionsByInstance={modelOptionsByInstance}
-        size={composerControlsCollapsed ? "xs" : "sm"}
-        triggerClassName={cn(
-          // Phone width: icon only, so the model name never cuts to one letter.
-          "@max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
-          composerControlsCollapsed
-            ? cn(
-                "min-w-13 shrink text-xs!",
-                !showInlineRestingControls &&
-                  "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
-              )
-            : "-ms-2.5 min-w-13",
-        )}
-        terminalOpen={terminalOpen}
-        open={isComposerModelPickerOpen}
-        instanceIndicatorBackground={
-          composerControlsCollapsed
-            ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
-            : "var(--contrast-input)"
-        }
-        {...(ultrathinkPickerIconClassName || composerControlsCollapsed
-          ? {
-              activeProviderIconClassName: cn(
-                ultrathinkPickerIconClassName,
-                composerControlsCollapsed &&
-                  "fill-muted-foreground/70! text-muted-foreground/70! [&_path]:fill-muted-foreground/70! [&_rect]:fill-muted-foreground/70! [&_[data-icon-detail]]:fill-transparent!",
-              ),
-            }
-          : {})}
-        onOpenChange={setIsComposerModelPickerOpen}
-        getModelDisabledReason={getModelDisabledReason}
-        onInstanceModelChange={(instanceId, model) => {
-          setMultipleModelSelections(null);
-          onProviderModelSelect(instanceId, model);
-        }}
-        onOpenProviderSetup={onOpenProviderSetup}
-      />
+      {modelPicker}
       {settingsHost ? null : (
         <>
           {restingBlockDefs.map((def, index) => {
