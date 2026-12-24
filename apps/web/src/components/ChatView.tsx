@@ -303,6 +303,7 @@ import { useDeviceState } from "~/state/device";
 
 import { Dialog } from "./ui/dialog";
 import { WizardPopup } from "./ui/wizard";
+import { useSoftwareKeyboardOpen } from "../hooks/useSoftwareKeyboardOpen";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -1075,6 +1076,7 @@ export default function ChatView(props: ChatViewProps) {
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
   const branchToolbarRef = useRef<BranchToolbarHandle>(null);
+  const softwareKeyboardOpen = useSoftwareKeyboardOpen();
   const pasteAsTextShortcutUntilRef = useRef(0);
   const [restingComposerControlsHost, setRestingComposerControlsHost] =
     useState<HTMLDivElement | null>(null);
@@ -11416,7 +11418,8 @@ export default function ChatView(props: ChatViewProps) {
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
-                  {isDraftHeroState ? (
+                  {/* An open phone keyboard leaves no room: the greeting slid under the header. */}
+                  {isDraftHeroState && !softwareKeyboardOpen ? (
                     <div className="absolute inset-x-0 bottom-full">
                       <div
                         style={
@@ -11446,7 +11449,9 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ComposerSurface.Shell
-                      contextStrip={showComposerContextStrip || showComposerModelStrip}
+                      contextStrip={
+                        !isMobileViewport && (showComposerContextStrip || showComposerModelStrip)
+                      }
                     >
                       <ComposerSurface.Host
                         inert={isSavingQueuedEdit}
@@ -11634,6 +11639,67 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}
+                              phoneWorkspaceRows={
+                                isMobileViewport && mountComposerContextStrip && activeThread ? (
+                                  <div className="flex flex-col">
+                                    {(["workspace", "branch"] as const).map((section) => (
+                                      <div
+                                        key={section}
+                                        className="flex min-h-12 items-center gap-3 px-3"
+                                      >
+                                        <span className="w-14 shrink-0 text-sm">
+                                          {section === "workspace" ? "Folder" : "Branch"}
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <BranchToolbar
+                                            layout="panel"
+                                            panelSection={section}
+                                            forceNewWorktree={multipleModelSelections !== null}
+                                            environmentId={activeThread.environmentId}
+                                            threadId={activeThread.id}
+                                            showGitControls={isGitRepo}
+                                            {...(routeKind === "draft" && draftId
+                                              ? { draftId }
+                                              : {})}
+                                            onEnvModeChange={onEnvModeChange}
+                                            startFromOrigin={startFromOrigin}
+                                            onStartFromOriginChange={onStartFromOriginChange}
+                                            envMode={envMode}
+                                            {...(canOverrideServerThreadEnvMode
+                                              ? {
+                                                  activeThreadBranchOverride: activeThreadBranch,
+                                                  onActiveThreadBranchOverrideChange:
+                                                    setPendingServerThreadBranch,
+                                                }
+                                              : {})}
+                                            envLocked={envLocked}
+                                            onComposerFocusRequest={scheduleComposerFocus}
+                                            {...(canCheckoutPullRequestIntoThread
+                                              ? {
+                                                  onCheckoutPullRequestRequest:
+                                                    openPullRequestDialog,
+                                                }
+                                              : {})}
+                                            {...(hasMultipleEnvironments
+                                              ? { onEnvironmentChange }
+                                              : {})}
+                                            autoEnvironmentLabel={autoEnvironmentLabel}
+                                            onAutoEnvironment={
+                                              draftId &&
+                                              !envLocked &&
+                                              canAutoBalanceEnvironments &&
+                                              loadBalancingSettings.loadBalancingEnabled
+                                                ? onAutoEnvironment
+                                                : undefined
+                                            }
+                                            availableEnvironments={logicalProjectEnvironments}
+                                          />
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : null
+                              }
                               onOpenProviderSetup={openProviderSetup}
                               getModelDisabledReason={getModelDisabledReason}
                               toggleInteractionMode={toggleInteractionMode}
@@ -11646,7 +11712,7 @@ export default function ChatView(props: ChatViewProps) {
                           )}
                         </div>
                       </ComposerSurface.Host>
-                      <div className="min-h-0">
+                      <div className="min-h-0 max-sm:hidden">
                         <div
                           data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                           className="relative z-0"
@@ -11705,7 +11771,10 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 availableEnvironments={logicalProjectEnvironments}
                                 composerControlsHostRef={setRestingComposerControlsHost}
-                                settingsControlsHostRef={setSettingsControlsHost}
+                                // A phone keeps the settings in its sheet, not under the card.
+                                {...(isMobileViewport
+                                  ? {}
+                                  : { settingsControlsHostRef: setSettingsControlsHost })}
                                 contextStripVisible={showComposerContextStrip}
                               />
                             </div>
