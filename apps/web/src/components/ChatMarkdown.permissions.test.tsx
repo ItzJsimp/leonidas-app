@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   choose: vi.fn(),
   openFile: vi.fn(),
   openExternal: vi.fn(),
+  openChangeRequest: vi.fn(),
   copy: vi.fn(),
   toast: vi.fn(),
   linkedPullRequest: null as ThreadLinkedPullRequest | null,
@@ -131,7 +132,7 @@ vi.mock("~/lib/openPullRequestLink", () => ({
           number: linkedPullRequest.number,
         }
       : null,
-  useOpenChangeRequestLink: () => vi.fn(),
+  useOpenChangeRequestLink: () => state.openChangeRequest,
 }));
 
 import ChatMarkdown from "./ChatMarkdown";
@@ -164,6 +165,7 @@ beforeEach(() => {
   state.choose.mockReset().mockResolvedValue(null);
   state.openFile.mockReset();
   state.openExternal.mockReset().mockResolvedValue(undefined);
+  state.openChangeRequest.mockReset().mockReturnValue(true);
   state.copy.mockReset().mockResolvedValue(undefined);
   state.toast.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -369,4 +371,29 @@ it("opens a parent-folder directory in the panel without host actions", async ()
   await clickLink();
   expect(state.openEditor).not.toHaveBeenCalled();
   expect(state.openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "/notes/handoff", undefined);
+});
+
+it("leaves a pull request link in a chat to the browser and keeps it in the panel on a pull request page", async () => {
+  const click = async () => {
+    const event = { ...menuEvent(), defaultPrevented: false, metaKey: false, ctrlKey: false };
+    await act(async () => anchor().props.onClick(event));
+    return event;
+  };
+  await renderMarkdown(`[PR 42](${linkedPullRequest.url})`);
+  expect(anchor().props).toMatchObject({ href: linkedPullRequest.url, target: "_blank" });
+  expect((await click()).preventDefault).not.toHaveBeenCalled();
+  expect(state.openChangeRequest).not.toHaveBeenCalled();
+
+  await act(async () => {
+    renderer!.update(
+      <ChatMarkdown
+        cwd="/work"
+        threadRef={threadRef}
+        pullRequestPanelRef={threadRef}
+        text={`[PR 42](${linkedPullRequest.url})`}
+      />,
+    );
+  });
+  await click();
+  expect(state.openChangeRequest).toHaveBeenCalledOnce();
 });

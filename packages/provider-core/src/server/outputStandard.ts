@@ -64,7 +64,7 @@ export const LEONIDAS_REPLY_STYLE = shippedReplyStyle(200, "");
 /** The shipped "Autopilot" reply style: shorter, and the agent decides reversible choices alone. */
 export const AUTOPILOT_REPLY_STYLE = shippedReplyStyle(
   70,
-  "\n- Decide reversible choices yourself and name them in the Decided line. Ask only before you push, publish, spend, delete, send off this machine, or change scope.",
+  "\n- Decide reversible choices yourself and name them in the Decided line. Ask only before you merge, publish, spend, delete, change scope or send data out, PRs aside.",
 );
 
 /** The render contract plus one reply style body (a preset's Markdown, frontmatter removed). */
