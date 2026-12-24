@@ -4720,49 +4720,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       )}
     </>
   );
-  // A function: its handlers are declared further down.
-  const attachActions = () =>
-    showComposerAttachAction ? (
-      <>
-        <input
-          ref={attachmentInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = "";
-            // Inserting a chip refocuses the editor after the draft renders;
-            // focusing synchronously here would report the editor's stale text
-            // over the prompt that was just written.
-            void addComposerAttachments(files).then((inserted) => {
-              if (!inserted) focusComposer();
-            });
-          }}
-        />
-        <ComposerPlusMenu
-          onAttach={onAttachClick}
-          attachShortcutLabel={attachShortcutLabel}
-          snips={snips}
-          skills={selectedProviderSkills}
-          onSelectSkill={onSelectSkill}
-          autoPick={autoPick}
-          renderLibrary={renderPromptLibrary}
-        />
-        <ComposerSavedItems
-          environmentId={environmentId}
-          projectId={savedItemsProjectId}
-          target={composerDraftTarget}
-          modelSelection={selectedModelSelection}
-          runtimeMode={runtimeMode}
-          interactionMode={interactionMode}
-          canSave={canOperateThread}
-          threadId={routeKind === "server" ? activeThreadId : null}
-          sheet={savedItemsSheet}
-        />
-        <ComposerSnipButton onSnip={onSnipFile} />
-      </>
-    ) : null;
   const showTasksTab =
     !hasBannerItems &&
     !showComposerTopDrawer &&
@@ -5824,6 +5781,47 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // Render
   // ------------------------------------------------------------------
+  const attachActions = showComposerAttachAction ? (
+    <>
+      <input
+        ref={attachmentInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          // Inserting a chip refocuses the editor after the draft renders;
+          // focusing synchronously here would report the editor's stale text
+          // over the prompt that was just written.
+          void addComposerAttachments(files).then((inserted) => {
+            if (!inserted) focusComposer();
+          });
+        }}
+      />
+      <ComposerPlusMenu
+        onAttach={onAttachClick}
+        attachShortcutLabel={attachShortcutLabel}
+        snips={snips}
+        skills={selectedProviderSkills}
+        onSelectSkill={onSelectSkill}
+        autoPick={autoPick}
+        renderLibrary={renderPromptLibrary}
+      />
+      <ComposerSavedItems
+        environmentId={environmentId}
+        projectId={savedItemsProjectId}
+        target={composerDraftTarget}
+        modelSelection={selectedModelSelection}
+        runtimeMode={runtimeMode}
+        interactionMode={interactionMode}
+        canSave={canOperateThread}
+        threadId={routeKind === "server" ? activeThreadId : null}
+        sheet={savedItemsSheet}
+      />
+      <ComposerSnipButton onSnip={onSnipFile} />
+    </>
+  ) : null;
   return (
     <form
       ref={composerFormRef}
@@ -6885,7 +6883,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     >
                       {isMobileViewport && !showProviderUnavailable ? (
                         <>
-                          {attachActions()}
+                          {attachActions}
                           <PhoneChatSettings
                             model={
                               resolveContextWindowModelDisplayName(
@@ -6918,7 +6916,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       }
                       className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
                     >
-                      {isMobileViewport ? null : attachActions()}
+                      {isMobileViewport ? null : attachActions}
                       {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
                       <ComposerFooterPrimaryActions
                         compact={isComposerResting || isComposerPrimaryActionsCompact}
