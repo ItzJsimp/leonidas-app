@@ -34,6 +34,7 @@ const agent = () => ({
     model: "claude-sonnet-5-6",
     options: [{ id: "effort", value: "low" }],
   },
+  routingReason: "A test can prove this small text change",
   status: state.status,
   result: state.status === "completed" ? "The title is fixed." : null,
   startedAt: started,
@@ -82,6 +83,14 @@ vi.mock(import("~/state/threads"), async (original) => {
     }),
   };
 });
+vi.mock("~/state/threadCosts", () => ({
+  useRefreshOnChange: () => {},
+  useThreadCosts: (_env: unknown, ids: string[]) => ({
+    result: null,
+    costOf: () => (ids.length === 0 ? undefined : { withHelpers: { usd: 0.314, partial: false } }),
+    refresh: () => {},
+  }),
+}));
 vi.mock("~/state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => state.respond,
 }));
@@ -111,7 +120,10 @@ it("answers the helper's approval from the row under the message", async () => {
   state.respond.mockReset().mockResolvedValue({ _tag: "Success" });
   await using screen = await render(row());
   await expect.element(screen.getByText("Needs your approval")).toBeVisible();
-  await expect.element(screen.getByText("Claude Sonnet 5.6 · Low")).toBeVisible();
+  await expect.element(screen.getByText("Claude Sonnet 5.6 · Low · about $0.31")).toBeVisible();
+  await expect
+    .element(screen.getByText("Why this model: A test can prove this small text change"))
+    .toBeVisible();
   await screen.getByRole("button", { name: "Approve" }).click();
   expect(state.respond.mock.calls[0]?.[0]).toEqual({
     environmentId: "env",
