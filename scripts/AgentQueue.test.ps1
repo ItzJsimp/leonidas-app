@@ -207,6 +207,45 @@ try {
         Assert ($r -and $r.Exit -eq 0 -and $r.Out -match 'result: landed') 'a waiting caller takes over after the lander dies'
         Assert ($r.Out -match 'already queued: task/iota') 'the waiting caller reuses the existing entry'
     } finally { Pop-Location }
+    # 9. A branch with staged changes is refused, and nothing is queued.
+    Push-Location $repo
+    try {
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task kappa -Owner agent-10 | Out-Null
+        $wtK = (git for-each-ref --format='%(worktreepath)' refs/heads/task/kappa).Trim()
+        Set-Content (Join-Path $wtK 'kappa.txt') 'k'; G $wtK add kappa.txt; G $wtK commit -q -m 'kappa work'
+        Set-Content (Join-Path $wtK 'staged.txt') 's'; G $wtK add staged.txt
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/kappa -Task kappa 2>&1 | Out-String
+        $exit = $LASTEXITCODE
+        Assert ($exit -ne 0 -and $out -match 'staged') "a branch with staged changes is refused: $exit $out"
+        Assert (@(Get-ChildItem (Join-Path $repo '.git/leonidas-queue') -Filter '*.json' -File).Count -eq 0) 'the refused branch is not queued'
+
+        # 10. A claim whose maker died mid-checkout is taken over: the stale lock goes and the files arrive.
+        $claim = Join-Path $claims 'lambda.json'
+        $wtL = Join-Path $env:LEONIDAS_WORKTREE_ROOT 'lambda'
+        git worktree add -q --no-checkout $wtL -b task/lambda origin/main
+        Set-Content (git -C $wtL rev-parse --path-format=absolute --git-path index.lock) ''
+        [ordered]@{ task = 'lambda'; owner = 'dead'; worktree = $wtL; branch = 'task/lambda'; claimedAt = (Get-Date).ToString('o'); card = ''; ready = $false; pid = 999999999 } |
+            ConvertTo-Json | Set-Content $claim
+        $out = pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task lambda -Owner agent-11 | Out-String
+        Assert ($LASTEXITCODE -eq 0 -and $out -match 'resuming' -and (Test-Path (Join-Path $wtL 'base.txt'))) 'a stopped checkout is finished by the next run'
+        Assert ((Get-Content $claim -Raw | ConvertFrom-Json).ready) 'the finished claim is ready'
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task lambda -Owner agent-12 | Out-Null
+        Assert ($LASTEXITCODE -eq 2) 'a finished claim is not taken over'
+    } finally { Pop-Location }
+
+    # 11. -Card takes the board id (task-<slug>) and the file name. Needs an AIOS two folders above the repo.
+    $aios = Join-Path $root 'aios'; $app = Join-Path $aios 'projects/app'
+    New-Item -ItemType Directory -Force (Join-Path $aios 'tasks'), (Join-Path $app 'scripts') | Out-Null
+    Set-Content (Join-Path $aios 'AGENTS.md') 'x'; Set-Content (Join-Path $aios 'tasks/my-card.md') 'x'
+    git -C $app init -q -b main
+    Copy-Item (Join-Path $PSScriptRoot 'Start-AgentTask.ps1') (Join-Path $app 'scripts')
+    Push-Location $app
+    try {
+        foreach ($form in 'my-card', 'task-my-card') {
+            pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task "card-$form" -Card $form -NoWorktree | Out-Null
+            Assert ($LASTEXITCODE -eq 0) "-Card accepts $form"
+        }
+    } finally { Pop-Location }
     'PASS'
 } finally {
     Get-Job | Remove-Job -Force

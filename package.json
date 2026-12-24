@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "preinstall": "node scripts/guard-main-install.mjs",
-    "prepare": "effect-tsgo patch && vp config --no-agent && node scripts/prune-hook-stubs.mjs",
+    "prepare": "effect-tsgo patch && node scripts/setup-hooks.mjs",
+    "lint:ratchet": "node scripts/lint-ratchet.ts",
     "dev": "node scripts/dev-runner.ts dev",
     "dev:share": "node scripts/dev-runner.ts dev --share",
     "dev:server": "node scripts/dev-runner.ts dev:server",
