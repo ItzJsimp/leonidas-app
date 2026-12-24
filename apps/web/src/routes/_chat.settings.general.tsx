@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { GeneralSettingsPanel } from "../components/settings/SettingsPanels";
+import { SettingsPagePanel } from "../components/settings/SettingsPanels";
 
 function SettingsGeneralRoute() {
-  return <GeneralSettingsPanel />;
+  return <SettingsPagePanel page="general" />;
 }
 
 export const Route = createFileRoute("/_chat/settings/general")({

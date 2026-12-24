@@ -278,7 +278,7 @@ export function shellWritePaths(command, cwd) {
 }
 
 /** True when `repoRoot` is a main checkout: its `.git` is a folder, not the file a worktree has. */
-export function isMainCheckout(repoRoot) {
+function isMainCheckout(repoRoot) {
   const git = NodePath.join(repoRoot, ".git");
   return NodeFS.existsSync(git) && NodeFS.statSync(git).isDirectory();
 }

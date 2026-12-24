@@ -111,7 +111,11 @@ export function ThreadConnectorsPanel(props: {
         ) : (
           <span />
         )}
-        <Link to="/settings/tools" className="transition-colors hover:text-foreground">
+        <Link
+          to="/settings/agents"
+          hash="tools"
+          className="transition-colors hover:text-foreground"
+        >
           Manage connectors
         </Link>
       </div>

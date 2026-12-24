@@ -40,6 +40,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  ListChecks,
   Plus,
   TerminalSquare,
 } from "lucide-react";
@@ -144,6 +145,8 @@ interface RightPanelTabsProps {
   onAddPullRequests: () => void;
   onAddDevice: () => void;
   onAddActivity?: () => void;
+  /** Only the Project chat passes it. Other chats do not list Work at all. */
+  onAddWork?: (() => void) | undefined;
   onAddVault?: () => void;
   onAddGraph?: () => void;
   browserAvailable: boolean;
@@ -272,6 +275,13 @@ export function surfaceShortcutTargetsTypingContext(
 /** The one list of surfaces behind both the "+" menu and the empty state. */
 const SURFACE_DEFINITIONS = [
   {
+    id: "work",
+    label: "Work",
+    icon: ListChecks,
+    shortcut: "W",
+    disabledReason: "",
+  },
+  {
     id: "browser",
     label: "Browser",
     icon: Globe2,
@@ -311,7 +321,7 @@ const SURFACE_DEFINITIONS = [
     label: "Linked pull requests",
     icon: PullRequestGlyph.link,
     shortcut: "L",
-    disabledReason: "This chat has no linked pull requests.",
+    disabledReason: "Send the first message to link one.",
   },
   {
     id: "device",
@@ -345,6 +355,10 @@ const SURFACE_DEFINITIONS = [
 
 type SurfaceId = (typeof SURFACE_DEFINITIONS)[number]["id"];
 
+/** The tab, the "+" menu and the empty state must call a surface by one name. */
+const surfaceLabel = (id: SurfaceId): string =>
+  SURFACE_DEFINITIONS.find((definition) => definition.id === id)?.label ?? id;
+
 type SurfaceActionProps = Pick<
   RightPanelTabsProps,
   | "onAddBrowser"
@@ -355,6 +369,7 @@ type SurfaceActionProps = Pick<
   | "onAddPullRequests"
   | "onAddDevice"
   | "onAddActivity"
+  | "onAddWork"
   | "onAddVault"
   | "onAddGraph"
   | "browserAvailable"
@@ -379,11 +394,14 @@ function surfaceActions(props: SurfaceActionProps) {
     pullRequest: { available: props.pullRequestAvailable, onClick: props.onAddPullRequest },
     pullRequests: { available: props.pullRequestsAvailable, onClick: props.onAddPullRequests },
     device: { available: props.deviceAvailable, onClick: props.onAddDevice },
+    work: { available: true, onClick: props.onAddWork ?? noop },
     activity: { available: Boolean(props.onAddActivity), onClick: props.onAddActivity ?? noop },
     vault: { available: Boolean(props.vaultAvailable), onClick: props.onAddVault ?? noop },
     graph: { available: Boolean(props.graphAvailable), onClick: props.onAddGraph ?? noop },
   };
-  return SURFACE_DEFINITIONS.map((definition) => ({
+  return SURFACE_DEFINITIONS.filter(
+    (definition) => definition.id !== "work" || props.onAddWork,
+  ).map((definition) => ({
     ...definition,
     ...state[definition.id],
     disabledReason:
@@ -599,16 +617,16 @@ function RightPanelEmptyState(
   );
 }
 
-function surfaceTitle(
+export function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
 ): string {
   switch (surface.kind) {
     case "diff":
-      return "Diff";
+      return surfaceLabel("diff");
     case "files":
-      return "Files";
+      return surfaceLabel("files");
     case "file":
       return surface.relativePath.slice(
         Math.max(surface.relativePath.lastIndexOf("/"), surface.relativePath.lastIndexOf("\\")) + 1,
@@ -621,15 +639,17 @@ function surfaceTitle(
     case "pull-request":
       return `#${surface.number}`;
     case "pull-requests":
-      return "Pull requests";
+      return surfaceLabel("pullRequests");
     case "device":
-      return surface.title ?? surface.target?.name ?? "Device";
+      return surface.title ?? surface.target?.name ?? surfaceLabel("device");
     case "activity":
-      return "Activity";
+      return surfaceLabel("activity");
+    case "work":
+      return surfaceLabel("work");
     case "vault":
-      return "Vault";
+      return surfaceLabel("vault");
     case "graph":
-      return "3D Graph";
+      return surfaceLabel("graph");
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
@@ -728,6 +748,8 @@ function SurfaceIcon({
       );
     case "activity":
       return <Activity className="size-3 shrink-0" />;
+    case "work":
+      return <ListChecks className="size-3 shrink-0" />;
     case "vault":
       return <BookOpen className="size-3 shrink-0" />;
     case "graph":
@@ -981,7 +1003,7 @@ function RightPanelTab(
                 onDoubleClick={() => {
                   if (surface.kind === "device" && props.canRename) onStartRename(surface.id);
                 }}
-                className="cursor-pointer flex min-w-0 items-center"
+                className="relative flex min-w-0 cursor-pointer items-center pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5"
                 onClick={() => onActivate(surface)}
               >
                 <span className="truncate">{title}</span>
@@ -1270,7 +1292,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls
+            ? "pr-(--workspace-tabs-reserve)"
+            : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
@@ -1478,6 +1502,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             {...(props.onAddActivity ? { onAddActivity: props.onAddActivity } : {})}
+            onAddWork={props.onAddWork}
             {...(props.onAddVault ? { onAddVault: props.onAddVault } : {})}
             {...(props.onAddGraph ? { onAddGraph: props.onAddGraph } : {})}
             browserAvailable={props.browserAvailable}

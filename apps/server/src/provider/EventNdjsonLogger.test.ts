@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import { ThreadId } from "@t3tools/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import { RotatingFileSinkError } from "@t3tools/shared/logging";
 import * as Clock from "effect/Clock";

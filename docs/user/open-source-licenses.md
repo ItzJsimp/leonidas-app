@@ -3,7 +3,7 @@
 Leonidas includes third-party software and adapted assets. To read their license and attribution
 notices:
 
-- On web and desktop, open **Settings → About**, find **Open source licenses**,
+- On web and desktop, open **Settings → System**, find **Open source licenses**,
   and select **View licenses**.
 - On mobile, open **Settings → About Leonidas → Open source licenses**.
 

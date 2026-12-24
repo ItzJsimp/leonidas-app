@@ -1,7 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ArchivedThreadsPanel } from "../components/settings/SettingsPanels";
-
-export const Route = createFileRoute("/_chat/settings/archived")({
-  component: ArchivedThreadsPanel,
-});
+// Now part of /settings/system; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/archived")({});

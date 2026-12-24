@@ -53,6 +53,7 @@ export const TEAM_SERVER_SETTINGS_DEFAULTS: {
   branchNamingMode: "semantic",
   storageCleanup: {
     worktreeAfterDays: 14,
+    worktreeOnMerge: true,
     browserArtifactsAfterDays: 14,
     logsAfterDays: 30,
   },

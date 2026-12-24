@@ -183,9 +183,7 @@ export function codexDefaultReasoningEffortOverride(model: string): "medium" | u
   return codexModelFamily(model) === "gpt-6-astra" ? "medium" : undefined;
 }
 
-export function mapCodexModelCapabilities(
-  model: CodexSchema.V2ModelListResponse__Model,
-): ModelCapabilities {
+export function mapCodexModelCapabilities(model: CodexSchema.Model): ModelCapabilities {
   const reasoningOptions = model.supportedReasoningEfforts.map(({ reasoningEffort }) =>
     reasoningEffort ===
     (codexDefaultReasoningEffortOverride(model.model) ?? model.defaultReasoningEffort)
@@ -855,7 +853,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         ...(installed && version === null ? { connectionIssue: "cli_broken" as const } : {}),
         message: installed
           ? `Codex app-server provider probe failed: ${error.message}.`
-          : `Codex is not installed yet.\nDetails: Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → Providers → Codex → Binary path on the server.` +
+          : `Codex is not installed yet.\nDetails: Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → AI accounts → Codex → Binary path on the server.` +
             (codexSettings.binaryPath === "codex"
               ? " Installing ChatGPT or Codex desktop may not add codex to PATH."
               : " Make sure the configured executable exists and can be run."),

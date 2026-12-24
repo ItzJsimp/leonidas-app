@@ -178,6 +178,8 @@ import {
   SubagentRunsError,
   SubagentRunsInput,
   SubagentRunsResult,
+  ThreadCostsInput,
+  ThreadCostsResult,
 } from "./archive.ts";
 import {
   ImagesCancelInput,
@@ -522,6 +524,7 @@ import {
   ProjectSearchEntriesError,
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
+  ProjectRenameFileInput,
   ProjectWriteFileError,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
@@ -1013,6 +1016,7 @@ export const WS_METHODS = {
   filesList: "files.list",
   filesDelete: "files.delete",
   subagentRunsList: "subagentRuns.list",
+  subagentRunsThreadCosts: "subagentRuns.threadCosts",
   projectsPromptCandidates: "projects.promptCandidates",
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
@@ -1025,6 +1029,7 @@ export const WS_METHODS = {
   instructionFilesRead: "instructionFiles.read",
   instructionFilesWrite: "instructionFiles.write",
   projectsWriteFile: "projects.writeFile",
+  projectsRenameFile: "projects.renameFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -2574,6 +2579,15 @@ const WsSubagentRunsListRpc = defineWsRpc(WS_METHODS.subagentRunsList, {
   error: Schema.Union([SubagentRunsError, EnvironmentAuthorizationError]),
 });
 
+/** What chats and the helpers under them cost, estimated from their reported tokens. */
+const WsSubagentRunsThreadCostsRpc = defineWsRpc(WS_METHODS.subagentRunsThreadCosts, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: ThreadCostsInput,
+  success: ThreadCostsResult,
+  error: Schema.Union([SubagentRunsError, EnvironmentAuthorizationError]),
+});
+
 const WsTaskBoardCardUpdateRpc = defineWsRpc(WS_METHODS.taskBoardCardUpdate, {
   scope: AuthOrchestrationOperateScope,
   category: "workspace",
@@ -3768,6 +3782,14 @@ const WsProjectsWriteFileRpc = defineWsRpc(WS_METHODS.projectsWriteFile, {
   scope: AuthFilesystemWriteScope,
   category: "workspace",
   payload: ProjectWriteFileInput,
+  success: ProjectWriteFileResult,
+  error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsRenameFileRpc = defineWsRpc(WS_METHODS.projectsRenameFile, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: ProjectRenameFileInput,
   success: ProjectWriteFileResult,
   error: Schema.Union([ProjectWriteFileError, EnvironmentAuthorizationError]),
 });
@@ -5406,6 +5428,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsFilesListRpc,
   WsFilesDeleteRpc,
   WsSubagentRunsListRpc,
+  WsSubagentRunsThreadCostsRpc,
   WsProjectsPromptCandidatesRpc,
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,
@@ -5420,6 +5443,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
   WsProjectsWriteFileRpc,
+  WsProjectsRenameFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,

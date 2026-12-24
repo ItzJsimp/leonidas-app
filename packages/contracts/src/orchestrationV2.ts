@@ -462,6 +462,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+  /** The one Project chat of its project: the default chat that opening the project lands in. */
+  projectChat: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -755,6 +757,11 @@ export type OrchestrationV2SubagentWorkflow = typeof OrchestrationV2SubagentWork
  */
 const DedupedBodyMarker = Schema.optionalKey(Schema.Literal(true));
 
+const OrchestrationV2HelperCard = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  gate: Schema.optional(PositiveInt),
+});
+
 export const OrchestrationV2Subagent = Schema.Struct({
   id: NodeId,
   threadId: ThreadId,
@@ -769,6 +776,11 @@ export const OrchestrationV2Subagent = Schema.Struct({
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
   prompt: Schema.String,
   title: Schema.NullOr(Schema.String),
+  /** The acceptance check the app ran when the task finished, for its report. */
+  checkReport: Schema.optional(Schema.String),
+  checkPassed: Schema.optional(Schema.Boolean),
+  /** The task card this helper works on, and the Done when item its check proves. */
+  card: Schema.optional(OrchestrationV2HelperCard),
   model: Schema.NullOr(Schema.String),
   modelSelection: Schema.optional(ModelSelection),
   /** One-time fallback when the first provider fails before changing files. */
@@ -2031,6 +2043,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+  projectChat: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -2902,6 +2915,8 @@ export const OrchestrationV2Command = Schema.Union([
     attachedSubagent: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     /** Mark (home) or clear (null) this chat's role; absent leaves it unchanged. */
     role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
+    /** Make this the Project chat of its project; refused when the project has one. */
+    projectChat: Schema.optional(Schema.Literal(true)),
     /** Choose (slug) or clear (null) this chat's reply style; absent leaves it unchanged. */
     replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     /** Star (true) or unstar (false) this chat; absent leaves it unchanged. */
@@ -3182,6 +3197,7 @@ export const OrchestrationV2Command = Schema.Union([
     fallbackModelSelection: Schema.optional(ModelSelection),
     routingReason: Schema.optional(TrimmedNonEmptyString),
     persona: Schema.optional(OrchestrationV2ThreadPersona),
+    card: Schema.optional(OrchestrationV2HelperCard),
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),

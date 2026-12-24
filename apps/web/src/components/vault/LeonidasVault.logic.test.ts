@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   extractWikiLinks,
   extractTags,
-  normalizeNoteId,
   parseVaultNote,
   buildGraphDataFromNotes,
   step3DPhysics,
@@ -161,7 +160,6 @@ Link to [[OpenRouter Driver]] and #speed.
 
       const graph = buildGraphDataFromNotes(notes, { includeTags: false });
       const nodesCopy = [...graph.nodes];
-      const initialX = nodesCopy[0]!.x;
 
       step3DPhysics(nodesCopy, graph.links);
 

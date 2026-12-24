@@ -1,10 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  isProviderUsageWindowExhausted,
-  selectProviderFailoverTargets,
-} from "./providerFailover.ts";
+import { selectProviderFailoverTargets } from "./providerFailover.ts";
 
 const current = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-sonnet" };
 const source = (overrides: Partial<ServerProvider> = {}) =>

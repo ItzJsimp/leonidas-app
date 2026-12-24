@@ -1,5 +1,7 @@
 # Settings inventory: app and AI tabs
 
+> Phase 2 (2026-12-23) moved these rows into 12 tabs. The tab names below are the old ones. For the current place of a row, read the tab map in [README.md](./README.md).
+
 Written 2026-12-21 by a research sub-agent. Read-only audit of 11 Settings tabs. No source file was changed.
 
 Tabs covered: General, Appearance, Message box, Changes, Keyboard shortcuts, Screenshots, Chats, Browser, Devices, Tools, Scheduled tasks.
@@ -84,13 +86,13 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Unclear: no.
 - Phase 1 (2026-12-21): Removed. No prompt. The existing undo toast stays. Key `confirmThreadUnpin` deleted.
 
-### Show step updates
+### Agent activity
 
-- Label and helper: "Show step updates". "Show the agent's progress notes in the chat while it works. Off shows one live status line."
-- Control: switch.
-- Default: on.
-- Storage: Client. Key `showStepUpdates`.
-- Does: switches the chat timeline between progress lines and one status line. Proof: `apps/web/src/components/chat/MessagesTimeline.tsx:691`.
+- Label and helper: "Agent activity". "Simple shows one live line while the agent works. Detailed lists every step."
+- Control: select (Simple, Detailed).
+- Default: Simple.
+- Storage: Client. Key `agentActivity`. Replaced `showStepUpdates` on 2026-12-24.
+- Does: in Simple, the running turn's tool calls and thoughts sit behind one live line. Proof: `apps/web/src/components/chat/MessagesTimeline.logic.ts`.
 - Verdict: MOVE to Message box or Chats (it is about how replies look, not app behavior).
 - Unclear: no.
 

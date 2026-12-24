@@ -223,10 +223,11 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const service = yield* ServerSettingsModule.ServerSettingsService;
       assert.equal((yield* service.getSettings).defaultRuntimeMode, "auto");
-      const persisted = yield* decodeServerSettingsJson(
-        yield* fs.readFileString(config.settingsPath),
-      );
-      assert.equal(persisted.defaultRuntimeMode, "auto");
+      const raw = yield* fs.readFileString(config.settingsPath);
+      assert.equal((yield* decodeServerSettingsJson(raw)).defaultRuntimeMode, "auto");
+      // A value in the file counts as the user's choice, so the seeded defaults must stay out of it.
+      assert.notInclude(raw, "storageCleanup");
+      assert.notInclude(raw, "branchNamingMode");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -1415,7 +1416,7 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       assert.isTrue(first.snoozeLimitedThreads);
       const stored = JSON.parse(yield* fileSystem.readFileString(serverConfig.settingsPath));
       assert.isUndefined(stored.autoResumeLimitedThreads);
-      assert.deepInclude(stored, { snoozeLimitedThreads: true, limitAutoResumeReset: true });
+      assert.isTrue(stored.limitAutoResumeReset);
 
       const chosen = yield* serverSettings.updateSettings({ autoResumeLimitedThreads: true });
       assert.isTrue(chosen.autoResumeLimitedThreads);
@@ -2442,7 +2443,14 @@ it.layer(NodeServices.layer)("server settings", (it) => {
       assert.equal(settings.branchNamingMode, "semantic");
       assert.equal(settings.storageCleanup.worktreeAfterDays, 14);
       assert.equal(settings.storageCleanup.logsAfterDays, 30);
-      assert.isFalse(settings.storageCleanup.worktreeOnMerge);
+      assert.isTrue(settings.storageCleanup.worktreeOnMerge);
+      assert.isTrue(settings.snoozeLimitedThreads);
+      assert.isTrue(settings.autoHandoff);
+
+      // Turning one cleanup rule off keeps the others on after a restart.
+      yield* service.updateSettings({ storageCleanup: { worktreeOnMerge: false } });
+      const saved = JSON.parse(yield* fs.readFileString(config.settingsPath));
+      assert.deepInclude(saved.storageCleanup, { worktreeOnMerge: false, worktreeAfterDays: 14 });
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

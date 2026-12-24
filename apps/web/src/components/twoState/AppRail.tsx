@@ -67,7 +67,6 @@ import { resolveThreadRouteTarget } from "~/threadRoutes";
 import {
   activeRailId,
   badgeAnnouncement,
-  drawerShortList,
   isRailGroupOpen,
   RAIL_GROUP_LABELS,
   railLinkLabel,
@@ -119,6 +118,9 @@ const ACTIVE_CLASS = "border-transparent bg-primary/14 text-primary hover:text-p
 const CONTROL_CLASS =
   "inline-flex shrink-0 touch-hit items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none [-webkit-app-region:no-drag]";
 
+const DOCK_CLASS =
+  "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg border border-transparent text-3xs font-medium text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [-webkit-app-region:no-drag]";
+
 /** "99+" past 99, so the badge stays small. */
 export const badgeText = (count: number) => (count > 99 ? "99+" : String(count));
 
@@ -130,14 +132,14 @@ export const badgeText = (count: number) => (count > 99 ? "99+" : String(count))
  */
 export function AppRail({
   drawer = false,
-  drawerTop,
-  drawerBottom,
+  drawerChats,
+  drawerAction,
 }: {
   readonly drawer?: boolean;
-  /** Phone drawer only: shown above the tabs. */
-  readonly drawerTop?: ReactNode;
-  /** Phone drawer only: shown under the tabs. */
-  readonly drawerBottom?: ReactNode;
+  /** Phone drawer only: the chat list, which fills the drawer. */
+  readonly drawerChats?: ReactNode;
+  /** Phone drawer only: the button beside the workspace name. */
+  readonly drawerAction?: ReactNode;
 }) {
   const lastThread = useTwoStateStore((state) => state.lastThread);
   const railWidth = useTwoStateStore((state) => state.railWidth);
@@ -161,11 +163,8 @@ export function AppRail({
   });
   const { main, bottom, pinned, pinnable, togglePin } = useRailItems();
   const current = activeRailId(pathname, onChat);
-  // The drawer starts with a short list so recent chats stay in view. "All tabs" shows the rest.
+  // The drawer shows the chats. "All" puts every tab in their place.
   const [showAllTabs, setShowAllTabs] = useState(false);
-  const shortList = drawerShortList(main, pinned, current);
-  const listed = showAllTabs ? main : shortList;
-  const hiddenTabs = main.length - shortList.length;
   // Right-click pins a tab to the chat panel. The drawer has no chat panel, so it has no pin menu.
   const pinFor = (item: RailItem): RailPin | null =>
     drawer || !pinnable.some((entry) => entry.id === item.id)
@@ -184,6 +183,23 @@ export function AppRail({
       pin={pinFor(item)}
     />
   );
+  // A Trading workspace has no Projects or Agents tab, so the icon row skips them.
+  const drawerLink = (id: string) => {
+    const item = [...main, ...bottom].find((entry) => entry.id === id);
+    if (!item) return null;
+    const Icon = ICONS[item.id] ?? LayoutDashboardIcon;
+    return (
+      <Link
+        to={item.to}
+        data-rail-item={item.id}
+        aria-current={item.id === current ? "page" : undefined}
+        className={cn(DOCK_CLASS, item.id === current && ACTIVE_CLASS)}
+      >
+        <Icon aria-hidden className="size-5" />
+        {item.label}
+      </Link>
+    );
+  };
   const versionButton = (
     <Tip text="Version of Leonidas. Select to see what changed in each update.">
       <button
@@ -211,80 +227,91 @@ export function AppRail({
       )}
     >
       {/* The drawer's close button sits at the top right: leave it room. */}
-      <div className={cn("flex items-center gap-1", drawer && "pr-8")}>
+      <div className={cn("flex items-center gap-1", drawer && "pr-10")}>
         <WorkspacePicker needsYou={unread} />
+        {drawer ? drawerAction : null}
       </div>
-      {drawer ? versionButton : null}
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>
 
-      {/* The fade shows only on the edge that has more rows. Rows are links, so the list needs no tab stop. */}
-      <ScrollArea
-        scrollFade
-        // The fade is the cue for more rows. A scrollbar thumb here showed as a stray gray bar above Usage.
-        hideScrollbars
-        viewportTabIndex={-1}
-        // A row is 38 px high: the fade must reach into the next row, or the cue is invisible.
-        className="mt-1 w-full flex-1 [&_[data-slot=scroll-area-viewport]]:overflow-x-hidden [&_[data-slot=scroll-area-viewport]]:[--fade-size:3rem]"
-      >
-        <div className="flex flex-col gap-0.5">
-          {drawer ? (
-            <>
-              {drawerTop}
-              {listed.map((item, index) => (
-                <Fragment key={item.id}>
-                  {showAllTabs && listed[index - 1]?.group !== item.group ? (
-                    <p
-                      aria-hidden
-                      className={cn(
-                        "px-2.5 pb-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase",
-                        index === 0 ? "pt-1" : "pt-3",
-                      )}
-                    >
-                      {RAIL_GROUP_LABELS[item.group]}
-                    </p>
-                  ) : null}
-                  {renderItem(item)}
-                </Fragment>
-              ))}
-              {hiddenTabs > 0 ? (
-                <button
-                  type="button"
-                  aria-expanded={showAllTabs}
-                  onClick={() => setShowAllTabs(!showAllTabs)}
-                  className="flex h-11 w-full items-center gap-3 rounded-lg border border-transparent px-2.5 text-left text-sm text-muted-foreground outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <LayoutGridIcon aria-hidden className="size-5 shrink-0" />
-                  {showAllTabs ? "Fewer tabs" : "All tabs"}
-                </button>
-              ) : null}
-              {drawerBottom}
-            </>
-          ) : (
-            railSections(main).map((section) =>
-              section.group === "home" ? (
-                <Fragment key={section.group}>{section.items.map(renderItem)}</Fragment>
-              ) : (
-                <RailSection
-                  key={section.group}
-                  group={section.group}
-                  // A closed group still shows the page you are on and a tab that needs you.
-                  keep={(item) => item.id === current || (item.id === "inbox" && !!unread)}
-                  items={section.items}
-                  renderItem={renderItem}
-                />
-              ),
-            )
-          )}
-        </div>
-      </ScrollArea>
+      {drawer && !showAllTabs ? (
+        <div className="flex min-h-0 flex-1 flex-col">{drawerChats}</div>
+      ) : (
+        /* The fade shows only on the edge that has more rows. Rows are links, so the list needs no tab stop. */
+
+        <ScrollArea
+          scrollFade
+          // The fade is the cue for more rows. A scrollbar thumb here showed as a stray gray bar above Usage.
+          hideScrollbars
+          viewportTabIndex={-1}
+          // A row is 38 px high: the fade must reach into the next row, or the cue is invisible.
+          className="mt-1 w-full flex-1 [&_[data-slot=scroll-area-viewport]]:overflow-x-hidden [&_[data-slot=scroll-area-viewport]]:[--fade-size:3rem]"
+        >
+          <div className="flex flex-col gap-0.5">
+            {drawer ? (
+              <>
+                {main.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {main[index - 1]?.group !== item.group ? (
+                      <p
+                        aria-hidden
+                        className={cn(
+                          "px-2.5 pb-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase",
+                          index === 0 ? "pt-1" : "pt-3",
+                        )}
+                      >
+                        {RAIL_GROUP_LABELS[item.group]}
+                      </p>
+                    ) : null}
+                    {renderItem(item)}
+                  </Fragment>
+                ))}
+                {versionButton}
+              </>
+            ) : (
+              railSections(main).map((section) =>
+                section.group === "home" ? (
+                  <Fragment key={section.group}>{section.items.map(renderItem)}</Fragment>
+                ) : (
+                  <RailSection
+                    key={section.group}
+                    group={section.group}
+                    // A closed group still shows the page you are on and a tab that needs you.
+                    keep={(item) => item.id === current || (item.id === "inbox" && !!unread)}
+                    items={section.items}
+                    renderItem={renderItem}
+                  />
+                ),
+              )
+            )}
+          </div>
+        </ScrollArea>
+      )}
       <div className="flex flex-col gap-0.5">
-        {bottom.map(renderItem)}
+        {drawer ? null : bottom.map(renderItem)}
         {/* Shows only while an update is on its way, directly under Settings. */}
         <SidebarMenu className="items-start empty:hidden">
           <SidebarUpdatePill className="ml-0" expanded />
         </SidebarMenu>
+        {drawer ? (
+          <div className="flex items-stretch gap-1 border-t border-border pt-1">
+            {drawerLink("projects")}
+            {drawerLink("subagents")}
+            <button
+              type="button"
+              aria-label="All tabs"
+              aria-expanded={showAllTabs}
+              onClick={() => setShowAllTabs(!showAllTabs)}
+              className={cn(DOCK_CLASS, showAllTabs && ACTIVE_CLASS)}
+            >
+              <LayoutGridIcon aria-hidden className="size-5" />
+              All
+            </button>
+            {drawerLink("usage")}
+            {drawerLink("settings")}
+          </div>
+        ) : null}
       </div>
       {drawer ? null : (
         <RailResizer

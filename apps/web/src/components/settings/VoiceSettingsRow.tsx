@@ -15,7 +15,7 @@ import {
 import { VoiceSetup } from "../voice/VoiceSetup";
 import { SettingsRow } from "./settingsLayout";
 
-/** Settings → Voice dictation: shows On or Off, opens guided setup, removes the key. */
+/** Settings → Capture dictation: shows On or Off, opens guided setup, removes the key. */
 export function VoiceSettingsRow() {
   const environmentId = usePrimaryEnvironmentId();
   const [open, setOpen] = useState(false);

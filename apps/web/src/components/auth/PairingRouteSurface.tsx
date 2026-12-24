@@ -148,7 +148,7 @@ export function PairingRouteSurface({
         {describeSupportedMethods(auth.bootstrapMethods)}
         <p className="mt-2">
           Where does the code come from? On the computer that runs Leonidas, open Settings, then
-          Connections, then Create link. Or copy the link that the terminal shows at start.
+          Computers, then Create link. Or copy the link that the terminal shows at start.
         </p>
       </div>
     </StandalonePage>

@@ -58,7 +58,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { ResetCredits } from "../usage/UsageLimits";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { AdvancedOnly, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
@@ -993,6 +993,22 @@ export function ProviderInstanceCard({
       }
     />
   );
+  // A key or a sign-in method is not tuning: without it the account cannot work, so it never hides.
+  const hasSignInFields =
+    !driverOption ||
+    deriveProviderSettingsFields(driverOption, instance.config).some(
+      (field) => field.secret || field.control === "password" || field.control === "select",
+    );
+  const runtimeSection = (
+    <FoldedSettingsSection
+      key={instanceId}
+      id={`provider-instance-${instanceId}-runtime`}
+      title={hasSignInFields ? "Account settings" : "Advanced"}
+      headerPlacement="outside"
+    >
+      {runtimeFields}
+    </FoldedSettingsSection>
+  );
 
   return (
     <>
@@ -1154,14 +1170,16 @@ export function ProviderInstanceCard({
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
         >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
-            title="Advanced"
-            headerPlacement="outside"
-          >
-            {runtime ?? runtimeFields}
-          </FoldedSettingsSection>
+          <AdvancedOnly>
+            <FoldedSettingsSection
+              key={instanceId}
+              id={`provider-instance-${instanceId}-runtime`}
+              title="Advanced"
+              headerPlacement="outside"
+            >
+              {runtime ?? runtimeFields}
+            </FoldedSettingsSection>
+          </AdvancedOnly>
         </div>
       ) : instance.driver === "claudeAgent" && driverOption ? (
         <div
@@ -1169,14 +1187,16 @@ export function ProviderInstanceCard({
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
         >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
-            title="Advanced"
-            headerPlacement="outside"
-          >
-            {runtimeFields}
-          </FoldedSettingsSection>
+          <AdvancedOnly>
+            <FoldedSettingsSection
+              key={instanceId}
+              id={`provider-instance-${instanceId}-runtime`}
+              title="Advanced"
+              headerPlacement="outside"
+            >
+              {runtimeFields}
+            </FoldedSettingsSection>
+          </AdvancedOnly>
         </div>
       ) : !driverOption || deriveProviderSettingsFields(driverOption).length > 0 ? (
         <div
@@ -1184,28 +1204,23 @@ export function ProviderInstanceCard({
           aria-disabled={readOnly || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
         >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
-            title="Advanced"
-            headerPlacement="outside"
-          >
-            {runtimeFields}
-          </FoldedSettingsSection>
+          {hasSignInFields ? runtimeSection : <AdvancedOnly>{runtimeSection}</AdvancedOnly>}
         </div>
       ) : null}
 
-      <SettingsSection
-        title="Extra settings"
-        inert={readOnly}
-        aria-disabled={readOnly || undefined}
-        className={readOnly ? "opacity-50 select-none" : undefined}
-      >
-        <ProviderEnvironmentSection
-          environment={genericEnvironment}
-          onChange={updateGenericEnvironment}
-        />
-      </SettingsSection>
+      <AdvancedOnly>
+        <SettingsSection
+          title="Extra settings"
+          inert={readOnly}
+          aria-disabled={readOnly || undefined}
+          className={readOnly ? "opacity-50 select-none" : undefined}
+        >
+          <ProviderEnvironmentSection
+            environment={genericEnvironment}
+            onChange={updateGenericEnvironment}
+          />
+        </SettingsSection>
+      </AdvancedOnly>
       {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
         <AcpSessionManagementSection
           environmentId={environmentId}

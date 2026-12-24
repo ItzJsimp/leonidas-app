@@ -75,6 +75,7 @@ import {
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 import {
+  AdvancedOnly,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
@@ -136,7 +137,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Textarea } from "../ui/textarea";
@@ -2019,19 +2019,14 @@ function CloudLinkRow({
 
 function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnabled?: boolean }) {
   return (
-    <Empty className="min-h-52">
-      <EmptyMedia variant="icon">
-        <ChevronsLeftRightEllipsisIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>No saved saved computers</EmptyTitle>
-        <EmptyDescription>
-          {cloudEnabled
-            ? "Click “Add computer” to connect another computer, or use remote access."
-            : "Click “Add computer” to connect another computer."}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <SettingsRow
+      title="No other computers yet"
+      description={
+        cloudEnabled
+          ? "Add a computer to run AI work on it, or use remote access."
+          : "Add a computer to run AI work on it."
+      }
+    />
   );
 }
 
@@ -2053,7 +2048,7 @@ function CloudRemoteEnvironmentRows({
   ) : null;
 }
 
-export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
+export function ConnectionsSettings() {
   const desktopBridge = window.desktopBridge;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { environments } = useEnvironments();
@@ -3651,7 +3646,7 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
     />
   );
 
-  const primarySettings = (
+  const renderPrimarySettings = (view: "environments" | "access") => (
     <>
       {primaryEnvironmentId !== null ? (
         <>
@@ -4157,119 +4152,115 @@ export function ConnectionsSettings({ view }: { readonly view: "environments" | 
 
   return (
     <SettingsPageContainer>
-      {primarySettings}
-      {view === "environments" ? (
-        <>
-          <SettingsSection
-            {...searchableSetting("remote-environments")}
-            title="Computers"
-            headerAction={
-              <div className="flex items-center gap-1">
-                {savedServerUpdateTargets.length > 0 ? (
-                  <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
-                ) : null}
-                <Dialog
-                  open={addBackendDialogOpen}
-                  onOpenChange={(open) => {
-                    setAddBackendDialogOpen(open);
-                    if (open) {
-                      setRouteTarget(null);
-                    } else {
-                      setSavedBackendError(null);
-                    }
-                  }}
-                >
-                  <Tooltip>
-                    <TooltipTrigger
+      {renderPrimarySettings("environments")}
+      <SettingsSection
+        {...searchableSetting("remote-environments")}
+        title="Computers"
+        headerAction={
+          <div className="flex items-center gap-1">
+            {savedServerUpdateTargets.length > 0 ? (
+              <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
+            ) : null}
+            <Dialog
+              open={addBackendDialogOpen}
+              onOpenChange={(open) => {
+                setAddBackendDialogOpen(open);
+                if (open) {
+                  setRouteTarget(null);
+                } else {
+                  setSavedBackendError(null);
+                }
+              }}
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <DialogTrigger
                       render={
-                        <DialogTrigger
-                          render={
-                            <Button size="xs" variant="ghost-muted" aria-label="Add computer">
-                              <PlusIcon className="size-3" />
-                              <span>Add computer</span>
-                            </Button>
-                          }
-                        />
+                        <Button size="xs" variant="ghost-muted" aria-label="Add computer">
+                          <PlusIcon className="size-3" />
+                          <span>Add computer</span>
+                        </Button>
                       }
                     />
-                    <TooltipPopup side="top">Add computer</TooltipPopup>
-                  </Tooltip>
-                  <DialogPopup className="max-h-[80dvh] sm:max-w-3xl">
-                    <DialogHeader>
-                      <DialogTitle>
-                        {routeTarget
-                          ? `Add a way to connect to ${routeTarget.label}`
-                          : "Add computer"}
-                      </DialogTitle>
-                      <DialogDescription>
-                        {routeTarget
-                          ? "Connect this computer again with another address, such as its Tailscale name. It adds a way to connect. It does not add a second computer."
-                          : "Connect another computer to this one."}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <DialogPanel>
-                      <div className="space-y-4">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {renderConnectionModeCard({
-                            mode: "remote",
-                            title: "Remote link",
-                            description: "Enter the address of the computer and its connect code.",
-                            icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
-                          })}
-                          {desktopBridge
-                            ? renderConnectionModeCard({
-                                mode: "ssh",
-                                title: "SSH",
-                                description: "Use your SSH settings to connect to the computer.",
-                                icon: <TerminalIcon aria-hidden className="size-4" />,
-                              })
-                            : null}
-                        </div>
-                        <AnimatedHeight>
-                          {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
-                        </AnimatedHeight>
-                      </div>
-                    </DialogPanel>
-                  </DialogPopup>
-                </Dialog>
-              </div>
-            }
-          >
-            {listedEnvironments.map((environment) => (
-              <SavedBackendListRow
-                key={environment.environmentId}
-                environment={environment}
-                removingEnvironmentId={removingSavedEnvironmentId}
-                onSetEnabled={handleSetSavedBackendEnabled}
-                onRemove={handleRemoveSavedBackend}
-                onAddRoute={(target) => {
-                  setRouteTarget(target);
-                  setSavedBackendError(null);
-                  setAddBackendDialogOpen(true);
-                }}
-              />
-            ))}
-            <CloudRemoteEnvironmentRows
-              primaryEnvironmentId={primaryEnvironmentId}
-              savedEnvironments={savedEnvironments}
-            />
-          </SettingsSection>
-          {hasCloudPublicConfig() ? (
-            <RemoveT3ConnectEnvironmentDialog
-              environmentLabel={pendingT3ConnectRemoval?.label ?? null}
-              onCancel={() => setPendingT3ConnectRemoval(null)}
-              onConfirm={() => {
-                if (!pendingT3ConnectRemoval) return;
-                setPendingT3ConnectRemoval(null);
-                void removeSavedBackend(pendingT3ConnectRemoval);
-              }}
-            />
-          ) : null}
-          <LoadBalancingSettings environments={loadBalancingEnvironments} />
-        </>
-      ) : (
+                  }
+                />
+                <TooltipPopup side="top">Add computer</TooltipPopup>
+              </Tooltip>
+              <DialogPopup className="max-h-[80dvh] sm:max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>
+                    {routeTarget ? `Add a way to connect to ${routeTarget.label}` : "Add computer"}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {routeTarget
+                      ? "Connect this computer again with another address, such as its Tailscale name. It adds a way to connect. It does not add a second computer."
+                      : "Connect another computer to this one."}
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogPanel>
+                  <div className="space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {renderConnectionModeCard({
+                        mode: "remote",
+                        title: "Remote link",
+                        description: "Enter the address of the computer and its connect code.",
+                        icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
+                      })}
+                      {desktopBridge
+                        ? renderConnectionModeCard({
+                            mode: "ssh",
+                            title: "SSH",
+                            description: "Use your SSH settings to connect to the computer.",
+                            icon: <TerminalIcon aria-hidden className="size-4" />,
+                          })
+                        : null}
+                    </div>
+                    <AnimatedHeight>
+                      {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
+                    </AnimatedHeight>
+                  </div>
+                </DialogPanel>
+              </DialogPopup>
+            </Dialog>
+          </div>
+        }
+      >
+        {listedEnvironments.map((environment) => (
+          <SavedBackendListRow
+            key={environment.environmentId}
+            environment={environment}
+            removingEnvironmentId={removingSavedEnvironmentId}
+            onSetEnabled={handleSetSavedBackendEnabled}
+            onRemove={handleRemoveSavedBackend}
+            onAddRoute={(target) => {
+              setRouteTarget(target);
+              setSavedBackendError(null);
+              setAddBackendDialogOpen(true);
+            }}
+          />
+        ))}
+        <CloudRemoteEnvironmentRows
+          primaryEnvironmentId={primaryEnvironmentId}
+          savedEnvironments={savedEnvironments}
+        />
+      </SettingsSection>
+      {hasCloudPublicConfig() ? (
+        <RemoveT3ConnectEnvironmentDialog
+          environmentLabel={pendingT3ConnectRemoval?.label ?? null}
+          onCancel={() => setPendingT3ConnectRemoval(null)}
+          onConfirm={() => {
+            if (!pendingT3ConnectRemoval) return;
+            setPendingT3ConnectRemoval(null);
+            void removeSavedBackend(pendingT3ConnectRemoval);
+          }}
+        />
+      ) : null}
+      <LoadBalancingSettings environments={loadBalancingEnvironments} />
+      {renderPrimarySettings("access")}
+      <AdvancedOnly>
         <GitHubRoutingSettings environments={loadBalancingEnvironments} />
-      )}
+      </AdvancedOnly>
     </SettingsPageContainer>
   );
 }

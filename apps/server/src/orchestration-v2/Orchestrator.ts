@@ -87,6 +87,9 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { DelegatedTaskAcceptance } from "../mcp/DelegatedTaskAcceptance.ts";
+import { checkFolder, helperWorkLocation } from "../subagents/projectChatDelegation.ts";
+import { makeProjectChats } from "./ProjectChat.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import {
   isCheckpointRestoreIsolated,
@@ -646,15 +649,20 @@ function delegatedCompletionWakeDetail(
     .map((taskId) => {
       const task = tasks.find((candidate) => candidate.id === taskId);
       const label = `Delegated task ${taskId}${task?.title == null ? "" : ` (${task.title})`}${task === undefined ? " reached a terminal state" : ` [${task.status}]`}`;
+      const location =
+        task === undefined
+          ? ""
+          : helperWorkLocation(task) +
+            (task.checkReport === undefined ? "" : `\n${task.checkReport}`);
       if (task?.result != null) {
-        const detail = `${label}:\n${task.result}`;
+        const detail = `${label}:${location}\n${task.result}`;
         const bytes = Buffer.byteLength(detail);
         if (bytes <= remainingBytes) {
           remainingBytes -= bytes;
           return detail;
         }
       }
-      return `${label}. Use task_status with taskId ${taskId} to read the result.`;
+      return `${label}. Use task_status with taskId ${taskId} to read the result.${location}`;
     })
     .join("\n\n");
 }
@@ -996,6 +1004,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const acceptance = yield* Effect.serviceOption(DelegatedTaskAcceptance);
+  const projectChats = yield* makeProjectChats;
+  /** A Project chat's Stop leaves its helpers running, while the Labs switch is on. */
+  const keepsHelpers = (thread: OrchestrationV2AppThread) =>
+    serverSettings.getSettings.pipe(
+      Effect.orDie,
+      Effect.map((settings) => settings.projectChatEnabled && thread.projectChat === true),
+    );
 
   const mapDispatchError =
     (command: OrchestrationV2ServerCommand) =>
@@ -3433,6 +3449,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ? {}
               : { attachedSubagent: command.attachedSubagent }),
             ...(command.role === undefined ? {} : { role: command.role }),
+            // The Project chat keeps its place: it never settles after idle days.
+            ...(command.projectChat === undefined
+              ? {}
+              : { projectChat: true, autoSettleDisabledAt: thread.autoSettleDisabledAt ?? now }),
             ...(command.replyStyle === undefined ? {} : { replyStyle: command.replyStyle }),
             ...(command.starred === undefined
               ? {}
@@ -7599,6 +7619,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         model: command.modelSelection.model,
         fallbackModelSelection: command.fallbackModelSelection,
         routingReason: command.routingReason,
+        ...(command.card === undefined ? {} : { card: command.card }),
         ...(command.completionWake === undefined ? {} : { completionWake: command.completionWake }),
         ...(command.workspaceStrategy !== undefined
           ? { workspaceStrategy: command.workspaceStrategy }
@@ -10168,6 +10189,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       });
     }
+    // A Project chat's helpers keep running after Stop, so their reports stay wanted.
+    if (yield* keepsHelpers(thread)) return;
     const cohortRunIds = new Set(input.cohortRunIds);
     for (const run of runs) {
       if (run.delegatedCompletion?.delivery != null) cohortRunIds.add(run.id);
@@ -10503,6 +10526,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             now,
           })
         : Effect.gen(function* () {
+            if (yield* keepsHelpers(projection.thread)) return;
             for (const parentRunId of new Set([completionCohortRunId, run.id])) {
               yield* disposeDelegatedCompletionCohort({
                 command,
@@ -11208,6 +11232,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /** The unrun acceptance check of the task this child works on, ready to run; else undefined. */
+  const pendingDelegatedCheck = Effect.fn("Orchestrator.pendingDelegatedCheck")(function* (
+    parentThreadId: ThreadId,
+    childThreadId: ThreadId,
+  ) {
+    if (Option.isNone(acceptance)) return undefined;
+    const { subagents } = yield* projectionStore.getThreadRecords(parentThreadId, ["subagents"]);
+    const task = subagents.find(
+      (candidate) => candidate.origin === "app_owned" && candidate.childThreadId === childThreadId,
+    );
+    if (task === undefined) return undefined;
+    const check = yield* acceptance.value.lookup(task.id);
+    if (Option.isNone(check) || check.value.result !== null) return undefined;
+    const child = yield* projectionStore.getThread(childThreadId);
+    const root = yield* projects.get(child.projectId).pipe(
+      Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot ?? null),
+      Effect.orElseSucceed(() => null),
+    );
+    const worktreePath = child.worktreePath ?? task.worktreePath ?? null;
+    return acceptance.value.evaluate(
+      task.id,
+      checkFolder({ ...task, worktreePath }, root),
+      DateTime.formatIso(yield* DateTime.now),
+    );
+  });
+
   const awaitsRestartContinuation = (run: OrchestrationV2Run) =>
     Effect.forEach(
       [`effect:restart-continuation:${run.id}`, delegatedFallbackEffectId(run.id)],
@@ -11684,6 +11734,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         task.fallbackModelSelection !== undefined &&
         childRun.providerInstanceId !== task.providerInstanceId &&
         childRun.providerInstanceId === task.fallbackModelSelection.instanceId;
+      const checked =
+        Option.isSome(acceptance) && terminalStatus === "completed"
+          ? yield* acceptance.value.lookup(task.id)
+          : Option.none();
+      const verdict = Option.getOrUndefined(checked)?.result;
+      const checkReport =
+        verdict == null
+          ? {}
+          : {
+              checkPassed: verdict.verdict === "pass",
+              checkReport: `Acceptance check \`${verdict.command}\`: ${verdict.verdict}${
+                verdict.verdict === "pass" || verdict.outputTail === ""
+                  ? ""
+                  : `\n${verdict.outputTail.slice(-500)}`
+              }`,
+            };
       const updatedTask: OrchestrationV2Subagent = {
         ...task,
         ...(answeredOnFallback
@@ -11700,6 +11766,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
+        ...checkReport,
+        // A prepared worktree is recorded on the child's thread only; the report needs it.
+        ...(childControls.thread.worktreePath === null
+          ? {}
+          : {
+              worktreePath: childControls.thread.worktreePath,
+              ...(childControls.thread.branch === null
+                ? {}
+                : { branch: childControls.thread.branch }),
+            }),
         completedAt: now,
         updatedAt: now,
       };
@@ -12367,7 +12443,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           );
 
         // Stop also stops every delegated task under the thread once it commits.
-        if (command.holdQueue === true) {
+        // Stop in the Project chat ends only its own turn; its helpers keep running.
+        if (
+          command.holdQueue === true &&
+          !(yield* keepsHelpers(
+            yield* mapDispatchError(command)(projectionStore.getThread(command.threadId)),
+          ))
+        ) {
           yield* Ref.update(effects, (existing) => [
             ...existing,
             {
@@ -12724,6 +12806,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandThreadId(command),
       dispatchWithReceiptEffect(command),
     );
+    if (command.type === "thread.metadata.update" && command.projectChat === true)
+      return yield* projectChats.claim(
+        command.threadId,
+        (cause) =>
+          new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause,
+          }),
+        dispatch,
+      );
     if (
       command.type !== "message.dispatch" ||
       (command.createdBy !== "user" && command.creationSource !== "mcp")
@@ -12743,6 +12836,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A handoff takes the thread lock only for its checks. The brief turn and the first turn
   // of the new session then run as ordinary dispatches, so this starts after the lock is free.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: OrchestrationV2ServerCommand) {
+    if (
+      command.type === "message.dispatch" &&
+      command.createdBy === "user" &&
+      command.scheduledTaskId === undefined &&
+      (yield* projectChats.isFirstTalk(command.threadId))
+    ) {
+      // Claimed before the send, so the first turn already runs as the Project chat.
+      // A lost claim (another chat was first) must not fail the message.
+      yield* dispatchLockedWithReceipt({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(`${command.commandId}:project-chat`),
+        threadId: command.threadId,
+        projectChat: true,
+      }).pipe(Effect.catch((cause) => Effect.logDebug("project chat not claimed", { cause })));
+    }
     const result = yield* dispatchLockedWithReceipt(command);
     if (command.type === "thread.handoff" && !startedHandoffs.has(command.commandId)) {
       startedHandoffs.add(command.commandId);
@@ -12790,10 +12898,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
       if (parentThreadId !== undefined) {
-        yield* threadDispatch.withLock(
+        const finalize = threadDispatch.withLock(
           parentThreadId,
           finalizeAppOwnedSubagent(threadId, { syncRunId: run.id }),
         );
+        const check =
+          run.status === "completed"
+            ? yield* pendingDelegatedCheck(parentThreadId, threadId)
+            : undefined;
+        // A check can take minutes, so it must not hold up the next run update.
+        if (check === undefined) yield* finalize;
+        else
+          yield* check.pipe(
+            Effect.andThen(finalize),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to finish a checked delegated task", { threadId, cause }),
+            ),
+            Effect.forkDetach,
+          );
       }
     },
     (effect, stored) =>
@@ -12847,6 +12969,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               const thread = yield* projectionStore.getThreadShell(threadId);
               const parentThreadId = thread?.lineage.parentThreadId;
               if (parentThreadId === undefined || parentThreadId === null) return;
+              const check = yield* pendingDelegatedCheck(parentThreadId, threadId);
+              if (check !== undefined) yield* check;
               yield* threadDispatch.withLock(parentThreadId, finalizeAppOwnedSubagent(threadId));
             }).pipe(
               Effect.catchCause((cause) =>
@@ -12962,6 +13086,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (threadId: ThreadId, sourceRunId: RunId) {
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
       if (parentThreadId === undefined) return;
+      const check = yield* pendingDelegatedCheck(parentThreadId, threadId);
+      if (check !== undefined) yield* check;
       yield* threadDispatch.withLock(
         parentThreadId,
         finalizeAppOwnedSubagent(threadId, { settledContinuationOf: sourceRunId }),
@@ -13143,113 +13269,4 @@ export const layer: Layer.Layer<
   | ThreadForkServiceV2
 > = Layer.effect(OrchestratorV2, makeOrchestrator()).pipe(
   Layer.provide(ThreadCommandExecutor.layer),
-);
-
-const layerUnavailable: Layer.Layer<OrchestratorV2> = Layer.succeed(
-  OrchestratorV2,
-  OrchestratorV2.of({
-    resumeQueuedRuns: Effect.fail(
-      new OrchestratorDispatchError({
-        commandId: CommandId.make("command:system:resume-queued-runs"),
-        commandType: "message.dispatch",
-        cause: "Orchestration V2 live runtime is not configured.",
-      }),
-    ),
-    recoverDelegatedTasks: Effect.void,
-    recoverDelegatedTask: () => Effect.void,
-    delegatedTaskResultPending: () => Effect.succeed(false),
-    restartContinuationPending: () => Effect.succeed(false),
-    awaitRestartContinuation: () => Effect.void,
-    autoArmLimitRecovery: (input) =>
-      Effect.fail(new OrchestratorProjectionError({ threadId: input.threadId })),
-    dispatch: (command) =>
-      Effect.fail(
-        new OrchestratorDispatchError({
-          commandId: command.commandId,
-          commandType: command.type,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    searchThreadStream: (input) =>
-      Stream.fail(new OrchestratorProjectionError({ threadId: input.threadId })),
-    searchThread: (input) =>
-      Effect.fail(new OrchestratorProjectionError({ threadId: input.threadId })),
-    getThreadHistoryPage: (threadId) => Effect.fail(new OrchestratorProjectionError({ threadId })),
-    getTimelinePage: (threadId) => Effect.fail(new OrchestratorProjectionError({ threadId })),
-    getMessageCount: (threadId) => Effect.fail(new OrchestratorProjectionError({ threadId })),
-    getTurnItem: ({ threadId }) => Effect.fail(new OrchestratorProjectionError({ threadId })),
-    getThreadRecords: (threadId) => Effect.fail(new OrchestratorProjectionError({ threadId })),
-    getThreadProjection: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getCheckpointContext: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getThreadSnapshot: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getThreadSnapshotWindow: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getShellSnapshot: () =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId: ThreadId.make("thread:shell"),
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    readShellSnapshot: () =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId: ThreadId.make("thread:shell"),
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getThreadShell: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    getThreadEventSequence: (threadId) =>
-      Effect.fail(
-        new OrchestratorProjectionError({
-          threadId,
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    streamStoredEvents: Stream.fail(
-      new OrchestratorDomainEventStreamError({
-        cause: "Orchestration V2 live runtime is not configured.",
-      }),
-    ),
-    streamStoredEventsFrom: () =>
-      Stream.fail(
-        new OrchestratorDomainEventStreamError({
-          cause: "Orchestration V2 live runtime is not configured.",
-        }),
-      ),
-    streamDomainEvents: Stream.fail(
-      new OrchestratorDomainEventStreamError({
-        cause: "Orchestration V2 live runtime is not configured.",
-      }),
-    ),
-  } satisfies OrchestratorV2Shape),
 );

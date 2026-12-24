@@ -31,6 +31,8 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
+import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
+import { SharedBrowserSetting } from "./SharedBrowserSetting";
 import { ReplyStyleSettingsRow } from "./ReplyStyleSettingsRow";
 import { searchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -50,6 +52,69 @@ import {
 const WORKTREE_SUBMODULES_OPTIONS = ["recursive", "top-level", "none"] as const;
 function isWorktreeSubmodules(value: string | null): value is WorktreeSubmodules {
   return value !== null && (WORKTREE_SUBMODULES_OPTIONS as readonly string[]).includes(value);
+}
+
+/** How new separate copies fill in git submodules. */
+export function WorktreeSubmodulesRow() {
+  const builder = useBuilderMode();
+  const { scope, target, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixedSubmodules = useScopedSettingsMixed(["worktreeSubmodules"]);
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+  const unavailable = connectedEnvironments.length === 0;
+  const effective = target
+    ? resolveProjectSettings(target.settings, null, null, null).settings
+    : null;
+  if (!builder) return null;
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["worktreeSubmodules"]}
+      mixed={mixedSubmodules}
+      {...searchableSetting("worktree-submodules")}
+      description={
+        isProjectScope
+          ? "How new separate copies in this project fill in git submodules."
+          : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
+      }
+      resetAction={
+        !isProjectScope && settings.worktreeSubmodules !== null ? (
+          <SettingResetButton
+            label="submodules for separate copies"
+            onClick={() => updateSettings({ worktreeSubmodules: null })}
+          />
+        ) : null
+      }
+      control={
+        <Select
+          value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
+          onValueChange={(value) => {
+            if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
+          }}
+        >
+          <SelectTrigger size="sm" aria-label="Submodules for separate copies">
+            <SelectValue>
+              {(value: string | null) =>
+                isWorktreeSubmodules(value)
+                  ? WORKTREE_SUBMODULES_LABELS[value]
+                  : unavailable
+                    ? "Unavailable"
+                    : "Mixed"
+              }
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
+              <SelectItem key={option} value={option}>
+                {WORKTREE_SUBMODULES_LABELS[option]}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
 }
 
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
@@ -92,7 +157,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
-  const mixedSubmodules = useScopedSettingsMixed(["worktreeSubmodules"]);
   const mixedBrowser = useScopedSettingsMixed(["enableAgentBrowserAccess"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
@@ -208,7 +272,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             ) : null}
           </div>
         ) : (
-          <span className="text-sm text-muted-foreground">No providers available</span>
+          <span className="text-sm text-muted-foreground">No AI accounts yet</span>
         )
       }
     />
@@ -224,8 +288,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         isProjectScope
           ? "Where new chats in this project start."
           : builder
-            ? "Where new chats start. A project or its leonidas.json can use a different one."
-            : "Where new chats start. A project can use a different one."
+            ? "A project or its leonidas.json can use a different one."
+            : "A project can use a different one."
       }
       resetAction={
         !isProjectScope && settings.defaultThreadEnvMode !== null ? (
@@ -276,7 +340,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         category === "general" || category === "project"
           ? "New chats"
           : category === "integrations"
-            ? "Browser"
+            ? "AI browser"
             : "Git defaults"
       }
     >
@@ -298,7 +362,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             description={
               isProjectScope
                 ? "Permissions for new chats in this project."
-                : "Default permissions for new chats. A project can use different ones."
+                : "A project can use different ones."
             }
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
@@ -352,54 +416,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
           />
           {workspaceRow}
-          {builder ? (
-            <SettingsRow
-              serverScoped
-              settingKeys={["worktreeSubmodules"]}
-              mixed={mixedSubmodules}
-              {...searchableSetting("worktree-submodules")}
-              description={
-                isProjectScope
-                  ? "How new separate copies in this project fill in git submodules."
-                  : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
-              }
-              resetAction={
-                !isProjectScope && settings.worktreeSubmodules !== null ? (
-                  <SettingResetButton
-                    label="submodules for separate copies"
-                    onClick={() => updateSettings({ worktreeSubmodules: null })}
-                  />
-                ) : null
-              }
-              control={
-                <Select
-                  value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
-                  onValueChange={(value) => {
-                    if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label="Submodules for separate copies">
-                    <SelectValue>
-                      {(value: string | null) =>
-                        isWorktreeSubmodules(value)
-                          ? WORKTREE_SUBMODULES_LABELS[value]
-                          : unavailable
-                            ? "Unavailable"
-                            : "Mixed"
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup align="end" alignItemWithTrigger={false}>
-                    {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {WORKTREE_SUBMODULES_LABELS[option]}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              }
-            />
-          ) : null}
+          <ReasoningEffortSettings />
         </>
       ) : category === "source-control" ? (
         <>
@@ -408,7 +425,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["defaultAutoPull"]}
             mixed={mixedAutoPull}
             id="automatic-pull"
-            title="Automatically pull"
+            title={searchableSetting("automatic-pull").title}
             description={
               isProjectScope
                 ? "Keeps the default branch of this project up to date when the folder has no changes or commits."
@@ -437,7 +454,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["removeAgentCreditsOnMerge"]}
             mixed={mixedAgentCredits}
             {...searchableSetting("remove-agent-credits-on-merge")}
-            description="Remove the AI credit lines from GitHub merge and squash messages. People who helped stay listed. This includes auto-merge. It does not include merge queues, stack merges, or existing commits."
+            description="In GitHub merge and squash messages, not in merge queues or stack merges."
             resetAction={
               settings.removeAgentCreditsOnMerge ? (
                 <SettingResetButton
@@ -542,6 +559,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               />
             }
           />
+          <SharedBrowserSetting />
         </>
       )}
     </SettingsSection>

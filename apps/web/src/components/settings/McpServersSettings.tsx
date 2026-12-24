@@ -20,6 +20,7 @@ import {
 import { ImageApprovalSetting } from "./ImageApprovalSetting";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { searchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 export function McpServersSettingsPanel() {
@@ -60,8 +61,7 @@ function McpServersSettings() {
 
   return (
     <SettingsRow
-      id="mcp-servers"
-      title="MCP servers"
+      {...searchableSetting("mcp-servers")}
       serverScoped
       settingKeys={["mcpServers"]}
       description="Tools every AI service can use. New chats pick up changes."

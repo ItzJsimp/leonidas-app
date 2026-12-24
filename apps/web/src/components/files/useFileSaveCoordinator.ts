@@ -5,6 +5,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
 import { createRef, useEffect, useState } from "react";
 
 import { projectEnvironment } from "~/state/projects";
@@ -14,10 +15,13 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { FileSaveCoordinator } from "./fileSaveCoordinator";
 import {
   confirmProjectFileQueryData,
+  forgetProjectFileRename,
+  getProjectFileRename,
   getProjectFileDraftBase,
   getUnsavedProjectFileQueryData,
   hasProjectFileConflict,
   markProjectFileConflict,
+  setProjectFileSaveFailed,
 } from "./projectFilesQueryState";
 
 const FILE_SAVE_DEBOUNCE_MS = 500;
@@ -35,7 +39,7 @@ export function useFileSaveCoordinator({
   cwd,
   relativePath,
   onPendingChange,
-}: FileSaveOptions): Pick<FileSaveCoordinator, "change" | "discard"> {
+}: FileSaveOptions): Pick<FileSaveCoordinator, "change" | "discard" | "flush"> {
   const canWriteFiles = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
   const writeFile = useProjectFileWriter();
   // A session owns the pending debounce, so it must outlive rerenders and be
@@ -92,14 +96,21 @@ function createFileSaveSession({
   return {
     change: (contents: string) => coordinatorRef.current?.change(contents),
     discard: () => coordinatorRef.current?.discard(),
+    flush: () => coordinatorRef.current?.flush(),
     setup: () => {
+      forgetProjectFileRename(environmentId, cwd, relativePath);
       const coordinator = new FileSaveCoordinator({
         debounceMs: FILE_SAVE_DEBOUNCE_MS,
         canPersist: () =>
           readEnvironmentScope(environmentId, AuthFilesystemWriteScope) &&
           !hasProjectFileConflict(environmentId, cwd, relativePath),
         onPendingChange: (pending) => onPendingChange(relativePath, pending),
+        onFailedChange: (failed) =>
+          setProjectFileSaveFailed(environmentId, cwd, relativePath, failed),
         persist: async (nextContents) => {
+          const rename = getProjectFileRename(environmentId, cwd, relativePath);
+          // The draft moved with the file. A write here would bring the old name back.
+          if (rename && (await rename)) return AsyncResult.success({ relativePath });
           const base = getProjectFileDraftBase(environmentId, cwd, relativePath);
           const result = await writeFile({
             environmentId,

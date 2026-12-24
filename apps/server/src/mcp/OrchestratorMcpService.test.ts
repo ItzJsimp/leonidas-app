@@ -8,7 +8,6 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
   EnvironmentId,
-  MessageId,
   NodeId,
   OrchestratorMcpTarget,
   type OrchestrationV2ThreadShell,
@@ -29,7 +28,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -39,11 +37,8 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
-import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   DispatchModeLimit,
@@ -97,14 +92,15 @@ const noProjects = Layer.mock(ProjectService.ProjectService)({
 });
 
 const serviceLayerUnderTest = Layer.merge(
-  OrchestratorMcpService.layer,
+  OrchestratorMcpService.layer.pipe(
+    Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+  ),
   Layer.succeed(SpawnApprovals, spawnApprovalsAnswering("allow_once")),
 );
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
 const layerOrchestratorService = serviceLayerUnderTest.pipe(
-  Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
   Layer.provide(Layer.mock(TaskBoardService.TaskBoardService)({})),
 );
@@ -1415,6 +1411,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           const result = yield* service.delegateTask(scope, {
             task: "Summarize the diff.",
             target: { providerInstanceId: antigravityInstanceId, model: "ant-model" },
+            reason: "Short summary, a cheap model is enough",
             mode: "async",
             clientRequestId: "delegate-antigravity-1",
           });
@@ -1424,13 +1421,138 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(commands.length, 1);
           const request = commands[0] as {
             type: string;
+            routingReason?: string;
             modelSelection: { instanceId: string; model: string };
           };
           assert.equal(request.type, "delegated_task.request");
           assert.equal(request.modelSelection.instanceId, antigravityInstanceId);
+          assert.equal(request.routingReason, "Short summary, a cheap model is enough");
           assert.equal(request.modelSelection.model, "ant-model");
         }).pipe(Effect.provide(serviceLayerUnderTest.pipe(Layer.provide(layerDependencies))));
       }),
+  );
+
+  it.effect("sends a Project chat helper a brief, the user's words and its own worktree", () =>
+    Effect.gen(function* () {
+      let delegated = false;
+      const task = {
+        id: taskId,
+        threadId: parentThreadId,
+        runId: parentRunId,
+        parentNodeId,
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: ProviderDriverKind.make("antigravity"),
+        providerInstanceId: antigravityInstanceId,
+        providerThreadId: null,
+        childThreadId,
+        nativeTaskRef: null,
+        prompt: "Summarize the diff.",
+        title: null,
+        model: "ant-model",
+        status: "running",
+        result: null,
+        startedAt: null,
+        completedAt: null,
+      };
+      const dispatched = yield* Ref.make<ReadonlyArray<unknown>>([]);
+      const projectChat = (subagents: ReadonlyArray<unknown>) => {
+        const base = parentProjection(subagents);
+        return {
+          ...base,
+          thread: { ...base.thread, projectChat: true },
+          messages: [{ role: "user", createdBy: "user", text: "fix the title typo" }],
+        } as unknown as OrchestrationV2ThreadProjection;
+      };
+      const layerDependencies = Layer.mergeAll(
+        NodeServices.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          hasReceipt: () => Effect.succeed(false),
+          assertProviderInstanceEnabled: () => Effect.void,
+          getThreadRecords: (threadId) =>
+            Effect.succeed(
+              threadId === parentThreadId ? projectChat(delegated ? [task] : []) : childProjection,
+            ),
+          dispatch: (command) =>
+            Ref.update(dispatched, (commands) => [...commands, command]).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  delegated = true;
+                }),
+              ),
+              Effect.as({
+                sequence: 1,
+                storedEvents: [
+                  {
+                    sequence: 1,
+                    commandId: null,
+                    event: { type: "subagent.updated", payload: task },
+                  },
+                ],
+              } as never),
+            ),
+        }),
+        ServerSettings.layerTest({ projectChatEnabled: true }),
+        spawnGateServices,
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([
+            providerSnapshot({
+              instanceId: codexInstanceId,
+              driver: ProviderDriverKind.make("codex"),
+              model: "gpt-5.4",
+            }),
+            providerSnapshot({
+              instanceId: antigravityInstanceId,
+              driver: ProviderDriverKind.make("antigravity"),
+              model: "ant-model",
+            }),
+          ]),
+        }),
+        adapterRegistryLayer([codexInstanceId, antigravityInstanceId]),
+        Layer.mock(ProjectService.ProjectService)({
+          getById: () => Effect.succeedNone,
+          snapshot: Effect.succeed({ projects: [], updatedAt: "2026-01-01" } as never),
+        }),
+        Layer.mock(TaskBoardService.TaskBoardService)({
+          workspace: () =>
+            Effect.succeed({ tasks: [{ id: "task-fix-typo", gates: [{}] }] } as never),
+        }),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      );
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const input = {
+          target: { providerInstanceId: antigravityInstanceId, model: "ant-model" },
+          mode: "async" as const,
+        };
+        const refused = yield* Effect.flip(
+          service.delegateTask(scope, {
+            ...input,
+            task: "fix the title typo",
+            clientRequestId: "brief-missing",
+          }),
+        );
+        assert.include(refused.message, "Done when");
+        yield* service.delegateTask(scope, {
+          ...input,
+          task: "Goal: fix the typo\nContext: card task-fix-typo, settings page\nLimits: title only\nDone when: it reads right",
+          clientRequestId: "brief-ok",
+          acceptance: { command: "exit 0" },
+        });
+        const commands = yield* Ref.get(dispatched);
+        assert.equal(commands.length, 1);
+        const request = commands[0] as {
+          task: string;
+          workspaceStrategy?: unknown;
+          card?: unknown;
+        };
+        assert.deepEqual(request.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
+        assert.include(request.task, "> fix the title typo");
+        assert.deepEqual(request.card, { id: "task-fix-typo", gate: 1 });
+      }).pipe(Effect.provide(serviceLayerUnderTest.pipe(Layer.provide(layerDependencies))));
+    }),
   );
 
   it.effect(
@@ -2038,7 +2160,9 @@ describe("OrchestratorMcpService provider resolution", () => {
       }).pipe(
         Effect.provide(
           Layer.merge(
-            OrchestratorMcpService.layer,
+            OrchestratorMcpService.layer.pipe(
+              Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+            ),
             Layer.succeed(SpawnApprovals, spawnApprovalsAnswering("deny", requested)),
           ).pipe(Layer.provide(layerDependencies)),
         ),

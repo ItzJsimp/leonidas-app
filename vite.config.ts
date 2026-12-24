@@ -81,7 +81,6 @@ export default defineConfig({
   test: {
     environment: "node",
     exclude: [
-      "**/.repos/**",
       "**/.t3/**",
       "**/node_modules/**",
       "**/dist/**",
@@ -101,7 +100,6 @@ export default defineConfig({
   },
   fmt: {
     ignorePatterns: [
-      ".repos/**",
       // Macroscope's glob-per-line ignore grammar, not Markdown: formatting
       // it rewrites `*` as `_` and joins lines.
       ".macroscope/ignore.md",
@@ -134,8 +132,6 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: [
-      ".repos",
-      ".repos/**",
       // A link to .agents/skills: linting it counts the same files twice.
       ".claude/skills/**",
       "dist",

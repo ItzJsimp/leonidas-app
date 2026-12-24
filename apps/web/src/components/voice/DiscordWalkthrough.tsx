@@ -103,7 +103,7 @@ export function DiscordWalkthrough({
               {status?.wisprRunning && (
                 <p role="status" className="text-sm">
                   Wispr Flow is running and can take the same dictation keys. If dictation does not
-                  start, set your Leonidas shortcut to Ctrl+Alt+Space in Settings, Voice.
+                  start, set your Leonidas shortcut to Ctrl+Alt+Space in Settings, Capture.
                 </p>
               )}
               {status?.bind === "unknown" && (

@@ -31,7 +31,7 @@ export interface QueuedRunEdit {
   readonly context?: OrchestrationMessageContext;
 }
 
-export const queuedRunEditsAtom = Atom.make<Readonly<Record<string, QueuedRunEdit>>>({}).pipe(
+const queuedRunEditsAtom = Atom.make<Readonly<Record<string, QueuedRunEdit>>>({}).pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile-queued-run-edits"),
 );

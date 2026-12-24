@@ -61,18 +61,8 @@ export function UsageProviderSettings({
 
   return (
     <>
-      <SettingsSection
-        {...searchableSetting("usage-providers")}
-        headerAction={
-          !readOnly ? (
-            <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
-              <PlusIcon className="size-3" aria-hidden />
-              Add usage source
-            </Button>
-          ) : null
-        }
-      >
-        {platform?.os === "darwin" ? (
+      {platform?.os === "darwin" ? (
+        <SettingsSection title="Usage">
           <SettingsRow
             id="cursor-keychain-usage"
             title="Cursor account usage"
@@ -86,7 +76,19 @@ export function UsageProviderSettings({
               />
             }
           />
-        ) : null}
+        </SettingsSection>
+      ) : null}
+      <SettingsSection
+        {...searchableSetting("usage-providers")}
+        headerAction={
+          !readOnly ? (
+            <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
+              <PlusIcon className="size-3" aria-hidden />
+              Add usage source
+            </Button>
+          ) : null
+        }
+      >
         {entries.length === 0 ? (
           <SettingsRow
             title="No usage sources yet."

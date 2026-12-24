@@ -1,3 +1,4 @@
+import { PHONE_ROW_CLASS, PhoneRowContent } from "./phoneSettingsRow";
 import {
   formatReplyStyleFile,
   LEONIDAS_REPLY_STYLE_SLUG,
@@ -89,6 +90,8 @@ export const ComposerReplyStyleControl = memo(function ComposerReplyStyleControl
   projectId: ProjectId | null;
   cwd: string | null;
   size?: "sm" | "xs";
+  /** The trigger is a row of the phone chat settings sheet. */
+  row?: boolean;
 }) {
   const size = props.size ?? "sm";
   const { environmentId, projectId, cwd } = props;
@@ -197,31 +200,45 @@ export const ComposerReplyStyleControl = memo(function ComposerReplyStyleControl
                         : `Reply style: ${chip.label}`
                     }
                     data-reply-style-chip
+                    {...(props.row ? { className: PHONE_ROW_CLASS } : {})}
                   />
                 }
               />
             }
           >
-            {chip.problem ? (
-              <span
-                aria-hidden="true"
-                data-composer-control-icon
-                className="size-2 shrink-0 rounded-full bg-warning-foreground"
+            {props.row ? (
+              <PhoneRowContent
+                icon={MessageSquareTextIcon}
+                label="Reply style"
+                value={chip.problem ? "Leonidas" : chip.label}
               />
             ) : (
-              <ComposerControlIcon
-                icon={MessageSquareTextIcon}
-                size={size}
-                // A custom style tints the icon, so phones without the label still show it.
-                className={
-                  chip.activeSlug === LEONIDAS_REPLY_STYLE_SLUG ? undefined : "text-primary"
-                }
-              />
-            )}
-            {chip.problem ? null : (
-              <span data-composer-toolbar-label className="max-w-28 truncate text-foreground/80">
-                {chip.label}
-              </span>
+              <>
+                {chip.problem ? (
+                  <span
+                    aria-hidden="true"
+                    data-composer-control-icon
+                    className="size-2 shrink-0 rounded-full bg-warning-foreground"
+                  />
+                ) : (
+                  <ComposerControlIcon
+                    icon={MessageSquareTextIcon}
+                    size={size}
+                    // A custom style tints the icon, so phones without the label still show it.
+                    className={
+                      chip.activeSlug === LEONIDAS_REPLY_STYLE_SLUG ? undefined : "text-primary"
+                    }
+                  />
+                )}
+                {chip.problem ? null : (
+                  <span
+                    data-composer-toolbar-label
+                    className="max-w-28 truncate text-foreground/80"
+                  >
+                    {chip.label}
+                  </span>
+                )}
+              </>
             )}
           </TooltipTrigger>
           <TooltipPopup side="top" className="max-w-72">

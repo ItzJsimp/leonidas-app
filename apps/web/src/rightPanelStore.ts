@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "vault",
   "graph",
   "activity",
+  "work",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -88,6 +89,8 @@ export type RightPanelSurface =
   | { id: "graph"; kind: "graph" }
   /** What the agent does now, its plan, and the skills and files it used. */
   | { id: "activity"; kind: "activity" }
+  /** The project's cards in six groups. Only the Project chat has it. */
+  | { id: "work"; kind: "work" }
   | { id: "pull-requests"; kind: "pull-requests" };
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
@@ -149,6 +152,8 @@ interface RightPanelStoreState {
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
+  /** Points an open tab at the new path after a file rename. */
+  renameFile: (ref: ScopedThreadRef, relativePath: string, newRelativePath: string) => void;
   /**
    * Moves the folder browser in `surfaceId` to `relativePath` in place, so walking
    * the breadcrumbs does not leave a tab behind per folder. `""` is the workspace
@@ -249,6 +254,8 @@ const singletonSurface = (
       return { id: "graph", kind };
     case "activity":
       return { id: "activity", kind };
+    case "work":
+      return { id: "work", kind };
   }
 };
 
@@ -796,6 +803,23 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                     entry.id === surface.id ? surface : entry,
                   )
                 : [...withoutStandaloneExplorer, surface],
+            };
+          }),
+        ),
+      renameFile: (ref, relativePath, newRelativePath) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const oldId = `file:${relativePath}`;
+            if (!current.surfaces.some((surface) => surface.id === oldId)) return current;
+            const renamed = fileSurface(newRelativePath, null, 1);
+            return {
+              ...current,
+              activeSurfaceId:
+                current.activeSurfaceId === oldId ? renamed.id : current.activeSurfaceId,
+              surfaces: current.surfaces
+                // A tab left open on a missing file of the new name.
+                .filter((surface) => surface.id !== renamed.id)
+                .map((surface) => (surface.id === oldId ? renamed : surface)),
             };
           }),
         ),

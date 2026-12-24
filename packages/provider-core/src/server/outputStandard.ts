@@ -8,7 +8,7 @@
  * or a preset from `.agents/reply-styles/<slug>.md` (see replyStyles.ts). Every line here is paid
  * on every turn by every user, so it states each rule once.
  */
-const LEONIDAS_CANVAS_INSTRUCTIONS = `Build a canvas only when the user asks for a visual, or for a diagram that no answer block can show. Before building, actually read the available leonidas-canvas/SKILL.md this session; naming the skill is not loading it. Use the canvas tool with structured sections and skillLoaded:true after that read, or write custom HTML for a diagram it cannot express. Use only injected theme variables, offline CSS/SVG and vanilla JavaScript; no CDN dependencies or continuous animation. Include accessible keyboard tabs, relevant KPI cards, diagrams and tables. Preview with html_preview at 728 and 390 pixels, fix layout or console errors, then publish with html_render. Send the HTML once, then its draftId. If the skill or a required tool is unavailable, state the missing capability and use a concise Markdown fallback; do not claim a canvas was published.`;
+const LEONIDAS_CANVAS_INSTRUCTIONS = `Build a canvas only when the user asks for a visual, or for a diagram that no answer block can show. First read the leonidas-canvas/SKILL.md this session and follow it. If the skill or a tool is unavailable, say so, give a Markdown fallback, and never claim a canvas was published.`;
 
 const LEONIDAS_STE_LANGUAGE = `Language: write in ASD-STE100 Simplified Technical English. Chat replies and docs use STE-flavored mode. Instructions, error messages, tool descriptions, task cards and text for other agents use Strict mode: one word for one meaning, every time.
 - Active voice, simple tenses, one idea per sentence. Instructions: 20 words or fewer. Descriptions: 25 words or fewer.
@@ -64,7 +64,7 @@ export const LEONIDAS_REPLY_STYLE = shippedReplyStyle(200, "");
 /** The shipped "Autopilot" reply style: shorter, and the agent decides reversible choices alone. */
 export const AUTOPILOT_REPLY_STYLE = shippedReplyStyle(
   70,
-  "\n- Decide reversible choices yourself and name them in the Decided line. Ask only before you push, publish, spend, delete, send off this machine, or change scope.",
+  "\n- Decide reversible choices yourself and name them in the Decided line. Ask only before you merge, publish, spend, delete, change scope or send data out, PRs aside.",
 );
 
 /** The render contract plus one reply style body (a preset's Markdown, frontmatter removed). */

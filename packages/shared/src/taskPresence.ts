@@ -1,4 +1,8 @@
-import type { OrchestrationV2ThreadShell, TaskBoardTask } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ThreadShell,
+  TaskBoardTask,
+  TaskBoardWorkspaceSnapshot,
+} from "@t3tools/contracts";
 
 /** A chat that works on a card now. */
 export interface TaskPresenceChat {
@@ -42,6 +46,23 @@ export const onlyCardsLinkedTo = <
   tasks.filter(
     (task) => task.createdByThreadId === threadId || linkedThreadIds(task).includes(threadId),
   );
+
+/** One app project's part of a board read, so a chat that polls it never carries the full board. */
+export const onlyProjectCards = (
+  board: Pick<TaskBoardWorkspaceSnapshot, "projects" | "tasks">,
+  projectId: string,
+): Pick<TaskBoardWorkspaceSnapshot, "projects" | "tasks"> => {
+  const projects = board.projects.filter((project) => project.projectId === projectId);
+  const slugs = new Set(projects.map((project) => project.slug));
+  return {
+    projects,
+    tasks: board.tasks.filter((task) =>
+      task.projectId === undefined
+        ? task.projectSlug != null && slugs.has(task.projectSlug)
+        : task.projectId === projectId,
+    ),
+  };
+};
 
 const STATUS_ORDER = { running: 0, waiting: 1, idle: 2 } as const;
 

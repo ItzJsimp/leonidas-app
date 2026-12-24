@@ -46,7 +46,7 @@ export function ShellCornerFallback() {
   if (claimed) return null;
   return (
     <div
-      className="fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-[45] mr-px flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]"
+      className="fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-[45] mr-px flex h-[var(--workspace-controls-height)] items-center [-webkit-app-region:no-drag]"
       data-workspace-titlebar-controls
     >
       <ShellCornerControls />

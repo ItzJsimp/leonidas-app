@@ -10,7 +10,8 @@
   in seconds, where a new worktree writes 30k files plus a full install. The path is then the parked folder.
   Exit 0 = claimed (last line: "claimed: ..."). Exit 2 = taken (last line: "taken: ..."). Exit 1 = error.
   In a builder's AIOS, -Card <name> must name an existing tasks/<name>.md card; the claim is refused without one.
-  Land the work with scripts/Invoke-MergeQueue.ps1 -Branch task/<task>. That also releases the claim.
+  Finish with a pull request (AGENTS.md, Flow). After the merge, free the claim with -Release.
+  scripts/Invoke-MergeQueue.ps1 -Branch task/<task> lands the work when the owner asks, and frees the claim itself.
 .EXAMPLE
   pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task fix-sidebar-scroll -Card fix-the-sidebar-scroll -Owner claude-7
   pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task fix-sidebar-scroll -Release

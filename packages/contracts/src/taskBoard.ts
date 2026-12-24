@@ -322,6 +322,8 @@ export const TaskBoardWorkspaceInput = Schema.Struct({
   // Only the cards linked to this chat, and no projects, roadmaps or team. An older server
   // ignores it and sends the whole board.
   threadId: Schema.optional(TrimmedNonEmptyString),
+  // Only this app project's cards, and no roadmaps or team. An older server sends the whole board.
+  projectId: Schema.optional(ProjectId),
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
 

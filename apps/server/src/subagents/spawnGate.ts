@@ -7,7 +7,7 @@
 import { resolveSpawnTier, type AiosModelTiers } from "./spawnTiers.ts";
 
 /** Children that may run at once for one parent chat (spawn rules grill, 2026-12-12). */
-const MAX_RUNNING_CHILDREN = 2;
+const MAX_RUNNING_CHILDREN = 3;
 /** Most children at once when the user asked for them in the chat. */
 const USER_REQUEST_MAX_CHILDREN = 8;
 const CAP_WARNING_FRACTION = 0.8;

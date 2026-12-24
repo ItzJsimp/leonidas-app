@@ -1,4 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   formatThreadLink,
@@ -9,7 +10,11 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquareTextIcon } from "lucide-react";
 
 import { useProject, useThreadRefs, useThreadShell } from "../../state/entities";
+import { useThreadCosts } from "../../state/threadCosts";
 import { ProjectFavicon } from "../ProjectFavicon";
+import { HelperDot, HelperFacts } from "../projectChat/HelperFacts";
+import { chatHelper } from "../projectChat/workTab.logic";
+import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 
 export function MarkdownThreadLink(props: {
   readonly environmentId: EnvironmentId;
@@ -35,11 +40,11 @@ export function MarkdownThreadLink(props: {
     thread === null ? null : scopeProjectRef(environmentId, thread.projectId),
   );
   const title = thread?.title.trim() || props.label;
-  return (
+  const link = (
     <Link
       to="/$environmentId/$threadId"
       params={{ environmentId, threadId }}
-      title={thread === null ? "This chat is gone" : project?.title}
+      title={thread === null ? "This chat is gone" : undefined}
       data-markdown-copy={formatThreadLink(threadId, title)}
     >
       <span
@@ -54,5 +59,41 @@ export function MarkdownThreadLink(props: {
       </span>
       {title}
     </Link>
+  );
+  if (thread === null) return link;
+  // Touch has no hover: a tap opens the chat, which shows the same facts.
+  return (
+    <PreviewCard>
+      <PreviewCardTrigger render={link} delay={350} closeDelay={120} />
+      <PreviewCardPopup className="w-80 max-w-[calc(100vw-2rem)]">
+        <ThreadLinkCard thread={thread} projectTitle={project?.title} />
+      </PreviewCardPopup>
+    </PreviewCard>
+  );
+}
+
+/** Mounted only while the card is open, so a link costs no request until then. */
+function ThreadLinkCard(props: {
+  readonly thread: EnvironmentThreadShell;
+  readonly projectTitle: string | undefined;
+}) {
+  const { thread } = props;
+  const helper = chatHelper(thread);
+  const costs = useThreadCosts(thread.environmentId, [thread.id]);
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 p-3">
+      {props.projectTitle ? (
+        <span className="truncate text-2xs text-muted-foreground">{props.projectTitle}</span>
+      ) : null}
+      <span className="flex min-w-0 items-baseline gap-2">
+        <HelperDot state={helper.state} />
+        <span className="min-w-0 text-sm font-medium leading-snug break-words">{helper.title}</span>
+      </span>
+      <HelperFacts
+        environmentId={thread.environmentId}
+        helper={helper}
+        cost={costs.costOf(thread.id)?.withHelpers}
+      />
+    </div>
   );
 }

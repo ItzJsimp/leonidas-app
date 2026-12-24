@@ -338,11 +338,16 @@ function ExpandedWorkGroupEntries({
 const workEntryKey = (entry: TimelineWorkEntry) => entry.id;
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
+  const ctx = use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, awaitingUser } =
     use(TimelineRowActivityCtx);
+  const live = row.live;
+  // The live line sweeps while the agent works, never while it waits for the user.
+  const working = live !== undefined && !isPreparingWorktree && !isCompacting && !awaitingUser;
+  const step = working ? liveLineStep(live.entry, ctx.workspaceRoot) : null;
   // One span for every label so the setup-to-working handoff swaps text in
   // place instead of remounting the row.
-  const shimmer = isPreparingWorktree || isCompacting;
+  const shimmer = isPreparingWorktree || isCompacting || working;
   const label = isPreparingWorktree ? (
     "Making a separate copy…"
   ) : isCompacting ? (
@@ -350,6 +355,12 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   ) : awaitingUser ? (
     // The turn clock counts the wait for the user, so it would read as work.
     "Waiting for your answer"
+  ) : live ? (
+    step ? (
+      `Working · ${step}`
+    ) : (
+      "Working"
+    )
   ) : row.createdAt ? (
     <>
       Working for <WorkingTimer createdAt={row.createdAt} />
@@ -357,23 +368,59 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   ) : (
     "Working..."
   );
+  const status = (
+    <span
+      ref={shimmer ? observeVisibleAnimation : undefined}
+      className={cn(
+        "relative overflow-hidden whitespace-nowrap",
+        live ? "block min-w-0 truncate" : "shrink-0",
+      )}
+    >
+      {live ? <span className="block truncate">{label}</span> : label}
+      {shimmer ? (
+        <ActivityShimmerOverlay>
+          <span className="block truncate">{label}</span>
+        </ActivityShimmerOverlay>
+      ) : null}
+    </span>
+  );
+  const groupId = live?.groupId;
   return (
-    <div className="border-b border-border/60 pb-2 pt-1">
+    <div className={live ? "py-1" : "border-b border-border/60 pb-2 pt-1"}>
       <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground tabular-nums">
-        <span
-          ref={shimmer ? observeVisibleAnimation : undefined}
-          className="relative shrink-0 overflow-hidden whitespace-nowrap"
-        >
-          {label}
-          {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
-        </span>
-        {row.stepNote ? <span className="min-w-0 truncate">{row.stepNote}</span> : null}
+        {groupId === undefined ? (
+          status
+        ) : (
+          <button
+            type="button"
+            className="min-w-0 cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 pointer-coarse:min-h-11"
+            aria-expanded={live?.expanded}
+            onClick={() => ctx.onToggleWorkGroup(groupId, row.id)}
+          >
+            {status}
+          </button>
+        )}
+        {working && row.createdAt ? (
+          <span className="shrink-0">
+            <WorkingTimer createdAt={row.createdAt} />
+          </span>
+        ) : null}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
         ) : null}
       </div>
     </div>
   );
+}
+
+/** What the live line says the agent is doing. A thought is not quoted, only named. */
+function liveLineStep(
+  entry: TimelineWorkEntry | undefined,
+  workspaceRoot: string | undefined,
+): string | null {
+  if (!entry) return null;
+  if (entry.itemType === "reasoning") return "Thinking";
+  return liveWorkEntryLabel(entry, workspaceRoot, true);
 }
 
 /**
@@ -432,9 +479,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const { isCompacting, isPreparingWorktree } = use(TimelineRowActivityCtx);
   // Reserve the activity row during setup so the handoff keeps the same height.
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
-  const activity = (
-    <LiveActivityRow label={row.stepNote ?? "Thinking"} iconName="brain" active shimmer />
-  );
+  const activity = <LiveActivityRow label="Thinking" iconName="brain" active shimmer />;
   const { groupId } = row;
   if (groupId === undefined) return activity;
   return (

@@ -72,7 +72,7 @@ describe("T3 orchestration provider instructions", () => {
     );
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "the cheapest ready model");
     assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "under $5 per million tokens");
-    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "At most 2 children");
+    assert.include(LEONIDAS_ORCHESTRATION_INSTRUCTIONS, "At most 3 children");
   });
 
   it("sends the spawn standard to Claude, Codex and ACP sessions", () => {
@@ -247,7 +247,7 @@ describe("injected instruction budget", () => {
   // Ratchet: every turn pays for this text. Lower the cap when you trim; raise it only on purpose.
   it("stays inside the character budget", () => {
     const total = blocks.reduce((sum, block) => sum + block.length, 0);
-    assert.isAtMost(total, 14_903);
+    assert.isAtMost(total, 11_700);
   });
 
   it("keeps a thread without browser or ACP fallback below the full budget", () => {
@@ -266,7 +266,7 @@ describe("injected instruction budget", () => {
     });
     assert.isAtMost(
       plain.length + LEONIDAS_OUTPUT_STANDARD.length,
-      14_903 - T3_CODE_BROWSER_TOOL_INSTRUCTIONS.length - T3_ACP_FALLBACK_INSTRUCTIONS.length + 600,
+      11_700 - T3_CODE_BROWSER_TOOL_INSTRUCTIONS.length - T3_ACP_FALLBACK_INSTRUCTIONS.length + 600,
     );
     assert.isAbove(
       full.length - plain.length,

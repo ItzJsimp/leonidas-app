@@ -557,7 +557,7 @@ export const readAntigravityUsage = Effect.fn("readAntigravityUsage")(function* 
 /**
  * Decodes the latest turn token usage from an Antigravity generation metadata protobuf blob.
  */
-export function decodeAntigravityTurnTokenUsage(dataBlob: unknown): TurnTokenUsage | undefined {
+function decodeAntigravityTurnTokenUsage(dataBlob: unknown): TurnTokenUsage | undefined {
   return decodeGeneration(dataBlob)?.usage;
 }
 

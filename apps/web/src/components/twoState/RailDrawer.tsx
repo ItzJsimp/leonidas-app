@@ -7,7 +7,7 @@ import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
-import { PhoneChatList, PhoneDrawerSearch } from "./PhoneDrawerExtras";
+import { PhoneChatList, PhoneNewChatButton } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
 import { useTwoStateCounts } from "./useTwoStateData";
@@ -129,7 +129,7 @@ export function RailDrawer() {
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Open a page or switch workspace.</SheetDescription>
-        <AppRail drawer drawerBottom={<PhoneChatList />} />
+        <AppRail drawer drawerChats={<PhoneChatList />} drawerAction={<PhoneNewChatButton />} />
       </SheetPopup>
     </Sheet>
   );

@@ -14,7 +14,7 @@ import {
   type TradingEvent,
 } from "./events.ts";
 
-export class LedgerError extends Data.TaggedError("LedgerError")<{ readonly reason: string }> {
+class LedgerError extends Data.TaggedError("LedgerError")<{ readonly reason: string }> {
   override get message() {
     return `Ledger event rejected: ${this.reason}`;
   }

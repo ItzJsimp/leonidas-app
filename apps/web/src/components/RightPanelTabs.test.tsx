@@ -2,6 +2,7 @@ import { EnvironmentId, type ThreadPullRequestLink } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  surfaceTitle,
   resolvePullRequestTabLink,
   shouldOpenDefaultBrowserProfileFromMenuClick,
   surfaceShortcutActionForKey,
@@ -150,5 +151,14 @@ describe("pull request tab snapshots", () => {
         link,
       ),
     ).toBe(newer);
+  });
+});
+
+describe("surface names", () => {
+  it("gives a tab the name the menus use", () => {
+    expect(surfaceTitle({ id: "diff", kind: "diff" }, {}, new Map())).toBe("Changes");
+    expect(surfaceTitle({ id: "pull-requests", kind: "pull-requests" }, {}, new Map())).toBe(
+      "Linked pull requests",
+    );
   });
 });

@@ -95,7 +95,6 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
 import { layaStatus, startLayaInstall, wireLayaProject } from "./laya/layaSetup.ts";
 import { makeThreadHandoff, makeThreadSweep } from "./laya/threadSweepService.ts";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -104,7 +103,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCoreSkillUpdate, takeCoreSkill } from "./provider/CoreSkillLinks.ts";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
@@ -112,7 +110,6 @@ import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import { subscribeCodexAuthCallback } from "./provider/CodexAuthCallback.ts";
 import {
-  DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
   DEFAULT_SUBAGENT_FREE_TIER_MODELS,
   SubagentEditError,
   AcpRegistryOperationError,
@@ -157,7 +154,6 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -328,7 +324,6 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import { projectMutationOperation } from "./project/ProjectMutation.ts";
 import { describeProjectMutationFailure } from "./project/projectMutationMessage.ts";
-import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
@@ -377,7 +372,7 @@ import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
 import * as RelayClient from "@t3tools/shared/relayClient";
 import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
-import { onlyCardsLinkedTo } from "@t3tools/shared/taskPresence";
+import { onlyCardsLinkedTo, onlyProjectCards } from "@t3tools/shared/taskPresence";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
@@ -666,6 +661,8 @@ function projectFileFailureContext(
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
+    case "WorkspacePathExistsError":
+      return { failure: "path_exists", resolvedPath: error.resolvedPath };
     case "WorkspaceFileChangedError":
       return { failure: "file_changed", resolvedPath: error.resolvedPath };
     default:
@@ -1454,7 +1451,6 @@ export const layerWsRpc = (
       const mail = yield* Mail.Mail;
       const apiKeyHttpClient = yield* HttpClient.HttpClient;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
-      const projectSetupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const repositoryIdentityResolver =
@@ -3488,20 +3484,28 @@ export const layerWsRpc = (
         [WS_METHODS.filesList]: (input) => attachmentArchive.list(input),
         [WS_METHODS.filesDelete]: (input) => attachmentArchive.remove(input),
         [WS_METHODS.subagentRunsList]: (input) => subagentRuns.list(input, usage.rateFor),
+        [WS_METHODS.subagentRunsThreadCosts]: (input) =>
+          subagentRuns.threadCosts(input, usage.rateFor),
         [WS_METHODS.taskBoardWorkspace]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.workspace(projects, input.workspaceId)),
             Effect.map((snapshot) =>
-              input.threadId === undefined
+              input.threadId === undefined && input.projectId === undefined
                 ? snapshot
                 : {
                     member: snapshot.member,
                     aiosRoot: snapshot.aiosRoot,
                     aiosConnected: snapshot.aiosConnected,
                     checkedAt: snapshot.checkedAt,
-                    projects: [],
-                    tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId),
+                    ...(input.projectId === undefined
+                      ? { projects: [], tasks: snapshot.tasks }
+                      : onlyProjectCards(snapshot, input.projectId)),
                   },
+            ),
+            Effect.map((snapshot) =>
+              input.threadId === undefined
+                ? snapshot
+                : { ...snapshot, tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId) },
             ),
           ),
         [WS_METHODS.taskBoardCardUpdate]: (input) =>
@@ -3974,6 +3978,18 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.projectsWriteFile]: (input) =>
           workspaceFileSystem.writeFile(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectWriteFileError({
+                  cwd: input.cwd,
+                  relativePath: input.relativePath,
+                  ...projectFileFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
+        [WS_METHODS.projectsRenameFile]: (input) =>
+          workspaceFileSystem.renameFile(input).pipe(
             Effect.mapError(
               (cause) =>
                 new ProjectWriteFileError({

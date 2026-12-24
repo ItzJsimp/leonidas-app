@@ -308,9 +308,9 @@ The ordering of ready models by cost and fit for a spawn trigger. Agents read it
 The model and effort pairs where no other pair scores higher for the same or lower cost.
 _Avoid_: best value, sweet spot
 
-**Auto-pick**:
+**Model auto-pick**:
 A model picker choice that sets the model and effort for a new chat from its first prompt and the Pareto line.
-_Avoid_: smart model, auto model, router
+_Avoid_: Auto-pick (that picks skills), smart model, auto model, router
 
 **Drift alert**:
 A notice that a chat has outgrown its model and effort. It offers a fresh chat on a stronger pick, with a handoff.

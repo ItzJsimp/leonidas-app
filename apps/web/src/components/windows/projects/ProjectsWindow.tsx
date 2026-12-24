@@ -1,3 +1,5 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { FolderKanbanIcon, FolderIcon, PlusIcon } from "lucide-react";
@@ -6,6 +8,7 @@ import { useEffect } from "react";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { openCommandPalette } from "~/commandPaletteBus";
+import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
@@ -40,6 +43,7 @@ export function ProjectsWindow() {
   }, [scopeReady, canMakeProject, setHadNewProject]);
   const showNewProject = scopeReady ? canMakeProject : hadNewProject;
   const navigate = useNavigate();
+  const newThread = useNewThreadHandler();
   const now = Date.parse(`${useNowMinute()}Z`);
   return (
     <RailWindow
@@ -104,17 +108,30 @@ export function ProjectsWindow() {
                 <Button
                   size="xs"
                   variant="outline"
-                  disabled={row.newest === null}
+                  disabled={row.projectChatIn === null && row.newest === null}
                   onClick={() => {
-                    const newest = row.newest;
-                    if (newest === null) return;
-                    void navigate({
-                      to: "/$environmentId/$threadId",
-                      params: { environmentId: newest.environmentId, threadId: newest.id },
-                    });
+                    // With the Project chat on, a project with none opens a new chat.
+                    const chat = row.projectChatIn === null ? row.newest : row.projectChat;
+                    if (chat !== null) {
+                      void navigate({
+                        to: "/$environmentId/$threadId",
+                        params: { environmentId: chat.environmentId, threadId: chat.id },
+                      });
+                    } else if (row.projectChatIn !== null) {
+                      void newThread(
+                        scopeProjectRef(
+                          row.projectChatIn.environmentId as EnvironmentId,
+                          row.projectChatIn.projectId as ProjectId,
+                        ),
+                      );
+                    }
                   }}
                 >
-                  Open newest chat
+                  {row.projectChatIn === null
+                    ? "Open newest chat"
+                    : row.projectChat === null
+                      ? "Start project chat"
+                      : "Open project chat"}
                 </Button>
                 <Link
                   to="/settings/projects"

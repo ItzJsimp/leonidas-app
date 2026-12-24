@@ -1,5 +1,5 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
-import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
+import type { AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import { leonidasOutputStandard } from "@t3tools/provider-core/server/outputStandard";
 
@@ -231,7 +231,7 @@ function splitForCodexEntry(text: string): ReadonlyArray<string> {
 export function buildCodexAdditionalContext(
   runtime: CodexRuntimeInfo,
   toolsAvailable: boolean | T3CodeToolAvailability = true,
-): Record<string, V2TurnStartParams__AdditionalContextEntry> {
+): Record<string, AdditionalContextEntry> {
   const tools = toolInstructions(toolsAvailable);
   const outputStandard = leonidasOutputStandard(runtime.replyStyle);
   // Separate keys keep each value under Codex's per-entry cap. Codex emits

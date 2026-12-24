@@ -416,10 +416,6 @@ export function isPendingUserInputDraftSkipped(
   return (draft.selectedOptionValues?.length ?? 0) === 0 && draft.customAnswer === SKIPPED_ANSWER;
 }
 
-export function buildSkippedPendingUserInputDraftAnswer(): PendingUserInputDraftAnswer {
-  return { skipped: true, customAnswer: "" };
-}
-
 function resolvePendingUserInputAnswer(
   question: ThreadUserInputQuestion,
   draft: PendingUserInputDraftAnswer | undefined,
@@ -1586,7 +1582,7 @@ function isWorkLogFeedRow(row: ThreadFeedEntry | undefined): boolean {
   );
 }
 
-export const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
+const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 function thinkingRow(createdAt: string, runId: RunId | null) {
   if (cachedThinkingRow?.createdAt !== createdAt || cachedThinkingRow.runId !== runId) {
