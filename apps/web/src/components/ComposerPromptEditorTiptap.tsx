@@ -1161,8 +1161,10 @@ function ComposerPromptEditorTiptapInner(
   };
 
   const editorAttributes = {
+    // iPhone Safari keeps dvh the same when the keyboard opens. 14rem is the chat header plus the
+    // composer rows around the text, so the first line stays on screen.
     class: cn(
-      "composer-tiptap -m-1 block max-h-[min(55dvh,36rem)] min-h-12 overflow-y-auto p-1 whitespace-pre-wrap wrap-break-word bg-transparent leading-relaxed text-foreground focus:outline-none",
+      "composer-tiptap -m-1 block max-h-[min(55dvh,var(--app-height,100dvh)-14rem,36rem)] min-h-12 overflow-y-auto p-1 whitespace-pre-wrap wrap-break-word bg-transparent leading-relaxed text-foreground focus:outline-none",
       className,
     ),
     "data-testid": "composer-editor",

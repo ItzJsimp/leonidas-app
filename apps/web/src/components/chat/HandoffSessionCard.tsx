@@ -28,31 +28,6 @@ export interface HandoffFoldState {
 
 export const HandoffFoldCtx = createContext<HandoffFoldState | null>(null);
 
-let cardsOnScreen = 0;
-
-/** Marks the page while a card is on screen, so a phone can move the help button off its text. */
-function useMarkCardOnScreen() {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const card = ref.current;
-    if (!card || typeof IntersectionObserver === "undefined") return;
-    let onScreen = false;
-    const set = (next: boolean) => {
-      if (next === onScreen) return;
-      onScreen = next;
-      cardsOnScreen += next ? 1 : -1;
-      document.documentElement.toggleAttribute("data-handoff-card-visible", cardsOnScreen > 0);
-    };
-    const observer = new IntersectionObserver((entries) => set(entries.at(-1)!.isIntersecting));
-    observer.observe(card);
-    return () => {
-      observer.disconnect();
-      set(false);
-    };
-  }, []);
-  return ref;
-}
-
 /** The brief as label-and-text rows. A long one is cut with a fade until the user opens it. */
 function HandoffBriefRows(props: { readonly summary: string; readonly cwd: string | undefined }) {
   const clipRef = useRef<HTMLDivElement>(null);
@@ -112,7 +87,6 @@ export function HandoffSessionCard(props: {
   const fold = use(HandoffFoldCtx);
   const ctx = use(TimelineRowCtx);
   const [briefOpen, setBriefOpen] = useState(true);
-  const cardRef = useMarkCardOnScreen();
   const total = fold?.sessions.total ?? 2;
   const session = fold?.sessions.sessionByHandoffId.get(item.id) ?? total;
   const brief = item.brief;
@@ -131,7 +105,6 @@ export function HandoffSessionCard(props: {
     fold !== null && session === fold.sessions.total && (fold.hiddenCount > 0 || fold.showPrevious);
   return (
     <section
-      ref={cardRef}
       data-v2-item-type="handoff"
       aria-label={`Continued from session ${session - 1} of ${total}`}
       className="flex min-w-0 max-w-full flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left"

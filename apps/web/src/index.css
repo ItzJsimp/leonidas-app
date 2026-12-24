@@ -2974,10 +2974,10 @@ footer[aria-label="System status"] {
 html[data-thread-details-popover] .leo-help:not(.leo-help-panel) {
   visibility: hidden;
 }
-/* A phone has no free corner beside a handoff card, so the ? waits until the card scrolls away. */
-@media (max-width: 639.98px) {
-  html[data-handoff-card-visible] .leo-help:not(.leo-help-panel) {
-    visibility: hidden;
+/* A phone has no free corner, so the ? shows only where the rail does (DRAWER_BELOW_WIDTH). */
+@media (max-width: 727.98px) {
+  .leo-help:not(.leo-help-panel) {
+    display: none;
   }
 }
 .leo-help-panel {
