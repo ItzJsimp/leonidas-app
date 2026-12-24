@@ -7,6 +7,7 @@ Reference for every Leonidas Settings tab, row, default and scope. Agents read t
 - [inventory-app-and-ai.md](./inventory-app-and-ai.md): General, Appearance, Message box, Changes, Keyboard shortcuts, Screenshots, Chats, Browser, Devices, Tools, Scheduled tasks.
 - [inventory-agents-code-system.md](./inventory-agents-code-system.md): AI services, Models, Project, Git, Separate copies, Computers, Sharing and access, Task limits, Maintenance, Labs, About, Archived chats. It also explains the scope model (all computers, one computer, project, checkout).
 - [design-audit-2026-12-23.md](./design-audit-2026-12-23.md): the audit of the built 12-tab layout.
+- [design-audit-2026-12-24.md](./design-audit-2026-12-24.md): the audit of the flat-row restyle and the smaller window.
 - [upstream-t3code.md](./upstream-t3code.md): upstream T3 Code settings work since the fork on 2026-10-20.
 - Decisions: the sections below. They come from a design interview on 2026-12-21 (4 rounds).
 

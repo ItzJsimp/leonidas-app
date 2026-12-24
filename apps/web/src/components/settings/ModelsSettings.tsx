@@ -40,7 +40,7 @@ function Tip({ text, children }: { text: string; children: React.ReactElement })
 function Pill({ label, value, tip }: { label: string; value: string; tip: string }) {
   return (
     <Tip text={tip}>
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-xs">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/6 px-2.5 py-1 text-xs">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-medium text-foreground">{value}</span>
       </span>
@@ -127,6 +127,7 @@ function ModelActions({
     const button = (
       <Button
         size="xs"
+        variant="outline"
         disabled={action.disabledReason !== null || busy}
         onClick={onGet}
         aria-label={`Download ${row.name}`}
@@ -309,10 +310,7 @@ export function ModelsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="local-models" title="Local models">
-        <div className="space-y-4 p-4">
-          <p className="text-sm text-muted-foreground">
-            Models that run on this computer through Ollama. They cost no money per message.
-          </p>
+        <div className="space-y-4 px-3 py-3 sm:px-4">
           {state === null ? (
             <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
               {models.isPending ? (
@@ -327,15 +325,7 @@ export function ModelsSettingsPanel() {
             <>
               <HardwarePills state={state} />
               {models.environmentId !== null ? (
-                <>
-                  <OllamaAccountNotice environmentId={models.environmentId} />
-                  <PcAdvisorCard environmentId={models.environmentId} />
-                  <ModelCompareCard
-                    environmentId={models.environmentId}
-                    installed={rows.filter((row) => row.installed)}
-                  />
-                  <TokenReportCard environmentId={models.environmentId} />
-                </>
+                <OllamaAccountNotice environmentId={models.environmentId} />
               ) : null}
               {!state.ollama.running ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/32 bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
@@ -408,6 +398,16 @@ export function ModelsSettingsPanel() {
           )}
         </div>
       </SettingsSection>
+      {state !== null && models.environmentId !== null ? (
+        <SettingsSection title="Tools">
+          <PcAdvisorCard environmentId={models.environmentId} />
+          <ModelCompareCard
+            environmentId={models.environmentId}
+            installed={rows.filter((row) => row.installed)}
+          />
+          <TokenReportCard environmentId={models.environmentId} />
+        </SettingsSection>
+      ) : null}
       <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
@@ -440,7 +440,7 @@ export function ModelsSettingsPanel() {
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-      <SettingsSection {...searchableSetting("artificial-analysis-key")}>
+      <SettingsSection id={searchableSetting("artificial-analysis-key").id} title="Model scores">
         <ArtificialAnalysisKeySettings />
       </SettingsSection>
     </SettingsPageContainer>

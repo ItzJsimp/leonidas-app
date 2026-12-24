@@ -35,13 +35,13 @@ export function FoldedSettingsSection({
     return (
       <section id={id} ref={targetRef} tabIndex={-1} className="outline-none">
         <Collapsible open={open} onOpenChange={setOpen}>
-          <div className="space-y-2.5">
+          <div className="space-y-1">
             <div
               data-settings-scroll-target
               className="flex min-h-7 items-start justify-between gap-4 px-3 sm:px-4"
             >
               <h2>
-                <CollapsibleTrigger className="flex min-h-7 items-center gap-2 rounded-md text-sm font-normal text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <CollapsibleTrigger className="flex min-h-7 items-center gap-2 rounded-md text-base font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                   {title}
                   <ChevronRightIcon
                     aria-hidden
@@ -75,7 +75,7 @@ export function FoldedSettingsSection({
                 open && "rotate-90",
               )}
             />
-            <span className="shrink-0 text-sm font-medium">{title}</span>
+            <span className="shrink-0 text-base font-semibold">{title}</span>
             {summary ? (
               <span className="min-w-0 truncate text-xs text-muted-foreground">{summary}</span>
             ) : null}
@@ -83,9 +83,7 @@ export function FoldedSettingsSection({
           {control ? <div className="flex shrink-0 items-center">{control}</div> : null}
         </div>
         <CollapsiblePanel>
-          <div className="border-t border-border/50 [&>*+*]:border-t [&>*+*]:border-border/50">
-            {children}
-          </div>
+          <div className="settings-rows">{children}</div>
         </CollapsiblePanel>
       </Collapsible>
     </section>

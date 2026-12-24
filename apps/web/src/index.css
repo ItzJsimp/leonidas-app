@@ -1865,6 +1865,57 @@ body {
   font-family: var(--font-display);
 }
 
+/* Settings: flat rows on one surface. Titles use the UI font, hairlines line up with the text, and
+   a select in the control column shows its field only on hover, focus or while it is open. */
+[data-settings-page-scroll] :is(h1, h2, h3),
+[data-settings-scroll-target] h2,
+[data-settings-nav] h2,
+[data-slot="settings-row"] h3 {
+  font-family: var(--font-sans);
+}
+
+.settings-rows > * + * {
+  border-top: 1px solid;
+  border-image: linear-gradient(
+      to right,
+      transparent var(--settings-row-inset, 0px),
+      var(--border) var(--settings-row-inset, 0px) calc(100% - var(--settings-row-inset, 0px)),
+      transparent 0
+    )
+    1;
+}
+
+[data-settings-page-scroll] {
+  --settings-row-inset: 0.75rem;
+  @variant sm {
+    --settings-row-inset: 1rem;
+  }
+}
+
+[data-settings-control] [data-slot="select-trigger"] {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  border-color: transparent;
+}
+
+[data-settings-control] [data-slot="select-trigger"]::before {
+  display: none;
+}
+
+[data-settings-control]
+  [data-slot="select-trigger"]:not(:hover, :focus-visible, [data-pressed], [data-popup-open]) {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Stacked rows: the select has no visible edge, so its text lines up with the label above it. */
+@container settings-row (max-width: 31.99rem) {
+  [data-settings-control] > [data-slot="select-trigger"]:first-child {
+    margin-inline-start: -0.625rem;
+  }
+}
+
 :is(.chat-markdown, .composer-tiptap) :is(h1, h2, h3) {
   font-family: var(--font-sans);
 }

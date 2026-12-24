@@ -49,7 +49,7 @@ export function SettingsBackupSettings() {
   return (
     <SettingsRow
       {...searchableSetting("settings-backup")}
-      description="Save the settings of this device to a file, or load a file from another computer. The file never has accounts, tokens or folder paths."
+      description="The file never has accounts, tokens or folder paths."
       control={
         <div className="flex items-center gap-2">
           <Button type="button" size="compact" onClick={handleExport}>

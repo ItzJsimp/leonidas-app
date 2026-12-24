@@ -137,7 +137,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Textarea } from "../ui/textarea";
@@ -2020,19 +2019,14 @@ function CloudLinkRow({
 
 function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnabled?: boolean }) {
   return (
-    <Empty className="min-h-52">
-      <EmptyMedia variant="icon">
-        <ChevronsLeftRightEllipsisIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>No saved saved computers</EmptyTitle>
-        <EmptyDescription>
-          {cloudEnabled
-            ? "Click “Add computer” to connect another computer, or use remote access."
-            : "Click “Add computer” to connect another computer."}
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <SettingsRow
+      title="No other computers yet"
+      description={
+        cloudEnabled
+          ? "Add a computer to run AI work on it, or use remote access."
+          : "Add a computer to run AI work on it."
+      }
+    />
   );
 }
 

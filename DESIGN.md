@@ -79,6 +79,9 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 - **Progress:** track `muted-foreground/70`, fill `state`, green only at 100 percent.
 - **Tabs:** selected tab has a `border-primary` underline and `font-medium` text.
 - **Rail:** the current page icon is `text-primary` on `bg-primary/14`. Other icons are muted and turn white on hover.
+- **Settings window:** 80 percent of the window height and 40 percent of its width, with a 960 px minimum width (`AppRouteModal` `size="compact"`). It never goes past the window edge.
+- **Settings sidebar:** one icon and one short name per row, both in `text-sidebar-foreground` at rest. Only a gray background marks hover and the open tab (`SidebarMenuButton` `variant="nav"`). Dividers separate the groups, with no visible group titles.
+- **Settings pages:** flat rows with a 1 px hairline between them (`SettingsGroup`), and no card border or fill. The label is on the left, the control is on the right. Selects show no box at rest. A helper line shows only when the label is not enough. Titles use `font-sans`.
 - **Focus:** a 2 px inset gray ring on every focusable control. On a `bg-primary` button the ring is `primary-foreground` (white), because gray on red measures 1.47:1.
 - **Lone field:** a single input on a card (for example the pairing code) uses `strongBorder` (`--color-input-strong`, 3:1 or more against the card). Other fields keep `border-input`.
 - **Empty and error states:** an empty state teaches and offers one action. An error says what failed and what to do next.

@@ -272,7 +272,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             ) : null}
           </div>
         ) : (
-          <span className="text-sm text-muted-foreground">No providers available</span>
+          <span className="text-sm text-muted-foreground">No AI accounts yet</span>
         )
       }
     />
@@ -288,8 +288,8 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         isProjectScope
           ? "Where new chats in this project start."
           : builder
-            ? "Where new chats start. A project or its leonidas.json can use a different one."
-            : "Where new chats start. A project can use a different one."
+            ? "A project or its leonidas.json can use a different one."
+            : "A project can use a different one."
       }
       resetAction={
         !isProjectScope && settings.defaultThreadEnvMode !== null ? (
@@ -362,7 +362,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             description={
               isProjectScope
                 ? "Permissions for new chats in this project."
-                : "Default permissions for new chats. A project can use different ones."
+                : "A project can use different ones."
             }
             resetAction={
               settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
@@ -454,7 +454,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["removeAgentCreditsOnMerge"]}
             mixed={mixedAgentCredits}
             {...searchableSetting("remove-agent-credits-on-merge")}
-            description="Remove the AI credit lines from GitHub merge and squash messages. People who helped stay listed. This includes auto-merge. It does not include merge queues, stack merges, or existing commits."
+            description="In GitHub merge and squash messages, not in merge queues or stack merges."
             resetAction={
               settings.removeAgentCreditsOnMerge ? (
                 <SettingResetButton

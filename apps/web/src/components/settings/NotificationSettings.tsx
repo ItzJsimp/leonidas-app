@@ -121,7 +121,7 @@ export function NotificationQuietHoursSettings() {
   return (
     <SettingsRow
       {...searchableSetting("notification-quiet-hours")}
-      description="Silence sounds and system alerts between these times. In-app toasts still appear."
+      description="In-app notices still appear."
       control={
         <div className="flex items-center gap-2">
           {enabled ? (
@@ -175,7 +175,6 @@ export function NotificationVolumeSettings() {
   return (
     <SettingsRow
       {...searchableSetting("notification-volume")}
-      description="How loud notification sounds play on this device."
       control={
         <div className="flex items-center gap-2">
           <input

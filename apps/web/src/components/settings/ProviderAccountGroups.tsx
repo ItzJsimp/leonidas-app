@@ -112,7 +112,7 @@ function AccountRow({
   return (
     <li
       className={cn(
-        "flex min-h-14 items-center gap-3 rounded-lg border border-border/70 bg-background px-3 py-2.5",
+        "flex min-h-14 items-center gap-3 rounded-lg bg-foreground/4 px-3 py-2.5",
         status.tone === "off" && "opacity-70",
       )}
     >

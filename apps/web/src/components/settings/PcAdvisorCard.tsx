@@ -8,6 +8,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SettingsRow } from "./settingsLayout";
 
 function AdviceList({ advice }: { advice: LocalModelsAdvice }) {
   if (!advice.supported) {
@@ -69,9 +70,14 @@ export function PcAdvisorCard({ environmentId }: { environmentId: EnvironmentId 
   };
 
   return (
-    <div className="grid gap-2 rounded-lg border border-border px-3 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-medium">PC advisor</div>
+    <SettingsRow
+      title="PC advisor"
+      description={
+        advice === null && !failed
+          ? "Shows which programs use your video and system memory."
+          : undefined
+      }
+      control={
         <Tooltip>
           <TooltipTrigger
             render={
@@ -85,18 +91,17 @@ export function PcAdvisorCard({ environmentId }: { environmentId: EnvironmentId 
             List the programs that hold the most memory. It only reads. It never stops a program.
           </TooltipPopup>
         </Tooltip>
-      </div>
+      }
+    >
       {failed ? (
-        <p className="text-sm text-destructive-foreground">
+        <p className="pb-2 text-sm text-destructive-foreground">
           The check failed. Try again in a moment.
         </p>
-      ) : advice === null ? (
-        <p className="text-sm text-muted-foreground">
-          See which programs use your video and system memory before you run a large model.
-        </p>
-      ) : (
-        <AdviceList advice={advice} />
+      ) : advice === null ? null : (
+        <div className="pt-1 pb-2">
+          <AdviceList advice={advice} />
+        </div>
       )}
-    </div>
+    </SettingsRow>
   );
 }

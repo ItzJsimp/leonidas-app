@@ -7,6 +7,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { tokenReportLines } from "./localModels.logic";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { SettingsRow } from "./settingsLayout";
 
 type Days = 7 | 30;
 
@@ -36,43 +38,35 @@ export function TokenReportCard({ environmentId }: { environmentId: EnvironmentI
   };
 
   return (
-    <div className="grid gap-2 rounded-lg border border-border px-3 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-medium">Token report</div>
-        <div className="flex items-center gap-1.5">
-          <Button
-            size="xs"
-            variant={days === 7 ? "default" : "outline"}
+    <SettingsRow
+      title="Token report"
+      description="Shows how many cloud tokens a local model could have taken. It reads counts, never your messages."
+      control={
+        <>
+          <ToggleGroup
+            aria-label="Period"
             disabled={checking}
-            onClick={() => void check(7)}
+            value={[String(days)]}
+            onValueChange={([value]) => {
+              if (value === "7" || value === "30") void check(value === "7" ? 7 : 30);
+            }}
           >
-            7 days
-          </Button>
-          <Button
-            size="xs"
-            variant={days === 30 ? "default" : "outline"}
-            disabled={checking}
-            onClick={() => void check(30)}
-          >
-            30 days
-          </Button>
+            <Toggle value="7">7 days</Toggle>
+            <Toggle value="30">30 days</Toggle>
+          </ToggleGroup>
           <Button size="xs" variant="outline" disabled={checking} onClick={() => void check(days)}>
             {checking ? <Spinner size="sm" /> : null}
             {checking ? "Checking" : report === null ? "Check my usage" : "Check again"}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       {failed ? (
-        <p className="text-sm text-destructive-foreground">
+        <p className="pb-2 text-sm text-destructive-foreground">
           The report failed. Try again in a moment.
         </p>
-      ) : report === null ? (
-        <p className="text-sm text-muted-foreground">
-          See how many cloud tokens a local model could have taken. It reads counts only, never your
-          messages.
-        </p>
-      ) : (
-        <ul className="grid gap-1">
+      ) : report === null ? null : (
+        <ul className="grid gap-1 pt-1 pb-2">
           {tokenReportLines(report).map((line) => (
             <li key={line} className="text-sm tabular-nums">
               {line}
@@ -80,6 +74,6 @@ export function TokenReportCard({ environmentId }: { environmentId: EnvironmentI
           ))}
         </ul>
       )}
-    </div>
+    </SettingsRow>
   );
 }

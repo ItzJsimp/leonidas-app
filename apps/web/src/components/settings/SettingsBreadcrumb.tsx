@@ -1,7 +1,6 @@
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
-  WorkspaceBreadcrumbSeparator,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
@@ -21,12 +20,6 @@ export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
 
   return (
     <WorkspaceBreadcrumb ariaLabel="Settings breadcrumb">
-      {sectionLabel ? (
-        <>
-          <WorkspaceBreadcrumbItem className="hidden sm:flex">Settings</WorkspaceBreadcrumbItem>
-          <WorkspaceBreadcrumbSeparator className="hidden sm:flex" />
-        </>
-      ) : null}
       <WorkspaceBreadcrumbItem current>
         <WorkspaceBreadcrumbText title={sectionLabel ?? "Settings"}>
           {sectionLabel ?? "Settings"}
