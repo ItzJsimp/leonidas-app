@@ -1,4 +1,10 @@
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type {
+  CostEstimate,
+  EnvironmentId,
+  ProjectId,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { ProjectWorkGroup } from "@t3tools/shared/projectWork";
 import { onlyProjectCards } from "@t3tools/shared/taskPresence";
@@ -20,9 +26,12 @@ import {
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { taskBoardWorkspaceQuery } from "~/state/taskBoard";
+import { useRefreshOnChange, useThreadCosts, type ThreadCosts } from "~/state/threadCosts";
 
 import { AgentElapsed } from "../chat/AgentElapsed";
 import { HelperAsk } from "./HelperAsk";
+import { costText, helpersShare } from "./helperCost.logic";
+import { HELPER_STATE, HelperDot, HelperFacts } from "./HelperFacts";
 import {
   buildWork,
   WORK_GROUP_LABEL,
@@ -33,55 +42,74 @@ import {
 } from "./workTab.logic";
 
 const REFRESH_MS = 5_000;
+const COST_REFRESH_MS = 30_000;
 const NO_SUBAGENTS: Parameters<typeof buildWork>[0]["subagents"] = [];
 const CLOSED_AT_FIRST: ReadonlySet<ProjectWorkGroup> = new Set(["done"]);
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const TOUCH = "max-sm:min-h-11 pointer-coarse:min-h-11";
 
-const HELPER_STATE: Record<WorkHelper["state"], { readonly dot: string; readonly label: string }> =
-  {
-    approval: { dot: "bg-warning", label: "Needs your approval" },
-    question: { dot: "bg-warning", label: "Has a question" },
-    failed: { dot: "bg-destructive", label: "Failed" },
-    blocked: { dot: "bg-warning", label: "Blocked" },
-    working: { dot: "bg-state", label: "Working" },
-    idle: { dot: "bg-muted-foreground/50", label: "Not running" },
-  };
-
 function HelperLine(props: {
   readonly helper: WorkHelper;
-  /** A lone helper usually has the card's own title, so its model names it. */
+  readonly environmentId: EnvironmentId;
+  readonly cost: CostEstimate | undefined;
+  /** A lone helper usually has the card's own title, so its state names the line. */
   readonly showTitle: boolean;
   readonly onOpen: (threadId: string) => void;
 }) {
-  const { helper } = props;
+  const { helper, showTitle } = props;
   const state = HELPER_STATE[helper.state];
   return (
-    <button
-      type="button"
-      aria-label={`Open ${helper.title}, ${state.label}`}
-      onClick={() => props.onOpen(helper.threadId)}
-      className={cn(
-        "-mx-2 flex min-h-7 w-[calc(100%+1rem)] min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground",
-        TOUCH,
-        FOCUS,
-      )}
-    >
-      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", state.dot)} />
-      <span className="min-w-0 flex-1 truncate">
-        {props.showTitle || helper.model === "" ? helper.title : helper.model}
-      </span>
-      {props.showTitle && helper.model !== "" ? (
-        <span className="max-w-[45%] shrink-0 truncate">{helper.model}</span>
-      ) : null}
-      {helper.timing ? <AgentElapsed agent={helper.timing} compact /> : null}
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={`Open ${helper.title}, ${state.label}`}
+        onClick={() => props.onOpen(helper.threadId)}
+        className={cn(
+          "-mx-2 flex min-h-7 w-[calc(100%+1rem)] min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground",
+          TOUCH,
+          FOCUS,
+        )}
+      >
+        <HelperDot state={helper.state} />
+        <span className="min-w-0 flex-1 truncate">{showTitle ? helper.title : state.label}</span>
+        {helper.timing ? <AgentElapsed agent={helper.timing} compact /> : null}
+      </button>
+      <HelperFacts
+        environmentId={props.environmentId}
+        helper={helper}
+        cost={props.cost}
+        showState={showTitle}
+        className="mb-1 pl-3.5"
+      />
+    </>
+  );
+}
+
+/** What the project's work cost so far: this chat plus every helper, each counted once. */
+function WorkCost({ costs, chatId }: { readonly costs: ThreadCosts; readonly chatId: ThreadId }) {
+  const own = costs.costOf(chatId)?.own;
+  const total = costText(costs.result?.total);
+  if (total === null || own === undefined) return null;
+  const split = [
+    ["This chat", costText(own)],
+    ["Helpers", costText(helpersShare(costs.result!.total, own))],
+  ].flatMap(([name, text]) => (text === null ? [] : [`${name} ${text}`]));
+  return (
+    <div className="border-b border-border px-4 py-2 text-xs tabular-nums">
+      <p className="flex items-baseline justify-between gap-3 font-medium">
+        Cost of this work<span>{total}</span>
+      </p>
+      <p className="text-2xs text-muted-foreground">
+        {split.join(" · ")} · Estimate from list prices
+      </p>
+    </div>
   );
 }
 
 function WorkItemRow(props: {
   readonly item: WorkItem;
   readonly environmentId: EnvironmentId;
+  readonly costs: ThreadCosts;
   readonly onOpenCard: (id: string) => void;
   readonly onOpenChat: (threadId: string) => void;
 }) {
@@ -111,6 +139,8 @@ function WorkItemRow(props: {
         <div key={helper.threadId}>
           <HelperLine
             helper={helper}
+            environmentId={environmentId}
+            cost={props.costs.costOf(helper.threadId)?.withHelpers}
             showTitle={item.isCard && (item.helpers.length > 1 || helper.title !== item.title)}
             onOpen={props.onOpenChat}
           />
@@ -173,6 +203,17 @@ export function WorkTab(props: {
     shells,
   });
   const rows = workRows(groups, closed);
+  const helpers = Object.values(groups).flatMap((items) => items.flatMap((item) => item.helpers));
+  // The chat brings its own helpers. Named here: chats on a card that it did not start.
+  const started = new Set(subagents.map((agent) => agent.childThreadId as string | null));
+  const others = helpers.map((helper) => helper.threadId).filter((id) => !started.has(id));
+  const costs = useThreadCosts(environmentId, [
+    threadRef.threadId,
+    ...([...new Set(others)].toSorted() as ThreadId[]),
+  ]);
+  const working = helpers.filter((helper) => helper.state === "working").length;
+  useVisibleInterval(costs.refresh, COST_REFRESH_MS, working > 0);
+  useRefreshOnChange(costs.refresh, working);
 
   const toggle = (group: ProjectWorkGroup) =>
     setClosed((current) => {
@@ -192,6 +233,7 @@ export function WorkTab(props: {
       <WorkItemRow
         item={row.item}
         environmentId={environmentId}
+        costs={costs}
         onOpenCard={openCard}
         onOpenChat={openChat}
       />
@@ -233,6 +275,7 @@ export function WorkTab(props: {
           </Button>
         </div>
       ) : null}
+      {rows.length > 0 ? <WorkCost costs={costs} chatId={threadRef.threadId} /> : null}
       {rows.length > 0 ? (
         <LegendList
           data={rows}

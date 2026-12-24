@@ -14,6 +14,7 @@ import {
   EMBER_THEME,
   GROVE_THEME,
   IRIS_THEME,
+  SNOWFALL_THEME,
   OCEAN_THEME,
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
@@ -346,6 +347,7 @@ describe("index.html boot script", () => {
       OCEAN_THEME,
       EMBER_THEME,
       IRIS_THEME,
+      SNOWFALL_THEME,
     ]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {

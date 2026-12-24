@@ -219,6 +219,7 @@ import {
   BrowserSettingsReadError,
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget } from "../browser/browserLinkTarget";
+import { PullRequestGlyph } from "./pullRequest/pullRequestIcons";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { userErrorToastFields } from "~/lib/userErrorToast";
 import { rovingGroup } from "~/lib/rovingGroup";
@@ -1813,11 +1814,11 @@ const CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS = [rehypeHeadingIds] satisfies N
 >;
 
 function MarkdownExternalLinkContent({
-  host,
+  icon,
   plainText,
   children,
 }: {
-  host: string;
+  icon: ReactNode;
   plainText: string | null;
   children: ReactNode;
 }) {
@@ -1826,7 +1827,7 @@ function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {plainText.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(plainText.slice(leadingLength))}
@@ -1842,7 +1843,7 @@ function MarkdownExternalLinkContent({
     return (
       <>
         <span className="whitespace-nowrap">
-          <MarkdownLinkFavicon host={host} />
+          {icon}
           {firstChild.slice(0, leadingLength)}
         </span>
         {breakableExternalLinkText(firstChild.slice(leadingLength))}
@@ -1854,7 +1855,7 @@ function MarkdownExternalLinkContent({
   return (
     <>
       <span className="whitespace-nowrap">
-        <MarkdownLinkFavicon host={host} />
+        {icon}
         {firstChild}
       </span>
       {childNodes.slice(1)}
@@ -2721,6 +2722,7 @@ function useChatMarkdownState({
       openExternalLinkInPreview,
       openMarkdownMedia,
       projects,
+      pullRequestPanelRef,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
       resolvedTheme,
@@ -2757,6 +2759,7 @@ function useChatMarkdownState({
       openExternalLinkInPreview,
       openMarkdownMedia,
       projects,
+      pullRequestPanelRef,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
       resolvedTheme,
@@ -2919,6 +2922,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       linkTargetPreference,
       openExternalLinkInPreview,
       projects,
+      pullRequestPanelRef,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
       serverConfig,
@@ -2973,7 +2977,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         ? resolvePullRequestPreviewTarget({
             environmentId,
             projects,
-            pullRequestsEnabled: serverConfig?.environment.capabilities.pullRequests === true,
+            capabilities: serverConfig?.environment.capabilities,
             url: pullRequestCandidateUrl,
           })
         : null;
@@ -3019,12 +3023,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
               );
               return;
             }
-            // A link to a change request in a workspace project opens beside the
-            // conversation instead of in a browser: it is the thing being talked about, and
-            // the panel it opens offers the browser as one of its actions.
+            // On a pull request page, a link to another one opens in the same panel. In a chat it
+            // opens like any web link: hover already shows the summary, so a click wants the page.
             if (
               !href ||
-              openChangeRequestLink(event, href, undefined, environmentId ?? undefined)
+              (pullRequestPanelRef !== undefined &&
+                openChangeRequestLink(event, href, undefined, environmentId ?? undefined))
             ) {
               return;
             }
@@ -3109,7 +3113,19 @@ const CHAT_MARKDOWN_COMPONENTS = {
           }}
         >
           {faviconHost && hasText && !isPullRequestAutolink ? (
-            <MarkdownExternalLinkContent host={faviconHost} plainText={plainHastText(node)}>
+            <MarkdownExternalLinkContent
+              icon={
+                pullRequestPreviewTarget === null ? (
+                  <MarkdownLinkFavicon host={faviconHost} />
+                ) : (
+                  <PullRequestGlyph.pullRequest
+                    aria-hidden
+                    className="ms-[0.25em] me-[0.2em] inline size-[14px] [vertical-align:-0.125em]"
+                  />
+                )
+              }
+              plainText={plainHastText(node)}
+            >
               {linkChildren}
             </MarkdownExternalLinkContent>
           ) : (

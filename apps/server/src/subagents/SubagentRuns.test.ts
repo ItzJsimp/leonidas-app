@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -126,6 +127,92 @@ const addTurn = (
     VALUES (${input.id}, ${input.thread}, 'pt', 'node', ${input.ordinal}, 'completed',
       ${JSON.stringify({ turnTokenUsage: { usageScope: "main_agent", hasSubagents: false, ...usage } })})
   `;
+
+const addModelRun = (
+  sql: SqlClient.SqlClient,
+  input: { readonly id: string; readonly thread: string; readonly model: string },
+) =>
+  Effect.gen(function* () {
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_runs
+        (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+      VALUES (${input.id}, ${input.thread}, 1, 'claude', 'completed', '2026-10-20T00:00:00.000Z',
+        ${JSON.stringify({ modelSelection: { instanceId: "claude", model: input.model } })})
+    `;
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_run_attempts
+        (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider, provider_thread_id, status, payload_json)
+      VALUES (${`${input.id}-a`}, ${input.thread}, ${input.id}, 1, 'node', 'claude', 'pt', 'completed', '{}')
+    `;
+  });
+
+const model = (name: string) => JSON.stringify({ modelSelection: { model: name } });
+const tokens = (inputTokens: number) => ({
+  usageStatus: "complete",
+  inputTokens,
+  outputTokens: 0,
+});
+
+it.effect("prices a chat with every helper under it, and counts each chat once in the total", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (const id of ["main", "helper", "deep", "live", "new"]) {
+      yield* addThread(sql, id, id, model("claude-haiku-5-5"));
+    }
+    const run = { origin: "app_owned", status: "completed", payload: { prompt: "x" } };
+    yield* addRun(sql, { ...run, id: "r1", thread: "main", child: "helper" });
+    // A retried delegate task adds a second row for the same chat.
+    yield* addRun(sql, { ...run, id: "r2", thread: "main", child: "helper" });
+    yield* addRun(sql, { ...run, id: "r3", thread: "helper", child: "deep" });
+    yield* addRun(sql, { ...run, id: "r4", thread: "main", child: "new" });
+    yield* addTurn(sql, { id: "t1", thread: "main", ordinal: 1 }, tokens(1_000_000));
+    yield* addTurn(sql, { id: "t2", thread: "helper", ordinal: 2 }, tokens(2_000_000));
+    yield* addTurn(sql, { id: "t3", thread: "deep", ordinal: 3 }, tokens(3_000_000));
+    const service = yield* SubagentRuns.SubagentRuns;
+
+    const costs = yield* service.threadCosts(
+      { threadIds: [ThreadId.make("main"), ThreadId.make("deep")] },
+      rateFor,
+    );
+    const byId = new Map(costs.threads.map((row) => [row.threadId as string, row]));
+    expect(costs.threads).toHaveLength(4);
+    expect(byId.get("main")?.own.usd).toBeCloseTo(1, 9);
+    expect(byId.get("main")?.withHelpers.usd).toBeCloseTo(6, 9);
+    expect(byId.get("helper")?.withHelpers.usd).toBeCloseTo(5, 9);
+    expect(byId.get("new")?.own).toEqual({ usd: null, partial: false });
+    expect(costs.total.usd).toBeCloseTo(6, 9);
+    expect(costs.total.partial).toBe(false);
+  }).pipe(Effect.provide(Layer.provideMerge(SubagentRuns.layer, SqlitePersistence.layerMemory))),
+);
+
+it.effect("uses the model of each run, and says when part of the cost is not known", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* addThread(sql, "switched", "Switched", model("no-price-model"));
+    yield* addThread(sql, "native", "Native", model("claude-haiku-5-5"));
+    yield* addModelRun(sql, { id: "run-1", thread: "switched", model: "claude-haiku-5-5" });
+    yield* addTurn(sql, { id: "t1", thread: "switched", ordinal: 1 }, tokens(1_000_000));
+    yield* sql`UPDATE orchestration_v2_projection_provider_turns SET run_attempt_id = 'run-1-a'`;
+    const service = yield* SubagentRuns.SubagentRuns;
+    const cost = (id: string) =>
+      service
+        .threadCosts({ threadIds: [ThreadId.make(id)] }, rateFor)
+        .pipe(Effect.map((costs) => costs.total));
+
+    expect(yield* cost("switched")).toEqual({ usd: 1, partial: false });
+    // The next turn ran on a model with no price: the known part stays, marked as a part.
+    yield* addTurn(sql, { id: "t2", thread: "switched", ordinal: 2 }, tokens(5));
+    expect(yield* cost("switched")).toEqual({ usd: 1, partial: true });
+    // The provider's own subagents are not in the turn's count.
+    yield* addTurn(
+      sql,
+      { id: "t3", thread: "native", ordinal: 3 },
+      { ...tokens(1_000_000), hasSubagents: true },
+    );
+    expect(yield* cost("native")).toEqual({ usd: 1, partial: true });
+    expect(yield* cost("gone")).toEqual({ usd: null, partial: false });
+  }).pipe(Effect.provide(Layer.provideMerge(SubagentRuns.layer, SqlitePersistence.layerMemory))),
+);
 
 it("prices a run from reported tokens, and counts cached input once", () => {
   // Input includes the cached and cache-creation tokens, so 1000 of the 1500 are plain input.

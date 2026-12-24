@@ -1411,6 +1411,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           const result = yield* service.delegateTask(scope, {
             task: "Summarize the diff.",
             target: { providerInstanceId: antigravityInstanceId, model: "ant-model" },
+            reason: "Short summary, a cheap model is enough",
             mode: "async",
             clientRequestId: "delegate-antigravity-1",
           });
@@ -1420,10 +1421,12 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(commands.length, 1);
           const request = commands[0] as {
             type: string;
+            routingReason?: string;
             modelSelection: { instanceId: string; model: string };
           };
           assert.equal(request.type, "delegated_task.request");
           assert.equal(request.modelSelection.instanceId, antigravityInstanceId);
+          assert.equal(request.routingReason, "Short summary, a cheap model is enough");
           assert.equal(request.modelSelection.model, "ant-model");
         }).pipe(Effect.provide(serviceLayerUnderTest.pipe(Layer.provide(layerDependencies))));
       }),

@@ -3,12 +3,15 @@
  * parent chat. The status comes from the run events the app stored, never from a guess.
  */
 import {
+  type CostEstimate,
   SubagentRunsError,
   type SubagentRun,
   type SubagentRunKind,
   type SubagentRunStatus,
   type SubagentRunsInput,
   type SubagentRunsResult,
+  type ThreadCostsInput,
+  type ThreadCostsResult,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -59,6 +62,9 @@ interface RunRow {
 
 interface UsageRow {
   readonly thread_id: string;
+  /** Null for a turn that no stored run owns. */
+  readonly run_model: string | null;
+  readonly incomplete: number;
   readonly input_tokens: number | null;
   readonly cached_tokens: number | null;
   readonly cache_creation_tokens: number | null;
@@ -121,6 +127,11 @@ export class SubagentRuns extends Context.Service<
       model: string,
       rateFor?: RateFor,
     ) => Effect.Effect<number | null, SubagentRunsError>;
+    /** What each chat and every helper under it cost, and one total that counts a chat once. */
+    readonly threadCosts: (
+      input: ThreadCostsInput,
+      rateFor?: RateFor,
+    ) => Effect.Effect<ThreadCostsResult, SubagentRunsError>;
     /** Median cost per run for each model, over helper runs that started on or after `sinceIso`. */
     readonly measuredCosts: (
       sinceIso: string,
@@ -178,6 +189,81 @@ const toSubagentRun = (
   };
 };
 
+/** Token sums per chat and per model its runs used, because a chat can change model midway. */
+const readUsage = (sql: SqlClient.SqlClient, threadIds: ReadonlyArray<string>) =>
+  threadIds.length === 0
+    ? Effect.succeed<ReadonlyArray<UsageRow>>([])
+    : sql<UsageRow>`
+        SELECT turn.thread_id,
+          json_extract(run.payload_json, '$.modelSelection.model') AS run_model,
+          SUM(json_extract(turn.payload_json, '$.turnTokenUsage.inputTokens')) AS input_tokens,
+          SUM(json_extract(turn.payload_json, '$.turnTokenUsage.cachedInputTokens')) AS cached_tokens,
+          SUM(json_extract(turn.payload_json, '$.turnTokenUsage.cacheCreationTokens')) AS cache_creation_tokens,
+          SUM(json_extract(turn.payload_json, '$.turnTokenUsage.outputTokens')) AS output_tokens,
+          -- A live turn reports at its end. An ended turn without a full count hides some cost, and
+          -- so does a turn with the provider's own subagents: the count covers the main agent only.
+          MAX(
+            turn.status NOT IN ('pending', 'running')
+            AND (
+              COALESCE(json_extract(turn.payload_json, '$.turnTokenUsage.usageStatus'), '') <> 'complete'
+              OR COALESCE(json_extract(turn.payload_json, '$.turnTokenUsage.hasSubagents'), 0) = 1
+            )
+          ) AS incomplete
+        FROM orchestration_v2_projection_provider_turns AS turn
+        LEFT JOIN orchestration_v2_projection_run_attempts AS attempt
+          ON attempt.attempt_id = turn.run_attempt_id
+        LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = attempt.run_id
+        WHERE turn.thread_id IN ${sql.in(threadIds)}
+        GROUP BY turn.thread_id, run_model
+      `;
+
+const readRates = Effect.fnUntraced(function* (
+  models: ReadonlyArray<string | null>,
+  rateFor: RateFor | undefined,
+) {
+  const rates = new Map<string, TokenRates | null>(
+    rateFor === undefined
+      ? []
+      : yield* Effect.forEach(new Set(models.filter((model) => model !== null)), (model) =>
+          rateFor(model).pipe(Effect.map((rate) => [model, rate] as const)),
+        ),
+  );
+  return (model: string | null) => (model === null ? null : (rates.get(model) ?? null));
+});
+
+/** One chat's cost. Null when no part of it has both tokens and a price. */
+const priceUsage = (
+  usage: ReadonlyArray<UsageRow>,
+  fallbackModel: string | null,
+  rateOf: (model: string | null) => TokenRates | null,
+): CostEstimate => {
+  let usd: number | null = null;
+  let partial = false;
+  for (const row of usage) {
+    const cost = runCostUsd(
+      {
+        input: row.input_tokens,
+        cachedInput: row.cached_tokens,
+        cacheCreation: row.cache_creation_tokens,
+        output: row.output_tokens,
+      },
+      rateOf(row.run_model ?? fallbackModel),
+    );
+    if (cost !== null) usd = (usd ?? 0) + cost;
+    const unpriced = cost === null && (row.input_tokens !== null || row.output_tokens !== null);
+    if (unpriced || row.incomplete === 1) partial = true;
+  }
+  return { usd, partial };
+};
+
+const addCosts = (costs: ReadonlyArray<CostEstimate>): CostEstimate => ({
+  usd: costs.reduce<number | null>(
+    (sum, cost) => (cost.usd === null ? sum : (sum ?? 0) + cost.usd),
+    null,
+  ),
+  partial: costs.some((cost) => cost.partial),
+});
+
 /**
  * Prices each run's child chat from the tokens its turns reported. One small read for the given
  * rows only. A run with no reported tokens, or a model with no price, costs null: never zero.
@@ -187,46 +273,21 @@ const priceChildren = Effect.fnUntraced(function* (
   rows: ReadonlyArray<{ readonly child_thread_id: string | null; readonly model: string | null }>,
   rateFor: RateFor | undefined,
 ) {
-  const childIds = rows.flatMap((row) =>
-    row.child_thread_id === null ? [] : [row.child_thread_id],
+  const usageRows = yield* readUsage(
+    sql,
+    rows.flatMap((row) => (row.child_thread_id === null ? [] : [row.child_thread_id])),
   );
-  const usageRows =
-    childIds.length === 0
-      ? []
-      : yield* sql<UsageRow>`
-          SELECT thread_id,
-            SUM(json_extract(payload_json, '$.turnTokenUsage.inputTokens')) AS input_tokens,
-            SUM(json_extract(payload_json, '$.turnTokenUsage.cachedInputTokens')) AS cached_tokens,
-            SUM(json_extract(payload_json, '$.turnTokenUsage.cacheCreationTokens')) AS cache_creation_tokens,
-            SUM(json_extract(payload_json, '$.turnTokenUsage.outputTokens')) AS output_tokens
-          FROM orchestration_v2_projection_provider_turns
-          WHERE thread_id IN ${sql.in(childIds)}
-          GROUP BY thread_id
-        `;
-  const usageByThread = new Map(usageRows.map((row) => [row.thread_id, row]));
-  const models = [...new Set(rows.flatMap((row) => (row.model === null ? [] : [row.model])))];
-  const rates = new Map<string, TokenRates | null>(
-    rateFor === undefined
-      ? []
-      : yield* Effect.forEach(models, (model) =>
-          rateFor(model).pipe(Effect.map((rate) => [model, rate] as const)),
-        ),
+  const usageByThread = Map.groupBy(usageRows, (row) => row.thread_id);
+  const rateOf = yield* readRates(
+    [...rows.map((row) => row.model), ...usageRows.map((row) => row.run_model)],
+    rateFor,
   );
   return (row: {
     readonly child_thread_id: string | null;
     readonly model: string | null;
   }): number | null => {
     const usage = row.child_thread_id === null ? undefined : usageByThread.get(row.child_thread_id);
-    if (usage === undefined) return null;
-    return runCostUsd(
-      {
-        input: usage.input_tokens,
-        cachedInput: usage.cached_tokens,
-        cacheCreation: usage.cache_creation_tokens,
-        output: usage.output_tokens,
-      },
-      row.model === null ? null : (rates.get(row.model) ?? null),
-    );
+    return usage === undefined ? null : priceUsage(usage, row.model, rateOf).usd;
   };
 });
 
@@ -422,7 +483,64 @@ const make = Effect.gen(function* () {
     Effect.mapError((cause) => new SubagentRunsError({ cause })),
   );
 
-  return SubagentRuns.of({ list, spawnContext, measuredCosts, threadCost });
+  const threadCosts = Effect.fn("SubagentRuns.threadCosts")(
+    function* (input: ThreadCostsInput, rateFor?: RateFor) {
+      // UNION drops repeats, so a chat that shows up twice is read once and a loop ends.
+      const tree = yield* sql<{ readonly thread_id: string; readonly parent_id: string | null }>`
+        WITH RECURSIVE tree(thread_id, parent_id) AS (
+          SELECT thread_id, NULL FROM orchestration_v2_projection_threads
+          WHERE thread_id IN ${sql.in(input.threadIds)}
+          UNION
+          SELECT s.child_thread_id, s.thread_id
+          FROM orchestration_v2_projection_subagents AS s
+          JOIN tree ON s.thread_id = tree.thread_id
+          WHERE s.child_thread_id IS NOT NULL
+        )
+        SELECT thread_id, parent_id FROM tree
+      `;
+      const ids = [...new Set(tree.map((row) => row.thread_id))];
+      if (ids.length === 0) return { threads: [], total: { usd: null, partial: false } };
+      const usage = yield* readUsage(sql, ids);
+      const threadModels = yield* sql<{
+        readonly thread_id: string;
+        readonly model: string | null;
+      }>`
+        SELECT thread_id, json_extract(payload_json, '$.modelSelection.model') AS model
+        FROM orchestration_v2_projection_threads
+        WHERE thread_id IN ${sql.in(ids)}
+      `;
+      const modelOf = new Map(threadModels.map((row) => [row.thread_id, row.model]));
+      const usageOf = Map.groupBy(usage, (row) => row.thread_id);
+      const rateOf = yield* readRates(
+        [...modelOf.values(), ...usage.map((row) => row.run_model)],
+        rateFor,
+      );
+      const own = new Map(
+        ids.map((id) => [id, priceUsage(usageOf.get(id) ?? [], modelOf.get(id) ?? null, rateOf)]),
+      );
+      const childrenOf = Map.groupBy(
+        tree.filter((row) => row.parent_id !== null),
+        (row) => row.parent_id,
+      );
+      const withHelpers = (root: string) => {
+        // A Set grows while it is walked, so this visits each chat under the root once.
+        const seen = new Set([root]);
+        for (const id of seen) for (const row of childrenOf.get(id) ?? []) seen.add(row.thread_id);
+        return addCosts([...seen].map((id) => own.get(id)!));
+      };
+      return {
+        threads: ids.map((id) => ({
+          threadId: ThreadId.make(id),
+          own: own.get(id)!,
+          withHelpers: withHelpers(id),
+        })),
+        total: addCosts([...own.values()]),
+      };
+    },
+    Effect.mapError((cause) => new SubagentRunsError({ cause })),
+  );
+
+  return SubagentRuns.of({ list, spawnContext, measuredCosts, threadCost, threadCosts });
 });
 
 export const layer = Layer.effect(SubagentRuns, make);

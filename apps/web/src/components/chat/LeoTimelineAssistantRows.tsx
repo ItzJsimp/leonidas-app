@@ -5,6 +5,8 @@ import { serverEnvironment } from "~/state/server";
 import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./LeoTimelineRowParts";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { AssistantOutput } from "./AssistantOutput";
+import { hasThreadLinks } from "@t3tools/shared/threadLinks";
+import { ThreadsMarker } from "../projectChat/ThreadsMarker";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/markdownPipeline";
 import { TurnOnUndoNote } from "./TurnOnUndoNote";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
@@ -65,6 +67,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     <>
       <div className="relative min-w-0 px-1 py-0.5">
         <MessageAuthorHeading>Leonidas</MessageAuthorHeading>
+        {ctx.threadRef && !row.message.streaming && hasThreadLinks(messageText) ? (
+          <ThreadsMarker threadRef={ctx.threadRef} text={messageText} />
+        ) : null}
         <div data-thread-find-text="true">
           <AssistantCitationSource
             messageId={row.message.id}

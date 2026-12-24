@@ -20,9 +20,9 @@ The Idea to Ship commands read this file first. Rules come from [AGENTS.md](../A
 
 ## Ship
 
-1. Commit on the current branch with explicit paths. A PR only when the user asks for one: plain conventional title, body from the `pr` skill (problem, fix, model and harness, before/after images for UI).
+1. Commit on the current branch with explicit paths. Push it and open a PR against the `origin` repository: plain conventional title, body from the `pr` skill (problem, fix, model and harness, before/after images for UI).
 2. User-visible change: patch notes and version with `leonidas-release`.
-3. Release: Gate 2 in this repo is the checks above. When they pass, land with `pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/<slug> -Task <slug> -Wait`. The queue runs the checks and pushes on green. Then confirm the release is published.
+3. Release: Gate 2 in this repo is the checks above. When they pass, give the PR link and stop: the owner merges. Only when the owner asks you to land it, use `pwsh scripts/Invoke-MergeQueue.ps1 -Branch task/<slug> -Task <slug> -Wait`. The queue runs the checks and pushes on green. Then confirm the release is published.
 
 ## Never
 
