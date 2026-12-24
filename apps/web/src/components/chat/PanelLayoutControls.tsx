@@ -4,7 +4,6 @@ import { MorphIcon } from "~/components/MorphIcon";
 import { memo, type ReactElement } from "react";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
-import { MenuCheckboxItem } from "../ui/menu";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { Toggle } from "../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -14,7 +13,7 @@ export interface PanelLayoutControlsProps {
   showThreadPanelControl?: boolean;
   showTerminalControl?: boolean;
   showRightPanelControl?: boolean;
-  /** Split and layout menu; chat panes only. */
+  /** Layout menu; chat panes only. */
   showSplitLayoutControl?: boolean;
   terminalAvailable: boolean;
   terminalOpen: boolean;
@@ -75,36 +74,12 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     </Tooltip>
   );
 
-  // On a chat pane the layout menu also holds the terminal and side panel toggles.
-  const panelMenuItems = (
-    <>
-      {showTerminalControl ? (
-        <MenuCheckboxItem
-          checked={terminalOpen}
-          disabled={!terminalAvailable}
-          onCheckedChange={onToggleTerminal}
-        >
-          Terminal{terminalShortcutLabel ? ` (${terminalShortcutLabel})` : ""}
-        </MenuCheckboxItem>
-      ) : null}
-      {showRightPanelControl ? (
-        <MenuCheckboxItem
-          checked={rightPanelOpen}
-          disabled={!rightPanelAvailable}
-          onCheckedChange={onToggleRightPanel}
-        >
-          Side panel{rightPanelShortcutLabel ? ` (${rightPanelShortcutLabel})` : ""}
-        </MenuCheckboxItem>
-      ) : null}
-    </>
-  );
-
   return (
     <div
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
-      {showSplitLayoutControl ? <SplitLayoutMenu panels={panelMenuItems} /> : null}
+      {showSplitLayoutControl ? <SplitLayoutMenu /> : null}
       {showThreadPanelControl
         ? threadPanelPresentation === "popover"
           ? threadPanelTooltip(
@@ -112,7 +87,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             )
           : threadPanelTooltip(threadPanelToggle)
         : null}
-      {showTerminalControl && !showSplitLayoutControl ? (
+      {showTerminalControl ? (
         <Tooltip>
           <TooltipTrigger render={<span className="flex shrink-0" />}>
             <Toggle
@@ -134,7 +109,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </TooltipPopup>
         </Tooltip>
       ) : null}
-      {showRightPanelControl && !showSplitLayoutControl ? (
+      {showRightPanelControl ? (
         <Tooltip>
           <TooltipTrigger render={<span className="flex shrink-0" />}>
             <Toggle
