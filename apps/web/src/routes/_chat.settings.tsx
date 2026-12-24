@@ -173,14 +173,14 @@ function SettingsContentLayout() {
   }
 
   return (
-    <AppRouteModal label="Settings" fullWindow={detached}>
+    <AppRouteModal label="Settings" fullWindow={detached} size="compact">
       <div className="relative flex min-h-0 flex-1">
         <SettingsSidebarNav
           pathname={location.pathname}
           header={detached ? null : <AppRouteModalBack />}
         />
         <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", onPhoneList && "max-md:hidden")}>
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-2 pe-2 md:ps-5">
+          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-2 pe-2 md:ps-7.5">
             <Button
               size="xs"
               variant="ghost"
@@ -199,7 +199,7 @@ function SettingsContentLayout() {
                 <TooltipTrigger
                   render={
                     <Button
-                      size="xs"
+                      size="icon-sm"
                       variant="ghost"
                       onClick={toggleSettingsWindow}
                       aria-label={
@@ -208,14 +208,7 @@ function SettingsContentLayout() {
                           : "Open settings in a separate window"
                       }
                     >
-                      {detached ? (
-                        <PanelsTopLeftIcon className="size-3.5" />
-                      ) : (
-                        <ExternalLinkIcon className="size-3.5" />
-                      )}
-                      <span className="hidden lg:inline">
-                        {detached ? "Move settings back" : "Separate window"}
-                      </span>
+                      {detached ? <PanelsTopLeftIcon /> : <ExternalLinkIcon />}
                     </Button>
                   }
                 />

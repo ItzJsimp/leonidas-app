@@ -157,7 +157,6 @@ import {
   isMonospaceFamily,
   resolveDefaultFamilyLabel,
   resolveTerminalFontPreference,
-  resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
@@ -175,7 +174,7 @@ import { MenuBarSettingsRow } from "../menuBar/MenuBarSettingsRow";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ThemeLibrary } from "./ThemeSettings";
+import { ColorSchemeRow, ThemeLibrary } from "./ThemeSettings";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
@@ -503,7 +502,6 @@ function AboutVersionSection() {
       <ReleaseBatchRow />
       <SettingsRow
         title="What is new"
-        description="Read the latest update notes. Open a guided chat for any change."
         control={
           <Button size="sm" variant="outline" onClick={requestWhatsNewPreview}>
             Preview
@@ -613,7 +611,6 @@ function UpdateSettingsSection() {
       {hasDesktopBridge ? (
         <SettingsRow
           {...searchableSetting("update-track")}
-          description="Use stable updates or nightly updates. You can switch back at any time."
           control={
             <Select
               value={selectedUpdateChannel}
@@ -645,7 +642,6 @@ function UpdateSettingsSection() {
       ) : selectedHostedAppChannel ? (
         <SettingsRow
           {...searchableSetting("update-track")}
-          description="Changes which version of the hosted app you get."
           control={
             <Select
               value={selectedHostedAppChannel}
@@ -1371,30 +1367,11 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="appearance" title="Colors & themes" variant="plain" hideTitle>
-        <div id={searchableSetting("theme").id}>
-          <ThemeLibrary
-            appearanceMode={appearanceMode}
-            customThemes={customThemes}
-            initialAppearance={resolvedTheme}
-            refreshTheme={refreshTheme}
-            isImportOpen={isImportThemeOpen}
-            setAppearanceMode={setAppearanceMode}
-            setTheme={setTheme}
-            setThemeHalf={setThemeHalf}
-            theme={theme}
-            themeHalves={themeHalves}
-            onImportOpenChange={setIsImportThemeOpen}
-          />
-        </div>
-      </SettingsSection>
-
-      <WallpaperSettings />
-
-      <SettingsSection id="appearance-interface" title="Interface">
+      <SettingsSection id="appearance-interface" title="General">
+        <ColorSchemeRow appearanceMode={appearanceMode} setAppearanceMode={setAppearanceMode} />
+        <TypographyRows />
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
-          description="Adjust the contrast of colors and borders across the interface."
           resetAction={
             settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
               <SettingResetButton
@@ -1442,7 +1419,6 @@ export function AppearanceSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("setting-glass-opacity")}
-          description="Higher values make menus, dialogs, and the message box more solid."
           resetAction={
             settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
               <SettingResetButton
@@ -1486,85 +1462,9 @@ export function AppearanceSettingsPanel() {
           }
         />
 
-        <SettingsRow
-          {...searchableSetting("setting-leonidas-grid")}
-          aria-disabled={!isLeonidasTheme}
-          description="Show the grid behind the work area in the Leonidas theme."
-          control={
-            <Switch
-              aria-label="Show Leonidas grid"
-              checked={showGrid}
-              disabled={!isLeonidasTheme}
-              onCheckedChange={(checked) => setShowGrid(Boolean(checked))}
-            />
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("setting-leonidas-glow")}
-          aria-disabled={!isLeonidasTheme}
-          description="Change the red glow in the Leonidas theme."
-          resetAction={
-            glowStrength !== DEFAULT_LEONIDAS_GLOW_STRENGTH ? (
-              <SettingResetButton
-                label="crimson glow"
-                disabled={!isLeonidasTheme}
-                onClick={() => setGlowStrength(DEFAULT_LEONIDAS_GLOW_STRENGTH)}
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="leonidas-glow"
-              >
-                {glowStrength}%
-              </output>
-              <input
-                aria-label="Crimson glow"
-                className="settings-slider min-w-0 flex-1"
-                disabled={!isLeonidasTheme}
-                id="leonidas-glow"
-                max={100}
-                min={0}
-                onChange={(event) => setGlowStrength(Number(event.currentTarget.value))}
-                step={5}
-                style={
-                  {
-                    "--settings-slider-progress": `${glowStrength}%`,
-                    "--settings-slider-fill-offset": `${0.5 - glowStrength / 100}rem`,
-                  } as CSSProperties
-                }
-                type="range"
-                value={glowStrength}
-              />
-            </div>
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("setting-leonidas-reset")}
-          description="Return to the Leonidas theme with the grid on and the crimson glow at its default. Light or dark mode stays as it is."
-          control={
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                setTheme("leonidas");
-                setShowGrid(true);
-                setGlowStrength(DEFAULT_LEONIDAS_GLOW_STRENGTH);
-              }}
-            >
-              Reset to Leonidas
-            </Button>
-          }
-        />
-
         {showEnvironmentIdentification ? (
           <SettingsRow
             {...searchableSetting("environment-identification")}
-            description="Choose how Leonidas shows that this is a Dev or Nightly build."
             resetAction={
               settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
                 <SettingResetButton
@@ -1605,7 +1505,6 @@ export function AppearanceSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("chat-width")}
-          description="Set how wide messages and the message box can be on large screens."
           resetAction={
             settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? (
               <SettingResetButton
@@ -1615,7 +1514,7 @@ export function AppearanceSettingsPanel() {
             ) : null
           }
           control={
-            <div className="w-full sm:w-40">
+            <div className="flex min-w-0 justify-end">
               <Select
                 value={settings.chatWidth}
                 onValueChange={(value) => {
@@ -1689,7 +1588,7 @@ export function AppearanceSettingsPanel() {
         ) : null}
         <SettingsRow
           {...searchableSetting("word-help")}
-          description="Underlines hard words in AI replies. Hover or tap one to see what it means. New marks the most words. If you ask AI about a word and this computer has no local model, the reply text goes to your free online AI."
+          description="Underlines hard words in AI replies. With no local model, asking about a word sends the reply text to your free online AI."
           resetAction={
             settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? (
               <SettingResetButton
@@ -1724,10 +1623,99 @@ export function AppearanceSettingsPanel() {
         />
       </SettingsSection>
 
+      <SettingsSection id="appearance" title="Colors & themes" variant="plain" hideTitle>
+        <div id={searchableSetting("theme").id}>
+          <ThemeLibrary
+            appearanceMode={appearanceMode}
+            customThemes={customThemes}
+            initialAppearance={resolvedTheme}
+            refreshTheme={refreshTheme}
+            isImportOpen={isImportThemeOpen}
+            setTheme={setTheme}
+            setThemeHalf={setThemeHalf}
+            theme={theme}
+            themeHalves={themeHalves}
+            onImportOpenChange={setIsImportThemeOpen}
+          />
+        </div>
+      </SettingsSection>
+      <SettingsSection id="leonidas-theme" title="Leonidas theme">
+        <SettingsRow
+          {...searchableSetting("setting-leonidas-grid")}
+          aria-disabled={!isLeonidasTheme}
+          control={
+            <Switch
+              aria-label="Show Leonidas grid"
+              checked={showGrid}
+              disabled={!isLeonidasTheme}
+              onCheckedChange={(checked) => setShowGrid(Boolean(checked))}
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("setting-leonidas-glow")}
+          aria-disabled={!isLeonidasTheme}
+          resetAction={
+            glowStrength !== DEFAULT_LEONIDAS_GLOW_STRENGTH ? (
+              <SettingResetButton
+                label="crimson glow"
+                disabled={!isLeonidasTheme}
+                onClick={() => setGlowStrength(DEFAULT_LEONIDAS_GLOW_STRENGTH)}
+              />
+            ) : null
+          }
+          control={
+            <div className="flex w-full items-center gap-3 sm:w-52">
+              <output
+                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                htmlFor="leonidas-glow"
+              >
+                {glowStrength}%
+              </output>
+              <input
+                aria-label="Crimson glow"
+                className="settings-slider min-w-0 flex-1"
+                disabled={!isLeonidasTheme}
+                id="leonidas-glow"
+                max={100}
+                min={0}
+                onChange={(event) => setGlowStrength(Number(event.currentTarget.value))}
+                step={5}
+                style={
+                  {
+                    "--settings-slider-progress": `${glowStrength}%`,
+                    "--settings-slider-fill-offset": `${0.5 - glowStrength / 100}rem`,
+                  } as CSSProperties
+                }
+                type="range"
+                value={glowStrength}
+              />
+            </div>
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("setting-leonidas-reset")}
+          description="Brings back the theme, grid and glow."
+          control={
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                setTheme("leonidas");
+                setShowGrid(true);
+                setGlowStrength(DEFAULT_LEONIDAS_GLOW_STRENGTH);
+              }}
+            >
+              Reset to Leonidas
+            </Button>
+          }
+        />
+      </SettingsSection>
+      <WallpaperSettings />
       <SettingsSection id="organization" title="Sidebar">
         <SettingsRow
           {...searchableSetting("project-grouping")}
-          description="Put matching projects from different computers in one group."
+          description="Puts the same project from different computers in one group."
           resetAction={
             settings.sidebarProjectGroupingMode !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
@@ -1762,7 +1750,6 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("project-order")}
-          description="The order of projects in the sidebar project list and the command palette."
           resetAction={
             settings.sidebarProjectSortOrder !==
             DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
@@ -1802,7 +1789,7 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("working-shelf")}
-          description="Put chats that are working or being watched in a Working section. They go back to the top of the chat list when they need you."
+          description="Folds chats that are working until they need you."
           resetAction={
             settings.sidebarWorkingShelfEnabled !==
             DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
@@ -1828,8 +1815,6 @@ export function AppearanceSettingsPanel() {
         />
       </SettingsSection>
       <ShowTabsSection />
-
-      <TypographySection />
     </SettingsPageContainer>
   );
 }
@@ -1861,7 +1846,6 @@ function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
   return (
     <FontFamilySettingsRow
       {...searchableSetting("interface-font")}
-      description="Everything outside code blocks and the terminal."
       defaultFamily={defaults.sans}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilySans}
       value={settings.fontFamilySans}
@@ -1952,7 +1936,7 @@ function CodeFontRow({
         defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeCode,
         onChange: (fontSizeCode) => updateSettings({ fontSizeCode }),
       }}
-      preview={preview ?? <CodeFontPreview />}
+      preview={preview === undefined ? <CodeFontPreview /> : preview}
     />
   );
 }
@@ -2083,54 +2067,23 @@ function FontSettingsGroup() {
   );
 }
 
-/**
- * The two-font view: one sans, one monospace. The prompt follows the
- * interface font and the terminal follows the monospace font, so the demos
- * under each row show every surface the choice reaches.
- */
+/** The prompt follows the interface font and the terminal follows the monospace font. */
 function SimpleFontRows() {
-  const settings = useScopedSettings();
-  const [separateTerminal] = useLocalStorage(
-    TYPOGRAPHY_ADVANCED_STORAGE_KEY,
-    false,
-    Schema.Boolean,
-  );
   return (
     <>
-      <InterfaceFontRow preview={<PromptFontPreview />} />
+      <InterfaceFontRow />
       <CodeFontRow
         title="Monospace font"
-        description="Code blocks, changes, file previews, and the terminal."
-        preview={
-          <>
-            <CodeFontPreview />
-            <TerminalFontPreview
-              family={resolveTerminalFontPreference({
-                advanced: separateTerminal,
-                code: settings.fontFamilyCode,
-                terminal: settings.fontFamilyTerminal,
-              })}
-              size={resolveTerminalFontSizePreference({
-                advanced: separateTerminal,
-                code: settings.fontSizeCode,
-                terminal: settings.fontSizeTerminal,
-              })}
-            />
-          </>
-        }
+        description="Code, changes and the terminal."
+        preview={null}
       />
     </>
   );
 }
 
-/** One sans and one monospace font by default. Advanced settings add a row per surface. */
-function TypographySection() {
-  const advanced = useShowAdvancedSettings();
-  return (
-    <SettingsSection id="typography" title="Fonts">
-      {advanced ? <FontSettingsGroup /> : <SimpleFontRows />}
-    </SettingsSection>
-  );
+/** One interface and one monospace font by default. Advanced settings add a row per surface. */
+function TypographyRows() {
+  return useShowAdvancedSettings() ? <FontSettingsGroup /> : <SimpleFontRows />;
 }
 
 function FontFamilySettingsRow({
@@ -2148,7 +2101,7 @@ function FontFamilySettingsRow({
 }: {
   id?: string;
   title: string;
-  description: string;
+  description?: string;
   /** What an unset preference renders as, e.g. "Menlo". */
   defaultFamily: string;
   /** The persisted family value supplied by the unified settings defaults. */
@@ -2477,7 +2430,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           <SettingsSection id="startup" title="General">
             <SettingsRow
               {...searchableSetting("greeting-name")}
-              description="Shown in the new chat greeting, for example Good morning, Jake."
               control={
                 <Input
                   key={settings.greetingName}
@@ -2497,7 +2449,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <MenuBarSettingsRow />
             <SettingsRow
               {...searchableSetting("time-format")}
-              description="System default follows the clock setting of your browser or computer."
               resetAction={
                 settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
                   <SettingResetButton
@@ -2628,7 +2579,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           >
             <SettingsRow
               {...searchableSetting("send-shortcut")}
-              description="Choose when Enter sends a message or adds a new line"
               resetAction={
                 settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? (
                   <SettingResetButton
@@ -2748,7 +2698,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
             <SettingsRow
               {...searchableSetting("composer-collapse")}
-              description="Shrink the message box of an existing chat to one line when you scroll the chat. Click the message box or start to type to make it big again."
+              description="Shrinks the message box to one line while you scroll a chat."
               resetAction={
                 settings.composerCollapseOnScroll !==
                 DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll ? (
@@ -2774,7 +2724,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
             <SettingsRow
               {...searchableSetting("prompt-prediction")}
-              description="Finish your draft with help from this chat and your past messages. Tab accepts it. Escape hides it."
+              description="Suggests the rest of your draft. Tab accepts it."
               control={
                 <Switch
                   checked={settings.composerPromptPredictionEnabled}
@@ -2787,7 +2737,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
             <SettingsRow
               {...searchableSetting("skill-folders")}
-              description="Put skills in your own folders. The / menu shows each folder as one row. Skills with a category or a source also group themselves."
+              description="The / menu shows each folder as one row."
             >
               <SkillFoldersEditor
                 prefs={settings.skillFolders}
@@ -2878,7 +2828,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   serverScoped
                   settingKeys={["sidebarAutoSettleOnMerge"]}
                   {...searchableSetting("auto-settle-merged-threads")}
-                  description="Mark a chat as done when its pull request merges. A closed pull request also marks its chat as done."
+                  description="A closed pull request also counts."
                   resetAction={
                     settings.sidebarAutoSettleOnMerge !==
                     DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge ? (
@@ -2908,7 +2858,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   serverScoped
                   settingKeys={["sidebarAutoSettleAfterDays"]}
                   {...searchableSetting("auto-settle-inactive-threads")}
-                  description="A chat in the sidebar with no activity for this long is marked as done by itself."
                   resetAction={
                     settings.sidebarAutoSettleAfterDays !==
                     DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ? (
@@ -2957,7 +2906,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("auto-handoff")}
-              description="When a reply ends with the context 55% full, hand the chat off to a fresh session with a short brief. Off unless you turn it on."
+              description="When a chat is 55% full, it continues in a fresh session with a short brief."
               settingKeys={["autoHandoff"]}
               control={
                 <ScopedSwitch
@@ -3002,7 +2951,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("subagent-agent-starts")}
-              description="Off stops agents from starting helpers on their own. A helper you ask for in the chat still runs."
+              description="A helper you ask for in the chat always runs."
               settingKeys={["subagentAgentStartsEnabled"]}
               control={
                 <Switch
@@ -3017,7 +2966,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("subagent-max-running")}
-              description="Most helpers one chat runs at once. When you ask for more in the chat, that chat may run more."
               settingKeys={["subagentMaxRunningChildren"]}
               control={
                 <NumberField
@@ -3043,7 +2991,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("subagent-daily-cap")}
-              description="For API-key accounts: agents that a chat starts stop when their cost today reaches this amount. You get a warning at 80 percent. Subscription accounts use the usage limit instead."
+              description="API-key accounts only. Helpers stop at this amount, with a warning at 80 percent."
               settingKeys={["subagentDailyCapUsd"]}
               control={
                 <div className="flex items-center gap-2">
@@ -3109,7 +3057,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("subagent-free-tier-models")}
-              description="A helper on a ticked model starts at once. Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
+              description="Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
               settingKeys={["subagentFreeTierModels"]}
               control={
                 <SubagentModelPicker
@@ -3249,7 +3197,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               serverScoped
               settingKeys={["newWorktreesStartFromOrigin"]}
               {...searchableSetting("start-from-origin")}
-              description="Makes the separate copy from the newest matching branch on origin, not from your local branch."
+              description="Off uses your local branch."
               resetAction={
                 settings.newWorktreesStartFromOrigin !==
                 DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin ? (
@@ -3339,7 +3287,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
             <SettingsRow
               {...searchableSetting("diff-color-scheme")}
-              description="Choose colors for added and removed lines, including the counts."
               resetAction={
                 settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
                   <SettingResetButton
@@ -3351,7 +3298,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 ) : null
               }
               control={
-                <div className="w-full sm:w-40">
+                <div className="flex min-w-0 justify-end">
                   <Select
                     value={settings.diffColorScheme}
                     onValueChange={(value) => {
@@ -3392,7 +3339,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <WordWrapRow />
             <SettingsRow
               {...searchableSetting("proactive-panels")}
-              description="Open linked pull requests first. If there is none, open Changes when the AI edits at least 3 files or 50 lines."
+              description="Opens the pull request, or Changes after 3 files or 50 lines."
               resetAction={
                 settings.proactivePanelsEnabled !==
                 DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
@@ -3577,26 +3524,17 @@ export function AboutSettingsSections() {
       </SettingsSection>
       <SettingsSection id="about" title="About">
         <SettingsRow title="Your AI, your files" description={OWN_YOUR_BRAIN_LINE} />
-        <SettingsRow
-          title="Update history"
-          description="See what changed in every version."
-          control={<ReleaseHistoryButton />}
-        />
+        <SettingsRow title="Update history" control={<ReleaseHistoryButton />} />
         {isElectron || HOSTED_APP_CHANNEL ? (
           <AboutVersionSection />
         ) : (
           <>
-            <SettingsRow
-              id={searchableSetting("app-version").id}
-              title={<AboutVersionTitle />}
-              description="This is the current version of Leonidas."
-            />
+            <SettingsRow id={searchableSetting("app-version").id} title={<AboutVersionTitle />} />
             {IS_NIGHTLY_BUILD ? <NightlyMobileBetaRow /> : null}
           </>
         )}
         <SettingsRow
           {...searchableSetting("privacy-policy")}
-          description="How we handle your data, including the anonymous usage data Leonidas collects."
           control={
             <Button
               render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
@@ -3609,7 +3547,6 @@ export function AboutSettingsSections() {
         />
         <SettingsRow
           {...searchableSetting("open-source-licenses")}
-          description="Notices for the parts, images, and extra tools that Leonidas uses."
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

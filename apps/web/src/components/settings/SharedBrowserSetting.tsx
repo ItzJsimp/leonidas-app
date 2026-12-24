@@ -79,15 +79,8 @@ export function SharedBrowserSetting() {
       description={
         <span className="block space-y-2">
           <span className="block">
-            Use one website login profile on {target?.label ?? "the selected computer"}. Sign-ins
-            stay on that server, including when you connect from a phone.
-          </span>
-          <span className="block">
-            Disconnect keeps saved logins. Your normal Chrome profile stays separate.
-          </span>
-          <span className="block">
-            Provider support requires Leonidas Preview tools. Providers without those tools cannot
-            use this connection.
+            Keeps one set of website logins for the AI on {target?.label ?? "the selected computer"}
+            . Your own Chrome profile stays separate.
           </span>
           {!browserAccess ? (
             <span className="block">

@@ -409,7 +409,6 @@ function BrowserZoomSetting({ disabled }: { readonly disabled: boolean }) {
   return (
     <SettingsRow
       {...searchableSetting("browser-default-zoom")}
-      description="Page zoom applied to new browser tabs."
       resetAction={
         !disabled && zoomFactor !== DEFAULT_PREVIEW_ZOOM_FACTOR ? (
           <SettingResetButton
@@ -452,7 +451,6 @@ function BrowserAppearanceSetting({ disabled }: { readonly disabled: boolean }) 
   return (
     <SettingsRow
       {...searchableSetting("browser-default-appearance")}
-      description="The color scheme that web pages use. “System” follows the setting of your computer."
       resetAction={
         !disabled && appearance !== DEFAULT_PREVIEW_APPEARANCE ? (
           <SettingResetButton
@@ -500,7 +498,7 @@ function BrowserRecordingInputSettings({ disabled }: { readonly disabled: boolea
   return (
     <SettingsRow
       {...searchableSetting("browser-recording-key-presses")}
-      description="Keys and mouse clicks show in new recordings. Password fields do not."
+      description="Password fields never show."
       control={
         <Switch
           disabled={disabled}
@@ -530,7 +528,7 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
   return (
     <SettingsRow
       {...searchableSetting("browser-link-target")}
-      description="Where links in the chat and terminal open. To open a link in your default browser, hold ⌘ or Ctrl and click it."
+      description="Hold ⌘ or Ctrl and click to always use your default browser."
       resetAction={
         !disabled && linkTarget !== DEFAULT_BROWSER_LINK_TARGET ? (
           <SettingResetButton
@@ -862,7 +860,6 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
   return (
     <SettingsRow
       {...searchableSetting("browser-auto-show-floating-preview")}
-      description="Show the floating preview when the AI opens a browser or device. The AI can choose not to."
       resetAction={
         !disabled && autoShow !== DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW ? (
           <SettingResetButton

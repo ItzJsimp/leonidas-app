@@ -521,7 +521,6 @@ export function SnapShotSettings() {
               {typeof navigator !== "undefined" && isWindowsPlatform(navigator.platform) ? (
                 <SettingsRow
                   {...searchableSetting("snap-shot-shortcut-action")}
-                  description="Choose what the capture shortcut does."
                   control={
                     <Menu>
                       <MenuTrigger
@@ -553,7 +552,6 @@ export function SnapShotSettings() {
               ) : null}
               <SettingsRow
                 {...searchableSetting("snap-shot-sound")}
-                description="Choose the sound played when capture starts."
                 control={
                   <Menu>
                     <MenuTrigger

@@ -13,15 +13,18 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
  * backdrop returns to the page that opened it. Keyboard guards that skip dialogs exempt
  * `[data-app-modal]`, because these pages own their shortcuts.
  * Adapted from upstream T3 Code #24847. `fullWindow` fills the window, for Settings in its
- * own window where nothing sits behind it.
+ * own window where nothing sits behind it. `size="compact"` leaves 10% free above and below and
+ * 30% left and right, with a floor that keeps settings rows readable on small screens.
  */
 export function AppRouteModal({
   label,
   fullWindow = false,
+  size = "large",
   children,
 }: {
   label: string;
   fullWindow?: boolean;
+  size?: "large" | "compact";
   children: ReactNode;
 }) {
   const closeAppModal = useCloseAppModal();
@@ -73,8 +76,11 @@ export function AppRouteModal({
             data-app-modal=""
             className={cn(
               "relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-safe max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0",
+              !fullWindow && "sm:rounded-2xl sm:border sm:shadow-2xl/40",
               !fullWindow &&
-                "sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40",
+                (size === "compact"
+                  ? "bg-popover md:h-[80dvh] md:w-[max(40vw,min(60rem,100%))]"
+                  : "sm:max-h-[60rem] sm:max-w-[80rem]"),
             )}
           >
             {children}

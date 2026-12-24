@@ -89,10 +89,7 @@ export function WallpaperSettings() {
         ) : null
       }
     >
-      <SettingsRow
-        title="Image"
-        description="Shows behind chats, Home and every page on this device. Text stays readable on any image."
-      >
+      <SettingsRow title="Image">
         <div
           className="flex flex-wrap gap-2 pt-1 pb-3"
           role="radiogroup"

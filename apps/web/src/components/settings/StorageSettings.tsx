@@ -551,7 +551,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
               <SettingsRow
                 title="Delete separate copies with deleted chats"
                 status={ruleStatus("worktreeOnDelete")}
-                description="Remove unused separate copies when active or archived chats are deleted. Separate copies that have changes stay."
+                description="Copies that have changes stay."
                 serverScoped={!isProjectScope}
                 control={
                   <Switch
@@ -564,7 +564,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
               <SettingsRow
                 title="Delete inactive separate copies"
                 status={ruleStatus("worktreeAfterDays")}
-                description="Remove separate copies when their chats have had no activity for this many days. Branches and chat history stay."
+                description="Branches and chat history stay."
                 serverScoped={!isProjectScope}
                 control={
                   <RetentionControl
@@ -580,7 +580,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
               <SettingsRow
                 title="Delete finished separate copies"
                 status={ruleStatus("worktreeOnMerge") ?? ruleStatus("worktreeUnchanged")}
-                description="Remove separate copies that are merged or that have no commits of their own."
+                description="Finished means merged, or with no commits of its own."
                 serverScoped={!isProjectScope}
                 control={
                   <Switch
@@ -645,7 +645,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
           <SettingsRow
             title="Delete old browser artifacts"
             status={ruleStatus("browserArtifactsAfterDays")}
-            description="Delete saved browser captures after this many days. Old capture links stop working."
+            description="Old capture links stop working."
             serverScoped
             control={
               <RetentionControl
@@ -662,7 +662,7 @@ export function StorageSections({ view }: { readonly view: "worktrees" | "mainte
           <SettingsRow
             title="Delete old log files"
             status={ruleStatus("logsAfterDays")}
-            description="Delete old log files after this many days. The current logs stay."
+            description="The current logs stay."
             serverScoped
             control={
               <RetentionControl
