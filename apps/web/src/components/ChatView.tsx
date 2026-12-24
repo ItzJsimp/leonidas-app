@@ -10967,7 +10967,6 @@ export default function ChatView(props: ChatViewProps) {
     <div className="flex h-full shrink-0 items-center gap-1">
       <PanelLayoutControls
         {...panelToggleControlProps}
-        showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
         // A phone has no room for two panes or a terminal, and the chip under the header already
         // opens memory and accounts. The space goes to the chat title.
         showSplitLayoutControl={!isMobileViewport}
@@ -10977,26 +10976,12 @@ export default function ChatView(props: ChatViewProps) {
       {reserveTitleBarControlInset ? <ShellCornerControls claim /> : null}
     </div>
   );
-  const threadPanelHeaderControl = (
-    <div
-      // Inset from the chat header's edge, not the window's: --workspace-controls-right also
-      // clears the native window buttons, which sit over the right panel, not this header.
-      className="absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-[45] flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]"
-      data-workspace-titlebar-controls
-    >
-      <PanelLayoutControls
-        {...panelToggleControlProps}
-        showTerminalControl={false}
-        showRightPanelControl={false}
-      />
-    </div>
-  );
   const panelLayoutControls = (
     <div
       className={cn(
         // Keep one viewport anchor inside the header's no-drag region. The
         // header can shrink behind the right panel without moving the controls.
-        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-[45] mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
+        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-[45] mr-px flex h-[var(--workspace-controls-height)] items-center gap-1 [-webkit-app-region:no-drag]",
       )}
       data-workspace-titlebar-controls
     >
@@ -11151,7 +11136,6 @@ export default function ChatView(props: ChatViewProps) {
           {/* Positioned out of flow, so they follow the header in DOM order: Tab reaches the
               chat list toggle on the left before these right-hand controls. */}
           {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-          {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
         </header>
 
         {/* Main content area with optional plan sidebar */}
