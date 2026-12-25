@@ -8,12 +8,14 @@ import {
   answerQuestion,
   filesKey,
   messageKey,
-  messageSeen,
+  recordFiles,
+  recordMessage,
   recordQuestion,
-  recordRepeat,
-  startKey,
+  recordTask,
+  taskWords,
   tipKey,
   type AskedQuestion,
+  type RecordedQuestion,
 } from "./repeatTip.logic";
 
 /** The tip that waits in one chat. It is not saved: the question text stays in memory only. */
@@ -28,15 +30,36 @@ interface RepeatTipState {
   /** Keys of the tips answered on any device. The question words are not kept, only a short key. */
   readonly answeredKeys: readonly string[];
   readonly pending: PendingTip | null;
-  /** One send in a chat. Files sent with it count for the files tip, and only for that tip. */
+  /**
+   * One send in a chat. Files sent with it count for the files tip, and only for that tip. Only a
+   * message that starts a chat can be a task: later ones steer the work.
+   */
   readonly asked: (
     threadKey: string,
     text: string,
     now?: Date,
     files?: ReadonlyArray<{ name: string; sizeBytes: number }>,
+    startsChat?: boolean,
   ) => void;
   /** Yes or "Not now": either way this question is done for good. */
   readonly answer: (words: readonly string[]) => void;
+}
+
+function record(
+  questions: readonly AskedQuestion[],
+  text: string,
+  day: string,
+  files: ReadonlyArray<{ name: string; sizeBytes: number }>,
+  startsChat: boolean,
+): RecordedQuestion {
+  const fileSet = filesKey(files);
+  if (fileSet !== null) return recordFiles(questions, fileSet);
+  const task = startsChat ? taskWords(text) : null;
+  if (task !== null) return recordTask(questions, task, day);
+  const message = messageKey(text);
+  return message !== null
+    ? recordMessage(questions, message, day)
+    : recordQuestion(questions, text, day);
 }
 
 export const useRepeatTipStore = create<RepeatTipState>()(
@@ -45,27 +68,15 @@ export const useRepeatTipStore = create<RepeatTipState>()(
       questions: [],
       answeredKeys: [],
       pending: null,
-      asked: (threadKey, text, now = new Date(), files = []) =>
+      asked: (threadKey, text, now = new Date(), files = [], startsChat = false) =>
         set((state) => {
-          const fileSet = filesKey(files);
-          const message = messageKey(text);
-          const task = startKey(text);
-          const recorded =
-            fileSet !== null
-              ? recordRepeat(state.questions, "files", fileSet)
-              : message !== null
-                ? recordRepeat(state.questions, "message", message)
-                : recordQuestion(state.questions, text, localDay(now));
-          // A new message with a known start is one more task by hand. A repeated message is not.
-          const byHand =
-            fileSet === null &&
-            message !== null &&
-            task !== null &&
-            !messageSeen(state.questions, message)
-              ? recordRepeat(recorded.questions, "start", task)
-              : null;
-          const questions = byHand?.questions ?? recorded.questions;
-          const offer = recorded.offer ?? byHand?.offer ?? null;
+          const { questions, offer } = record(
+            state.questions,
+            text,
+            localDay(now),
+            files,
+            startsChat,
+          );
           return {
             questions,
             pending:
@@ -83,6 +94,17 @@ export const useRepeatTipStore = create<RepeatTipState>()(
     }),
     {
       name: "leonidas:repeat-tip:v1",
+      version: 1,
+      // Version 0 counted tasks by their first 3 words. Those counts say nothing about a routine.
+      migrate: (saved) => {
+        const old = saved as Pick<RepeatTipState, "questions" | "answeredKeys">;
+        return {
+          ...old,
+          questions: old.questions.filter(
+            (entry) => entry.words[0] !== "start" || entry.count === undefined,
+          ),
+        };
+      },
       storage: createJSONStorage(() =>
         resolveStorage(typeof window === "undefined" ? undefined : window.localStorage),
       ),

@@ -32,12 +32,12 @@ const TIP_COPY = {
   },
   message: {
     title: "Save this as a skill?",
-    description: "You sent this 3 times. Save it as a skill, then type / to run it in one step.",
+    description: "You sent this on 3 days. Save it as a skill, then type / to run it in one step.",
     yes: "Got it",
   },
-  start: {
+  task: {
     title: "Save this task as a skill?",
-    description: "You did this task by hand 3 times. Save it as a skill, then type / to run it.",
+    description: "You did this on 3 days. Save it, then type / to run it.",
     yes: "Got it",
   },
   files: {

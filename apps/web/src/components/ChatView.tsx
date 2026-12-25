@@ -9729,13 +9729,14 @@ export default function ChatView(props: ChatViewProps) {
     }
     sendInFlightRef.current = false;
     setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
-    // The same question, message or files, 3 times, offers a faster way (teaching spec, surface 5).
+    // The same question, message, task or files, 3 times, offers a faster way (teaching spec, surface 5).
     if (turnStartSucceeded && composerImagesSnapshot.length === 0) {
       useRepeatTipStore.getState().asked(
         scopedThreadKey(scopeThreadRef(environmentId, threadIdForSend)),
         trimmed,
         undefined,
         composerFilesSnapshot.filter((file) => !file.source),
+        !isServerThread,
       );
     }
     if (!turnStartSucceeded) {
