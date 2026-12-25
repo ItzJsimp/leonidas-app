@@ -14,7 +14,29 @@ import {
 } from "./phoneSheet";
 import { usePortalContainer } from "./portal-container";
 
-const Menu = MenuPrimitive.Root;
+// Closing under a resting pointer makes Base UI report a second, hover close. It then
+// skips returning focus to the trigger, so drop any hover close for a popup that has
+// already closed.
+function Menu<Payload>({ onOpenChange, ...props }: MenuPrimitive.Root.Props<Payload>) {
+  return (
+    <MenuPrimitive.Root
+      onOpenChange={(open, details) => {
+        const { target } = details.event;
+        if (
+          details.reason === "trigger-hover" &&
+          !open &&
+          target instanceof Element &&
+          (!target.isConnected || target.hasAttribute("data-closed"))
+        ) {
+          details.cancel();
+          return;
+        }
+        onOpenChange?.(open, details);
+      }}
+      {...props}
+    />
+  );
+}
 
 function MenuTrigger({ className, children, ...props }: MenuPrimitive.Trigger.Props) {
   return (
