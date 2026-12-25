@@ -200,11 +200,18 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         }
         continue;
       }
+      // Unchanged rows keep their identity, so a full snapshot re-renders only what
+      // moved. Not while links are filling: the fill would write onto a kept row.
+      const full = item.kind === "snapshot" && item.resolvedRepositoryIdentityRoots === undefined;
       const nextSnapshot =
         item.kind === "snapshot"
           ? mergeShellSnapshotProjects(
               Option.getOrNull(next.snapshot),
-              item.snapshot,
+              full && pendingLinkRows.size === 0
+                ? reuseUnchangedThreadShells(Option.getOrNull(next.snapshot), item.snapshot, {
+                    deferredLinks: false,
+                  })
+                : item.snapshot,
               item.resolvedRepositoryIdentityRoots === undefined
                 ? undefined
                 : {
@@ -221,7 +228,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       if (nextSnapshot === null) continue;
       receivedSnapshot ||= item.kind === "snapshot";
       // An enrichment refresh carries no threads, so it proves nothing about them.
-      if (item.kind === "snapshot" && item.resolvedRepositoryIdentityRoots === undefined) {
+      if (full) {
         yield* Ref.set(authoritativeServerEpoch, yield* Ref.get(activeServerEpoch));
       }
       next = {

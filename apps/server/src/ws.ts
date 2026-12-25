@@ -721,6 +721,9 @@ const SERVER_EPOCH = NodeCrypto.randomUUID();
 // Replaying each intervening event costs a shell refetch; past this gap a
 // single O(active-threads) snapshot is cheaper and bounded.
 const SHELL_RESUME_MAX_GAP = 1_000;
+// Replay reads each changed chat or project once per batch, so those, more than
+// events, set its cost. Past about this many, a snapshot is faster.
+const SHELL_RESUME_MAX_CHANGED_STREAMS = 300;
 // Row count alone does not bound replay memory: a few events with large tool
 // payloads can decode to gigabytes. Before replaying, sum the serialized
 // payload bytes of the range in SQL and reset with a snapshot past this budget.
@@ -878,6 +881,7 @@ const canReplayPersistedRange = Effect.fnUntraced(function* (
   afterSequence: number,
   headSequence: number,
   maxGap: number,
+  maxStreams = Number.POSITIVE_INFINITY,
 ) {
   const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
 
@@ -889,6 +893,7 @@ const canReplayPersistedRange = Effect.fnUntraced(function* (
     afterSequence,
     throughSequence: headSequence,
   });
+  if (stats.streamCount > maxStreams) return false;
   if (stats.rawPayloadBytes > ORCHESTRATION_REPLAY_PAYLOAD_BUDGET_BYTES) {
     yield* Effect.logDebug("orchestration replay replaced by snapshot", {
       afterSequence,
@@ -1319,7 +1324,13 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       }
 
       const highWater = yield* applicationEvents.latestApplicationSequence;
-      if (!(yield* canReplayPersistedRange(input.afterSequence, highWater, SHELL_RESUME_MAX_GAP))) {
+      const canReplay = yield* canReplayPersistedRange(
+        input.afterSequence,
+        highWater,
+        SHELL_RESUME_MAX_GAP,
+        SHELL_RESUME_MAX_CHANGED_STREAMS,
+      );
+      if (!canReplay) {
         const loaded = yield* loadSnapshot();
         return composeShellStreamWithEnrichment({
           initial: initialSnapshotItems(loaded),

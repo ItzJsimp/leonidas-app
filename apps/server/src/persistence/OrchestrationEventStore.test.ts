@@ -580,6 +580,7 @@ layer("OrchestrationEventStore", (it) => {
         yield* store.getReplayStats({ afterSequence: baseline, throughSequence: head }),
         {
           eventCount: 3,
+          streamCount: 2,
           rawPayloadBytes:
             Buffer.byteLength(unicodePayload) + 2 * Buffer.byteLength(oversizedPayload),
         },

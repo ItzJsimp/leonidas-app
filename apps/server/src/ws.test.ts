@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { Headers } from "effect/http";
@@ -927,4 +928,44 @@ it.effect("thread resume across compacted history keeps message order and final 
       ),
     ),
   ),
+);
+
+it.effect.each([
+  { chats: 300, first: "synchronized" },
+  { chats: 301, first: "snapshot" },
+])("a shell resume over $chats changed chats starts with $first", ({ chats, first }) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      WITH RECURSIVE chat(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM chat WHERE n < ${chats})
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type,
+        occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+      )
+      SELECT 'gap:' || n, 'thread', 'gap:' || n, 0, 'future.event',
+        '2026-01-05T00:00:00.000Z', 'server', '{}', '{}', 2
+      FROM chat
+    `;
+    const updates = yield* PubSub.unbounded();
+    const item = yield* subscribeOrchestrationV2Shell({
+      afterSequence: 0,
+      requestCompletionMarker: true,
+    }).pipe(
+      Effect.flatMap(Stream.runHead),
+      Effect.provideService(ThreadManagement.ThreadManagementService, {
+        readShellSnapshot: () => Effect.succeed(Effect.succeed({ threads: [] })),
+      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      Effect.provideService(ProjectStore.ProjectStoreV2, {
+        listShells: () => Effect.succeed([]),
+      } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+      Effect.provideService(
+        ProjectService.ProjectService,
+        {} as ProjectService.ProjectService["Service"],
+      ),
+      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+        subscribeChanges: PubSub.subscribe(updates),
+      } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+    );
+    assert.equal(Option.getOrThrow(item).kind, first);
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );

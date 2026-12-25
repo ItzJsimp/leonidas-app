@@ -562,3 +562,27 @@ describe("reuseUnchangedThreadShells", () => {
     expect(next.threads[0]?.pullRequests).toBe(updated.pullRequests);
   });
 });
+
+describe("reuseUnchangedThreadShells on a complete snapshot", () => {
+  it("keeps unchanged rows and drops links the server no longer has", () => {
+    const link: ThreadPullRequestLink = {
+      host: "github.com",
+      repository: "example/repo",
+      number: 1,
+      url: "https://github.com/example/repo/pull/1",
+      source: "agent",
+      linkedAt: "2026-06-20T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    };
+    const kept = { ...v2ThreadShell, id: ThreadId.make("kept") };
+    const unlinked = { ...v2ThreadShell, id: ThreadId.make("unlinked") };
+    const next = reuseUnchangedThreadShells(
+      { ...v2ShellSnapshot, threads: [kept, { ...unlinked, pullRequests: [link] }] },
+      { ...v2ShellSnapshot, threads: [{ ...kept }, unlinked] },
+      { deferredLinks: false },
+    );
+    expect(next.threads[0]).toBe(kept);
+    expect(next.threads[1]).toBe(unlinked);
+  });
+});
