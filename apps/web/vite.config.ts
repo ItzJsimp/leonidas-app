@@ -224,7 +224,8 @@ function precompressBrotliPlugin(): Plugin {
     configResolved(config) {
       outDir = `${config.root}/${config.build.outDir}/assets`;
     },
-    async closeBundle() {
+    // Not closeBundle: that also runs after a failed build and hides its error behind a missing folder.
+    async writeBundle() {
       const names = (await NodeFSP.readdir(outDir)).filter((name) => /\.(js|css)$/.test(name));
       const brotli = NodeZlib.brotliCompress.bind(NodeZlib);
       const encode = (input: Buffer) =>
