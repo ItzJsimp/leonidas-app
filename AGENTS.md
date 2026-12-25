@@ -8,7 +8,7 @@ Leonidas is a public fork of T3 Code (MIT). Guards enforce the hard rules: `scri
 - **Hot-apply:** when `~/.t3/userdata/local-runtime/enabled` exists, each landing is staged for Jake's installed app in 3 to 7 minutes and shows as a "Local build" pill. After you land, say the sha is staged once `local-runtime/ready.json` names it. Never write that folder. Control: `pwsh scripts/Set-ReleaseControl.ps1 -Action Status|Pause|Resume|ShipNow`.
 - **Checks:** scoped only: `vp test run <files>`, `vp lint <files>`.
 - **New user:** build each feature for a user with no AIOS, one provider or none, and none of the owner's data.
-- **Release notes:** a user-visible commit needs a plain `Release-Note:` trailer. Follow `.agents/skills/leonidas-release/SKILL.md`.
+- **Release notes:** a user-visible commit needs a plain `Release-Note: <Added|Improved|Fixed|Changed|Removed> ...` trailer of 8 to 18 words. Follow `.agents/skills/leonidas-release/SKILL.md`.
 - **Performance:** run the `performance-gate` skill before you call code done. A speed claim needs a before and after number.
 - **Task cards:** file one only for work that another session picks up later.
 - **UI work:** read [DESIGN.md](./DESIGN.md) first. Verify with the `test-leonidas-app` skill.
