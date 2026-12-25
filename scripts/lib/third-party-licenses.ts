@@ -2,6 +2,7 @@
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
+import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeURL from "node:url";
 import * as NodeModule from "node:module";
 
@@ -352,7 +353,13 @@ async function downloadSpdxLicense(
   licenseId: string,
 ): Promise<SpdxLicenseDetails> {
   const url = `https://raw.githubusercontent.com/spdx/license-list-data/${SPDX_LICENSE_LIST_REVISION}/json/details/${encodeURIComponent(licenseId)}.json`;
-  const response = await fetch(url);
+  let response = await fetch(url);
+  // GitHub's raw file host sometimes answers 429 or 503, which failed the build and the lint job.
+  for (const delayMs of [1_000, 3_000, 9_000]) {
+    if (response.status !== 429 && response.status < 500) break;
+    await NodeTimersPromises.setTimeout(delayMs);
+    response = await fetch(url);
+  }
   if (!response.ok) {
     throw new Error(
       `Could not download SPDX license ${licenseId}: HTTP ${String(response.status)}.`,
