@@ -7,6 +7,8 @@ import {
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { useContext } from "react";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
+
 export function useAtomQueryRunner<T, A, E>(
   family: (target: T) => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
   options?: string | AtomQueryOptions,
@@ -17,7 +19,9 @@ export function useAtomQueryRunner<T, A, E>(
   const reportDefect = typeof options === "string" ? true : (options?.reportDefect ?? true);
   const refresh = typeof options === "string" ? false : (options?.refresh ?? false);
 
-  return (target: T) => {
+  // Effects list the runner as a dependency. The compiler that stabilizes it is off in dev and
+  // tests, where a new closure each render re-runs those effects forever.
+  return useStableCallback((target: T) => {
     const atom = family(target);
     return executeAtomQuery(registry, atom, {
       label: explicitLabel ?? atom.label?.[0] ?? "atom query",
@@ -25,5 +29,5 @@ export function useAtomQueryRunner<T, A, E>(
       reportDefect,
       refresh,
     });
-  };
+  });
 }
