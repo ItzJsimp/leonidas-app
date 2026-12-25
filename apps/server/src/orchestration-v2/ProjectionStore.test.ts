@@ -1,3 +1,5 @@
+import * as NodeWorkerThreads from "node:worker_threads";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -27,12 +29,18 @@ import {
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
+import * as TestClock from "effect/testing/TestClock";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -1184,6 +1192,157 @@ it.effect("memory shell snapshots scope to one project", () =>
   assertProjectScopedShells("memory-project-shell").pipe(
     Effect.asVoid,
     Effect.provide(ProjectionStore.layerMemory),
+  ),
+);
+
+const createShellThread = Effect.fn("createShellThread")(function* (id: string) {
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const now = yield* DateTime.now;
+  const threadId = ThreadId.make(id);
+  yield* store.apply({
+    id: EventId.make(`event:${id}:created`),
+    type: "thread.created",
+    threadId,
+    occurredAt: now,
+    payload: {
+      createdBy: "user",
+      creationSource: "web",
+      id: threadId,
+      projectId: ProjectId.make("project:shell-reader"),
+      title: "Shell reader",
+      providerInstanceId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+    },
+  });
+});
+
+const withFileStore = <A, E>(
+  use: Effect.Effect<A, E, ProjectionStore.ProjectionStoreV2 | SqlClient.SqlClient>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "shell-reader-" });
+    return yield* use.pipe(
+      Effect.provide(
+        ProjectionStore.layer.pipe(
+          Layer.provideMerge(SqlitePersistence.layerFromPath(path.join(directory, "state.sqlite"))),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const shellCount = (options?: { readonly awaitWrites?: boolean }) =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const connections: Array<unknown> = [];
+    const tracer = Tracer.make({
+      span: (spanOptions) => {
+        const span = new Tracer.NativeSpan(spanOptions);
+        const attribute = span.attribute.bind(span);
+        span.attribute = (key, value) => {
+          attribute(key, value);
+          if (key === "db.connection") connections.push(value);
+        };
+        return span;
+      },
+    });
+    const shell = yield* store.getShellSnapshot(options).pipe(Effect.withTracer(tracer));
+    return { count: shell.threads.length, connections };
+  });
+
+it.effect("reads the shell on the reader and sees every commit made before the call", () =>
+  withFileStore(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      for (let count = 1; count <= 50; count++) {
+        yield* sql.withTransaction(createShellThread(`thread:shell-reader:${count}`));
+        assert.deepEqual(yield* shellCount(), { count, connections: ["reader"] });
+      }
+      // A caller inside a write transaction must see its own uncommitted write.
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* createShellThread("thread:shell-reader:uncommitted");
+          assert.deepEqual(yield* shellCount(), { count: 51, connections: [] });
+        }),
+      );
+    }),
+  ),
+);
+
+it.effect("waits for a write in progress only when the shell caller asks for it", () =>
+  withFileStore(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const written = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const write = yield* sql
+        .withTransaction(
+          createShellThread("thread:shell-reader:in-progress").pipe(
+            Effect.andThen(Deferred.succeed(written, undefined)),
+            Effect.andThen(Deferred.await(release)),
+          ),
+        )
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(written);
+      const waiting = yield* shellCount({ awaitWrites: true }).pipe(
+        Effect.forkChild({ startImmediately: true }),
+      );
+      const unblocked = yield* shellCount().pipe(
+        Effect.timeoutOption("5 seconds"),
+        TestClock.withLive,
+      );
+      yield* Deferred.succeed(release, undefined);
+      assert.deepEqual(Option.getOrUndefined(unblocked), { count: 0, connections: ["reader"] });
+      yield* Fiber.join(write);
+      assert.deepEqual(yield* Fiber.join(waiting), { count: 1, connections: ["writer"] });
+    }),
+  ),
+);
+
+it.effect("answers the shell from the writer when the reader stops in the middle of a read", () =>
+  withFileStore(
+    Effect.gen(function* () {
+      yield* createShellThread("thread:shell-reader:stopped");
+      const postMessage = NodeWorkerThreads.Worker.prototype.postMessage;
+      let stopped = false;
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          vi.spyOn(NodeWorkerThreads.Worker.prototype, "postMessage").mockImplementation(function (
+            this: NodeWorkerThreads.Worker,
+            message: { readonly sql?: string },
+          ) {
+            if (!stopped && message.sql?.includes("snapshot_sequence")) {
+              stopped = true;
+              void this.terminate();
+              return;
+            }
+            postMessage.call(this, message);
+          }),
+        ),
+        () =>
+          Effect.gen(function* () {
+            assert.deepEqual(yield* shellCount(), { count: 1, connections: ["reader", "writer"] });
+            assert.isTrue(stopped);
+            assert.deepEqual(yield* shellCount(), { count: 1, connections: ["reader"] });
+          }),
+        (spy) => Effect.sync(() => spy.mockRestore()),
+      );
+    }),
   ),
 );
 
