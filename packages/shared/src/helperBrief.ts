@@ -18,10 +18,11 @@ export function missingBriefParts(text: string): BriefPart[] {
 
 /** The brief in `text`, or null when a heading is missing or empty, so the text shows as it is. */
 export function parseHelperBrief(text: string): HelperBrief | null {
-  const found = BRIEF_PARTS.flatMap((part) => {
+  const matches = BRIEF_PARTS.flatMap((part) => {
     const match = heading(part).exec(text);
     return match === null ? [] : [{ part, start: match.index, end: match.index + match[0].length }];
-  }).toSorted((left, right) => left.start - right.start);
+  });
+  const found = [...matches].sort((left, right) => left.start - right.start);
   if (found.length < BRIEF_PARTS.length) return null;
   const parts = Object.fromEntries(
     found.map(({ part, end }, index) => [part, text.slice(end, found[index + 1]?.start).trim()]),

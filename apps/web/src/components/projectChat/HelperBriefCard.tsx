@@ -1,6 +1,6 @@
 import { BRIEF_PARTS, type HelperBrief } from "@t3tools/shared/helperBrief";
 import { ChevronDownIcon, ClipboardListIcon } from "lucide-react";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -22,7 +22,7 @@ export function HelperBriefCard(props: {
   const open = choice ?? !phone;
   const bodyId = useId();
   // Find opens the brief only when it selects a match in the folded part.
-  const revealRef = useFindRevealRef(useCallback(() => setChoice(true), []));
+  const revealRef = useFindRevealRef(() => setChoice(true));
   return (
     <section
       aria-label="Brief from Project Chat"
