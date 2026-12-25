@@ -4240,9 +4240,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   useLayoutEffect(() => {
     onRestingControlsVisibilityChange(composerControlsVisibleInStrip);
   }, [composerControlsVisibleInStrip, onRestingControlsVisibilityChange]);
+  // A compacted draft shrinks the box too, so it must hold the timeline inset. If the inset
+  // followed, a barely scrollable chat would stop overflowing, expand the box, and repeat.
   useLayoutEffect(() => {
-    onRestingChange(isComposerResting);
-  }, [isComposerResting, onRestingChange]);
+    onRestingChange(isComposerResting || isComposerDraftCompacted);
+  }, [isComposerResting, isComposerDraftCompacted, onRestingChange]);
   // The resting footer floats over the prompt row, so the row reserves its
   // measured width. Wide actions like the compact-before-send chip vary too much for a fixed inset.
   const [restingActionsElement, setRestingActionsElement] = useState<HTMLDivElement | null>(null);

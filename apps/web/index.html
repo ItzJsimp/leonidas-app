@@ -325,7 +325,12 @@
         };
 
         try {
-          const storedTheme = window.localStorage.getItem("t3code:theme");
+          const savedTheme = window.localStorage.getItem("t3code:theme");
+          // Mirrors holidayTheme.ts: Snowfall is the unpicked default until January 1, 2027.
+          const storedTheme =
+            savedTheme === null && Date.now() < new Date(2027, 0, 1).getTime()
+              ? "snowfall"
+              : savedTheme;
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           // Older builds stored the dark T3 Chat palette as its own theme id
           // and every maintainer theme under a t3- prefix; keep those
@@ -341,7 +346,8 @@
           const isLegacyT3ChatDark = storedTheme === "t3-chat-dark";
           const themeId =
             storedTheme === null ? "" : (LEGACY_THEME_IDS[storedTheme] ?? storedTheme);
-          const legacyMode = isLegacyT3ChatDark ? "dark" : null;
+          // Mirrors readAppearanceModePreference: Snowfall with no saved mode stays dark.
+          const legacyMode = isLegacyT3ChatDark || storedTheme === "snowfall" ? "dark" : null;
           const builtInModes = BUILT_IN_THEME_MODES[themeId] ?? null;
           const customTheme = builtInModes ? null : findCustomTheme(themeId);
           const themeModes =

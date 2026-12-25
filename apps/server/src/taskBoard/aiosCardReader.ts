@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - file watching and workers are Node APIs.
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - file watching, workers and the cache save timer are Node APIs.
 import type { TaskBoardTask } from "@t3tools/contracts";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -16,6 +16,9 @@ import {
 
 /** A full rescan still runs this often, in case the system drops a watch event. */
 const AIOS_RESCAN_MS = 30_000;
+
+/** The cache file holds every card (19 MB at 3,500 cards), so a burst of card edits shares one write. */
+const CACHE_SAVE_DELAY_MS = 1_000;
 
 export interface AiosCardReaderOptions {
   readonly watch?: Watch;
@@ -259,6 +262,28 @@ export function makeAiosCardReader(
     loadAiosCardCache(options.cachePath, cache);
   }
 
+  // Changes when any card file was parsed again: the cache replaces an entry only for a new mtime or size.
+  const cacheStamp = () => {
+    let sum = 0;
+    for (const entry of cache.values()) sum += entry.mtimeMs + entry.size;
+    return `${cache.size}:${sum}`;
+  };
+  let savedStamp = cacheStamp();
+  let saveTimer: NodeJS.Timeout | undefined;
+  const flushCache = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const stamp = cacheStamp();
+    if (!options.cachePath || stamp === savedStamp) return;
+    saveAiosCardCache(options.cachePath, cache);
+    savedStamp = stamp;
+  };
+  const scheduleCacheSave = () => {
+    if (!options.cachePath || saveTimer) return;
+    saveTimer = setTimeout(flushCache, CACHE_SAVE_DELAY_MS);
+    saveTimer.unref();
+  };
+
   const closeWatchers = (state: RootState) => {
     for (const watcher of state.watchers.values()) watcher.close();
     state.watchers.clear();
@@ -349,18 +374,14 @@ export function makeAiosCardReader(
       state.tasks = tasks;
       state.readAt = now;
       state.dirty = false;
-      if (options.cachePath) {
-        saveAiosCardCache(options.cachePath, cache);
-      }
+      scheduleCacheSave();
       return tasks;
     } catch {
       // Fallback to synchronous scan if worker fails
       state.dirty = false;
       state.tasks = readAiosTasks(root, { now, cache });
       state.readAt = now;
-      if (options.cachePath) {
-        saveAiosCardCache(options.cachePath, cache);
-      }
+      scheduleCacheSave();
       return state.tasks;
     }
   };
@@ -392,9 +413,7 @@ export function makeAiosCardReader(
       syncWatchers(root, state);
       state.tasks = readAiosTasks(root, { now, cache });
       state.readAt = now;
-      if (options.cachePath) {
-        saveAiosCardCache(options.cachePath, cache);
-      }
+      scheduleCacheSave();
       return state.tasks;
     },
     scanInWorker,
@@ -402,6 +421,7 @@ export function makeAiosCardReader(
       for (const [key, state] of roots) if (root === undefined || key === root) state.dirty = true;
     },
     close: () => {
+      flushCache();
       for (const state of roots.values()) closeWatchers(state);
       roots.clear();
     },

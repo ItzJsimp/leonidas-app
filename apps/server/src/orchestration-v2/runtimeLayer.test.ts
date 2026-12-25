@@ -6869,7 +6869,7 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       const autoResume = scenario !== "snooze-only" && scenario !== "wake";
       const planned = limitRecoveryCommand(shell, autoResume, DateTime.toEpochMillis(now), snooze);
       assert(planned?.type === "thread.metadata.update" && planned.limitRecovery != null);
-      // Continue wins over Pause in a new plan, but a chat can still carry both choices.
+      // The worker never plans both, because Continue wins. A user can still turn both on for a chat.
       const arm = { ...planned, limitRecovery: { ...planned.limitRecovery, snooze } };
       const automaticArm = {
         commandId: arm.commandId,
