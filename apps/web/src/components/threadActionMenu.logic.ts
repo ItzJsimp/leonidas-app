@@ -5,6 +5,7 @@ export type ThreadActionMenuId =
   | "open-parent-chat"
   | "new-chat-in-project"
   | "goal"
+  | "popout"
   | "ai-desktop"
   | "new-thread-on-branch"
   | "filter-by-project"
@@ -77,6 +78,8 @@ export interface ThreadActionMenuState {
     readonly label: string;
     readonly isActive: boolean;
   } | null;
+  /** Desktop app only. Null hides the item; true means the chat is in its own window now. */
+  readonly isPoppedOut: boolean | null;
   readonly isPinned: boolean;
   readonly isStarred: boolean;
   readonly isSettled: boolean;
@@ -110,6 +113,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "open-parent-chat",
     "new-chat-in-project",
     "ai-desktop",
+    "popout",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -149,6 +153,15 @@ export function buildThreadActionMenuItems(
             id: "new-thread-on-branch" as const,
             label: `New chat on ${state.branch}`,
             icon: "message-square-plus",
+          },
+        ]
+      : []),
+    ...(state.isPoppedOut !== null
+      ? [
+          {
+            id: "popout" as const,
+            label: state.isPoppedOut ? "Return to main window" : "Open in its own window",
+            icon: "app-window",
           },
         ]
       : []),

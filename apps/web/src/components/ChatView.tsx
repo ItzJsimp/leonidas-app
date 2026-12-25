@@ -306,6 +306,8 @@ import { WizardPopup } from "./ui/wizard";
 import { useSoftwareKeyboardOpen } from "../hooks/useSoftwareKeyboardOpen";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
+import { closeThreadPopout, focusedClipboard, useThreadPopoutStore } from "~/threadPopoutStore";
 import { isEditableFocused } from "../lib/editableFocus";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { resolveChatShortcutCommand, shortcutLabelForCommand } from "../keybindings";
@@ -830,6 +832,8 @@ export default function ChatView(props: ChatViewProps) {
     () => composerSubagentOptions.map((option) => option.name),
     [composerSubagentOptions],
   );
+  // The window that shows this chat: the main window, or the chat's own window.
+  const view = useOwnerWindow();
   // In a split workspace every pane is mounted, but window-level shortcuts and
   // paste belong to the focused pane only.
   const paneActiveRef = useRef(true);
@@ -1020,16 +1024,25 @@ export default function ChatView(props: ChatViewProps) {
   const navigate = useNavigate();
   // Select primitives: an object result is new on every router store update,
   // which re-rendered ChatView about twice per second while a reply streamed.
-  const citationHref = useLocation({ select: (location) => location.href });
-  const citationKey = useLocation({
+  const routeCitationHref = useLocation({ select: (location) => location.href });
+  const routeCitationKey = useLocation({
     select: (location) => location.state.assistantCitationActivation ?? location.state.__TSR_key,
   });
+  // The URL is the main window's; a chat in its own window keeps its own quote link.
+  const popoutQuoteLink = useThreadPopoutStore((state) => state.quoteLinks[routeThreadKey]);
+  const inOwnWindow = view !== window;
+  const citationHref = inOwnWindow ? (popoutQuoteLink?.href ?? "") : routeCitationHref;
+  const citationKey = inOwnWindow ? popoutQuoteLink?.activation : routeCitationKey;
   const citationRequest = useMemo<AssistantCitationRequest | null>(() => {
     const citation = assistantCitationFromLocation(citationHref);
     return citation && citation.environmentId === environmentId && citation.threadId === threadId
       ? { citation, key: citationKey ?? citationHref }
       : null;
   }, [citationHref, citationKey, environmentId, threadId]);
+  const returnToMainWindow = () => {
+    closeThreadPopout(routeThreadRef);
+    void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
+  };
   const { resolvedTheme } = useTheme();
   // Granular store selectors — avoid subscribing to prompt changes.
   const composerRuntimeMode = useComposerDraftStore(
@@ -1160,9 +1173,9 @@ export default function ChatView(props: ChatViewProps) {
   useEffect(() => {
     if (!isWorkspaceFileDragActive) return;
     const clearWorkspaceFileDrag = () => setIsWorkspaceFileDragActive(false);
-    window.addEventListener("dragend", clearWorkspaceFileDrag);
-    return () => window.removeEventListener("dragend", clearWorkspaceFileDrag);
-  }, [isWorkspaceFileDragActive]);
+    view.addEventListener("dragend", clearWorkspaceFileDrag);
+    return () => view.removeEventListener("dragend", clearWorkspaceFileDrag);
+  }, [isWorkspaceFileDragActive, view]);
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
@@ -1236,16 +1249,16 @@ export default function ChatView(props: ChatViewProps) {
       const touch = event.touches[0];
       if (startY === null || !touch || touch.clientY - startY < 24) return;
       startY = null;
-      const active = document.activeElement;
+      const active = view.document.activeElement;
       if (active instanceof HTMLElement && composerOverlayElement.contains(active)) active.blur();
     };
-    document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchmove", onMove, { passive: true });
+    view.document.addEventListener("touchstart", onStart, { passive: true });
+    view.document.addEventListener("touchmove", onMove, { passive: true });
     return () => {
-      document.removeEventListener("touchstart", onStart);
-      document.removeEventListener("touchmove", onMove);
+      view.document.removeEventListener("touchstart", onStart);
+      view.document.removeEventListener("touchmove", onMove);
     };
-  }, [isMobileViewport, composerOverlayElement]);
+  }, [isMobileViewport, composerOverlayElement, view]);
   // Space the timeline keeps clear above its end. Tracks the overlay while the
   // composer is expanded and holds that height while it rests, so the resting
   // composer never exposes rows that its expansion will cover.
@@ -5824,7 +5837,7 @@ export default function ChatView(props: ChatViewProps) {
     [activeThreadRef],
   );
   const copyRightPanelFilePath = useCallback((relativePath: string) => {
-    if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
+    if (typeof window === "undefined" || !focusedClipboard()?.writeText) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -5835,24 +5848,26 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
 
-    void navigator.clipboard.writeText(relativePath).then(
-      () => {
-        toastManager.add({
-          type: "success",
-          title: "Path copied",
-          description: relativePath,
-        });
-      },
-      (error) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: "Could not copy path",
-            ...userErrorToastFields(error),
-          }),
-        );
-      },
-    );
+    void focusedClipboard()
+      .writeText(relativePath)
+      .then(
+        () => {
+          toastManager.add({
+            type: "success",
+            title: "Path copied",
+            description: relativePath,
+          });
+        },
+        (error) => {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: "Could not copy path",
+              ...userErrorToastFields(error),
+            }),
+          );
+        },
+      );
   }, []);
   useEffect(
     () =>
@@ -6187,10 +6202,10 @@ export default function ChatView(props: ChatViewProps) {
         // DOM focus on body, so these keys must also be heard at document.
         const handleKeyDown = (event: KeyboardEvent) => {
           if (
-            !(event.target instanceof Node) ||
+            !isElementOfAnyWindow(event.target) ||
             (!scrollNode.contains(event.target) &&
-              event.target !== document.body &&
-              event.target !== document.documentElement) ||
+              event.target !== view.document.body &&
+              event.target !== view.document.documentElement) ||
             event.defaultPrevented ||
             event.isComposing ||
             event.altKey ||
@@ -6198,7 +6213,7 @@ export default function ChatView(props: ChatViewProps) {
             event.metaKey ||
             event.shiftKey ||
             eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR) ||
-            document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+            view.document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
           ) {
             return;
           }
@@ -6245,12 +6260,12 @@ export default function ChatView(props: ChatViewProps) {
         scrollNode.addEventListener("pointerdown", handlePointerDown, {
           passive: true,
         });
-        document.addEventListener("keydown", handleKeyDown);
+        view.document.addEventListener("keydown", handleKeyDown);
         removeListeners = () => {
           scrollNode.removeEventListener("wheel", handleWheel);
           scrollNode.removeEventListener("touchmove", handleTouchMove);
           scrollNode.removeEventListener("pointerdown", handlePointerDown);
-          document.removeEventListener("keydown", handleKeyDown);
+          view.document.removeEventListener("keydown", handleKeyDown);
         };
       });
     };
@@ -6262,7 +6277,7 @@ export default function ChatView(props: ChatViewProps) {
       }
       removeListeners?.();
     };
-  }, [activeThread?.id, isTimelineAtLogicalEnd, timelineRealContentOverflowsViewport]);
+  }, [activeThread?.id, isTimelineAtLogicalEnd, timelineRealContentOverflowsViewport, view]);
 
   const onTimelineAnchorReady = useCallback((messageId: MessageId, anchorIndex: number) => {
     if (pendingTimelineAnchorRef.current === messageId) {
@@ -6458,17 +6473,17 @@ export default function ChatView(props: ChatViewProps) {
         frame = window.requestAnimationFrame(() => {
           frame = null;
           // A full-screen app owns the page; refocusing the composer would close it.
-          if (document.querySelector("[data-mcp-app-fullscreen]") !== null) return;
-          if (shouldRefocusComposerOnWindowFocus(document.activeElement)) focusComposer();
+          if (view.document.querySelector("[data-mcp-app-fullscreen]") !== null) return;
+          if (shouldRefocusComposerOnWindowFocus(view.document.activeElement)) focusComposer();
         });
       });
     };
-    window.addEventListener("focus", onWindowFocus);
+    view.addEventListener("focus", onWindowFocus);
     return () => {
-      window.removeEventListener("focus", onWindowFocus);
+      view.removeEventListener("focus", onWindowFocus);
       if (frame !== null) window.cancelAnimationFrame(frame);
     };
-  }, [activeThread?.id, focusComposer, isMobileViewport, terminalUiState.terminalOpen]);
+  }, [activeThread?.id, focusComposer, isMobileViewport, terminalUiState.terminalOpen, view]);
 
   useEffect(() => {
     if (!activeThread?.id) return;
@@ -8017,20 +8032,20 @@ export default function ChatView(props: ChatViewProps) {
   }, [activeThreadKey, focusComposer, terminalUiState.terminalOpen]);
 
   const getShortcutContext = useCallback(
-    (eventTarget: EventTarget | null = document.activeElement) => ({
+    (eventTarget: EventTarget | null = view.document.activeElement) => ({
       terminalFocus: getTerminalFocusOwner() !== null,
       terminalOpen: Boolean(terminalUiState.terminalOpen),
       previewFocus: isPreviewFocused(),
       previewOpen: previewPanelOpen,
       editableFocus: isEditableFocused(eventTarget),
       modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
-      composerFocus: document.activeElement?.getAttribute("data-testid") === "composer-editor",
+      composerFocus: view.document.activeElement?.getAttribute("data-testid") === "composer-editor",
       draftThreadRoute: routeKind === "draft",
       turnRunning: phase === "running",
       isWeb: !isElectron,
       isDesktop: isElectron,
     }),
-    [composerRef, previewPanelOpen, terminalUiState.terminalOpen, routeKind, phase],
+    [composerRef, previewPanelOpen, terminalUiState.terminalOpen, routeKind, phase, view],
   );
   const timelineSkills = activeProviderStatus
     ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
@@ -8350,11 +8365,11 @@ export default function ChatView(props: ChatViewProps) {
       closeThreadFind();
       focusComposer();
     };
-    window.addEventListener("keydown", handler, true);
-    window.addEventListener("keydown", dismissFind);
+    view.addEventListener("keydown", handler, true);
+    view.addEventListener("keydown", dismissFind);
     return () => {
-      window.removeEventListener("keydown", handler, true);
-      window.removeEventListener("keydown", dismissFind);
+      view.removeEventListener("keydown", handler, true);
+      view.removeEventListener("keydown", dismissFind);
     };
   }, [
     activeProject,
@@ -8406,16 +8421,19 @@ export default function ChatView(props: ChatViewProps) {
     hasMultipleEnvironments,
     logicalProjectEnvironments,
     onEnvironmentChange,
+    view,
   ]);
 
   // A focused desktop browser page forwards these chords as menu actions.
   useEffect(() => {
+    // Only the main window has browser pages.
+    if (view !== window) return;
     return window.desktopBridge?.onMenuAction((action) => {
       if (!paneActiveRef.current) return;
       if (action === "rightPanel.toggle") toggleRightPanel();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximized();
     });
-  }, [toggleRightPanel, toggleRightPanelMaximized]);
+  }, [toggleRightPanel, toggleRightPanelMaximized, view]);
 
   // Paste-to-focus: the resting composer blurs on a click into the timeline,
   // so a paste that follows has no editable target and would be dropped.
@@ -8447,13 +8465,13 @@ export default function ChatView(props: ChatViewProps) {
         event.stopPropagation();
       }
     };
-    window.addEventListener("keydown", keyHandler, true);
-    window.addEventListener("paste", handler, true);
+    view.addEventListener("keydown", keyHandler, true);
+    view.addEventListener("paste", handler, true);
     return () => {
-      window.removeEventListener("keydown", keyHandler, true);
-      window.removeEventListener("paste", handler, true);
+      view.removeEventListener("keydown", keyHandler, true);
+      view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef]);
+  }, [activeThreadId, composerRef, view]);
 
   const onRevertToTurnCount = useCallback(
     // Files stay as the agent left them unless the user picks "files and chat" in the dialog.
@@ -10732,7 +10750,17 @@ export default function ChatView(props: ChatViewProps) {
   }
 
   const rightPanelContent = activeThreadRef ? (
-    renderedRightPanelSurface?.kind === "preview" ? (
+    inOwnWindow &&
+    (renderedRightPanelSurface?.kind === "preview" ||
+      renderedRightPanelSurface?.kind === "device") ? (
+      // Browser and device pages are native views that only the main window holds.
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-sm text-muted-foreground">This page opens in the main window.</p>
+        <Button size="compact" onClick={returnToMainWindow}>
+          Return to main window
+        </Button>
+      </div>
+    ) : renderedRightPanelSurface?.kind === "preview" ? (
       <Suspense fallback={null}>
         <PreviewPanel
           mode="embedded"
@@ -11011,7 +11039,7 @@ export default function ChatView(props: ChatViewProps) {
         {...panelToggleControlProps}
         // A phone has no room for two panes or a terminal, and the chip under the header already
         // opens memory and accounts. The space goes to the chat title.
-        showSplitLayoutControl={!isMobileViewport}
+        showSplitLayoutControl={!isMobileViewport && !inOwnWindow}
         showTerminalControl={!isMobileViewport}
       />
       {/* Only the chat at the window's top-right corner holds the bell and split toggle. */}
@@ -11818,6 +11846,7 @@ export default function ChatView(props: ChatViewProps) {
             {activeThreadRef &&
             activePreviewMiniPlayer &&
             previewMiniPlayerVisible &&
+            !inOwnWindow &&
             (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview) ? (
               <Suspense fallback={null}>
                 <ThreadPreviewMiniPlayer

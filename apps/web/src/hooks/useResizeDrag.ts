@@ -1,5 +1,7 @@
 import { type PointerEvent, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
+
 interface ResizeSession {
   width: number;
   edge: "left" | "right";
@@ -12,6 +14,7 @@ export function useResizeDrag<T extends HTMLElement>(
   start: (event: PointerEvent<T>) => ResizeSession | null,
   resetKey?: string,
 ) {
+  const view = useOwnerWindow();
   const drag = useRef<{
     session: ResizeSession;
     target: T;
@@ -43,8 +46,9 @@ export function useResizeDrag<T extends HTMLElement>(
         active.target.releasePointerCapture(active.pointerId);
       }
     } catch {}
-    document.body.style.removeProperty("cursor");
-    document.body.style.removeProperty("user-select");
+    const { body } = active.target.ownerDocument;
+    body.style.removeProperty("cursor");
+    body.style.removeProperty("user-select");
     active.session.cleanup?.(commit);
     if (commit) active.session.finish(active.width, active.moved);
   };
@@ -62,12 +66,12 @@ export function useResizeDrag<T extends HTMLElement>(
 
   useEffect(() => {
     const onBlur = () => finishDrag(true);
-    window.addEventListener("blur", onBlur);
+    view.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener("blur", onBlur);
+      view.removeEventListener("blur", onBlur);
       finishDrag(false);
     };
-  }, []);
+  }, [view]);
 
   const end = (event: PointerEvent<T>, usePosition: boolean) => {
     const active = drag.current;
@@ -101,8 +105,9 @@ export function useResizeDrag<T extends HTMLElement>(
         moved: false,
         frame: null,
       };
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
+      const { body } = event.currentTarget.ownerDocument;
+      body.style.cursor = "col-resize";
+      body.style.userSelect = "none";
     },
     onPointerMove(event: PointerEvent<T>) {
       const active = drag.current;

@@ -9,6 +9,7 @@ import {
   PHONE_SHEET_POSITIONER_CLASS,
   PHONE_SHEET_SHAPE_CLASS,
 } from "./phoneSheet";
+import { usePortalContainer } from "./portal-container";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
@@ -71,7 +72,7 @@ function PopoverPopup({
   // A phone shows a regular popover as a bottom sheet. Tooltips and the side panel stay put.
   const sheet = variant === "default" && !tooltipStyle;
   return (
-    <PopoverPrimitive.Portal keepMounted={keepMounted}>
+    <PopoverPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {sheet ? (
         <PopoverPrimitive.Backdrop
           className={PHONE_SHEET_BACKDROP_CLASS}

@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/user-question-presentation";
 import type { RuntimeRequestId } from "@t3tools/contracts";
 import {
@@ -223,6 +224,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   } | null>(null);
   const [localAdditionalContext, setLocalAdditionalContext] = useState("");
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const view = useOwnerWindow();
   const liveAnnouncement = activeQuestion
     ? isMultiQuestion
       ? `Question ${progress.questionIndex + 1} of ${totalQuestions}: ${activeQuestion.header || "Question"}`
@@ -552,15 +554,15 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           ) ?? [],
         ).filter((button) => !button.disabled);
         if (optionButtons.length === 0) return;
-        const activeElement = document.activeElement;
+        const activeElement = view.document.activeElement;
         const currentIndex =
           activeElement instanceof HTMLButtonElement ? optionButtons.indexOf(activeElement) : -1;
         const focusInsideList = currentIndex !== -1;
         const focusOnPrompt = activeElement === promptHeadingRef.current;
         const focusOnBody =
           activeElement === null ||
-          activeElement === document.body ||
-          activeElement === document.documentElement;
+          activeElement === view.document.body ||
+          activeElement === view.document.documentElement;
         if (!focusInsideList && !focusOnBody && !focusOnPrompt) return;
         event.preventDefault();
         const delta = event.key === "ArrowDown" ? 1 : -1;
@@ -583,8 +585,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       event.preventDefault();
       handleOptionSelection(activeQuestion.id, option.value ?? option.label);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    view.document.addEventListener("keydown", handler);
+    return () => view.document.removeEventListener("keydown", handler);
   }, [
     activeQuestion,
     embedded,
@@ -594,6 +596,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     progress.isLastQuestion,
     progress.resolvedAnswer,
     responseDisabled,
+    view,
   ]);
 
   if (!activeQuestion || !presentation) {

@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { BookmarkIcon, FileIcon, FileTextIcon } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
@@ -44,6 +45,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
 }) {
   const { entries, stashShortcutLabel, onRestore, onDelete, onClose } = props;
   const drawerRef = useRef<HTMLDivElement>(null);
+  const view = useOwnerWindow();
   const [highlightedId, setHighlightedId] = useState<string | null>(entries[0]?.id ?? null);
 
   const highlightedEntry = entries.find((entry) => entry.id === highlightedId) ?? entries[0];
@@ -60,9 +62,9 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       }
       onClose();
     };
-    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
-    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
-  }, [onClose]);
+    view.document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    return () => view.document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+  }, [onClose, view]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -84,7 +86,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         const nextButton =
           drawerRef.current?.querySelectorAll<HTMLButtonElement>("[data-stash-restore]")[nextIndex];
         nextButton?.scrollIntoView({ block: "nearest" });
-        if (drawerRef.current?.contains(document.activeElement)) {
+        if (drawerRef.current?.contains(view.document.activeElement)) {
           nextButton?.focus({ preventScroll: true });
         }
         return;
@@ -108,9 +110,9 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
         onDelete(highlightedEntry);
       }
     };
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
-  }, [entries, highlightedEntry, onClose, onDelete, onRestore]);
+    view.addEventListener("keydown", handler, true);
+    return () => view.removeEventListener("keydown", handler, true);
+  }, [entries, highlightedEntry, onClose, onDelete, onRestore, view]);
 
   return (
     <ComposerBanner.Root ref={drawerRef} data-composer-stash-drawer="true">

@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useRef } from "react";
 import {
@@ -159,6 +160,7 @@ export function useComposerScribeCapture({
 
   // Publish & refresh the short-lived Composer capture lease while this pane owns focus.
   const lastLeaseEligibleRef = useRef(false);
+  const view = useOwnerWindow();
   useEffect(() => {
     if (!viaEngine || !paneActive || !canOperateThread) {
       if (lastLeaseEligibleRef.current && viaEngine) {
@@ -171,10 +173,12 @@ export function useComposerScribeCapture({
     const computeEligible = () => {
       const windowFocused =
         typeof document !== "undefined" &&
-        document.visibilityState === "visible" &&
-        document.hasFocus();
+        view.document.visibilityState === "visible" &&
+        view.document.hasFocus();
       const activeEl =
-        typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+        typeof document !== "undefined"
+          ? (view.document.activeElement as HTMLElement | null)
+          : null;
       return isComposerCaptureEligible(activeEl, composerRootRef.current, windowFocused);
     };
 
@@ -227,15 +231,15 @@ export function useComposerScribeCapture({
     };
     const onVisibilityChange = () => {
       cancelFocusOutTimer();
-      if (document.visibilityState !== "visible") clearNow();
+      if (view.document.visibilityState !== "visible") clearNow();
       else publish(false);
     };
 
-    window.addEventListener("focus", onFocusChange);
-    window.addEventListener("blur", onBlur);
-    document.addEventListener("focusin", onFocusChange, true);
-    document.addEventListener("focusout", onFocusOut, true);
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    view.addEventListener("focus", onFocusChange);
+    view.addEventListener("blur", onBlur);
+    view.document.addEventListener("focusin", onFocusChange, true);
+    view.document.addEventListener("focusout", onFocusOut, true);
+    view.document.addEventListener("visibilitychange", onVisibilityChange);
 
     const heartbeat = window.setInterval(() => {
       if (computeEligible()) publish(true);
@@ -245,14 +249,14 @@ export function useComposerScribeCapture({
     return () => {
       cancelFocusOutTimer();
       window.clearInterval(heartbeat);
-      window.removeEventListener("focus", onFocusChange);
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("focusin", onFocusChange, true);
-      document.removeEventListener("focusout", onFocusOut, true);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      view.removeEventListener("focus", onFocusChange);
+      view.removeEventListener("blur", onBlur);
+      view.document.removeEventListener("focusin", onFocusChange, true);
+      view.document.removeEventListener("focusout", onFocusOut, true);
+      view.document.removeEventListener("visibilitychange", onVisibilityChange);
       clearNow();
     };
-  }, [viaEngine, environmentId, paneActive, canOperateThread, targetKey, composerRootRef]);
+  }, [viaEngine, environmentId, paneActive, canOperateThread, targetKey, composerRootRef, view]);
 
   // Debounced refresh when @-mentions / project / branch keyterms change while eligible.
   useEffect(() => {

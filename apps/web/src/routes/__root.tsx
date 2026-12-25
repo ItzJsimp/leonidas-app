@@ -106,6 +106,7 @@ import {
 } from "../components/KeybindingsUpdateToast.logic";
 
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
+import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { installDesktopPasteAsText } from "../lib/desktopPasteAsText";
 import { RendererReloadGuard } from "../rendererReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
@@ -249,6 +250,7 @@ function RootRouteView() {
     <CommandPalette>
       <AppSidebarLayout>
         <Outlet />
+        <ThreadPopoutHost />
       </AppSidebarLayout>
     </CommandPalette>
   );

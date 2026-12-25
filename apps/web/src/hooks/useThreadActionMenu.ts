@@ -46,6 +46,9 @@ import {
 } from "../logicalProject";
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import { popOutThread } from "../threadPopoutActions";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { buildThreadRouteParams } from "../threadRoutes";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -162,6 +165,7 @@ export function useThreadActionMenu(input: {
           canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
           branch: thread.branch ?? null,
           projectFilter: null,
+          isPoppedOut: threadPopoutsSupported ? isThreadPoppedOut(threadRef) : null,
           isPinned: thread.pinnedAt != null,
           isStarred: thread.starredAt != null,
           isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -219,6 +223,16 @@ export function useThreadActionMenu(input: {
           case "goal":
           case "ai-desktop":
             header?.onAction(action);
+            return;
+          case "popout":
+            if (isThreadPoppedOut(threadRef)) {
+              closeThreadPopout(threadRef);
+              // From the chat's own window this also brings the main window forward.
+              void router.navigate({
+                to: "/$environmentId/$threadId",
+                params: buildThreadRouteParams(threadRef),
+              });
+            } else popOutThread(threadRef);
             return;
           case "project-settings": {
             const project = projects.find(

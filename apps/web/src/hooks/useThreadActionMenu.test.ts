@@ -19,6 +19,7 @@ function deferred<T>() {
 
 const state = vi.hoisted(() => ({
   granted: new Set<string>(),
+  poppedOut: false,
   effects: [] as string[],
   completed: deferred<void>(),
   show: vi.fn<
@@ -35,12 +36,22 @@ function recordEffect(action: string) {
 }
 
 vi.mock("../components/customSnoozeStore", () => ({ requestCustomSnooze: vi.fn() }));
-vi.mock("react", () => ({
+vi.mock("../threadPopoutActions", () => ({ popOutThread: () => recordEffect("pop-out") }));
+vi.mock("../threadPopoutStore", () => ({
+  threadPopoutsSupported: true,
+  isThreadPoppedOut: () => state.poppedOut,
+  closeThreadPopout: () => state.effects.push("close-window"),
+}));
+vi.mock("react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react")>()),
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
 }));
 vi.mock("@tanstack/react-router", () => ({
-  useRouter: () => ({ navigate: async () => recordEffect("project-settings") }),
+  useRouter: () => ({
+    navigate: async ({ to }: { to: string }) =>
+      recordEffect(to === "/$environmentId/$threadId" ? "show-chat" : "project-settings"),
+  }),
 }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
@@ -160,6 +171,7 @@ const createMenu = () =>
 beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
+  state.poppedOut = false;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
@@ -216,6 +228,19 @@ describe("thread menu permissions", () => {
     createMenu().openMenu(position);
     await state.completed.promise;
     expect(state.effects).toEqual([effect]);
+  });
+});
+
+describe("chat window item", () => {
+  it.each([
+    { poppedOut: false, effects: ["pop-out"] },
+    { poppedOut: true, effects: ["close-window", "show-chat"] },
+  ])("opens the window or brings the chat back: %j", async ({ poppedOut, effects }) => {
+    state.poppedOut = poppedOut;
+    state.show.mockResolvedValue("popout");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.effects).toEqual(effects);
   });
 });
 

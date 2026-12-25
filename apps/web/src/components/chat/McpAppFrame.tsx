@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import {
   makeMcpAppHost,
@@ -183,6 +184,7 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
     toolDefinition,
   };
   const hostRef = useRef<McpAppHost | null>(null);
+  const view = useOwnerWindow();
   const latest = useRef(live);
   useEffect(() => {
     latest.current = live;
@@ -195,13 +197,13 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
     const note = () => {
       lastPageInputAt.current = performance.now();
     };
-    if (navigator.userActivation?.isActive) note();
+    if (view.navigator.userActivation?.isActive) note();
     const types = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
-    for (const type of types) window.addEventListener(type, note, true);
+    for (const type of types) view.addEventListener(type, note, true);
     return () => {
-      for (const type of types) window.removeEventListener(type, note, true);
+      for (const type of types) view.removeEventListener(type, note, true);
     };
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -229,15 +231,15 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
       if (event.key === "Escape") leave();
     };
     const onResize = () => hostRef.current?.updateHostContext();
-    document.addEventListener("focusin", onFocus);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onResize);
+    view.document.addEventListener("focusin", onFocus);
+    view.addEventListener("keydown", onKey);
+    view.addEventListener("resize", onResize);
     return () => {
-      document.removeEventListener("focusin", onFocus);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onResize);
+      view.document.removeEventListener("focusin", onFocus);
+      view.removeEventListener("keydown", onKey);
+      view.removeEventListener("resize", onResize);
     };
-  }, [displayMode]);
+  }, [displayMode, view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,8 +284,8 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
         containerDimensions:
           current.displayMode === "fullscreen"
             ? {
-                width: frameRef.current?.clientWidth || window.innerWidth,
-                height: frameRef.current?.clientHeight || window.innerHeight,
+                width: frameRef.current?.clientWidth || view.innerWidth,
+                height: frameRef.current?.clientHeight || view.innerHeight,
               }
             : { width: current.width, maxHeight: MCP_APP_MAX_HEIGHT },
         platform: isElectron ? "desktop" : "web",
@@ -350,10 +352,13 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
         return result.value;
       },
       openLink: async (url) => {
-        if (document.activeElement !== frameRef.current || !navigator.userActivation?.isActive) {
+        if (
+          view.document.activeElement !== frameRef.current ||
+          !view.navigator.userActivation?.isActive
+        ) {
           throw new McpAppHostRefusal("Links open only when you click them in the app.");
         }
-        window.open(url, "_blank", "noopener,noreferrer");
+        view.open(url, "_blank", "noopener,noreferrer");
       },
       sendMessage: async (text) => {
         const send = latest.current.props.onSendMessage;
@@ -375,11 +380,11 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
         if (result._tag !== "Success") throw commandFailure(result);
       },
       requestDisplayMode: async (mode) => {
-        const otherFullscreen = document.querySelector("[data-mcp-app-fullscreen]");
+        const otherFullscreen = view.document.querySelector("[data-mcp-app-fullscreen]");
         if (
           mode === "fullscreen" &&
-          (document.activeElement !== frameRef.current ||
-            !navigator.userActivation?.isActive ||
+          (view.document.activeElement !== frameRef.current ||
+            !view.navigator.userActivation?.isActive ||
             performance.now() - lastPageInputAt.current < PAGE_ACTIVATION_MS ||
             latest.current.props.awaitingUser === true ||
             isConfirmDialogActive() ||
@@ -436,14 +441,14 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
     const receive = (event: MessageEvent) => {
       if (event.source !== null && event.source === target()) host.receive(event.data);
     };
-    window.addEventListener("message", receive);
+    view.addEventListener("message", receive);
     return () => {
-      window.removeEventListener("message", receive);
+      view.removeEventListener("message", receive);
       void host.teardown();
       hostRef.current = null;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A reopened document needs a new host.
-  }, [src, app, documentGeneration]);
+  }, [src, app, documentGeneration, view]);
 
   useEffect(() => {
     hostRef.current?.updateHostContext();

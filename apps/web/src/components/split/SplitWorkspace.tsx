@@ -31,6 +31,7 @@ import {
 } from "../../splitLayout";
 import { useSplitLayoutStore } from "../../splitLayoutStore";
 import { useThreadShell, useThreadShells } from "../../state/entities";
+import { useThreadPopout } from "../../threadPopoutStore";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentShell } from "../../state/shell";
 import { resolveThreadRouteRenderState, type ThreadRouteTarget } from "../../threadRoutes";
@@ -38,6 +39,7 @@ import { cn } from "~/lib/utils";
 import ChatView from "../ChatView";
 import { threadHasStarted } from "../ChatView.logic";
 import { Button } from "../ui/button";
+import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { SplitPaneContext, type SplitPaneInfo } from "./splitPaneContext";
 import { useSplitActions } from "./useSplitActions";
 
@@ -228,6 +230,7 @@ const ThreadPane = memo(function ThreadPane({
           ? { threadKey, key: promotedDraftId }
           : null;
   if (nextLatched !== latched) setLatched(nextLatched);
+  const popout = useThreadPopout(serverThreadRef);
 
   const renderState = resolveThreadRouteRenderState({
     bootstrapComplete,
@@ -255,6 +258,7 @@ const ThreadPane = memo(function ThreadPane({
   if (renderState === "missing") {
     return <UnavailablePane onClose={() => actions.closePane(leafId)} />;
   }
+  if (popout) return <PoppedOutThreadState threadRef={popout.threadRef} />;
   if (renderState === "loading" && serverThread === null) return null;
   return (
     <ChatView

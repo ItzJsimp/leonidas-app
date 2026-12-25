@@ -1,3 +1,5 @@
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+import { focusedDocument } from "~/threadPopoutStore";
 import { useComposerHandleContext } from "../../composerHandleContext";
 
 const COMPOSER_FLOATING_LAYER_SELECTOR = [
@@ -16,8 +18,8 @@ export function useComposerMenuProps() {
     ...composerFloatingLayerProps,
     finalFocus: composerRef
       ? () => {
-          const activeElement = document.activeElement;
-          if (activeElement !== document.body && !isInsideComposerFloatingLayer(activeElement)) {
+          const activeElement = focusedDocument().activeElement;
+          if (activeElement?.tagName !== "BODY" && !isInsideComposerFloatingLayer(activeElement)) {
             return false;
           }
           composerRef.current?.focusAtEnd();
@@ -28,19 +30,19 @@ export function useComposerMenuProps() {
 }
 
 export function isInsideComposerFloatingLayer(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(COMPOSER_FLOATING_LAYER_SELECTOR) !== null;
+  return isElementOfAnyWindow(target) && target.closest(COMPOSER_FLOATING_LAYER_SELECTOR) !== null;
 }
 
 export function isInsideCollapsedComposerControls(target: EventTarget | null): boolean {
   return (
-    target instanceof Element &&
+    isElementOfAnyWindow(target) &&
     target.closest('[data-chat-composer-collapsed-controls="true"]') !== null
   );
 }
 
 export function isInsideRestingComposerControlScope(target: EventTarget | null): boolean {
   return (
-    target instanceof Element &&
+    isElementOfAnyWindow(target) &&
     (target.closest('[data-chat-composer-resting-controls="true"]') !== null ||
       target.closest('[data-chat-composer-resting-images="true"]') !== null ||
       target.closest("[data-composer-context-control]") !== null ||

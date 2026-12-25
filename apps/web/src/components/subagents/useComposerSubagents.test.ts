@@ -8,11 +8,13 @@ const state = vi.hoisted(() => ({
     environmentId: string;
     projectId: string;
   } | null,
+  popout: null as { environmentId: string; threadId: string } | null,
   draft: null as { environmentId: string; projectId: string } | null,
 }));
 vi.mock("react", () => ({ useMemo: (fn: () => unknown) => fn(), useEffect: () => undefined }));
 vi.mock("@tanstack/react-router", () => ({ useParams: () => ({}) }));
 vi.mock("../twoState/shownChatContext", () => ({ useRouteOrShownThreadRef: () => null }));
+vi.mock("~/threadPopoutStore", () => ({ useOwnThreadPopoutRef: () => state.popout }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
 vi.mock("~/state/entities", () => ({ useThreadShell: () => state.thread }));
 vi.mock("~/composerDraftStore", () => ({
@@ -56,6 +58,7 @@ beforeEach(() => {
   state.loaded = true;
   state.thread = { environmentId: "remote", projectId: "business-project" };
   state.draft = null;
+  state.popout = null;
 });
 
 it("sends the thread's environment and workspace instead of the window's selection", () => {

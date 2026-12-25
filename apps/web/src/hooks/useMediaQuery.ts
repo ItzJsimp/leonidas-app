@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { useOwnerWindow } from "../lib/ownerWindow";
+
 const BREAKPOINTS = {
   "2xl": 1536,
   "3xl": 1600,
@@ -67,17 +69,16 @@ export type MediaQueryInput = {
 export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): boolean {
   const mediaQuery = parseQuery(query);
 
+  // A chat pop-out answers for its own size, not the main window's.
+  const view = useOwnerWindow();
+
   const subscribe = (callback: () => void) => {
-    if (typeof window === "undefined") return () => {};
-    const mql = window.matchMedia(mediaQuery);
+    const mql = view.matchMedia(mediaQuery);
     mql.addEventListener("change", callback);
     return () => mql.removeEventListener("change", callback);
   };
 
-  const getSnapshot = () => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia(mediaQuery).matches;
-  };
+  const getSnapshot = () => view.matchMedia(mediaQuery).matches;
 
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

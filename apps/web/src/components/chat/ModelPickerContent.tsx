@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   getProviderReadiness,
@@ -204,6 +205,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onToggleModel,
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
+  const view = useOwnerWindow();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -830,10 +832,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       handleModelSelect(model.slug, model.instanceId);
     };
 
-    window.addEventListener("keydown", onWindowKeyDown, true);
+    view.addEventListener("keydown", onWindowKeyDown, true);
 
     return () => {
-      window.removeEventListener("keydown", onWindowKeyDown, true);
+      view.removeEventListener("keydown", onWindowKeyDown, true);
     };
   }, [
     handleModelSelect,
@@ -845,6 +847,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     selectableUnavailableInstanceIds,
     selectedInstanceId,
     sidebarInstanceEntries,
+    view,
   ]);
 
   useLayoutEffect(() => {

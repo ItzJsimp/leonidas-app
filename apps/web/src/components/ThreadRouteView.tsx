@@ -8,6 +8,7 @@ import { resolveDraftPromotionNavigationTarget, threadHasStarted } from "./ChatV
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
 import { SplitDropOverlay, SINGLE_PANE_ID } from "./split/SplitDropOverlay";
 import { SplitWorkspace } from "./split/SplitWorkspace";
+import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { SidebarInset } from "./ui/sidebar";
 import {
   finalizePromotedDraftThreadByRef,
@@ -18,6 +19,7 @@ import {
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { selectPaneCount, useSplitLayoutStore } from "../splitLayoutStore";
 import { useEnvironmentThreadRefs, useThreadRefs, useQuietThreadShell } from "../state/entities";
+import { useThreadPopout } from "../threadPopoutStore";
 import { useEnvironmentShellStatus } from "../state/shell";
 import { useEnvironmentThread } from "../state/threads";
 import {
@@ -166,8 +168,12 @@ export function ThreadRouteView({ target }: { target: ThreadRouteTarget }) {
     finalizePromotedDraftThreadByRef(target.threadRef);
   }, [draftThread, serverThreadStarted, target]);
 
+  const popout = useThreadPopout(target.kind === "server" ? target.threadRef : null);
+
   let view: React.ReactNode = null;
-  if (target.kind === "draft") {
+  if (popout) {
+    view = <PoppedOutThreadState threadRef={popout.threadRef} />;
+  } else if (target.kind === "draft") {
     if (draftSession) {
       view = (
         <ChatView

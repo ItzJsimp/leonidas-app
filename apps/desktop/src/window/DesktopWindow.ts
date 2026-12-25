@@ -36,6 +36,7 @@ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts"
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installSettingsWindowSupport } from "./SettingsWindow.ts";
+import { makeThreadPopouts } from "./ThreadPopouts.ts";
 
 const TITLEBAR_HEIGHT = 40;
 // Matches --workspace-topbar-height in apps/web/src/index.css. Native macOS
@@ -114,6 +115,10 @@ export class DesktopWindow extends Context.Service<
     // has keyboard focus, so with an embedded preview WebContentsView (or
     // DevTools) focused they zoom the guest page instead of the app UI.
     readonly zoomMain: (direction: MainWindowZoomDirection) => Effect.Effect<void>;
+    /** Lets the app's next `window.open("about:blank", name)` become a chat window. */
+    readonly allowThreadPopout: (name: string) => Effect.Effect<void>;
+    readonly revealThreadPopout: (name: string) => Effect.Effect<void>;
+    readonly isThreadPopout: (window: Electron.BrowserWindow) => Effect.Effect<boolean>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
@@ -308,6 +313,7 @@ export const make = Effect.gen(function* () {
   const runFork = Effect.runForkWith(context);
   const runPromise = Effect.runPromiseWith(context);
   let flushMainWindowBounds: Effect.Effect<void> = Effect.void;
+  const threadPopouts = makeThreadPopouts();
 
   const dismissConnectingSplash = Effect.gen(function* () {
     const splash = yield* Ref.getAndSet(splashWindowRef, Option.none());
@@ -331,7 +337,15 @@ export const make = Effect.gen(function* () {
     );
 
   const currentMainWindow = electronWindow.currentMainOrFirst.pipe(Effect.flatMap(withoutSplash));
-  const focusedMainWindow = electronWindow.focusedMainOrFirst.pipe(Effect.flatMap(withoutSplash));
+  // A chat window has no app of its own, so what it is asked to do goes to the main window.
+  const focusedMainWindow = electronWindow.focusedMainOrFirst.pipe(
+    Effect.flatMap(withoutSplash),
+    Effect.flatMap((window) =>
+      Option.isSome(window) && threadPopouts.has(window.value)
+        ? currentMainWindow
+        : Effect.succeed(window),
+    ),
+  );
 
   const zoomWindow = Effect.fn("desktop.window.zoomWindow")(function* (
     window: Electron.BrowserWindow,
@@ -342,6 +356,9 @@ export const make = Effect.gen(function* () {
       direction === "reset" ? 0 : webContents.getZoomLevel() + (direction === "in" ? 0.5 : -0.5),
     );
     if (environment.platform === "darwin") syncMacosWindowButtons(window);
+    for (const popout of threadPopouts.windows()) {
+      popout.webContents.setZoomLevel(webContents.getZoomLevel());
+    }
     // Chromium pushes the new level down to embedded guests, which would zoom
     // the previewed page along with the app UI. The preview browser keeps its
     // own zoom, so put each guest back where the preview left it.
@@ -617,16 +634,22 @@ export const make = Effect.gen(function* () {
       void runPromise(previewManager.prepareWebview(contents));
     });
 
+    const openSafeExternal = (url: string) => {
+      if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
+        void runPromise(electronShell.openExternal(url));
+      }
+    };
     installSettingsWindowSupport(
       window,
       applicationUrl,
       environment.preloadPath,
       environment.displayName,
-      (url) => {
-        if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
-          void runPromise(electronShell.openExternal(url));
-        }
-      },
+      openSafeExternal,
+      (details) =>
+        threadPopouts.answer(details, {
+          backgroundColor: window.getBackgroundColor(),
+          ...iconOption,
+        }),
     );
     // Electron's windowMenu close role owns CmdOrCtrl+W. Holding the
     // close-terminal shortcut can outlive the terminal that handled its first
@@ -650,10 +673,17 @@ export const make = Effect.gen(function* () {
       },
       // Keep the transparent window focused until the physical shortcut is
       // released so its remaining repeats cannot reach the next app.
-      concealWindow: () => concealPendingQuitWindow(window),
+      concealWindow: () => {
+        concealPendingQuitWindow(window);
+        for (const popout of threadPopouts.windows()) concealPendingQuitWindow(popout);
+      },
       quit: () => {
         void runPromise(electronApp.quit);
       },
+    });
+    threadPopouts.install(window, {
+      openExternal: openSafeExternal,
+      onInput: quitShortcutHandler,
     });
     window.webContents.on("before-input-event", (event, input) => {
       quitShortcutHandler(event, input);
@@ -1029,6 +1059,14 @@ export const make = Effect.gen(function* () {
       }
       yield* zoomWindow(window.value, direction);
     }),
+    allowThreadPopout: Effect.fn("desktop.window.allowThreadPopout")(function* (name) {
+      yield* Effect.sync(() => threadPopouts.allow(name));
+    }),
+    revealThreadPopout: Effect.fn("desktop.window.revealThreadPopout")(function* (name) {
+      const popout = threadPopouts.get(name);
+      if (popout) yield* electronWindow.reveal(popout).pipe(Effect.ignoreCause);
+    }),
+    isThreadPopout: (window) => Effect.sync(() => threadPopouts.has(window)),
     runMainContentsCommand: Effect.fn("desktop.window.runMainContentsCommand")(function* (command) {
       yield* Effect.annotateCurrentSpan({ command });
       // The registered main window, never the focused one: with an OAuth popup
@@ -1043,7 +1081,12 @@ export const make = Effect.gen(function* () {
     syncAppearance: Effect.gen(function* () {
       const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
       yield* electronWindow.syncAllAppearance((window) =>
-        syncWindowAppearance(window, shouldUseDarkColors, environment.platform),
+        // A chat window keeps the system title bar, which has no overlay to recolor.
+        threadPopouts.has(window)
+          ? Effect.sync(() =>
+              window.setBackgroundColor(getInitialWindowBackgroundColor(shouldUseDarkColors)),
+            )
+          : syncWindowAppearance(window, shouldUseDarkColors, environment.platform),
       );
     }).pipe(Effect.withSpan("desktop.window.syncAppearance")),
   });

@@ -8,11 +8,13 @@ import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 it("cancels an earlier step's pending auto-advance on revocation and resumes after a new grant", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const document = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal("document", document);
   vi.stubGlobal("window", {
+    document,
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
   });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
   const onToggleOption = vi.fn();
   const onSelectQuestionIndex = vi.fn();
   const onAdvance = vi.fn();

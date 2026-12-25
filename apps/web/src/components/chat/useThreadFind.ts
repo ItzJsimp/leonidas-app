@@ -7,6 +7,7 @@ import type {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { useDebouncedValue } from "~/state/queries";
@@ -96,7 +97,9 @@ export function useThreadFind({
     });
   });
   const close = useStableCallback(() => setState(CLOSED_FIND));
-  useEffect(() => subscribeThreadFindOpen(open), [open]);
+  // The command palette opens in the main window, so its find is not for a chat in its own window.
+  const inMainWindow = useOwnerWindow() === window;
+  useEffect(() => (inMainWindow ? subscribeThreadFindOpen(open) : undefined), [inMainWindow, open]);
   // A chat search result opens the thread on its word: the bar is filled and starts at that message.
   const openFromSearch = useStableCallback(
     (intent: NonNullable<ReturnType<typeof takeThreadFind>>) =>

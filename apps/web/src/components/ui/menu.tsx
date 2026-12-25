@@ -12,6 +12,7 @@ import {
   PHONE_SHEET_POSITIONER_CLASS,
   PHONE_SHEET_SHAPE_CLASS,
 } from "./phoneSheet";
+import { usePortalContainer } from "./portal-container";
 
 const Menu = MenuPrimitive.Root;
 
@@ -46,7 +47,7 @@ function MenuPopup({
   keepMounted?: boolean;
 }) {
   return (
-    <MenuPrimitive.Portal keepMounted={keepMounted}>
+    <MenuPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A phone shows the menu as a bottom sheet over a dimmed screen. */}
       <MenuPrimitive.Backdrop className={PHONE_SHEET_BACKDROP_CLASS} data-slot="menu-backdrop" />
       <MenuPrimitive.Positioner

@@ -64,6 +64,17 @@ including for remote connections. An unavailable or stale response shows Offline
 an environment connection failure shows Disconnected. This card provides status only.
 Recording controls and transcripts remain in Scribe. Mobile has no Command Center card.
 
+## Open a chat in its own window
+
+In the desktop app, right-click a chat and pick **Open in its own window**. The chat
+moves to a small window with its messages, draft, terminal and side panel. The main
+window stays free for other work, and you can minimize it.
+
+To move the chat back, close its window, or right-click the chat and pick **Return
+to main window**. Web pages and devices in the side panel open only in the main
+window. Closing the main window closes the chat windows too. A browser does not
+offer this action.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work.

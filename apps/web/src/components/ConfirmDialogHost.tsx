@@ -7,6 +7,7 @@ import {
   respondToConfirmDialog,
   subscribeConfirmDialog,
 } from "../confirmDialog";
+import { useWorkingThreadPopout } from "../threadPopoutStore";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -59,6 +60,8 @@ export function ConfirmDialogHost() {
   );
 
   useEffect(() => registerConfirmDialogHost(), []);
+  // The question shows in the window the user is working in.
+  const popout = useWorkingThreadPopout();
 
   const copy = resolveConfirmDialogCopy(state.status === "idle" ? "" : state.message);
   const confirmVariant = state.status === "idle" ? "default" : state.variant;
@@ -75,7 +78,7 @@ export function ConfirmDialogHost() {
         if (!open) completeConfirmDialogClose();
       }}
     >
-      <AlertDialogPopup>
+      <AlertDialogPopup portalContainer={popout?.popups}>
         <AlertDialogHeader>
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           {copy.description ? (

@@ -13,6 +13,7 @@ import {
   PHONE_SHEET_POSITIONER_CLASS,
   PHONE_SHEET_SHAPE_CLASS,
 } from "./phoneSheet";
+import { usePortalContainer } from "./portal-container";
 
 const Select = SelectPrimitive.Root;
 
@@ -134,7 +135,7 @@ function SelectPopup({
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={usePortalContainer()}>
       <SelectPrimitive.Backdrop
         className={PHONE_SHEET_BACKDROP_CLASS}
         data-slot="select-backdrop"

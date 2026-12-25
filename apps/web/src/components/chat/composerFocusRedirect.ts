@@ -1,3 +1,5 @@
+import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
+
 // Type-to-focus: printable keys and pastes that land on no editable target go to
 // the composer, so the user can start typing anywhere in the chat.
 
@@ -43,7 +45,7 @@ function eventPathContainsSelector(event: Event, selector: string): boolean {
   if (path.length === 0 && event.target) {
     path.push(event.target);
   }
-  return path.some((target) => target instanceof Element && target.closest(selector));
+  return path.some((target) => isElementOfAnyWindow(target) && target.closest(selector));
 }
 
 const SECRET_REQUEST_SELECTOR = '[data-v2-item-type="secret_request"]';
@@ -55,7 +57,7 @@ function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
-  if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
+  if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
   return true;
 }
 

@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
+import { usePortalContainer } from "./portal-container";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -76,7 +77,7 @@ function SheetPopup({
   const instant = transitionDurationMs === 0;
 
   return (
-    <SheetPortal keepMounted={keepMounted}>
+    <SheetPortal container={usePortalContainer()} keepMounted={keepMounted}>
       <SheetBackdrop
         className={cn(
           elevated && "z-50",

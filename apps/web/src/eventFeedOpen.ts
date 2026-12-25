@@ -4,6 +4,7 @@ import type { useNavigate } from "@tanstack/react-router";
 
 import { toastManager } from "./components/ui/toast";
 import { readThreadShell } from "./state/entities";
+import { revealThreadPopout } from "./threadPopoutStore";
 import { ensureLocalApi } from "./localApi";
 
 /** What a click on an event opens: its first button, else its target. Never runs a command. */
@@ -33,6 +34,8 @@ export function openFeedEvent(
       toastManager.add({ type: "info", title: "This chat is no longer available" });
       return;
     }
+    // A chat in its own window comes forward there.
+    if (revealThreadPopout(scopeThreadRef(environmentId, target.thread as ThreadId))) return;
     void navigate({
       to: "/$environmentId/$threadId",
       params: { environmentId, threadId: target.thread as ThreadId },

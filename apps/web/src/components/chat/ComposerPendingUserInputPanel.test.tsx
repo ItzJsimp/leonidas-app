@@ -1,6 +1,6 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   buildSkippedPendingUserInputDraftAnswer,
@@ -8,6 +8,9 @@ import {
 } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+
+beforeEach(() => vi.stubGlobal("window", {}));
+afterEach(() => vi.unstubAllGlobals());
 
 const prompt: PendingUserInput = {
   requestId: RuntimeRequestId.make("user-input-1"),

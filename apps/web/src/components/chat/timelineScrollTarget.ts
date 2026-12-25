@@ -1,9 +1,11 @@
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+
 export function isTimelineScrollTarget(
   target: EventTarget | null,
   timeline: HTMLElement,
   deltaY: number,
 ): boolean {
-  if (!(target instanceof Element) || !timeline.contains(target) || deltaY === 0) return false;
+  if (!isElementOfAnyWindow(target) || !timeline.contains(target) || deltaY === 0) return false;
 
   for (
     let element: Element | null = target;

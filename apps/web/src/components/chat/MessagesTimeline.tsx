@@ -1,3 +1,4 @@
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { AudioPreviewUnmountContext } from "../files/AudioPreview";
 
 import { useStableHandoffRuns, type TimelineRun } from "./useStableHandoffRuns";
@@ -864,7 +865,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       if (
         ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key) &&
         !(
-          event.target instanceof Element &&
+          isElementOfAnyWindow(event.target) &&
           event.target.closest("input, textarea, [contenteditable=true]")
         )
       )

@@ -38,11 +38,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-09-05T00:00:00.000Z"));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const document = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal("document", document);
   vi.stubGlobal("window", {
+    document,
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
   });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
 
 afterEach(async () => {

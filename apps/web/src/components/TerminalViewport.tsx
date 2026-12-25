@@ -78,9 +78,9 @@ import { userErrorToastFields } from "~/lib/userErrorToast";
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
 
-export function maxDrawerHeight(): number {
+export function maxDrawerHeight(view: Window = window): number {
   if (typeof window === "undefined") return DEFAULT_THREAD_TERMINAL_HEIGHT;
-  return Math.max(MIN_DRAWER_HEIGHT, Math.floor(window.innerHeight * MAX_DRAWER_HEIGHT_RATIO));
+  return Math.max(MIN_DRAWER_HEIGHT, Math.floor(view.innerHeight * MAX_DRAWER_HEIGHT_RATIO));
 }
 
 export function clampDrawerHeight(height: number, maxHeight = maxDrawerHeight()): number {
@@ -588,7 +588,7 @@ export function TerminalViewport({
       if (
         hasTerminalWriteAccess() &&
         visibleRef.current &&
-        mount.contains(document.activeElement)
+        mount.contains(mount.ownerDocument.activeElement)
       ) {
         terminal.focus();
       }
@@ -626,11 +626,12 @@ export function TerminalViewport({
         }
         const { lineStart, lineEnd } = terminalSelectionLineRange(selectionPosition);
         const bounds = mountElement.getBoundingClientRect();
+        const view = mountElement.ownerDocument.defaultView ?? window;
         const position = resolveSelectionActionPosition({
           bounds,
           selectionRect: activeTerminal.getSelectionEndClientRect(),
           pointer,
-          viewport: { width: window.innerWidth, height: window.innerHeight },
+          viewport: { width: view.innerWidth, height: view.innerHeight },
         });
         return {
           position,
@@ -977,7 +978,7 @@ export function TerminalViewport({
 
     return () => {
       cancelled = true;
-      const hadFocus = mount.contains(document.activeElement);
+      const hadFocus = mount.contains(mount.ownerDocument.activeElement);
       teardown?.();
       if (hasTerminalWriteAccess() && hadFocus && mount.isConnected) {
         mount.focus({ preventScroll: true });

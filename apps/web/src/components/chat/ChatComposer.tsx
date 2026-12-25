@@ -22,6 +22,7 @@ import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { usePromptPrediction } from "./usePromptPrediction";
 import { type ComposerSession } from "./composerSession";
 import { useComposerHeldRequestIds } from "./composerTypingGuard";
+import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -1479,6 +1480,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
    * the next draft.
    */
   const pendingImageCompressionsRef = useRef<Map<string, number>>(new Map());
+  // The window that shows this composer: the main window, or the chat's own window.
+  const view = useOwnerWindow();
   const isRevertingCheckpointRef = useRef(isRevertingCheckpoint);
   isRevertingCheckpointRef.current = isRevertingCheckpoint;
 
@@ -1491,7 +1494,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
-        event.target instanceof Node &&
+        isElementOfAnyWindow(event.target) &&
         composerFormRef.current?.contains(event.target) &&
         isPasteAsTextShortcut(event, isMacPlatform(navigator.platform))
       ) {
@@ -1502,7 +1505,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       pasteAsTextShortcutUntilRef.current = 0;
     };
     const onDesktopPasteAsText = () => {
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       const blocksPasteToFocus =
         activeElement instanceof Element &&
         activeElement.closest(
@@ -1515,15 +1518,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         armPasteAsTextShortcut();
       }
     };
-    window.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", onBlur);
+    view.addEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
+    view.addEventListener("keydown", onKeyDown, true);
+    view.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("blur", onBlur);
+      view.removeEventListener(DESKTOP_PASTE_AS_TEXT_EVENT, onDesktopPasteAsText);
+      view.removeEventListener("keydown", onKeyDown, true);
+      view.removeEventListener("blur", onBlur);
     };
-  }, []);
+  }, [view]);
 
   // ------------------------------------------------------------------
   // Derived: composer send state
@@ -3166,12 +3169,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       window.cancelAnimationFrame(composerBlurFrameRef.current);
       composerBlurFrameRef.current = null;
     }
-    const activeElement = document.activeElement;
+    const activeElement = view.document.activeElement;
     if (activeElement instanceof HTMLElement) {
       activeElement.blur();
     }
     setIsComposerFocused(false);
-  }, [isMobileViewport, setIsComposerFocused]);
+  }, [isMobileViewport, setIsComposerFocused, view]);
 
   const shouldBlurMobileComposerOnSubmit = useCallback(() => {
     if (!isMobileViewport) return false;
@@ -4366,13 +4369,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         windowRefocusInFlightRef.current = false;
       });
     };
-    window.addEventListener("focus", onWindowFocus);
+    view.addEventListener("focus", onWindowFocus);
     return () => {
-      window.removeEventListener("focus", onWindowFocus);
+      view.removeEventListener("focus", onWindowFocus);
       if (frame !== null) window.cancelAnimationFrame(frame);
       windowRefocusInFlightRef.current = false;
     };
-  }, [isComposerScrollCollapsed]);
+  }, [isComposerScrollCollapsed, view]);
 
   useEffect(() => {
     if (!canTrackComposerScrollGesture) return;
@@ -4385,7 +4388,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       resetComposerScrollGesture(composerScrollGestureRef.current);
     };
     const handleTimelineWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || !(event.target instanceof Element)) {
+      if (event.ctrlKey || !isElementOfAnyWindow(event.target)) {
         return;
       }
 
@@ -4433,14 +4436,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setIsComposerScrollCollapsed(true);
     };
 
-    document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
+    view.document.addEventListener("wheel", handleTimelineWheel, { capture: true, passive: true });
     return () => {
-      document.removeEventListener("wheel", handleTimelineWheel, true);
+      view.document.removeEventListener("wheel", handleTimelineWheel, true);
       finishScrollGesture();
     };
   }, [
     activeThreadId,
     canTrackComposerScrollGesture,
+    view,
     getTimelineScrollableNode,
     isTimelineAtLogicalEnd,
     setIsComposerScrollCollapsed,
@@ -4813,10 +4817,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       void stashCurrentPrompt();
     };
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
+    view.addEventListener("keydown", handler, true);
+    return () => view.removeEventListener("keydown", handler, true);
   }, [
     activePendingProgress,
+    view,
     isComposerModelPickerOpen,
     keybindings,
     pendingUserInputs.length,
@@ -5432,9 +5437,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const onWindowDragEnd = () => {
       setIsDragOverComposer(false);
     };
-    window.addEventListener("dragend", onWindowDragEnd);
-    return () => window.removeEventListener("dragend", onWindowDragEnd);
-  }, [isDragOverComposer]);
+    view.addEventListener("dragend", onWindowDragEnd);
+    return () => view.removeEventListener("dragend", onWindowDragEnd);
+  }, [isDragOverComposer, view]);
   const handleInterruptPrimaryAction = useCallback(() => {
     void onInterrupt();
   }, [onInterrupt]);
@@ -5457,12 +5462,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       const composerSurface = composerSurfaceRef.current;
       const composerForm = composerFormRef.current;
-      const activeElement = document.activeElement;
+      const activeElement = view.document.activeElement;
       if (isInsideRestingComposerControlScope(activeElement)) {
         return;
       }
       if (
-        activeElement instanceof Node &&
+        activeElement !== null &&
         ((composerSurface && composerSurface.contains(activeElement)) ||
           (composerForm && composerForm.contains(activeElement)))
       ) {
@@ -5470,7 +5475,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       setIsComposerFocused(false);
     });
-  }, [isMobileViewport, setIsComposerFocused]);
+  }, [isMobileViewport, setIsComposerFocused, view]);
 
   useEffect(() => {
     return () => {

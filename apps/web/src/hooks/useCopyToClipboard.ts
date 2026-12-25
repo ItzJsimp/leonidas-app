@@ -4,6 +4,7 @@ import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
 } from "@t3tools/shared/composerContextClipboard";
+import { focusedClipboard, focusedDocument } from "../threadPopoutStore";
 import { useStableCallback } from "./useStableCallback";
 
 export class ClipboardApiUnavailableError extends Schema.TaggedError<ClipboardApiUnavailableError>()(
@@ -56,9 +57,11 @@ function writeTextWithExecCommand(
   value: string,
   extraFlavors?: Readonly<Record<string, string>>,
 ): boolean {
-  if (typeof document === "undefined" || typeof document.execCommand !== "function") return false;
+  if (typeof document === "undefined") return false;
+  const page = focusedDocument();
+  if (typeof page.execCommand !== "function") return false;
 
-  const textarea = document.createElement("textarea");
+  const textarea = page.createElement("textarea");
   textarea.value = value;
   textarea.setAttribute("readonly", "");
   textarea.setAttribute("aria-hidden", "true");
@@ -68,7 +71,7 @@ function writeTextWithExecCommand(
   textarea.style.opacity = "0";
   textarea.style.fontSize = "16px";
 
-  const previouslyFocused = document.activeElement;
+  const previouslyFocused = page.activeElement;
   const copy = (event: ClipboardEvent) => {
     if (!extraFlavors || !event.clipboardData) return;
     event.clipboardData.setData("text/plain", value);
@@ -76,13 +79,13 @@ function writeTextWithExecCommand(
       event.clipboardData.setData(type, data);
     event.preventDefault();
   };
-  document.body.appendChild(textarea);
+  page.body.appendChild(textarea);
   textarea.addEventListener("copy", copy);
   try {
     textarea.focus({ preventScroll: true });
     textarea.select();
     textarea.setSelectionRange(0, value.length);
-    return document.execCommand("copy");
+    return page.execCommand("copy");
   } catch {
     return false;
   } finally {
@@ -123,7 +126,8 @@ export async function writeTextToClipboard(
       ),
     };
 
-  if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+  const clipboard = typeof navigator === "undefined" ? undefined : focusedClipboard();
+  if (!clipboard?.writeText) {
     if (writeTextWithExecCommand(value, extraFlavors)) return true;
     throw new ClipboardApiUnavailableError({
       target,
@@ -131,9 +135,9 @@ export async function writeTextToClipboard(
   }
 
   try {
-    if (extraFlavors && typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+    if (extraFlavors && typeof ClipboardItem !== "undefined" && clipboard.write) {
       try {
-        await navigator.clipboard.write([
+        await clipboard.write([
           new ClipboardItem({
             "text/plain": new Blob([value], { type: "text/plain" }),
             ...Object.fromEntries(
@@ -150,7 +154,7 @@ export async function writeTextToClipboard(
         const html = extraFlavors["text/html"];
         if (html) {
           try {
-            await navigator.clipboard.write([
+            await clipboard.write([
               new ClipboardItem({
                 "text/plain": new Blob([value], { type: "text/plain" }),
                 "text/html": new Blob([html], { type: "text/html" }),
@@ -161,7 +165,7 @@ export async function writeTextToClipboard(
         }
       }
     }
-    await navigator.clipboard.writeText(value);
+    await clipboard.writeText(value);
     return true;
   } catch (cause) {
     throw new ClipboardWriteError({
@@ -172,18 +176,18 @@ export async function writeTextToClipboard(
 }
 
 export async function readTextFromClipboard(target = "text"): Promise<string> {
-  if (
-    typeof window === "undefined" ||
-    typeof navigator === "undefined" ||
-    !navigator.clipboard?.readText
-  ) {
+  const clipboard =
+    typeof window === "undefined" || typeof navigator === "undefined"
+      ? undefined
+      : focusedClipboard();
+  if (!clipboard?.readText) {
     throw new ClipboardReadUnavailableError({
       target,
     });
   }
 
   try {
-    return await navigator.clipboard.readText();
+    return await clipboard.readText();
   } catch (cause) {
     throw new ClipboardReadError({
       target,

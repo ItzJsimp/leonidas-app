@@ -25,13 +25,16 @@ import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
+import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import {
+  allowThreadPopout,
   getLocalEnvironmentBootstraps,
   getRelayTelemetryEnabled,
   getWindowFullscreenState,
   pasteAsText,
   pickProjectFavicon,
   probeRemoteEditors,
+  revealThreadPopout,
   revealWindow,
 } from "./window.ts";
 
@@ -240,6 +243,7 @@ describe("pasteAsText", () => {
     () => {
       const paste = vi.fn();
       const mainPaste = vi.fn();
+      const chatWindow = {} as unknown as Electron.BrowserWindow;
       const window = {
         webContents: { id: 42, paste: mainPaste },
         isDestroyed: () => false,
@@ -257,25 +261,62 @@ describe("pasteAsText", () => {
         ownerWindow.mockReturnValue({}); // A focused PiP/other BrowserWindow.
         yield* pasteAsText.handler(undefined, { sender: { id: 42 } });
         assert.equal(paste.mock.calls.length, 1);
+        ownerWindow.mockReturnValue(chatWindow);
+        yield* pasteAsText.handler(undefined, { sender: { id: 42 } });
+        assert.equal(paste.mock.calls.length, 2);
         ownerWindow.mockReturnValue(null); // Detached contents.
         yield* pasteAsText.handler(undefined, { sender: { id: 42 } });
-        assert.equal(paste.mock.calls.length, 1);
+        assert.equal(paste.mock.calls.length, 2);
         ownerWindow.mockReturnValue(window);
         focusedWebContents.mockReturnValue({ paste, isDestroyed: () => true });
         yield* pasteAsText.handler(undefined, { sender: { id: 42 } });
-        assert.equal(paste.mock.calls.length, 1);
+        assert.equal(paste.mock.calls.length, 2);
         focusedWebContents.mockReturnValue(null);
         yield* pasteAsText.handler(undefined, { sender: { id: 42 } });
-        assert.equal(paste.mock.calls.length, 1);
+        assert.equal(paste.mock.calls.length, 2);
       }).pipe(
         Effect.provide(
-          Layer.mock(ElectronWindow.ElectronWindow)({
-            main: Effect.succeedSome(window),
-          }),
+          Layer.merge(
+            Layer.mock(ElectronWindow.ElectronWindow)({
+              main: Effect.succeedSome(window),
+            }),
+            Layer.mock(DesktopWindow.DesktopWindow)({
+              isThreadPopout: (candidate) => Effect.succeed(candidate === chatWindow),
+            }),
+          ),
         ),
       );
     },
   );
+});
+
+describe("chat window requests", () => {
+  it.effect("opens and raises a chat window only for the main window", () => {
+    const window = {
+      webContents: { id: 42 },
+      isDestroyed: () => false,
+    } as unknown as Electron.BrowserWindow;
+    const allow = vi.fn(() => Effect.void);
+    const reveal = vi.fn(() => Effect.void);
+    return Effect.gen(function* () {
+      yield* allowThreadPopout.handler("chat", { sender: { id: 99 } });
+      yield* revealThreadPopout.handler("chat", { sender: { id: 99 } });
+      assert.equal(allow.mock.calls.length + reveal.mock.calls.length, 0);
+      yield* allowThreadPopout.handler("chat", { sender: { id: 42 } });
+      yield* revealThreadPopout.handler("chat", { sender: { id: 42 } });
+      assert.deepEqual([allow.mock.calls, reveal.mock.calls], [[["chat"]], [["chat"]]]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          Layer.mock(ElectronWindow.ElectronWindow)({ main: Effect.succeedSome(window) }),
+          Layer.mock(DesktopWindow.DesktopWindow)({
+            allowThreadPopout: allow,
+            revealThreadPopout: reveal,
+          }),
+        ),
+      ),
+    );
+  });
 });
 
 describe("revealWindow", () => {

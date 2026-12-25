@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { LegendListRef } from "@legendapp/list/react";
 import type { RunId } from "@t3tools/contracts";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
@@ -37,6 +38,7 @@ export function useAssistantCitationTarget({
   const [ready, setReady] = useState<AssistantCitationTarget | null>(null);
   const [finishedKey, setFinishedKey] = useState<string | null>(null);
   const [listLoaded, setListLoaded] = useState(false);
+  const view = useOwnerWindow();
   const onListLoad = useCallback(() => setListLoaded(true), []);
   const navigationRef = useRef<{
     target: AssistantCitationTarget;
@@ -164,17 +166,17 @@ export function useAssistantCitationTarget({
       if (event.deltaY !== 0) dismiss(true);
     };
     const onNavigation = () => dismiss(true);
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onNavigation, true);
+    view.document.addEventListener("keydown", onKeyDown);
+    view.document.addEventListener("pointerdown", onNavigation, true);
     viewport?.addEventListener("wheel", onWheel, { passive: true });
     viewport?.addEventListener("touchmove", onNavigation, { passive: true });
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onNavigation, true);
+      view.document.removeEventListener("keydown", onKeyDown);
+      view.document.removeEventListener("pointerdown", onNavigation, true);
       viewport?.removeEventListener("wheel", onWheel);
       viewport?.removeEventListener("touchmove", onNavigation);
     };
-  }, [onManualNavigation, request, viewport]);
+  }, [onManualNavigation, request, viewport, view]);
 
   const target = ready?.key === request?.key ? ready : null;
   const positioning = request !== null && finishedKey !== request.key;

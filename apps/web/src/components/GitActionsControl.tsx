@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -994,6 +995,7 @@ export default function GitActionsControl({
   const canChangeThreadBranch = canWriteSourceControl && (isLocalDraftThread || canOperateThread);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
+  const view = useOwnerWindow();
   const [dialogCommitMessage, setDialogCommitMessage] = useState("");
   const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(new Set());
   const [isEditingFiles, setIsEditingFiles] = useState(false);
@@ -1194,17 +1196,17 @@ export default function GitActionsControl({
       }
     };
 
-    window.addEventListener("focus", scheduleRefreshCurrentGitStatus);
+    view.addEventListener("focus", scheduleRefreshCurrentGitStatus);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       if (refreshTimeout !== null) {
         window.clearTimeout(refreshTimeout);
       }
-      window.removeEventListener("focus", scheduleRefreshCurrentGitStatus);
+      view.removeEventListener("focus", scheduleRefreshCurrentGitStatus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [activeEnvironmentId, gitCwd, refreshVcsStatus]);
+  }, [activeEnvironmentId, gitCwd, refreshVcsStatus, view]);
 
   // Not an effect event: retained toast actions must stay bound to the checkout and
   // thread of the render that created them, not follow later selections.

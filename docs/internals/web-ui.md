@@ -55,6 +55,17 @@ acts on the render it started in. A function that a child calls during render, o
 `await`, comes from a module-level factory memoized on its inputs, so its closure keeps only
 those inputs.
 
+## Chat windows
+
+A chat in its own window (`threadPopoutStore.ts`, `ThreadPopoutHost.tsx`) is an empty desktop
+window that the main page draws into with a portal. It shares the main page's connection, drafts and
+stores. The globals `window` and `document` therefore name the wrong window for part of the app:
+
+- In a component, take the window from `useOwnerWindow()` for sizes, listeners, focus and selection.
+- In event-time code outside the React tree, use `focusedDocument()` or `focusedClipboard()`.
+- Mount popups in `usePortalContainer()`. The shared `ui/` primitives already do.
+- Use `isElementOfAnyWindow(target)` in place of `target instanceof Element`.
+
 ## React Compiler
 
 The compiler memoizes a component or hook only when it can prove the code follows React's rules.
