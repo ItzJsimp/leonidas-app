@@ -14,11 +14,13 @@ function setup(files: Record<string, string> | null, legacy: string | null = nul
   const io: VaultNotebookIo = {
     list: async () => ({
       exists: state.disk !== null,
-      notes: Object.entries(state.disk ?? {}).map(([name, contents]) => ({
-        path: `.leonidas/vault/${name}`,
-        contents,
-        updatedAt: 1,
-      })),
+      notes: Object.entries(state.disk ?? {})
+        .filter(([name]) => name.endsWith(".md"))
+        .map(([name, contents]) => ({
+          path: `.leonidas/vault/${name}`,
+          contents,
+          updatedAt: 1,
+        })),
     }),
     write: async (path, contents, expected) => {
       if (state.fail) return "failed";
@@ -145,7 +147,47 @@ describe("VaultNotebook", () => {
     expect(state.disk).toBeNull();
     notebook.edit(notebook.getSnapshot().notes[0]!.path, "# Mine");
     await settle();
-    expect(Object.keys(state.disk ?? {})).toHaveLength(count);
+    expect(Object.keys(state.disk ?? {}).filter((name) => name.endsWith(".md"))).toHaveLength(
+      count,
+    );
+  });
+
+  it("makes Git ignore a new vault before the first note is on disk", async () => {
+    const { state, notebook } = setup(null);
+    const written: string[] = [];
+    state.onWrite = (name) => written.push(name);
+    await notebook.load();
+    notebook.create();
+    await settle();
+    expect(written[0]).toBe(".gitignore");
+    expect(state.disk?.[".gitignore"]).toBe("*\n");
+  });
+
+  it("does not put the ignore file back after the user removes it to share notes", async () => {
+    const { state, notebook } = setup(null);
+    await notebook.load();
+    notebook.create();
+    await settle();
+    delete state.disk![".gitignore"];
+    notebook.create();
+    await settle();
+    await notebook.load();
+    notebook.create();
+    await settle();
+    expect(state.disk).not.toHaveProperty(".gitignore");
+  });
+
+  it("writes no note while the ignore file cannot be saved", async () => {
+    const { state, notebook } = setup(null);
+    await notebook.load();
+    state.fail = true;
+    notebook.create();
+    await settle();
+    expect(notebook.getSnapshot().error).toBe("save");
+    state.fail = false;
+    await notebook.retry();
+    expect(notebook.getSnapshot().error).toBeNull();
+    expect(Object.keys(state.disk ?? {})[0]).toBe(".gitignore");
   });
 
   it("moves notes from the old browser storage to files once", async () => {

@@ -61,6 +61,8 @@ export class VaultNotebook {
   private work: Promise<void> = Promise.resolve();
   /** Starter notes stay in memory until the first edit, so a look at the Vault writes no files. */
   private untouchedStarters = false;
+  /** Set only for a vault with no folder, so a user who removes the ignore file keeps it removed. */
+  private needsGitignore = false;
 
   constructor(private readonly io: VaultNotebookIo) {}
 
@@ -82,6 +84,7 @@ export class VaultNotebook {
         return;
       }
       this.adopt(listed);
+      this.needsGitignore = !listed.exists;
       const legacy = this.legacyNotes();
       for (const note of legacy) {
         this.files.set(this.freePath(nameOf(note.path)), {
@@ -169,6 +172,17 @@ export class VaultNotebook {
 
   private async saveAll(): Promise<boolean> {
     if (this.untouchedStarters) return true;
+    // Notes can be private. The ignore file goes first, so Git never sees a note without it.
+    if (this.needsGitignore) {
+      const result = await this.io
+        .write(`${VAULT_NOTES_DIRECTORY}/.gitignore`, "*\n", undefined)
+        .catch(() => "failed" as const);
+      if (result !== "saved") {
+        this.publish("save");
+        return false;
+      }
+      this.needsGitignore = false;
+    }
     let ok = true;
     for (const [path, file] of this.files) {
       if (file.contents === file.base) continue;
