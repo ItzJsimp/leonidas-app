@@ -15,6 +15,7 @@ import { readDailyReview, reopenProofClose } from "./taskBoard/dailyReview.ts";
 import { isPathInRoot } from "./taskBoard/aiosWorkspaces.ts";
 import * as WorkspacePictures from "./taskBoard/workspacePictures.ts";
 import * as TaskBoardService from "./taskBoard/TaskBoardService.ts";
+import { makeWorkspaceVersioner } from "./taskBoard/workspaceVersion.ts";
 import * as AreaSyncService from "./areaSync/AreaSyncService.ts";
 import { syncTeachStatus } from "./teachStatus/teachStatus.ts";
 import { SpawnApprovals } from "./subagents/SpawnApprovals.ts";
@@ -714,6 +715,9 @@ type WsRpcHandlerServices =
   | TraceDiagnostics.TraceDiagnostics
   | WorkspacePaths.WorkspacePaths;
 type WsRpcHandlers = HandlerMap<RpcGroup.Rpcs<typeof ServerWsRpcGroup>, WsRpcHandlerServices>;
+// Shared by every connection, so two clients on one board compare against one copy.
+const versionWorkspaceReply = makeWorkspaceVersioner();
+
 // Replaying each intervening event costs a shell refetch; past this gap a
 // single O(active-threads) snapshot is cheaper and bounded.
 const SHELL_RESUME_MAX_GAP = 1_000;
@@ -3507,6 +3511,8 @@ export const layerWsRpc = (
                 ? snapshot
                 : { ...snapshot, tasks: onlyCardsLinkedTo(snapshot.tasks, input.threadId) },
             ),
+            // Last, so the version names exactly what this request's filters leave.
+            Effect.map((snapshot) => versionWorkspaceReply(input, snapshot)),
           ),
         [WS_METHODS.taskBoardCardUpdate]: (input) =>
           allTaskBoardProjects.pipe(

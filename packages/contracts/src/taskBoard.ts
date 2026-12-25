@@ -310,6 +310,8 @@ export const TaskBoardWorkspaceSnapshot = Schema.Struct({
   roadmaps: Schema.optional(Schema.Array(TaskBoardRoadmap)),
   // Read from `leonidas.team.json` in the project folders; empty when no project defines a team.
   team: Schema.optional(Schema.Array(TaskBoardTeamMember)),
+  // Names this content, without `checkedAt`. Sent only to a client that sent `knownVersion`.
+  version: Schema.optional(Schema.String),
 });
 export type TaskBoardWorkspaceSnapshot = typeof TaskBoardWorkspaceSnapshot.Type;
 
@@ -326,6 +328,25 @@ export const TaskBoardWorkspaceInput = Schema.Struct({
   projectId: Schema.optional(ProjectId),
 });
 export type TaskBoardWorkspaceInput = typeof TaskBoardWorkspaceInput.Type;
+
+export const TaskBoardWorkspaceRequest = Schema.Struct({
+  ...TaskBoardWorkspaceInput.fields,
+  // The `version` of the board the client holds, or "" when it holds none. An older server
+  // ignores it and sends the whole board.
+  knownVersion: Schema.optional(Schema.String),
+});
+
+// The board the client named is still current. Only a request with `knownVersion` gets this.
+export const TaskBoardWorkspaceUnchanged = Schema.Struct({
+  unchanged: Schema.Literal(true),
+  version: Schema.String,
+});
+
+export const TaskBoardWorkspaceReply = Schema.Union([
+  TaskBoardWorkspaceSnapshot,
+  TaskBoardWorkspaceUnchanged,
+]);
+export type TaskBoardWorkspaceReply = typeof TaskBoardWorkspaceReply.Type;
 
 /** A calendar day on the client's clock, `YYYY-MM-DD`. */
 const LocalDay = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
