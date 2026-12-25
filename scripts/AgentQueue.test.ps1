@@ -207,7 +207,28 @@ try {
         Assert ($r -and $r.Exit -eq 0 -and $r.Out -match 'result: landed') 'a waiting caller takes over after the lander dies'
         Assert ($r.Out -match 'already queued: task/iota') 'the waiting caller reuses the existing entry'
     } finally { Pop-Location }
-    # 9. New-ReadyWorktree.ps1 parks one installed worktree, never a second one and never a failed one; a claim takes it.
+    # 9. The real gate runs the short text checks first: a bad release note is red before Test-DevTip.ps1 starts.
+    $env:LEONIDAS_QUEUE_GATE_SCRIPT = $null
+    $slow = Join-Path $root 'slow-gate-ran'
+    Push-Location $repo
+    try {
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task kappa -Owner agent-9 | Out-Null
+        $wtK = (Get-Content (Join-Path $claims 'kappa.json') -Raw | ConvertFrom-Json).worktree
+        New-Item -ItemType Directory -Force (Join-Path $wtK 'scripts') | Out-Null
+        Set-Content (Join-Path $wtK 'scripts/check-release-notes.ts') 'process.stderr.write("no release note"); process.exitCode = 1;'
+        Set-Content (Join-Path $wtK 'scripts/check-reviewer-pass.ts') ''
+        Set-Content (Join-Path $wtK 'scripts/check-guides.ts') ''
+        Set-Content (Join-Path $wtK 'scripts/Test-DevTip.ps1') "param(`$Worktree, `$Base) Set-Content '$slow' x; [pscustomobject]@{ Status = 'green'; FailKeys = @(); Notes = @() }"
+        G $wtK add scripts; G $wtK commit -q -m 'kappa work'
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/kappa -Task kappa -Wait -WaitMinutes 1 | Out-String
+        Assert ($out -match 'result: red' -and $out -match 'release-notes') 'a bad release note is red'
+        Assert (-not (Test-Path $slow)) 'the slow gate does not start after a failed text check'
+        Set-Content (Join-Path $wtK 'scripts/check-release-notes.ts') ''
+        G $wtK add scripts; G $wtK commit -q -m 'kappa note'
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/kappa -Task kappa -Wait -WaitMinutes 1 | Out-String
+        Assert ($out -match 'result: landed' -and (Test-Path $slow)) 'the slow gate still runs when the text checks pass'
+    } finally { Pop-Location }
+    # 10. New-ReadyWorktree.ps1 parks one installed worktree, never a second one and never a failed one; a claim takes it.
     $pool = Join-Path $repo '.git/leonidas-pool'
     $bin = Join-Path $repo 'node_modules/.bin'
     New-Item -ItemType Directory -Force $bin | Out-Null
