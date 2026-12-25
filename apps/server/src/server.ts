@@ -738,7 +738,14 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(layerLocalModels),
   Layer.provideMerge(Layer.merge(AttachmentArchive.layer, SubagentRuns.layer)),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
-  Layer.provideMerge(Layer.mergeAll(ProjectStore.layer, ThreadSearch.layer, ThreadDigests.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ProjectStore.layer,
+      ProjectionStoreV2.layer,
+      ThreadSearch.layer,
+      ThreadDigests.layer,
+    ),
+  ),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),
   Layer.provideMerge(layerGit),
