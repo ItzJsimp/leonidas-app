@@ -5,6 +5,8 @@ import {
   ScribeEngineError,
   TaskBoardReadError,
 } from "@t3tools/contracts";
+// @effect-diagnostics-next-line nodeBuiltinImport:off - one id per process, made before any layer exists.
+import * as NodeCrypto from "node:crypto";
 import * as DevPreviewService from "./devPreview/DevPreviewService.ts";
 import * as ImageService from "./images/ImageService.ts";
 import * as LocalModelsService from "./localModels/LocalModelsService.ts";
@@ -714,6 +716,8 @@ type WsRpcHandlerServices =
   | TraceDiagnostics.TraceDiagnostics
   | WorkspacePaths.WorkspacePaths;
 type WsRpcHandlers = HandlerMap<RpcGroup.Rpcs<typeof ServerWsRpcGroup>, WsRpcHandlerServices>;
+// A restored, replaced or older database needs a server restart, which changes this.
+const SERVER_EPOCH = NodeCrypto.randomUUID();
 // Replaying each intervening event costs a shell refetch; past this gap a
 // single O(active-threads) snapshot is cheaper and bounded.
 const SHELL_RESUME_MAX_GAP = 1_000;
@@ -2144,6 +2148,7 @@ export const layerWsRpc = (
           },
           settings,
           shellResumeCompletionMarker: true,
+          serverEpoch: SERVER_EPOCH,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,
           threadFind: true,

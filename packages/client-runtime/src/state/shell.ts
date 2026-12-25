@@ -98,6 +98,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   const latestLiveSnapshot = yield* Ref.make<Option.Option<OrchestrationV2ShellSnapshot>>(
     Option.none(),
   );
+  // The server process of the active subscription, and the one that served the last full
+  // snapshot. Only a match lets a new session resume from the cursor.
+  const activeServerEpoch = yield* Ref.make<string | undefined>(undefined);
+  const authoritativeServerEpoch = yield* Ref.make<string | undefined>(undefined);
   const persistence = yield* Queue.sliding<OrchestrationV2ShellSnapshot>(1);
 
   const persistenceLock = yield* Semaphore.make(1);
@@ -216,6 +220,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
             });
       if (nextSnapshot === null) continue;
       receivedSnapshot ||= item.kind === "snapshot";
+      // An enrichment refresh carries no threads, so it proves nothing about them.
+      if (item.kind === "snapshot" && item.resolvedRepositoryIdentityRoots === undefined) {
+        yield* Ref.set(authoritativeServerEpoch, yield* Ref.get(activeServerEpoch));
+      }
       next = {
         snapshot: Option.some(nextSnapshot),
         status: waiting ? "synchronizing" : "live",
@@ -323,19 +331,30 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       ORCHESTRATION_V2_WS_METHODS.subscribeShell,
       Effect.fn("EnvironmentShellState.makeSubscribeInput")(function* (session) {
         yield* Ref.set(activeSubscriptionSession, session);
-        const supportsCompletionMarker = yield* session.initialConfig.pipe(
-          Effect.map((config) => config.shellResumeCompletionMarker === true),
-          Effect.orElseSucceed(() => false),
+        const config = yield* session.initialConfig.pipe(
+          Effect.option,
+          Effect.map(Option.getOrUndefined),
         );
+        const supportsCompletionMarker = config?.shellResumeCompletionMarker === true;
+        const serverEpoch = config?.serverEpoch;
+        yield* Ref.set(activeServerEpoch, serverEpoch);
         yield* Ref.set(awaitingCompletion, supportsCompletionMarker);
         yield* setSynchronizing;
 
         // Foreground resubscriptions on the same live session can resume from
-        // the in-memory cursor. A new session reloads the authoritative HTTP
-        // snapshot so a valid cursor cannot preserve incomplete cached data.
-        const hasAuthoritativeSnapshot = (yield* Ref.get(lastAuthoritativeSession)) === session;
-        let canResume = hasAuthoritativeSnapshot;
+        // the in-memory cursor. So can a new session on the server process that
+        // served this client's full snapshot, once every row has its links. Any
+        // other new session reloads the authoritative HTTP snapshot, so a valid
+        // cursor cannot preserve cached data or a restored or replaced database.
         let current = yield* SubscriptionRef.get(state);
+        const hasAuthoritativeSnapshot =
+          (yield* Ref.get(lastAuthoritativeSession)) === session ||
+          (serverEpoch !== undefined &&
+            (yield* Ref.get(authoritativeServerEpoch)) === serverEpoch &&
+            !Option.exists(current.snapshot, (snapshot) =>
+              snapshot.threads.some((thread) => pendingLinkRows.has(thread)),
+            ));
+        let canResume = hasAuthoritativeSnapshot;
         if (!hasAuthoritativeSnapshot || Option.isNone(current.snapshot)) {
           const prepared = yield* SubscriptionRef.get(supervisor.prepared).pipe(
             Effect.flatMap(

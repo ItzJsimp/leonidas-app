@@ -734,6 +734,11 @@ export const ServerConfig = Schema.Struct({
   observability: ServerObservability,
   settings: ServerSettings,
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
+  /**
+   * New for each server process. A client resumes its chat list on a new
+   * connection only while this is unchanged.
+   */
+  serverEpoch: Schema.optionalKey(TrimmedNonEmptyString),
   shellRevealInFileManager: Schema.optionalKey(Schema.Boolean),
   shellRevealInFileManagerKind: Schema.optionalKey(FileManagerRevealKind),
   threadResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
