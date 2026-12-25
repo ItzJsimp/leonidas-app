@@ -132,6 +132,7 @@ describe("timeline scroll targets", () => {
         collapseEligible: targetsTimeline(target, timeline, -deltaPx),
         canScrollInGestureDirection: timeline.scrollTop > 0,
         scrollsTowardLogicalEnd: false,
+        distanceFromEndPx: 1000,
       });
 
     expect(record(timeline, 0, 20)).toBe(false);
