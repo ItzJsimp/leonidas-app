@@ -488,7 +488,7 @@ function SubagentTimelineLink(props: {
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const threadId = props.threadId;
-  // The row of a past event is history: only the live row carries the brief and the request.
+  // The row of a past event is history: only the live row carries the brief.
   const inProjectChat = useIsProjectChat(props.parentRef) && props.event === undefined;
   const ask = useHelperAsk(inProjectChat ? props.parentRef : null, threadId);
   // The record often names only the model; the helper's own chat also holds the effort.
@@ -643,13 +643,7 @@ function SubagentTimelineLink(props: {
   );
   if (!inProjectChat) return row;
   return (
-    <HelperRowExtras
-      environmentId={props.parentRef.environmentId}
-      threadId={threadId}
-      title={props.title}
-      brief={agent?.prompt ?? ""}
-      ask={ask}
-    >
+    <HelperRowExtras title={props.title} brief={agent?.prompt ?? ""}>
       {row}
     </HelperRowExtras>
   );

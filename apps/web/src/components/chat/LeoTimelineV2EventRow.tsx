@@ -27,9 +27,7 @@ import { ClaudeSignInAction } from "./ClaudeSignInAction";
 import { V2ItemInspector } from "./V2ItemInspector";
 import * as DateTime from "effect/DateTime";
 import { useAtomValue } from "@effect/atom-react";
-import { useChildThreadInputs } from "../../state/entities";
 import { environmentThreadDetails } from "../../state/threads";
-import { useIsProjectChat } from "../projectChat/useProjectChat";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   subagentGroupSummary,
@@ -391,11 +389,7 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
     };
   });
   const summary = subagentGroupSummary(agents);
-  // A closed group would hide a helper's request, so the Project chat keeps it open until answered.
-  const parentRef = scopeThreadRef(ctx.activeThreadEnvironmentId, row.projectedItem.item.threadId);
-  const asking = useChildThreadInputs(useIsProjectChat(parentRef) ? parentRef : null);
-  const open =
-    expanded || members.some((item) => asking.some((child) => child.id === item.childThreadId));
+  const open = expanded;
   const label = `${members.length} ${members.length === 1 ? "helper" : "helpers"}`;
   const statusSummary = summarizeSubagentStatuses(agents.map(({ status }) => status));
   const toggleExpanded = (open: boolean) => {

@@ -14,6 +14,7 @@ import * as Stream from "effect/Stream";
 import { reportLabel } from "@t3tools/provider-core/server/notification";
 
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -28,6 +29,20 @@ export class DelegatedTaskQuestionReactor extends Context.Service<
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+
+  // The Project chat shows a blocked helper's question to the user on a card, so its agent sleeps
+  // on. A "message" question outlives the helper's run, and the card does not, so that one wakes.
+  const asksOnCard = Effect.fnUntraced(function* (
+    parent: { readonly projectChat?: boolean | undefined },
+    request: OrchestrationV2RuntimeRequest,
+  ) {
+    return (
+      parent.projectChat === true &&
+      request.responseCapability.type !== "message" &&
+      (yield* serverSettings.getSettings).projectChatEnabled
+    );
+  });
 
   const wakeParent = Effect.fnUntraced(function* (
     task: OrchestrationV2Subagent,
@@ -88,6 +103,7 @@ const make = Effect.gen(function* () {
             ) {
               continue;
             }
+            if (yield* asksOnCard(parent.thread, request)) continue;
             yield* wakeParent(task, request).pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("catching up a delegated task question failed", {
@@ -156,6 +172,7 @@ const make = Effect.gen(function* () {
       ) {
         return;
       }
+      if (yield* asksOnCard(parent.thread, request)) return;
       yield* wakeParent(task, request);
     },
     (effect, event) =>
