@@ -87,6 +87,7 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
@@ -428,8 +429,13 @@ export interface ProjectionStoreV2Shape {
   readonly apply: (
     event: OrchestrationV2DomainEvent,
   ) => Effect.Effect<void, ProjectionStoreV2Error>;
+  /**
+   * Reads on the reader worker, so a large shell does not block the event loop.
+   * It sees every commit made before the call, but does not wait for a write in
+   * progress. Pass `awaitWrites` when missing that write could destroy data.
+   */
   readonly getShellSnapshot: (
-    options?: ShellSnapshotOptions,
+    options?: ShellSnapshotOptions & { readonly awaitWrites?: boolean },
   ) => Effect.Effect<OrchestrationV2ThreadShellSnapshot, ProjectionStoreV2Error>;
   /**
    * Callers that combine the shell with other reads run this inside their own
@@ -6754,10 +6760,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         Effect.map(decodeShellSnapshot),
       );
 
-    const getShellSnapshot: ProjectionStoreV2Shape["getShellSnapshot"] = (options) =>
-      sql
-        .withTransaction(readShellSnapshotRows(options))
-        .pipe(Effect.mapError(shellSnapshotReadError), Effect.flatMap(decodeShellSnapshot));
+    const getShellSnapshot: ProjectionStoreV2Shape["getShellSnapshot"] = (options) => {
+      const read = sql.withTransaction(readShellSnapshotRows(options));
+      return (
+        options?.awaitWrites
+          ? read
+          : // A reader that stops in the middle of a read must not fail callers.
+            NodeSqliteClient.readOnly(read).pipe(Effect.catch(() => read))
+      ).pipe(Effect.mapError(shellSnapshotReadError), Effect.flatMap(decodeShellSnapshot));
+    };
 
     const getProjectChatId: ProjectionStoreV2Shape["getProjectChatId"] = (projectId) =>
       sql<{ readonly thread_id: string }>`
