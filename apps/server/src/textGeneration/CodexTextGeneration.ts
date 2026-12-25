@@ -253,6 +253,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
         operation === "generatePromptSuggestion" ||
         operation === "pickSkills" ||
         operation === "draftAgent" ||
+        operation === "draftSkill" ||
         operation === "generateVoiceLogDraft"
           ? yield* fileSystem
               .makeTempDirectoryScoped({ prefix: "t3code-codex-prediction-" })

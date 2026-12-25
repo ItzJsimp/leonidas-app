@@ -13,7 +13,6 @@
     "../apps/web/src/onboarding/leonidasSetup.logic.ts",
     "../apps/web/src/onboarding/skillPacks.ts",
     "../packages/provider-core/src/server/outputStandard.ts",
-    "../packages/provider-core/src/server/efficientAgentRules.ts",
-    "../packages/client-runtime/src/skillMenu.ts"
+    "../packages/provider-core/src/server/efficientAgentRules.ts"
   ]
 }

@@ -84,6 +84,7 @@ import {
 import * as PromptSuggestion from "./workspace/PromptSuggestion.ts";
 import * as SkillPick from "./workspace/SkillPick.ts";
 import { isListedSkillFile, isSkillRoot, readSkillDetail } from "./workspace/SkillDetail.ts";
+import { skillSaveFolders, writeSkill } from "./workspace/SkillSave.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Crypto from "effect/Crypto";
 import * as ArchiveRetro from "./orchestration-v2/ArchiveRetro.ts";
@@ -113,6 +114,7 @@ import { subscribeCodexAuthCallback } from "./provider/CodexAuthCallback.ts";
 import {
   DEFAULT_SUBAGENT_FREE_TIER_MODELS,
   SubagentEditError,
+  SkillCreateError,
   AcpRegistryOperationError,
   CommandId,
   authScopeResponse,
@@ -1659,7 +1661,8 @@ export const layerWsRpc = (
         yield* TextGeneration.TextGeneration,
         serverSettings,
       );
-      const skillPick = SkillPick.make(yield* TextGeneration.TextGeneration, serverSettings, {
+      const skillTextGeneration = yield* TextGeneration.TextGeneration;
+      const skillPick = SkillPick.make(skillTextGeneration, serverSettings, {
         groqKey: voiceKeys.get,
       });
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
@@ -3901,6 +3904,65 @@ export const layerWsRpc = (
         [WS_METHODS.projectsPickSkills]: (input) => skillPick.pick(input),
         [WS_METHODS.projectsCancelPromptPrediction]: (input) =>
           promptSuggestion.cancel(input.sessionId),
+        [WS_METHODS.projectsDraftSkill]: Effect.fn("ws.projects.draftSkill")(function* (input) {
+          const settings = yield* serverSettings.getSettings.pipe(
+            Effect.mapError(() => new SkillCreateError({ message: "Settings could not be read." })),
+          );
+          const generation = skillTextGeneration;
+          if (!generation.draftSkill) {
+            return yield* new SkillCreateError({ message: "This build cannot draft skills." });
+          }
+          return yield* generation
+            .draftSkill({
+              cwd: input.cwd,
+              request: input.request,
+              currentDraft: input.currentDraft,
+              modelSelection: settings.textGenerationModelSelection,
+            })
+            .pipe(
+              Effect.mapError(
+                (error) =>
+                  new SkillCreateError({
+                    message: `The draft failed: ${error.detail}. Try again, or write it yourself.`,
+                  }),
+              ),
+            );
+        }),
+        [WS_METHODS.projectsSaveSkill]: Effect.fn("ws.projects.saveSkill")(function* (input) {
+          const providers = yield* providerRegistry.getProviders;
+          if (input.scope === "project") {
+            const projects = yield* allTaskBoardProjects.pipe(Effect.orElseSucceed(() => []));
+            const { workspaces } = yield* taskBoard.workspaces(projects);
+            const roots = [
+              ...projects.map((project) => project.workspaceRoot),
+              ...workspaces.map((workspace) => workspace.root),
+            ];
+            if (!isSkillRoot(input.cwd, roots, [])) {
+              return yield* new SkillCreateError({
+                message: "Open a project to save a project skill.",
+              });
+            }
+          }
+          const folders = skillSaveFolders({
+            scope: input.scope,
+            cwd: input.cwd,
+            home: hostEnvironment.HOME?.trim() || hostEnvironment.USERPROFILE?.trim() || "",
+            env: hostEnvironment,
+            providers,
+          });
+          const result = yield* Effect.tryPromise(() => writeSkill(folders, input.skill)).pipe(
+            Effect.mapError(
+              (cause) =>
+                new SkillCreateError({
+                  message: `The skill was not saved: ${cause.cause instanceof Error ? cause.cause.message : String(cause.cause)}`,
+                }),
+            ),
+          );
+          if ("problem" in result) return yield* new SkillCreateError({ message: result.problem });
+          // The skill lists come from the engines; refresh them so the new skill shows.
+          yield* providerRegistry.refresh().pipe(Effect.forkDetach);
+          return { paths: result.paths };
+        }),
         [WS_METHODS.projectsReadSkill]: Effect.fn("ws.projects.readSkill")(function* (input) {
           const { skill } = input;
           const empty = { text: null, library: null, needs: [], missing: {} };

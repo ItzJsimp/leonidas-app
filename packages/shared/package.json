@@ -11,6 +11,10 @@
       "types": "./src/skillBlocks.ts",
       "import": "./src/skillBlocks.ts"
     },
+    "./skillMarkdown": {
+      "types": "./src/skillMarkdown.ts",
+      "import": "./src/skillMarkdown.ts"
+    },
     "./lineDiff": {
       "types": "./src/lineDiff.ts",
       "import": "./src/lineDiff.ts"
