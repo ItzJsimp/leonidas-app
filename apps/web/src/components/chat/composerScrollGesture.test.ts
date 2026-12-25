@@ -47,6 +47,7 @@ function record(
     collapseEligible: boolean;
     canScrollInGestureDirection: boolean;
     scrollsTowardLogicalEnd: boolean;
+    distanceFromEndPx: number;
   }> = {},
 ) {
   return recordComposerScrollGestureEvent(state, {
@@ -56,6 +57,7 @@ function record(
     collapseEligible: options.collapseEligible ?? true,
     canScrollInGestureDirection: options.canScrollInGestureDirection ?? true,
     scrollsTowardLogicalEnd: options.scrollsTowardLogicalEnd ?? false,
+    distanceFromEndPx: options.distanceFromEndPx ?? 1000,
   });
 }
 
@@ -111,6 +113,14 @@ describe("composer scroll gesture", () => {
     expect(record(state, 40, { deltaPx: 4 })).toBe(true);
     expect(record(state, 60, { deltaPx: 10, collapseEligible: false })).toBe(false);
     expect(record(state, 80, { deltaPx: 14 })).toBe(false);
+  });
+
+  it("ignores small scrolls close to the end of the timeline", () => {
+    const state = createComposerScrollGestureState();
+
+    expect(record(state, 0, { distanceFromEndPx: 30 })).toBe(false);
+    expect(record(state, 200, { distanceFromEndPx: 199 })).toBe(false);
+    expect(record(state, 400, { distanceFromEndPx: 200 })).toBe(true);
   });
 
   it("does not collapse while scrolling down through composer footer space", () => {

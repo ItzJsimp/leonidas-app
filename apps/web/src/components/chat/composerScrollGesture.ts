@@ -4,6 +4,10 @@ export type ComposerScrollGestureState = {
   lastEventAt: number;
 };
 
+// The box grows back at the end of the timeline, so it must not shrink close to the end.
+// Without this gap, each small scroll up and down there toggled it.
+const COMPOSER_SCROLL_COLLAPSE_END_GAP_PX = 200;
+
 export function shouldCollapseComposerForScrollKey(input: {
   key: string;
   scrollTop: number;
@@ -56,6 +60,8 @@ export function recordComposerScrollGestureEvent(
     collapseEligible: boolean;
     canScrollInGestureDirection: boolean;
     scrollsTowardLogicalEnd: boolean;
+    /** How far from the end the timeline is once this event has scrolled it. */
+    distanceFromEndPx: number;
   },
 ): boolean {
   state.lastEventAt = input.now;
@@ -70,7 +76,10 @@ export function recordComposerScrollGestureEvent(
   }
 
   state.accumulatedDeltaPx += input.deltaPx;
-  if (state.accumulatedDeltaPx < input.collapseThresholdPx) {
+  if (
+    state.accumulatedDeltaPx < input.collapseThresholdPx ||
+    input.distanceFromEndPx < COMPOSER_SCROLL_COLLAPSE_END_GAP_PX
+  ) {
     return false;
   }
 

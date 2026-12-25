@@ -4430,6 +4430,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         collapseEligible: targetsTimeline && composerScrollCollapseEligibleRef.current,
         canScrollInGestureDirection,
         scrollsTowardLogicalEnd: event.deltaY > 0 && isTimelineAtLogicalEnd(),
+        distanceFromEndPx:
+          scrollNode.scrollHeight -
+          scrollNode.clientHeight -
+          scrollNode.scrollTop -
+          Math.sign(event.deltaY) * deltaPx,
       });
       if (!shouldCollapse) {
         return;
