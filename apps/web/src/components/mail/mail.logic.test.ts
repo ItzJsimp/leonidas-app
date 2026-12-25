@@ -217,6 +217,15 @@ describe("findCode", () => {
     assert.equal(findCode("Sign in", "Your verification code is 123-456."), "123456");
     assert.equal(findCode("Your login", "Use code AB12CD to log in"), "AB12CD");
   });
+  it("does not take the year of a date or a copyright line for a code", () => {
+    assert.equal(findCode("Security alert", "New sign-in on December 24, 2026 at 9:02 AM"), null);
+    assert.equal(findCode("Verify your email", "Click to verify. © 2026 Acme Inc."), null);
+    assert.equal(
+      findCode("Hello", "On Dec 24, 2026 you asked for a code. Your code is 5521."),
+      "5521",
+    );
+    assert.equal(findCode("Hello", "Your code is 2026"), "2026");
+  });
   it("ignores numbers with no code word near them", () => {
     assert.equal(findCode("Order 55123 shipped", "Track order 55123 today"), null);
   });

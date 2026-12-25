@@ -200,6 +200,10 @@ function fromScheduledTask(
   },
 ): AutomationRow {
   const firstLine = task.prompt.split(/(?<=[.!?])\s/)[0] ?? task.prompt;
+  // A run clears the error, so a note on a job that did not fail means the last due run was missed.
+  const missed =
+    task.lastRunError !== null &&
+    (task.lastRunStatus === "succeeded" || task.lastRunStatus === "never");
   return {
     id: agentRowId(task.id, environmentId, options.primaryEnvironmentId),
     kind: "agent_schedule",
@@ -209,8 +213,9 @@ function fromScheduledTask(
     schedule: task.schedule,
     enabled: task.enabled,
     lastRunAt: task.lastRunAt,
-    lastResult: RUN_RESULT[task.lastRunStatus],
-    lastSummary: task.lastRunError,
+    lastResult: missed ? "skipped" : RUN_RESULT[task.lastRunStatus],
+    // The lines under the first one are code locations.
+    lastSummary: task.lastRunError?.split("\n")[0] ?? null,
     nextRunAt: task.enabled ? task.nextRunAt : null,
     canRunNow: task.schedule.type !== "webhook",
     runsIn: "Leonidas app (agent chat)",
@@ -365,6 +370,15 @@ export function timelineTicks(
     ticks.push({ at, x: (at - start) / TIMELINE_MS });
   }
   return ticks;
+}
+
+/** "now", "in 5 min", "in 1 h 10 min" or "in 2 h". */
+export function untilText(at: number, now: number): string {
+  const minutes = Math.round((at - now) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `in ${minutes} min`;
+  const rest = minutes % 60;
+  return `in ${Math.floor(minutes / 60)} h${rest === 0 ? "" : ` ${rest} min`}`;
 }
 
 /** "10:21 PM", or "Mon 9:00 AM" when the day is not today. */

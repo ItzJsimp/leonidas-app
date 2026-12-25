@@ -62,7 +62,7 @@ export function TasksEmpty(props: TasksEmptyContext & { icon: ReactNode }) {
           </EmptyContent>
         ) : null}
       </Empty>
-      {bare ? <Starts page="tasks" className="pb-16" /> : null}
+      {bare ? <Starts page="tasks" className="px-4 pb-16" /> : null}
     </div>
   );
 }

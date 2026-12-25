@@ -6,6 +6,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -113,6 +114,68 @@ it.effect("preserves a due run when a save only pads the scheduled hour", () =>
       expect(rescheduled.task.nextRunAt).toBe(
         DateTime.formatIso(DateTime.toUtc(DateTime.add(dueAt, { minutes: 30 }))),
       );
+    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("says when a run was missed, and keeps the reason of an earlier failure", () =>
+  Effect.gen(function* () {
+    const dueAt = DateTime.makeZonedUnsafe(
+      { year: 2026, month: 7, day: 1, hour: 9, minute: 0, second: 0, millisecond: 0 },
+      { timeZone: DateTime.zoneMakeLocal(), adjustForTimeZone: true },
+    );
+    // The computer slept for 3 hours over the due time.
+    yield* TestClock.setTime(DateTime.toEpochMillis(dueAt) + 3 * 3_600_000);
+    const layerDependencies = Layer.mergeAll(
+      NodeCrypto.layer,
+      Scheduler.layer,
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const sql = yield* SqlClient.SqlClient;
+      const create = Effect.fnUntraced(function* (id: string) {
+        yield* service.upsert(
+          yield* decodeUpsertInput({
+            id,
+            title: "Morning plan",
+            prompt: "Plan my day.",
+            enabled: true,
+            schedule: { type: "fixed_time", timeOfDay: "09:00" },
+            projectId: "project-missed",
+            workspaceStrategy: { type: "root" },
+            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          }),
+        );
+      });
+      yield* create("scheduled-task:missed");
+      yield* create("scheduled-task:failed");
+      yield* sql`UPDATE scheduled_tasks SET next_run_at = ${DateTime.formatIso(DateTime.toUtc(dueAt))}`;
+      yield* sql`UPDATE scheduled_tasks SET last_run_status = 'failed', last_run_error = 'Not signed in.'
+        WHERE task_id = 'scheduled-task:failed'`;
+
+      for (let i = 0; i < 20; i++) {
+        yield* TestClock.adjust("6 seconds");
+        yield* Effect.yieldNow;
+      }
+      const tasks = new Map((yield* service.list()).tasks.map((task) => [String(task.id), task]));
+      const missed = tasks.get("scheduled-task:missed");
+      expect(missed?.lastRunError).toMatch(
+        /^Missed the run due Wed 9:00\sAM\. This computer was off/,
+      );
+      expect(missed?.lastRunStatus).toBe("never");
+      expect(Date.parse(missed?.nextRunAt ?? "")).toBe(
+        DateTime.toEpochMillis(DateTime.add(dueAt, { days: 1 })),
+      );
+      expect(tasks.get("scheduled-task:failed")?.lastRunError).toBe("Not signed in.");
     }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
