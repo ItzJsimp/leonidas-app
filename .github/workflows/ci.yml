@@ -18,8 +18,8 @@ concurrency:
 
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
-  # server shards, a server change does not run the mobile tests, and the macOS
-  # lint (~6.7x a Linux minute) runs only for native mobile sources.
+  # server shards, a server change does not run the mobile tests, and the native
+  # lint runs only for native mobile sources.
   # .github/scripts/ci-changes.cjs maps changed files to workspace packages and
   # their dependents. Pushes to main still run every Linux job. Detection fails
   # open: if the diff cannot be resolved, everything runs.
@@ -450,11 +450,13 @@ jobs:
             cargo test --locked --manifest-path "native/$crate/Cargo.toml"
           done
 
+  # Linux, not macOS: a job that waits for a free Mac and gets none fails the
+  # whole CI run. All three tools ship Linux builds.
   mobile_native_static_analysis:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -469,8 +471,34 @@ jobs:
             args:
               - --filter=@t3tools/scripts...
 
+      # Pinned: Homebrew always installs the newest version, and ktlint 2.0.0 made
+      # unchanged code fail. SwiftLint reads SourceKit from the image's Swift toolchain.
       - name: Install mobile native static analysis tools
-        run: brew bundle install --file apps/mobile/Brewfile
+        run: |
+          bin="$RUNNER_TEMP/native-lint"
+          mkdir -p "$bin" && cd "$bin"
+          fetch() {
+            curl -fsSL --retry 3 -o "$2" "https://github.com/$1"
+            echo "$3  $2" | sha256sum --check --quiet
+          }
+          fetch realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip swiftlint.zip \
+            caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d &
+          pids=($!)
+          fetch pinterest/ktlint/releases/download/1.8.0/ktlint ktlint \
+            a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75 &
+          pids+=($!)
+          fetch detekt/detekt/releases/download/v1.23.8/detekt-cli-1.23.8.zip detekt.zip \
+            ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501 &
+          pids+=($!)
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          unzip -q swiftlint.zip swiftlint && unzip -q detekt.zip
+          ln -s detekt-cli-1.23.8/bin/detekt-cli detekt
+          chmod +x swiftlint ktlint
+          echo "$bin" >> "$GITHUB_PATH"
+
+      # lint:mobile skips a tool that it cannot find, so a missing tool must fail here.
+      - name: Check the tools start
+        run: swiftlint version && ktlint --version && detekt --version
 
       - name: Lint mobile native sources
         run: vp run lint:mobile
