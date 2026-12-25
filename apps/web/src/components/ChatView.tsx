@@ -453,6 +453,8 @@ import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { isProjectChat } from "./projectChat/projectChat.logic";
+import { HelperAsks } from "./projectChat/HelperAsks";
+import { useHelperAnswerStore } from "./projectChat/helperAnswerStore";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveTimelineIsAtEnd, worktreeSetupAgentStarted } from "./chat/MessagesTimeline.logic";
 import {
@@ -7060,6 +7062,26 @@ export default function ChatView(props: ChatViewProps) {
     const parentAwaitingUser =
       activePendingApproval || activePendingUserInput || activeThreadShell?.hasPendingUserInput;
     if (!first || parentAwaitingUser) return null;
+    // The Project chat asks at its end, so a banner is only needed while that end is off screen.
+    if (inProjectChat) {
+      return showScrollToBottom
+        ? {
+            id: `child-input:${first.id}`,
+            variant: "info",
+            priority: "activity",
+            icon: <MessageCircleIcon />,
+            title:
+              childThreadInputs.length === 1
+                ? `${first.title} needs you`
+                : `${childThreadInputs.length} helpers need you`,
+            actions: (
+              <Button size="xs" variant="ghost" onClick={() => scrollToEnd(true)}>
+                Show
+              </Button>
+            ),
+          }
+        : null;
+    }
     return {
       id: `child-input:${first.id}`,
       variant: "info",
@@ -7088,8 +7110,23 @@ export default function ChatView(props: ChatViewProps) {
     activePendingApproval,
     activePendingUserInput,
     activeThreadShell?.hasPendingUserInput,
+    inProjectChat,
     onOpenRelatedThread,
+    scrollToEnd,
+    showScrollToBottom,
   ]);
+  const helperAskTurn = `${activeThreadId}:${activeLatestRun?.runId ?? ""}`;
+  const hasHelperAnswers = useHelperAnswerStore((store) =>
+    store.answers.some((answer) => answer.turn === helperAskTurn),
+  );
+  const showHelperAsks = inProjectChat && (childThreadInputs.length > 0 || hasHelperAnswers);
+  const helperAsks = useMemo(
+    () =>
+      showHelperAsks && activeThreadRef ? (
+        <HelperAsks threadRef={activeThreadRef} turn={helperAskTurn} />
+      ) : null,
+    [activeThreadRef, helperAskTurn, showHelperAsks],
+  );
 
   // Commands such as /compact and /goal clear run as their own turn. The draft
   // and its attachments stay local.
@@ -7442,7 +7479,9 @@ export default function ChatView(props: ChatViewProps) {
     nowMinute,
   ]);
   const timelineFooter =
-    threadStatusLine === null && copyThreadLink === null ? null : (
+    threadStatusLine === null && copyThreadLink === null ? (
+      helperAsks
+    ) : (
       <>
         {copyThreadLink === null ? null : (
           <ThreadStatusLine
@@ -7452,6 +7491,7 @@ export default function ChatView(props: ChatViewProps) {
             onAction={() => onOpenRelatedThread(copyThreadLink.threadId)}
           />
         )}
+        {helperAsks}
         {threadStatusLine}
       </>
     );

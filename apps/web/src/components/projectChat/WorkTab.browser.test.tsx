@@ -29,6 +29,9 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useThreadShellsForProjectRefs: (() => state.shells) as never,
   useChildThreadInputs: (() => state.asking) as never,
+  useThreadShell: (() => null) as never,
+  useThreadRefs: (() => []) as never,
+  useProject: (() => null) as never,
   useThreadProjection: ((ref: ScopedThreadRef | null) =>
     ref === null
       ? null
@@ -282,7 +285,7 @@ describe("WorkTab", () => {
   it("sends the click's answer to the helper's own chat, once", async () => {
     reset();
     await using screen = await mount(440);
-    await userEvent.dblClick(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.dblClick(screen.getByRole("button", { name: /^Allow/ }));
     expect(state.respond.mock.calls).toEqual([
       [
         {
@@ -296,7 +299,7 @@ describe("WorkTab", () => {
   it("denies with the Deny button", async () => {
     reset();
     await using screen = await mount(440);
-    await screen.getByRole("button", { name: "Deny" }).click();
+    await screen.getByRole("button", { name: /^Deny/ }).click();
     expect(state.respond.mock.calls[0]?.[0].input.decision).toBe("decline");
   });
 
@@ -305,7 +308,7 @@ describe("WorkTab", () => {
     await page.viewport(390, 844);
     state.request = { id: "request-1", prompt: "unbroken".repeat(60) };
     await using screen = await mount(390, 844);
-    await expect.element(screen.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Allow/ })).toBeVisible();
     for (const element of screen.container.querySelectorAll<HTMLElement>("*")) {
       if (getComputedStyle(element).overflowX === "auto") {
         expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
@@ -328,7 +331,7 @@ describe("WorkTab", () => {
     await using screen = await mount(440);
     await screen.getByRole("button", { name: "Try again" }).click();
     expect(state.refresh).toHaveBeenCalled();
-    await expect.element(screen.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Allow/ })).toBeVisible();
   });
 
   it("teaches when there is no work", async () => {
@@ -354,27 +357,14 @@ describe("WorkTab", () => {
 });
 
 describe("HelperRowExtras", () => {
-  it("opens the brief and answers the approval under the helper's row", async () => {
-    reset();
+  it("opens the brief under the helper's row", async () => {
     await using screen = await render(
-      <div className="bg-background text-foreground" style={{ width: 640 }}>
-        <HelperRowExtras
-          environmentId={ref.environmentId}
-          threadId={ThreadId.make("h1")}
-          title="Fix the settings page title"
-          brief="Goal: fix the typo. Done when: the settings tests pass."
-          ask="approval"
-        >
-          <span>row</span>
-        </HelperRowExtras>
-      </div>,
+      <HelperRowExtras title="Fix the settings page title" brief="Goal: fix the typo.">
+        <span>row</span>
+      </HelperRowExtras>,
     );
-    await expect
-      .element(screen.getByText("Goal: fix the typo.", { exact: false }))
-      .not.toBeInTheDocument();
+    await expect.element(screen.getByText("Goal: fix the typo.")).not.toBeInTheDocument();
     await screen.getByRole("button", { name: "Brief for Fix the settings page title" }).click();
-    await expect.element(screen.getByText("Goal: fix the typo.", { exact: false })).toBeVisible();
-    await screen.getByRole("button", { name: "Approve" }).click();
-    expect(state.respond.mock.calls[0]?.[0].input.threadId).toBe("h1");
+    await expect.element(screen.getByText("Goal: fix the typo.")).toBeVisible();
   });
 });
