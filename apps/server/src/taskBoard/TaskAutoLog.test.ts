@@ -601,6 +601,39 @@ describe("TaskAutoLog sweeper", () => {
     ),
   );
 
+  it.effect("reads the board once when every run is already recorded", () =>
+    withBoard(({ board, project, newLog }) =>
+      Effect.gen(function* () {
+        yield* linkedCard(board, project, "thread-1");
+        const runs = Array.from({ length: 5 }, (_, i) => ({
+          id: `run-${i}`,
+          status: "completed",
+        })) as unknown as ReadonlyArray<AutoLogRun>;
+        yield* newLog().replay(() => Effect.succeed(runs), wallNow);
+        let reads = 0;
+        const counted = {
+          ...board,
+          workspace: (...input: Parameters<typeof board.workspace>) => {
+            reads += 1;
+            return board.workspace(...input);
+          },
+        };
+        const restarted = makeAutoLog({
+          taskBoard: counted,
+          allProjects: Effect.succeed([project]),
+        });
+        yield* restarted.replay(() => Effect.succeed(runs), wallNow);
+        expect(reads).toBe(1);
+        const { tasks } = yield* board.workspace([project]);
+        for (const run of runs) {
+          expect(notes(tasks[0]!).filter((note) => note.includes(`[run ${run.id}]`))).toHaveLength(
+            1,
+          );
+        }
+      }),
+    ),
+  );
+
   it.effect("backfills no ledger entry for a run that ended before the card was last edited", () =>
     withBoard(({ board, project, newLog }) =>
       Effect.gen(function* () {

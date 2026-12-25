@@ -377,7 +377,8 @@ export const makeAutoLog = (deps: {
   ) =>
     Effect.gen(function* () {
       const projects = yield* deps.allProjects;
-      const open = (yield* tasks(projects)).filter((task) => task.status !== "done");
+      const all = yield* tasks(projects);
+      const open = all.filter((task) => task.status !== "done");
       const ledgerAfter = new Map(open.map((task) => [task.id, task.updatedAt]));
       const threads = new Set(
         open.flatMap((task) => [
@@ -387,12 +388,15 @@ export const makeAutoLog = (deps: {
       );
       for (const id of threads) {
         const threadId = id as ThreadId;
+        const linked = all.filter((task) => isLinked(task, threadId));
         for (const run of yield* finishedRuns(id)) {
           const recent =
             run.completedAt === null ||
             run.completedAt === undefined ||
             now - DateTime.toEpochMillis(run.completedAt) <= REPLAY_WINDOW_MS;
-          if (recent && isTerminalRunStatus(run.status)) {
+          // logOutcome reads the whole board, so a run that every card already records skips it.
+          const unrecorded = linked.some((task) => !hasMarker(task, runMarker(run.id)));
+          if (recent && isTerminalRunStatus(run.status) && unrecorded) {
             yield* logOutcome(threadId, run, ledgerAfter).pipe(Effect.catchCause(skip("replay")));
           }
         }
