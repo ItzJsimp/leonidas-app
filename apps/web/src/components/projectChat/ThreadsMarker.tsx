@@ -11,6 +11,7 @@ import { useEnvironmentThreadRefs, useQuietThreadShell } from "~/state/entities"
 import { useThreadCosts, type ThreadCosts } from "~/state/threadCosts";
 
 import { HelperDot, HelperFacts } from "./HelperFacts";
+import { usePlaceHelperBeside } from "./helperPane";
 import { useIsProjectChat } from "./useProjectChat";
 import { chatHelper } from "./workTab.logic";
 
@@ -47,6 +48,7 @@ function MarkedThread(props: {
 
 function MarkerList(props: { readonly threads: ReadonlyArray<ScopedThreadRef> }) {
   const navigate = useNavigate();
+  const placeHelperBeside = usePlaceHelperBeside();
   const { environmentId } = props.threads[0]!;
   const costs = useThreadCosts(
     environmentId,
@@ -59,9 +61,10 @@ function MarkerList(props: { readonly threads: ReadonlyArray<ScopedThreadRef> })
           key={ref.threadId}
           threadRef={ref}
           costs={costs}
-          onOpen={(threadId) =>
-            void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } })
-          }
+          onOpen={(threadId) => {
+            placeHelperBeside(ref);
+            void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
+          }}
         />
       ))}
     </ul>

@@ -63,7 +63,10 @@ vi.mock(import("~/state/entities"), async (original) => ({
             },
           }) as never,
 }));
-vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => "env" }));
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  usePrimaryEnvironmentId: (() => "env") as never,
+}));
 vi.mock("~/components/workspace/useActiveAiosWorkspace", () => ({
   useActiveAiosWorkspace: () => ({ scope: {}, scopeReady: true }),
 }));

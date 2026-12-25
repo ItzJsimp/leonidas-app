@@ -456,6 +456,8 @@ import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockAction
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { isProjectChat } from "./projectChat/projectChat.logic";
 import { HelperAsks } from "./projectChat/HelperAsks";
+import { usePlaceHelperBeside } from "./projectChat/helperPane";
+import { CloseHelperPane } from "./projectChat/CloseHelperPane";
 import { useHelperAnswerStore } from "./projectChat/helperAnswerStore";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveTimelineIsAtEnd, worktreeSetupAgentStarted } from "./chat/MessagesTimeline.logic";
@@ -7070,14 +7072,14 @@ export default function ChatView(props: ChatViewProps) {
       }
     }
   }, [activeThread, environmentId, interruptThreadTurn, setThreadError]);
+  const placeHelperBeside = usePlaceHelperBeside();
   const onOpenRelatedThread = useCallback(
     (threadId: ThreadId) => {
-      void navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
-      });
+      const ref = scopeThreadRef(environmentId, threadId);
+      placeHelperBeside(ref);
+      void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
     },
-    [environmentId, navigate],
+    [environmentId, navigate, placeHelperBeside],
   );
   const childThreadInputs = useChildThreadInputs(activeThreadRef);
   const childInputBannerItem = useMemo<ComposerBannerStackItem | null>(() => {
@@ -11050,6 +11052,9 @@ export default function ChatView(props: ChatViewProps) {
         showSplitLayoutControl={!isMobileViewport && !inOwnWindow}
         showTerminalControl={!isMobileViewport}
       />
+      {parentSubagentThreadRef && !inOwnWindow ? (
+        <CloseHelperPane projectChatRef={parentSubagentThreadRef} />
+      ) : null}
       {/* Only the chat at the window's top-right corner holds the bell and split toggle. */}
       {reserveTitleBarControlInset ? <ShellCornerControls claim /> : null}
     </div>

@@ -232,6 +232,7 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { ProjectList } from "./sidebar/ProjectList";
 import { buildProjectList } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -1444,6 +1445,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // Settled threads are live shells, so opening one is plain navigation:
   // history stays readable without un-settling, and sending a message or
   // starting a session un-settles server-side.
+  const placeHelperBeside = usePlaceHelperBeside();
   const navigateToThread = useCallback(
     (threadRef: ScopedThreadRef) => {
       if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
@@ -3856,7 +3858,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   }
                   actions={{
                     activeThreadKey: routeThreadKey,
-                    onOpenChat: (ref) => void navigateToThread(ref),
+                    onOpenChat: (ref) => {
+                      placeHelperBeside(ref);
+                      void navigateToThread(ref);
+                    },
                     onChatMenu: handleThreadContextMenu,
                     onOpenProject: ({ group, projectChat }) => {
                       if (projectChat) {
