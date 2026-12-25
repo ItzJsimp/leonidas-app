@@ -6,7 +6,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   generateThirdPartyLicenseManifest,
@@ -569,6 +569,28 @@ describe("third-party license generation", () => {
     expect(manifest.entries[0]?.noticeText).toBe(
       "Copyright primary author\n\nApache-2.0 terms\n\n---\n\nCopyright vendored author\n\nBSD-3-Clause terms",
     );
+  });
+
+  it("downloads a license again after a temporary server error", async () => {
+    const fixture = await createFixture();
+    await NodeFSP.rm(NodePath.join(fixture.dependencyRoot, "LICENSE"));
+    await writeJson(fixture.configFile, {
+      packageOverrides: [{ name: "demo-dependency", generatedNotice: { licenseId: "MIT" } }],
+    });
+    const fetchLicense = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ licenseId: "MIT", licenseText: "MIT terms" }));
+    try {
+      const manifest = await generateThirdPartyLicenseManifest({
+        configFile: fixture.configFile,
+        packageManifests: [{ bundle: "web", path: fixture.appManifest }],
+      });
+      expect(fetchLicense).toHaveBeenCalledTimes(2);
+      expect(manifest.entries[0]?.noticeText).toBe("MIT terms");
+    } finally {
+      fetchLicense.mockRestore();
+    }
   });
 
   it("rejects conflicting package notice sources", async () => {
