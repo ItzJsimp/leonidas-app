@@ -16,9 +16,9 @@ import {
   type LucideIcon,
   PencilIcon,
   SearchIcon,
-  SparklesIcon,
   TerminalIcon,
   WrenchIcon,
+  BoxIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -43,7 +43,7 @@ const KIND_ICON: Record<IconKind, LucideIcon> = {
   search: SearchIcon,
   command: TerminalIcon,
   web: GlobeIcon,
-  skill: SparklesIcon,
+  skill: BoxIcon,
   memory: DatabaseIcon,
   tool: WrenchIcon,
   agent: BotIcon,
@@ -333,7 +333,7 @@ function UsedSection({
         </p>
       ) : (
         <div className="-mx-2 flex flex-col gap-0.5">
-          <UsedGroup label="Skills" icon={SparklesIcon} count={activity.skills.length}>
+          <UsedGroup label="Skills" icon={BoxIcon} count={activity.skills.length}>
             <Chips items={activity.skills} />
           </UsedGroup>
           <UsedGroup label="AIOS files" icon={LibraryIcon} count={activity.aios.length}>

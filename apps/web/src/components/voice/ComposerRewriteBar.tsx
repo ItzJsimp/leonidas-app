@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { SparklesIcon } from "lucide-react";
+import { PenLineIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   isAtomCommandInterrupted,
@@ -102,7 +102,7 @@ export function ComposerRewriteBar({ environmentId, readSelection, replace }: Pr
       {running ? (
         <Spinner className="size-4 shrink-0" />
       ) : (
-        <SparklesIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <PenLineIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       )}
       {error ? (
         <p role="alert" className="min-w-0 flex-1 text-xs text-error-foreground">

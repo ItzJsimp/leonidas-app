@@ -3,7 +3,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, SubagentCatalogEntry, SubagentSpecPatch } from "@t3tools/contracts";
-import { ArrowLeftIcon, SparklesIcon } from "lucide-react";
+import { ArrowLeftIcon, PenLineIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 
 import { Badge } from "~/components/ui/badge";
@@ -347,7 +347,7 @@ function CreateFlow(props: CreateProps) {
                 variant="outline"
                 disabled={busy || request.trim() === ""}
               >
-                {busy ? <Spinner /> : <SparklesIcon aria-hidden />}
+                {busy ? <Spinner /> : <PenLineIcon aria-hidden />}
                 {draft === null ? "Draft it" : "Change the draft"}
               </Button>
             </div>

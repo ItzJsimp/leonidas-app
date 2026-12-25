@@ -3,7 +3,6 @@ import {
   CheckIcon,
   EyeIcon,
   RotateCcwIcon,
-  SparklesIcon,
   UserCheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -11,6 +10,7 @@ import {
   Minimize2Icon,
   UserMinusIcon,
   XIcon,
+  MessageSquareIcon,
 } from "lucide-react";
 import { memo, Suspense, useMemo, useState, type KeyboardEvent } from "react";
 
@@ -163,7 +163,7 @@ function TaskDetailBody(props: {
       disabled={busy || !canSend}
       onClick={() => run("send", () => actions.sendToAgent(task))}
     >
-      {spinnerFor("send") ? <Spinner /> : <SparklesIcon />}
+      {spinnerFor("send") ? <Spinner /> : <MessageSquareIcon />}
       Draft AI chat
     </Button>
   );

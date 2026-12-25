@@ -89,7 +89,6 @@ import {
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
-  SparklesIcon,
   GaugeIcon,
   GraduationCapIcon,
   SquarePenIcon,
@@ -97,6 +96,7 @@ import {
   TextSearchIcon,
   Trash2Icon,
   ActivityIcon,
+  HistoryIcon,
 } from "lucide-react";
 import { requestThreadAction } from "./chat/threadActionBus";
 import { requestThreadFindOpen } from "./chat/threadFindActionBus";
@@ -2765,7 +2765,7 @@ function OpenCommandPaletteDialog(props: {
     searchTerms: ["update", "updates", "history", "changelog", "release", "notes", "version"],
     title: "Update history",
     description: "Browse release notes and what changed in each version",
-    icon: <SparklesIcon className={ITEM_ICON_CLASS} />,
+    icon: <HistoryIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openReleaseHistoryDialog();
     },

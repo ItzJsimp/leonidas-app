@@ -5,8 +5,8 @@ import {
   ListTodoIcon,
   PaperclipIcon,
   PlusIcon,
-  SparklesIcon,
-  WandSparklesIcon,
+  BoxIcon,
+  WandIcon,
 } from "lucide-react";
 import { memo, useRef, useState, type ReactNode } from "react";
 
@@ -119,11 +119,11 @@ export const ComposerPlusMenu = memo(function ComposerPlusMenu(props: {
           {props.skills.length > 0 ? (
             <>
               <MenuItem onClick={() => setSkillsOpen(true)}>
-                <SparklesIcon />
+                <BoxIcon />
                 Skills
               </MenuItem>
               <MenuItem onClick={() => void autoPick.pick()}>
-                <WandSparklesIcon />
+                <WandIcon />
                 Auto-pick skills
               </MenuItem>
             </>

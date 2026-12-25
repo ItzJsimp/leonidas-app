@@ -1,5 +1,5 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { SparklesIcon, StarIcon } from "lucide-react";
+import { StarIcon, BoxIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useSkillMenuPrefs } from "~/components/chat/useSkillMenuPrefs";
@@ -202,7 +202,7 @@ export function SkillsLibrary(props: {
     return (
       <div className="grid gap-4">
         <WindowEmpty
-          icon={SparklesIcon}
+          icon={BoxIcon}
           title="No skills found yet"
           line="Skills are saved instructions Leonidas can follow. They show here once an agent is connected and your AIOS folder has some."
           action={{ label: "Connect an agent", to: "/settings/providers" }}

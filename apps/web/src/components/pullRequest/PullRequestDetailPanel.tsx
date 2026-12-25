@@ -48,9 +48,9 @@ import {
   PanelRightIcon,
   PlayIcon,
   RotateCcwIcon,
-  SparklesIcon,
   Trash2Icon,
   TriangleAlertIcon,
+  PenLineIcon,
 } from "lucide-react";
 import {
   lazy,
@@ -2118,7 +2118,7 @@ export function PullRequestDetailPanel({
                   </MenuItem>
                   {reviewGuidesEnabled && guideWriter.canWrite ? (
                     <MenuItem disabled={guideWriter.running} onClick={writeGuide}>
-                      <SparklesIcon className="size-3.5" />
+                      <PenLineIcon className="size-3.5" />
                       {guideWriter.running
                         ? "Writing guide..."
                         : guideWriter.data?.guide == null

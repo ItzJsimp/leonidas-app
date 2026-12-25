@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CheckIcon, GlobeIcon, SettingsIcon, SparklesIcon } from "lucide-react";
+import { CheckIcon, GlobeIcon, SettingsIcon, MessageSquareIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, useContext, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -106,7 +106,7 @@ export function WordCardBody({
       <div className="flex items-center gap-1 pt-1">
         {more === null && (
           <Button size="xs" disabled={asking} onClick={() => void askMore()}>
-            <SparklesIcon aria-hidden />
+            <MessageSquareIcon aria-hidden />
             {asking ? "Asking..." : "Ask AI more"}
           </Button>
         )}

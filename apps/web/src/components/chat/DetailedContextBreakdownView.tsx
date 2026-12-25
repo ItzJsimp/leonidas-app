@@ -7,9 +7,9 @@ import {
   LayersIcon,
   Loader2Icon,
   RefreshCwIcon,
-  SparklesIcon,
   TerminalIcon,
   WrenchIcon,
+  BoxIcon,
 } from "lucide-react";
 import { memo, useMemo, useState } from "react";
 
@@ -332,7 +332,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
         {usedSkills.length > 0 ? (
           <section className="flex min-w-0 flex-col" aria-label="Skills used in this chat">
             <div className="flex items-center gap-2 border-b border-border/60 pb-2 text-xs font-medium">
-              <SparklesIcon aria-hidden className="size-3.5 text-muted-foreground" />
+              <BoxIcon aria-hidden className="size-3.5 text-muted-foreground" />
               <span>Skills used in this chat</span>
               <span className="text-2xs text-muted-foreground">{usedSkills.length}</span>
             </div>
@@ -370,7 +370,7 @@ export const DetailedContextBreakdownView = memo(function DetailedContextBreakdo
         {/* Skills */}
         {sections.skills.length > 0 ? (
           <SectionContainer
-            icon={SparklesIcon}
+            icon={BoxIcon}
             title="Available skills"
             count={sections.skills.length}
             tokens={sectionTokens(sections.skills)}

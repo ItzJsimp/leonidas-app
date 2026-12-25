@@ -261,7 +261,7 @@ export function LeonidasVaultPanel({
                   className={cn(
                     "group flex items-start justify-between p-2 rounded cursor-pointer transition text-xs",
                     isActive
-                      ? "bg-accent text-accent-foreground border-l-2 border-primary font-medium"
+                      ? "bg-accent text-accent-foreground"
                       : "hover:bg-muted/60 text-muted-foreground hover:text-foreground",
                   )}
                 >

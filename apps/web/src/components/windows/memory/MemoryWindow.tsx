@@ -7,7 +7,7 @@ import {
   BrainIcon,
   ScaleIcon,
   ScrollTextIcon,
-  SparklesIcon,
+  MessageSquareIcon,
 } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
@@ -211,7 +211,7 @@ function StartInChat({ label, prompt }: { readonly label: string; readonly promp
   return (
     <div className="grid justify-items-center gap-1.5">
       <Button size="sm" variant="outline" onClick={() => void place(prompt)}>
-        <SparklesIcon aria-hidden />
+        <MessageSquareIcon aria-hidden />
         {label}
       </Button>
       {notice ? (
