@@ -895,6 +895,7 @@ function Detail(props: {
     if (isAgent) {
       const ok = await requestConfirmDialog(
         `Run ${row.name} now? It starts an agent chat on ${row.model ?? "your model"} and uses your plan.`,
+        { confirmLabel: "Run now" },
       );
       if (!ok) return;
       return act(
@@ -912,7 +913,9 @@ function Detail(props: {
   };
 
   const remove = async () => {
-    const ok = await requestConfirmDialog(`Delete ${row.name}? This cannot be undone.`);
+    const ok = await requestConfirmDialog(`Delete ${row.name}? This cannot be undone.`, {
+      confirmLabel: "Delete automation",
+    });
     if (!ok) return;
     const deleted = await act(
       "delete it",

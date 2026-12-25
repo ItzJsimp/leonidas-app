@@ -766,7 +766,7 @@ export function LeonidasAppPanel({ environmentId }: { environmentId: Environment
       try {
         confirmed = await ensureLocalApi().dialogs.confirm(
           `Force process ${process.identity.pid} to stop (SIGKILL)? The process cannot refuse or save its work.`,
-          { variant: "destructive" },
+          { variant: "destructive", confirmLabel: "Force stop" },
         );
       } catch (error) {
         clearSignaling();

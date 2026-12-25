@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDownIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { useUrlChoice, useUrlText } from "~/hooks/useUrlState";
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -24,6 +25,7 @@ import { InboxList } from "./InboxList";
 import { NotificationRules } from "./NotificationRules";
 import {
   CLEAR_OLDER_OPTIONS,
+  INBOX_TYPE_FILTERS,
   filterInboxEvents,
   groupInbox,
   inboxEmptyText,
@@ -34,7 +36,6 @@ import {
   rowsOf,
   unreadIds,
   type InboxSourceMeta,
-  type InboxTypeFilter,
 } from "./inbox.logic";
 import { useInboxFeed } from "./useInboxFeed";
 
@@ -73,9 +74,17 @@ export function InboxWindow() {
   const minute = useNowMinute();
   const now = Date.parse(`${minute}Z`);
 
-  const [typeFilter, setTypeFilter] = useState<InboxTypeFilter>("all");
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [typeFilter, setTypeFilter] = useUrlChoice(
+    "type",
+    INBOX_TYPE_FILTERS.map((item) => item.id),
+    "all",
+  );
+  const [projectText, setProjectText] = useUrlText("project");
+  const projectFilter = projectText ?? "all";
+  const setProjectFilter = (next: string) => setProjectText(next === "all" ? undefined : next);
+  const [show, setShow] = useUrlChoice("show", ["all", "unread"], "all");
+  const unreadOnly = show === "unread";
+  const setUnreadOnly = (next: boolean) => setShow(next ? "unread" : "all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [narrow, setNarrow] = useState(false);

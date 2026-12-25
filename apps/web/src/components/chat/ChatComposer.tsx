@@ -5106,7 +5106,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const confirmation = requestConfirmDialog(
       `Remove ${image?.name ?? "this image"} from the message?\nYour text mentions this image. If you remove it, the mentions go too.`,
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: "Remove image" },
     );
     if (!confirmation) {
       removeComposerImageFromDraft(imageId);

@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("~/hooks/useUrlState");
 
 import { AccountDetail, AccountTotals, AccountsView } from "./AccountsView";
 import { FIFTEEN, account, stateOf } from "./accounts.fixture";

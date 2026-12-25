@@ -5723,12 +5723,14 @@ export default function ChatView(props: ChatViewProps) {
       }
       const localApi = readLocalApi();
       if (!localApi) return;
-      void localApi.dialogs.confirm(message, { variant: "destructive" }).then(
-        (confirmed) => {
-          if (confirmed) closeSurfaces();
-        },
-        () => undefined,
-      );
+      void localApi.dialogs
+        .confirm(message, { variant: "destructive", confirmLabel: "Close browser" })
+        .then(
+          (confirmed) => {
+            if (confirmed) closeSurfaces();
+          },
+          () => undefined,
+        );
     },
     [activePreviewState.desktopByTabId],
   );
@@ -8648,6 +8650,7 @@ export default function ChatView(props: ChatViewProps) {
           ? window.confirm("Go back to this point in the chat?")
           : await localApi.dialogs.confirm(
               "Go back to this point in the chat?\nYou cannot undo this.",
+              { confirmLabel: "Go back" },
             );
       if (!confirmed) return;
 
@@ -8753,7 +8756,8 @@ export default function ChatView(props: ChatViewProps) {
       if (input.light === true) {
         // A centered dialog, so the offer to archive is not missed in the corner.
         const archiveAsk = requestConfirmDialog(
-          `Archive the old chat?\n${draftMoved ? "Your unsent text moved to the copy. " : ""}Your light copy is ready. Confirm to archive the old chat, or cancel to keep it open.`,
+          `Archive the old chat?\n${draftMoved ? "Your unsent text moved to the copy. " : ""}Your light copy is ready. If you cancel, the old chat stays open.`,
+          { confirmLabel: "Archive old chat" },
         );
         if (archiveAsk === undefined) {
           toastManager.add({
@@ -9457,7 +9461,9 @@ export default function ChatView(props: ChatViewProps) {
             toastUpdate: (id, update) => toastManager.update(id, update),
             confirm: (message) => {
               const api = readLocalApi();
-              return api ? api.dialogs.confirm(message) : undefined;
+              return api
+                ? api.dialogs.confirm(message, { confirmLabel: "Allow another send" })
+                : undefined;
             },
           },
           navigation: {

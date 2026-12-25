@@ -23,20 +23,24 @@ describe("confirm dialog coordinator", () => {
   });
 
   it("returns undefined until a themed host is mounted", () => {
-    expect(requestConfirmDialog("Confirm this action?")).toBeUndefined();
+    expect(requestConfirmDialog("Confirm this action?", { confirmLabel: "Go" })).toBeUndefined();
     expect(readConfirmDialogState()).toEqual({ status: "idle" });
   });
 
   it("resolves a displayed confirmation and waits for its close transition", async () => {
     const unregister = registerConfirmDialogHost();
     const confirmation = requireConfirmation(
-      requestConfirmDialog("Delete this thread?", { variant: "destructive" }),
+      requestConfirmDialog("Delete this thread?", {
+        variant: "destructive",
+        confirmLabel: "Delete thread",
+      }),
     );
 
     expect(readConfirmDialogState()).toEqual({
       status: "confirming",
       message: "Delete this thread?",
       variant: "destructive",
+      confirmLabel: "Delete thread",
     });
 
     respondToConfirmDialog(true);
@@ -46,6 +50,7 @@ describe("confirm dialog coordinator", () => {
       status: "closing",
       message: "Delete this thread?",
       variant: "destructive",
+      confirmLabel: "Delete thread",
     });
 
     completeConfirmDialogClose();
@@ -56,8 +61,12 @@ describe("confirm dialog coordinator", () => {
 
   it("serializes concurrent confirmations", async () => {
     const unregister = registerConfirmDialogHost();
-    const first = requireConfirmation(requestConfirmDialog("Delete the project?"));
-    const second = requireConfirmation(requestConfirmDialog("Delete the worktree too?"));
+    const first = requireConfirmation(
+      requestConfirmDialog("Delete the project?", { confirmLabel: "Delete project" }),
+    );
+    const second = requireConfirmation(
+      requestConfirmDialog("Delete the worktree too?", { confirmLabel: "Delete worktree" }),
+    );
 
     respondToConfirmDialog(false);
     await expect(first).resolves.toBe(false);
@@ -65,6 +74,7 @@ describe("confirm dialog coordinator", () => {
       status: "closing",
       message: "Delete the project?",
       variant: "default",
+      confirmLabel: "Delete project",
     });
 
     completeConfirmDialogClose();
@@ -72,6 +82,7 @@ describe("confirm dialog coordinator", () => {
       status: "confirming",
       message: "Delete the worktree too?",
       variant: "default",
+      confirmLabel: "Delete worktree",
     });
 
     respondToConfirmDialog(true);
@@ -83,8 +94,12 @@ describe("confirm dialog coordinator", () => {
 
   it("cancels active and queued confirmations if the last host unmounts", async () => {
     const unregister = registerConfirmDialogHost();
-    const active = requireConfirmation(requestConfirmDialog("Delete the thread?"));
-    const queued = requireConfirmation(requestConfirmDialog("Delete the worktree too?"));
+    const active = requireConfirmation(
+      requestConfirmDialog("Delete the thread?", { confirmLabel: "Delete thread" }),
+    );
+    const queued = requireConfirmation(
+      requestConfirmDialog("Delete the worktree too?", { confirmLabel: "Delete worktree" }),
+    );
 
     unregister();
 
@@ -94,7 +109,9 @@ describe("confirm dialog coordinator", () => {
 
   it("ignores responses after the active dialog has been closed", () => {
     const unregister = registerConfirmDialogHost();
-    const confirmation = requireConfirmation(requestConfirmDialog("Continue?"));
+    const confirmation = requireConfirmation(
+      requestConfirmDialog("Continue?", { confirmLabel: "Continue" }),
+    );
 
     respondToConfirmDialog(true);
     respondToConfirmDialog(false);

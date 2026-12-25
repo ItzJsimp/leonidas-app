@@ -55,6 +55,7 @@ type PullRequestsSearchLike = Partial<PullRequestListPreferences> & {
   selectedProjectId?: ProjectId;
   selectedHost?: string;
   selectedEnvironmentId?: EnvironmentId;
+  detailTab?: string | undefined;
 };
 
 export function pullRequestsSearchForRestore<S extends PullRequestsSearchLike>(
@@ -67,6 +68,7 @@ export function pullRequestsSearchForRestore<S extends PullRequestsSearchLike>(
     selectedProjectId: _projectId,
     selectedHost: _host,
     selectedEnvironmentId: _environmentId,
+    detailTab: _detailTab,
     ...filters
   } = previous;
   return {

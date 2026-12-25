@@ -497,7 +497,7 @@ export function useThreadActions() {
             "",
             "Delete the separate copy too?",
           ].join("\n"),
-          { variant: "destructive" },
+          { variant: "destructive", confirmLabel: "Delete copy" },
         ),
       );
       if (confirmationResult._tag === "Failure") {
@@ -896,7 +896,7 @@ export function useThreadActions() {
           [`Delete chat "${title}"?`, "This permanently deletes the messages in this chat."].join(
             "\n",
           ),
-          { variant: "destructive" },
+          { variant: "destructive", confirmLabel: "Delete chat" },
         ),
       );
       if (confirmationResult._tag === "Failure") {

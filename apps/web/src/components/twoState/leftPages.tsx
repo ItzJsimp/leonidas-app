@@ -58,9 +58,11 @@ export function LeftPagePane({ page }: { readonly page: LeftPage | null }): Reac
   const setTab = (tab: string | null) => rememberLeftPage({ path: page.path, tab });
   if (page.path === "/scribe") {
     return (
-      <Suspense fallback={<WindowLoading />}>
-        <ScribeLeft tab={page.tab} onTab={(next) => setTab(next === "home" ? null : next)} />
-      </Suspense>
+      <DetachedTabContext value={{ tab: page.tab, setTab }}>
+        <Suspense fallback={<WindowLoading />}>
+          <ScribeLeft tab={page.tab} onTab={(next) => setTab(next === "home" ? null : next)} />
+        </Suspense>
+      </DetachedTabContext>
     );
   }
   const Page = PAGES[page.path];

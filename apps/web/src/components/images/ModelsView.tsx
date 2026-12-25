@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useUrlChoices } from "~/hooks/useUrlState";
 import { cn } from "~/lib/utils";
 import { ProgressBar } from "../commandCenter/charts";
 import { Button } from "../ui/button";
@@ -73,7 +74,10 @@ export function ModelsView(props: {
 }) {
   const ids = useId();
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<ReadonlyArray<CatalogFilter>>([]);
+  const [filters, setFilters] = useUrlChoices(
+    "models",
+    FILTERS.map((filter) => filter.id),
+  );
   const [sort, setSort] = useState<CatalogSort>("recommended");
   const [detailId, setDetailId] = useState<string | null>(null);
   const groups = groupCatalog(
@@ -90,7 +94,7 @@ export function ModelsView(props: {
     ? `${formatBytes(hardware.ramBytes)} shared memory`
     : `${formatBytes(hardware.vramBytes)} graphics memory`;
   const toggleFilter = (id: CatalogFilter, on: boolean) =>
-    setFilters((current) => (on ? [...current, id] : current.filter((value) => value !== id)));
+    setFilters(on ? [...filters, id] : filters.filter((value) => value !== id));
 
   return (
     <div className="flex flex-col gap-3">

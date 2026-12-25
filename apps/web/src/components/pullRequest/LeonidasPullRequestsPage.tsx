@@ -431,6 +431,10 @@ export function LeonidasPullRequestsPage(): ReactElement {
         // lingering as an explicit `undefined`.
         search: (previous: PullRequestsSearch): PullRequestsSearch => {
           const next = { ...previous, ...patch };
+          const samePullRequest =
+            next.number === previous.number &&
+            next.repository === previous.repository &&
+            next.selectedHost === previous.selectedHost;
           return {
             involvement: next.involvement ?? previous.involvement,
             state: next.state ?? previous.state,
@@ -444,6 +448,10 @@ export function LeonidasPullRequestsPage(): ReactElement {
             ...(next.selectedProjectId ? { selectedProjectId: next.selectedProjectId } : {}),
             ...(next.selectedEnvironmentId
               ? { selectedEnvironmentId: next.selectedEnvironmentId }
+              : {}),
+            // Another pull request opens on its Summary.
+            ...(samePullRequest && next.detailTab && next.detailTab !== "summary"
+              ? { detailTab: next.detailTab }
               : {}),
             ...(next.q ? { q: next.q } : {}),
             ...(next.draft ? { draft: next.draft } : {}),
@@ -2139,6 +2147,14 @@ export function LeonidasPullRequestsPage(): ReactElement {
               shortcutsEnabled={activePullRequestSurface?.id === renderedPullRequestSurface.id}
               key={renderedPullRequestSurface.id}
               environmentId={panelEnvironmentId}
+              // The panel can mount before the URL names its pull request.
+              initialTab={
+                search.number === renderedPullRequestSurface.number &&
+                search.repository === renderedPullRequestSurface.repository
+                  ? (search.detailTab ?? "summary")
+                  : "summary"
+              }
+              onTabChange={(detailTab) => updateSearch({ detailTab })}
               onSelectPullRequest={(reference) => {
                 if (rightPanelRef === null) return;
                 useRightPanelStore.getState().openPullRequest(rightPanelRef, {

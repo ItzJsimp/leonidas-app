@@ -1,9 +1,10 @@
-import type { HardwareHistoryRange } from "@t3tools/contracts";
+import { HardwareHistoryRange } from "@t3tools/contracts";
 import { isDiscreteGpu, metricInfo, sampleMetrics } from "@t3tools/shared/hardwareWatch";
 import * as DateTime from "effect/DateTime";
 import { ClipboardCopyIcon } from "lucide-react";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -24,7 +25,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { TelemetryExportSettings } from "../settings/TelemetryExportSettings";
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
-import { CoreGrid, PartsCard, PcTabs, QuickWinsCard, ScoreRing, type PcTab } from "./PcInsights";
+import { CoreGrid, PartsCard, PcTabs, QuickWinsCard, ScoreRing, PC_TAB_IDS } from "./PcInsights";
 import { healthScore, quickWins, speedReached, uptimeText } from "./pcInsights.logic";
 import {
   BottleneckCard,
@@ -92,13 +93,13 @@ function PcTelemetryExport() {
 
 /** `embedded` drops the page frame, so the Automations tab can show it as its Machine view. */
 export function SystemCarePage({ embedded = false }: { readonly embedded?: boolean } = {}) {
-  const [tab, setTab] = useState<PcTab>("overview");
+  const [tab, setTab] = useUrlChoice("section", PC_TAB_IDS, "overview");
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const live = useSystemCareLive();
   const inventory = useSystemCareInventory();
   const limitsView = useSystemCareLimits();
   const actions = useSystemCareActions();
-  const [range, setRange] = useState<HardwareHistoryRange>("24h");
+  const [range, setRange] = useUrlChoice("range", HardwareHistoryRange.literals, "24h");
   const [metric, setMetric] = useState<string | null>(null);
   const history = useSystemCareHistory(range);
   const day = useSystemCareHistory("24h");

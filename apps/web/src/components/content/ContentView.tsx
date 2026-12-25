@@ -12,6 +12,7 @@ import { ClapperboardIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { type ReactElement, useEffect, useMemo, useState } from "react";
 
+import { useUrlText } from "~/hooks/useUrlState";
 import { WindowEmpty, WindowLoading } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { Button } from "~/components/ui/button";
@@ -198,8 +199,17 @@ export function ContentScreen(props: {
   readonly initialDeal?: string;
 }) {
   const { list, error } = props;
-  const [deal, setDeal] = useState(props.initialDeal ?? ALL_DEALS);
-  const [selected, setSelected] = useState<string | null>(null);
+  const startDeal = props.initialDeal ?? ALL_DEALS;
+  const [dealText, setDealText] = useUrlText("deal");
+  // A deal that is gone falls back, so an old link never shows an empty board.
+  const deal =
+    dealText !== undefined &&
+    (dealText === ALL_DEALS || !list || list.deals.some((item) => item.slug === dealText))
+      ? dealText
+      : startDeal;
+  const setDeal = (next: string) => setDealText(next === startDeal ? undefined : next);
+  const [selected = null, setSelected] = useUrlText("video");
+  const [, setVideoView] = useUrlText("view");
   const [dealOpen, setDealOpen] = useState(false);
   const rows = useMemo(() => (list ? boardRows(list, deal) : []), [list, deal]);
   const next = filmNext(rows);
@@ -210,7 +220,10 @@ export function ContentScreen(props: {
     readonly label: string;
     readonly action: ContentAction;
   } | null>(null);
-  const open = (video: ContentVideo) => setSelected(refOf(video));
+  const open = (video: ContentVideo) => {
+    setSelected(refOf(video));
+    if (refOf(video) !== selected) setVideoView(undefined);
+  };
   const current = rows.find((row) => refOf(row.video) === selected) ?? null;
 
   /** Runs one action. A move that a person may regret leaves an Undo that moves it back. */
@@ -310,7 +323,10 @@ export function ContentScreen(props: {
           onMove={(to, note) => move(current.video, to, note)}
           onSave={(action) => void run(action)}
           loadHistory={props.loadHistory}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(undefined);
+            setVideoView(undefined);
+          }}
         />
       ) : null}
     </>
@@ -360,7 +376,7 @@ export function ContentScreen(props: {
         <div
           className={cn(
             "mx-auto flex w-full max-w-[1400px] flex-col gap-4 p-4 sm:p-6",
-            selected && "min-[1100px]:pr-124",
+            current && "min-[1100px]:pr-124",
           )}
         >
           <p className="text-sm text-muted-foreground">

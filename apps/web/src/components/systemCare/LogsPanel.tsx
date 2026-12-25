@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import { CopyIcon, FolderOpenIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -220,7 +221,11 @@ export function LogsPanel() {
   const availableEditors = environment?.serverConfig?.availableEditors;
   const canOpenHostEditor = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useOpenInPreferredEditor(environmentId, availableEditors ?? []);
-  const [view, setView] = useState<LogView>("failures");
+  const [view, setView] = useUrlChoice(
+    "logs",
+    LOG_VIEWS.map((item) => item.value),
+    "failures",
+  );
   const [isOpeningLogsDirectory, setIsOpeningLogsDirectory] = useState(false);
   const [openLogsDirectoryError, setOpenLogsDirectoryError] = useState<string | null>(null);
 

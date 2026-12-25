@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { useUrlChoices } from "~/hooks/useUrlState";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -59,6 +60,8 @@ const SOURCE_CHIPS: ReadonlyArray<{ id: LibraryFilter; label: string }> = [
   { id: "gemini", label: "Gemini" },
 ];
 
+const LIBRARY_FILTERS: readonly LibraryFilter[] = ["kept", ...SOURCE_CHIPS.map((chip) => chip.id)];
+
 const SORTS: ReadonlyArray<{ id: LibrarySort; label: string }> = [
   { id: "newest", label: "Newest" },
   { id: "oldest", label: "Oldest" },
@@ -92,7 +95,8 @@ export function GalleryView(
 ) {
   const wide = useMediaQuery({ min: 728 });
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<ReadonlySet<LibraryFilter>>(new Set());
+  const [filterIds, setFilterIds] = useUrlChoices("library", LIBRARY_FILTERS);
+  const filters: ReadonlySet<LibraryFilter> = new Set(filterIds);
   const [sort, setSort] = useState<LibrarySort>("newest");
   const [shownCount, setShownCount] = useState(TILES_PER_PAGE);
   const [compareIds, setCompareIds] = useState<ReadonlyArray<string>>([]);
@@ -118,7 +122,7 @@ export function GalleryView(
     const next = new Set(filters);
     if (on) next.add(id);
     else next.delete(id);
-    setFilters(next);
+    setFilterIds([...next]);
     setShownCount(TILES_PER_PAGE);
   };
   const toggleCompareItem = (item: GalleryItem) =>
@@ -223,7 +227,7 @@ export function GalleryView(
           <ImageChip
             pressed={filters.size === 0}
             onPressedChange={() => {
-              setFilters(new Set());
+              setFilterIds([]);
               setShownCount(TILES_PER_PAGE);
             }}
           >
@@ -259,7 +263,7 @@ export function GalleryView(
               variant="outline"
               onClick={() => {
                 setQuery("");
-                setFilters(new Set());
+                setFilterIds([]);
               }}
             >
               Clear search

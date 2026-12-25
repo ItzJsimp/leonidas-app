@@ -40,4 +40,9 @@ describe("pull requests route search", () => {
     expect(matchedSearch("/pull-requests?q=fix")?.q).toBe("fix");
     expect(matchedSearch("/pull-requests?q=%224089%22")?.q).toBe("4089");
   });
+
+  it("keeps the open detail tab and leaves out one it does not know", () => {
+    expect(matchedSearch("/pull-requests?number=7&detailTab=code")?.detailTab).toBe("code");
+    expect(matchedSearch("/pull-requests?number=7&detailTab=nope")?.detailTab).toBeUndefined();
+  });
 });

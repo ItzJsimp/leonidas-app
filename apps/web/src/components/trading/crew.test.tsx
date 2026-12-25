@@ -2,6 +2,8 @@ import type { TradingCrewCard, TradingCrewResult } from "@t3tools/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("~/hooks/useUrlState");
+
 import { CrewBoard, CrewSetup } from "./CrewView";
 import { CrewPreview } from "./DashboardView";
 import { cardRows, sortCards, statusLine, syncedText, validName } from "./crew.logic";

@@ -1,6 +1,7 @@
 import type { TradingAccountView, TradingState } from "@t3tools/contracts";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { ProgressBar } from "~/components/commandCenter/charts";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
@@ -27,7 +28,6 @@ import {
   sortAccounts,
   stageOf,
   targetProgress,
-  type AccountFilter,
 } from "./accounts.logic";
 import { formatMoney } from "./dashboard.logic";
 import { formatDay } from "./journal.logic";
@@ -254,7 +254,11 @@ export function AccountDetail({
 /** The Accounts tab: search, filter chips and a sorted list on the left; the selected account on the right. */
 export function AccountsView({ state }: { readonly state: TradingState }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<AccountFilter>("all");
+  const [filter, setFilter] = useUrlChoice(
+    "filter",
+    ACCOUNT_FILTERS.map((item) => item.id),
+    "all",
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const rows = sortAccounts(
     state.accounts.filter(

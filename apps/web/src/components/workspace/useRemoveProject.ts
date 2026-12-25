@@ -93,7 +93,7 @@ export function useRemoveProject(threads: ReadonlyArray<ProjectThread>) {
             environmentLabel,
             threadCount: projectThreads.length,
           }),
-          { variant: "destructive" },
+          { variant: "destructive", confirmLabel: "Remove project" },
         );
         if (!confirmed) return;
       }

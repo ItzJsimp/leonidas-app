@@ -1,5 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
+import type { PullRequestDetailTab } from "~/rightPanelStore";
 import type { PullRequestListPreferences } from "./pullRequestListPreferences";
 
 export interface PullRequestsSearch extends PullRequestListPreferences {
@@ -26,4 +27,6 @@ export interface PullRequestsSearch extends PullRequestListPreferences {
    * link without it still opens, resolved by project id alone where that is unambiguous.
    */
   readonly selectedEnvironmentId?: EnvironmentId;
+  /** The open tab of the selected pull request. Absent means Summary. */
+  readonly detailTab?: PullRequestDetailTab | undefined;
 }

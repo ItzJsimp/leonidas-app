@@ -411,6 +411,7 @@ function WebhookEndpointField({
     const confirmed =
       (await requestConfirmDialog("Make a new webhook URL?\nThe current URL stops working.", {
         variant: "destructive",
+        confirmLabel: "Make new URL",
       })) ??
       // No themed dialog host is mounted; fall back to the native prompt
       // rather than rotating unasked.

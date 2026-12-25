@@ -2,6 +2,7 @@ import type { ScribeDictionary } from "@t3tools/contracts";
 import { ChevronDownIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -98,7 +99,7 @@ export function FixesPane(props: {
   readonly onRemove: (rules: readonly Replacement[]) => Promise<boolean>;
 }) {
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<FixView>("all");
+  const [view, setView] = useUrlChoice<FixView>("fixes", ["all", "many", "look"], "all");
   const [sort, setSort] = useState<FixSort>("spellings");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);

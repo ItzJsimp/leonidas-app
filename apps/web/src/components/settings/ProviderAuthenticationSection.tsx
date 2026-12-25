@@ -303,6 +303,7 @@ export function ProviderAuthenticationSection({
                   void ensureLocalApi()
                     .dialogs.confirm(
                       `Sign out of ${provider.displayName ?? provider.driver} on ${environmentLabel}? This stops the chats that use this sign-in. Your chat history stays.`,
+                      { confirmLabel: "Sign out" },
                     )
                     .then((confirmed) => {
                       if (confirmed) void run(() => logout(target));
