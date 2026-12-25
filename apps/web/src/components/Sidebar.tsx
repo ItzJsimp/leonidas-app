@@ -562,6 +562,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     Schema.Boolean,
   );
   const [starredOnly, setStarredOnly] = useLocalStorage(STARRED_ONLY_KEY, false, Schema.Boolean);
+  const [listView, setListView] = useLocalStorage(
+    LIST_VIEW_KEY,
+    "projects",
+    Schema.Literals(["projects", "chats"]),
+  );
   const [draftsShelfExpanded, setDraftsShelfExpanded] = useLocalStorage(
     DRAFTS_SHELF_EXPANDED_KEY,
     true,
@@ -3294,6 +3299,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       projectScopeKeys,
       projectByKey,
       serverConfigs,
+      setListView,
       setProjectScopeKeys,
       setThreadAutoSettle,
       startThreadRename,
@@ -3411,11 +3417,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // Projects first: on while a connected machine has the Project chat switch (Settings, Labs) on.
   const projectsFirst = [...serverConfigs.values()].some(
     (config) => config.settings.projectChatEnabled,
-  );
-  const [listView, setListView] = useLocalStorage(
-    LIST_VIEW_KEY,
-    "projects",
-    Schema.Literals(["projects", "chats"]),
   );
   const [openProjects, setOpenProjects] = useLocalStorage(
     OPEN_PROJECTS_KEY,
