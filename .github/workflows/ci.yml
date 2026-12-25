@@ -199,7 +199,7 @@ jobs:
       # About half of the measured test time. A package not listed here runs in `rest`.
       CORE_PACKAGES: >-
         @t3tools/client-runtime @t3tools/contracts @t3tools/desktop @t3tools/oxlint-plugin-t3code
-        @t3tools/scripts @t3tools/shared t3code-relay
+        @t3tools/scripts t3code-relay
     steps:
       # `changes` lists the affected packages, or nothing when all of them are.
       - name: Pick packages
