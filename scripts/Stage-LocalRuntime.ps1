@@ -103,6 +103,9 @@ try {
         Push-Location 'apps/server'
         try { & $vp run build 2>&1 | Out-Null; if ($LASTEXITCODE) { throw 'build failed' } } finally { Pop-Location }
         if (-not (Test-Path 'apps/server/dist/client/index.html')) { throw 'build left no dist/client/index.html' }
+        # The server build leaves the development icons in dist/client. A release replaces them, so do the same.
+        & node scripts/apply-web-brand-assets.ts production apps/server/dist/client 2>&1 | Out-Null
+        if ($LASTEXITCODE) { throw 'brand icons failed' }
 
         # Smoke: the installed Electron as Node, deps from the installed server.asar.
         $hook = Join-Path $root 'asar-hook.mjs'
