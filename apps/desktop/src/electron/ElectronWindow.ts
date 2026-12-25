@@ -120,7 +120,12 @@ export class ElectronWindow extends Context.Service<
     readonly prepareReveal: (window: Electron.BrowserWindow) => Effect.Effect<boolean>;
     readonly reveal: (window: Electron.BrowserWindow) => Effect.Effect<void>;
     readonly sendAll: (channel: string, ...args: readonly unknown[]) => Effect.Effect<void>;
+    /** Tells each page it is closing. Waits at most 500 ms. */
+    readonly signalCleanCloseAll: Effect.Effect<void>;
+    /** Signals a clean close, then destroys the windows. */
     readonly destroyAll: Effect.Effect<void>;
+    /** Destroys the windows with no wait, for Electron events that need a synchronous listener. */
+    readonly destroyAllNow: Effect.Effect<void>;
     readonly syncAllAppearance: <E, R>(
       sync: (window: Electron.BrowserWindow) => Effect.Effect<void, E, R>,
     ) => Effect.Effect<void, E, R>;
@@ -255,6 +260,40 @@ export const make = Effect.gen(function* () {
       return focused;
     }
     return yield* currentMainOrFirst;
+  });
+
+  // destroy() fires no pagehide, so the web app would count every quit and update restart as a crash.
+  const signalCleanCloseAll = Effect.gen(function* () {
+    const windows = yield* listWindows;
+    yield* Effect.promise(() => Promise.all(windows.map(signalCleanClose))).pipe(
+      Effect.timeout("500 millis"),
+      Effect.ignore,
+    );
+  });
+
+  const destroyAllNow = Effect.gen(function* () {
+    let firstFailure: Cause.Cause<never> | undefined;
+    for (const window of yield* listWindows) {
+      const exit = yield* Effect.exit(
+        Effect.try({
+          try: () => window.destroy(),
+          catch: (cause) =>
+            new ElectronWindowOperationError({
+              operation: "destroy-window",
+              platform,
+              windowId: window.id,
+              channel: null,
+              cause,
+            }),
+        }).pipe(Effect.orDie),
+      );
+      if (Exit.isFailure(exit)) {
+        firstFailure ??= exit.cause;
+      }
+    }
+    if (firstFailure !== undefined) {
+      return yield* Effect.failCause(firstFailure);
+    }
   });
 
   return ElectronWindow.of({
@@ -394,35 +433,9 @@ export const make = Effect.gen(function* () {
           }).pipe(Effect.orDie);
         }
       }),
-    destroyAll: Effect.gen(function* () {
-      let firstFailure: Cause.Cause<never> | undefined;
-      for (const window of yield* listWindows) {
-        // destroy() fires no pagehide, so the web app would count every quit and update restart as a crash.
-        yield* Effect.promise(() => signalCleanClose(window)).pipe(
-          Effect.timeout("500 millis"),
-          Effect.ignore,
-        );
-        const exit = yield* Effect.exit(
-          Effect.try({
-            try: () => window.destroy(),
-            catch: (cause) =>
-              new ElectronWindowOperationError({
-                operation: "destroy-window",
-                platform,
-                windowId: window.id,
-                channel: null,
-                cause,
-              }),
-          }).pipe(Effect.orDie),
-        );
-        if (Exit.isFailure(exit)) {
-          firstFailure ??= exit.cause;
-        }
-      }
-      if (firstFailure !== undefined) {
-        return yield* Effect.failCause(firstFailure);
-      }
-    }),
+    signalCleanCloseAll,
+    destroyAll: signalCleanCloseAll.pipe(Effect.andThen(destroyAllNow)),
+    destroyAllNow,
     syncAllAppearance: Effect.fn("desktop.electron.window.syncAllAppearance")(function* <E, R>(
       sync: (window: Electron.BrowserWindow) => Effect.Effect<void, E, R>,
     ) {

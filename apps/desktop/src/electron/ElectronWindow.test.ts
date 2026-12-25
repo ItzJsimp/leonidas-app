@@ -522,7 +522,7 @@ describe("ElectronWindow", () => {
       getAllWindowsMock.mockReturnValueOnce([window, laterWindow]);
 
       const electronWindow = yield* ElectronWindow.ElectronWindow;
-      const exit = yield* Effect.exit(electronWindow.destroyAll);
+      const exit = yield* Effect.exit(electronWindow.destroyAllNow);
 
       assert.equal(exit._tag, "Failure");
       if (exit._tag === "Failure") {
@@ -548,11 +548,29 @@ describe("ElectronWindow", () => {
         },
         destroy: vi.fn(() => void calls.push("destroy")),
       } as unknown as Electron.BrowserWindow;
-      getAllWindowsMock.mockReturnValueOnce([window]);
+      getAllWindowsMock.mockReturnValueOnce([window]).mockReturnValueOnce([window]);
 
       yield* (yield* ElectronWindow.ElectronWindow).destroyAll;
 
       assert.deepEqual(calls, ["window.dispatchEvent(new Event('pagehide'))", "flush", "destroy"]);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("destroyAllNow destroys windows without an async step", () =>
+    Effect.gen(function* () {
+      const window = {
+        id: 46,
+        isDestroyed: () => false,
+        webContents: { executeJavaScript: vi.fn(() => new Promise(() => {})) },
+        destroy: vi.fn(),
+      } as unknown as Electron.BrowserWindow;
+      getAllWindowsMock.mockReturnValueOnce([window]);
+
+      const { destroyAllNow } = yield* ElectronWindow.ElectronWindow;
+      // oxlint-disable-next-line t3code/no-manual-effect-runtime-in-tests -- The updater event runs this effect with runSync.
+      Effect.runSync(destroyAllNow);
+
+      assert.equal(vi.mocked(window.destroy).mock.calls.length, 1);
     }).pipe(Effect.provide(layerTest)),
   );
 

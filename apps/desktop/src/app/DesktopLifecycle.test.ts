@@ -61,7 +61,10 @@ const layerElectronTheme = Layer.succeed(ElectronTheme.ElectronTheme, {
   onUpdated: () => Effect.void,
 });
 
-function layerElectronWindow(destroyAll: Effect.Effect<void> = Effect.void) {
+function layerElectronWindow(
+  destroyAll: Effect.Effect<void> = Effect.void,
+  destroyAllNow: Effect.Effect<void> = Effect.void,
+) {
   return Layer.succeed(ElectronWindow.ElectronWindow, {
     create: () => Effect.die("unexpected window creation"),
     main: Effect.die("unexpected main window read"),
@@ -72,7 +75,9 @@ function layerElectronWindow(destroyAll: Effect.Effect<void> = Effect.void) {
     prepareReveal: () => Effect.succeed(false),
     reveal: () => Effect.void,
     sendAll: () => Effect.void,
+    signalCleanCloseAll: Effect.void,
     destroyAll,
+    destroyAllNow,
     syncAllAppearance: () => Effect.void,
   });
 }
@@ -118,6 +123,8 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(layerElectronTheme),
         Layer.provideMerge(
           layerElectronWindow(
+            // The real destroyAll waits for each page. The updater event cannot wait.
+            Effect.never,
             Effect.sync(() => {
               windowsDestroyed = true;
             }),

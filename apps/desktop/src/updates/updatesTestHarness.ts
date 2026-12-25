@@ -130,9 +130,13 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       Effect.sync(() => {
         sentStates.push(state as DesktopUpdateState);
       }),
+    signalCleanCloseAll: Effect.sync(() => {
+      installSteps.push("signalCleanClose");
+    }),
     destroyAll: Effect.sync(() => {
       installSteps.push("destroyAll");
     }),
+    destroyAllNow: Effect.void,
     syncAllAppearance: () => Effect.void,
   } satisfies ElectronWindow.ElectronWindow["Service"]);
 
