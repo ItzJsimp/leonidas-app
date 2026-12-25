@@ -261,6 +261,24 @@ function autoSettlementConfigured(settings: import("@t3tools/contracts").ServerS
   );
 }
 
+/** `resolveAutoSettlementAt` under the thread's project settings. */
+function settlementAt(
+  serverSettings: import("@t3tools/contracts").ServerSettings,
+  thread: ProjectionStore.ProjectionSettlementCandidate,
+  pullRequest: SettlementPullRequest | null,
+  nowMs: number,
+): DateTime.Utc | null {
+  const { settings } = resolveProjectSettings(serverSettings, thread.projectId);
+  return resolveAutoSettlementAt({
+    thread,
+    pullRequest,
+    nowMs,
+    autoSettleAfterDays: settings.sidebarAutoSettleAfterDays,
+    autoSettleOnMerge: settings.sidebarAutoSettleOnMerge,
+    autoSettleKeepPullRequests: settings.sidebarAutoSettleKeepPullRequests,
+  });
+}
+
 /** @internal Exported for tests. */
 export function autoSettlementSettingsKey(
   settings: import("@t3tools/contracts").ServerSettings,
@@ -324,19 +342,18 @@ export const make = Effect.gen(function* () {
 
     const settleThread = Effect.fn("ThreadSettlementServiceV2.settleThread")(
       function* (thread: (typeof candidates)[number], pullRequest: SettlementPullRequest | null) {
-        const currentSettings = resolveProjectSettings(
-          yield* settingsService.getSettings,
-          thread.projectId,
-        ).settings;
+        // Reading settings decrypts every stored secret, so decide with the sweep's copy and
+        // read again only for a thread about to settle: the user may have changed them since.
+        const sweepNowMs = DateTime.toEpochMillis(yield* DateTime.now);
+        if (settlementAt(settings, thread, pullRequest, sweepNowMs) === null) return thread;
+        const currentSettings = yield* settingsService.getSettings;
         const decisionNow = yield* DateTime.now;
-        const settledAt = resolveAutoSettlementAt({
+        const settledAt = settlementAt(
+          currentSettings,
           thread,
           pullRequest,
-          nowMs: DateTime.toEpochMillis(decisionNow),
-          autoSettleAfterDays: currentSettings.sidebarAutoSettleAfterDays,
-          autoSettleOnMerge: currentSettings.sidebarAutoSettleOnMerge,
-          autoSettleKeepPullRequests: currentSettings.sidebarAutoSettleKeepPullRequests,
-        });
+          DateTime.toEpochMillis(decisionNow),
+        );
         if (settledAt === null) return thread;
         const uuid = yield* crypto.randomUUIDv4();
         yield* orchestrator.dispatch({
@@ -422,21 +439,10 @@ export const make = Effect.gen(function* () {
       group: ReadonlyArray<(typeof lookupCandidates)[number]>,
       pullRequest: SettlementPullRequest,
     ) {
-      const currentSettings = yield* settingsService.getSettings;
-      const decisionNow = yield* DateTime.now;
-      return group.some((thread) => {
-        const { settings } = resolveProjectSettings(currentSettings, thread.projectId);
-        return (
-          resolveAutoSettlementAt({
-            thread,
-            pullRequest,
-            nowMs: DateTime.toEpochMillis(decisionNow),
-            autoSettleAfterDays: settings.sidebarAutoSettleAfterDays,
-            autoSettleOnMerge: settings.sidebarAutoSettleOnMerge,
-            autoSettleKeepPullRequests: settings.sidebarAutoSettleKeepPullRequests,
-          }) !== null
-        );
-      });
+      const decisionMs = DateTime.toEpochMillis(yield* DateTime.now);
+      return group.some(
+        (thread) => settlementAt(settings, thread, pullRequest, decisionMs) !== null,
+      );
     });
 
     const pullRequestFor = Effect.fn("ThreadSettlementServiceV2.pullRequestFor")(function* (
