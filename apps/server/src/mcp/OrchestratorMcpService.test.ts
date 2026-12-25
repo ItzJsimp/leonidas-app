@@ -1549,7 +1549,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           card?: unknown;
         };
         assert.deepEqual(request.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
-        assert.include(request.task, "> fix the title typo");
+        assert.notInclude(request.task, "fix the title typo");
         assert.deepEqual(request.card, { id: "task-fix-typo", gate: 1 });
       }).pipe(Effect.provide(serviceLayerUnderTest.pipe(Layer.provide(layerDependencies))));
     }),

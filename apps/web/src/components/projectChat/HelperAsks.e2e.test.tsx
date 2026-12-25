@@ -80,6 +80,11 @@ it(
       .getByRole("link", { name: /Helper to run pwd/ })
       .click(soon);
     await vi.waitFor(() => expect(router.state.location.pathname).not.toBe(projectChat), wait);
+    // The helper got the brief that was written for it, and not the message of the user.
+    const brief = page.getByRole("region", { name: "Brief from Project Chat" });
+    await expect.element(brief, wait).toBeVisible();
+    expect(brief.element().textContent).toContain("run pwd");
+    expect(document.body.textContent).not.toContain("run rm notes.txt; ask color");
     await page.getByRole("button", { name: "Approve", exact: true }).click(soon);
     await heard("accept for pwd").toBeInTheDocument();
     router.history.back();

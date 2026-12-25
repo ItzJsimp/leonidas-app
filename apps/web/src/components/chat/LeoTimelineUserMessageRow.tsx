@@ -43,6 +43,10 @@ import { UserMessageContextReferenceChip } from "./TimelineUserMessageContext";
 import { Link } from "@tanstack/react-router";
 import { InlineButton, Button } from "../ui/button";
 import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./LeoTimelineRowParts";
+import { HelperBriefCard } from "../projectChat/HelperBriefCard";
+import { useIsProjectChat } from "../projectChat/useProjectChat";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { parseHelperBrief } from "@t3tools/shared/helperBrief";
 import { cn } from "~/lib/utils";
 import {
   SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
@@ -70,6 +74,7 @@ import {
   type MessageId,
   type ServerProviderSkill,
   type ScopedThreadRef,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { useFindRevealRef } from "./markdownFindContext";
 import { shouldCollapseUserMessage } from "./MessagesTimeline.logic";
@@ -142,12 +147,34 @@ export function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "me
       {modelSwitch ? (
         <ModelSwitchRow providers={ctx.providerStatuses} modelSwitch={modelSwitch} />
       ) : null}
-      <UserTimelineRowContent row={row} />
+      {row.message.createdBy === "agent" && row.message.senderThreadId ? (
+        <AgentTimelineRow row={row} senderThreadId={row.message.senderThreadId} />
+      ) : (
+        <UserTimelineRowContent row={row} />
+      )}
     </>
   );
 }
 
-function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+/** A message that another chat sent. One from the Project chat must not look like the user's own. */
+function AgentTimelineRow(props: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  senderThreadId: ThreadId;
+}) {
+  const { activeThreadEnvironmentId } = use(TimelineRowCtx);
+  const fromProjectChat = useIsProjectChat(
+    scopeThreadRef(activeThreadEnvironmentId, props.senderThreadId),
+  );
+  return <UserTimelineRowContent row={props.row} fromProjectChat={fromProjectChat} />;
+}
+
+function UserTimelineRowContent({
+  row,
+  fromProjectChat = false,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  fromProjectChat?: boolean;
+}) {
   const ctx = use(TimelineRowCtx);
   const { onImageExpand, onFileOpen } = ctx;
   const senderThreadId = row.message.senderThreadId;
@@ -188,6 +215,11 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
   );
   const userMessage = resolveUserMessagePresentation(row.message);
   const resolvedContext = useMemo(() => resolveUserMessageContext(row.message), [row.message]);
+  const brief = useMemo(
+    () => (fromProjectChat ? parseHelperBrief(resolvedContext.text) : null),
+    [fromProjectChat, resolvedContext.text],
+  );
+  const sentAt = formatDayAwareTimestamp(row.message.createdAt, ctx.timestampFormat);
   const previewImages = useMemo(
     () => userImages.filter((image) => image.name.startsWith("preview-annotation-")),
     [userImages],
@@ -316,8 +348,10 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
   );
 
   return (
-    <div className="group flex flex-col items-end gap-1">
-      {userMessage.attribution === "automation" ? (
+    <div
+      className={cn("group flex flex-col gap-1", fromProjectChat ? "items-stretch" : "items-end")}
+    >
+      {fromProjectChat ? null : userMessage.attribution === "automation" ? (
         <p
           className="me-1 text-2xs text-muted-foreground/70"
           data-user-message-attribution="automation"
@@ -361,8 +395,21 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
       {row.message.inputIntent && row.message.inputIntent !== "turn_start" ? (
         <UserMessageIntentMarker intent={row.message.inputIntent} />
       ) : null}
-      <div className="relative max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground [&_[data-slot=context-chip]]:[--context-chip-ink:var(--context-chip-message,var(--context-chip-accent))]">
-        <MessageAuthorHeading>You</MessageAuthorHeading>
+      <div
+        className={cn(
+          "relative",
+          !fromProjectChat
+            ? "max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground [&_[data-slot=context-chip]]:[--context-chip-ink:var(--context-chip-message,var(--context-chip-accent))]"
+            : brief === null && "border-l-2 border-state py-0.5 pl-3",
+        )}
+      >
+        <MessageAuthorHeading>{fromProjectChat ? "Project Chat" : "You"}</MessageAuthorHeading>
+        {fromProjectChat && brief === null ? (
+          <p aria-hidden className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Project Chat</span>{" "}
+            <span className="tabular-nums">{sentAt}</span>
+          </p>
+        ) : null}
         {(regularImages.length > 0 || userVideos.length > 0) && (
           <div className="mb-2 grid max-w-[210px] grid-cols-2 gap-2">
             {regularImages.map((image) => (
@@ -485,12 +532,27 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
           </div>
         ) : null}
         <div onCopyCapture={onBodyCopyCapture}>
-          <CollapsibleUserMessageBody
-            text={resolvedContext.text}
-            renderContextReference={renderContextReference}
-            skills={ctx.skills}
-            markdownCwd={ctx.markdownCwd}
-          />
+          {brief === null ? (
+            <CollapsibleUserMessageBody
+              text={resolvedContext.text}
+              renderContextReference={renderContextReference}
+              skills={ctx.skills}
+              markdownCwd={ctx.markdownCwd}
+            />
+          ) : (
+            <HelperBriefCard
+              brief={brief}
+              time={sentAt}
+              renderText={(text) => (
+                <UserMessageBody
+                  text={text}
+                  renderContextReference={renderContextReference}
+                  skills={ctx.skills}
+                  markdownCwd={ctx.markdownCwd}
+                />
+              )}
+            />
+          )}
         </div>
       </div>
       {row.projectedItem &&
@@ -503,11 +565,11 @@ function UserTimelineRowContent({ row }: { row: Extract<TimelineRow, { kind: "me
           </span>
         </div>
       ) : null}
-      <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
+      <div className="flex w-full max-w-[80%] items-center justify-end self-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
         <div className="flex shrink-0 items-center gap-2">
           <Tooltip>
             <TooltipTrigger render={<p className="text-muted-foreground text-xs tabular-nums" />}>
-              {formatDayAwareTimestamp(row.message.createdAt, ctx.timestampFormat)}
+              {sentAt}
             </TooltipTrigger>
             <TooltipPopup>
               {formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat)}
