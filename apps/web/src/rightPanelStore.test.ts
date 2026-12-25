@@ -57,6 +57,21 @@ describe("rightPanelStore", () => {
     );
   });
 
+  it("opens a first panel only where the user has never used the panel", () => {
+    const store = useRightPanelStore.getState();
+    const active = () => selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA);
+    store.openFirst(refA, "work");
+    expect(active()).toBe("work");
+    store.close(refA);
+    store.openFirst(refA, "work");
+    expect(active()).toBeNull();
+    store.open(refB, "activity");
+    store.openFirst(refB, "work");
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refB)).toBe(
+      "activity",
+    );
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     const pr = pullRequestSurface({

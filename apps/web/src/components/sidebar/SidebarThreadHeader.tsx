@@ -86,6 +86,11 @@ export interface SidebarThreadHeaderProps {
   /** Where Review old chats may run. Without a project folder the item stays out. */
   sweep: { readonly environmentId: EnvironmentId | null; readonly cwd: string | null };
   onNewProject: () => void;
+  /** Set while the Project chat switch is on: projects come first, and the pinned tabs step aside. */
+  listView?: {
+    readonly value: "projects" | "chats";
+    readonly onChange: (value: "projects" | "chats") => void;
+  };
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -124,6 +129,7 @@ export function SidebarThreadHeader({
   onToggleCollapseAllSections,
   sweep,
   onNewProject,
+  listView,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -360,8 +366,21 @@ export function SidebarThreadHeader({
       {/* New chat and pinned rail tabs below the top utility divider. */}
       <div
         data-sidebar-nav-block=""
-        className="flex flex-col gap-0.5 border-b border-sidebar-border/70 pb-2.5"
+        className={cn(
+          "flex flex-col gap-0.5",
+          listView === undefined && "border-b border-sidebar-border/70 pb-2.5",
+        )}
       >
+        {listView ? (
+          <button
+            type="button"
+            onClick={onNewProject}
+            className={cn(PANEL_ROW_CLASS, "font-medium max-sm:h-11 pointer-coarse:h-11")}
+          >
+            <FolderPlusIcon aria-hidden className="size-4 shrink-0 text-primary" />
+            New project
+          </button>
+        ) : null}
         <Tooltip>
           <TooltipTrigger
             render={
@@ -378,7 +397,13 @@ export function SidebarThreadHeader({
               />
             }
           >
-            <SquarePenIcon aria-hidden className="size-4 shrink-0 text-primary" />
+            <SquarePenIcon
+              aria-hidden
+              className={cn(
+                "size-4 shrink-0",
+                listView ? "text-(--sidebar-icon-color)" : "text-primary",
+              )}
+            />
             <span className="flex-1 text-left">New chat</span>
             {newThreadShortcutLabel ? (
               <kbd className="font-sans text-2xs text-sidebar-muted-foreground">
@@ -400,8 +425,33 @@ export function SidebarThreadHeader({
             )}
           </TooltipPopup>
         </Tooltip>
-        <PinnedTabs pinned={pinned} onToggle={togglePin} />
+        {/* The wide rail beside this list shows the same tabs. To bring the pins back, drop the test. */}
+        {listView ? null : <PinnedTabs pinned={pinned} onToggle={togglePin} />}
       </div>
+      {listView ? (
+        <div
+          role="group"
+          aria-label="What the list shows"
+          className="-mt-2 flex gap-5 border-b border-sidebar-border/70 px-2"
+        >
+          {(["projects", "chats"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={listView.value === value}
+              onClick={() => listView.onChange(value)}
+              className={cn(
+                "-mb-px h-9 cursor-pointer border-b-2 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none max-sm:h-11 pointer-coarse:h-11",
+                listView.value === value
+                  ? "border-primary font-medium text-sidebar-foreground"
+                  : "border-transparent text-sidebar-muted-foreground hover:text-sidebar-foreground",
+              )}
+            >
+              {value === "projects" ? "Projects" : "All chats"}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {hasProjects ? projectScope : null}
       <SidebarViewMenu

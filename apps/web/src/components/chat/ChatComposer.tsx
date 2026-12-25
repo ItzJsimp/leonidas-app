@@ -506,6 +506,8 @@ export interface ChatComposerHandle {
 // --------------------------------------------------------------------------
 
 export interface ChatComposerProps {
+  /** What the empty box says when nothing else needs saying. */
+  idlePlaceholder?: string | undefined;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -6779,7 +6781,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? "Choose a project above to start a chat"
                                 : phase === "disconnected"
                                   ? DISCONNECTED_COMPOSER_PLACEHOLDER
-                                  : "Ask anything. Type @ to add files, $ to use a skill, or / for commands."
+                                  : (props.idlePlaceholder ??
+                                    "Ask anything. Type @ to add files, $ to use a skill, or / for commands.")
                         }
                         disabled={isConnecting || projectSelectionRequired}
                       />

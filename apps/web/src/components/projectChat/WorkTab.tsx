@@ -16,8 +16,11 @@ import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useVisibleInterval } from "~/hooks/useVisibleInterval";
 import { cn } from "~/lib/utils";
+import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "~/rightPanelLayout";
+import { useRightPanelStore } from "~/rightPanelStore";
 import {
   useChildThreadInputs,
   useThreadProjection,
@@ -29,8 +32,7 @@ import { taskBoardWorkspaceQuery } from "~/state/taskBoard";
 import { useRefreshOnChange, useThreadCosts, type ThreadCosts } from "~/state/threadCosts";
 
 import { AgentElapsed } from "../chat/AgentElapsed";
-import { HelperAsk } from "./HelperAsk";
-import { costText, helpersShare } from "./helperCost.logic";
+import { costText } from "./helperCost.logic";
 import { HELPER_STATE, HelperDot, HelperFacts } from "./HelperFacts";
 import {
   buildWork,
@@ -40,6 +42,7 @@ import {
   type WorkItem,
   type WorkRow,
 } from "./workTab.logic";
+import { WorkCost } from "./WorkCost";
 
 const REFRESH_MS = 5_000;
 const COST_REFRESH_MS = 30_000;
@@ -85,33 +88,14 @@ function HelperLine(props: {
   );
 }
 
-/** What the project's work cost so far: this chat plus every helper, each counted once. */
-function WorkCost({ costs, chatId }: { readonly costs: ThreadCosts; readonly chatId: ThreadId }) {
-  const own = costs.costOf(chatId)?.own;
-  const total = costText(costs.result?.total);
-  if (total === null || own === undefined) return null;
-  const split = [
-    ["This chat", costText(own)],
-    ["Helpers", costText(helpersShare(costs.result!.total, own))],
-  ].flatMap(([name, text]) => (text === null ? [] : [`${name} ${text}`]));
-  return (
-    <div className="border-b border-border px-4 py-2 text-xs tabular-nums">
-      <p className="flex items-baseline justify-between gap-3 font-medium">
-        Cost of this work<span>{total}</span>
-      </p>
-      <p className="text-2xs text-muted-foreground">
-        {split.join(" · ")} · Estimate from list prices
-      </p>
-    </div>
-  );
-}
-
 function WorkItemRow(props: {
   readonly item: WorkItem;
   readonly environmentId: EnvironmentId;
   readonly costs: ThreadCosts;
   readonly onOpenCard: (id: string) => void;
   readonly onOpenChat: (threadId: string) => void;
+  /** The request has one card, at the end of the chat beside this panel. */
+  readonly onShowAsk: (threadId: string) => void;
 }) {
   const { item, environmentId } = props;
   const first = item.helpers[0];
@@ -155,12 +139,14 @@ function WorkItemRow(props: {
             </p>
           ) : null}
           {helper.state === "approval" || helper.state === "question" ? (
-            <HelperAsk
-              className="mt-1"
-              environmentId={environmentId}
-              threadId={helper.threadId as ThreadId}
-              title={helper.title}
-            />
+            <Button
+              size="xs"
+              variant="outline"
+              className={cn("mt-1", TOUCH)}
+              onClick={() => props.onShowAsk(helper.threadId)}
+            >
+              Answer in chat
+            </Button>
           ) : null}
         </div>
       ))}
@@ -168,7 +154,7 @@ function WorkItemRow(props: {
   );
 }
 
-/** The project's cards in six groups, and an answer in place for every helper that waits. */
+/** The project's cards in six groups, with a way to each request that waits, and what it all cost. */
 export function WorkTab(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectId: ProjectId;
@@ -177,6 +163,7 @@ export function WorkTab(props: {
   const { environmentId } = threadRef;
   const navigate = useNavigate();
   const [closed, setClosed] = useState(CLOSED_AT_FIRST);
+  const [view, setView] = useState<"work" | "cost">("work");
 
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   const workspace = useActiveAiosWorkspace();
@@ -226,6 +213,13 @@ export function WorkTab(props: {
       to: "/$environmentId/$threadId",
       params: { environmentId, threadId: threadId as ThreadId },
     });
+  const coversChat = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
+  const showAsk = (threadId: string) => {
+    const card = document.querySelector(`[data-helper-ask="${CSS.escape(threadId)}"]`);
+    if (card === null) return openChat(threadId);
+    if (coversChat) useRightPanelStore.getState().close(threadRef);
+    card.scrollIntoView({ block: "center" });
+  };
 
   const renderRow = ({ item: row }: { readonly item: WorkRow }) =>
     row.kind === "item" ? (
@@ -235,6 +229,7 @@ export function WorkTab(props: {
         costs={costs}
         onOpenCard={openCard}
         onOpenChat={openChat}
+        onShowAsk={showAsk}
       />
     ) : (
       <h3>
@@ -259,6 +254,9 @@ export function WorkTab(props: {
     );
 
   const waiting = groups.waitingOnYou.length;
+  // "Cost unknown" beside the word Cost says nothing, so the button names a price or stays bare.
+  const priced = costText(costs.result?.total);
+  const total = priced === "cost unknown" ? null : priced;
   return (
     <section aria-label="Work" className="flex h-full min-h-0 flex-col">
       <p role="status" className="sr-only">
@@ -274,8 +272,38 @@ export function WorkTab(props: {
           </Button>
         </div>
       ) : null}
-      {rows.length > 0 ? <WorkCost costs={costs} chatId={threadRef.threadId} /> : null}
-      {rows.length > 0 ? (
+      <div
+        role="group"
+        aria-label="What this panel shows"
+        className="flex gap-5 border-b border-border px-4"
+      >
+        {(["work", "cost"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={view === value}
+            onClick={() => setView(value)}
+            className={cn(
+              "-mb-px flex h-9 cursor-pointer items-center gap-1.5 border-b-2 text-sm transition-colors motion-reduce:transition-none",
+              TOUCH,
+              FOCUS,
+              view === value
+                ? "border-primary font-medium"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {value === "work" ? "Work" : "Cost"}
+            {value === "cost" && total !== null ? (
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {total}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      {view === "cost" ? (
+        <WorkCost costs={costs} chatId={threadRef.threadId} helpers={helpers} onOpen={openChat} />
+      ) : rows.length > 0 ? (
         <LegendList
           data={rows}
           keyExtractor={(row) => `${row.kind}:${row.id}`}
