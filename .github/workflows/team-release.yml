@@ -109,6 +109,90 @@ jobs:
       - name: Run browser screen tests
         run: (cd apps/web && vp test run --project browser)
 
+  # The server, web and Electron JS is the same on every platform, so Linux builds it while the
+  # Windows job installs its dependencies. Windows waits for the `js-bundle` artifact, not for this
+  # job: with `needs`, the two would run one after the other and save nothing.
+  js:
+    name: Build JS bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: team-release-js
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+
+      # Both run in the background while the dependencies install. A Linux host compiles the
+      # browser secret helper in build:desktop, and that needs the libsecret headers.
+      - name: Start the version plan and the build libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_KIND: ${{ inputs.release_kind || 'auto' }}
+        run: |
+          (
+            set +e
+            GITHUB_OUTPUT="$PWD/release-plan.txt" node scripts/leonidas-release.ts
+            echo "$?" > "$RUNNER_TEMP/plan-status"
+          ) > "$RUNNER_TEMP/plan.log" 2>&1 < /dev/null &
+          (
+            set +e
+            sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config
+            echo "$?" > "$RUNNER_TEMP/apt-status"
+          ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Plan version and patch notes
+        id: release
+        timeout-minutes: 5
+        run: |
+          for task in plan apt; do
+            until test -s "$RUNNER_TEMP/$task-status"; do sleep 1; done
+            cat "$RUNNER_TEMP/$task.log"
+            test "$(cat "$RUNNER_TEMP/$task-status")" = 0
+          done
+          cat release-plan.txt >> "$GITHUB_OUTPUT"
+
+      - name: Set release version
+        run: node scripts/update-release-package-versions.ts "${{ steps.release.outputs.version }}"
+
+      - name: Build JS bundle
+        env:
+          # Public relay address; turns the in-app feedback button on.
+          VITE_LEONIDAS_FEEDBACK_URL: ${{ vars.LEONIDAS_FEEDBACK_URL }}
+          # Public PostHog project key (write-only); without it the app sends no usage events.
+          VITE_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
+          # Shared Google client for Mail sign-in. Repository secrets, baked in at build time.
+          LEONIDAS_GOOGLE_CLIENT_ID: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_ID }}
+          LEONIDAS_GOOGLE_CLIENT_SECRET: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_SECRET }}
+        run: vp run build:desktop
+
+      # The paths share only the repository root, so a download into the root restores each one.
+      - name: Save JS bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+            notes.md
+            release-plan.txt
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 3
+          if-no-files-found: error
+
+      # After the upload, so Windows does not wait for it. Publish waits for this job.
+      - name: Check the web bundle boots
+        run: node scripts/check-web-boot.mjs
+
   windows:
     name: Windows x64 installer
     runs-on: windows-latest
@@ -132,13 +216,6 @@ jobs:
           node-version-file: package.json
           cache: false
           run-install: false
-
-      - name: Plan version and patch notes
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_KIND: ${{ inputs.release_kind || 'auto' }}
-        run: node scripts/leonidas-release.ts
 
       - name: Locate dependency cache
         id: dependencies
@@ -182,22 +259,35 @@ jobs:
         working-directory: services/scribe-engine
         run: cargo build --locked --release --target x86_64-pc-windows-msvc
 
+      # The Linux job started with this one. Stop at once when it ends without the artifact.
+      - name: Wait for the JS bundle
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          ready() { [ "$(gh api "$RUN/artifacts?name=js-bundle" --jq .total_count)" -gt 0 ] 2>/dev/null; }
+          until ready; do
+            ENDED=$(gh api "$RUN/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build JS bundle") | .conclusion // ""' || true)
+            # The upload can land between the two requests, so look once more.
+            if [ -n "$ENDED" ] && ! ready; then
+              echo "::error::Build JS bundle ended ($ENDED) without the js-bundle artifact."
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: js-bundle
+          path: .
+
+      - name: Read the planned version
+        id: release
+        run: cat release-plan.txt >> "$GITHUB_OUTPUT"
+
       - name: Set release version
         run: node scripts/update-release-package-versions.ts "${{ steps.release.outputs.version }}"
-
-      - name: Build JS bundle
-        env:
-          # Public relay address; turns the in-app feedback button on.
-          VITE_LEONIDAS_FEEDBACK_URL: ${{ vars.LEONIDAS_FEEDBACK_URL }}
-          # Public PostHog project key (write-only); without it the app sends no usage events.
-          VITE_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
-          # Shared Google client for Mail sign-in. Repository secrets, baked in at build time.
-          LEONIDAS_GOOGLE_CLIENT_ID: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_ID }}
-          LEONIDAS_GOOGLE_CLIENT_SECRET: ${{ secrets.LEONIDAS_GOOGLE_CLIENT_SECRET }}
-        run: vp run build:desktop
-
-      - name: Check the web bundle boots
-        run: node scripts/check-web-boot.mjs
 
       # 0.62.0 bound its port but never answered: boot the built server on a
       # fresh home and send one live orchestration command, fail on a hang.
@@ -256,10 +346,10 @@ jobs:
 
   publish:
     name: Publish complete release
-    needs: [windows, checks, browser]
+    needs: [js, windows, checks, browser]
     # Windows publishes as soon as it and the checks pass, so Windows users get the update even when
     # GitHub has no free Mac runner. The Mac files join the same release from mac-release.yml.
-    if: ${{ always() && !cancelled() && needs.windows.result == 'success' && needs.checks.result == 'success' && needs.browser.result == 'success' }}
+    if: ${{ always() && !cancelled() && needs.js.result == 'success' && needs.windows.result == 'success' && needs.checks.result == 'success' && needs.browser.result == 'success' }}
     outputs:
       published: ${{ steps.publish.outputs.published }}
     permissions:
