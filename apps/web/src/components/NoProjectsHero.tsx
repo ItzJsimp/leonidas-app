@@ -3,6 +3,7 @@ import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 import { openCommandPalette } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { useServerConfigs } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
@@ -13,6 +14,10 @@ export function NoProjectsHero() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
+  // Projects come first while the Project chat switch (Settings, Labs) is on.
+  const projectsFirst = [...useServerConfigs().values()].some(
+    (config) => config.settings.projectChatEnabled,
+  );
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
@@ -22,16 +27,27 @@ export function NoProjectsHero() {
         <Empty size="hero" className="flex-1">
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
-              <EmptyTitle>What should we work on?</EmptyTitle>
+              {projectsFirst ? (
+                <img
+                  src="/brand/helmet-cutout-red-320.png"
+                  alt=""
+                  className="mx-auto mb-3 size-24 object-contain opacity-60"
+                />
+              ) : null}
+              <EmptyTitle>
+                {projectsFirst ? "What do you want to make?" : "What should we work on?"}
+              </EmptyTitle>
               <EmptyDescription>
                 {scratchTargetEnvironmentId === null
                   ? "Add a project to start your first chat."
-                  : "Add a project, or start without one."}
+                  : projectsFirst
+                    ? "Start new, use a folder, or get it from GitHub. Your files stay as they are."
+                    : "Add a project, or start without one."}
               </EmptyDescription>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
                   <PlusIcon className="size-4" />
-                  Add project
+                  {projectsFirst ? "New project" : "Add project"}
                 </Button>
                 {scratchTargetEnvironmentId === null ? null : (
                   <Button
@@ -40,7 +56,7 @@ export function NoProjectsHero() {
                     onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
                   >
                     <MessageSquareDashedIcon className="size-4" />
-                    Start without a project
+                    {projectsFirst ? "Just chat" : "Start without a project"}
                   </Button>
                 )}
               </div>

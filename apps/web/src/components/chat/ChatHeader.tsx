@@ -49,6 +49,8 @@ interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
+  /** The project's one Project chat: the header names the project, not its first message. */
+  isProjectChat?: boolean;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
@@ -83,6 +85,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
   activeThreadTitle,
+  isProjectChat = false,
   isServerThread,
   activeProject,
   parentThreadLink,
@@ -336,7 +339,16 @@ export const ChatHeader = memo(function ChatHeader({
                 }
               >
                 <h2 className="min-w-0 font-display">
-                  <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+                  {isProjectChat && activeProjectName ? (
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <WorkspaceBreadcrumbText>{activeProjectName}</WorkspaceBreadcrumbText>
+                      <span className="shrink-0 font-sans text-sm font-normal text-muted-foreground max-sm:hidden">
+                        Project Chat
+                      </span>
+                    </span>
+                  ) : (
+                    <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+                  )}
                 </h2>
                 <ChevronDownIcon
                   aria-hidden

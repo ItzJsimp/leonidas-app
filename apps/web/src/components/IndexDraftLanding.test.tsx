@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/state/entities", () => ({
   useProjects: () => mocks.projects,
+  useServerConfigs: () => new Map(),
   useThreadShells: () => [],
   useAllEnvironmentShellsBootstrapped: () => mocks.bootstrapped,
 }));
