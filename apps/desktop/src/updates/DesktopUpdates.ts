@@ -799,6 +799,8 @@ export const make = Effect.gen(function* () {
             { concurrency: "unbounded" },
           );
           yield* recordDelivery("installing", (yield* Ref.get(updateStateRef)).downloadedVersion);
+          // The updater quit cannot wait for the pages, so tell them now.
+          yield* electronWindow.signalCleanCloseAll;
           yield* electronUpdater.quitAndInstall({
             isSilent: false,
             isForceRunAfter: true,
