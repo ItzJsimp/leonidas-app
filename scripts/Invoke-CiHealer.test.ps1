@@ -53,4 +53,22 @@ if ($out) { throw "A logged-out gh must not start a run: $out" }
 & $healer -StateDir $dir -DryRun | Out-Null
 if (@(Select-String -Path (Join-Path $dir 'healer.log') -Pattern 'toast: gh is logged out').Count -ne 1) { throw 'Logged out must toast once a day.' }
 $global:healerTestLoggedOut = $false
-Write-Host 'CI healer gh login, outage, retry, give-up and daily cap checks passed.'
+# Expired Claude login: the try is not counted, one toast, and no new agent until the login file changes.
+function Get-Module { }   # no real toast in a test
+function claude { $global:healerTestAgents++; 'Failed to authenticate: this login reached its time limit'; 'SessionEnd hook [x] failed: Hook cancelled' }
+$global:healerTestAgents = 0
+$dir = New-State
+$savedConfig = $env:CLAUDE_CONFIG_DIR
+try {
+    $env:CLAUDE_CONFIG_DIR = $dir
+    Set-Content (Join-Path $dir '.credentials.json') '{}'
+    (Get-Item (Join-Path $dir '.credentials.json')).LastWriteTime = (Get-Date).AddDays(-1)
+    foreach ($tick in 1..3) { & $healer -StateDir $dir }
+    if ($global:healerTestAgents -ne 1) { throw "An expired login must start 1 agent, not $global:healerTestAgents." }
+    if ((Read-Entry $dir).tries -ne 0) { throw 'An expired login must not use up a try.' }
+    if (@(Select-String -Path (Join-Path $dir 'healer.log') -Pattern 'toast: The Claude login is expired').Count -ne 1) { throw 'An expired login must toast once.' }
+    (Get-Item (Join-Path $dir '.credentials.json')).LastWriteTime = (Get-Date).AddMinutes(1)
+    & $healer -StateDir $dir
+    if ($global:healerTestAgents -ne 2) { throw 'A renewed login must start an agent again.' }
+} finally { $env:CLAUDE_CONFIG_DIR = $savedConfig }
+Write-Host 'CI healer Claude login, gh login, outage, retry, give-up and daily cap checks passed.'
