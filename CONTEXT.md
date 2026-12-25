@@ -25,6 +25,14 @@ A separate Git checkout a thread can use instead of the project's main checkout.
 The durable conversation and work history for a project. It survives provider process exits.
 _Avoid_: chat (in contracts and server code)
 
+**Thread search**:
+Finding threads by a word the user remembers, from the command palette or the sidebar. Each result shows the word highlighted in up to 3 snippets, newest first. A click opens the thread with the word highlighted. The match rule: every word must appear, and each word matches at the start of a word.
+_Avoid_: chat search, content search
+
+**Thread find**:
+The find bar inside one open thread (Ctrl+F). It highlights every use of the word and steps through them. Thread search opens it already filled with the word.
+_Avoid_: in-chat search, page find
+
 **Archive**:
 The shelf in the sidebar that holds settled threads. Search covers it. The older `archivedAt` state is merged into the shelf and is not a separate place.
 _Avoid_: archived thread, hidden thread
