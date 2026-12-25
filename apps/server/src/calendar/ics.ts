@@ -3,8 +3,8 @@
  * A small iCalendar (ICS) reader. It reads VEVENT blocks and expands the repeat rules a person
  * sets in Google, Outlook and Apple calendars.
  *
- * shortcut: no RDATE, no BYSETPOS, no "second Tuesday" monthly rules (those repeat on the start
- * day of the month), no VTIMEZONE parsing (zones come from the IANA name or a Windows name table).
+ * shortcut: no RDATE, no BYMONTHDAY other than the start day, no VTIMEZONE parsing (zones come from
+ * the IANA name or a Windows name table).
  * Upgrade when a real calendar shows a wrong time.
  */
 
@@ -40,8 +40,6 @@ interface DtValue {
   readonly allDay: boolean;
 }
 
-// ---- lines ----------------------------------------------------------------
-
 const unfold = (text: string): string[] =>
   text
     .replace(/\r?\n[ \t]/g, "")
@@ -75,8 +73,6 @@ function parseLine(line: string): Prop | null {
 
 const unescapeText = (value: string): string =>
   value.replace(/\\([nN,;\\])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
-
-// ---- time zones -----------------------------------------------------------
 
 /** Outlook writes Windows zone names. Only the common ones are listed. */
 const WINDOWS_ZONES: Readonly<Record<string, string>> = {
@@ -195,15 +191,21 @@ function parseDt(prop: Prop): DtValue | null {
   return { wall, zone: tz ? { kind: "iana", tz } : { kind: "local" }, allDay: false };
 }
 
-// ---- repeat rules ---------------------------------------------------------
-
 interface Rule {
   readonly freq: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
   readonly interval: number;
   readonly count: number | null;
   readonly until: DtValue | null;
+  readonly byDay: readonly RuleDay[];
+  /** Picks from the days BYDAY gives in a month: 2 is the second, -1 the last. */
+  readonly setPos: readonly number[];
+}
+
+interface RuleDay {
   /** Monday = 0 ... Sunday = 6. */
-  readonly byDay: readonly number[];
+  readonly day: number;
+  /** The "2" of "second Tuesday", -1 for the last one, or null for every one. */
+  readonly nth: number | null;
 }
 
 const DAY_INDEX: Readonly<Record<string, number>> = {
@@ -226,20 +228,44 @@ function parseRule(value: string): Rule | null {
   if (freq !== "DAILY" && freq !== "WEEKLY" && freq !== "MONTHLY" && freq !== "YEARLY") return null;
   const byDay = (kv.BYDAY ?? "")
     .split(",")
-    .map((d) => DAY_INDEX[d.replace(/^[+-]?\d+/, "").toUpperCase()])
-    .filter((d): d is number => d !== undefined)
-    .sort((a, b) => a - b);
+    .flatMap((d): RuleDay[] => {
+      const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(d.trim().toUpperCase());
+      const day = DAY_INDEX[m?.[2] ?? ""];
+      return day === undefined ? [] : [{ day, nth: Number(m?.[1] ?? 0) || null }];
+    })
+    .sort((a, b) => a.day - b.day);
   return {
     freq,
     interval: Math.max(1, Number(kv.INTERVAL ?? 1) || 1),
     count: kv.COUNT ? Number(kv.COUNT) || null : null,
     until: kv.UNTIL ? parseDt({ name: "UNTIL", params: {}, value: kv.UNTIL }) : null,
-    byDay,
+    // A yearly BYDAY counts inside a month only when the rule names the month.
+    byDay: kv.BYMONTHDAY || (freq === "YEARLY" && !kv.BYMONTH) ? [] : byDay,
+    setPos: (kv.BYSETPOS ?? "").split(",").map(Number).filter(Boolean),
   };
 }
 
 const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+/** The days of one month a monthly or yearly rule lands on, in order. */
+function monthDays(rule: Rule, year: number, month: number, startDay: number): number[] {
+  const last = daysInMonth(year, month);
+  if (rule.byDay.length === 0) return startDay <= last ? [startDay] : [];
+  const firstDow = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+  const days = new Set<number>();
+  for (const { day, nth } of rule.byDay) {
+    const all: number[] = [];
+    for (let d = 1 + ((day - firstDow + 7) % 7); d <= last; d += 7) all.push(d);
+    for (const d of nth === null ? all : all.slice(nth > 0 ? nth - 1 : nth).slice(0, 1))
+      days.add(d);
+  }
+  const sorted = [...days].sort((a, b) => a - b);
+  if (rule.setPos.length === 0) return sorted;
+  return sorted.filter(
+    (_, i) => rule.setPos.includes(i + 1) || rule.setPos.includes(i - sorted.length),
+  );
+}
 
 /** Calendar times (wall clock, as UTC numbers) of every repeat, in order. */
 function* occurrences(rule: Rule, start: number): Generator<number> {
@@ -251,26 +277,23 @@ function* occurrences(rule: Rule, start: number): Generator<number> {
     } else if (rule.freq === "WEEKLY") {
       const dow = (base.getUTCDay() + 6) % 7;
       const weekStart = Math.floor(start / DAY) * DAY - dow * DAY + step * rule.interval * 7 * DAY;
-      for (const day of rule.byDay.length > 0 ? rule.byDay : [dow]) {
+      for (const { day } of rule.byDay.length > 0 ? rule.byDay : [{ day: dow }]) {
         const wall = weekStart + day * DAY + timeOfDay;
         if (wall >= start) yield wall;
       }
-    } else if (rule.freq === "MONTHLY") {
-      const index = base.getUTCMonth() + step * rule.interval;
-      const year = base.getUTCFullYear() + Math.floor(index / 12);
-      const month = ((index % 12) + 12) % 12;
-      if (base.getUTCDate() <= daysInMonth(year, month))
-        yield Date.UTC(year, month, base.getUTCDate()) + timeOfDay;
     } else {
-      const year = base.getUTCFullYear() + step * rule.interval;
-      if (base.getUTCDate() <= daysInMonth(year, base.getUTCMonth())) {
-        yield Date.UTC(year, base.getUTCMonth(), base.getUTCDate()) + timeOfDay;
+      const index = base.getUTCMonth() + (rule.freq === "MONTHLY" ? step * rule.interval : 0);
+      const year =
+        base.getUTCFullYear() +
+        Math.floor(index / 12) +
+        (rule.freq === "YEARLY" ? step * rule.interval : 0);
+      for (const day of monthDays(rule, year, index % 12, base.getUTCDate())) {
+        const wall = Date.UTC(year, index % 12, day) + timeOfDay;
+        if (wall >= start) yield wall;
       }
     }
   }
 }
-
-// ---- events ---------------------------------------------------------------
 
 const MEETING_URL =
   /https?:\/\/[^\s<>"')\\]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|gotomeeting\.com)[^\s<>"')\\]*/i;
@@ -304,13 +327,14 @@ interface RawEvent {
   readonly rule: Rule | null;
   readonly exdates: ReadonlySet<number>;
   readonly recurrenceId: number | null;
+  readonly cancelled: boolean;
 }
 
 function readEvent(props: readonly Prop[]): RawEvent | null {
   const find = (name: string) => props.find((p) => p.name === name);
   const dtstart = find("DTSTART");
   const start = dtstart ? parseDt(dtstart) : null;
-  if (!start || find("STATUS")?.value.toUpperCase() === "CANCELLED") return null;
+  if (!start) return null;
   const dtend = find("DTEND");
   const end = dtend ? parseDt(dtend) : null;
   const duration = find("DURATION");
@@ -344,6 +368,7 @@ function readEvent(props: readonly Prop[]): RawEvent | null {
     rule: rrule ? parseRule(rrule.value) : null,
     exdates,
     recurrenceId: ridValue ? toEpoch(ridValue.wall, ridValue.zone) : null,
+    cancelled: find("STATUS")?.value.trim().toUpperCase() === "CANCELLED",
   };
 }
 
@@ -369,7 +394,7 @@ export function expandIcs(text: string, from: number, to: number): IcsEvent[] {
     }
   }
 
-  // A changed single repeat replaces the generated one with the same start.
+  // A changed or cancelled single repeat replaces the generated one with the same start.
   const overridden = new Set(
     raw.filter((e) => e.recurrenceId !== null).map((e) => `${e.uid}|${e.recurrenceId}`),
   );
@@ -391,6 +416,7 @@ export function expandIcs(text: string, from: number, to: number): IcsEvent[] {
   };
 
   for (const e of raw) {
+    if (e.cancelled) continue;
     if (!e.rule || e.recurrenceId !== null) {
       add(e, e.start.wall);
       continue;
