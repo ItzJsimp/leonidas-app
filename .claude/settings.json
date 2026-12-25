@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh -NoProfile -File scripts/Hook-PushCompleteSignal.ps1",
+            "command": "p=$(cat); case \"$p\" in *push*) printf '%s' \"$p\" | pwsh -NoProfile -File scripts/Hook-PushCompleteSignal.ps1 ;; esac",
             "timeout": 15
           }
         ]
