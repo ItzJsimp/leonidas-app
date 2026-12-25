@@ -26,7 +26,9 @@ export async function startProjectChat(message: string, wait: { readonly timeout
   useUsageAnalyticsStore.setState({ consent: "declined", performanceConsent: "declined" });
   const router = getRouter(createMemoryHistory({ initialEntries: ["/projects"] }));
   const screen = await render(<AppRoot router={router} />, { router: false });
-  const start = page.getByRole("button", { name: "Start project chat" });
+  const start = page
+    .getByRole("region", { name: "Projects", exact: true })
+    .getByRole("button", { name: /^workspace/ });
   await expect.element(start, wait).toBeVisible();
   // Not a mouse click: an update notice can lie over the button.
   (start.element() as HTMLElement).click();

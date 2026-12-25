@@ -99,13 +99,18 @@ export function RailWindow({
 /** How long a window may load before it offers a retry. */
 const WINDOW_LOADING_TIMEOUT_MS = 15_000;
 
-export function WindowLoading({ label = "Loading" }: { readonly label?: string }) {
+/** True once the component that waits for data has been on screen for too long. */
+export function useLoadingTooLong(): boolean {
   const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     const timeoutId = globalThis.setTimeout(() => setTimedOut(true), WINDOW_LOADING_TIMEOUT_MS);
     return () => globalThis.clearTimeout(timeoutId);
   }, []);
-  if (timedOut) {
+  return timedOut;
+}
+
+export function WindowLoading({ label = "Loading" }: { readonly label?: string }) {
+  if (useLoadingTooLong()) {
     // The caller owns the request, so a reload is the one retry that works for every window.
     return (
       <WindowError

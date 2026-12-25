@@ -234,7 +234,7 @@ import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { ProjectList } from "./sidebar/ProjectList";
-import { buildProjectList } from "./sidebar/projectList.logic";
+import { buildProjectList, projectHome } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { scopeToWorkspace } from "./workspace/aiosWorkspace.logic";
 import { useActiveAiosWorkspace } from "./workspace/useActiveAiosWorkspace";
@@ -3467,10 +3467,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   );
 
   const startChatIn = (group: SidebarProjectSnapshot) => {
-    const home =
-      group.memberProjects.find(
-        (member) => serverConfigs.get(member.environmentId)?.settings.projectChatEnabled === true,
-      ) ?? group;
+    const home = projectHome(group, serverConfigs);
     if (isMobile) setOpenMobile(false);
     void newThreadContext.handleNewThread(scopeProjectRef(home.environmentId, home.id));
   };
