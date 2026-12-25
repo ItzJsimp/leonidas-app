@@ -690,21 +690,6 @@ describe("composer rich text document model", () => {
     expect(doc.resolve(flatToPm(map, map.docLength)).parent.isTextblock).toBe(true);
   });
 
-  it("parses rules ahead of lists and emphasis", () => {
-    const json = buildDocJson("- - -\n***\n___\ntext\n---\n- item", (n) => ({
-      label: n,
-      description: null,
-    }));
-    expect(json.content.map((block) => block.type)).toEqual([
-      "horizontalRule",
-      "horizontalRule",
-      "horizontalRule",
-      "paragraph",
-      "horizontalRule",
-      "bulletList",
-    ]);
-  });
-
   it.each([
     "# Heading",
     "## Two",

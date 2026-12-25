@@ -48,10 +48,6 @@ vi.mock("./useTwoStateData", () => ({
   useFeedStatus: () => ({ events: [], loaded: true, error: null, updatedAt: 0, refresh: () => {} }),
   useFeedEvents: () => [],
 }));
-vi.mock("./useLiveArea", async () => {
-  const { IDLE } = await vi.importActual<typeof import("./useLiveArea")>("./useLiveArea");
-  return { IDLE, useLiveArea: () => IDLE };
-});
 const viewport = vi.hoisted(() => ({ width: 1440 }));
 vi.mock("./useViewportWidth", () => ({ useViewportWidth: () => viewport.width }));
 // jsdom has no matchMedia. The pane asks it whether this is a short touch screen.
