@@ -426,6 +426,24 @@ const resolveEditorConfig = Effect.fn("ws.resolveEditorConfig")(function* <E, R>
   };
 });
 
+/** Puts the lists `stripHeavyProviderStartupMetadata` removed back from `previous`. */
+function restoreHeavyProviderMetadata(
+  previous: ClientServerConfig["providers"],
+  next: ClientServerConfig["providers"],
+): ClientServerConfig["providers"] {
+  const byInstanceId = new Map(previous.map((provider) => [provider.instanceId, provider]));
+  return next.map((provider) => {
+    const known = byInstanceId.get(provider.instanceId);
+    if (!known) return provider;
+    return {
+      ...provider,
+      skills: known.skills,
+      slashCommands: known.slashCommands,
+      ...(known.workspaceSnapshots ? { workspaceSnapshots: known.workspaceSnapshots } : {}),
+    };
+  });
+}
+
 export const withLateEditorConfig = <E, R>(
   config: ClientServerConfig,
   liveUpdates: Stream.Stream<ServerConfigStreamEvent, E, R>,
@@ -467,8 +485,13 @@ export const withLateEditorConfig = <E, R>(
           }
           case "keybindingsUpdated":
             return [{ ...current, ...event.payload }, [event]];
-          case "providerStatuses":
-            return [{ ...current, providers: event.payload.providers }, [event]];
+          case "providerStatuses": {
+            // A stripped update must not empty the lists a late snapshot resends.
+            const providers = event.providersMetadataUnchanged
+              ? restoreHeavyProviderMetadata(current.providers, event.payload.providers)
+              : event.payload.providers;
+            return [{ ...current, providers }, [event]];
+          }
           case "settingsUpdated":
             return [{ ...current, settings: event.payload.settings }, [event]];
           // Themes and usage-limit sources never ride in a snapshot; clients

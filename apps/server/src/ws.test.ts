@@ -230,6 +230,53 @@ it.effect("resends late editors without rolling back updates already sent", () =
   }),
 );
 
+it.effect("keeps skills in the late snapshot after a stripped provider update", () =>
+  Effect.gen(function* () {
+    const providersSent = yield* Deferred.make<void>();
+    const provider = {
+      instanceId: "codex",
+      status: "ready",
+      skills: [{ name: "review" }],
+      slashCommands: [{ name: "compact" }],
+      workspaceSnapshots: [{ cwd: "/repo" }],
+    };
+    const stripped = {
+      ...provider,
+      status: "warning",
+      skills: [],
+      slashCommands: [],
+      workspaceSnapshots: [],
+    };
+    const events = yield* withLateEditorConfig(
+      snapshotConfig({ providers: [provider] as never }),
+      Stream.make({
+        version: 1,
+        type: "providerStatuses",
+        payload: { providers: [stripped] as never },
+        providersMetadataUnchanged: true,
+      } satisfies ServerConfigStreamEvent),
+      {
+        resolveAvailableEditors: () =>
+          Deferred.await(providersSent).pipe(Effect.as(["vscode" as const])),
+        resolveFileManagerRevealKind: () => Effect.succeed(undefined),
+      },
+    ).pipe(
+      Stream.tap((event) =>
+        event.type === "providerStatuses"
+          ? Deferred.succeed(providersSent, undefined)
+          : Effect.void,
+      ),
+      Stream.runCollect,
+    );
+
+    const late = Array.from(events)[1];
+    assert.equal(late?.type, "snapshot");
+    if (late?.type === "snapshot") {
+      assert.deepEqual(late.config.providers, [{ ...provider, status: "warning" }] as never);
+    }
+  }),
+);
+
 it.effect("sends no late snapshot when the scan matches the snapshot", () =>
   Effect.gen(function* () {
     const events = yield* withLateEditorConfig(
