@@ -23,6 +23,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as NodePath from "node:path";
+import * as NodeProcess from "node:process";
 
 import * as ServerConfig from "../config.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
@@ -49,6 +50,7 @@ import {
   type LoopCard,
   type PollResult,
 } from "./dutyLoop.ts";
+import { syncHeartbeatTask } from "./heartbeat.ts";
 import { autoWindows, cpuBusyNow, enginePaid, engineConditions } from "./liveConditions.ts";
 
 const TICK = "1 minute";
@@ -368,6 +370,27 @@ const make = Effect.gen(function* () {
   const run = wake.withPermits(1)(tick);
 
   yield* forkParked(run.pipe(Effect.repeat(Schedule.spaced(TICK))));
+
+  // Only the installed Windows app owns the alarm task; a dev server would point it at a dev state folder.
+  const ownsAlarm =
+    NodeProcess.platform === "win32" && config.mode === "desktop" && config.devUrl === undefined;
+  const alarmLock = yield* Semaphore.make(1);
+  let alarmOn = false;
+  // The state is read inside the lock, so after quick changes the last one wins.
+  const syncAlarm = alarmLock.withPermits(1)(
+    Effect.gen(function* () {
+      const state = readDutyState(stateFile);
+      const wanted =
+        !state.pausedAll && state.duties.some((duty) => duty.onDuty) && (yield* ports.enabled).ok;
+      if (wanted === alarmOn) return;
+      yield* syncHeartbeatTask(runner, heartbeatFile, wanted);
+      alarmOn = wanted;
+    }),
+  );
+  const scope = yield* Effect.scope;
+  // In the background: PowerShell needs a second or more, and the editor must not wait for it.
+  const alarmSoon = ownsAlarm ? syncAlarm.pipe(Effect.forkIn(scope), Effect.asVoid) : Effect.void;
+  if (ownsAlarm) yield* forkParked(syncAlarm);
   // Board events: a finished checkpoint means a run moved, so settle it now, not in a minute.
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -423,7 +446,7 @@ const make = Effect.gen(function* () {
           writeDutyState(stateFile, applyConfigure(readDutyState(stateFile), input)),
         ),
       )
-      .pipe(Effect.andThen(status));
+      .pipe(Effect.andThen(alarmSoon), Effect.andThen(status));
   };
 
   // Same wake semaphore as configure: a running tick finishes first, then no later tick starts a run.
@@ -434,7 +457,7 @@ const make = Effect.gen(function* () {
           writeDutyState(stateFile, { ...readDutyState(stateFile), pausedAll: paused }),
         ),
       )
-      .pipe(Effect.andThen(status));
+      .pipe(Effect.andThen(alarmSoon), Effect.andThen(status));
 
   const dryRunOf = Effect.fn("DutyService.dryRun")(
     function* ({ duty }: DutiesDryRunInput) {
