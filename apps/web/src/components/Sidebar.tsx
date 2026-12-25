@@ -230,6 +230,8 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { ProjectList } from "./sidebar/ProjectList";
+import { buildProjectList } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { scopeToWorkspace } from "./workspace/aiosWorkspace.logic";
 import { useActiveAiosWorkspace } from "./workspace/useActiveAiosWorkspace";
@@ -277,6 +279,8 @@ const SUBAGENTS_SHELF_EXPANDED_KEY = "t3code:sidebar:subagents-expanded";
 const NEEDS_ATTENTION_ONLY_KEY = "t3code:sidebar:needs-attention-only";
 const STARRED_ONLY_KEY = "t3code:sidebar:starred-only";
 const RECENT_SEARCHES_KEY = "t3code:sidebar:recent-searches";
+const LIST_VIEW_KEY = "t3code:sidebar:list-view";
+const OPEN_PROJECTS_KEY = "t3code:sidebar:open-projects";
 const DRAFTS_SHELF_EXPANDED_KEY = "t3code:sidebar:drafts-expanded";
 const COLLAPSED_GROUP_IDS_KEY = "t3code:sidebar:collapsed-groups";
 
@@ -2974,7 +2978,11 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   );
 
   const handleThreadContextMenu = useCallback(
-    (threadRef: ScopedThreadRef, position: { x: number; y: number }) => {
+    (
+      threadRef: ScopedThreadRef,
+      position: { x: number; y: number },
+      listed?: EnvironmentThreadShell,
+    ) => {
       void (async () => {
         const api = readLocalApi();
         if (!api) return;
@@ -2984,7 +2992,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           await handleMultiSelectContextMenu(position);
           return;
         }
-        const thread = threadByKeyRef.current.get(threadKey);
+        // The Projects view also lists chats that sit in a folded section of the full list.
+        const thread = threadByKeyRef.current.get(threadKey) ?? listed;
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3078,6 +3087,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
         }
         switch (clicked.value) {
           case "filter-by-project":
+            // The filter works on the full list, so show that list.
+            setListView("chats");
             // This item is the only scope control here, so picking the
             // already-scoped project again is the way back to all projects.
             if (threadProjectGroup) {
@@ -3397,6 +3408,62 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     updateThreadJumpHintsVisibility(shouldShowJumpHintsNow);
   }, [shouldShowJumpHintsNow, updateThreadJumpHintsVisibility]);
 
+  // Projects first: on while a connected machine has the Project chat switch (Settings, Labs) on.
+  const projectsFirst = [...serverConfigs.values()].some(
+    (config) => config.settings.projectChatEnabled,
+  );
+  const [listView, setListView] = useLocalStorage(
+    LIST_VIEW_KEY,
+    "projects",
+    Schema.Literals(["projects", "chats"]),
+  );
+  const [openProjects, setOpenProjects] = useLocalStorage(
+    OPEN_PROJECTS_KEY,
+    {},
+    Schema.Record(Schema.String, Schema.Boolean),
+  );
+  const showProjects = projectsFirst && listView === "projects";
+  const projectList = useMemo(
+    () =>
+      showProjects
+        ? buildProjectList({
+            groups: projectGroups.filter(
+              (group) =>
+                !isScratchProject(
+                  group,
+                  serverConfigs.get(group.environmentId)?.scratchWorkspaceRoot,
+                ),
+            ),
+            threads,
+            projectChatOn: (environmentId) =>
+              serverConfigs.get(environmentId as never)?.settings.projectChatEnabled === true,
+            isAway: (thread) => {
+              const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+              return settledThreadKeys.has(key) || snoozedThreadKeys.has(key);
+            },
+            now: Date.parse(nowMinute),
+          })
+        : null,
+    [
+      nowMinute,
+      projectGroups,
+      serverConfigs,
+      settledThreadKeys,
+      showProjects,
+      snoozedThreadKeys,
+      threads,
+    ],
+  );
+
+  const startChatIn = (group: SidebarProjectSnapshot) => {
+    const home =
+      group.memberProjects.find(
+        (member) => serverConfigs.get(member.environmentId)?.settings.projectChatEnabled === true,
+      ) ?? group;
+    if (isMobile) setOpenMobile(false);
+    void newThreadContext.handleNewThread(scopeProjectRef(home.environmentId, home.id));
+  };
+
   // New thread defaults to the project you're in (active thread's project,
   // falling back to the top project) — same resolution the command palette
   // uses. The command palette already offers a "New thread in..." submenu
@@ -3469,9 +3536,16 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   }
                   isProjectScoped={projectScopeKeys.length > 0}
                   needsAttentionOnly={needsAttentionOnly}
-                  onNeedsAttentionOnlyChange={setNeedsAttentionOnly}
+                  onNeedsAttentionOnlyChange={(on) => {
+                    setNeedsAttentionOnly(on);
+                    // The filter works on the full list, so show that list.
+                    if (on) setListView("chats");
+                  }}
                   starredOnly={starredOnly}
-                  onStarredOnlyChange={setStarredOnly}
+                  onStarredOnlyChange={(on) => {
+                    setStarredOnly(on);
+                    if (on) setListView("chats");
+                  }}
                   hasThreads={allThreads.length > 0}
                   unreadCount={unreadCount}
                   onMarkAllRead={handleMarkAllRead}
@@ -3485,6 +3559,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                         : `${scopedProjectGroups.length} projects`
                   }
                   onOpenProjectScope={() => {
+                    setListView("chats");
                     suppressNextScopeChangeRef.current = false;
                     dispatchProjectScopeMenu({ type: "open-changed", open: true });
                   }}
@@ -3634,6 +3709,9 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                     </Combobox>
                   }
                   onNewProject={openAddProjectCommandPalette}
+                  {...(projectsFirst
+                    ? { listView: { value: listView, onChange: setListView } }
+                    : {})}
                   onNewThread={handleNewThreadClick}
                   newThreadDisabled={projects.length === 0}
                   newThreadShortcutLabel={newThreadShortcutLabel}
@@ -3759,7 +3837,36 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   </p>
                 )
               ) : null}
-              {!isSearchingThreads ? (
+              {!isSearchingThreads && projectList ? (
+                <ProjectList
+                  projects={projectList.projects}
+                  loose={projectList.loose}
+                  openByKey={openProjects}
+                  onOpenChange={(key, open) =>
+                    setOpenProjects((current) => ({ ...current, [key]: open }))
+                  }
+                  actions={{
+                    activeThreadKey: routeThreadKey,
+                    onOpenChat: (ref) => void navigateToThread(ref),
+                    onChatMenu: handleThreadContextMenu,
+                    onOpenProject: ({ group, projectChat }) => {
+                      if (projectChat) {
+                        void navigateToThread(
+                          scopeThreadRef(projectChat.environmentId, projectChat.id),
+                        );
+                      } else {
+                        // The first message in this new chat makes it the Project chat.
+                        startChatIn(group);
+                      }
+                    },
+                    onNewChat: ({ group }) => startChatIn(group),
+                    renamingKey: renamingThreadKey,
+                    onRename: commitThreadRename,
+                    onCancelRename: cancelThreadRename,
+                  }}
+                />
+              ) : null}
+              {!isSearchingThreads && !projectList ? (
                 <TooltipProvider
                   key="sidebar-thread-tooltips-150"
                   delay={150}
@@ -4180,6 +4287,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                 </TooltipProvider>
               ) : null}
               {!isSearchingThreads &&
+              !projectList &&
               pinnedThreads.length +
                 activeThreads.length +
                 workingThreads.length +
