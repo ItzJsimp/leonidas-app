@@ -46,6 +46,10 @@ export const DutiesStatusResult = Schema.Struct({
   idle: Schema.Array(Schema.Struct({ agentId: Schema.String, reason: Schema.String })),
   /** Every configured Duty, on or off. */
   duties: Schema.Array(DutyConfig),
+  /** What each agent noted after its runs, oldest first. An older server sends none. */
+  lessons: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ agentId: Schema.String, lines: Schema.Array(Schema.String) })),
+  ),
   brakes: DutyBrakes,
   /** The user's parallel-run cap (1 to 8). Null means the default. */
   parallelCap: Schema.NullOr(Schema.Number),
@@ -63,6 +67,13 @@ export type DutiesConfigureInput = typeof DutiesConfigureInput.Type;
 /** The one switch that pauses or resumes every Duty. A pause stops new runs at once. */
 export const DutiesSetPausedInput = Schema.Struct({ paused: Schema.Boolean });
 export type DutiesSetPausedInput = typeof DutiesSetPausedInput.Type;
+
+/** Deletes one of an agent's lessons. */
+export const DutiesRemoveLessonInput = Schema.Struct({
+  agentId: Schema.String,
+  lesson: Schema.String,
+});
+export type DutiesRemoveLessonInput = typeof DutiesRemoveLessonInput.Type;
 
 /** Replays a Duty on the last 20 finished cards. No model runs. */
 export const DutiesDryRunInput = Schema.Struct({ duty: DutyConfig });

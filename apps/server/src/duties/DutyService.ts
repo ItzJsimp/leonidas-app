@@ -10,6 +10,7 @@ import {
   type DutiesConfigureInput,
   type DutiesDryRunInput,
   type DutiesDryRunResult,
+  type DutiesRemoveLessonInput,
   type DutiesStatusResult,
   type FeedEventDraft,
   type ProjectId,
@@ -37,6 +38,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
 import * as UsageService from "../usage/UsageService.ts";
+import { dutyPrompt, notesFileOf, readNotes, removeLesson } from "./agentNotes.ts";
 import { applyConfigure, brakeProblem } from "./configure.ts";
 import { trayBadge } from "./duty.ts";
 import { dryRun } from "./dryRun.ts";
@@ -66,6 +68,8 @@ export class DutyService extends Context.Service<
     readonly configure: (input: DutiesConfigureInput) => Effect.Effect<DutiesStatusResult>;
     /** Pauses or resumes every Duty. The next tick starts nothing while paused. */
     readonly setPaused: (paused: boolean) => Effect.Effect<DutiesStatusResult>;
+    /** Deletes one lesson, so the agent's next run does not read it. */
+    readonly removeLesson: (input: DutiesRemoveLessonInput) => Effect.Effect<DutiesStatusResult>;
     readonly dryRun: (input: DutiesDryRunInput) => Effect.Effect<DutiesDryRunResult>;
   }
 >()("t3/duties/DutyService") {}
@@ -101,6 +105,7 @@ const make = Effect.gen(function* () {
   const subagentRuns = yield* SubagentRuns.SubagentRuns;
   const usageService = yield* UsageService.UsageService;
   const stateFile = dutyStateFile(config.stateDir);
+  const notesFile = notesFileOf(stateFile);
   const heartbeatFile = NodePath.join(config.stateDir, "duties-heartbeat.txt");
 
   const projects = projectService.snapshot.pipe(
@@ -190,6 +195,15 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const reply = (run: ActiveRun) =>
+    threads.getThreadProjection(ThreadId.make(run.threadId)).pipe(
+      Effect.map((projection) => {
+        const last = projection.turnItems.findLast((item) => item.type === "assistant_message");
+        return last?.type === "assistant_message" ? last.text : "";
+      }),
+      Effect.orElseSucceed(() => ""),
+    );
+
   const ports: DutyPorts = {
     now: () => new Date(),
     // Duties read the board from the AIOS folder; with none they show a disabled state.
@@ -243,7 +257,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.orDie,
     ),
-    start: Effect.fn("DutyService.start")(function* ({ duty, card, engine, error }) {
+    start: Effect.fn("DutyService.start")(function* ({ duty, card, engine, lessons, error }) {
       const { list } = yield* board;
       const task = yield* taskOf(card.slug);
       const model = modelOf(engine);
@@ -265,11 +279,13 @@ const make = Effect.gen(function* () {
         creationSource: "mcp",
         initialMessage: {
           messageId: MessageId.make(`duty:${card.slug}:${Date.now()}`),
-          text: [
-            `You are the ${duty.agentId} agent on duty for stage "${duty.stage}".`,
-            `Do task card ${card.slug}: read it with leo_board_task_get, work to each Done when item, and tick each one you prove with leo_board_task_update.`,
-            ...(error === undefined ? [] : [`The last run failed with: ${error}. Fix that first.`]),
-          ].join("\n"),
+          text: dutyPrompt({
+            agentId: duty.agentId,
+            stage: duty.stage,
+            slug: card.slug,
+            lessons,
+            ...(error === undefined ? {} : { error }),
+          }),
           attachments: [],
         },
       });
@@ -286,6 +302,7 @@ const make = Effect.gen(function* () {
       return { threadId };
     }, Effect.orDie),
     poll,
+    reply,
     // A plan or local run costs nothing per token. A paid run with no price counts as the spawn
     // gate's flat guess, so an unpriced run never slips under the cap.
     cost: Effect.fn("DutyService.cost")(
@@ -431,6 +448,7 @@ const make = Effect.gen(function* () {
         .filter(([, reason]) => reason !== "")
         .map(([agentId, reason]) => ({ agentId, reason })),
       duties: state.duties,
+      lessons: Object.entries(readNotes(notesFile)).map(([agentId, lines]) => ({ agentId, lines })),
       brakes: state.brakes,
       parallelCap: state.userCap ?? null,
     };
@@ -458,6 +476,10 @@ const make = Effect.gen(function* () {
         ),
       )
       .pipe(Effect.andThen(alarmSoon), Effect.andThen(status));
+
+  // No wake permit: the write is synchronous, so it cannot interleave with a tick's write.
+  const removeOne = ({ agentId, lesson }: DutiesRemoveLessonInput) =>
+    Effect.sync(() => removeLesson(notesFile, agentId, lesson)).pipe(Effect.andThen(status));
 
   const dryRunOf = Effect.fn("DutyService.dryRun")(
     function* ({ duty }: DutiesDryRunInput) {
@@ -491,7 +513,13 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ sampled: 0, wouldTake: 0, passRate: null, estimatedCost: 0 })),
   );
 
-  return DutyService.of({ status, configure, setPaused, dryRun: dryRunOf });
+  return DutyService.of({
+    status,
+    configure,
+    setPaused,
+    removeLesson: removeOne,
+    dryRun: dryRunOf,
+  });
 });
 
 export const layer = Layer.effect(DutyService, make);

@@ -37,6 +37,7 @@ import {
   DutiesConfigureInput,
   DutiesDryRunInput,
   DutiesDryRunResult,
+  DutiesRemoveLessonInput,
   DutiesSetPausedInput,
   DutiesStatusInput,
   DutiesStatusResult,
@@ -957,6 +958,7 @@ export const WS_METHODS = {
   dutiesConfigure: "duties.configure",
   dutiesDryRun: "duties.dryRun",
   dutiesSetPaused: "duties.setPaused",
+  dutiesRemoveLesson: "duties.removeLesson",
   automationsSetEnabled: "automations.setEnabled",
   automationsSetSchedule: "automations.setSchedule",
   automationsRunNow: "automations.runNow",
@@ -3373,6 +3375,15 @@ const WsDutiesSetPausedRpc = defineWsRpc(WS_METHODS.dutiesSetPaused, {
   error: EnvironmentAuthorizationError,
 });
 
+/** Deletes one of an agent's lessons. */
+const WsDutiesRemoveLessonRpc = defineWsRpc(WS_METHODS.dutiesRemoveLesson, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: DutiesRemoveLessonInput,
+  success: DutiesStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+
 /** Replays a Duty on the last 20 finished cards, with no model call. */
 const WsDutiesDryRunRpc = defineWsRpc(WS_METHODS.dutiesDryRun, {
   scope: AuthOrchestrationReadScope,
@@ -5278,6 +5289,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDutiesConfigureRpc,
   WsDutiesDryRunRpc,
   WsDutiesSetPausedRpc,
+  WsDutiesRemoveLessonRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsSetScheduleRpc,
   WsAutomationsRunNowRpc,

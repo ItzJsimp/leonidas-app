@@ -77,11 +77,13 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
     starts: [] as Array<{ slug: string; error?: string }>,
     settled: [] as Array<{ slug: string; to: SettleTo }>,
     alerts: [] as string[],
+    lessons: [] as Array<ReadonlyArray<string>>,
   };
   const script = {
     poll: { state: "running", steps: [] } as PollResult,
     gates: true,
     cost: 0,
+    reply: "",
   };
   const ports: DutyPorts = {
     now: () => now,
@@ -100,12 +102,14 @@ function setup(state: Partial<DutyState>, cards: LoopCard[]) {
       }),
     windows: Effect.succeed([]),
     // A fake engine: no model call, no network.
-    start: ({ card: c, error }) =>
+    start: ({ card: c, error, lessons }) =>
       Effect.sync(() => {
+        calls.lessons.push(lessons);
         calls.starts.push({ slug: c.slug, ...(error === undefined ? {} : { error }) });
         return { threadId: `thread-${c.slug}` };
       }),
     poll: () => Effect.sync(() => script.poll),
+    reply: () => Effect.sync(() => script.reply),
     cost: () => Effect.sync(() => script.cost),
     gates: () => Effect.sync(() => [{ gate: "g", passed: script.gates }]),
     settle: (c, to) => Effect.sync(() => void calls.settled.push({ slug: c.slug, to })),
@@ -174,6 +178,17 @@ describe("dutyTick", () => {
       expect(t.calls.settled).toEqual([{ slug: "a", to: "blocked" }]);
       expect(t.calls.alerts).toEqual(["a"]);
       expect(t.calls.starts).toHaveLength(2);
+    }),
+  );
+
+  it.effect("writes a run's lessons and hands them to the next run", () =>
+    Effect.gen(function* () {
+      const t = setup({ duties: [duty] }, [card("a")]);
+      yield* run(t.ports);
+      t.script.poll = { state: "failed", error: "boom" };
+      t.script.reply = "Lesson: install before tests";
+      yield* run(t.ports);
+      expect(t.calls.lessons).toEqual([[], ["install before tests"]]);
     }),
   );
 

@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as Effect from "effect/Effect";
 
 import { keepDamagedCopy } from "../damagedFile.ts";
+import { addLessons, notesFileOf, parseLessons, readNotes } from "./agentNotes.ts";
 import { nextAutonomy, type Record_ } from "./autonomy.ts";
 import { pickEngine, type Window } from "./arbitrage.ts";
 import { afterFailure, type Brakes, type Conditions, type Duty, type DutyCard } from "./duty.ts";
@@ -116,8 +117,11 @@ export interface DutyPorts {
     readonly duty: Duty;
     readonly card: LoopCard;
     readonly engine: string;
+    readonly lessons: ReadonlyArray<string>;
     readonly error?: string;
   }) => Effect.Effect<{ readonly threadId: string }>;
+  /** The last reply of a finished run, or "" when it wrote none. */
+  readonly reply: (run: ActiveRun) => Effect.Effect<string>;
   readonly poll: (run: ActiveRun) => Effect.Effect<PollResult>;
   /** Dollars a finished run cost on a paid engine, or 0 on a plan or local engine. */
   readonly cost: (run: ActiveRun) => Effect.Effect<number>;
@@ -144,6 +148,7 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     state = next;
     writeDutyState(ports.stateFile, state);
   };
+  const notesFile = notesFileOf(ports.stateFile);
   const cards = yield* ports.cards;
   const dutyOf = (agentId: string, stage: string) =>
     state.duties.find((duty) => duty.agentId === agentId && duty.stage === stage);
@@ -162,6 +167,7 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
       duty,
       card,
       engine,
+      lessons: readNotes(notesFile)[duty.agentId] ?? [],
       ...(error === undefined ? {} : { error }),
     });
     save({
@@ -198,6 +204,8 @@ export const dutyTick = Effect.fn("dutyTick")(function* (ports: DutyPorts) {
     const card = cards.find((item) => item.slug === run.slug);
     const duty = dutyOf(run.agentId, run.stage);
     save({ ...state, active });
+    // Before a retry starts, so the retry already reads them.
+    addLessons(notesFile, run.agentId, parseLessons(yield* ports.reply(run)));
     if (card === undefined || duty === undefined) continue;
     const key = `${run.agentId}:${run.stage}`;
     if (polled.state === "failed") {

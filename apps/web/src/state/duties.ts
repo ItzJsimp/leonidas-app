@@ -20,3 +20,9 @@ export const dutiesSetPaused = createEnvironmentRpcCommand(connectionAtomRuntime
   label: "environment-data:duties:set-paused",
   tag: WS_METHODS.dutiesSetPaused,
 });
+
+/** Deletes one of an agent's lessons. */
+export const dutiesRemoveLesson = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:duties:remove-lesson",
+  tag: WS_METHODS.dutiesRemoveLesson,
+});
