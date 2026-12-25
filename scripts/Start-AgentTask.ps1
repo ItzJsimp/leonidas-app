@@ -8,6 +8,8 @@
   on a new branch task/<task>, cut from origin/main. When the merge queue parked a landed worktree
   (<git-common-dir>/leonidas-pool), the winner reuses it instead: its install then only adds the changes,
   in seconds, where a new worktree writes 30k files plus a full install. The path is then the parked folder.
+  After its install, each claim starts scripts/New-ReadyWorktree.ps1 in the background, which parks one installed
+  worktree for the next claim. LEONIDAS_WORKTREE_POOL=0 turns this off.
   Exit 0 = claimed (last line: "claimed: ..."). Exit 2 = taken (last line: "taken: ..."). Exit 1 = error.
   In a builder's AIOS, -Card <name> must name an existing tasks/<name>.md card; the claim is refused without one.
   Finish with a pull request (AGENTS.md, Flow). After the merge, free the claim with -Release.
@@ -146,7 +148,15 @@ if (-not $NoWorktree) {
         try { & $vpExe i --frozen-lockfile 2>&1 | Out-Null; $installCode = $LASTEXITCODE }
         catch { $installCode = 127 } # vp missing: take the warning branch below, not a crash
         finally { Pop-Location; $env:CI = $previousCi }
-        if ($installCode -eq 0) { "installed: dependencies are ready in $worktree" }
+        if ($installCode -eq 0) {
+            "installed: dependencies are ready in $worktree"
+            # Prepare the next worktree in the background, after this install, so the next claim takes seconds.
+            $prepare = Join-Path $PSScriptRoot 'New-ReadyWorktree.ps1'
+            if ($IsWindows -and $env:LEONIDAS_WORKTREE_POOL -ne '0' -and (Test-Path -LiteralPath $prepare)) {
+                try { Start-Process pwsh -WindowStyle Hidden -WorkingDirectory (Split-Path $common -Parent) -ArgumentList '-NoProfile', '-File', "`"$prepare`"", '-Root', "`"$Root`"" }
+                catch { Write-Warning "The next worktree was not prepared: $($_.Exception.Message)" }
+            }
+        }
         else { Write-Warning "Install failed (exit $installCode). Run it by hand: $installCommand"; "install: $installCommand" }
     }
 }
