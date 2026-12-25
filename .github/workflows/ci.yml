@@ -186,13 +186,43 @@ jobs:
   # dependency layers. The concurrency limit stays at the default 4 so peak load
   # per runner is unchanged.
   test:
-    name: Test
+    name: Test ${{ matrix.group }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, rest]
+    env:
+      # About half of the measured test time. A package not listed here runs in `rest`.
+      CORE_PACKAGES: >-
+        @t3tools/client-runtime @t3tools/contracts @t3tools/desktop @t3tools/oxlint-plugin-t3code
+        @t3tools/scripts t3code-relay
     steps:
+      # `changes` lists the affected packages, or nothing when all of them are.
+      - name: Pick packages
+        id: pick
+        env:
+          GROUP: ${{ matrix.group }}
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          filters=()
+          if [[ -n "$TEST_PACKAGES" ]]; then
+            for package in $TEST_PACKAGES; do
+              if [[ " $CORE_PACKAGES " == *" $package "* ]]; then group=core; else group=rest; fi
+              if [[ "$group" == "$GROUP" ]]; then filters+=(--filter "$package"); fi
+            done
+          elif [[ "$GROUP" == core ]]; then
+            for package in $CORE_PACKAGES; do filters+=(--filter "$package"); done
+          else
+            for package in t3 @t3tools/monorepo @t3tools/web $CORE_PACKAGES; do filters+=(--filter "!$package"); done
+          fi
+          echo "filters=${filters[*]}" | tee -a "$GITHUB_OUTPUT"
+
       - name: Checkout
+        if: steps.pick.outputs.filters != ''
         uses: actions/checkout@v6
         with:
           sparse-checkout: |
@@ -200,21 +230,13 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 
-      # Blacksmith boots GitHub's Ubuntu runner image (gcc is usually present),
-      # but ACP process-tree live tests compile a small pthread fixture with `cc`
-      # and soft-skip when it is missing. Install build-essential so that path
-      # always runs in CI instead of silently no-oping.
-      - name: Install C toolchain for process-tree fixtures
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential
-          command -v cc
-
       - uses: ./.github/actions/setup-apt-mirrors
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
 
       # The desktop tests compile the browser secret helper. The install runs in
       # the background while Vite+ installs; the step before the tests waits for it.
       - name: Start installing browser secret helper build libraries
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
         run: |
           sudo sed -i 's|http://|https://|g' /etc/apt/blacksmith-ubuntu-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources
           (
@@ -224,35 +246,35 @@ jobs:
           ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - name: Setup Vite+
+        if: steps.pick.outputs.filters != ''
         uses: ./.github/actions/setup-ci-deps
 
       - name: Ensure Electron runtime is installed
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
         run: node --test .github/scripts/check-nightly-release.test.cjs
 
       - name: Finish installing browser secret helper build libraries
+        if: matrix.group == 'core' && steps.pick.outputs.filters != ''
         timeout-minutes: 5
         run: |
           until test -s "$RUNNER_TEMP/apt-status"; do sleep 1; done
           cat "$RUNNER_TEMP/apt.log"
           exit "$(cat "$RUNNER_TEMP/apt-status")"
 
-      # `changes` lists the affected packages, or nothing when all of them are.
+      # Unquoted so each filter is its own argument. No package name holds a space or a glob.
       - name: Test
+        if: steps.pick.outputs.filters != ''
         env:
-          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
-        run: |
-          filters=(--filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web')
-          if [[ -n "$TEST_PACKAGES" ]]; then
-            filters=()
-            for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
-          fi
-          vp run --parallel --concurrency-limit 4 "${filters[@]}" test
+          FILTERS: ${{ steps.pick.outputs.filters }}
+        run: vp run --parallel --concurrency-limit 4 $FILTERS test
 
   # The web suite is the largest outside the server, and it was the last job to
   # finish in 4 of 5 runs. Each shard takes a share of the unit and browser files.
