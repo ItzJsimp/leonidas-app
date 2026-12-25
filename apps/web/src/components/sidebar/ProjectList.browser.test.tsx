@@ -114,8 +114,8 @@ describe("ProjectList", () => {
     ]);
   });
 
-  it("says where projects go when there are none", async () => {
+  it("says when there are no projects", async () => {
     await using _screen = await render(setup([]).ui);
-    await expect.element(page.getByText("Your projects show up here.")).toBeVisible();
+    await expect.element(page.getByText("No projects yet")).toBeVisible();
   });
 });

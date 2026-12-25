@@ -12,7 +12,7 @@ const brief = parseHelperBrief(
 )!;
 const card = (width: number) => (
   <div className="bg-background text-foreground" style={{ width }}>
-    <HelperBriefCard brief={brief} time="3:42 PM" renderText={(text) => <p>{text}</p>} />
+    <HelperBriefCard brief={brief} renderText={(text) => <p>{text}</p>} />
   </div>
 );
 

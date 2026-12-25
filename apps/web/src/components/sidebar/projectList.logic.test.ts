@@ -53,12 +53,12 @@ describe("buildProjectList", () => {
       shell("compare", { ...helperOf("main"), hasPendingUserInput: true }),
       shell("speed", { ...helperOf("main"), runtime: { status: "running" } }),
     ]);
-    expect(projects.map((p) => [p.group.id, p.line, p.waiting])).toEqual([
-      ["bakery", "2 waiting on you", 2],
-      ["trail", "1 working", 0],
+    expect(projects.map((p) => [p.group.id, p.line])).toEqual([
+      ["bakery", "2 waiting on you"],
+      ["trail", "1 working"],
     ]);
     expect(projects[0]!.projectChat?.id).toBe("main");
-    expect(projects[0]!.helpers.map((h) => h.note)).toEqual(["Allow?", "Question", null]);
+    expect(projects[0]!.helpers.map((h) => h.state)).toEqual(["waiting", "waiting", "working"]);
   });
 
   it("keeps the user's chats apart from helpers, and a helper of a manual chat out", () => {

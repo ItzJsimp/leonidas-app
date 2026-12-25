@@ -37,13 +37,13 @@ export function NoProjectsHero() {
               <EmptyTitle>
                 {projectsFirst ? "What do you want to make?" : "What should we work on?"}
               </EmptyTitle>
-              <EmptyDescription>
-                {scratchTargetEnvironmentId === null
-                  ? "Add a project to start your first chat."
-                  : projectsFirst
-                    ? "Start new, use a folder, or get it from GitHub. Your files stay as they are."
+              {projectsFirst ? null : (
+                <EmptyDescription>
+                  {scratchTargetEnvironmentId === null
+                    ? "Add a project to start your first chat."
                     : "Add a project, or start without one."}
-              </EmptyDescription>
+                </EmptyDescription>
+              )}
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
                   <PlusIcon className="size-4" />
@@ -56,7 +56,7 @@ export function NoProjectsHero() {
                     onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
                   >
                     <MessageSquareDashedIcon className="size-4" />
-                    {projectsFirst ? "Just chat" : "Start without a project"}
+                    {projectsFirst ? "New chat" : "Start without a project"}
                   </Button>
                 )}
               </div>

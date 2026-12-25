@@ -8,13 +8,15 @@ import type {
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { ProjectWorkGroup } from "@t3tools/shared/projectWork";
 import { onlyProjectCards } from "@t3tools/shared/taskPresence";
+import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import { LegendList } from "@legendapp/list/react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
+import { Empty, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useVisibleInterval } from "~/hooks/useVisibleInterval";
@@ -32,8 +34,7 @@ import { taskBoardWorkspaceQuery } from "~/state/taskBoard";
 import { useRefreshOnChange, useThreadCosts, type ThreadCosts } from "~/state/threadCosts";
 
 import { AgentElapsed } from "../chat/AgentElapsed";
-import { costText } from "./helperCost.logic";
-import { HELPER_STATE, HelperDot, HelperFacts } from "./HelperFacts";
+import { HELPER_STATE, HelperCard, HelperDot, HelperPullRequests } from "./HelperFacts";
 import {
   buildWork,
   WORK_GROUP_LABEL,
@@ -42,7 +43,7 @@ import {
   type WorkItem,
   type WorkRow,
 } from "./workTab.logic";
-import { WorkCost } from "./WorkCost";
+import { WorkCostSection } from "./WorkCostSection";
 
 const REFRESH_MS = 5_000;
 const COST_REFRESH_MS = 30_000;
@@ -51,40 +52,42 @@ const CLOSED_AT_FIRST: ReadonlySet<ProjectWorkGroup> = new Set(["done"]);
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const TOUCH = "max-sm:min-h-11 pointer-coarse:min-h-11";
 
-function HelperLine(props: {
+/** The way in to a card or a helper. */
+const ROW =
+  "flex min-h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-accent/50 motion-reduce:transition-none";
+const CUE = <ChevronRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />;
+
+function HelperButton(props: {
   readonly helper: WorkHelper;
   readonly environmentId: EnvironmentId;
   readonly cost: CostEstimate | undefined;
-  /** A lone helper usually has the card's own title, so its state names the line. */
-  readonly showTitle: boolean;
+  /** The helper stands for the whole item, so it takes the item's title and needs no dot. */
+  readonly itemTitle?: string | undefined;
+  readonly note?: string | null;
   readonly onOpen: (threadId: string) => void;
 }) {
-  const { helper, showTitle } = props;
-  const state = HELPER_STATE[helper.state];
+  const { helper, itemTitle } = props;
   return (
-    <>
+    <HelperCard
+      environmentId={props.environmentId}
+      helper={helper}
+      cost={props.cost}
+      notes={[props.note]}
+    >
       <button
         type="button"
-        aria-label={`Open ${helper.title}, ${state.label}`}
+        aria-label={`Open ${helper.title}, ${HELPER_STATE[helper.state].label}`}
         onClick={() => props.onOpen(helper.threadId)}
-        className={cn(
-          "-mx-2 flex min-h-7 w-[calc(100%+1rem)] min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground",
-          TOUCH,
-          FOCUS,
-        )}
+        className={cn(ROW, TOUCH, FOCUS)}
       >
-        <HelperDot state={helper.state} />
-        <span className="min-w-0 flex-1 truncate">{showTitle ? helper.title : state.label}</span>
-        {helper.timing ? <AgentElapsed agent={helper.timing} compact /> : null}
+        {itemTitle === undefined ? <HelperDot state={helper.state} /> : null}
+        <span className="line-clamp-2 min-w-0 flex-1 break-words">{itemTitle ?? helper.title}</span>
+        {helper.timing && helper.state === "working" ? (
+          <AgentElapsed agent={helper.timing} compact />
+        ) : null}
+        {CUE}
       </button>
-      <HelperFacts
-        environmentId={props.environmentId}
-        helper={helper}
-        cost={props.cost}
-        showState={showTitle}
-        className="mb-1 pl-3.5"
-      />
-    </>
+    </HelperCard>
   );
 }
 
@@ -98,58 +101,77 @@ function WorkItemRow(props: {
   readonly onShowAsk: (threadId: string) => void;
 }) {
   const { item, environmentId } = props;
-  const first = item.helpers[0];
+  const only = item.helpers.length === 1 ? item.helpers[0] : undefined;
+  const lone = only && (!item.isCard || only.title === item.title) ? only : undefined;
   return (
-    <div className="pb-3 pl-9 pr-4">
-      <button
-        type="button"
-        onClick={() =>
-          item.isCard ? props.onOpenCard(item.id) : first && props.onOpenChat(first.threadId)
-        }
-        className={cn(
-          "-mx-2 block w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1 text-left transition-colors hover:bg-accent/50",
-          TOUCH,
-          FOCUS,
-        )}
-      >
-        <span className="line-clamp-2 break-words text-sm font-medium">{item.title}</span>
-        {item.stoppingPoint ? (
-          <span className="line-clamp-2 break-words text-xs text-muted-foreground">
-            {item.stoppingPoint}
-          </span>
-        ) : null}
-      </button>
-      {item.helpers.map((helper) => (
-        <div key={helper.threadId}>
-          <HelperLine
-            helper={helper}
-            environmentId={environmentId}
-            cost={props.costs.costOf(helper.threadId)?.withHelpers}
-            showTitle={item.isCard && (item.helpers.length > 1 || helper.title !== item.title)}
-            onOpen={props.onOpenChat}
-          />
-          {helper.error ? (
-            <p
-              className={cn(
-                "mb-1 line-clamp-3 break-words text-xs",
-                helper.state === "failed" ? "text-error-foreground" : "text-warning-foreground",
-              )}
-            >
-              {helper.error}
-            </p>
-          ) : null}
-          {helper.state === "approval" || helper.state === "question" ? (
-            <Button
-              size="xs"
-              variant="outline"
-              className={cn("mt-1", TOUCH)}
-              onClick={() => props.onShowAsk(helper.threadId)}
-            >
-              Answer in chat
-            </Button>
-          ) : null}
-        </div>
-      ))}
+    <div className="pb-1.5 pl-7 pr-2">
+      {lone ? null : (
+        <Tooltip disabled={item.stoppingPoint === null}>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => props.onOpenCard(item.id)}
+                className={cn(ROW, TOUCH, FOCUS)}
+              />
+            }
+          >
+            <span className="line-clamp-2 min-w-0 flex-1 break-words">{item.title}</span>
+            {CUE}
+          </TooltipTrigger>
+          <TooltipPopup side="left">{item.stoppingPoint}</TooltipPopup>
+        </Tooltip>
+      )}
+      {item.helpers.map((helper) => {
+        const asks = helper.state === "approval" || helper.state === "question";
+        const stopped = helper.state === "failed" || helper.state === "blocked";
+        const inset = lone ? "pl-2" : "pl-7.5";
+        return (
+          <div key={helper.threadId}>
+            <div className={lone ? undefined : "pl-4"}>
+              <HelperButton
+                helper={helper}
+                environmentId={environmentId}
+                cost={props.costs.costOf(helper.threadId)?.withHelpers}
+                itemTitle={lone ? item.title : undefined}
+                note={lone ? item.stoppingPoint : null}
+                onOpen={props.onOpenChat}
+              />
+            </div>
+            {stopped ? (
+              <p
+                className={cn(
+                  inset,
+                  "line-clamp-3 pr-7.5 text-xs break-words",
+                  helper.state === "failed" ? "text-error-foreground" : "text-warning-foreground",
+                )}
+              >
+                {helper.error ?? HELPER_STATE[helper.state].label}
+              </p>
+            ) : null}
+            {visibleThreadPullRequests(helper.pullRequests).length > 0 ? (
+              <div className={cn(inset, "flex flex-wrap gap-x-3 pb-1 text-xs")}>
+                <HelperPullRequests
+                  environmentId={environmentId}
+                  pullRequests={helper.pullRequests}
+                />
+              </div>
+            ) : null}
+            {asks ? (
+              <div className={inset}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className={TOUCH}
+                  onClick={() => props.onShowAsk(helper.threadId)}
+                >
+                  {helper.state === "approval" ? "Show request" : "Show question"}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -163,7 +185,6 @@ export function WorkTab(props: {
   const { environmentId } = threadRef;
   const navigate = useNavigate();
   const [closed, setClosed] = useState(CLOSED_AT_FIRST);
-  const [view, setView] = useState<"work" | "cost">("work");
 
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   const workspace = useActiveAiosWorkspace();
@@ -248,15 +269,14 @@ export function WorkTab(props: {
             className={cn("size-3.5 text-muted-foreground", row.open && "rotate-90")}
           />
           {WORK_GROUP_LABEL[row.id]}
-          <span className="font-normal text-muted-foreground tabular-nums">{row.count}</span>
+          {row.open ? null : (
+            <span className="font-normal text-muted-foreground tabular-nums">{row.count}</span>
+          )}
         </button>
       </h3>
     );
 
   const waiting = groups.waitingOnYou.length;
-  // "Cost unknown" beside the word Cost says nothing, so the button names a price or stays bare.
-  const priced = costText(costs.result?.total);
-  const total = priced === "cost unknown" ? null : priced;
   return (
     <section aria-label="Work" className="flex h-full min-h-0 flex-col">
       <p role="status" className="sr-only">
@@ -272,66 +292,37 @@ export function WorkTab(props: {
           </Button>
         </div>
       ) : null}
-      <div
-        role="group"
-        aria-label="What this panel shows"
-        className="flex gap-5 border-b border-border px-4"
-      >
-        {(["work", "cost"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={view === value}
-            onClick={() => setView(value)}
-            className={cn(
-              "-mb-px flex h-9 cursor-pointer items-center gap-1.5 border-b-2 text-sm transition-colors motion-reduce:transition-none",
-              TOUCH,
-              FOCUS,
-              view === value
-                ? "border-primary font-medium"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {value === "work" ? "Work" : "Cost"}
-            {value === "cost" && total !== null ? (
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {total}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
-      {view === "cost" ? (
-        <WorkCost costs={costs} chatId={threadRef.threadId} helpers={helpers} onOpen={openChat} />
-      ) : rows.length > 0 ? (
+      {rows.length > 0 ? (
         <LegendList
           data={rows}
           keyExtractor={(row) => `${row.kind}:${row.id}`}
           getItemType={(row) => row.kind}
           renderItem={renderRow}
-          estimatedItemSize={72}
+          estimatedItemSize={40}
           drawDistance={400}
           className="min-h-0 flex-1 overflow-x-hidden overscroll-y-contain py-2"
         />
       ) : board.data === null && !board.error ? (
-        <div aria-label="Loading work" className="flex flex-col gap-4 px-9 py-5">
+        <div aria-label="Loading work" className="flex flex-1 flex-col gap-5.5 px-9 py-12">
           {[0, 1, 2].map((row) => (
-            <div key={row} className="flex flex-col gap-2">
-              <div className="h-4 w-3/5 animate-skeleton rounded bg-muted" />
-              <div className="h-3 w-4/5 animate-skeleton rounded bg-muted" />
-            </div>
+            <div key={row} className="h-4 w-3/5 animate-skeleton rounded bg-muted" />
           ))}
         </div>
-      ) : board.error ? null : (
-        <Empty size="compact">
+      ) : board.error ? (
+        <div className="flex-1" />
+      ) : (
+        <Empty size="compact" className="flex-1">
           <EmptyHeader>
             <EmptyTitle>No work yet</EmptyTitle>
-            <EmptyDescription>
-              Ask for something in this chat. The work and its helpers show up here.
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
+      <WorkCostSection
+        costs={costs}
+        chatId={threadRef.threadId}
+        helpers={helpers}
+        onOpen={openChat}
+      />
     </section>
   );
 }

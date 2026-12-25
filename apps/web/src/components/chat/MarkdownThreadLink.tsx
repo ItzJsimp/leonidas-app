@@ -12,7 +12,7 @@ import { MessageSquareTextIcon } from "lucide-react";
 import { useProject, useThreadRefs, useThreadShell } from "../../state/entities";
 import { useThreadCosts } from "../../state/threadCosts";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { HelperDot, HelperFacts } from "../projectChat/HelperFacts";
+import { HelperFacts } from "../projectChat/HelperFacts";
 import { chatHelper } from "../projectChat/workTab.logic";
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 
@@ -66,29 +66,20 @@ export function MarkdownThreadLink(props: {
     <PreviewCard>
       <PreviewCardTrigger render={link} delay={350} closeDelay={120} />
       <PreviewCardPopup className="w-80 max-w-[calc(100vw-2rem)]">
-        <ThreadLinkCard thread={thread} projectTitle={project?.title} />
+        <ThreadLinkCard thread={thread} />
       </PreviewCardPopup>
     </PreviewCard>
   );
 }
 
 /** Mounted only while the card is open, so a link costs no request until then. */
-function ThreadLinkCard(props: {
-  readonly thread: EnvironmentThreadShell;
-  readonly projectTitle: string | undefined;
-}) {
+function ThreadLinkCard(props: { readonly thread: EnvironmentThreadShell }) {
   const { thread } = props;
   const helper = chatHelper(thread);
   const costs = useThreadCosts(thread.environmentId, [thread.id]);
   return (
     <div className="flex min-w-0 flex-col gap-1.5 p-3">
-      {props.projectTitle ? (
-        <span className="truncate text-2xs text-muted-foreground">{props.projectTitle}</span>
-      ) : null}
-      <span className="flex min-w-0 items-baseline gap-2">
-        <HelperDot state={helper.state} />
-        <span className="min-w-0 text-sm font-medium leading-snug break-words">{helper.title}</span>
-      </span>
+      <span className="text-sm font-medium leading-snug break-words">{helper.title}</span>
       <HelperFacts
         environmentId={thread.environmentId}
         helper={helper}
