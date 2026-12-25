@@ -60,7 +60,7 @@ export function HelperBriefCard(props: {
             {renderText(brief.intro)}
           </div>
         ) : null}
-        <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2.5 gap-y-1.5">
+        <dl className="grid items-baseline grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2.5 gap-y-1.5">
           {DETAILS.map((part) => (
             <div key={part} className="contents">
               <dt className="text-muted-foreground">{part}</dt>
