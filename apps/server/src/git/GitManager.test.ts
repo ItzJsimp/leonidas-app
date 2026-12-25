@@ -1329,6 +1329,40 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
+  it.effect("branch PR lookups across worktrees share one repository read", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(repoDir);
+      const remoteDir = yield* createBareRemote();
+      yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+      yield* runGit(repoDir, ["remote", "set-head", "origin", "main"]);
+      const branches = ["feature/a", "feature/b.c", "feature/d", "feature/e"];
+      for (const branch of branches) {
+        yield* runGit(repoDir, ["checkout", "-b", branch, "main"]);
+        yield* runGit(repoDir, ["push", "-u", "origin", branch]);
+      }
+      yield* runGit(repoDir, ["checkout", "main"]);
+      const worktreeDir = NodePath.join(yield* makeTempDir("t3code-git-worktree-"), "tree");
+      yield* runGit(repoDir, ["worktree", "add", worktreeDir, "feature/a"]);
+      const gitCommands: string[] = [];
+      const { manager } = yield* makeManager({ gitCommands });
+
+      yield* Effect.forEach(
+        branches,
+        (branch) =>
+          manager.branchPullRequest({
+            cwd: branch === "feature/a" ? worktreeDir : repoDir,
+            branch,
+          }),
+        { concurrency: "unbounded" },
+      );
+
+      // One read before the lookups, and one shared by the lookups that ask the host.
+      expect(gitCommands.length).toBeLessThanOrEqual(9);
+    }),
+  );
+
   it.effect("a warm branch PR lookup starts no git process", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");
@@ -1451,7 +1485,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ]);
       const gate = {
         matches: (args: ReadonlyArray<string>) =>
-          args[0] === "for-each-ref" && args.at(-1) === "refs/heads/feature/racing-upstream",
+          args[0] === "for-each-ref" && args.includes("refs/heads"),
         reached: yield* Deferred.make<void>(),
         release: yield* Deferred.make<void>(),
       };
