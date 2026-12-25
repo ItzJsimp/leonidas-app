@@ -22,7 +22,6 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 
@@ -48,6 +47,7 @@ import { WindowHeader } from "../twoState/WindowHeader";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
@@ -72,6 +72,7 @@ import {
   timeLabel,
   timeline,
   timelineTicks,
+  untilText,
 } from "./automations.logic";
 import {
   automationsRunNow,
@@ -142,7 +143,7 @@ export function AutomationsPage(props: {
       : undefined;
   // Ticks each minute, so the now line and Next up stay true while the tab is open.
   const now = useNowMs();
-  const summary = useMemo(() => summarize(data.rows, now), [data.rows, now]);
+  const summary = summarize(data.rows, now);
   const status =
     summary.needs.length > 0
       ? `${summary.needs.length} ${summary.needs.length === 1 ? "needs" : "need"} a look`
@@ -303,16 +304,13 @@ function SummaryCards(props: {
           .slice(0, 3)
           .map((row) => row.name)
           .join(", ");
-  const minutes = next?.nextRunAt
-    ? Math.max(0, Math.round((Date.parse(next.nextRunAt) - props.now) / 60_000))
-    : 0;
   const cards = [
     { label: "Needs you", value: String(needs.length), line: names(needs), id: needs[0]?.id },
     {
       label: "Next up",
       value: next?.nextRunAt ? timeLabel(Date.parse(next.nextRunAt), props.now) : "None",
-      line: next
-        ? `${next.name}, ${minutes < 1 ? "now" : `in ${minutes < 60 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`}`}`
+      line: next?.nextRunAt
+        ? `${next.name}, ${untilText(Date.parse(next.nextRunAt), props.now)}`
         : "Nothing scheduled",
       id: next?.id,
     },
@@ -383,13 +381,6 @@ function Dot(props: { readonly lane: Lane; readonly past?: boolean }) {
 
 function clock(at: number) {
   return new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-}
-
-function untilText(at: number, now: number) {
-  const minutes = Math.round((at - now) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `in ${minutes} min`;
-  return `in ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 function TimelineMark(props: {
@@ -487,9 +478,9 @@ function Timeline(props: {
   readonly now: number;
   readonly onSelect: (id: string) => void;
 }) {
-  const lanes = useMemo(() => timeline(props.rows, props.now), [props.rows, props.now]);
-  const ticks = useMemo(() => timelineTicks(props.now), [props.now]);
-  const byId = useMemo(() => new Map(props.rows.map((row) => [row.id, row])), [props.rows]);
+  const lanes = timeline(props.rows, props.now);
+  const ticks = timelineTicks(props.now);
+  const byId = new Map(props.rows.map((row) => [row.id, row]));
   const counts = (group: GroupId) => props.rows.filter((row) => row.group === group).length;
   const nextAgent = props.rows
     .filter((row) => row.group === "agents" && row.enabled !== false && row.nextRunAt)
@@ -616,10 +607,7 @@ function Browse(props: {
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   }, [props.selectedId]);
-  const visible = useMemo(
-    () => filterRows(props.rows, { query, show, group }),
-    [props.rows, query, show, group],
-  );
+  const visible = filterRows(props.rows, { query, show, group });
   const selected =
     findRow(props.rows, props.selectedId) ?? (props.selectedId ? undefined : visible[0]);
   const counts = {
@@ -640,19 +628,18 @@ function Browse(props: {
   return (
     <section aria-label="All automations" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-[200px] flex-1">
-          <SearchIcon
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
+        <InputGroup className="w-auto min-w-[200px] flex-1">
+          <InputGroupAddon>
+            <SearchIcon aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
             type="search"
             aria-label="Search automations"
             placeholder="Search automations"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-        </div>
+        </InputGroup>
         <div
           role="radiogroup"
           ref={rovingGroup}
@@ -955,7 +942,7 @@ function Detail(props: {
             <StatusChip row={row} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{row.line}</p>
-          <p className="mt-1.5 text-xs break-all">
+          <p className="mt-1.5 text-xs break-words">
             <span className="text-muted-foreground">What it runs: </span>
             {row.what}
           </p>
@@ -980,6 +967,14 @@ function Detail(props: {
           </div>
         ))}
       </dl>
+      {row.lastSummary ? (
+        <section aria-label="Last result">
+          <div className="pb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Last result
+          </div>
+          <p className="border-b border-border px-3 py-2 text-sm break-words">{row.lastSummary}</p>
+        </section>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {row.canRunNow ? (
           <Tip
@@ -1095,14 +1090,6 @@ function Detail(props: {
           <p className="rounded-xl border border-border bg-card p-3 text-sm leading-relaxed whitespace-pre-wrap">
             {row.prompt}
           </p>
-        </section>
-      ) : null}
-      {row.lastSummary && !isAgent ? (
-        <section aria-label="Last result">
-          <div className="pb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Last result
-          </div>
-          <p className="border-b border-border px-3 py-2 text-sm break-words">{row.lastSummary}</p>
         </section>
       ) : null}
     </article>

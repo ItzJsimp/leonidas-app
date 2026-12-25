@@ -286,6 +286,15 @@ function iso(value: DateTime.DateTime): string {
   return DateTime.formatIso(DateTime.toUtc(value));
 }
 
+/** Shown on the job, so a run that did not happen never looks like one that passed. */
+const missedRunNote = (dueAt: DateTime.DateTime) =>
+  `Missed the run due ${DateTime.formatLocal(dueAt, {
+    locale: "en-US",
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  })}. This computer was off or asleep, or Leonidas was closed.`;
+
 const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 
 function nextRunAt(
@@ -979,6 +988,7 @@ export const layer = Layer.effect(
 
     const rescheduleMissedRun = Effect.fn("ScheduledTaskService.rescheduleMissedRun")(function* (
       task: ScheduledTask,
+      dueAt: DateTime.DateTime,
       now: DateTime.DateTime,
     ) {
       const next = nextRunAt(task, now);
@@ -990,6 +1000,8 @@ export const layer = Layer.effect(
       yield* sql`
         UPDATE scheduled_tasks
         SET next_run_at = ${next},
+            last_run_error = CASE WHEN last_run_status = 'failed' THEN last_run_error
+              ELSE ${missedRunNote(dueAt)} END,
             updated_at = ${iso(now)}
         WHERE task_id = ${task.id}
       `.pipe(
@@ -1013,7 +1025,7 @@ export const layer = Layer.effect(
         ({ task, dueAt }) =>
           Effect.suspend(() =>
             isMissedFixedTimeRun(task.schedule, dueAt, now)
-              ? rescheduleMissedRun(task, now)
+              ? rescheduleMissedRun(task, dueAt, now)
               : runTask(task, "scheduled"),
           ).pipe(
             Effect.catch((cause) =>
