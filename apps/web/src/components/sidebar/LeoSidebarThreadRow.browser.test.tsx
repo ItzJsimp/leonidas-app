@@ -76,6 +76,7 @@ function countNestedInteractive(root: ParentNode): number {
 
 async function renderRow(input: {
   variant: "card" | "slim";
+  thread?: SidebarThreadSummary;
   variantAction: SidebarSweepAction;
   snoozeWakeLabelText?: string | null;
   onThreadClick?: () => void;
@@ -86,7 +87,7 @@ async function renderRow(input: {
     <TooltipProvider delay={0}>
       <ul>
         <SidebarThreadRow
-          thread={thread}
+          thread={input.thread ?? thread}
           variant={input.variant}
           variantAction={input.variantAction}
           settlementSupported
@@ -155,6 +156,44 @@ describe("SidebarThreadRow accessibility", () => {
     expect(onThreadActivate).toHaveBeenCalledTimes(1);
     row.click();
     expect(onThreadClick).toHaveBeenCalledTimes(1);
+  });
+
+  const ran = (status: string, lastVisitedAt?: string) =>
+    ({
+      ...thread,
+      lastVisitedAt,
+      latestRun: { status, completedAt: "2026-11-19T10:00:00.000Z" },
+    }) as unknown as SidebarThreadSummary;
+  const check = (root: ParentNode) => root.querySelector(".lucide-circle-check");
+
+  it("shows a finished chat as its check alone and still announces Done", async () => {
+    await using screen = await renderRow({
+      variant: "card",
+      variantAction: "settle",
+      thread: ran("completed"),
+    });
+    const label = screen.getByRole("status").element();
+    expect(label.textContent).toBe("Done");
+    expect(label.classList.contains("sr-only")).toBe(true);
+    expect(check(screen.container)?.hasAttribute("data-unread")).toBe(false);
+  });
+
+  it("fills the check while the finish is unread", async () => {
+    await using screen = await renderRow({
+      variant: "card",
+      variantAction: "settle",
+      thread: ran("completed", "2026-11-19T09:00:00.000Z"),
+    });
+    expect(check(screen.container)?.hasAttribute("data-unread")).toBe(true);
+  });
+
+  it("shows no check on a stopped chat", async () => {
+    await using screen = await renderRow({
+      variant: "card",
+      variantAction: "settle",
+      thread: ran("interrupted", "2026-11-19T09:00:00.000Z"),
+    });
+    expect(check(screen.container)).toBeNull();
   });
 
   it("keeps the slim row's unsnooze button out of its role=button", async () => {

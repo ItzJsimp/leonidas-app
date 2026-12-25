@@ -109,6 +109,7 @@ describe("DraftHeroDots and the Calm motion setting", () => {
     const drawn = vi.spyOn(CanvasRenderingContext2D.prototype, "drawImage");
     const root = document.documentElement;
     const before = root.dataset.themeId;
+    root.dataset.themeId = "leonidas";
     try {
       await using _screen = await render(<DraftHeroDots />, { router: false });
       await vi.waitFor(() => expect(drawn).toHaveBeenCalledTimes(HERO_DOT_COUNT));

@@ -14,7 +14,7 @@ G $repo init -q -b main; G $repo config user.name test; G $repo config user.emai
 Set-Content (Join-Path $repo 'base.txt') 'base'; G $repo add base.txt; G $repo commit -q -m base
 New-Item -ItemType Directory -Force (Join-Path $repo '.git/info') | Out-Null; Set-Content (Join-Path $repo '.git/info/exclude') 'node_modules/'
 G $repo remote add origin $origin; G $repo push -q origin main
-Copy-Item (Join-Path $PSScriptRoot 'Start-AgentTask.ps1'), (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1') (Join-Path $repo 'scripts')
+Copy-Item (Join-Path $PSScriptRoot 'Start-AgentTask.ps1'), (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1'), (Join-Path $PSScriptRoot 'New-ReadyWorktree.ps1') (Join-Path $repo 'scripts')
 Set-Content (Join-Path $root 'fake-gate.ps1') 'param($Worktree, $Base)
 $bad = Test-Path -LiteralPath (Join-Path $Worktree "BAD.txt")
 [pscustomobject]@{ Status = $(if ($bad) { "red" } else { "green" }); FailKeys = $(if ($bad) { @("bad") } else { @() }); Notes = @() }'
@@ -207,6 +207,55 @@ try {
         Assert ($r -and $r.Exit -eq 0 -and $r.Out -match 'result: landed') 'a waiting caller takes over after the lander dies'
         Assert ($r.Out -match 'already queued: task/iota') 'the waiting caller reuses the existing entry'
     } finally { Pop-Location }
+    # 9. The real gate runs the short text checks first: a bad release note is red before Test-DevTip.ps1 starts.
+    $env:LEONIDAS_QUEUE_GATE_SCRIPT = $null
+    $slow = Join-Path $root 'slow-gate-ran'
+    Push-Location $repo
+    try {
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task kappa -Owner agent-9 | Out-Null
+        $wtK = (Get-Content (Join-Path $claims 'kappa.json') -Raw | ConvertFrom-Json).worktree
+        New-Item -ItemType Directory -Force (Join-Path $wtK 'scripts') | Out-Null
+        Set-Content (Join-Path $wtK 'scripts/check-release-notes.ts') 'process.stderr.write("no release note"); process.exitCode = 1;'
+        Set-Content (Join-Path $wtK 'scripts/check-reviewer-pass.ts') ''
+        Set-Content (Join-Path $wtK 'scripts/check-guides.ts') ''
+        Set-Content (Join-Path $wtK 'scripts/Test-DevTip.ps1') "param(`$Worktree, `$Base) Set-Content '$slow' x; [pscustomobject]@{ Status = 'green'; FailKeys = @(); Notes = @() }"
+        G $wtK add scripts; G $wtK commit -q -m 'kappa work'
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/kappa -Task kappa -Wait -WaitMinutes 1 | Out-String
+        Assert ($out -match 'result: red' -and $out -match 'release-notes') 'a bad release note is red'
+        Assert (-not (Test-Path $slow)) 'the slow gate does not start after a failed text check'
+        Set-Content (Join-Path $wtK 'scripts/check-release-notes.ts') ''
+        G $wtK add scripts; G $wtK commit -q -m 'kappa note'
+        $out = pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/kappa -Task kappa -Wait -WaitMinutes 1 | Out-String
+        Assert ($out -match 'result: landed' -and (Test-Path $slow)) 'the slow gate still runs when the text checks pass'
+    } finally { Pop-Location }
+    # 10. New-ReadyWorktree.ps1 parks one installed worktree, never a second one and never a failed one; a claim takes it.
+    $pool = Join-Path $repo '.git/leonidas-pool'
+    $bin = Join-Path $repo 'node_modules/.bin'
+    New-Item -ItemType Directory -Force $bin | Out-Null
+    Push-Location $repo
+    try {
+        Assert (-not (Get-ChildItem $pool -Filter *.json -ErrorAction SilentlyContinue)) 'the pool starts empty'
+        Set-Content (Join-Path $bin 'vp.cmd') '@exit /b 3'
+        $out = pwsh -NoProfile -File scripts/New-ReadyWorktree.ps1 | Out-String
+        Assert ($LASTEXITCODE -eq 1 -and $out -match 'install failed \(exit 3\)') 'a failed install is reported'
+        Assert (-not (Get-ChildItem $pool -Filter *.json) -and -not (Get-ChildItem $env:LEONIDAS_WORKTREE_ROOT -Directory -Filter 'ready-*')) 'a failed install parks nothing and leaves no folder'
+        Set-Content (Join-Path $bin 'vp.cmd') '@mkdir node_modules 2>nul & @echo x> node_modules\.modules.yaml & @exit /b 0'
+        $out = pwsh -NoProfile -File scripts/New-ReadyWorktree.ps1 | Out-String
+        Assert ($out -match 'ready: ' -and @(Get-ChildItem $pool -Filter *.json).Count -eq 1) 'one installed worktree is parked'
+        $out = pwsh -NoProfile -File scripts/New-ReadyWorktree.ps1 | Out-String
+        Assert ($out -match 'a worktree is ready' -and @(Get-ChildItem $pool -Filter *.json).Count -eq 1) 'a full pool gets no second worktree'
+        $env:LEONIDAS_WORKTREE_POOL = '0'
+        $out = pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task lambda -Owner agent-9 | Out-String
+        $wtL = (Get-Content (Join-Path $claims 'lambda.json') -Raw | ConvertFrom-Json).worktree
+        Assert ($out -match '\(reused\)' -and $wtL -match '/ready-') 'the next claim takes the prepared worktree'
+        Assert ((git -C $wtL rev-parse --abbrev-ref HEAD).Trim() -eq 'task/lambda') 'the claim puts it on the task branch'
+        Start-Sleep -Seconds 2
+        Assert (-not (Get-ChildItem $pool -Filter *.json)) 'LEONIDAS_WORKTREE_POOL=0 prepares no worktree'
+        $env:LEONIDAS_WORKTREE_POOL = $null
+        pwsh -NoProfile -File scripts/Start-AgentTask.ps1 -Task mu -Owner agent-9 | Out-Null
+        foreach ($i in 1..60) { if (Get-ChildItem $pool -Filter *.json) { break }; Start-Sleep -Milliseconds 500 }
+        Assert (@(Get-ChildItem $pool -Filter *.json).Count -eq 1) 'a claim prepares the next worktree in the background'
+    } finally { $env:LEONIDAS_WORKTREE_POOL = $null; Pop-Location }
     'PASS'
 } finally {
     Get-Job | Remove-Job -Force

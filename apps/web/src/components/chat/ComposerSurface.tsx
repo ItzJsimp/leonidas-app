@@ -58,7 +58,7 @@ function Host({ className, ...props }: ComponentProps<"div">) {
 }
 
 /** Covers the input surface when an attached banner or the model strip transition replaces the outer glass backdrop. */
-function Main({ className, ...props }: ComponentProps<"div">) {
+function Main({ className, children, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-chat-composer-main-surface="true"
@@ -75,7 +75,11 @@ function Main({ className, ...props }: ComponentProps<"div">) {
         className,
       )}
       {...props}
-    />
+    >
+      {/* Holds the Snowfall snow. It sits on the box itself, so rows stacked above it stay clear. */}
+      <div aria-hidden data-snow-cap="composer" className="relative h-0" />
+      {children}
+    </div>
   );
 }
 

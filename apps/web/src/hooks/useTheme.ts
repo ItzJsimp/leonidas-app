@@ -2,6 +2,7 @@ import type { DesktopBridge } from "@t3tools/contracts";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
+import { HOLIDAY_THEME_END_MS, HOLIDAY_THEME_ID, holidayDefaultTheme } from "../holidayTheme";
 import {
   applyThemePalette,
   CUSTOM_THEMES_STORAGE_KEY,
@@ -38,6 +39,8 @@ type ThemeSnapshot = {
 type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
 const STORAGE_KEY = "t3code:theme";
+/** Longer waits overflow setTimeout and fire at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
   theme: "dark",
@@ -175,6 +178,9 @@ export function readAppearanceModePreference(theme: Theme): ThemePreferenceMode 
   }
 
   if (readStoredFollowSystem(theme)) return "system";
+  // Picking a theme saves a mode, so Snowfall without one is the holiday default. It stays dark,
+  // like the default it stands in for.
+  if (theme === HOLIDAY_THEME_ID) return DEFAULT_THEME_SNAPSHOT.appearanceMode;
   return getThemePreferenceMode(theme) ?? "light";
 }
 
@@ -203,9 +209,9 @@ export function readThemePreference(): Theme {
       cause,
     });
   }
-  if (raw !== null && isKnownThemePreference(raw)) {
-    return canonicalThemePreference(raw);
-  }
+  // Nothing saved means the user never picked a theme.
+  if (raw === null) return holidayDefaultTheme(Date.now()) ?? DEFAULT_THEME_SNAPSHOT.theme;
+  if (isKnownThemePreference(raw)) return canonicalThemePreference(raw);
   return DEFAULT_THEME_SNAPSHOT.theme;
 }
 
@@ -400,6 +406,14 @@ export function syncDesktopTheme(
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
   applyTheme(getStored());
+  // An app left open over New Year goes back to the Leonidas theme without a restart.
+  const holidayLeftMs = HOLIDAY_THEME_END_MS - Date.now();
+  if (holidayLeftMs > 0 && holidayLeftMs < MAX_TIMER_MS) {
+    setTimeout(() => {
+      applyTheme(getStored(), { suppressTransitions: true });
+      emitChange();
+    }, holidayLeftMs);
+  }
 }
 
 function getSnapshot(): ThemeSnapshot {

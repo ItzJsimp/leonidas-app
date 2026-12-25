@@ -77,10 +77,10 @@ import {
   CircleDashedIcon,
   MessageCircleQuestionIcon,
   ShieldQuestionIcon,
-  CircleCheckIcon,
   XIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { DoneCheckIcon } from "./LeoSidebarListMarkers";
 import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { cn } from "~/lib/utils";
@@ -728,21 +728,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                       icon: "woke" as const,
                       className: "text-warning-foreground",
                     }
-                  : isUnread
+                  : // Only a run that finished is Done. A stopped chat shows just
+                    // its time. Seen completions keep a quiet outline check.
+                    thread.latestRun?.status === "completed" && thread.latestRun.completedAt
                     ? {
-                        label: "Done",
+                        label: isUnread ? "Done, unread" : "Done",
                         icon: "done" as const,
-                        className: "text-success-foreground",
+                        className: isUnread ? "text-success-foreground" : "text-muted-foreground",
                       }
-                    : // Seen completions keep a quiet Done, so a finished chat
-                      // never reads like one that has not started.
-                      thread.latestRun?.completedAt
-                      ? {
-                          label: "Done",
-                          icon: "done" as const,
-                          className: "text-muted-foreground",
-                        }
-                      : null;
+                    : null;
   const needsUserRailClassName = !sidebarThreadNeedsUser(status)
     ? null
     : status === "failed"
@@ -1575,12 +1569,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                           ) : topStatus.icon === "failed" ? (
                             <CircleAlertIcon aria-hidden className="size-4 shrink-0" />
                           ) : topStatus.icon === "done" ? (
-                            <CircleCheckIcon aria-hidden className="size-4 shrink-0" />
+                            <DoneCheckIcon unread={isUnread} />
                           ) : null}
                           {/* The label alone is the live region: a role="status"
                             wrapper around the ticking duration would make
-                            screen readers announce every second. */}
-                          <span role="status">{topStatus.label}</span>
+                            screen readers announce every second. Done
+                            shows as its check alone; the word stays for them. */}
+                          <span
+                            role="status"
+                            className={topStatus.icon === "done" ? "sr-only" : undefined}
+                          >
+                            {topStatus.label}
+                          </span>
                           {status === "working" ? (
                             <span aria-hidden>
                               <WorkingDuration startedAt={resolveWorkingStartedAt(thread)} />

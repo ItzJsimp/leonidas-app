@@ -6,7 +6,8 @@
   queue if no other lander runs. A lander holds lander.lock open, so a crashed lander frees it at once.
   For each entry, in order of submission, in the landing worktree (default C:/lcw/land, detached):
     1. fetch, check out origin/main, merge the branch. A conflict rejects the entry.
-    2. Gate: scripts/Test-DevTip.ps1 (typecheck and scoped tests, new errors only), then the boot
+    2. Gate: the release note, reviewer and guide checks, then scripts/Test-DevTip.ps1
+       (typecheck and scoped tests, new errors only), then the boot
        smoke (node scripts/smoke.mjs) when apps/server or packages changed. Not green rejects the entry.
        LEONIDAS_QUEUE_GATE_SCRIPT replaces the gate (tests use a fake).
     3. git push origin HEAD:main. When origin moved, start again at step 1 (3 tries).
@@ -85,6 +86,19 @@ function L { git -C $LandWorktree @args 2>&1; if ($LASTEXITCODE) { throw "git $(
 
 function Invoke-Gate([string]$base) {
     if ($env:LEONIDAS_QUEUE_GATE_SCRIPT) { return & $env:LEONIDAS_QUEUE_GATE_SCRIPT -Worktree $LandWorktree -Base $base }
+    # The text checks take under 1 s and need no install. They run first, so a bad note does not hold the queue for minutes.
+    # A push ships a release: a user-visible commit with no plain Release-Note must not land.
+    Push-Location $LandWorktree
+    try { $notesOut = node scripts/check-release-notes.ts "$base..HEAD" auto 2>&1 | Out-String; $notesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+    if (-not $notesOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('release-notes'); Notes = @($notesOut.Trim().Split("`n") | Select-Object -First 8) } }
+    # An agent-authored commit lands only with a Reviewer pass, or when its card is Stop at review.
+    Push-Location $LandWorktree
+    try { $revOut = node scripts/check-reviewer-pass.ts "$base..HEAD" 2>&1 | Out-String; $revOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+    if (-not $revOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('reviewer-pass'); Notes = @($revOut.Trim().Split("`n") | Select-Object -First 8) } }
+    # Every main tab and sidebar heading needs a guide record. The check is cheap, so it runs on every landing.
+    Push-Location $LandWorktree
+    try { $guidesOut = node scripts/check-guides.ts 2>&1 | Out-String; $guidesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+    if (-not $guidesOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('guides'); Notes = @($guidesOut.Trim().Split("`n") | Select-Object -First 8) } }
     $gate = & (Join-Path $LandWorktree 'scripts/Test-DevTip.ps1') -Worktree $LandWorktree -Base $base
     if ($gate.Status -ne 'green') { return $gate }
     $changed = @(git -C $LandWorktree diff --name-only $base HEAD)
@@ -100,18 +114,6 @@ function Invoke-Gate([string]$base) {
         try { $frOut = node scripts/smoke.mjs --first-run 2>&1 | Out-String; $frOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
         if (-not $frOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('first-run'); Notes = @($frOut.Trim().Split("`n") | Select-Object -Last 5) } }
     }
-    # A push ships a release: a user-visible commit with no plain Release-Note must not land.
-    Push-Location $LandWorktree
-    try { $notesOut = node scripts/check-release-notes.ts "$base..HEAD" auto 2>&1 | Out-String; $notesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
-    if (-not $notesOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('release-notes'); Notes = @($notesOut.Trim().Split("`n") | Select-Object -First 8) } }
-    # An agent-authored commit lands only with a Reviewer pass, or when its card is Stop at review.
-    Push-Location $LandWorktree
-    try { $revOut = node scripts/check-reviewer-pass.ts "$base..HEAD" 2>&1 | Out-String; $revOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
-    if (-not $revOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('reviewer-pass'); Notes = @($revOut.Trim().Split("`n") | Select-Object -First 8) } }
-    # Every main tab and sidebar heading needs a guide record. The check is cheap, so it runs on every landing.
-    Push-Location $LandWorktree
-    try { $guidesOut = node scripts/check-guides.ts 2>&1 | Out-String; $guidesOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
-    if (-not $guidesOk) { return [pscustomobject]@{ Status = 'red'; FailKeys = @('guides'); Notes = @($guidesOut.Trim().Split("`n") | Select-Object -First 8) } }
     $gate
 }
 

@@ -1478,12 +1478,7 @@ html[data-theme-id="snowfall"] {
 
   /* Each strip has two corners drawn for one radius (16 px, or 8 px for the small one) and a
      middle that stretches. The image has 8 px of headroom above the edge it rests on. */
-  :is(
-    [data-slot="composer-host"],
-    [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty))
-      [data-chat-composer-surface],
-    [data-snow-cap]
-  )::before {
+  [data-snow-cap]::before {
     content: "";
     position: absolute;
     z-index: 30;
@@ -1493,6 +1488,11 @@ html[data-theme-id="snowfall"] {
     border: 0 solid transparent;
     border-width: 0 22px;
     border-image: url("/snow/cap-wide.webp") 0 44 fill / 0 22px stretch;
+  }
+
+  /* This one sits inside the 1 px frame of the message box. */
+  [data-snow-cap="composer"]::before {
+    inset: -9px -1px auto;
   }
 
   [data-snow-cap="card"]::before {
@@ -1505,18 +1505,6 @@ html[data-theme-id="snowfall"] {
     height: 18px;
     border-width: 0 14px;
     border-image: url("/snow/cap-small.webp") 0 28 fill / 0 14px stretch;
-  }
-
-  /* A banner covers the top edge of the message box and can be any width, so the snow drops to
-     the box below it. */
-  [data-slot="composer-host"]:has([data-composer-banner-surface="attached"]:not(:empty)) {
-    &::before {
-      content: none;
-    }
-
-    [data-chat-composer-surface] {
-      position: relative;
-    }
   }
 }
 
