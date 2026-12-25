@@ -1,18 +1,11 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 
-import { HelperAsk } from "./HelperAsk";
-import type { HelperAsk as Ask } from "./useProjectChat";
-
-/** What the Project chat adds to a helper's row: the brief it got, and its open request. */
+/** What the Project chat adds to a helper's row: the brief it got. */
 export function HelperRowExtras(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId | null;
   readonly title: string;
   readonly brief: string;
-  readonly ask: Ask | null;
   readonly children: ReactNode;
 }) {
   const [briefOpen, setBriefOpen] = useState(false);
@@ -42,15 +35,6 @@ export function HelperRowExtras(props: {
         >
           {props.brief}
         </div>
-      ) : null}
-      {props.ask !== null && props.threadId !== null ? (
-        <HelperAsk
-          className="mt-1 sm:ml-10"
-          environmentId={props.environmentId}
-          threadId={props.threadId}
-          title={props.title}
-          ask={props.ask}
-        />
       ) : null}
     </div>
   );

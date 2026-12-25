@@ -3,7 +3,6 @@ import { deriveUserQuestionPresentation } from "@t3tools/client-runtime/state/us
 import type { RuntimeRequestId } from "@t3tools/contracts";
 import {
   ArrowUpIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -34,6 +33,7 @@ import {
 } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
 import { cn } from "~/lib/utils";
+import { PendingOptionRow } from "./PendingOptionRow";
 
 const AUTO_ADVANCE_DELAY_MS = 150;
 const STEP_CHANGE_GUARD_MS = 300;
@@ -97,6 +97,8 @@ export interface ComposerPendingUserInputPanelProps {
   collapsed?: boolean | undefined;
   onCollapsedChange?: ((collapsed: boolean) => void) | undefined;
   merged?: boolean | undefined;
+  /** Drawn inside another card, which owns collapsing. Page-wide shortcuts stay with the composer. */
+  embedded?: boolean | undefined;
   voiceSlot?: ReactNode | undefined;
   submitError?: string | null | undefined;
   onClearSubmitError?: (() => void) | undefined;
@@ -129,6 +131,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       controlledCollapsed={props.collapsed}
       onCollapsedChange={props.onCollapsedChange}
       merged={props.merged ?? false}
+      embedded={props.embedded ?? false}
       voiceSlot={props.voiceSlot}
       submitError={props.submitError ?? null}
       onClearSubmitError={props.onClearSubmitError}
@@ -155,6 +158,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   controlledCollapsed,
   onCollapsedChange,
   merged,
+  embedded,
   voiceSlot,
   submitError,
   onClearSubmitError,
@@ -177,6 +181,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   controlledCollapsed: boolean | undefined;
   onCollapsedChange: ((collapsed: boolean) => void) | undefined;
   merged: boolean;
+  embedded: boolean;
   voiceSlot: ReactNode;
   submitError: string | null;
   onClearSubmitError: (() => void) | undefined;
@@ -509,7 +514,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   };
 
   useEffect(() => {
-    if (!activeQuestion || responseDisabled || isCollapsed) return;
+    if (!activeQuestion || responseDisabled || isCollapsed || embedded) return;
     const handler = (event: globalThis.KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
@@ -584,6 +589,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return () => view.document.removeEventListener("keydown", handler);
   }, [
     activeQuestion,
+    embedded,
     handleOptionSelection,
     handleSubmitAll,
     isCollapsed,
@@ -840,15 +846,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </button>
           ) : null}
 
-          <button
-            type="button"
-            data-pending-user-input-collapse
-            aria-label="Collapse question card"
-            onClick={() => setCollapsed(true)}
-            className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:size-9"
-          >
-            <ChevronDownIcon className="size-3.5" aria-hidden="true" />
-          </button>
+          {embedded ? null : (
+            <button
+              type="button"
+              data-pending-user-input-collapse
+              aria-label="Collapse question card"
+              onClick={() => setCollapsed(true)}
+              className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:size-9"
+            >
+              <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -901,63 +909,23 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               optimisticSingleSelect.optionValue === optionValue;
             const isSelected =
               isOptimisticallySelected || progress.selectedOptionValues.includes(optionValue);
-            const { label: optionLabel, recommended } = option;
 
             return (
-              <button
+              <PendingOptionRow
                 key={`${activeQuestion.id}:${optionValue}`}
-                type="button"
                 role={activeQuestion.multiSelect ? "checkbox" : "radio"}
                 aria-checked={isSelected}
                 data-pending-user-input-option={optionValue}
                 data-option-selected={isSelected ? "true" : "false"}
                 disabled={responseDisabled}
                 onClick={(event) => handleOptionSelection(activeQuestion.id, optionValue, event)}
-                className={cn(
-                  "group flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-start outline-none transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:min-h-11",
-                  isSelected
-                    ? "border-state/65 bg-state/12 text-foreground"
-                    : "border-border bg-muted/20 text-foreground hover:border-foreground/20 hover:bg-muted/40",
-                  responseDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md border font-mono text-2xs font-semibold tabular-nums transition-colors duration-150",
-                    isSelected
-                      ? "border-state bg-state text-state-foreground"
-                      : "border-border bg-foreground/8 text-foreground/85",
-                  )}
-                >
-                  {activeQuestion.multiSelect && isSelected ? (
-                    <CheckIcon className="size-3" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-foreground wrap-anywhere">
-                      {optionLabel}
-                    </span>
-                    {recommended ? (
-                      <span
-                        data-recommended-option
-                        className="inline-flex shrink-0 items-center rounded-full bg-state px-1.5 py-px text-2xs font-semibold leading-snug text-state-foreground"
-                      >
-                        Recommended
-                      </span>
-                    ) : null}
-                  </span>
-                  {option.description && option.description !== option.label ? (
-                    <span className="text-xs leading-snug text-muted-foreground wrap-anywhere">
-                      {option.description}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
+                badge={index + 1}
+                label={option.label}
+                recommended={option.recommended}
+                description={option.description}
+                selected={isSelected}
+                marked={activeQuestion.multiSelect}
+              />
             );
           })}
         </div>

@@ -7,6 +7,8 @@
   - Runner outage (no failed job got past runner setup): log and toast once, no agent.
   - Code failure: one Claude run per tick, at most 3 tries per failed commit and 6 runs per day.
     The agent fixes the root cause in a claimed worktree and lands it through the merge queue.
+  - Expired Claude login: the try does not count, and no agent starts until the login is renewed
+    (one new try each day covers a login that is not in the credentials file).
   - 3 failed tries: toast and, when the operator AIOS is present, a task card.
   State and log: %LOCALAPPDATA%/LeonidasCiHealer (ledger.json, healer.log).
 #>
@@ -151,6 +153,13 @@ foreach ($workflow in $Workflows) {
         break
     }
 
+    # An expired login ends every run in seconds. Wait until the login file changes or the day is over.
+    if ("$($ledger['claude-auth'])" -like "$today*") {
+        $login = Join-Path $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }) '.credentials.json'
+        $renewed = (Test-Path -LiteralPath $login) -and (Get-Item -LiteralPath $login -Force).LastWriteTime -gt [datetime]$ledger['claude-auth']
+        if (-not $renewed) { Write-Log 'skip: the Claude login is expired'; break }
+    }
+
     $slug = "ci-heal-$($run.headSha.Substring(0, 8))-$($entry.tries + 1)"
     $prompt = @"
 GitHub Actions run $($run.databaseId) of workflow "$workflow" failed on main at $($run.headSha). Make main green again.
@@ -182,6 +191,11 @@ Never git push yourself. Never use mouse or keyboard automation. Last line: HEAL
         $lines = @(($output.Trim() -split "`n") | ForEach-Object { $_.Trim() })
         $last = @($lines | Where-Object { $_ -match '^(NOT )?HEALED' } | Select-Object -Last 1)[0]
         if (-not $last) { $last = $lines[-1] }
+        if ($last -notmatch '^(NOT )?HEALED' -and $output -match 'Failed to authenticate') {
+            $entry.tries -= 1; $ledger['claude-auth'] = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); Save-Ledger $ledger
+            Send-HealerToast 'The Claude login is expired, so no CI fix can run. Run: claude auth login'
+            break
+        }
         Write-Log "agent finished ${key}: $last"
         if ($last -like 'HEALED*') { $entry.state = 'fixed'; Save-Ledger $ledger }
     } catch {

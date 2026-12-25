@@ -13,7 +13,11 @@ import { decodeWords, parseAddress } from "./gmailMime.ts";
 const ME = "/gmail/v1/users/me";
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 50;
-const META_HEADERS = "metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject";
+// `format=metadata` has no parts, so it cannot show an attachment. This asks for the file names of
+// nested parts and leaves the bodies out.
+const SUMMARY_FIELDS = encodeURIComponent(
+  "id,threadId,labelIds,snippet,internalDate,payload(headers,filename,parts(filename,parts(filename,parts(filename,parts/filename))))",
+);
 
 type Json = Record<string, unknown>;
 
@@ -197,7 +201,7 @@ export const makeGmailReader = (deps: GmailRequestDeps): GmailReader => {
               obj(
                 await request(
                   "GET",
-                  `${ME}/messages/${encodeURIComponent(id)}?format=metadata&${META_HEADERS}`,
+                  `${ME}/messages/${encodeURIComponent(id)}?format=full&fields=${SUMMARY_FIELDS}`,
                 ),
               ),
             ),

@@ -57,3 +57,6 @@ __pycache__/
 
 # A brain map data file holds names of private files. Never commit it.
 apps/web/public/data/brain.json
+
+# Cloudflare local cache. It records the network location of the PC that ran it.
+.wrangler/

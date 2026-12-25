@@ -15,7 +15,6 @@ const state = vi.hoisted(() => ({
   enabled: true,
   asking: [] as unknown[],
   status: "running",
-  respond: vi.fn(),
 }));
 
 const started = DateTime.makeUnsafe("2026-12-22T08:00:00Z");
@@ -56,22 +55,6 @@ vi.mock(import("~/state/entities"), async (original) => ({
   useProject: (() => null) as never,
   useChildThreadInputs: ((ref: ScopedThreadRef | null) =>
     ref === null ? [] : state.asking) as never,
-  useThreadProjection: (() => ({
-    projection: {
-      runtimeRequests: [
-        {
-          id: "request-1",
-          kind: "command",
-          status: "pending",
-          createdAt: started,
-          responseCapability: { type: "live" },
-        },
-      ],
-      turnItems: [
-        { type: "approval_request", requestId: "request-1", ordinal: 1, prompt: "vp test run" },
-      ],
-    },
-  })) as never,
 }));
 vi.mock(import("~/state/threads"), async (original) => {
   const actual = await original();
@@ -90,9 +73,6 @@ vi.mock("~/state/threadCosts", () => ({
     costOf: () => (ids.length === 0 ? undefined : { withHelpers: { usd: 0.314, partial: false } }),
     refresh: () => {},
   }),
-}));
-vi.mock("~/state/use-orchestration-command", () => ({
-  useOrchestrationCommand: () => state.respond,
 }));
 
 import { V2LifecycleRow } from "../chat/V2LifecycleRow";
@@ -113,22 +93,17 @@ const row = () => (
   </div>
 );
 
-it("answers the helper's approval from the row under the message", async () => {
+it("says on the row that the helper waits, and leaves the answer to the card at the end", async () => {
   state.enabled = true;
   state.status = "running";
   state.asking = [{ id: ThreadId.make("helper"), hasPendingApprovals: true }];
-  state.respond.mockReset().mockResolvedValue({ _tag: "Success" });
   await using screen = await render(row());
   await expect.element(screen.getByText("Needs your approval")).toBeVisible();
   await expect.element(screen.getByText("Claude Sonnet 5.6 · Low · about $0.31")).toBeVisible();
   await expect
     .element(screen.getByText("Why this model: A test can prove this small text change"))
     .toBeVisible();
-  await screen.getByRole("button", { name: "Approve" }).click();
-  expect(state.respond.mock.calls[0]?.[0]).toEqual({
-    environmentId: "env",
-    input: { threadId: "helper", requestId: "request-1", decision: "accept" },
-  });
+  await expect.element(screen.getByRole("button", { name: /^Allow/ })).not.toBeInTheDocument();
 });
 
 it("reads Completed once the helper reported, with no request left", async () => {
@@ -138,7 +113,6 @@ it("reads Completed once the helper reported, with no request left", async () =>
   await using screen = await render(row());
   await expect.element(screen.getByText("The title is fixed.")).toBeVisible();
   await expect.element(screen.getByText("Running")).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "Approve" })).not.toBeInTheDocument();
 });
 
 it("keeps the plain helper row while the switch is off", async () => {

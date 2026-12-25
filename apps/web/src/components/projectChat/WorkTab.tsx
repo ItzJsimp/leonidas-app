@@ -160,7 +160,6 @@ function WorkItemRow(props: {
               environmentId={environmentId}
               threadId={helper.threadId as ThreadId}
               title={helper.title}
-              ask={helper.state}
             />
           ) : null}
         </div>

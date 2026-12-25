@@ -54,6 +54,8 @@ export const syncInbox = async (
   return { snapshot: { ...page, historyId }, changedThreads: null };
 };
 
+/** Raise it when a saved summary field was wrong, so old files are read from Gmail again. */
+const INDEX_VERSION = 2;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
@@ -74,7 +76,8 @@ export const readSnapshot = async (
       cipher.update(file.subarray(IV_BYTES + TAG_BYTES)),
       cipher.final(),
     ]).toString("utf8");
-    return JSON.parse(json) as InboxSnapshot;
+    const { version, ...snapshot } = JSON.parse(json) as InboxSnapshot & { version?: number };
+    return version === INDEX_VERSION ? snapshot : null;
   } catch {
     return null;
   }
@@ -88,7 +91,10 @@ export const writeSnapshot = async (
 ): Promise<void> => {
   const iv = NodeCrypto.randomBytes(IV_BYTES);
   const cipher = NodeCrypto.createCipheriv("aes-256-gcm", key, iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(snapshot), "utf8"), cipher.final()]);
+  const body = Buffer.concat([
+    cipher.update(JSON.stringify({ version: INDEX_VERSION, ...snapshot }), "utf8"),
+    cipher.final(),
+  ]);
   const target = fileFor(dir, mailbox);
   await NodeFSP.mkdir(dir, { recursive: true });
   await NodeFSP.writeFile(`${target}.tmp`, Buffer.concat([iv, cipher.getAuthTag(), body]));

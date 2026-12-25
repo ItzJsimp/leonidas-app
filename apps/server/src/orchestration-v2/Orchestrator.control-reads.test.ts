@@ -27,6 +27,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
@@ -1069,7 +1070,33 @@ it.effect("wakes the parent once when its delegated task asks a question", () =>
       taskIds: [followup.delegatedTaskId],
       childThreadId: task.childThreadId!,
     });
-  }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layerTest)))),
+
+    // The Project chat shows a blocked helper's question on a card, so its agent is not woken.
+    yield* orchestrator.dispatch({
+      type: "thread.metadata.update",
+      commandId: CommandId.make("make-project-chat"),
+      threadId: parentThreadId,
+      projectChat: true,
+    });
+    const onCard = requestEvent("event:card", "request:card", "live", "user_input", followup);
+    // It outlives the helper's run, and the card does not.
+    const later = requestEvent("event:later", "request:later", "message", "user_input", followup);
+    yield* eventSink.write({ events: [onCard, later] });
+    yield* reactor.handle(onCard);
+    yield* reactor.handle(later);
+    const { messages } = yield* projections.getThreadRecords(parentThreadId, ["messages"]);
+    const woke = (id: string) =>
+      messages.some((message) => message.text.includes(`requestId ${id}`));
+    assert.isFalse(woke(onCard.payload.id));
+    assert.isTrue(woke(later.payload.id));
+  }).pipe(
+    Effect.provide(
+      DelegatedTaskQuestionReactor.layer.pipe(
+        Layer.provide(ServerSettings.layerTest({ projectChatEnabled: true })),
+        Layer.provideMerge(layerTest),
+      ),
+    ),
+  ),
 );
 
 it.effect.each([false, true])("rejects thread.create for an existing id (deleted: %s)", (deleted) =>

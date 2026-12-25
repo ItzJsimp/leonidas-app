@@ -165,13 +165,14 @@ export const make = Effect.gen(function* () {
             SET verdict = ${result.verdict}, exit_code = ${result.exitCode},
               output_tail = ${result.outputTail}, checked_at = ${checkedAt}
             WHERE task_id = ${taskId}
-          `;
+          `.pipe(
+            // The check ran, so its verdict still goes out. The next call runs the check again.
+            Effect.catch((error) => Effect.logWarning("acceptance verdict not saved", error)),
+          );
           return Option.some({ command: row.command, ...result });
         }).pipe(
           Effect.catch((error) =>
-            Effect.logWarning("acceptance check failed to read or save", error).pipe(
-              Effect.as(Option.none()),
-            ),
+            Effect.logWarning("acceptance check not read", error).pipe(Effect.as(Option.none())),
           ),
         ),
       ),

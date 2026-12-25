@@ -3,7 +3,7 @@ import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "@effect/vitest";
 
 import type { AiosCardCache } from "./aiosCards.ts";
 import { makeAiosCardReader } from "./aiosCardReader.ts";
@@ -104,8 +104,8 @@ describe("makeAiosCardReader", () => {
     });
     const firstTasks = firstReader.read(root, 1_000);
     expect(firstTasks.map((t) => t.id)).toEqual(["task-a"]);
-    expect(NodeFS.existsSync(cacheFile)).toBe(true);
     firstReader.close();
+    expect(NodeFS.existsSync(cacheFile)).toBe(true);
 
     const secondReader = makeAiosCardReader(new Map() as AiosCardCache, {
       watch,
@@ -114,6 +114,32 @@ describe("makeAiosCardReader", () => {
     const secondTasks = secondReader.read(root, 1_000);
     expect(secondTasks.map((t) => t.id)).toEqual(["task-a"]);
     secondReader.close();
+  });
+
+  it("writes the cache file once per burst of edits and not at all when no card changed", () => {
+    vi.useFakeTimers();
+    try {
+      const cacheFile = NodePath.join(root, "burst-cache.json");
+      const reader = makeAiosCardReader(new Map() as AiosCardCache, {
+        watch,
+        cachePath: cacheFile,
+      });
+      reader.read(root, 1_000);
+      reader.invalidate(root);
+      reader.read(root, 1_001);
+      expect(NodeFS.existsSync(cacheFile)).toBe(false);
+      vi.advanceTimersByTime(1_000);
+      expect(NodeFS.existsSync(cacheFile)).toBe(true);
+
+      NodeFS.rmSync(cacheFile);
+      reader.invalidate(root);
+      reader.read(root, 1_002);
+      vi.advanceTimersByTime(1_000);
+      reader.close();
+      expect(NodeFS.existsSync(cacheFile)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("scans task cards in a worker thread and updates the board", async () => {
