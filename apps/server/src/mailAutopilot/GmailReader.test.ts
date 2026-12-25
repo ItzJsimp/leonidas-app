@@ -41,7 +41,9 @@ const make = (calls: string[]) =>
         ? { messages: [{ id: "m1" }], nextPageToken: "next" }
         : path.includes("/threads/")
           ? { id: "t1", messages: [message] }
-          : message;
+          : url.includes("format=metadata")
+            ? { ...message, payload: { headers } } // Gmail sends no parts in this format.
+            : message;
       return { status: 200, text: async () => JSON.stringify(reply) };
     },
   });
@@ -58,6 +60,10 @@ describe("GmailReader", () => {
     assert.equal(m.snippet, "Here's the brief");
     assert.isTrue(m.unread);
     assert.isTrue(m.hasAttachment);
+    // The list asks for file names, never for bodies.
+    const fields = new URL(calls[1]!).searchParams.get("fields")!;
+    assert.include(fields, "filename");
+    assert.notInclude(fields, "body");
     assert.equal(m.date, "2025-12-03T00:00:00.000Z");
   });
 

@@ -7,7 +7,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { dryRun } from "./dryRun.ts";
 import type { Duty, TickInput } from "./duty.ts";
-import { isStale } from "./heartbeat.ts";
 import { runnerTick } from "./runner.ts";
 
 const duty: Duty = {
@@ -56,7 +55,7 @@ describe("runnerTick", () => {
     });
     expect(out).toEqual({ kind: "idle", reason: "no-cards" });
     expect(started).toEqual([]);
-    expect(isStale(NodeFS.readFileSync(heartbeatFile, "utf8"), now())).toBe(false);
+    expect(NodeFS.readFileSync(heartbeatFile, "utf8")).toBe(now().toISOString());
   });
   it("starts the waiting card", () => {
     const started: string[][] = [];

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { pickEngine } from "./arbitrage.ts";
 import { nextAutonomy } from "./autonomy.ts";
-import { heartbeatTaskScript, isStale } from "./heartbeat.ts";
 import { guardDrafts } from "./lessons.ts";
 import {
   canClose,
@@ -64,19 +63,6 @@ describe("steward", () => {
       ]),
     ).toBe(false);
     expect(canClose([{ gate: "t", passed: true }])).toBe(true);
-  });
-});
-
-describe("heartbeat", () => {
-  const now = new Date("2026-12-18T12:00:00Z");
-  it("Q2: stale after 15 minutes or when missing", () => {
-    expect(isStale(null, now)).toBe(true);
-    expect(isStale("2026-12-18T11:40:00Z", now)).toBe(true);
-    expect(isStale("2026-12-18T11:50:00Z", now)).toBe(false);
-    expect(isStale("garbage", now)).toBe(true);
-  });
-  it("escapes quotes in the task script path", () => {
-    expect(heartbeatTaskScript("C:/it's/hb.txt")).toContain("C:/it''s/hb.txt");
   });
 });
 

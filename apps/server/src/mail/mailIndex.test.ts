@@ -99,4 +99,13 @@ describe("syncInbox", () => {
     assert.isNull(await readSnapshot(dir, new Uint8Array(32).fill(2), "jake@example.test"));
     await NodeFSP.rm(dir, { recursive: true, force: true });
   });
+
+  it("reads an index from before the attachment fix as no index", async () => {
+    const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mail-index-"));
+    const key = new Uint8Array(32).fill(1);
+    const old = { ...(await syncInbox(mailbox().reader, null)).snapshot, version: 1 };
+    await writeSnapshot(dir, key, "jake@example.test", old);
+    assert.isNull(await readSnapshot(dir, key, "jake@example.test"));
+    await NodeFSP.rm(dir, { recursive: true, force: true });
+  });
 });

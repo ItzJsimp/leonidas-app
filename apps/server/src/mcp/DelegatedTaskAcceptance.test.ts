@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -35,7 +36,7 @@ const fakeRunner = (code: number | null, stdout: string, calls: Array<string | u
 
 const run = <A, E>(
   runner: Layer.Layer<ProcessRunner.ProcessRunner>,
-  effect: Effect.Effect<A, E, DelegatedTaskAcceptance>,
+  effect: Effect.Effect<A, E, DelegatedTaskAcceptance | SqlClient.SqlClient>,
 ) =>
   Effect.gen(function* () {
     yield* runMigrations();
@@ -90,6 +91,21 @@ describe("DelegatedTaskAcceptance", () => {
         yield* acceptance.register("t1", "npm test");
         const result = Option.getOrNull(yield* acceptance.evaluate("t1", "/work", at));
         assert.deepStrictEqual([result?.verdict, result?.exitCode], ["fail", 2]);
+      }),
+    ),
+  );
+
+  it.effect("still reports a verdict that could not be saved", () =>
+    run(
+      fakeRunner(1, "1 test failed", []),
+      Effect.gen(function* () {
+        const acceptance = yield* DelegatedTaskAcceptance;
+        const sql = yield* SqlClient.SqlClient;
+        yield* acceptance.register("t1", "npm test");
+        yield* sql`CREATE TRIGGER refuse BEFORE UPDATE ON delegated_task_acceptance
+          BEGIN SELECT RAISE(ABORT, 'database is locked'); END`;
+        const result = Option.getOrNull(yield* acceptance.evaluate("t1", "/work", at));
+        assert.strictEqual(result?.verdict, "fail");
       }),
     ),
   );
