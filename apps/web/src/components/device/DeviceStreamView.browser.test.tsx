@@ -36,7 +36,7 @@ vi.mock(import("./DevicePhoneViewport"), async (original) => ({
     return <></>;
   },
 }));
-import { pasteTextToFocusComposer } from "../chat/composerFocusRedirect";
+import { pasteTextToFocusComposer } from "../chat/leoComposerFocusRedirect";
 import { DeviceStreamView } from "./DeviceStreamView";
 
 // MJPEG frames come from the device hub, so images keep their src without loading it and a
