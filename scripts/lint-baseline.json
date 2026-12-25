@@ -249,7 +249,7 @@
   "apps/web/src/components/commandCenter/useHomeReads.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/CommandPalette.tsx\treact(memo-dependencies)": 2,
   "apps/web/src/components/CommandPalette.tsx\treact(preserve-manual-memoization)": 1,
-  "apps/web/src/components/CommandPalette.tsx\treact(refs)": 16,
+  "apps/web/src/components/CommandPalette.tsx\treact(refs)": 15,
   "apps/web/src/components/CommandPalette.tsx\treact(set-state-in-effect)": 4,
   "apps/web/src/components/CommandPalette.tsx\tshadcn(no-restyle)": 7,
   "apps/web/src/components/community/StuckDialog.tsx\tt3code(no-manual-memo)": 1,
