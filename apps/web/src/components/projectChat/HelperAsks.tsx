@@ -50,15 +50,16 @@ export function HelperAsks({
         <AnsweredLine key={answer.requestId} answer={answer} environmentId={environmentId} />
       ))}
       {asking.map((helper) => (
-        <HelperAsk
-          key={helper.id}
-          environmentId={environmentId}
-          threadId={helper.id}
-          title={helper.title}
-          onAnswered={(requestId, asked, choice) =>
-            add({ requestId, threadId: helper.id, helper: helper.title, asked, choice, turn })
-          }
-        />
+        <div key={helper.id} data-helper-ask={helper.id}>
+          <HelperAsk
+            environmentId={environmentId}
+            threadId={helper.id}
+            title={helper.title}
+            onAnswered={(requestId, asked, choice) =>
+              add({ requestId, threadId: helper.id, helper: helper.title, asked, choice, turn })
+            }
+          />
+        </div>
       ))}
     </div>
   );

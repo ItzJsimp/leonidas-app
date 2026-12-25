@@ -1543,12 +1543,15 @@ export default function ChatView(props: ChatViewProps) {
   const activeRightPanelKind = useRightPanelStore((state) =>
     selectActiveRightPanel(state.byThreadKey, activeThreadRef),
   );
+  const activeThreadShell = useThreadShell(isServerThread ? activeThreadRef : null);
+  const inProjectChat = isProjectChat(settings, activeThreadShell?.source);
   const previewPanelInlineSize = usePreviewPanelInlineSize(undefined, {
     // The row only caps an open panel. A closed one must not re-render the chat when the rail resizes.
     container: activeRightPanelKind === null ? null : workspaceLayoutElement,
-    widthStorageKey: `t3code:preview-panel-width:${activeThreadKey}`,
+    // The Work panel is a list, so a Project chat starts with a narrow one.
+    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width:${activeThreadKey}`,
+    defaultWidth: inProjectChat ? 360 : undefined,
   });
-  const activeThreadShell = useThreadShell(isServerThread ? activeThreadRef : null);
   const relationshipShells = useThreadRelationshipShells(isServerThread ? activeThreadRef : null);
   // The original chat links to its newest copy. shortcut: the list is in creation order, so the
   // last match is the newest; sort by createdAt if that order ever changes.
@@ -4971,11 +4974,16 @@ export default function ChatView(props: ChatViewProps) {
     useRightPanelStore.getState().open(activeThreadRef, "activity");
   }, [activeThreadRef]);
 
-  const inProjectChat = isProjectChat(settings, activeThreadShell?.source);
   const addWorkSurface = useCallback(() => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().open(activeThreadRef, "work");
   }, [activeThreadRef]);
+
+  // A Project chat starts with its Work panel beside it. Any panel choice the user makes stays.
+  const projectChatRef = inProjectChat && !shouldUsePlanSidebarSheet ? activeThreadRef : null;
+  useEffect(() => {
+    if (projectChatRef !== null) useRightPanelStore.getState().openFirst(projectChatRef, "work");
+  }, [projectChatRef]);
 
   const addVaultSurface = useCallback(() => {
     if (!activeThreadRef) return;
@@ -11157,6 +11165,7 @@ export default function ChatView(props: ChatViewProps) {
             activeThreadId={activeThread.id}
             isServerThread={isServerThread}
             activeThreadTitle={activeThread.title}
+            isProjectChat={inProjectChat}
             hasGoal={appGoal !== null}
             {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
             hostsShellCorner={reserveTitleBarControlInset}
@@ -11529,6 +11538,9 @@ export default function ChatView(props: ChatViewProps) {
                           />
                           {!composerMounted ? null : (
                             <ChatComposer
+                              idlePlaceholder={
+                                inProjectChat ? "Ask for anything in this project" : undefined
+                              }
                               session={composerSession}
                               attachments={composerAttachments}
                               layout={composerLayout}

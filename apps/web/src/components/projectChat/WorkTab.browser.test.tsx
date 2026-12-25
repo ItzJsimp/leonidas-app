@@ -235,7 +235,7 @@ describe("WorkTab", () => {
     reset();
     await page.viewport(1280, 800);
     await using screen = await mount(440);
-    await expect.element(screen.getByText("vp test run apps/web", { exact: false })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Answer in chat" })).toBeVisible();
     expect(headings(screen.container)).toEqual([
       "Waiting on you1",
       "Ready for review1",
@@ -260,10 +260,6 @@ describe("WorkTab", () => {
     await expect.element(text("Working · Claude Opus 5.6 · Medium · at least $0.53")).toBeVisible();
     // A helper with no price yet shows no cost, never $0.00.
     await expect.element(text("Working · Claude Haiku 5.5")).toBeVisible();
-    await expect.element(text("at least $1.24")).toBeVisible();
-    await expect
-      .element(screen.getByText("This chat about $0.40 · Helpers at least $0.84", { exact: false }))
-      .toBeVisible();
     await expect
       .element(screen.getByRole("link", { name: "Pull request 71, Open" }))
       .toHaveAttribute("href", "https://github.com/acme/app/pull/71");
@@ -272,35 +268,42 @@ describe("WorkTab", () => {
       .toBeVisible();
     // The chat brings its own helpers, so the request names only the chat.
     expect(state.costIds).toEqual(["main"]);
+
+    await screen.getByRole("button", { name: "Cost at least $1.24" }).click();
+    await expect.element(screen.getByRole("definition").nth(0)).toHaveTextContent("at least $1.24");
+    await expect.element(screen.getByRole("definition").nth(1)).toHaveTextContent("about $0.40");
+    await expect.element(screen.getByRole("definition").nth(2)).toHaveTextContent("at least $0.84");
+    // Most expensive first, and a row opens its chat.
+    const rows = screen.getByRole("listitem").getByRole("button");
+    await expect.element(rows.nth(0).getByText("at least $0.53")).toBeVisible();
+    await rows.nth(0).click();
+    expect(state.navigate).toHaveBeenCalledOnce();
   });
 
-  it("shows no cost line with a server that cannot price chats", async () => {
+  it("says so when a server cannot price chats", async () => {
     reset();
     state.costs = null;
     await using screen = await mount(440);
     await expect.element(screen.getByText("Measure usage page load")).toBeVisible();
-    await expect.element(screen.getByText("Cost of this work")).not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Cost" }).click();
+    await expect.element(screen.getByText("No cost yet")).toBeVisible();
   });
 
-  it("sends the click's answer to the helper's own chat, once", async () => {
+  it("shows the request's one card in the chat, or opens the helper when it is not there", async () => {
     reset();
+    await page.viewport(1280, 800);
     await using screen = await mount(440);
-    await userEvent.dblClick(screen.getByRole("button", { name: /^Allow/ }));
-    expect(state.respond.mock.calls).toEqual([
-      [
-        {
-          environmentId: "env",
-          input: { threadId: "h1", requestId: "request-1", decision: "accept" },
-        },
-      ],
-    ]);
-  });
-
-  it("denies with the Deny button", async () => {
-    reset();
-    await using screen = await mount(440);
-    await screen.getByRole("button", { name: /^Deny/ }).click();
-    expect(state.respond.mock.calls[0]?.[0].input.decision).toBe("decline");
+    const button = screen.getByRole("button", { name: "Answer in chat" });
+    await button.click();
+    expect(state.navigate).toHaveBeenCalledOnce();
+    const card = document.createElement("div");
+    card.dataset.helperAsk = "h1";
+    card.scrollIntoView = vi.fn();
+    document.body.append(card);
+    await button.click();
+    card.remove();
+    expect(card.scrollIntoView).toHaveBeenCalledOnce();
+    expect(state.navigate).toHaveBeenCalledOnce();
   });
 
   it("fits a 390 px phone: no sideways scroll, controls 44 px or more", async () => {
@@ -308,7 +311,7 @@ describe("WorkTab", () => {
     await page.viewport(390, 844);
     state.request = { id: "request-1", prompt: "unbroken".repeat(60) };
     await using screen = await mount(390, 844);
-    await expect.element(screen.getByRole("button", { name: /^Allow/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Answer in chat" })).toBeVisible();
     for (const element of screen.container.querySelectorAll<HTMLElement>("*")) {
       if (getComputedStyle(element).overflowX === "auto") {
         expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
@@ -331,7 +334,7 @@ describe("WorkTab", () => {
     await using screen = await mount(440);
     await screen.getByRole("button", { name: "Try again" }).click();
     expect(state.refresh).toHaveBeenCalled();
-    await expect.element(screen.getByRole("button", { name: /^Allow/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Answer in chat" })).toBeVisible();
   });
 
   it("teaches when there is no work", async () => {

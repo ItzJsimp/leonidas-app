@@ -206,6 +206,8 @@ interface RightPanelStoreState {
     hiddenTabIds?: ReadonlySet<string>,
   ) => void;
   reconcileFileSurfaces: (ref: ScopedThreadRef, workspaceAvailable: boolean) => void;
+  /** Opens a panel only in a chat whose panels the user has never opened or closed. */
+  openFirst: (ref: ScopedThreadRef, kind: "work") => void;
   openVault: (ref: ScopedThreadRef) => void;
   openGraph: (ref: ScopedThreadRef) => void;
   show: (ref: ScopedThreadRef) => void;
@@ -691,6 +693,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return upsertSurface(current, singletonSurface(kind));
           }),
         ),
+      openFirst: (ref, kind) =>
+        set((state) => {
+          const key = scopedThreadKey(ref);
+          if (state.byThreadKey[key] !== undefined || state.closeRevisionByThreadKey[key])
+            return state;
+          return automaticUpdate(state, key, (current) =>
+            upsertSurface(current, singletonSurface(kind)),
+          );
+        }),
       openVault: (ref) => get().open(ref, "vault"),
       openGraph: (ref) => get().open(ref, "graph"),
       openDevice: (ref, target, automatic = false) =>
