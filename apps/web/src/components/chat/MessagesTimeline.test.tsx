@@ -59,6 +59,11 @@ vi.mock("../ui/tooltip", async (importOriginal) => {
   };
 });
 
+vi.mock("../projectChat/useProjectChat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../projectChat/useProjectChat")>()),
+  useIsProjectChat: (ref: { threadId: string }) => ref.threadId === "project-chat",
+}));
+
 vi.mock("../DiffWorkerPoolProvider", () => ({
   DiffWorkerPoolProvider: ({ children }: { children?: ReactNode }) => children,
 }));
@@ -1483,6 +1488,40 @@ describe("MessagesTimeline", () => {
     expect(agentMarkup).toContain('data-user-message-attribution="agent"');
     expect(agentMarkup).toContain("Sent by another AI");
     expect(userMarkup).not.toContain("Sent by another AI");
+  });
+
+  it("shows a brief as a card, and labels a later message from the Project chat", async () => {
+    const { MessagesTimeline } = await import("./MessagesTimeline");
+    const markupOf = (text: string, sender: string) => {
+      const entry = buildUserTimelineEntry(text);
+      return renderToStaticMarkup(
+        <MessagesTimeline
+          {...buildProps()}
+          timelineEntries={[
+            {
+              ...entry,
+              message: {
+                ...entry.message,
+                createdBy: "agent",
+                creationSource: "mcp",
+                senderThreadId: ThreadId.make(sender),
+              },
+            },
+          ]}
+        />,
+      );
+    };
+    const brief =
+      "Goal: fix the total\nContext: checkout\nLimits: no prices\nDone when: tests pass";
+
+    expect(markupOf(brief, "project-chat")).toContain("Brief from Project Chat");
+    const later = markupOf("Only one coupon counts.", "project-chat");
+    expect(later).toContain("Project Chat");
+    expect(later).not.toContain("Brief from");
+    expect(later).not.toContain("Sent by another AI");
+    const other = markupOf(brief, "other-chat");
+    expect(other).toContain("Sent by another AI");
+    expect(other).not.toContain("Brief from");
   });
 
   it("keeps a subagent parent-thread link at the top of an empty timeline", async () => {

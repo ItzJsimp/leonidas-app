@@ -105,14 +105,9 @@ import * as UsageService from "../usage/UsageService.ts";
 import { personaEngineSupport } from "../subagents/personaEngines.ts";
 import { loadSubagentPersona, personaTools } from "../subagents/subagentPersona.ts";
 import { resolveDelegateContext } from "../subagents/delegateContext.ts";
-import {
-  briefWithOriginalWords,
-  checkFolder,
-  helperCard,
-  helperWrites,
-  missingBriefParts,
-} from "../subagents/projectChatDelegation.ts";
+import { checkFolder, helperCard, helperWrites } from "../subagents/projectChatDelegation.ts";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import { missingBriefParts } from "@t3tools/shared/helperBrief";
 import { seedTitle } from "@t3tools/shared/String";
 import { linkedThreadIds, taskPresence } from "@t3tools/shared/taskPresence";
 import {
@@ -3383,14 +3378,7 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             parentRunId: parentRun.id,
             parentNodeId: parentRun.rootNodeId,
-            task: fromProjectChat
-              ? briefWithOriginalWords(
-                  taskPrompt(input),
-                  parent.messages.findLast(
-                    (message) => message.role === "user" && message.createdBy === "user",
-                  )?.text,
-                )
-              : taskPrompt(input),
+            task: taskPrompt(input),
             ...(input.title === undefined ? {} : { title: input.title }),
             modelSelection: target.modelSelection,
             ...(input.reason === undefined ? {} : { routingReason: input.reason }),
