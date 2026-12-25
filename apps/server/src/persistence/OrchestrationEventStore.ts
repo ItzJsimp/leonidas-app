@@ -90,6 +90,8 @@ export class OrchestrationEventStore extends Context.Service<
     }) => Effect.Effect<
       {
         readonly eventCount: number;
+        /** Distinct chats and projects in the range. */
+        readonly streamCount: number;
         readonly rawPayloadBytes: number;
       },
       OrchestrationEventStoreError
@@ -637,9 +639,14 @@ const makeEventStore = Effect.gen(function* () {
     );
 
   const getReplayStats: OrchestrationEventStore["Service"]["getReplayStats"] = (input) =>
-    sql<{ readonly eventCount: number; readonly rawPayloadBytes: number }>`
+    sql<{
+      readonly eventCount: number;
+      readonly streamCount: number;
+      readonly rawPayloadBytes: number;
+    }>`
       SELECT
         COUNT(*) AS "eventCount",
+        COUNT(DISTINCT stream_id) AS "streamCount",
         COALESCE(SUM(octet_length(${restoredPayloadJson})), 0) AS "rawPayloadBytes"
       FROM orchestration_events INDEXED BY idx_orchestration_events_application_high_water
       WHERE sequence > ${input.afterSequence}
@@ -652,6 +659,7 @@ const makeEventStore = Effect.gen(function* () {
       Effect.mapError(toPersistenceSqlError("OrchestrationEventStore.getReplayStats:query")),
       Effect.map((rows) => ({
         eventCount: rows[0]?.eventCount ?? 0,
+        streamCount: rows[0]?.streamCount ?? 0,
         rawPayloadBytes: rows[0]?.rawPayloadBytes ?? 0,
       })),
     );
