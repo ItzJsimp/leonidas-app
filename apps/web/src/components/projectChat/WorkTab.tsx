@@ -255,7 +255,8 @@ export function WorkTab(props: {
 
   const waiting = groups.waitingOnYou.length;
   // "Cost unknown" beside the word Cost says nothing, so the button names a price or stays bare.
-  const total = costs.result?.total.usd == null ? null : costText(costs.result.total);
+  const priced = costText(costs.result?.total);
+  const total = priced === "cost unknown" ? null : priced;
   return (
     <section aria-label="Work" className="flex h-full min-h-0 flex-col">
       <p role="status" className="sr-only">
