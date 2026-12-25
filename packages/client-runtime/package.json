@@ -243,6 +243,10 @@
       "types": "./src/state/runtime.ts",
       "default": "./src/state/runtime.ts"
     },
+    "./state/task-board-workspace": {
+      "types": "./src/state/taskBoardWorkspace.ts",
+      "default": "./src/state/taskBoardWorkspace.ts"
+    },
     "./state/usage": {
       "types": "./src/state/usage.ts",
       "default": "./src/state/usage.ts"

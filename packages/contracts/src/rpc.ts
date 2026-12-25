@@ -91,7 +91,8 @@ import {
   TaskBoardUpdateInput,
   TaskBoardOperationError,
   TaskBoardWorkspaceInput,
-  TaskBoardWorkspaceSnapshot,
+  TaskBoardWorkspaceReply,
+  TaskBoardWorkspaceRequest,
   TaskBoardCardUpdateInput,
   TaskBoardDailyReview,
   TaskBoardDailyReviewInput,
@@ -2310,8 +2311,8 @@ const WsTaskBoardUpdateRpc = defineWsRpc(WS_METHODS.taskBoardUpdate, {
 const WsTaskBoardWorkspaceRpc = defineWsRpc(WS_METHODS.taskBoardWorkspace, {
   scope: AuthOrchestrationReadScope,
   category: "workspace",
-  payload: TaskBoardWorkspaceInput,
-  success: TaskBoardWorkspaceSnapshot,
+  payload: TaskBoardWorkspaceRequest,
+  success: TaskBoardWorkspaceReply,
   error: Schema.Union([TaskBoardReadError, EnvironmentAuthorizationError]),
 });
 

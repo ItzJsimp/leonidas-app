@@ -87,10 +87,12 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
   /**
    * `emit` shows a provisional value while the query keeps waiting. The settled
    * result replaces it, so catch failures that should keep it on screen.
+   * `held` is the value this query already has, to ask the server only for a change.
    */
   readonly execute: (
     input: Input,
     emit: (value: A) => Effect.Effect<void>,
+    held: A | undefined,
   ) => Effect.Effect<A, E, R>;
   readonly persistence?: QueryPersistence<A>;
   readonly staleTimeMs?: number;
@@ -596,13 +598,11 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
         );
         // A refetch that returns equal content keeps the previous value's
         // references, so readers of the data skip re-rendering on idle polls.
-        const share = (value: A): A =>
-          reuseUnchanged(
-            Option.getOrUndefined(
-              Option.flatMap(get.self<AsyncResult.AsyncResult<A, unknown>>(), AsyncResult.value),
-            ),
-            value,
+        const held = (): A | undefined =>
+          Option.getOrUndefined(
+            Option.flatMap(get.self<AsyncResult.AsyncResult<A, unknown>>(), AsyncResult.value),
           );
+        const share = (value: A): A => reuseUnchanged(held(), value);
         const emit = (value: A) =>
           Effect.sync(() => get.setSelf(AsyncResult.success(share(value), { waiting: true }))).pipe(
             // A value set while the atom builds wins over the build's own
@@ -629,7 +629,7 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
                 ? runInEnvironment(
                     target.environmentId,
                     options
-                      .execute(target.input, emit)
+                      .execute(target.input, emit, held())
                       .pipe(pendingOnceSessionReplaced(session.value)),
                   )
                 : Effect.never;

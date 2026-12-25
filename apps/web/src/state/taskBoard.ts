@@ -3,6 +3,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
+import { createTaskBoardWorkspaceQueryAtomFamily } from "@t3tools/client-runtime/state/task-board-workspace";
 import { WS_METHODS } from "@t3tools/contracts";
 import { connectionAtomRuntime } from "../connection/runtime";
 
@@ -13,12 +14,10 @@ export const taskBoardQuery = createEnvironmentRpcQueryAtomFamily(connectionAtom
   idleTtlMs: 30_000,
 });
 
-export const taskBoardWorkspaceQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
-  label: "environment-data:task-board:workspace",
-  tag: WS_METHODS.taskBoardWorkspace,
-  staleTimeMs: 3_000,
-  idleTtlMs: 30_000,
-});
+export const taskBoardWorkspaceQuery = createTaskBoardWorkspaceQueryAtomFamily(
+  connectionAtomRuntime,
+  { label: "environment-data:task-board:workspace" },
+);
 
 export const taskBoardCardUpdate = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:task-board:card-update",
