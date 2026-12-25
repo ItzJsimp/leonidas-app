@@ -1353,15 +1353,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
               })}
             </SortableTabList>
             {props.open !== false ? (
-              <Menu
-                open={addSurfaceMenuOpen}
-                onOpenChange={(open, details) => {
-                  // Closing under a resting pointer also reports a hover close. Base UI would
-                  // then skip returning focus to the button, so drop that second close.
-                  if (!open && !addSurfaceMenuOpen) return details.cancel();
-                  setAddSurfaceMenuOpen(open);
-                }}
-              >
+              <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                 <MenuTrigger
                   ref={addSurfaceTriggerRef}
                   render={
