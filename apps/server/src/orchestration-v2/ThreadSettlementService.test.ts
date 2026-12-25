@@ -625,6 +625,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
   const scriptRuns =
     yield* Queue.unbounded<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput>();
 
+  const settingsReads = yield* Ref.make(0);
   const updateSettings = (patch: ServerSettingsPatch) =>
     Effect.gen(function* () {
       const next = applyServerSettingsPatch(yield* Ref.get(settings), patch);
@@ -671,7 +672,9 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
   const serverSettings = ServerSettings.ServerSettingsService.of({
     start: Effect.void,
     ready: Effect.void,
-    getSettings: Ref.get(settings),
+    getSettings: Ref.update(settingsReads, (count) => count + 1).pipe(
+      Effect.andThen(Ref.get(settings)),
+    ),
     updateSettings,
     updateProviderInstance: () => Effect.die("Unexpected provider mutation"),
     withSettingsSnapshot: (use) => Ref.get(settings).pipe(Effect.flatMap(use)),
@@ -744,6 +747,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
     snapshotReads,
     candidateReads,
     commands,
+    settingsReads,
     branchCalls,
     summaryCalls,
     summaryRecovery,
@@ -1362,6 +1366,50 @@ describe("ThreadSettlementServiceV2 terminals", () => {
           yield* fixture.publishEvent(settledEvent(thread));
           assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, thread.id);
           assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, thread.id);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+  );
+});
+
+describe("ThreadSettlementServiceV2 settings reads", () => {
+  it.effect("reads settings once for a sweep that settles nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const threads = ["a", "b", "c"].map((id) =>
+          makeThread(id, { latestRunCompletedAt: DateTime.makeUnsafe(NOW) }),
+        );
+        const fixture = yield* makeHarness({ snapshot: makeSnapshot(threads) });
+
+        yield* Effect.gen(function* () {
+          const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+          yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+          // One read when the service starts and one for the sweep, however many threads.
+          assert.strictEqual(yield* Ref.get(fixture.settingsReads), 2);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
+    ),
+  );
+
+  it.effect("settles nothing more once the user turns settlement off mid-sweep", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const threads = Array.from({ length: 20 }, (_, index) => makeThread(`idle-${index}`));
+        let turnOff: Effect.Effect<unknown> = Effect.void;
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot(threads),
+          settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoSettleAfterDays: 3 },
+          onDispatch: () => Effect.asVoid(turnOff),
+        });
+        turnOff = fixture.updateSettings({ sidebarAutoSettleAfterDays: null });
+
+        yield* Effect.gen(function* () {
+          const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+          yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+          // The sweep runs 8 threads at a time; those may already hold the old settings.
+          assert.isAtMost((yield* Ref.get(fixture.commands)).length, 8);
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
