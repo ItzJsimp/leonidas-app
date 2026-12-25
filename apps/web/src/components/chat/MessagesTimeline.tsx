@@ -1374,6 +1374,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <div className="chat-content-lane pt-1 sm:pt-2">
             <TimelineSystemDivider
               label="Helper in"
+              showDetailSeparator={false}
               detail={parentThreadLink.title}
               icon={BotIcon}
               actionLabel="Open main chat"

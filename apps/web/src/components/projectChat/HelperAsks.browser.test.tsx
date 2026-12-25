@@ -151,7 +151,8 @@ it("keeps the card with the reason when the answer does not arrive", async () =>
 
 it("keeps wider answers behind More choices, and says what each leads to", async () => {
   await using screen = await mount([command("r1", "a", "vp test run")]);
-  await expect.element(screen.getByText("The helper does this once and carries on.")).toBeVisible();
+  await screen.getByRole("button", { name: "Allow" }).hover();
+  await expect.element(page.getByText("The helper does this once and carries on.")).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: /^Always allow/ }))
     .not.toBeInTheDocument();
@@ -192,7 +193,7 @@ it("answers a request with several questions", async () => {
   await using screen = await mount([
     { id: "q1", helper: "a", kind: "user_input", questions: [color, size] },
   ]);
-  await expect.element(screen.getByText("has 2 questions")).toBeVisible();
+  await expect.element(screen.getByRole("region", { name: /has 2 questions/ })).toBeVisible();
   await screen.getByRole("radio", { name: /Blue/ }).click();
   await expect.element(screen.getByText("Which size?")).toBeVisible();
   await expect.poll(() => new Promise((done) => setTimeout(done, 350, true))).toBe(true);
@@ -205,7 +206,7 @@ it("offers no answer when the AI service is gone", async () => {
   await using screen = await mount([
     { ...command("r1", "a", "vp test run"), capability: "not_resumable" },
   ]);
-  await expect.element(screen.getByText("nobody can answer this", { exact: false })).toBeVisible();
+  await expect.element(screen.getByText("The AI service stopped.", { exact: false })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: /^Allow/ })).not.toBeInTheDocument();
 });
 

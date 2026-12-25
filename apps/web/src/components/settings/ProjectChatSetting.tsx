@@ -20,7 +20,7 @@ export function ProjectChatSetting() {
       serverScoped
       settingKeys={["projectChatEnabled"]}
       {...searchableSetting("project-chat")}
-      description="Each project gets one main chat: the next one you start in it. Opening the project takes you there."
+      description="Each project opens one main chat that runs helpers"
       control={
         <Switch
           aria-label="Project chat"

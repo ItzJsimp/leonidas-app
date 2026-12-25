@@ -43,6 +43,8 @@ export interface PermissionChoice {
   readonly decision: ProviderApprovalDecision;
   readonly label: string;
   readonly leadsTo: string;
+  /** The AI service's own warning. It must stay in view. */
+  readonly warning: string | undefined;
 }
 
 /** Allow and Deny first. Wider or rarer answers wait behind "More choices". */
@@ -53,7 +55,8 @@ export function permissionChoices(approval: Pick<ThreadPendingApproval, "options
   const choices = (approval.options ?? DEFAULT_OPTIONS).map(({ decision, label, warning }) => ({
     decision,
     label: PLAIN_LABEL[label] ?? label,
-    leadsTo: warning ?? LEADS_TO[decision],
+    leadsTo: LEADS_TO[decision],
+    warning,
   }));
   const pick = (decision: ProviderApprovalDecision) =>
     choices.filter((choice) => choice.decision === decision);

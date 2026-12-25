@@ -11,5 +11,7 @@ export function HelperModel(props: {
 }) {
   const shell = useThreadShell(scopeThreadRef(props.environmentId, props.childThreadId));
   if (shell === null) return null;
-  return <span className="text-muted-foreground"> · {helperModelLine(shell.modelSelection)}</span>;
+  return (
+    <span className="ml-2 text-muted-foreground">{helperModelLine(shell.modelSelection)}</span>
+  );
 }

@@ -1305,6 +1305,8 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:model-benchmark-catalog",
       tag: WS_METHODS.serverGetModelBenchmarkCatalog,
       staleTimeMs: 10 * 60_000,
+      // The composer keeps this mounted all day; without a timer new models would wait for a reload.
+      refreshIntervalMs: 30 * 60_000,
     }),
     // The server caches calendars for 15 minutes; the page decides when to ask again.
     calendarEvents: createEnvironmentRpcQueryAtomFamily(runtime, {

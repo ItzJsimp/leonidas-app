@@ -13,6 +13,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import {
   buildSkippedPendingUserInputDraftAnswer,
@@ -28,7 +29,6 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 
 import { ComposerPendingUserInputPanel } from "../chat/ComposerPendingUserInputPanel";
 import { MarkdownThreadLink } from "../chat/MarkdownThreadLink";
-import { PendingOptionRow } from "../chat/PendingOptionRow";
 import {
   ALLOW_TITLE,
   answerText,
@@ -36,6 +36,7 @@ import {
   type PermissionChoice,
 } from "./helperAsk.logic";
 
+const ANSWER = "max-sm:min-h-11 pointer-coarse:min-h-11";
 const NO_DRAFTS: Record<string, PendingUserInputDraftAnswer> = {};
 
 /** Tells the owner what the user chose, once the server took the answer. */
@@ -85,14 +86,12 @@ function AskCard(props: {
   return (
     <section
       aria-label={`${title}: ${props.needs}`}
-      className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card"
+      className="min-w-0 overflow-hidden rounded-2xl bg-card"
     >
       <header className="flex min-w-0 items-center gap-2 py-1.5 pr-2 pl-4 text-xs text-muted-foreground max-sm:pl-3">
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-        <span className="min-w-0 truncate font-medium text-foreground max-sm:[&_a]:inline-flex max-sm:[&_a]:min-h-11 max-sm:[&_a]:items-center [&_a:hover]:underline">
+        <span className="min-w-0 truncate [&_a>span]:hidden max-sm:[&_a]:inline-flex max-sm:[&_a]:min-h-11 max-sm:[&_a]:items-center [&_a:hover]:underline">
           <MarkdownThreadLink environmentId={environmentId} threadId={threadId} label={title} />
         </span>
-        <span className="shrink-0">{props.needs}</span>
         <Button
           size="icon-xs"
           variant="ghost-muted"
@@ -152,7 +151,7 @@ function PermissionAsk({
   };
 
   return (
-    <AskCard helper={helper} needs="needs your permission" summary={approval.detail ?? asked}>
+    <AskCard helper={helper} needs="needs permission" summary={approval.detail ?? asked}>
       <div className="flex flex-col gap-2.5 px-4 pb-3 max-sm:px-3">
         <h4 id={headingId} className="text-sm leading-snug font-medium">
           {asked}
@@ -163,30 +162,45 @@ function PermissionAsk({
         <pre
           tabIndex={0}
           aria-label="What the helper asks for"
-          className="max-h-64 overflow-auto rounded-md border border-border bg-code px-2.5 py-2 font-mono text-xs leading-5 whitespace-pre-wrap text-code-foreground wrap-anywhere"
+          className="max-h-64 overflow-auto rounded-md bg-code px-2.5 py-2 font-mono text-xs leading-5 whitespace-pre-wrap text-code-foreground wrap-anywhere"
         >
           {approval.detail ?? "The AI service gave no details for this request."}
         </pre>
         {live ? (
-          <div role="group" aria-labelledby={headingId} className="flex flex-col gap-1.5">
-            {[...main, ...(moreOpen ? more : [])].map((choice, index) => (
-              <PendingOptionRow
-                key={choice.decision}
-                badge={index + 1}
-                label={choice.label}
-                description={choice.leadsTo}
-                selected={sending && picked === choice.decision}
-                marked
-                disabled={sending}
-                className="pointer-coarse:min-h-11"
-                onClick={answer(choice)}
-              />
+          <div
+            role="group"
+            aria-labelledby={headingId}
+            className="flex flex-wrap items-start gap-2 pointer-coarse:gap-3"
+          >
+            {[...main, ...(moreOpen ? more : [])].map((choice) => (
+              <span key={choice.decision} className="flex min-w-0 flex-col gap-1">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        size="sm-multiline"
+                        variant={choice.decision === "accept" ? "secondary" : "ghost"}
+                        className={ANSWER}
+                        disabled={sending}
+                        aria-busy={sending && picked === choice.decision}
+                        onClick={answer(choice)}
+                      />
+                    }
+                  >
+                    {choice.label}
+                  </TooltipTrigger>
+                  <TooltipPopup>{choice.leadsTo}</TooltipPopup>
+                </Tooltip>
+                {choice.warning ? (
+                  <span className="px-2.5 text-xs text-warning-foreground">{choice.warning}</span>
+                ) : null}
+              </span>
             ))}
             {more.length > 0 && !moreOpen ? (
               <Button
-                size="xs"
+                size="sm-multiline"
                 variant="ghost-muted"
-                className="self-start max-sm:min-h-11 pointer-coarse:min-h-11"
+                className={ANSWER}
                 disabled={sending}
                 onClick={() => setMoreOpen(true)}
               >
@@ -195,10 +209,7 @@ function PermissionAsk({
             ) : null}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            The helper's AI service stopped, so nobody can answer this now. Open the helper to stop
-            its reply and start it again.
-          </p>
+          <p className="text-xs">The AI service stopped. Open the helper and start it again.</p>
         )}
         {error ? (
           <p role="alert" className="text-xs text-error-foreground">
@@ -340,7 +351,7 @@ export function HelperAsk(props: HelperProps & { readonly className?: string }) 
   const { approvals, userInputs } = derivePendingThreadRequests(thread.projection);
   if (approvals.length + userInputs.length === 0) return null;
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", props.className)}>
+    <div className={cn("flex min-w-0 flex-col gap-5", props.className)}>
       {approvals.map((approval) => (
         <PermissionAsk key={approval.requestId} helper={props} approval={approval} />
       ))}

@@ -21,6 +21,7 @@ import {
   SubagentElapsed,
 } from "./V2LifecycleRow";
 import { isClaudeSignedOutFailure, signInInstanceId } from "./signInAgain";
+import { useIsProjectChat } from "../projectChat/useProjectChat";
 import { cn } from "~/lib/utils";
 import ChatMarkdown from "../ChatMarkdown";
 import { ClaudeSignInAction } from "./ClaudeSignInAction";
@@ -389,6 +390,10 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
     };
   });
   const summary = subagentGroupSummary(agents);
+  // The Project chat shows how its helpers stand in Work.
+  const inProjectChat = useIsProjectChat(
+    scopeThreadRef(ctx.activeThreadEnvironmentId, row.projectedItem.item.threadId),
+  );
   const open = expanded;
   const label = `${members.length} ${members.length === 1 ? "helper" : "helpers"}`;
   const statusSummary = summarizeSubagentStatuses(agents.map(({ status }) => status));
@@ -434,18 +439,22 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold">{label}</span>
-            <span
-              className={cn(
-                "block truncate text-3xs text-muted-foreground",
-                summary.active ? "text-info" : summary.failed && "text-destructive",
-              )}
-            >
-              {statusSummary}
+            {inProjectChat ? null : (
+              <span
+                className={cn(
+                  "block truncate text-3xs text-muted-foreground",
+                  summary.active ? "text-info" : summary.failed && "text-destructive",
+                )}
+              >
+                {statusSummary}
+              </span>
+            )}
+          </span>
+          {inProjectChat ? null : (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              <SubagentElapsed agent={subagentGroupTiming(agents)} />
             </span>
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            <SubagentElapsed agent={subagentGroupTiming(agents)} />
-          </span>
+          )}
           <ChevronDownIcon
             aria-hidden
             className={cn(
@@ -457,7 +466,12 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
         {/* Virtualized rows must settle before disclosure scroll anchoring resumes. */}
         <CollapsiblePanel animate={false}>
           {open ? (
-            <div className="mt-1 mb-1 rounded-lg border border-border/60 bg-card/30 p-1">
+            <div
+              className={cn(
+                "mt-1 mb-1",
+                !inProjectChat && "rounded-lg border border-border/60 bg-card/30 p-1",
+              )}
+            >
               {members.map((item) => (
                 <V2LifecycleRow
                   environmentId={ctx.activeThreadEnvironmentId}

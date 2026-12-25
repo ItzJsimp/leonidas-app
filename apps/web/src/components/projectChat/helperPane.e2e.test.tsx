@@ -22,6 +22,8 @@ it(
     const work = page.getByRole("region", { name: "Work", exact: true });
     await expect.element(work, wait).toBeVisible();
     const projectChat = app.router.state.location.pathname;
+    // A notice about an AI service update lies over the panel.
+    await page.getByRole("button", { name: "Dismiss notification" }).first().click(soon);
     await shot("1-work");
 
     // Not a mouse click: an update notice can lie over the row.
@@ -32,8 +34,8 @@ it(
     openFromWork();
     await vi.waitFor(() => expect(app.router.state.location.pathname).not.toBe(projectChat), wait);
     await vi.waitFor(() => expect(panes()).toBe(2), wait);
-    // The Project chat stays, with its request, and gives the helper the place of its Work panel.
-    await expect.element(ask, wait).toBeVisible();
+    // The request shows once, in the helper, which takes the place of the Work panel.
+    await expect.element(ask, wait).not.toBeInTheDocument();
     await expect.element(work, wait).not.toBeInTheDocument();
     await expect
       .element(page.getByRole("button", { name: "Approve", exact: true }), wait)
@@ -44,6 +46,7 @@ it(
     await vi.waitFor(() => expect(app.router.state.location.pathname).toBe(projectChat), wait);
     expect(panes()).toBe(1);
     await expect.element(work, wait).toBeVisible();
+    await expect.element(ask, wait).toBeVisible();
 
     // A narrow window has no room for two chats, so the helper takes the whole view.
     await page.viewport(390, 844);

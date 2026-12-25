@@ -18,7 +18,7 @@ import { helperModelLine } from "../chat/HelperModel.logic";
 
 export const WORK_GROUP_LABEL: Record<ProjectWorkGroup, string> = {
   waitingOnYou: "Waiting on you",
-  landing: "Landing",
+  landing: "Merging",
   readyForReview: "Ready for review",
   working: "Working",
   idle: "Idle",

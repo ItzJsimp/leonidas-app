@@ -23,6 +23,7 @@ import {
   summarize,
   timeline,
   timelineTicks,
+  untilText,
 } from "./automations.logic";
 
 const NOW = Date.parse("2026-11-08T04:23:00Z");
@@ -219,6 +220,15 @@ const twoComputers = [
   { environmentId: LAPTOP, label: "Laptop", tasks: [job("same", "Weekly report")] },
 ];
 
+describe("untilText", () => {
+  it("counts minutes and hours in words that agree", () => {
+    expect(untilText(NOW + 70 * 60_000, NOW)).toBe("in 1 h 10 min");
+    expect(untilText(NOW + 2 * HOUR, NOW)).toBe("in 2 h");
+    expect(untilText(NOW + 5 * 60_000, NOW)).toBe("in 5 min");
+    expect(untilText(NOW + 10_000, NOW)).toBe("now");
+  });
+});
+
 describe("agent jobs from every computer", () => {
   it("lists a job on a second computer, even with the same job id", () => {
     const list = agentRows(twoComputers, HOME, true);
@@ -250,6 +260,29 @@ describe("agent jobs from every computer", () => {
     expect(agentRows(twoComputers.slice(0, 1), HOME, false).map((row) => row.computerName)).toEqual(
       [undefined],
     );
+  });
+
+  const only = (patch: Partial<ScheduledTask>) =>
+    agentRows(
+      [{ environmentId: HOME, label: "Desk", tasks: [{ ...job("one", "Plan"), ...patch }] }],
+      HOME,
+      false,
+    )[0]!;
+
+  it("gives a failed job its reason, without the code lines under it", () => {
+    const row = only({ lastRunStatus: "failed", lastRunError: "Not signed in.\n    at run.ts:1" });
+    expect(statusOf(row).label).toBe("Failed");
+    expect(row.lastSummary).toBe("Not signed in.");
+  });
+
+  it("shows a missed run as skipped, not as passed", () => {
+    const missed = "Missed the run due Thu 9:16 PM.";
+    for (const lastRunStatus of ["succeeded", "never"] as const) {
+      const row = only({ lastRunStatus, lastRunError: missed });
+      expect(statusOf(row).label).toBe("Skipped");
+      expect(row.lastSummary).toBe(missed);
+    }
+    expect(statusOf(only({ lastRunStatus: "succeeded" })).label).toBe("Passed");
   });
 
   it("opens a job from an old link with a computer and a job id", () => {

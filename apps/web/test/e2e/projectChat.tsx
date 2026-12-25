@@ -3,6 +3,7 @@ import { expect } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "../../src/AppRoot";
+import { useUsageAnalyticsStore } from "../../src/lib/usageAnalytics/usageAnalyticsStore";
 import { getRouter } from "../../src/router";
 import { useTourStore } from "../../src/teach/tourStore";
 import { render } from "../render";
@@ -21,14 +22,10 @@ export async function startProjectChat(message: string, wait: { readonly timeout
     JSON.stringify({ onboardingCompletedAt: "2026-01-01T00:00:00.000Z" }),
   );
   useTourStore.setState({ status: "done" });
+  // The first run questions would cover the chat.
+  useUsageAnalyticsStore.setState({ consent: "declined", performanceConsent: "declined" });
   const router = getRouter(createMemoryHistory({ initialEntries: ["/projects"] }));
   const screen = await render(<AppRoot router={router} />, { router: false });
-  // The first run questions would cover the chat.
-  for (const title of [/Help improve Leonidas/, /Help keep Leonidas fast/])
-    await page
-      .getByRole("dialog", { name: title })
-      .getByRole("button", { name: "Decline" })
-      .click(wait);
   const start = page.getByRole("button", { name: "Start project chat" });
   await expect.element(start, wait).toBeVisible();
   // Not a mouse click: an update notice can lie over the button.

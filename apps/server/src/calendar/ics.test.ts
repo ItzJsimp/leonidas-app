@@ -161,6 +161,37 @@ describe("expandIcs", () => {
     expect(expandIcs(yearly, WIDE_FROM, WIDE_TO)).toHaveLength(1);
   });
 
+  it("drops one cancelled repeat and keeps the others", () => {
+    const ics = wrap(
+      vevent("UID:s", "DTSTART:20260302T170000Z", "RRULE:FREQ=WEEKLY;COUNT=3", "SUMMARY:Standup"),
+      vevent(
+        "UID:s",
+        "RECURRENCE-ID:20260309T170000Z",
+        "DTSTART:20260309T170000Z",
+        "STATUS:CANCELLED",
+        "SUMMARY:Standup",
+      ),
+    );
+    expect(days(ics)).toEqual(["2026-03-02", "2026-03-16"]);
+  });
+
+  it.each([
+    ["second Tuesday", "20260113", "MONTHLY;COUNT=3;BYDAY=2TU", "01-13 02-10 03-10"],
+    ["last Friday", "20260130", "MONTHLY;COUNT=3;BYDAY=-1FR", "01-30 02-27 03-27"],
+    ["fifth Monday", "20260330", "MONTHLY;COUNT=2;BYDAY=5MO", "03-30 06-29"],
+    [
+      "last weekday, as Outlook writes it",
+      "20260130",
+      "MONTHLY;COUNT=3;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+      "01-30 02-27 03-31",
+    ],
+    ["day 15", "20260115", "MONTHLY;COUNT=2;BYMONTHDAY=15", "01-15 02-15"],
+    ["fourth Thursday of a month", "20260122", "YEARLY;BYMONTH=1;BYDAY=4TH", "01-22"],
+  ])("repeats on the %s", (_name, start, rule, expected) => {
+    const ics = wrap(vevent("UID:n", `DTSTART:${start}T170000Z`, `RRULE:FREQ=${rule}`));
+    expect(days(ics)).toEqual(expected.split(" ").map((day) => `2026-${day}`));
+  });
+
   it("finds a meeting link in the description or location", () => {
     const ics = wrap(
       vevent(
@@ -180,6 +211,13 @@ describe("expandIcs", () => {
     expect(expandIcs(ics, ms("2026-03-11T00:00:00Z"), ms("2026-03-12T00:00:00Z"))).toHaveLength(1);
   });
 });
+
+/** The start days of every event in the wide window. */
+function days(ics: string): string[] {
+  return expandIcs(ics, WIDE_FROM, WIDE_TO).map((e) =>
+    new Date(e.start).toISOString().slice(0, 10),
+  );
+}
 
 describe("ICS checks", () => {
   it("tells a calendar from a web page and counts events", () => {

@@ -18,6 +18,7 @@ import { readThreadShell } from "~/state/entities";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "~/threadRoutes";
 
 import { SINGLE_PANE_ID } from "../split/SplitDropOverlay";
+import { useSplitPane } from "../split/splitPaneContext";
 import { readIsProjectChat } from "./useProjectChat";
 
 const serverTarget = (threadRef: ScopedThreadRef): ThreadRouteTarget => ({
@@ -106,4 +107,11 @@ export function usePlaceHelperBeside(): (ref: ScopedThreadRef) => void {
   const router = useRouter();
   return (ref) =>
     placeHelperBeside(ref, resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}));
+}
+
+/** Tells which chats are on screen in another pane, from inside a pane of the split view. */
+export function useIsInOtherPane(): (ref: ScopedThreadRef) => boolean {
+  const { leafId } = useSplitPane();
+  const root = useSplitLayoutStore((state) => (leafId === null ? null : state.root));
+  return (ref) => root !== null && findLeafByTarget(root, serverTarget(ref)) !== null;
 }

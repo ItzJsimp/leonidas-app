@@ -267,11 +267,16 @@ const CODE_WORDS =
 const CODE =
   /(?<![\w-])(\d{3}[- ]\d{3}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w-])/g;
 
+/** A date or a copyright line holds a year, not a code, unless "code" or "code is" comes just before it. */
+const YEAR = /^(?:19|20)\d{2}$/;
+const CODE_BEFORE = /\b(?:code|passcode|otp|pin)(?:\s+is)?\s*:?\s*$/i;
+
 /** A one-time code near a word like "code" or "verify", subject first. Null when there is none. */
 export function findCode(subject: string, text: string): string | null {
   for (const source of [subject, text.slice(0, 3000)]) {
     if (!CODE_WORDS.test(source)) continue;
     for (const match of source.matchAll(CODE)) {
+      if (YEAR.test(match[0]) && !CODE_BEFORE.test(source.slice(0, match.index))) continue;
       const near = source.slice(Math.max(0, match.index - 60), match.index + match[0].length + 60);
       if (CODE_WORDS.test(near)) return match[0].replaceAll(/[- ]/g, "");
     }

@@ -3,6 +3,7 @@ import type {
   ModelBenchmarkQuery,
   ModelBenchmarkReport,
   ModelSelection,
+  ServerProviderModel,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 
@@ -59,6 +60,16 @@ export interface BenchmarkCandidate {
   readonly selection: ModelSelection;
 }
 
+/** The effort choice a model's picker offers, or undefined when it has none. */
+export function effortDescriptorOf(model: ServerProviderModel) {
+  const descriptor = model.capabilities?.optionDescriptors?.find(
+    (candidate) =>
+      candidate.type === "select" &&
+      (EFFORT_OPTION_IDS as ReadonlyArray<string>).includes(candidate.id),
+  );
+  return descriptor?.type === "select" && descriptor.options.length > 0 ? descriptor : undefined;
+}
+
 const queryKey = (query: Pick<ModelBenchmarkQuery, "modelId" | "effort">) =>
   `${query.modelId}\u0000${query.effort ?? ""}`;
 
@@ -84,15 +95,10 @@ export function connectedBenchmarkCandidates(
     if (!isProviderInstancePickerReady(entry)) continue;
     for (const model of entry.models) {
       if (model.isLegacy) continue;
-      const descriptor = model.capabilities?.optionDescriptors?.find(
-        (candidate) =>
-          candidate.type === "select" &&
-          (EFFORT_OPTION_IDS as ReadonlyArray<string>).includes(candidate.id),
-      );
-      const efforts =
-        descriptor?.type === "select" && descriptor.options.length > 0
-          ? descriptor.options.map((option) => ({ descriptorId: descriptor.id, option }))
-          : [null];
+      const descriptor = effortDescriptorOf(model);
+      const efforts = descriptor
+        ? descriptor.options.map((option) => ({ descriptorId: descriptor.id, option }))
+        : [null];
       for (const effort of efforts) {
         const query: ModelBenchmarkQuery = {
           modelId: model.slug,

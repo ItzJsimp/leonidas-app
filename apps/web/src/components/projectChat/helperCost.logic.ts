@@ -9,11 +9,3 @@ export function costText(cost: CostEstimate | undefined): string | null {
   if (usd < 0.005) return partial ? "cost unknown" : "under $0.01";
   return `${partial ? "at least" : "about"} ${formatUsd(usd)}`;
 }
-
-/** The helpers' share: the whole minus the chat's own part, so the two always add up. */
-export function helpersShare(total: CostEstimate, own: CostEstimate): CostEstimate {
-  return {
-    usd: total.usd === null ? null : Math.max(0, total.usd - (own.usd ?? 0)),
-    partial: total.partial,
-  };
-}

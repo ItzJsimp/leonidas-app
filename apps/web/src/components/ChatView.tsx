@@ -7370,6 +7370,9 @@ export default function ChatView(props: ChatViewProps) {
       return null;
     }
     const commandRows = commandTasks(activeBackgroundTasks);
+    // The Project chat lists each helper in the chat and in Work, so this line only counts them.
+    const helpersOnly =
+      inProjectChat && presentation.items.every((item) => item.childThreadId !== undefined);
     return {
       id: `background-work:${activeThread.id}`,
       variant: "default",
@@ -7389,7 +7392,9 @@ export default function ChatView(props: ChatViewProps) {
       title:
         commandRows.length > 0 && commandRows.length === presentation.items.length
           ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
-          : presentation.title,
+          : helpersOnly
+            ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
+            : presentation.title,
       // A single named item is already in the title.
       // Commands show in full in the rows below, so the one-line list stays out.
       children:
@@ -7401,6 +7406,7 @@ export default function ChatView(props: ChatViewProps) {
           />
         ) : undefined,
       description:
+        helpersOnly ||
         commandRows.length > 0 ||
         (presentation.items.length === 1 && presentation.items[0]?.childThreadId === undefined)
           ? undefined
@@ -7445,6 +7451,7 @@ export default function ChatView(props: ChatViewProps) {
     canOperateThread,
     environmentId,
     handleStopBackgroundWork,
+    inProjectChat,
     isStoppingBackgroundWork,
     onOpenRelatedThread,
   ]);

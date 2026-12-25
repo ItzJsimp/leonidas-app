@@ -14,6 +14,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { ParetoMark } from "./ParetoMark";
+import type { ParetoPicks } from "../../lib/paretoPicks";
 import { ModelStatsPanel } from "./ModelStatsPanel";
 import {
   formatEffortLabel,
@@ -93,6 +95,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   disabledReason?: string | null;
   /** Benchmark numbers for this model; null while the catalog loads. */
   stats?: PickerModelStats | null;
+  /** Set only for a model on the Pareto line: which source says so, and its best effort if measured. */
+  paretoSource?: ParetoPicks["source"];
+  bestEffort?: string | null;
   onToggleFavorite: () => void;
 }) {
   const providerLabel = getProviderRowLabel(props.providerDisplayName, props.model.subProvider);
@@ -129,6 +134,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
             >
               New
             </span>
+          ) : null}
+          {props.paretoSource ? (
+            <ParetoMark source={props.paretoSource} effort={props.bestEffort ?? null} />
           ) : null}
           {props.unavailable ? (
             <Badge variant="outline" size="sm">
