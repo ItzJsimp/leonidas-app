@@ -1,3 +1,4 @@
+import { CrownIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { cn } from "~/lib/utils";
@@ -9,6 +10,7 @@ export interface EffortSliderStep {
   readonly label: string;
   readonly selected: boolean;
   readonly isDefault?: boolean;
+  readonly isBestEffort?: boolean;
   readonly note?: string;
   /** `undefined`: no numbers. `null`: show "Not benchmarked". */
   readonly numbers?: PickerEffortStats | null;
@@ -86,7 +88,12 @@ export function PickerEffortSlider(props: {
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-base font-semibold">{current.label}</span>
         <span className="min-w-0 truncate text-xs text-muted-foreground">
-          {current.isDefault ? "Default" : current.note}
+          {[
+            current.isDefault ? "Default" : current.note,
+            current.isBestEffort ? "Best effort" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
       {stats ? (
@@ -111,7 +118,7 @@ export function PickerEffortSlider(props: {
           aria-valuemin={0}
           aria-valuemax={last}
           aria-valuenow={index}
-          aria-valuetext={current.label}
+          aria-valuetext={current.isBestEffort ? `${current.label}, best effort` : current.label}
           aria-disabled={props.disabled || undefined}
           data-top={index === last ? "true" : undefined}
           data-dragging={dragIndex !== null ? "true" : undefined}
@@ -138,6 +145,9 @@ export function PickerEffortSlider(props: {
                 i === index && "font-semibold text-foreground",
               )}
             >
+              {step.isBestEffort ? (
+                <CrownIcon className="absolute top-0.5 right-full size-2.5" aria-hidden="true" />
+              ) : null}
               {SHORT_LABEL[step.id] ?? step.label}
             </span>
           ))}
