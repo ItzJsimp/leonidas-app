@@ -40,6 +40,8 @@ interface DtValue {
   readonly allDay: boolean;
 }
 
+// ---- lines ----------------------------------------------------------------
+
 const unfold = (text: string): string[] =>
   text
     .replace(/\r?\n[ \t]/g, "")
@@ -73,6 +75,8 @@ function parseLine(line: string): Prop | null {
 
 const unescapeText = (value: string): string =>
   value.replace(/\\([nN,;\\])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
+
+// ---- time zones -----------------------------------------------------------
 
 /** Outlook writes Windows zone names. Only the common ones are listed. */
 const WINDOWS_ZONES: Readonly<Record<string, string>> = {
@@ -191,6 +195,8 @@ function parseDt(prop: Prop): DtValue | null {
   return { wall, zone: tz ? { kind: "iana", tz } : { kind: "local" }, allDay: false };
 }
 
+// ---- repeat rules ---------------------------------------------------------
+
 interface Rule {
   readonly freq: "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
   readonly interval: number;
@@ -294,6 +300,8 @@ function* occurrences(rule: Rule, start: number): Generator<number> {
     }
   }
 }
+
+// ---- events ---------------------------------------------------------------
 
 const MEETING_URL =
   /https?:\/\/[^\s<>"')\\]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|gotomeeting\.com)[^\s<>"')\\]*/i;

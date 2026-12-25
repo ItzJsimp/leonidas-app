@@ -22,6 +22,7 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -143,7 +144,7 @@ export function AutomationsPage(props: {
       : undefined;
   // Ticks each minute, so the now line and Next up stay true while the tab is open.
   const now = useNowMs();
-  const summary = summarize(data.rows, now);
+  const summary = useMemo(() => summarize(data.rows, now), [data.rows, now]);
   const status =
     summary.needs.length > 0
       ? `${summary.needs.length} ${summary.needs.length === 1 ? "needs" : "need"} a look`
@@ -478,9 +479,9 @@ function Timeline(props: {
   readonly now: number;
   readonly onSelect: (id: string) => void;
 }) {
-  const lanes = timeline(props.rows, props.now);
-  const ticks = timelineTicks(props.now);
-  const byId = new Map(props.rows.map((row) => [row.id, row]));
+  const lanes = useMemo(() => timeline(props.rows, props.now), [props.rows, props.now]);
+  const ticks = useMemo(() => timelineTicks(props.now), [props.now]);
+  const byId = useMemo(() => new Map(props.rows.map((row) => [row.id, row])), [props.rows]);
   const counts = (group: GroupId) => props.rows.filter((row) => row.group === group).length;
   const nextAgent = props.rows
     .filter((row) => row.group === "agents" && row.enabled !== false && row.nextRunAt)
@@ -607,7 +608,10 @@ function Browse(props: {
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   }, [props.selectedId]);
-  const visible = filterRows(props.rows, { query, show, group });
+  const visible = useMemo(
+    () => filterRows(props.rows, { query, show, group }),
+    [props.rows, query, show, group],
+  );
   const selected =
     findRow(props.rows, props.selectedId) ?? (props.selectedId ? undefined : visible[0]);
   const counts = {
