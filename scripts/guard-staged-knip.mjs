@@ -88,6 +88,8 @@ function needsKnip(stagedFiles) {
     for (const name of touched) names.add(name);
   }
   if (names.size === 0) return false;
+  // `git grep` slows down with each name: 5 take 1 s and 25 take over 40 s. Knip takes 20 s.
+  if (names.size > 5) return true;
   try {
     const grep = ["grep", "--cached", "-I", "--full-name", "--no-color", "-w", "-F", "-f", "-"];
     const lines = git([...grep, "--", "*.ts", "*.tsx", "*.mts", "*.cts"], [...names].join("\n"));
