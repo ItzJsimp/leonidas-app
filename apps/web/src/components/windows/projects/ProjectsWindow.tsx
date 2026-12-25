@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { FolderKanbanIcon, FolderIcon, PlusIcon } from "lucide-react";
 import { useEffect } from "react";
 
+import { useProjectsFirst } from "~/components/projectChat/useProjectChat";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { openCommandPalette } from "~/commandPaletteBus";
@@ -12,7 +13,6 @@ import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
 import { useAiosProjectRoot } from "~/components/workspace/useAiosProjectRoot";
 
-import { useServerConfigs } from "~/state/entities";
 import { Starts } from "~/teach/Starts";
 
 import { RailWindow } from "../../twoState/RailWindow";
@@ -55,12 +55,8 @@ function ProjectActions() {
   );
 }
 
-/** Projects come first while a connected machine has the Project chat switch (Settings, Labs) on. */
 export function ProjectsWindow() {
-  const projectsFirst = [...useServerConfigs().values()].some(
-    (config) => config.settings.projectChatEnabled,
-  );
-  return projectsFirst ? <ProjectListPage actions={<ProjectActions />} /> : <ProjectFolders />;
+  return useProjectsFirst() ? <ProjectListPage /> : <ProjectFolders />;
 }
 
 /** One row per project with its chats, its last activity and two actions. */

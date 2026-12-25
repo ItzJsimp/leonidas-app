@@ -1,4 +1,3 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useId, useState, type FormEvent } from "react";
 
@@ -14,17 +13,13 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Spinner } from "~/components/ui/spinner";
-import { useComposerDraftStore } from "~/composerDraftStore";
-import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
-import { newProjectId } from "~/lib/utils";
-import { aiosProjectScaffold } from "~/state/aiosWorkspaces";
-import { waitForProject } from "~/state/entities";
-import { projectEnvironment } from "~/state/projects";
-import { useAtomCommand } from "~/state/use-atom-command";
 
+import { useProjectsFirst } from "../projectChat/useProjectChat";
 import { projectFillInPrompt, projectFolderPreview } from "./aiosProject.logic";
 import { useNewAiosProjectStore } from "./newAiosProjectStore";
+import { NewProjectWindow } from "./NewProjectWindow";
 import { useAiosProjectRoot } from "./useAiosProjectRoot";
+import { useMakeAiosProject } from "./useMakeAiosProject";
 
 /**
  * New project in one step: a name and one sentence. The app copies the project template into
@@ -34,12 +29,18 @@ import { useAiosProjectRoot } from "./useAiosProjectRoot";
 export function NewAiosProjectDialog() {
   const open = useNewAiosProjectStore((store) => store.open);
   const { environmentId, root } = useAiosProjectRoot();
-  if (!open || environmentId === null || root === null) return null;
+  const projectsFirst = useProjectsFirst();
+  if (!open) return null;
+  if (!projectsFirst && (environmentId === null || root === null)) return null;
   const close = () => useNewAiosProjectStore.setState({ open: false });
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : close())}>
       <DialogPopup>
-        <NewAiosProjectForm environmentId={environmentId} root={root} onDone={close} />
+        {projectsFirst || environmentId === null || root === null ? (
+          <NewProjectWindow onDone={close} />
+        ) : (
+          <NewAiosProjectForm environmentId={environmentId} root={root} onDone={close} />
+        )}
       </DialogPopup>
     </Dialog>
   );
@@ -55,59 +56,23 @@ function NewAiosProjectForm(props: {
   const [purpose, setPurpose] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A retry after the folder was made reuses it, so the template is never copied twice.
-  const [madeRoot, setMadeRoot] = useState<string | null>(null);
-  const scaffold = useAtomCommand(aiosProjectScaffold, { reportFailure: false });
-  const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
-  const handleNewThread = useNewThreadHandler();
-  const setPrompt = useComposerDraftStore((store) => store.setPrompt);
+  const { madeRoot, make } = useMakeAiosProject();
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const title = name.trim();
     setBusy(true);
     setError(null);
-    let folder = madeRoot;
-    if (folder === null) {
-      const made = await scaffold({
-        environmentId: props.environmentId,
-        input: { root: props.root, name: title, purpose: purpose.trim() },
-      });
-      if (made._tag !== "Success") {
-        setBusy(false);
-        setError(
-          "Could not make the project folder. Check that your AIOS folder can be written to.",
-        );
-        return;
-      }
-      folder = made.value.root;
-      setMadeRoot(folder);
-    }
-    const projectId = newProjectId();
-    const created = await createProject({
+    const problem = await make({
       environmentId: props.environmentId,
-      input: {
-        projectId,
-        title,
-        workspaceRoot: folder,
-        createWorkspaceRootIfMissing: false,
-        defaultModelSelection: null,
-      },
+      root: props.root,
+      title,
+      purpose: purpose.trim(),
+      firstMessage: projectFillInPrompt(title),
     });
-    if (created._tag !== "Success") {
-      setBusy(false);
-      setError(
-        "The folder is ready, but the app could not add it. Press Create project to try again.",
-      );
-      return;
-    }
-    const projectRef = scopeProjectRef(props.environmentId, projectId);
-    // Drafts key off the project's stored path, so wait for it to reach the store first.
-    const project = await waitForProject(projectRef).catch(() => null);
-    const draft = project === null ? null : await handleNewThread(projectRef).catch(() => null);
-    if (draft !== null) setPrompt(draft.draftId, projectFillInPrompt(title));
     setBusy(false);
-    props.onDone();
+    if (problem === null) props.onDone();
+    else setError(problem);
   };
 
   return (

@@ -296,6 +296,10 @@ describe("reduceCommandPaletteUiState", () => {
       mode: "command",
       openIntent: { kind: "add-project" },
     });
+    const request = { source: "git-link", firstMessage: "A shop" } as const;
+    expect(
+      reduceCommandPaletteUiState(filesOpen, { _tag: "OpenAddProject", request }).openIntent,
+    ).toEqual({ kind: "add-project", ...request });
     expect(reduceCommandPaletteUiState(filesOpen, { _tag: "OpenNewThreadIn" })).toEqual({
       open: true,
       mode: "command",

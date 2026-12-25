@@ -5,7 +5,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../../test/render";
 import type { SidebarProjectSnapshot } from "../../../sidebarProjectGrouping";
-import { Button } from "../../ui/button";
 import { ProjectListPage } from "./ProjectListPage";
 import type { ProjectGroups } from "./useProjectGroups";
 
@@ -68,11 +67,6 @@ const FOUR: ProjectGroups = {
     chat("bakery", 600, { hasPendingApprovals: true }),
   ],
 };
-const actions = (
-  <Button size="xs" key="new">
-    New project
-  </Button>
-);
 const rowNames = () =>
   page
     .getByRole("listitem")
@@ -83,7 +77,7 @@ async function open(list: ProjectGroups | null = FOUR, width = 1440) {
   data.list = list;
   data.newThread.mockReset();
   await page.viewport(width, 900);
-  return render(<ProjectListPage actions={actions} />);
+  return render(<ProjectListPage />);
 }
 
 describe("ProjectListPage", () => {
@@ -151,7 +145,7 @@ describe("ProjectListPage", () => {
     await expect.element(loading).toBeVisible();
     const before = height();
     data.list = FOUR;
-    await screen.rerender(<ProjectListPage actions={actions} />);
+    await screen.rerender(<ProjectListPage />);
     const row = page.getByRole("listitem").first().element();
     expect(row.getBoundingClientRect().height).toBe(before);
   });
