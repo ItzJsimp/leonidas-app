@@ -457,6 +457,8 @@ export interface ProjectionStoreV2Shape {
     readonly autoResume: boolean;
     readonly snooze: boolean;
   }) => Effect.Effect<ReadonlyArray<ProjectionLimitRecoveryCandidate>, ProjectionStoreV2Error>;
+  /** How many chats exist, archived ones included and deleted ones not. */
+  readonly countThreads: Effect.Effect<number, ProjectionStoreV2Error>;
   readonly getSettlementCandidates: (
     threadId?: ThreadId,
   ) => Effect.Effect<ReadonlyArray<ProjectionSettlementCandidate>, ProjectionStoreV2Error>;
@@ -6285,6 +6287,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       return { providerThreadsByThreadId, pendingTurnItemsByThreadId };
     });
 
+    const countThreads: ProjectionStoreV2Shape["countThreads"] = sql<{ readonly count: number }>`
+      SELECT COUNT(*) AS count FROM orchestration_v2_projection_threads WHERE deleted_at IS NULL
+    `.pipe(
+      Effect.map((rows) => rows[0]?.count ?? 0),
+      Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
+    );
+
     const getSettlementCandidates: ProjectionStoreV2Shape["getSettlementCandidates"] = (threadId) =>
       sql
         .withTransaction(
@@ -6851,6 +6860,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
       getProjectChatId,
       getThreadShell,
       getThread,
+      countThreads,
       getSettlementCandidates,
       getThreadsWithPullRequests,
       getThreadWorktreePaths,
@@ -6986,6 +6996,13 @@ export const layerMemory: Layer.Layer<ProjectionStoreV2> = Layer.effect(
         }
         return projection.thread;
       }),
+      countThreads: Ref.get(replayState).pipe(
+        Effect.map(
+          (state) =>
+            [...state.projections.values()].filter(({ thread }) => thread.deletedAt === null)
+              .length,
+        ),
+      ),
       getSettlementCandidates: Effect.fn("ProjectionStore.getSettlementCandidates")(
         function* (threadId) {
           const projections = (yield* Ref.get(replayState)).projections;

@@ -31,6 +31,9 @@ import * as ServerConfig from "./config.ts";
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -185,6 +188,7 @@ it.effect.each([
                   },
                 }),
         }),
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({ countThreads: Effect.succeed(0) }),
         Layer.mock(ThreadManagement.ThreadManagementService)({
           getShellSnapshot: () =>
             Effect.succeed({
@@ -472,4 +476,33 @@ it.effect("auto-bootstrap tells the web gate when it created the project and thr
       bootstrapThreadCreated: false,
     });
   }),
+);
+
+it.effect("the startup heartbeat counts chats without building the shell snapshot", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-heartbeat-" });
+    const recorded = yield* Ref.make<ReadonlyArray<unknown>>([]);
+
+    // No thread service is provided: the heartbeat must not reach for a snapshot.
+    yield* ServerRuntimeStartup.recordStartupHeartbeat.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(AnalyticsService.AnalyticsService)({
+            record: (_event, properties) => Ref.update(recorded, (all) => [...all, properties]),
+            recordOwners: () => Effect.void,
+          }),
+          Layer.mock(ProjectService.ProjectService)({
+            snapshot: Effect.succeed({ projects: [], updatedAt: "2026-01-01T00:00:00.000Z" }),
+          }),
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({ countThreads: Effect.succeed(7) }),
+          Layer.succeed(HostProcess.HomeDirectory, home),
+          // Read by the owner lookup: no linked account.
+          Layer.mock(ServerSecretStore.ServerSecretStore)({ get: () => Effect.succeedNone }),
+        ),
+      ),
+    );
+
+    assert.deepStrictEqual(yield* Ref.get(recorded), [{ threadCount: 7, projectCount: 0 }]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

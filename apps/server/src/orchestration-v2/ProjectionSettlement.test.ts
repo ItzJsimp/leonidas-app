@@ -488,6 +488,24 @@ it.effect(
     }).pipe(Effect.provide(layerSql)),
 );
 
+it.effect.each([
+  ["sql", layerSql],
+  ["memory", ProjectionStore.layerMemory],
+] as const)(
+  "%s: counts the chats the shell snapshot lists, without deleted ones",
+  ([, testLayer]) =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      assert.strictEqual(yield* store.countThreads, 0);
+      yield* createThread("active");
+      yield* createThread("archived", { archivedAt: old });
+      yield* createThread("deleted", { deletedAt: old });
+      const snapshot = yield* store.getShellSnapshot();
+      assert.strictEqual(yield* store.countThreads, 2);
+      assert.strictEqual(snapshot.threads.length + snapshot.archivedThreads.length, 2);
+    }).pipe(Effect.provide(testLayer)),
+);
+
 it.effect("shell failure lookups stay on the thread's own turn items", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
