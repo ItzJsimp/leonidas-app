@@ -274,6 +274,12 @@ const answerRequest = (request: string | null, answer: Answer, body = "") =>
     ),
   );
 
+it.effect("drops the old proof when work is sent back", () =>
+  answerRequest("review\nverified: true", { action: "sendBack", note: "redo" }).pipe(
+    Effect.map(({ text }) => expect(text).not.toMatch(/^verified:/m)),
+  ),
+);
+
 const reasonOf = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) ? JSON.stringify(exit) : "";
 

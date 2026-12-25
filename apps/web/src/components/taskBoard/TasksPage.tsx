@@ -3,6 +3,7 @@ import { CircleCheckIcon, CloudUploadIcon, PlusIcon, SearchIcon } from "lucide-r
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { useClaimShellCorner } from "~/components/shellCorner/shellCornerHost";
@@ -52,6 +53,8 @@ import { TaskListView } from "./TaskList";
 import { NeedsYouView } from "./NeedsYouView";
 import { RequestPanel } from "./RequestPanel";
 import { requestsOf } from "./needsYou.logic";
+import { ReviewView } from "./ReviewView";
+import { keepReview, reviewRevision } from "./reviewView.logic";
 import { toggleChecked } from "./bulkSelect.logic";
 import { AiosConfirmCard } from "./AiosConfirmCard";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
@@ -293,6 +296,15 @@ export function TasksPage() {
     setDiscarding(false);
     setFullPage(false);
   };
+  // Stable, so the memoized Review view does not render when the page does.
+  const openReviewTask = useStableCallback((taskId: string) => {
+    const task = board.allTasks.find((item) => item.id === taskId);
+    if (task) selectTask(task);
+  });
+  const showAllOpen = useStableCallback(() =>
+    patchPrefs({ ...presetPrefs("all-open"), view: "table" }),
+  );
+  const refreshBoard = useStableCallback(() => board.refresh());
   const closeDetail = useCallback(() => {
     setSelectedId(null);
     setFullPage(false);
@@ -380,12 +392,22 @@ export function TasksPage() {
   }));
   const onCheck = (id: string) => setChecked((current) => toggleChecked(current, id));
   const savedActive = activeSavedView(saved.views, prefs);
-  const preset = prefs.view === "needs-you" || savedActive ? null : activePreset(prefs);
+  const preset =
+    prefs.view === "needs-you" || prefs.view === "review" || savedActive
+      ? null
+      : activePreset(prefs);
+  // The Daily review reads local cards only, so shared-only cards are not counted here.
+  const reviewTasks = board.allTasks.filter(
+    (task) => task.status === "review" && task.origin !== "shared",
+  );
   const changeView = (view: TasksView) => {
     patchPrefs(
       view === "roadmap"
         ? { view, focus: "all", section: prefs.section ?? "leonidas-code" }
-        : { view },
+        : // The Daily review covers the whole workspace, so it drops a project scope.
+          view === "review"
+          ? { view, focus: "all", section: null }
+          : { view },
     );
     setSelectedId(null);
   };
@@ -437,6 +459,24 @@ export function TasksPage() {
         onSelect={selectTask}
         onCreate={openCreate}
         canCreate={Boolean(board.environmentId) && canCreate && !inPractice}
+      />
+    );
+  } else if (prefs.view === "review") {
+    body = (
+      <ReviewView
+        environmentId={board.environmentId}
+        workspaceId={scope.workspaceId}
+        ready={scopeReady}
+        member={board.member}
+        revision={reviewRevision(board.allTasks)}
+        actions={actions}
+        projectNames={JSON.stringify(
+          Object.fromEntries(board.projects.map((project) => [project.slug, project.name])),
+        )}
+        selectedId={selectedId}
+        onOpen={openReviewTask}
+        onChanged={refreshBoard}
+        onShowAll={showAllOpen}
       />
     );
   } else if (prefs.view === "roadmap") {
@@ -566,7 +606,12 @@ export function TasksPage() {
         }),
         groupFold,
       )
-    : board.visibleTasks.map((task) => task.id);
+    : prefs.view === "review"
+      ? // The same order as the Needs your eyes list.
+        keepReview(null, { needsEyes: reviewTasks, closedByProof: [] }).needsEyes.map(
+          (task) => task.id,
+        )
+      : board.visibleTasks.map((task) => task.id);
   const step = (direction: -1 | 1) => {
     const id = selectedId ? adjacentTaskId(shownIds, selectedId, direction) : null;
     if (id) setSelectedId(id);
@@ -661,6 +706,11 @@ export function TasksPage() {
                 active={preset}
                 counts={countsKnown ? board.presetCounts : null}
                 onPick={pickPreset}
+                review={{
+                  count: countsKnown ? reviewTasks.length : null,
+                  active: prefs.view === "review",
+                  onOpen: () => changeView("review"),
+                }}
                 needsYou={{
                   count: requests.length,
                   active: prefs.view === "needs-you",

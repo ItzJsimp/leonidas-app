@@ -21,6 +21,7 @@ import {
 
 export type TasksView =
   | "needs-you"
+  | "review"
   | "dashboard"
   | "board"
   | "table"
@@ -47,6 +48,7 @@ export const OPEN_MODE_VIEWS: ReadonlyArray<TasksView> = [
   "list",
   "calendar",
   "needs-you",
+  "review",
 ];
 
 /** What the Tasks page remembers between visits. The search text is deliberately not kept. */
@@ -116,6 +118,7 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
 
 const VIEWS: ReadonlyArray<TasksView> = [
   "needs-you",
+  "review",
   "dashboard",
   "board",
   "table",

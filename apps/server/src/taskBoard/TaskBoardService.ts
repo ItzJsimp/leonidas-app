@@ -2053,7 +2053,8 @@ const make = Effect.gen(function* () {
               request: null,
               answered: plan.answered,
               note: plan.note,
-              ...(plan.bounce ? { bumpBounces: true } : {}),
+              // Sent-back work needs a new proof, so a later run cannot close it on the old one.
+              ...(plan.bounce ? { bumpBounces: true, verified: false } : {}),
             },
             now,
           ),

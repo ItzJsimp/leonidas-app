@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDaysIcon,
   ChevronDownIcon,
@@ -31,15 +31,51 @@ const VIEW_OPTIONS: ReadonlyArray<{
   { view: "roadmap", label: "Roadmap", icon: RouteIcon },
 ];
 
+/** Views with a tab of their own. The layout menu shows Table for them. */
+const isRowsView = (view: TasksView) => view === "needs-you" || view === "review";
+
 export const TAB_CLASS =
   "relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-3 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11";
 
-/** The saved-view tabs across the top: four local presets, plus Needs you when requests wait. */
+function ViewTab(props: {
+  readonly label: string;
+  readonly count: number | null;
+  readonly selected: boolean;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={props.selected}
+      onClick={props.onClick}
+      className={cn(
+        TAB_CLASS,
+        props.selected
+          ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-primary"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {props.label}
+      {props.count === null ? null : (
+        <span className="text-2xs text-muted-foreground tabular-nums">{props.count}</span>
+      )}
+    </button>
+  );
+}
+
+/** The view tabs across the top: the local presets, the Daily review, and Needs you. */
 export function TaskPresetTabs(props: {
   readonly active: PresetId | null;
   /** Null until the board has loaded, so no tab shows a 0 it never read. */
   readonly counts: Readonly<Record<PresetId, number>> | null;
   readonly onPick: (id: PresetId) => void;
+  readonly review: {
+    /** Null until the board has loaded. */
+    readonly count: number | null;
+    readonly active: boolean;
+    readonly onOpen: () => void;
+  };
   readonly needsYou: {
     readonly count: number;
     readonly active: boolean;
@@ -53,31 +89,25 @@ export function TaskPresetTabs(props: {
       aria-label="Saved views"
       className="flex shrink-0 items-stretch"
     >
-      {PRESETS.map(({ id, label }) => {
-        const selected = props.active === id && !props.needsYou.active;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={selected}
+      {PRESETS.map(({ id, label }) => (
+        <Fragment key={id}>
+          {/* The Daily review sits where the "In review" preset was, before the user's own work. */}
+          {id === "my-work" ? (
+            <ViewTab
+              label="Review"
+              count={props.review.count}
+              selected={props.review.active}
+              onClick={props.review.onOpen}
+            />
+          ) : null}
+          <ViewTab
+            label={label}
+            count={props.counts?.[id] ?? null}
+            selected={props.active === id && !props.needsYou.active && !props.review.active}
             onClick={() => props.onPick(id)}
-            className={cn(
-              TAB_CLASS,
-              selected
-                ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-            {props.counts ? (
-              <span className="text-2xs text-muted-foreground tabular-nums">
-                {props.counts[id]}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+          />
+        </Fragment>
+      ))}
       <button
         type="button"
         role="tab"
@@ -113,7 +143,7 @@ export function LayoutItems(props: {
 }) {
   return (
     <MenuRadioGroup
-      value={props.view === "needs-you" ? "table" : props.view}
+      value={isRowsView(props.view) ? "table" : props.view}
       onValueChange={(value) => props.onChange(value as TasksView)}
     >
       {VIEW_OPTIONS.map(({ view, label, icon: Icon }) => (
@@ -131,7 +161,7 @@ export function TaskLayoutPicker(props: {
   readonly view: TasksView;
   readonly onChange: (view: TasksView) => void;
 }) {
-  const view = props.view === "needs-you" ? "table" : props.view;
+  const view = isRowsView(props.view) ? "table" : props.view;
   const current = VIEW_OPTIONS.find((option) => option.view === view);
   const CurrentIcon = current?.icon ?? TableIcon;
   return (

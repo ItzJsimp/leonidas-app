@@ -36,6 +36,11 @@ describe("dailyReview", () => {
     expect(ids(review.closedByProof)).toEqual(["proved"]);
   });
 
+  it("ends on one ellipsis when the last title is shortened", () => {
+    const long = card("c", "done", PROOF_CLOSE_MARK, 2_000, "word ".repeat(40).trim());
+    expect(dailyReviewDigest({ needsEyes: [], closedByProof: [long] })).toMatch(/word…$/);
+  });
+
   it("writes one paragraph of 60 words or fewer", () => {
     const long = "word ".repeat(40).trim();
     const many = Array.from({ length: 99 }, (_, index) =>
