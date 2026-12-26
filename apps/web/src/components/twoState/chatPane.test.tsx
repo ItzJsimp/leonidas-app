@@ -124,7 +124,7 @@ describe("chat pane", () => {
     expect(header?.querySelector("[data-usage-meter]")).toBeNull();
   });
 
-  it("marks both panes, so Ctrl+Tab and Ctrl+Shift+. can move focus between them", async () => {
+  it("marks both panes, so Ctrl+Shift+. can move focus between them", async () => {
     // The split is off by default. A client render sees the store change; static markup does not.
     useTwoStateStore.setState({ split: true });
     const container = document.createElement("div");

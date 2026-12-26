@@ -317,6 +317,33 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("moves Ctrl+Tab from the pane swap to recent chats once", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const keybindings = yield* Keybindings.Keybindings;
+      const old = { key: "ctrl+tab", command: "layout.swap" } as const;
+      const spare = { key: "ctrl+shift+.", command: "layout.swap" } as const;
+      const tabRules = Effect.map(readKeybindingsConfig(keybindingsConfigPath), (rules) =>
+        rules.filter((entry) => entry.key === "ctrl+tab" || entry.command === "layout.swap"),
+      );
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [old, spare]);
+
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.deepStrictEqual(yield* tabRules, [
+        { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+        spare,
+      ]);
+
+      // A user who gives the key back to the swap keeps it.
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [old, spare]);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.deepStrictEqual(
+        (yield* tabRules).filter((entry) => entry.command === "layout.swap"),
+        [old, spare],
+      );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("leaves a customized command without the late default", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;

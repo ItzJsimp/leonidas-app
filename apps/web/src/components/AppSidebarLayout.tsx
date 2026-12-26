@@ -51,6 +51,7 @@ import {
 import { SidebarProvider } from "./ui/sidebar";
 import { openCapture } from "./capture/captureStore";
 import { MenuBar } from "./menuBar/MenuBar";
+import { RecentChatSwitcher } from "./recentChats/RecentChatSwitcher";
 import { BottomStatusRail } from "./statusRail/BottomStatusRail";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
@@ -254,6 +255,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         {tabBarVisible && !keyboardOpen ? <PhoneTabBar /> : null}
         <ShellCornerFallback />
         <ShellShortcuts column={columnOnScreen} />
+        <RecentChatSwitcher />
         <MainAppLocationTracker />
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
