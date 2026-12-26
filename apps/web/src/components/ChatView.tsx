@@ -250,13 +250,11 @@ import { friendlyErrorMessage } from "./chat/friendlyError";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useRightPanelCoversChat } from "../hooks/useRightPanelCoversChat";
 import { useTurnDiffSummaries } from "../hooks/useTurnDiffSummaries";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
-import {
-  RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY,
-  type ThreadPanelPresentation,
-} from "../rightPanelLayout";
+import { type ThreadPanelPresentation } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   pullRequestSurface,
@@ -458,6 +456,8 @@ import { isProjectChat } from "./projectChat/projectChat.logic";
 import { HelperAsks } from "./projectChat/HelperAsks";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { CloseHelperPane } from "./projectChat/CloseHelperPane";
+import { useIsProjectChat } from "./projectChat/useProjectChat";
+import { helperReviewBannerItem } from "./projectChat/HelperReview";
 import { useHelperAnswerStore } from "./projectChat/helperAnswerStore";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveTimelineIsAtEnd, worktreeSetupAgentStarted } from "./chat/MessagesTimeline.logic";
@@ -1205,7 +1205,7 @@ export default function ChatView(props: ChatViewProps) {
   const setPendingUserInputAdditionalContextByRequestId = usePendingUserInputDraftStore(
     (state) => state.setAdditionalContexts,
   );
-  const shouldUsePlanSidebarSheet = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
+  const shouldUsePlanSidebarSheet = useRightPanelCoversChat();
   const isMobileViewport = useMediaQuery("max-sm");
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
@@ -1467,6 +1467,8 @@ export default function ChatView(props: ChatViewProps) {
     return scopeThreadRef(parentSubagentEnvironmentId, parentSubagentThreadId);
   }, [parentSubagentEnvironmentId, parentSubagentThreadId]);
   const parentSubagentThread = useThreadShell(parentSubagentThreadRef);
+  const isProjectHelper =
+    useIsProjectChat(parentSubagentThreadRef ?? routeThreadRef) && parentSubagentThreadRef !== null;
   const parentThreadLink = useMemo(
     () =>
       parentSubagentThreadRef === null
@@ -5362,7 +5364,9 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (!clientSettingsHydrated) return;
 
-    const proactivePanelsEnabled = settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet;
+    // A helper of the Project chat shows its pull request above the message box.
+    const proactivePanelsEnabled =
+      settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !isProjectHelper;
     const eligibleLink =
       proactivePanelsEnabled &&
       shouldOpenProactivePullRequest(previousTargetKey, proactivePullRequestsKey);
@@ -7867,6 +7871,15 @@ export default function ChatView(props: ChatViewProps) {
     modelSelection: activeThread?.modelSelection ?? null,
   });
   const archiveRetroBannerItem = useArchiveRetroBanner(routeThreadRef, isWorking);
+  const reviewablePullRequests =
+    isProjectHelper && !isWorking ? activeThread?.pullRequests : undefined;
+  const helperReviewBanner = useMemo(
+    () =>
+      reviewablePullRequests
+        ? helperReviewBannerItem(routeThreadRef, reviewablePullRequests)
+        : null,
+    [reviewablePullRequests, routeThreadRef],
+  );
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
@@ -7881,6 +7894,7 @@ export default function ChatView(props: ChatViewProps) {
       childInputBannerItem,
       goalBannerItem,
       backgroundWorkBannerItem,
+      helperReviewBanner,
     ].filter((item) => item !== null);
     // The user asked for this one, so it leads the notice tier instead of trailing it.
     const usageLimitsItems = usageLimitsBanner === null ? [] : [usageLimitsBanner];
@@ -7946,6 +7960,7 @@ export default function ChatView(props: ChatViewProps) {
       },
     ];
   }, [
+    helperReviewBanner,
     repeatTipBanner,
     turnHandoffBanner,
     activeBranchMismatchKey,
@@ -10857,6 +10872,9 @@ export default function ChatView(props: ChatViewProps) {
             repository: renderedRightPanelSurface.repository,
             number: renderedRightPanelSurface.number,
           }}
+          {...(renderedRightPanelSurface.detailTab
+            ? { initialTab: renderedRightPanelSurface.detailTab }
+            : {})}
           context={pullRequestPanelContext(
             {
               projectId: activeThread.projectId,

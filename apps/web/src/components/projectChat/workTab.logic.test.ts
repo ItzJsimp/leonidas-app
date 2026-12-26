@@ -40,6 +40,7 @@ const shell = (id: string, fields: object = {}) =>
     runtime: null,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
+    pullRequests: [],
     ...fields,
   }) as unknown as Input["shells"][number];
 const running = { runtime: { status: "running" } };
@@ -160,6 +161,26 @@ describe("buildWork", () => {
       ["mine", 0],
     ]);
     expect(work.working).toEqual([]);
+  });
+
+  it("puts finished work with an open pull request up for review, until it merges", () => {
+    const linked = (state: string, source = "agent") => ({
+      pullRequests: [{ source, snapshot: { state } }],
+    });
+    const cards = [card("a", { threadIds: ["h"] })];
+    const layoutOf = (status: string, fields: object) =>
+      layout({
+        cards,
+        subagents: [agent("h", status), agent("loose", status)],
+        shells: [shell("h", fields), shell("loose", fields)],
+      });
+    expect(layoutOf("completed", linked("open"))).toEqual({
+      readyForReview: ["a", "helper:loose"],
+    });
+    expect(layoutOf("running", linked("open"))).toEqual({ working: ["a", "helper:loose"] });
+    const rest = { idle: ["a"], done: ["helper:loose"] };
+    expect(layoutOf("completed", linked("merged"))).toEqual(rest);
+    expect(layoutOf("completed", linked("open", "stack-dismissed"))).toEqual(rest);
   });
 
   it("shows a blocked card as idle, and a manual step or review request as the user's turn", () => {
