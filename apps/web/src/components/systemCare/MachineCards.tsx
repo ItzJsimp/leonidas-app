@@ -1,5 +1,4 @@
 import type { HardwareLimit } from "@t3tools/contracts";
-import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Card, Gauge, LEVEL_TEXT, LimitBar, Stepper, Trend, type Level } from "./SystemCareCharts";
@@ -16,41 +15,16 @@ export function chartMax(unit: string, values: ReadonlyArray<number | null>): nu
 export const readings = (...values: ReadonlyArray<string>) =>
   values.filter((value) => value !== "-").join(" · ");
 
-export function SummaryCard(props: {
-  label: string;
-  value: string;
-  detail: string;
-  error?: boolean;
-}) {
-  return (
-    <Card className="p-4">
-      <div className="text-xs text-muted-foreground">{props.label}</div>
-      <div
-        className={cn(
-          "mt-1 text-2xl font-semibold tabular-nums",
-          props.error && "text-error-foreground",
-        )}
-      >
-        {props.value}
-      </div>
-      <div className="mt-0.5 truncate text-xs text-muted-foreground">{props.detail}</div>
-    </Card>
-  );
-}
-
 export function GaugeCard(props: {
   title: string;
   value: number | null;
   level: Level;
   lines: ReadonlyArray<string>;
   trend: ReadonlyArray<number | null>;
-  extra?: ReactNode;
 }) {
   return (
     <Card>
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {props.title}
-      </div>
+      <div className="text-sm font-medium">{props.title}</div>
       <div className="mt-3 flex items-center gap-4">
         <Gauge value={props.value} level={props.level}>
           <span
@@ -64,16 +38,13 @@ export function GaugeCard(props: {
         </Gauge>
         <ul className="min-w-0 flex-1 space-y-1 text-sm text-muted-foreground">
           {props.lines.map((line) => (
-            <li key={line} className="truncate">
-              {line}
-            </li>
+            <li key={line}>{line}</li>
           ))}
         </ul>
       </div>
       <div className="mt-3">
         <Trend values={props.trend} level={props.level} />
       </div>
-      {props.extra ? <div className="mt-3">{props.extra}</div> : null}
     </Card>
   );
 }
