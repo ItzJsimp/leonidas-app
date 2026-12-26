@@ -166,7 +166,7 @@ The note on a task that says where work stopped and what comes next.
 _Avoid_: handoff
 
 **Live plan**:
-The agent's current step list for a chat, shown under the gates of its card.
+The agent's main steps for a chat, shown as a checklist in the reply and the details panel.
 
 **Proof close**:
 The automatic close of a task when every gate is ticked, its check passed and its code is on `main`.

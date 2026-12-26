@@ -32,14 +32,3 @@ export function activityBarView(now: ActivityNow, longRunning: boolean): Activit
     mono,
   };
 }
-
-/** The bar's plan button: the current step when the agent published a plan. */
-export function activityStepLabel(input: {
-  readonly currentStep: number | null;
-  readonly completedSteps: number;
-  readonly totalSteps: number;
-}): string {
-  if (input.totalSteps <= 0) return "Details";
-  const step = Math.min(input.currentStep ?? input.completedSteps + 1, input.totalSteps);
-  return `Step ${step} of ${input.totalSteps}`;
-}

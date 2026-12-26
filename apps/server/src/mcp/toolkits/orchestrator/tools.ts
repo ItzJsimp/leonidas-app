@@ -310,7 +310,7 @@ const AskUserTool = Tool.make("leo_ask_user", {
 
 const PlanUpdateTool = Tool.make("leo_plan_update", {
   description:
-    "Write your step plan to the Leonidas plan card. Use it only when your harness has no native to-do tool (TodoWrite, update_plan or an ACP plan). Send the full list on every change: mark a step running when you start it and completed when it is done. Rewrite the list after a detour.",
+    "Write your step plan to the Leonidas plan card. Use it only when your harness has no native to-do tool (TodoWrite, update_plan or an ACP plan). Send the full list on every change: mark a step running when you start it and completed when it is done. Rewrite the list after a detour. Name each step in 2 to 6 plain words that start with a verb.",
   parameters: OrchestratorMcpPlanUpdateInput,
   success: OrchestratorMcpPlanUpdateResult,
   failure: OrchestratorMcpFailure,
@@ -318,7 +318,9 @@ const PlanUpdateTool = Tool.make("leo_plan_update", {
   dependencies,
 })
   .annotate(Tool.Title, "Update the step plan")
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  // Claude hides MCP tools behind a search, and then skips the plan. This one stays loaded.
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
 export const CreateThreadsTool = Tool.make("leo_create_threads", {
   description:

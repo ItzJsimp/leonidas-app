@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, FeedEvent, ThreadId } from "@t3tools/contracts";
 import type { useNavigate } from "@tanstack/react-router";
 
+import { automationsTargetForScheduledTask } from "./components/automations/automations.logic";
 import { toastManager } from "./components/ui/toast";
 import { readThreadShell } from "./state/entities";
 import { revealThreadPopout } from "./threadPopoutStore";
@@ -10,13 +11,19 @@ import { ensureLocalApi } from "./localApi";
 /** What a click on an event opens: its first button, else its target. Never runs a command. */
 export function feedEventOpenTarget(
   event: FeedEvent,
-): { readonly thread: string } | { readonly task: string } | { readonly url: string } | null {
+):
+  | { readonly thread: string }
+  | { readonly task: string }
+  | { readonly url: string }
+  | { readonly automation: string }
+  | null {
   const action = event.actions?.[0];
   if (action?.kind === "open_thread") return { thread: action.ref };
   if (action?.kind === "open_task") return { task: action.ref };
   if (action?.kind === "open_url") return { url: action.ref };
   if (event.target?.thread !== undefined) return { thread: event.target.thread };
   if (event.target?.url !== undefined) return { url: event.target.url };
+  if (event.target?.automation !== undefined) return { automation: event.target.automation };
   return null;
 }
 
@@ -40,6 +47,10 @@ export function openFeedEvent(
       to: "/$environmentId/$threadId",
       params: { environmentId, threadId: target.thread as ThreadId },
     });
+    return;
+  }
+  if ("automation" in target) {
+    void navigate(automationsTargetForScheduledTask({ environmentId, taskId: target.automation }));
     return;
   }
   if ("task" in target) {

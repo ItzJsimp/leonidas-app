@@ -79,6 +79,7 @@ import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as ScheduledTaskGuard from "../scheduledTasks/ScheduledTaskGuard.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -338,6 +339,7 @@ const layerScheduledTasksTest = ScheduledTaskService.layer.pipe(
         isScratchProject: () => Effect.succeed(false),
       }),
       Scheduler.layer,
+      ScheduledTaskGuard.openTestLayer,
     ),
   ),
 );

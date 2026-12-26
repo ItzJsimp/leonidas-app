@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ActivityNow } from "../../agentActivity";
-import { activityBarView, activityStepLabel } from "./composerActivity.logic";
+import { activityBarView } from "./composerActivity.logic";
 
 const now = (overrides: Partial<ActivityNow>): ActivityNow => ({
   text: "",
@@ -45,19 +45,5 @@ describe("activityBarView", () => {
     expect(
       activityBarView(now({ running: false, label: "Read", kind: "read", target: "a.ts" }), false),
     ).toMatchObject({ verb: "Read", icon: "kind", mono: false });
-  });
-});
-
-describe("activityStepLabel", () => {
-  it("names the current step, or offers details without a plan", () => {
-    expect(activityStepLabel({ currentStep: 1, completedSteps: 0, totalSteps: 3 })).toBe(
-      "Step 1 of 3",
-    );
-    expect(activityStepLabel({ currentStep: null, completedSteps: 3, totalSteps: 3 })).toBe(
-      "Step 3 of 3",
-    );
-    expect(activityStepLabel({ currentStep: null, completedSteps: 0, totalSteps: 0 })).toBe(
-      "Details",
-    );
   });
 });

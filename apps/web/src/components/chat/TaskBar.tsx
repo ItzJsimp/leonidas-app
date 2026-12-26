@@ -13,7 +13,6 @@ import { PresenceChips, TaskPresenceProvider } from "../taskBoard/TaskPresence";
 import { priorityLabel } from "../taskBoard/taskBoard.logic";
 import { lastNote } from "./linkedTask.logic";
 import { ComposerBanner } from "./ComposerBanner";
-import { PlanBody, usePlanLine } from "./LivePlan";
 import { startSendBackDraft } from "./sendBackDraft";
 import { announcement, barShows, barText } from "./taskBar.logic";
 import { useTaskBarStore } from "./taskBarStore";
@@ -68,7 +67,6 @@ export function TaskBar(props: {
   const expanded = useTaskBarStore((state) => state.expanded);
   const setExpanded = useTaskBarStore((state) => state.setExpanded);
   const panelId = useId();
-  const planLine = usePlanLine(props.environmentId, props.threadId);
   const [justDone, setJustDone] = useState(false);
   const previous = useRef<{ id: string; status: TaskBoardTaskStatus } | null>(null);
 
@@ -132,13 +130,12 @@ export function TaskBar(props: {
               <StatusBadge status={task.status} />
             )}
             <span
-              aria-live={planLine ? "polite" : undefined}
               className={cn(
                 "min-w-0 truncate",
                 open ? "text-muted-foreground" : "font-medium text-foreground",
               )}
             >
-              {open ? meta : (planLine ?? barText(task, working))}
+              {open ? meta : barText(task, working)}
             </span>
           </ComposerBanner.Content>
           {isDone ? null : (
@@ -157,9 +154,6 @@ export function TaskBar(props: {
               </TaskPresenceProvider>
             </div>
             {note ? <p className="mt-1.5 text-foreground">{note}</p> : null}
-            <div className="mt-2">
-              <PlanBody environmentId={props.environmentId} threadId={props.threadId} />
-            </div>
             <div className="mt-2 flex flex-wrap justify-end gap-2 max-sm:grid max-sm:grid-cols-2">
               <Button
                 variant="outline"

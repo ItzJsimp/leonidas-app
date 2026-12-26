@@ -85,6 +85,7 @@ import { type AssistantCitationRequest } from "./AssistantCitationSource";
 import { useAssistantCitationTarget, type CitationHistoryPage } from "./useAssistantCitationTarget";
 import {
   deriveMessagesTimelineRowsWithState,
+  withPlanCards,
   type MessagesTimelineRowsProjection,
   resolveTimelineIsAtEnd,
   resolveTimelineMinimapHasPersistentGutter,
@@ -97,6 +98,7 @@ import {
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
+import { PlanChatCard } from "./LivePlan";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { readThreadFindPosition } from "./threadFindPosition";
@@ -261,6 +263,8 @@ interface MessagesTimelineProps {
   onImageExpand: (preview: ExpandedImagePreview) => void;
   onFileOpen?: (attachment: ChatFileAttachment) => void;
   onFileDownload?: (attachment: ChatFileAttachment) => void;
+  /** Plan id by run, for the plan card in each run's output. */
+  planCards?: ReadonlyMap<RunId, string> | undefined;
   activeThreadEnvironmentId: EnvironmentId;
   markdownCwd: string | undefined;
   resolvedTheme: "light" | "dark";
@@ -370,6 +374,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onImageExpand,
   onFileOpen = NOOP_OPEN_ATTACHMENT,
   onFileDownload = NOOP_OPEN_ATTACHMENT,
+  planCards,
   activeThreadEnvironmentId,
   markdownCwd,
   resolvedTheme,
@@ -714,7 +719,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     worktreeSetup,
     simpleActivity,
   ]);
-  const allRows = useStableRows(rawRows, listIdentityKey);
+  const rowsWithPlans = useMemo(
+    () => withPlanCards(rawRows, planCards, runningRunId),
+    [rawRows, planCards, runningRunId],
+  );
+  const allRows = useStableRows(rowsWithPlans, listIdentityKey);
   // Rows before the newest handoff brief fold behind its card until the user opens them.
   const [unfoldedThreadKey, setUnfoldedThreadKey] = useState<string | null>(null);
   const showPreviousSession = unfoldedThreadKey === listIdentityKey;
@@ -1754,6 +1763,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       ) : null}
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
+      {row.kind === "plan-card" ? <PlanCardTimelineRow planId={row.planId} /> : null}
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
@@ -1865,5 +1875,17 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
       <span className="text-xs font-medium text-foreground/80">{row.label}</span>
       <span className="text-2xs text-muted-foreground">Cut off when you sent a message now</span>
     </button>
+  );
+}
+
+function PlanCardTimelineRow({ planId }: { planId: string }) {
+  const { threadRef } = use(TimelineRowCtx);
+  if (!threadRef) return null;
+  return (
+    <PlanChatCard
+      environmentId={threadRef.environmentId}
+      threadId={threadRef.threadId}
+      planId={planId}
+    />
   );
 }
