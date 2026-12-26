@@ -43,6 +43,8 @@ export function keyRatio(key: string, ratio: number, width: number): number | nu
 
 /** The sidebar width in px: the default, and the limits a person can drag it between. */
 export const RAIL_DEFAULT_WIDTH = 200;
+/** The one-column window: the column also holds the projects and the chats. */
+export const COLUMN_DEFAULT_WIDTH = 264;
 export const RAIL_MIN_WIDTH = 176;
 export const RAIL_MAX_WIDTH = 360;
 const RAIL_STEP = 8;

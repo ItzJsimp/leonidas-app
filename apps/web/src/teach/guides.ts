@@ -102,7 +102,7 @@ export const GUIDES: readonly Guide[] = [
   guide(
     "command-center",
     "/command-center",
-    "Home",
+    "Command Center",
     "Your work and what needs you.",
     [
       "Start your day here. It shows what is waiting before you open anything else.",
@@ -113,7 +113,7 @@ export const GUIDES: readonly Guide[] = [
       questions: [
         qa(
           "What is this page for?",
-          "Home shows your work in one place. You see what needs you and what {ai} is doing now.",
+          "Command Center shows your work in one place. You see what needs you and what {ai} is doing now.",
         ),
         qa(
           "What should I look at first?",
@@ -875,8 +875,8 @@ export const GUIDES: readonly Guide[] = [
   ),
 
   // Sidebar headings
-  guide("group-home", "/", "Main", "Chat and Home, always one click away.", [
-    "Chat is where you ask. Home shows what needs you.",
+  guide("group-home", "/", "Main", "Chat and Command Center, always one click away.", [
+    "Chat is where you ask. Command Center shows what needs you.",
   ]),
   guide("group-work", "/today", "Work", "The things you use every day.", [
     "A task with a due date also shows in Today.",

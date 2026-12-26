@@ -32,6 +32,7 @@ describe("shell layout store", () => {
         leftPage: page,
         railGroups: {},
         railWidth: 200,
+        columnWidth: 264,
       },
     );
   });

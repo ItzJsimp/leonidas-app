@@ -227,7 +227,7 @@ export function SubagentStudio() {
               {selected === null ? (
                 <p className="text-sm text-muted-foreground">
                   {catalog.data.aiosRoot === null
-                    ? "Connect your AIOS folder on Home to list its agents."
+                    ? "Connect your AIOS folder in Command Center to list its agents."
                     : "No agents yet. Create one, or import a starter."}
                 </p>
               ) : (
