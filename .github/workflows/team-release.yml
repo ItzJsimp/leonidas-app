@@ -53,6 +53,10 @@ jobs:
       - name: Install desktop build dependencies
         run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter @t3tools/desktop... --filter t3... --filter @t3tools/web... --filter @t3tools/scripts...
 
+      # Electron downloads on first import, so parallel test files race to unpack it.
+      - name: Prepare Electron
+        run: vp run --filter @t3tools/desktop ensure:electron
+
       # Stops a release on a type error or a failed test. The server suite runs in the
       # `server` job below, because one run takes about 55 minutes.
       - name: Check types and fast tests
