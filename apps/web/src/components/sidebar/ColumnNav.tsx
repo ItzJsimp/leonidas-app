@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
+import { useIsShortTouchScreen } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { GuideTip } from "~/teach/GuideTip";
 import { NewDot } from "~/teach/Spotlight";
@@ -83,7 +84,9 @@ export function ColumnNav(props: {
   });
   const current = activeRailId(pathname, target !== null);
   const newChat = target === "draft" || pathname === "/";
-  const shown = props.phone
+  // A phone on its side has no bottom bar, so the menu keeps all pins.
+  const bottomBar = !useIsShortTouchScreen() && props.phone;
+  const shown = bottomBar
     ? pinned.filter((item) => !PHONE_TABS.some((tab) => tab.id === item.id))
     : pinned;
   const count = (item: RailItem) => (item.id === "inbox" ? needsYou : 0);

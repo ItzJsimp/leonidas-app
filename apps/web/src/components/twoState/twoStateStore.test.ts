@@ -33,6 +33,7 @@ describe("shell layout store", () => {
         railGroups: {},
         railWidth: 200,
         columnWidth: 264,
+        columnHidden: false,
       },
     );
   });

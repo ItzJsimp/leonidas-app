@@ -144,6 +144,7 @@ import type { SidebarThreadSummary } from "../types";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 
 import { cn } from "~/lib/utils";
+import { useTwoStateStore } from "~/components/twoState/twoStateStore";
 
 import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
 import {
@@ -3367,7 +3368,12 @@ export default function Sidebar({
           if (column && document.querySelector('[data-pane="chat"]') === null) return;
           event.preventDefault();
           // The column has the search field only above the full chat list.
-          if (column) flushSync(() => setListView("chats"));
+          if (column) {
+            flushSync(() => {
+              setListView("chats");
+              useTwoStateStore.getState().setColumnHidden(false);
+            });
+          }
           threadSearchInputRef.current?.focus();
           threadSearchInputRef.current?.select();
           return;

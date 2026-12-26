@@ -43,6 +43,9 @@ interface TwoStateState {
   /** The width in px of the one-column window's column, held between the same limits. */
   readonly columnWidth: number;
   readonly setColumnWidth: (width: number) => void;
+  /** The person hid the column. The phone drawer ignores it. */
+  readonly columnHidden: boolean;
+  readonly setColumnHidden: (hidden: boolean) => void;
 }
 
 /** The router builds a new target object on every update, so compare the chat it names. */
@@ -69,6 +72,8 @@ export const useTwoStateStore = create<TwoStateState>()(
       setRailWidth: (width) => set({ railWidth: clampRailWidth(width) }),
       columnWidth: COLUMN_DEFAULT_WIDTH,
       setColumnWidth: (width) => set({ columnWidth: clampRailWidth(width) }),
+      columnHidden: false,
+      setColumnHidden: (columnHidden) => set({ columnHidden }),
       setRailGroup: (group, open) =>
         set((state) => ({ railGroups: { ...state.railGroups, [group]: open } })),
       setSplit: (split) => set({ split }),
@@ -108,6 +113,7 @@ export const useTwoStateStore = create<TwoStateState>()(
         railGroups,
         railWidth,
         columnWidth,
+        columnHidden,
       }) => ({
         split,
         ratio,
@@ -117,6 +123,7 @@ export const useTwoStateStore = create<TwoStateState>()(
         railGroups,
         railWidth,
         columnWidth,
+        columnHidden,
       }),
     },
   ),
