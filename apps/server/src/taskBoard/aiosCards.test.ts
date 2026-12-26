@@ -805,6 +805,22 @@ describe("AIOS folder reading", () => {
     expect(projects.find((project) => project.slug === "leonidas-code")?.name).toBe("Leonidas");
   });
 
+  it("leaves out a project whose project.md says hidden: true", () => {
+    const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "aios-hidden-"));
+    for (const [slug, extra] of [
+      ["shown", ""],
+      ["docs-only", "hidden: true\n"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(home, "projects", slug), { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(home, "projects", slug, "project.md"),
+        `---\nname: "${slug}"\n${extra}---\n`,
+      );
+    }
+    expect(discoverProjects(home).map((project) => project.slug)).toEqual(["shown"]);
+    NodeFS.rmSync(home, { recursive: true, force: true });
+  });
+
   it("writes and reads the parent, request, domain and check_failed fields", () => {
     const created = createCardFile(
       root,
