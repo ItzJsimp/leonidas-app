@@ -35,8 +35,8 @@ Data lives in `%APPDATA%\Leonidas\scribe-engine`: `config.json`, `dictionary.jso
 17. If all fail, `FailedStore` (`failed.rs:13`) keeps the audio (20 files, 7 days) and the engine sends an `stt_error` event. A private take is never kept.
 18. Clean-up is `polish_traced` (`polish.rs:562`). It applies the dictionary replacements first.
 19. A take of four words or fewer takes the fast path (`polish.rs:84`): capital letter and a full stop. No model runs.
-20. Other takes go to `race` (`polish.rs:437`): Groq `qwen/qwen3.8-27b`, then after 800 ms Groq `openai/gpt-oss-20b`, then Gemini. A model that fails sits in a cooldown.
-21. `accept_reply` (`polish.rs:201`) rejects an answer, a refusal or a cut-off reply. It also removes any em dash. On any failure the text is the dictionary-applied transcript.
+20. Other takes go to `race` (`polish.rs:437`): Groq `qwen/qwen3.8-27b`, then after 2 s Groq `openai/gpt-oss-20b`, then Gemini. A model that fails sits in a cooldown.
+21. `accept_reply` (`polish.rs:201`) rejects an answer, a refusal or a cut-off reply. `drops_words` rejects a reply that lost more than 10% of the words that are not filler. It also removes any em dash. On any failure the text is the dictionary-applied transcript.
 22. `ClipboardPaster::paste` (`paste.rs:33`) saves the plain-text clipboard, sets the text, sends Ctrl+V and restores the clipboard.
 23. `History::add` (`history.rs:64`) appends one line to `history.jsonl`. It stores the vendor (`stt`), the clean-up model (`polish`), timings and the private flag.
 24. The engine emits `transcript` and `history` events. The stream `/v1/events` (`http.rs:96`) is read by `ScribeEngine.ts:322`. The UI shows the take.
@@ -66,7 +66,7 @@ Preset editing is in the UI. `ScribeRewriteTab.tsx:189` saves with `patchSetting
 | `backup.speechHedgeMs` | 800                          | Start the next vendor after this wait. 0 turns it off. |
 | `groq.whisperModel`    | `whisper-large-v3-turbo`     | First Groq speech model.                               |
 | `groq.polishModel`     | `qwen/qwen3.8-27b`           | First clean-up model.                                  |
-| `groq.hedgeMs`         | 800                          | Start the backup clean-up model after this wait.       |
+| `groq.hedgeMs`         | 2000                         | Start the backup clean-up model after this wait.       |
 | `groq.polishTimeoutS`  | 4                            | Clean-up time limit.                                   |
 | `privateMode`          | false                        | Local speech only. No clean-up. No rewrite.            |
 | `polish.enabled`       | true                         | Turn clean-up off.                                     |
