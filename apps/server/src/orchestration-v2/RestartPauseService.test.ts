@@ -14,6 +14,8 @@ const two = ThreadId.make("two");
 
 const setup = () => {
   const sent: Array<{ readonly threadId: string; readonly createdBy: string }> = [];
+  /** Threads that cannot take a message yet. */
+  const starting = new Set<ThreadId>();
   const threads = [
     { id: one, title: "One", activeRunId: RunId.make("r1"), activityRunStatus: "running" },
     { id: two, title: "Two", activeRunId: RunId.make("r2"), activityRunStatus: "running" },
@@ -24,7 +26,13 @@ const setup = () => {
     Layer.provide(
       Layer.mergeAll(
         Layer.mock(Orchestrator.OrchestratorV2)({
-          dispatch: (command) => Effect.sync(() => sent.push(command as never)) as never,
+          dispatch: (command) =>
+            Effect.suspend(() => {
+              sent.push(command as never);
+              return starting.has((command as { readonly threadId: ThreadId }).threadId)
+                ? Effect.fail("no session yet")
+                : Effect.void;
+            }) as never,
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getShellSnapshot: () => Effect.succeed({ threads } as never),
@@ -32,7 +40,7 @@ const setup = () => {
       ),
     ),
   );
-  return { sent, threads, layer };
+  return { sent, threads, starting, layer };
 };
 
 it.effect("asks each running agent once and counts it when it waits at a safe point", () => {
@@ -85,6 +93,30 @@ it.effect("does not wait for a chat that waits for the owner's answer", () => {
     // An approval cannot survive the restart, so it still holds the pause.
     Object.assign(threads[1]!, { pendingRuntimeRequest: { kind: "command", blocking: true } });
     assert.lengthOf((yield* pause.status).waiting, 2);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("asks a chat that was still starting again, until the message arrives", () => {
+  const { sent, starting, layer } = setup();
+  starting.add(two);
+  const askedTwo = () => sent.filter(({ threadId }) => threadId === two).length;
+  return Effect.gen(function* () {
+    const pause = yield* RestartPauseService.RestartPauseService;
+    const poll = pause.start.pipe(Effect.andThen(Effect.yieldNow));
+    yield* poll;
+    yield* poll;
+    assert.equal(askedTwo(), 1);
+    starting.clear();
+    yield* TestClock.adjust("10 seconds");
+    yield* poll;
+    assert.equal(askedTwo(), 2);
+    yield* TestClock.adjust("60 seconds");
+    yield* poll;
+    assert.equal(askedTwo(), 2);
+    assert.lengthOf(
+      sent.filter(({ threadId }) => threadId === one),
+      1,
+    );
   }).pipe(Effect.provide(layer));
 });
 
