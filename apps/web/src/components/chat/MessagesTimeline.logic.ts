@@ -10,10 +10,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { shallow } from "zustand/vanilla/shallow";
 import { renderCodexDirectivesForCopy } from "@t3tools/shared/codexMarkdownDirectives";
-import {
-  commandDisplayText,
-  commandProgramName,
-} from "@t3tools/client-runtime/work-log/command-label";
+import { describeCommand } from "@t3tools/shared/describeCommand";
 import {
   liveActivityToolStatus,
   normalizeCompactToolLabel,
@@ -143,7 +140,7 @@ export function workEntryDisplayLabel(entry: WorkLogEntry, workspaceRoot: string
   if (toolPresentation) return toolPresentation.displayName;
   const commandTitle = workEntryCommandDescription(entry);
   if (commandTitle) return commandTitle;
-  if (entry.command?.trim()) return commandDisplayText(entry.command);
+  if (entry.command?.trim()) return describeCommand(entry.command);
   const action = toolGroupAction(entry);
   if (action === "code-search" || action === "search") {
     // Adapters title file searches with their target; the item keeps only the pattern.
@@ -265,17 +262,10 @@ export function liveWorkEntryLabel(
   if (commandTitle) return commandTitle;
   const command = entry.command?.trim();
   if (command) {
-    const verb =
-      status === "inProgress"
-        ? "Running"
-        : status === "failed"
-          ? "Failed"
-          : status === "declined"
-            ? "Declined"
-            : status === "stopped"
-              ? "Stopped"
-              : "Ran";
-    return `${verb} ${commandProgramName(command) ?? "command"}`;
+    const label = describeCommand(command);
+    if (status === "failed") return `Failed: ${label}`;
+    if (status === "declined") return `Declined: ${label}`;
+    return status === "stopped" ? `Stopped: ${label}` : label;
   }
   return workEntryDisplayLabel(entry, workspaceRoot);
 }

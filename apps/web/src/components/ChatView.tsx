@@ -7374,6 +7374,8 @@ export default function ChatView(props: ChatViewProps) {
       return null;
     }
     const commandRows = commandTasks(activeBackgroundTasks);
+    const otherItems = presentation.items.filter((item) => item.kind !== "command");
+    const onlyCommands = commandRows.length > 0 && otherItems.length === 0;
     // The Project chat lists each helper in the chat and in Work, so this line only counts them.
     const helpersOnly =
       inProjectChat && presentation.items.every((item) => item.childThreadId !== undefined);
@@ -7392,15 +7394,14 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      // The rows below name each command in full, so the title only counts them.
-      title:
-        commandRows.length > 0 && commandRows.length === presentation.items.length
-          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
-          : helpersOnly
-            ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
-            : presentation.title,
-      // A single named item is already in the title.
-      // Commands show in full in the rows below, so the one-line list stays out.
+      // The rows below name each command, so the title says what the chat does.
+      title: onlyCommands
+        ? presentation.waiting
+          ? "Still working in the background"
+          : "Running in the background"
+        : helpersOnly
+          ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
+          : presentation.title,
       children:
         commandRows.length > 0 ? (
           <BackgroundCommandRows
@@ -7409,12 +7410,15 @@ export default function ChatView(props: ChatViewProps) {
             threadId={activeThread.id}
           />
         ) : undefined,
-      description:
-        helpersOnly ||
-        commandRows.length > 0 ||
-        (presentation.items.length === 1 && presentation.items[0]?.childThreadId === undefined)
+      // A single named item is already in the title, and the rows name each command.
+      description: onlyCommands
+        ? presentation.waiting
+          ? "Continues when this is done"
+          : undefined
+        : helpersOnly ||
+            (presentation.items.length === 1 && otherItems[0]?.childThreadId === undefined)
           ? undefined
-          : presentation.items.map((item, index) => {
+          : otherItems.map((item, index) => {
               const childThreadId = item.childThreadId;
               return (
                 <Fragment key={item.taskId}>
@@ -7445,7 +7449,11 @@ export default function ChatView(props: ChatViewProps) {
             disabled={!canOperateThread || isStoppingBackgroundWork}
             onClick={() => void handleStopBackgroundWork()}
           >
-            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+            {isStoppingBackgroundWork
+              ? "Stopping..."
+              : presentation.items.length > 1
+                ? "Stop all"
+                : "Stop"}
           </Button>
         ),
     };

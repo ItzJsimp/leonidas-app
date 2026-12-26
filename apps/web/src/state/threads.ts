@@ -10,6 +10,7 @@ import {
   createThreadEnvironmentAtoms,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import { backgroundCommandText } from "@t3tools/shared/describeCommand";
 import { hasHoldingTaskCommand } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -177,7 +178,7 @@ export function liveTaskCommandsOf(
           {
             key: `${environmentId}:${thread.id}:${task.taskId}`,
             threadTitle: thread.title,
-            command: task.description ?? "Command",
+            command: backgroundCommandText(task).label,
           },
         ]
       : [],
