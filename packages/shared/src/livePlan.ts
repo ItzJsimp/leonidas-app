@@ -38,3 +38,12 @@ export function planLine(gates: ReadonlyArray<PlanGate>): string | null {
   const current = firstOpenGate(gates);
   return current === undefined ? null : `Gate ${current.item} of ${gates.length}: ${current.text}`;
 }
+
+/** Where an agent is in its to-do steps, numbered from 1. Null with no steps or none left open. */
+export function stepProgress(
+  steps: ReadonlyArray<{ readonly status: "pending" | "inProgress" | "completed" }>,
+): { readonly current: number; readonly total: number } | null {
+  const running = steps.findIndex((step) => step.status === "inProgress");
+  const index = running === -1 ? steps.findIndex((step) => step.status === "pending") : running;
+  return index === -1 ? null : { current: index + 1, total: steps.length };
+}
