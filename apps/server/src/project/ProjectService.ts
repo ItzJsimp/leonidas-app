@@ -415,6 +415,7 @@ export const make = Effect.gen(function* () {
         projectId: input.projectId,
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(workspaceRoot === previousRoot ? {} : { workspaceRoot }),
+        ...(input.shareFolder === undefined ? {} : { shareFolder: input.shareFolder }),
         ...(startIn === undefined ? {} : { startIn }),
         ...(input.defaultModelSelection === undefined
           ? {}

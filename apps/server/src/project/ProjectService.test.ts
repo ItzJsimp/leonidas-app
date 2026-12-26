@@ -269,6 +269,19 @@ it.layer(layerTest)("ProjectService", (it) => {
       });
       assert.isFalse(moved.sharesFolder);
       assert.isNull(moved.startIn);
+
+      const moveBack = (commandId: string, shareFolder?: boolean) =>
+        service.update({
+          commandId: CommandId.make(commandId),
+          projectId: second.id,
+          workspaceRoot: "/work/share",
+          ...(shareFolder === undefined ? {} : { shareFolder }),
+        });
+      assert.equal(
+        (yield* moveBack("command:share:back-refused").pipe(Effect.flip))._tag,
+        "ProjectConflictError",
+      );
+      assert.isTrue((yield* moveBack("command:share:back", true)).sharesFolder);
       assert.equal(
         Option.getOrThrow(yield* service.getById(first.id)).workspaceRoot,
         "/work/share",

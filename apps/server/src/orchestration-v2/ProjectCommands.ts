@@ -33,6 +33,7 @@ export interface ProjectMetaUpdateCommand {
   readonly projectId: ProjectId;
   readonly title?: string;
   readonly workspaceRoot?: string;
+  readonly shareFolder?: boolean;
   readonly startIn?: string | null;
   readonly defaultModelSelection?: ModelSelection | null;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
@@ -196,21 +197,25 @@ export function planProjectCommand(input: {
           }
         }
       }
-      if (command.workspaceRoot !== undefined) {
-        const conflict = requireWorkspaceAvailable(command.workspaceRoot);
-        if (conflict !== undefined) return Result.fail(conflict);
-      }
+      const conflict =
+        command.workspaceRoot === undefined
+          ? undefined
+          : requireWorkspaceAvailable(command.workspaceRoot);
+      if (conflict !== undefined && command.shareFolder !== true) return Result.fail(conflict);
       return Result.succeed({
         ...base,
         type: "project.meta-updated",
         payload: {
           projectId: command.projectId,
           ...(command.title === undefined ? {} : { title: command.title }),
-          // A move only lands on a folder no other project uses, and the old folder's
-          // child means nothing there.
+          // The old folder's child means nothing in the new one.
           ...(command.workspaceRoot === undefined
             ? {}
-            : { workspaceRoot: command.workspaceRoot, sharesFolder: false, startIn: null }),
+            : {
+                workspaceRoot: command.workspaceRoot,
+                sharesFolder: conflict !== undefined,
+                startIn: null,
+              }),
           ...(command.startIn === undefined ? {} : { startIn: command.startIn }),
           ...(command.defaultModelSelection === undefined
             ? {}
