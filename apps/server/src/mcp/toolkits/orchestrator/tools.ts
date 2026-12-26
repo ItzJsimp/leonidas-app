@@ -318,7 +318,9 @@ const PlanUpdateTool = Tool.make("leo_plan_update", {
   dependencies,
 })
   .annotate(Tool.Title, "Update the step plan")
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  // Claude hides MCP tools behind a search, and then skips the plan. This one stays loaded.
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
 export const CreateThreadsTool = Tool.make("leo_create_threads", {
   description:

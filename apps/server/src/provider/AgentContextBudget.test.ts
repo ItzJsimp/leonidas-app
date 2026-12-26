@@ -143,6 +143,10 @@ it.effect("agent context matches the committed budget", () =>
       ),
     };
     expect(measured).toEqual(budget);
+    // Claude must see the plan tool without a tool search, or its chats get no plan card.
+    expect(mcp.tools.find(({ tool }) => tool.name === "leo_plan_update")?.tool._meta).toEqual({
+      "anthropic/alwaysLoad": true,
+    });
   }).pipe(
     Effect.provide(
       McpHttpServer.layerTools.pipe(

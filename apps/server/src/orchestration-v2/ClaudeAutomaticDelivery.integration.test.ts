@@ -38,6 +38,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { planNudgeCommand } from "./PlanNudgeReactor.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -129,6 +130,7 @@ const deliveries = [
   "scheduled message",
   "user steering",
   "promoted queued message",
+  "plan nudge",
 ] as const;
 
 it.effect.each(deliveries)(
@@ -353,6 +355,8 @@ it.effect.each(deliveries)(
                 ),
               ),
             );
+          } else if (delivery === "plan nudge") {
+            yield* orchestrator.dispatch(planNudgeCommand(threadId, parent.id));
           } else if (delivery === "user steering") {
             yield* orchestrator.dispatch({
               type: "message.dispatch",
@@ -403,7 +407,8 @@ it.effect.each(deliveries)(
           const explicitSteer =
             delivery === "user steering" || delivery === "promoted queued message";
           assert.equal(batchAbort.signal.aborted, explicitSteer);
-          assert.equal(offers.length, explicitSteer ? 2 : 1);
+          // The nudge reaches the model mid-run and cancels nothing.
+          assert.equal(offers.length, explicitSteer || delivery === "plan nudge" ? 2 : 1);
           const finished = yield* watch(
             (event) =>
               event.type === "run.updated" &&
@@ -419,7 +424,8 @@ it.effect.each(deliveries)(
           yield* worker.drain();
           yield* orchestrator.resumeQueuedRuns;
           yield* worker.drain();
-          if (!explicitSteer) {
+          const queues = !explicitSteer && delivery !== "plan nudge";
+          if (queues) {
             const queued = (yield* orchestrator.getThreadProjection(threadId)).runs[1]!;
             const noticeFinished = yield* watch(
               (event) =>
@@ -455,7 +461,11 @@ it.effect.each(deliveries)(
             offers.filter((offer) => offer.priority === "now").length,
             explicitSteer ? 1 : 0,
           );
-          if (!explicitSteer) {
+          if (delivery === "plan nudge") {
+            assert.equal(after.runs.length, 1);
+            assert.ok(after.turnItems.some((item) => item.type === "notification"));
+          }
+          if (queues) {
             assert.equal(after.runs.length, 2);
             if (delivery === "child completion") {
               assert.equal(after.messages.filter((message) => message.id === messageId).length, 1);

@@ -3,6 +3,7 @@ import {
   MessageId,
   type OrchestrationV2DomainEvent,
   type RunId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -26,6 +27,26 @@ const TOOL_TYPES: ReadonlySet<string> = new Set([
   "web_search",
 ]);
 const SETTLED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled", "interrupted"]);
+
+export const planNudgeCommand = (threadId: ThreadId, runId: RunId) => {
+  const key = `${threadId}:${runId}`;
+  return {
+    type: "message.dispatch" as const,
+    commandId: CommandId.make(`server:plan-nudge:${key}`),
+    threadId,
+    messageId: MessageId.make(`message:plan-nudge:${key}`),
+    text: "This work has no step plan. Call your plan tool now (leo_plan_update if you have no other), mark the finished steps, then continue the work. Do not restart or repeat completed work.",
+    notification: {
+      source: { kind: "system" as const },
+      outcome: "updated" as const,
+      summary: "Asked the agent for a step plan",
+    },
+    attachments: [],
+    dispatchMode: { type: "steer_active" as const, targetRunId: runId },
+    createdBy: "system" as const,
+    creationSource: "server" as const,
+  };
+};
 
 export class PlanNudgeReactor extends Context.Service<
   PlanNudgeReactor,
@@ -64,7 +85,8 @@ const make = Effect.gen(function* () {
         "providerSessions",
       ]);
       // Delegated children report to their parent, whose plan is the one the user watches.
-      if (records.thread.lineage.parentThreadId !== null) return;
+      // A forked chat has a parent too, and the user watches it directly.
+      if (records.thread.lineage.relationshipToParent === "subagent") return;
       const run = records.runs.find((candidate) => candidate.id === runId);
       if (run?.status !== "running") return;
       const planned = records.plans.some(
@@ -83,23 +105,7 @@ const make = Effect.gen(function* () {
           session.capabilities.turns.supportsActiveSteering,
       );
       if (!steerable) return;
-      const key = `${event.threadId}:${runId}`;
-      yield* engine.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make(`server:plan-nudge:${key}`),
-        threadId: event.threadId,
-        messageId: MessageId.make(`message:plan-nudge:${key}`),
-        text: "This work has no step plan. Make one now with your plan tool, mark the finished steps, then continue the work. Do not restart or repeat completed work.",
-        notification: {
-          source: { kind: "system" },
-          outcome: "updated",
-          summary: "Asked the agent for a step plan",
-        },
-        attachments: [],
-        dispatchMode: { type: "steer_active", targetRunId: runId },
-        createdBy: "system",
-        creationSource: "server",
-      });
+      yield* engine.dispatch(planNudgeCommand(event.threadId, runId));
     },
     (effect, event) =>
       effect.pipe(

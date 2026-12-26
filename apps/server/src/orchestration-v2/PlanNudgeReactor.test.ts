@@ -31,7 +31,7 @@ const dispatchesFor = (plans: ReadonlyArray<unknown>) =>
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getThreadRecords: () =>
             Effect.succeed({
-              thread: { lineage: { parentThreadId: null } },
+              thread: { lineage: { relationshipToParent: "fork" } },
               runs: [
                 { id: "run-1", status: "running", userMessageId: "m", providerInstanceId: "p" },
               ],
