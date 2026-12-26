@@ -2,18 +2,21 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import { readSettingsDockHref } from "../settings/settingsWindow";
 
-/** Settings and Usage open as large modals over the last view of the app. */
+/** Settings, Usage and one project's settings open as modals over the last view of the app. */
 export function isAppModalPage(pathname: string) {
-  return pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/usage";
+  return (
+    pathname === "/settings" ||
+    pathname.startsWith("/settings/") ||
+    pathname.startsWith("/projects/") ||
+    pathname === "/usage"
+  );
 }
 
 // Utility pages replace the sidebar utility row with a
-// Back button. Everything else is the main app. Legacy `/projects/<key>` links
-// redirect into settings, so they count too and are never remembered.
+// Back button. Everything else is the main app.
 function isSidebarUtilityPage(pathname: string) {
   return (
     isAppModalPage(pathname) ||
-    pathname.startsWith("/projects/") ||
     pathname === "/system-care" ||
     pathname === "/automations" ||
     pathname === "/images" ||
@@ -26,7 +29,7 @@ function isSidebarUtilityPage(pathname: string) {
 }
 
 let mainAppHref: string | null = null;
-// Where a Settings or Usage modal returns: the last page that was not a modal, utility pages included.
+// Where an app modal returns: the last page that was not a modal, utility pages included.
 let appModalReturnHref: string | null = null;
 
 export function MainAppLocationTracker() {
@@ -54,7 +57,7 @@ export function useNavigateToMainApp() {
   return () => navigate({ href: mainAppHref ?? "/" });
 }
 
-/** Leaves Settings or Usage for the page that opened it. */
+/** Leaves an app modal for the page that opened it. */
 export function useCloseAppModal() {
   const navigate = useNavigate();
   return useCallback(

@@ -127,8 +127,8 @@ function ProjectRow(props: {
         <TooltipTrigger
           render={
             <Link
-              to="/settings/projects"
-              search={{ project: group.projectKey, machine: undefined } as never}
+              to="/projects/$projectKey"
+              params={{ projectKey: group.projectKey }}
               aria-label={`Settings for ${group.displayName}`}
               className={cn(
                 "grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground max-sm:size-11 pointer-coarse:size-11",

@@ -4,6 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  type RuntimeMode,
   ScheduledTaskUpsertInput,
   ScheduledTaskWebhookDeliveryId,
   SecretRequestError,
@@ -118,6 +119,9 @@ const drainPendingDispatch = (workers: Map<string, Effect.Effect<void>>) =>
   waitForSpan(workers.get("webhook-coalescing")!, "ScheduledTaskService.dispatchPendingWebhook");
 
 type LaunchInput = ThreadLaunchService.ThreadLaunchInput;
+type SendInput = Parameters<
+  ThreadManagementService.ThreadManagementService["Service"]["sendToThread"]
+>[0];
 
 const webhookTaskInput = (overrides: Record<string, unknown> = {}) =>
   decodeUpsertInput({
@@ -168,6 +172,9 @@ const withService = <A, E>(
     };
     readonly completedLaunches?: Set<string>;
     readonly failLaunches?: { remaining: number };
+    /** The access mode of every chat a task is bound to. */
+    readonly boundMode?: RuntimeMode;
+    readonly sends?: Array<SendInput>;
     readonly gate?: Deferred.Deferred<void>;
     readonly gateForTask?: (input: LaunchInput) => Deferred.Deferred<void> | undefined;
     readonly relayHookBaseUrl?: string;
@@ -235,7 +242,14 @@ const withService = <A, E>(
         namedProjectsRoot: "/projects",
         isScratchProject: () => Effect.succeed(false),
       }),
-      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: () => Effect.succeed({ runtimeMode: options.boundMode } as never),
+        sendToThread: (input) =>
+          Effect.sync(() => {
+            options.sends?.push(input);
+            return {} as never;
+          }),
+      }),
       Layer.mock(SecretRequests.SecretRequests)({
         consume: ({ ref }) => {
           const value = secretsByRef.get(ref);
@@ -334,6 +348,62 @@ it.effect("a webhook run never launches with full access", () =>
     }),
   ),
 );
+
+it.effect("applies the same access rule to every automation that another app starts", () => {
+  const sends: Array<SendInput> = [];
+  return withService(
+    ({ service, launches }) =>
+      Effect.gen(function* () {
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({ threadId: "thread:bound", runtimeMode: "auto" }),
+        );
+        yield* service.triggerWebhook(requestFor(task));
+        const launched = yield* Queue.take(launches);
+        assert.equal(launched.runtimeMode, "approval-required");
+        assert.deepEqual(sends, []);
+      }),
+    { boundMode: "full-access", sends },
+  );
+});
+
+it.effect("keeps the bound chat when its mode already follows the access rule", () => {
+  const sends: Array<SendInput> = [];
+  const workers = new Map<string, Effect.Effect<void>>();
+  return withService(
+    ({ service, launches }) =>
+      Effect.gen(function* () {
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({ threadId: "thread:bound" }),
+        );
+        yield* waitForSpan(
+          service.triggerWebhook(requestFor(task)),
+          "ScheduledTaskService.runTask",
+        );
+        assert.equal(sends[0]?.threadId, "thread:bound");
+        assert.equal(yield* Queue.size(launches), 0);
+      }),
+    { boundMode: "auto", sends, workers },
+  );
+});
+
+it.effect("keeps the bound chat for a run its user starts", () => {
+  const sends: Array<SendInput> = [];
+  return withService(
+    ({ service, launches }) =>
+      Effect.gen(function* () {
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({
+            threadId: "thread:bound",
+            schedule: { type: "interval", everyMs: 3_600_000 },
+          }),
+        );
+        yield* service.runNow({ id: task.id });
+        assert.equal(sends[0]?.threadId, "thread:bound");
+        assert.equal(yield* Queue.size(launches), 0);
+      }),
+    { boundMode: "full-access", sends },
+  );
+});
 
 it("builds the relay hook URL from the managed tunnel's key, never the environment id", () => {
   const relayUrl = "https://relay.example.com/";

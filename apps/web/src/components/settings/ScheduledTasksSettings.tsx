@@ -66,6 +66,7 @@ import {
 import { Label } from "../ui/label";
 import { ToggleGroup, Toggle } from "../ui/toggle-group";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -113,7 +114,7 @@ const EMPTY_DRAFT: DraftState = {
   startFromOrigin: true,
   existingWorktreePath: "",
   modelKey: "",
-  runtimeMode: "full-access",
+  runtimeMode: "auto",
   interactionMode: "default",
   baseModelSelection: null,
   signatureEnabled: false,
@@ -867,6 +868,28 @@ export function ScheduledTaskEditorDialog({
                 }
               />
             </Field>
+
+            {draft.threadId === "" ? (
+              <Field label="Permissions" htmlFor="scheduled-task-permissions">
+                <Select
+                  value={draft.runtimeMode}
+                  onValueChange={(value) => {
+                    if (value) setDraft((current) => ({ ...current, runtimeMode: value }));
+                  }}
+                >
+                  <SelectTrigger size="sm" id="scheduled-task-permissions">
+                    <SelectValue>{runtimeModeConfig[draft.runtimeMode].label}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {runtimeModeOptions.map((mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        {runtimeModeConfig[mode].label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </Field>
+            ) : null}
 
             <div className="space-y-3">
               {task?.schedule.type === "interval" &&

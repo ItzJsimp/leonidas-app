@@ -234,6 +234,8 @@ import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { openNewAiosProject } from "./workspace/newAiosProjectStore";
+import { deleteProjectQuestion } from "./projectSettings/projectSettings.logic";
+import { useProjectCommands } from "./projectSettings/useProjectCommands";
 import { ProjectList } from "./sidebar/ProjectList";
 import { buildProjectList, projectHome } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -753,6 +755,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     clearSelection();
   }, [clearSelection, projectScopeKey]);
 
+  const projectCommands = useProjectCommands();
   const openProjectSettings = useCallback(
     (projectGroup: SidebarProjectSnapshot) => {
       if (isMobile) {
@@ -3467,6 +3470,39 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     ],
   );
 
+  const showProjectMenu = async (
+    group: SidebarProjectSnapshot,
+    position: { x: number; y: number },
+    startRename: () => void,
+  ) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const members = group.memberProjects;
+    const disabled = !members.every((member) =>
+      readEnvironmentScope(member.environmentId, AuthOrchestrationOperateScope),
+    );
+    const clicked = await settlePromise(() =>
+      api.contextMenu.show(
+        [
+          { id: "settings", label: "Settings" },
+          { id: "rename", label: "Rename", disabled },
+          { id: "delete", label: "Delete", destructive: true, disabled },
+        ],
+        position,
+      ),
+    );
+    if (clicked._tag === "Failure") return;
+    if (clicked.value === "settings") openProjectSettings(group);
+    if (clicked.value === "rename") startRename();
+    if (clicked.value !== "delete") return;
+    const confirmed = await settlePromise(() =>
+      api.dialogs.confirm(`${group.displayName}\n${deleteProjectQuestion(members.length)}`, {
+        variant: "destructive",
+      }),
+    );
+    if (confirmed._tag === "Success" && confirmed.value) await projectCommands.remove(members);
+  };
+
   const startChatIn = (group: SidebarProjectSnapshot) => {
     const home = projectHome(group, serverConfigs);
     if (isMobile) setOpenMobile(false);
@@ -3871,6 +3907,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                         startChatIn(group);
                       }
                     },
+                    onProjectMenu: (group, position, startRename) =>
+                      void showProjectMenu(group, position, startRename),
+                    onRenameProject: (group, title) =>
+                      void projectCommands.rename(group.memberProjects, title),
                     onNewChat: ({ group }) => startChatIn(group),
                     renamingKey: renamingThreadKey,
                     onRename: commitThreadRename,
