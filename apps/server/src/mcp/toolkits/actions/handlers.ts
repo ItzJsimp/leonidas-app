@@ -1,9 +1,11 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
+import * as RestartPauseService from "#server/orchestration-v2/RestartPauseService.ts";
 import { runReleaseControl } from "#server/releaseStatus/releaseControl.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
 import { addReplacement } from "#server/scribe/scribeSummary.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { ActionToolkit } from "./tools.ts";
 
@@ -37,6 +39,14 @@ export const layer = McpToolAccess.toLayer(ActionToolkit, {
           "orchestration_error",
           `Release control failed: ${error instanceof Error ? error.message : String(error)}`,
         ),
+    }),
+  ),
+  leo_restart_ready: McpToolAccess.reads(() =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "This tool");
+      const pause = yield* RestartPauseService.RestartPauseService;
+      return { message: yield* pause.hold(thread.threadId) };
     }),
   ),
   leo_local_models_run: McpToolAccess.writes(({ model, prompt }) =>

@@ -11,7 +11,11 @@ import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
-import { applyLocalRuntimeWeb } from "../../app/DesktopLocalRuntimeSlot.ts";
+import {
+  applyLocalRuntimeWeb,
+  removeLocalChangeFile,
+  startLocalBuildWatcher,
+} from "../../app/DesktopLocalRuntimeSlot.ts";
 import * as DesktopUpdates from "../../updates/DesktopUpdates.ts";
 import { runReleaseControl, type Gh } from "../../updates/releaseControl.ts";
 import * as IpcChannels from "../channels.ts";
@@ -90,6 +94,19 @@ export const checkForUpdate = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.updates.check")(function* () {
     const updates = yield* DesktopUpdates.DesktopUpdates;
     return yield* updates.check("web-ui");
+  }),
+});
+
+export const removeLocalChange = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.REMOVE_LOCAL_CHANGE_CHANNEL,
+  payload: Schema.String,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.updates.removeLocalChange")(function* (id: string) {
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    if (!removeLocalChangeFile(environment.stateDir, id)) {
+      return yield* new ReleaseControlError({ message: "This change is landing or already gone." });
+    }
+    yield* Effect.sync(startLocalBuildWatcher);
   }),
 });
 

@@ -5,6 +5,7 @@ import {
   type DesktopUpdateActionResult,
   type DesktopUpdateChannel,
   type DesktopUpdateCheckResult,
+  type DesktopLocalBuild,
   type DesktopUpdateState,
 } from "@t3tools/contracts";
 import { errorTag } from "@t3tools/shared/observability";
@@ -186,7 +187,11 @@ export class DesktopUpdates extends Context.Service<
     /** Install a downloaded update when the app quits. */
     readonly setAutoInstall: (enabled: boolean) => Effect.Effect<void>;
     /** Publish (or clear) a staged local runtime build that a relaunch would apply. */
-    readonly setLocalUpdate: (sha: string | null, webOnly?: boolean) => Effect.Effect<void>;
+    readonly setLocalUpdate: (
+      sha: string | null,
+      webOnly?: boolean,
+      localBuild?: DesktopLocalBuild | null,
+    ) => Effect.Effect<void>;
     readonly check: (reason: string) => Effect.Effect<DesktopUpdateCheckResult>;
     readonly download: Effect.Effect<DesktopUpdateActionResult>;
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
@@ -1087,16 +1092,23 @@ export const make = Effect.gen(function* () {
       }),
     ),
     emitState,
-    setLocalUpdate: (sha, webOnly = false) =>
+    setLocalUpdate: (sha, webOnly = false, localBuild = null) =>
       Ref.get(updateStateRef).pipe(
         Effect.flatMap((state) => {
           if (
             state.localUpdateSha === (sha ?? undefined) &&
-            (state.localUpdateWebOnly ?? false) === webOnly
+            (state.localUpdateWebOnly ?? false) === webOnly &&
+            JSON.stringify(state.localBuild ?? null) === JSON.stringify(localBuild)
           ) {
             return Effect.void;
           }
-          const { localUpdateSha: _previous, localUpdateWebOnly: _web, ...rest } = state;
+          const {
+            localUpdateSha: _previous,
+            localUpdateWebOnly: _web,
+            localBuild: _build,
+            ...base
+          } = state;
+          const rest = localBuild === null ? base : { ...base, localBuild };
           return setState(
             sha === null
               ? rest

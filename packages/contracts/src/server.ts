@@ -992,6 +992,21 @@ export class ServerProviderUpdateError extends Schema.TaggedError<ServerProvider
   }
 }
 
+/** Brings running agents to a safe point before the desktop app restarts itself. */
+export const ServerRestartPauseInput = Schema.Struct({
+  action: Schema.Literals(["start", "status", "cancel"]),
+});
+export type ServerRestartPauseInput = typeof ServerRestartPauseInput.Type;
+
+export const ServerRestartPauseStatus = Schema.Struct({
+  active: Schema.Boolean,
+  /** Running agents that wait at a safe point. */
+  readyCount: Schema.Number,
+  /** Running agents that are not at a safe point yet. */
+  waiting: Schema.Array(Schema.Struct({ threadId: ThreadId, title: Schema.String })),
+});
+export type ServerRestartPauseStatus = typeof ServerRestartPauseStatus.Type;
+
 export const ServerSelfUpdateInput = Schema.Struct({
   /** Exact npm version of the `t3` package to install (never a dist-tag, so
       the server and the acknowledging client agree on what was requested). */

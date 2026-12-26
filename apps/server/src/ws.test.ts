@@ -48,6 +48,7 @@ import { DevPreviewService } from "./devPreview/DevPreviewService.ts";
 import { HardwareWatch } from "./hardwareWatch/HardwareWatch.ts";
 import { ImageService } from "./images/ImageService.ts";
 import { LocalModelsService } from "./localModels/LocalModelsService.ts";
+import { RestartPauseService } from "./orchestration-v2/RestartPauseService.ts";
 import { LocalVmService } from "./localVm/LocalVmService.ts";
 import { ModelBenchmarks } from "./benchmarks/ModelBenchmarks.ts";
 import { PromptPrediction } from "./workspace/PromptPrediction.ts";
@@ -560,6 +561,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(HardwareWatch)({}),
   Layer.mock(ImageService)({}),
   Layer.mock(LocalModelsService)({}),
+  Layer.mock(RestartPauseService)({}),
   Layer.mock(LocalVmService)({}),
   Layer.mock(ModelBenchmarks)({}),
   Layer.mock(PromptPrediction)({}),

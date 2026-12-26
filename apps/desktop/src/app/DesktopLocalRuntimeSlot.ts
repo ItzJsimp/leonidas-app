@@ -1,7 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The desktop environment is built synchronously at startup, so the slot files are read with sync Node calls.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import type { DesktopLocalBuild } from "@t3tools/contracts";
 
 // Opt-in staged backend (hot apply). The stager writes the slot; this file only reads it.
 export interface LocalRuntimeSlotInput {
@@ -10,6 +12,8 @@ export interface LocalRuntimeSlotInput {
   readonly appVersion: string;
   readonly enabled: boolean;
   readonly slotJson: string | null;
+  /** The local app this process runs from, or null for the installed app. A slot fits one of them only. */
+  readonly shellSha?: string | null;
 }
 
 export function resolveLocalRuntimeSlotSha(input: LocalRuntimeSlotInput): string | null {
@@ -19,10 +23,12 @@ export function resolveLocalRuntimeSlotSha(input: LocalRuntimeSlotInput): string
       sha?: unknown;
       appVersion?: unknown;
       healthy?: unknown;
+      shellSha?: unknown;
     };
     return typeof slot.sha === "string" &&
       slot.appVersion === input.appVersion &&
-      slot.healthy !== false
+      slot.healthy !== false &&
+      (slot.shellSha ?? null) === (input.shellSha ?? null)
       ? slot.sha
       : null;
   } catch {
@@ -45,11 +51,15 @@ export function resolveLocalRuntimeUpdate(input: {
   readonly appVersion: string;
   readonly readyJson: string | null;
   readonly slotJson: string | null;
+  readonly shellSha?: string | null;
 }): string | null {
   const ready = parseJson(input.readyJson);
   const slot = parseJson(input.slotJson);
   if (typeof ready?.sha !== "string" || ready.sha === input.runningSha) return null;
-  return slot?.sha === ready.sha && slot.appVersion === input.appVersion && slot.healthy !== false
+  return slot?.sha === ready.sha &&
+    slot.appVersion === input.appVersion &&
+    slot.healthy !== false &&
+    (slot.shellSha ?? null) === (input.shellSha ?? null)
     ? ready.sha
     : null;
 }
@@ -77,6 +87,7 @@ export function readLocalRuntimeSlotSha(
     ...input,
     enabled: NodeFS.existsSync(NodePath.join(input.stateDir, "local-runtime", "enabled")),
     slotJson: read(NodePath.join(localRuntimeSlotDir(input.stateDir), "slot.json")),
+    shellSha: readRunningShellSha(input.stateDir),
   });
 }
 
@@ -97,11 +108,11 @@ export function readLocalRuntimeFiles(stateDir: string) {
 }
 
 /** The stager reads this so its cleanup never deletes the slot the running server uses. */
-export function writeRunningSha(stateDir: string, sha: string): void {
+export function writeRunningSha(stateDir: string, sha: string | null): void {
   try {
     NodeFS.writeFileSync(
       NodePath.join(stateDir, "local-runtime", "running.json"),
-      JSON.stringify({ sha }),
+      JSON.stringify({ sha, appSha: readRunningShellSha(stateDir) }),
     );
   } catch {
     // The folder may be missing when hot apply is off.
@@ -179,4 +190,167 @@ export function slotResolveHookImportUrl(resourcesPath: string): string {
   const hook = `export async function resolve(s,c,next){try{return await next(s,c)}catch(e){if(e?.code!=="ERR_MODULE_NOT_FOUND"||/^[./]|^[a-z]+:/i.test(s))throw e;return next(s,{...c,parentURL:${JSON.stringify(parent)}})}}`;
   const register = `import{register}from"node:module";register("data:text/javascript,${encodeURIComponent(hook)}");`;
   return `data:text/javascript,${encodeURIComponent(register)}`;
+}
+
+const appsDir = (stateDir: string) => NodePath.join(stateDir, "local-runtime", "apps");
+const appFile = (stateDir: string) => NodePath.join(stateDir, "local-runtime", "app.json");
+
+/** The sha of the local app this process runs from, or null for the installed app. */
+export function readRunningShellSha(stateDir: string, execPath = process.execPath): string | null {
+  const relative = NodePath.relative(appsDir(stateDir), execPath);
+  const [sha, file] = relative.split(NodePath.sep);
+  return sha && file && /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+}
+
+interface LocalApp {
+  readonly sha: string;
+  readonly exe: string;
+  readonly installedExe: string | null;
+  readonly usable: boolean;
+}
+
+/** The rebuilt desktop app for this version. Not usable once a start failed or the version moved on. */
+export function readLocalApp(stateDir: string, appVersion: string): LocalApp | null {
+  const app = parseJson(readText(appFile(stateDir)));
+  if (typeof app?.sha !== "string" || !/^[0-9a-f]{40}$/.test(app.sha)) return null;
+  const exe = NodePath.join(appsDir(stateDir), app.sha, "Leonidas Code.exe");
+  return {
+    sha: app.sha,
+    exe,
+    installedExe: typeof app.installedExe === "string" ? app.installedExe : null,
+    usable:
+      NodeFS.existsSync(NodePath.join(stateDir, "local-runtime", "enabled")) &&
+      app.appVersion === appVersion &&
+      app.healthy !== false &&
+      NodeFS.existsSync(exe),
+  };
+}
+
+/** The program a relaunch or a fresh start must run: the local app while it is usable, else the installed one. */
+export function resolveLaunchExe(
+  stateDir: string,
+  appVersion: string,
+  execPath = process.execPath,
+): string {
+  const app = readLocalApp(stateDir, appVersion);
+  if (app?.usable) return app.exe;
+  return readRunningShellSha(stateDir, execPath) !== null && app?.installedExe
+    ? app.installedExe
+    : execPath;
+}
+
+const patchApp = (stateDir: string, patch: Record<string, unknown>) => {
+  const app = parseJson(readText(appFile(stateDir)));
+  if (app !== null) NodeFS.writeFileSync(appFile(stateDir), JSON.stringify({ ...app, ...patch }));
+};
+
+/**
+ * Called when the local app starts and again when its server answers. A start that never got that
+ * far leaves `starting` behind, and the next start of the installed app then drops the local app.
+ */
+export const markLocalAppStarting = (stateDir: string, starting: boolean): void =>
+  patchApp(stateDir, { starting });
+
+/** For the installed app at start: the local app to hand over to, or null. */
+export function takeLocalAppHandover(
+  stateDir: string,
+  appVersion: string,
+  execPath = process.execPath,
+): string | null {
+  if (readRunningShellSha(stateDir, execPath) !== null) return null;
+  const app = readLocalApp(stateDir, appVersion);
+  if (!app?.usable) return null;
+  if (parseJson(readText(appFile(stateDir)))?.starting === true) {
+    patchApp(stateDir, { healthy: false, starting: false });
+    return null;
+  }
+  return app.exe;
+}
+
+const readChanges = (stateDir: string): ReadonlyArray<Record<string, unknown>> => {
+  const dir = NodePath.join(stateDir, "local-runtime", "changes");
+  try {
+    return NodeFS.readdirSync(dir)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => parseJson(readText(NodePath.join(dir, name))))
+      .filter((change) => change !== null);
+  } catch {
+    return [];
+  }
+};
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+const list = (value: unknown): ReadonlyArray<unknown> => (Array.isArray(value) ? value : []);
+const CHANGE_STATUSES = ["approved", "landing", "not_landed", "conflict"] as const;
+
+/** Notes inside a slot or a local app, by the file the stager wrote. */
+const readContents = (stateDir: string, sha: string | null) => {
+  if (sha === null) return [];
+  const contents =
+    parseJson(readSlotJson(stateDir, sha)) ??
+    parseJson(readText(NodePath.join(appsDir(stateDir), sha, "local-app.json")));
+  return list(contents?.changes).flatMap((entry) => {
+    const { id, note } = (entry ?? {}) as Record<string, unknown>;
+    return typeof id === "string" && typeof note === "string" ? [{ id, note }] : [];
+  });
+};
+
+/** Everything the update window shows about local builds. `runningSha` includes web files applied live. */
+export function readLocalBuild(input: {
+  readonly stateDir: string;
+  readonly runningSha: string | null;
+  readonly readySha: string | null;
+  readonly applies: DesktopLocalBuild["applies"];
+}): DesktopLocalBuild {
+  const status = parseJson(readText(NodePath.join(input.stateDir, "local-runtime", "status.json")));
+  const running = readContents(input.stateDir, input.runningSha);
+  const runningIds = new Set(running.map((entry) => entry.id));
+  const shown = input.readySha === null ? running : readContents(input.stateDir, input.readySha);
+  const busy = status?.state === "building" || status?.state === "failed" ? status.state : null;
+  return {
+    state: busy ?? (input.readySha === null ? "idle" : "ready"),
+    message: busy === "failed" ? text(status?.message) : "",
+    applies: input.applies,
+    notes: shown.map((entry) => ({ ...entry, isNew: !runningIds.has(entry.id) })),
+    changes: readChanges(input.stateDir)
+      .flatMap((change) => {
+        const id = text(change.id);
+        const sha = text(change.sha);
+        const changeStatus = CHANGE_STATUSES.find((known) => known === change.status);
+        if (id === "" || sha === "" || changeStatus === undefined) return [];
+        return [
+          {
+            id,
+            sha,
+            threadId: text(change.threadId),
+            notes: list(change.notes).filter((note) => typeof note === "string"),
+            status: changeStatus,
+            error: text(change.error),
+            approvedAt: text(change.approvedAt),
+            live: runningIds.has(`${id}:${sha}`),
+          },
+        ];
+      })
+      .sort((left, right) => left.approvedAt.localeCompare(right.approvedAt)),
+  };
+}
+
+/** Takes a change out. The scheduled watcher builds without it. False when it is landing or gone. */
+export function removeLocalChangeFile(stateDir: string, id: string): boolean {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) return false;
+  const file = NodePath.join(stateDir, "local-runtime", "changes", `${id}.json`);
+  const change = parseJson(readText(file));
+  if (change === null || change.status === "landing") return false;
+  NodeFS.rmSync(file, { force: true });
+  return true;
+}
+
+/** Runs the scheduled watcher now. If that fails, it still runs by itself within 2 minutes. */
+export function startLocalBuildWatcher(): void {
+  NodeChildProcess.execFile(
+    "schtasks",
+    ["/run", "/tn", "Leonidas-LocalRuntime-Watch"],
+    { windowsHide: true, timeout: 10_000 },
+    () => {},
+  );
 }

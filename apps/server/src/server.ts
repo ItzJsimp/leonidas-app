@@ -211,6 +211,7 @@ import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementService.ts";
+import * as RestartPauseService from "./orchestration-v2/RestartPauseService.ts";
 import * as BackgroundCommandLimitService from "./orchestration-v2/BackgroundCommandLimitService.ts";
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as KeepWarmService from "./orchestration-v2/KeepWarmService.ts";
@@ -591,7 +592,14 @@ const layerSystemCare = SystemCare.layer.pipe(
   Layer.provideMerge(layerOrchestrationV2Runtime),
   Layer.provide(layerWorkspace),
 );
-const layerLocalModels = LocalModelsService.layer.pipe(Layer.provideMerge(layerSystemCare));
+const layerRestartPause = RestartPauseService.layer.pipe(
+  Layer.provideMerge(layerOrchestrationV2Runtime),
+  Layer.provide(layerWorkspace),
+);
+const layerLocalModels = LocalModelsService.layer.pipe(
+  Layer.provideMerge(layerSystemCare),
+  Layer.provideMerge(layerRestartPause),
+);
 const layerSavedItemWorker = SavedItemExecution.layerWorker.pipe(
   Layer.provide(layerSavedItems),
   Layer.provide(Scheduler.layer),

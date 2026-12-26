@@ -2,7 +2,7 @@
 .SYNOPSIS
   Read or steer the release batch: status, pause, resume or ship now.
 .DESCRIPTION
-  release-batch.yml starts one team release after 2 hours of quiet on main (see docs/operations).
+  release-batch.yml starts a team release at about 8 AM and 8 PM Arizona time (see docs/operations).
   -Pause and -Resume set the repo variable RELEASE_PAUSED. -ShipNow starts the team release at once.
   -Status prints the pause flag, the newest release and the commits waiting for the next batch.
 #>
@@ -14,8 +14,8 @@ param(
 $ErrorActionPreference = 'Stop'
 switch ($Action) {
     'Pause' { & gh variable set RELEASE_PAUSED --body true -R $Repo; Write-Output 'paused: no release starts until Resume.' }
-    'Resume' { & gh variable set RELEASE_PAUSED --body false -R $Repo; Write-Output 'resumed: the next quiet window releases.' }
-    'ShipNow' { & gh workflow run team-release.yml -R $Repo; Write-Output 'started: team release (skips the quiet window and any pause).' }
+    'Resume' { & gh variable set RELEASE_PAUSED --body false -R $Repo; Write-Output 'resumed: the next release goes out at 8 AM or 8 PM Arizona time.' }
+    'ShipNow' { & gh workflow run team-release.yml -R $Repo; Write-Output 'started: team release (skips the schedule and any pause).' }
     'Status' {
         $paused = (& gh variable get RELEASE_PAUSED -R $Repo 2>$null)
         $last = (& gh release list -R $Repo --exclude-drafts --limit 1 --json tagName,publishedAt | ConvertFrom-Json)[0]

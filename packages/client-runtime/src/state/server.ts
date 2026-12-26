@@ -1473,6 +1473,12 @@ export function createServerEnvironmentAtoms<R, E>(
       concurrency: configConcurrency,
     }),
     updateServer,
+    restartPause: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:restart-pause",
+      tag: WS_METHODS.serverRestartPause,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     upsertKeybinding: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:upsert-keybinding",
       tag: WS_METHODS.serverUpsertKeybinding,

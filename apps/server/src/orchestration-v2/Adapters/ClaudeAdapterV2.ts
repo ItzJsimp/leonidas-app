@@ -10727,7 +10727,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 compileClaudeModelSelection(currentTurn.input.modelSelection).promptEffort,
               ),
               attachments: turnInput.message.attachments,
-              priority: "now",
+              // "now" cancels the running command. A server notice can wait for it to end.
+              priority: turnInput.message.createdBy === "system" ? "next" : "now",
               attachmentsDir,
               fileSystem,
               skills: yield* invocableSkillBodies(
@@ -10735,7 +10736,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 turnInput.message.text,
               ),
             });
-            yield* backgroundForegroundSubagents(existing);
+            if (turnInput.message.createdBy !== "system") {
+              yield* backgroundForegroundSubagents(existing);
+            }
             // The turn can end while the moves are answered. A steer offered
             // then would start a new turn the orchestrator never asked for, so
             // the steer fails and the orchestrator starts the follow-up turn.

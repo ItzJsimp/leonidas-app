@@ -64,16 +64,6 @@ if ($Branch) {
         Move-Item -LiteralPath (Join-Path $queue "$id.tmp") -Destination (Join-Path $queue "$id.json")
         "queued: $Branch as $id"
     }
-    # Opt-in hot apply: build the branch for the installed app now, while the gate still runs.
-    # The main checkout's stager is used because this worktree is removed after the landing.
-    try {
-        $t3 = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }
-        $stager = Join-Path (Split-Path -Parent $common) 'scripts/Stage-LocalRuntime.ps1'
-        if ((Test-Path -LiteralPath (Join-Path $t3 'userdata/local-runtime/enabled')) -and (Test-Path -LiteralPath $stager)) {
-            $tip = (git rev-parse "refs/heads/$Branch").Trim()
-            Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $stager, '-Sha', $tip
-        }
-    } catch { "stage skipped: $_" }
 }
 
 function Write-Result($entryId, $entry, [string]$status, [string]$sha = '', [string[]]$detail = @()) {
@@ -247,7 +237,7 @@ function Invoke-Land($file) {
                 try {
                     $t3 = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }
                     if (Test-Path -LiteralPath (Join-Path $t3 'userdata/local-runtime/enabled')) {
-                        Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'Stage-LocalRuntime.ps1'), '-Sha', $sha
+                        Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', (Join-Path $PSScriptRoot 'Watch-LocalRuntime.ps1')
                     }
                 } catch { $notes += "stage skipped: $_" }
                 return Write-Result $entryId $entry 'landed' $sha ($notes | Where-Object { $_ })
