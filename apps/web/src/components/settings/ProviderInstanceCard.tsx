@@ -47,7 +47,6 @@ import { DraftInput } from "../ui/draft-input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { AdvancedSettings } from "./AdvancedSettings";
 import { getSignInCountdown } from "./signInCountdown";
 import type {
   ProviderClientDefinition,
@@ -1205,19 +1204,23 @@ export function ProviderInstanceCard({
         </div>
       ) : null}
 
-      <SettingsSection
-        title="Extra settings"
+      <div
         inert={readOnly}
         aria-disabled={readOnly || undefined}
         className={readOnly ? "opacity-50 select-none" : undefined}
       >
-        <AdvancedSettings>
+        <FoldedSettingsSection
+          key={instanceId}
+          id={`provider-instance-${instanceId}-extra`}
+          title="Extra settings"
+          headerPlacement="outside"
+        >
           <ProviderEnvironmentSection
             environment={genericEnvironment}
             onChange={updateGenericEnvironment}
           />
-        </AdvancedSettings>
-      </SettingsSection>
+        </FoldedSettingsSection>
+      </div>
       {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
         <AcpSessionManagementSection
           environmentId={environmentId}
