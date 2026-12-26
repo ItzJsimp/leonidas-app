@@ -375,7 +375,9 @@ import { Button } from "../ui/button";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { ComposerOptionsButton } from "./ComposerOptionsButton";
 import { ComposerSnipButton, useDesktopSnips } from "./ComposerSnipButton";
+import { TraitsMenu } from "./TraitsPicker";
 import { toastManager } from "../ui/toast";
 import { AtSignIcon, CircleAlertIcon, PlayIcon, ShieldIcon, XIcon } from "lucide-react";
 import { proposedPlanTitle } from "@t3tools/shared/proposedPlanText";
@@ -426,6 +428,7 @@ import { serverEnvironment } from "../../state/server";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   ComposerFooterModeControls,
+  ComposerContextActions,
   ComposerFooterPrimaryActions,
   runtimeModeOptions,
 } from "./LeoComposerFooterControls";
@@ -506,6 +509,8 @@ export interface ChatComposerHandle {
 // --------------------------------------------------------------------------
 
 export interface ChatComposerProps {
+  /** The project choice of a new chat, in the bar of the box. */
+  projectPicker?: ReactNode;
   /** What the empty box says when nothing else needs saying. */
   idlePlaceholder?: string | undefined;
   composerDraftTarget: ScopedThreadRef | DraftId;
@@ -738,6 +743,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     restingControlsHost,
     restingControlsHaveLeadingContext,
     settingsControlsHost,
+    optionsRow,
     onRestingControlsVisibilityChange,
     getTimelineScrollableNode,
     isTimelineAtLogicalEnd,
@@ -4275,10 +4281,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : standaloneComposerImages;
   // Keep collapsed controls inside the input when workspace context is hidden.
   const composerControlsCollapsed = isComposerResting || isComposerCollapsedMobile;
-  const showInlineRestingControls = composerControlsCollapsed && restingControlsHost === null;
+  // The short bar keeps its controls beside Send, so none of them moves when the box rests.
+  const showInlineRestingControls =
+    optionsRow === null && composerControlsCollapsed && restingControlsHost === null;
   const composerControlsVisibleInStrip =
     composerControlsCollapsed && restingControlsHost !== null && restingControlsVisible;
-  const composerControlsHidden = composerControlsCollapsed && !restingControlsVisible;
+  const composerControlsHidden =
+    optionsRow === null && composerControlsCollapsed && !restingControlsVisible;
   if (composerControlsHidden && isComposerModelPickerOpen) {
     setIsComposerModelPickerOpen(false);
   }
@@ -4501,6 +4510,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // On the new chat screen the settings (permission, reply style) sit under the card, not in the bar.
   const settingsHost = showProviderUnavailable ? null : settingsControlsHost;
+  // On a phone each control is its own cell of the options row.
+  const optionsRowCells = optionsRow && isMobileViewport ? "contents" : undefined;
   const controlSize = composerControlsCollapsed || settingsHost ? "xs" : "sm";
   // The phone settings sheet has room for every control, so none folds away there.
   const restingHiddenBlockCount =
@@ -4525,6 +4536,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           size={controlSize}
+          inOptionsRow={optionsRow !== null}
           hidden={composerControlsHidden || restingHiddenBlockCount > 0}
           onToggleInteractionMode={toggleInteractionMode}
           onRuntimeModeChange={handleRuntimeModeChange}
@@ -4542,6 +4554,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           projectId={savedItemsProjectId}
           cwd={gitCwd}
           size="xs"
+          inOptionsRow={optionsRow !== null}
         />
       ),
     },
@@ -4599,6 +4612,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       environmentId={environmentId}
       compact={false}
       isComposerOwned
+      chevron={optionsRow !== null}
       reasoningColumn={providerReasoningColumn}
       disabled={providerCatalogPending || isSendBusy}
       {...(routeKind === "draft" && supportsMultipleModels
@@ -4620,23 +4634,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           : selectedModelForPickerWithCustomFallback
       }
       speedIcon={modelTraits.speedIcon}
-      effortLabel={modelTraits.effortLabel}
+      effortLabel={optionsRow ? undefined : modelTraits.effortLabel}
       lockedProvider={lockedProvider}
       lockedContinuationGroupKey={lockedContinuationGroupKey}
       instanceEntries={providerInstanceEntries}
       keybindings={keybindings}
       modelOptionsByInstance={modelOptionsByInstance}
-      size={composerControlsCollapsed ? "xs" : "sm"}
+      size={composerControlsCollapsed && !optionsRow ? "xs" : "sm"}
       triggerClassName={cn(
+        optionsRow && isComposerResting && "@max-[640px]/composer-surface:hidden",
         // Phone width: icon only, so the model name never cuts to one letter.
         "@max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[400px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
-        composerControlsCollapsed
-          ? cn(
-              "min-w-13 shrink text-xs!",
-              !showInlineRestingControls &&
-                "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
-            )
-          : "-ms-2.5 min-w-13",
+        optionsRow
+          ? "min-w-13"
+          : composerControlsCollapsed
+            ? cn(
+                "min-w-13 shrink text-xs!",
+                !showInlineRestingControls &&
+                  "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
+              )
+            : "-ms-2.5 min-w-13",
       )}
       terminalOpen={terminalOpen}
       open={isComposerModelPickerOpen}
@@ -4660,6 +4677,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       onOpenProviderSetup={onOpenProviderSetup}
     />
   );
+  const effortControl =
+    optionsRow && traitPersistenceTarget && multipleModelSelections === null ? (
+      <TraitsMenu
+        traits={modelTraits}
+        instanceId={selectedInstanceId}
+        {...traitPersistenceTarget}
+        model={selectedModel}
+        onPromptChange={setPromptFromTraits}
+        isComposerOwned
+        disabled={providerCatalogPending || isSendBusy}
+        triggerClassName={isComposerResting ? "@max-[640px]/composer-surface:hidden" : undefined}
+      />
+    ) : null;
   const composerControls = showProviderUnavailable ? (
     <ComposerControl
       type="button"
@@ -4696,24 +4726,31 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onOpen={() => setIsComposerModelPickerOpen(true)}
         />
       </div>
-      <div className="shrink-0 overflow-hidden rounded-xl border border-border py-1">
-        <PhonePermissionRows
-          mode={compatibleRuntimeMode}
-          options={compatibleRuntimeModeOptions}
-          onModeChange={handleRuntimeModeChange}
-          interactionMode={interactionMode}
-          showPlanToggle={planModeUiEnabled}
-          onTogglePlan={toggleInteractionMode}
-        />
-        <ComposerReplyStyleControl
-          row
-          threadRef={routeThreadRef}
-          serverValue={activeThreadShell?.replyStyle}
-          environmentId={routeThreadRef.environmentId}
-          projectId={savedItemsProjectId}
-          cwd={gitCwd}
-        />
-      </div>
+      {optionsRow ? null : (
+        <div className="shrink-0 overflow-hidden rounded-xl border border-border py-1">
+          <PhonePermissionRows
+            mode={compatibleRuntimeMode}
+            options={compatibleRuntimeModeOptions}
+            onModeChange={handleRuntimeModeChange}
+            interactionMode={interactionMode}
+            showPlanToggle={planModeUiEnabled}
+            onTogglePlan={toggleInteractionMode}
+          />
+          <ComposerReplyStyleControl
+            row
+            threadRef={routeThreadRef}
+            serverValue={activeThreadShell?.replyStyle}
+            environmentId={routeThreadRef.environmentId}
+            projectId={savedItemsProjectId}
+            cwd={gitCwd}
+          />
+        </div>
+      )}
+    </>
+  ) : optionsRow ? (
+    <>
+      {modelPicker}
+      {effortControl}
     </>
   ) : (
     <>
@@ -5663,6 +5700,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         flushSync(() => {
           setIsComposerScrollCollapsed(false);
           setIsComposerFocused(true);
+          // These menus hang from the row under the box.
+          if (command !== "composer.effort") optionsRow?.onOpenChange(true);
         });
         const shell = composerFormRef.current?.closest('[data-slot="composer-shell"]');
         const trigger = Array.from(
@@ -5787,6 +5826,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
       setIsComposerScrollCollapsed,
+      optionsRow,
     ],
   );
 
@@ -5841,6 +5881,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // Render
   // ------------------------------------------------------------------
+  const contextActions = (
+    <ComposerContextActions
+      activeVelocitySummary={context.velocity}
+      activeThreadTarget={routeKind === "server" ? routeThreadRef : null}
+      activeContextWindow={activeContextWindow}
+      activeThreadModelDisplayName={activeThreadModelDisplayName}
+      compactDisabled={compactDisabled || noProviderAvailable || isSendBusy || isConnecting}
+      compactDisabledReason={resolvedCompactDisabledReason}
+      {...(compactCommandAvailable ? { onCompactContext: compactThreadContext } : {})}
+      onLightCopy={onLightCopy}
+      lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
+      onHandoff={onHandoff}
+      handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
+      showHandoffButton={optionsRow === null}
+    />
+  );
   const attachActions = showComposerAttachAction ? (
     <>
       <input
@@ -5866,6 +5922,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         skills={selectedProviderSkills}
         onSelectSkill={onSelectSkill}
         autoPick={autoPick}
+        showTakeSnip={optionsRow !== null}
         renderLibrary={renderPromptLibrary}
       />
       <ComposerSavedItems
@@ -5879,7 +5936,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         threadId={routeKind === "server" ? activeThreadId : null}
         sheet={savedItemsSheet}
       />
-      <ComposerSnipButton onSnip={onSnipFile} />
+      {optionsRow ? null : <ComposerSnipButton onSnip={onSnipFile} />}
     </>
   ) : null;
   return (
@@ -6009,14 +6066,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ? createPortal(
             <div
               data-chat-composer-settings-controls="true"
-              className="flex min-w-0 items-center gap-1 font-normal text-muted-foreground/70 [&_button]:text-xs!"
+              className={cn(
+                "flex min-w-0 items-center gap-1 font-normal text-muted-foreground/70 [&_button]:text-xs!",
+                optionsRowCells,
+              )}
             >
-              {/* Reply style, then permission, as in the approved design. */}
-              {restingBlockDefs.toReversed().map((def) => (
+              {/* Reply style, then permission, as in the approved design. The options row has access first. */}
+              {(optionsRow ? restingBlockDefs : restingBlockDefs.toReversed()).map((def) => (
                 <div
                   key={def.id}
                   data-settings-block={def.id}
-                  className="flex shrink-0 items-center"
+                  className={cn("flex shrink-0 items-center", optionsRowCells)}
                 >
                   {def.content}
                 </div>
@@ -6829,8 +6889,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : showPlanFollowUpPrompt && activeProposedPlan
                               ? "Type changes to the plan, or leave this empty to build it"
                               : projectSelectionRequired
-                                ? "Choose a project above to start a chat"
-                                : phase === "disconnected"
+                                ? optionsRow
+                                  ? "Choose a project to start a chat"
+                                  : "Choose a project above to start a chat"
+                                : phase === "disconnected" && optionsRow === null
                                   ? DISCONNECTED_COMPOSER_PLACEHOLDER
                                   : (props.idlePlaceholder ??
                                     "Ask anything. Type @ to add files, $ to use a skill, or / for commands.")
@@ -6934,17 +6996,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     )}
                   >
                     <div
-                      ref={expandedControlsLayout.attachControls}
+                      ref={optionsRow ? undefined : expandedControlsLayout.attachControls}
                       data-chat-composer-controls="left"
                       data-chat-composer-footer-controls="true"
                       className={cn(
                         "relative -m-1 -ms-3.5 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 ps-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                         isComposerResting && "hidden",
+                        optionsRow && "max-sm:[&_button]:h-11 max-sm:[&_button]:min-w-11",
                       )}
                     >
                       {isMobileViewport && !showProviderUnavailable ? (
                         <>
                           {attachActions}
+                          {props.projectPicker}
                           <PhoneChatSettings
                             model={
                               resolveContextWindowModelDisplayName(
@@ -6953,6 +7017,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ) ?? "Model"
                             }
                             effort={modelTraits.effortLabel ?? null}
+                            stacked={optionsRow !== null}
                             // The model command opens the picker, which lives in this sheet.
                             open={isPhoneSettingsOpen || isComposerModelPickerOpen}
                             onOpenChange={setIsPhoneSettingsOpen}
@@ -6962,7 +7027,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             workspace={props.phoneWorkspaceRows}
                           />
                         </>
-                      ) : composerControlsCollapsed ? null : (
+                      ) : composerControlsCollapsed ? null : optionsRow ? (
+                        <>
+                          {attachActions}
+                          {props.projectPicker}
+                        </>
+                      ) : (
                         composerControls
                       )}
                     </div>
@@ -6975,17 +7045,34 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       data-chat-composer-primary-actions-compact={
                         isComposerPrimaryActionsCompact ? "true" : "false"
                       }
-                      className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
+                      className={cn(
+                        "flex flex-nowrap items-center justify-end",
+                        optionsRow
+                          ? "min-w-0 gap-1 max-sm:gap-0 max-sm:[&_button]:h-11 max-sm:[&_button]:min-w-11"
+                          : "shrink-0 gap-2",
+                      )}
                     >
-                      {isMobileViewport ? null : attachActions}
+                      {isMobileViewport || (optionsRow && !isComposerResting)
+                        ? null
+                        : attachActions}
+                      {optionsRow ? (
+                        <>
+                          {routeKind === "draft" ? null : contextActions}
+                          {isMobileViewport && !showProviderUnavailable ? null : composerControls}
+                          {settingsControlsHost ? (
+                            <ComposerOptionsButton
+                              open={optionsRow.open}
+                              fullAccess={compatibleRuntimeMode === "full-access"}
+                              onOpenChange={optionsRow.onOpenChange}
+                            />
+                          ) : null}
+                        </>
+                      ) : null}
                       {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
+                      {optionsRow ? null : contextActions}
                       <ComposerFooterPrimaryActions
                         compact={isComposerResting || isComposerPrimaryActionsCompact}
                         canOperateThread={canOperateThread}
-                        activeVelocitySummary={context.velocity}
-                        activeThreadTarget={routeKind === "server" ? routeThreadRef : null}
-                        activeContextWindow={activeContextWindow}
-                        activeThreadModelDisplayName={activeThreadModelDisplayName}
                         pendingAction={pendingPrimaryAction}
                         isRunning={phase === "running"}
                         canInterrupt={canInterrupt}
@@ -7029,17 +7116,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         compactBeforeSendTokens={props.resumeCompactionTokens}
                         keepFullHistory={props.keepFullHistory}
                         onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-                        compactDisabled={
-                          compactDisabled || noProviderAvailable || isSendBusy || isConnecting
-                        }
-                        compactDisabledReason={resolvedCompactDisabledReason}
-                        {...(compactCommandAvailable
-                          ? { onCompactContext: compactThreadContext }
-                          : {})}
-                        onLightCopy={onLightCopy}
-                        lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
-                        onHandoff={onHandoff}
-                        handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
                       />
                     </div>
                   </div>

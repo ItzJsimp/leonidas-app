@@ -1,5 +1,5 @@
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
-import { BoxIcon } from "lucide-react";
+import { BoxIcon, ChevronDownIcon } from "lucide-react";
 import { PHONE_ROW_CLASS, PhoneRowContent } from "./phoneSettingsRow";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -102,6 +102,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerClassName?: string;
   /** The trigger is a row of the phone chat settings sheet. */
   row?: boolean;
+  /** Ends the trigger with an arrow, like the other choices beside it. */
+  chevron?: boolean;
   /** Composer-only: a column shown right of the model list, such as the effort levels. */
   reasoningColumn?: ReactNode;
   /** Aggregate settings can show a neutral value without claiming one provider is selected. */
@@ -379,6 +381,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 </span>
               </span>
             ) : null}
+            {props.chevron ? <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" /> : null}
           </span>
         )}
       </PopoverTrigger>
