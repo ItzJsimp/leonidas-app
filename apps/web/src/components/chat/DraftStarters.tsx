@@ -41,16 +41,19 @@ export function DraftStarters({
     now: agenda.now,
   });
   return (
-    <ul aria-label="Example starts" className="mt-4 flex flex-wrap justify-center gap-2">
+    <ul
+      aria-label="Example starts" // One row always. A phone scrolls it sideways, so the words stay readable.
+      className="mt-4 flex justify-center gap-2 max-sm:pointer-events-auto max-sm:justify-start max-sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
       {starters.map((starter) => {
         const Icon = ICONS[starter.kind];
         return (
-          <li key={starter.label} className="min-w-0 max-w-full">
+          <li key={starter.label} className="min-w-0 max-sm:shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="pointer-events-auto max-w-full max-sm:h-11"
+              className="pointer-events-auto max-w-full max-sm:h-11 max-sm:max-w-56"
               onClick={() => onPick(starter.prompt)}
             >
               <Icon aria-hidden="true" />
