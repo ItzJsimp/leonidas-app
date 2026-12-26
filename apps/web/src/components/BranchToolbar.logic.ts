@@ -81,8 +81,8 @@ export function shouldShowComposerContextStrip(input: {
 
 /**
  * Reply style and permission sit at the right end of the strip under the card on the new chat
- * screen. Anywhere else, or when the strip is hidden, they stay in the composer bar so the user
- * can always reach them.
+ * screen, and in every chat while projects come first. Anywhere else, or when the strip is hidden,
+ * they stay in the composer bar so the user can always reach them.
  */
 export function shouldHostSettingsInStrip(input: {
   isDraftHeroState: boolean;
