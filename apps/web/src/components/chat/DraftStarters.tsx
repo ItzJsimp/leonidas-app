@@ -1,5 +1,4 @@
 import type { DraftId } from "~/composerDraftStore";
-import { CalendarIcon, ListChecksIcon, MailIcon } from "lucide-react";
 
 import { useAgendaEvents } from "~/components/calendar/useCalendar";
 import { useMailboxes, useMailList } from "~/components/mail/useMail";
@@ -11,9 +10,7 @@ import { taskBoardWorkspaceQuery } from "~/state/taskBoard";
 import { Button } from "../ui/button";
 import { buildDraftStarters } from "./draftStarters.logic";
 
-const ICONS = { mail: MailIcon, calendar: CalendarIcon, task: ListChecksIcon };
-
-/** Three starts above an empty message box. A tap fills the box and sends nothing. */
+/** Three quiet starts beside an empty message box. A tap fills the box and sends nothing. */
 export function DraftStarters({
   draftId,
   onPick,
@@ -42,26 +39,26 @@ export function DraftStarters({
   });
   return (
     <ul
-      aria-label="Example starts" // One row always. A phone scrolls it sideways, so the words stay readable.
-      className="mt-4 flex justify-center gap-2 max-sm:pointer-events-auto max-sm:justify-start max-sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      aria-label="Example starts"
+      // One row always. A phone scrolls it sideways, so the words stay readable.
+      className="mt-2 flex justify-center max-sm:pointer-events-auto max-sm:justify-start max-sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      {starters.map((starter) => {
-        const Icon = ICONS[starter.kind];
-        return (
-          <li key={starter.label} className="min-w-0 max-sm:shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="pointer-events-auto max-w-full max-sm:h-11 max-sm:max-w-56"
-              onClick={() => onPick(starter.prompt)}
-            >
-              <Icon aria-hidden="true" />
-              <span className="truncate">{starter.label}</span>
-            </Button>
-          </li>
-        );
-      })}
+      {starters.map((starter) => (
+        <li
+          key={starter.label}
+          className="min-w-0 border-border border-l first:border-l-0 max-sm:shrink-0"
+        >
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="sm"
+            className="pointer-events-auto max-w-full max-sm:h-11 max-sm:max-w-56"
+            onClick={() => onPick(starter.prompt)}
+          >
+            <span className="truncate">{starter.label}</span>
+          </Button>
+        </li>
+      ))}
     </ul>
   );
 }

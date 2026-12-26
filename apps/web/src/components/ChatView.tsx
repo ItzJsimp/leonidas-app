@@ -11550,7 +11550,8 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectRef={activeProjectRef}
                           activeProjectTitle={activeProject?.title ?? null}
                         />
-                        {draftId ? (
+                        {/* A phone has its box at the bottom, so the starts stay above it. */}
+                        {draftId && isMobileViewport ? (
                           <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
                         ) : null}
                       </div>
@@ -11903,6 +11904,11 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </ComposerSurface.Shell>
                     <div aria-hidden className="h-4 sm:h-5" />
+                    {isDraftHeroState && draftId && !isMobileViewport ? (
+                      <div className="absolute inset-x-0 top-full">
+                        <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </div>
