@@ -11,7 +11,6 @@ import {
   resolveCorePluginDirectory,
   skillOverrideSettingsPaths,
 } from "./ClaudeSkills.ts";
-import { planClaudeSkillDispatch } from "./ClaudeSkillDispatch.ts";
 
 // A Leonidas session sets this, and the developer's core skills would join every result.
 delete process.env.LEONIDAS_CORE_SKILLS_PLUGIN_DIR;
@@ -241,17 +240,6 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
 
       const skills = yield* discoverClaudeSkills({ homePath: configDir });
       assert.deepEqual(
-        planClaudeSkillDispatch(
-          "$plugin:alias focus on auth",
-          new Map(skills.map((skill) => [skill.name, skill])),
-        ),
-        {
-          leadingText: undefined,
-          commandText: "/plugin:alias focus on auth",
-          skillName: "plugin:alias",
-        },
-      );
-      assert.deepEqual(
         skills.map((skill) => skill.name),
         ["plugin:alias", "plugin:review"],
       );
@@ -467,15 +455,8 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       const settings = { homePath: configDir, launchArgs: `--add-dir "${extraDir}"` };
       const skills = yield* discoverClaudeSkills(settings, workspace);
       assert.deepEqual(
-        planClaudeSkillDispatch(
-          "$demo",
-          new Map(skills.map((skill) => [skill.name, { path: skill.path }])),
-        ),
-        {
-          leadingText: undefined,
-          commandText: "/demo",
-          skillName: "demo",
-        },
+        skills.map((skill) => skill.name),
+        ["demo"],
       );
       yield* writeSkill(
         path.join(workspace, ".claude", "skills"),

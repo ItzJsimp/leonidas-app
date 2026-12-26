@@ -174,30 +174,6 @@ export const aiosUsageShapeQuery = createEnvironmentRpcQueryAtomFamily(connectio
   idleTtlMs: 60_000,
 });
 
-export const taskBoardHomeWeatherQuery = createEnvironmentRpcQueryAtomFamily(
-  connectionAtomRuntime,
-  {
-    label: "environment-data:task-board:home-weather",
-    tag: WS_METHODS.taskBoardHomeWeather,
-    staleTimeMs: 10 * 60_000,
-    idleTtlMs: 10 * 60_000,
-  },
-);
-
-export const taskBoardHomeNewsQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
-  label: "environment-data:task-board:home-news",
-  tag: WS_METHODS.taskBoardHomeNews,
-  staleTimeMs: 15 * 60_000,
-  idleTtlMs: 15 * 60_000,
-});
-
-export const ponytailUsageQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
-  label: "environment-data:ponytail:usage",
-  tag: WS_METHODS.ponytailUsage,
-  staleTimeMs: 30_000,
-  idleTtlMs: 5 * 60_000,
-});
-
 /** Lists Ponytail's Codex hooks, or approves them when the user clicks Approve. */
 export const ponytailCodexHooks = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:ponytail:codex-hooks",
