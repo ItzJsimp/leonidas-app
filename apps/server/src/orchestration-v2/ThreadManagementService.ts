@@ -110,6 +110,7 @@ export function existingThreadIdsForCommand(
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
+    case "automation_run.request":
       return [command.parentThreadId];
     case "thread.created.record":
       return command.parentThreadId === command.targetThreadId
@@ -673,6 +674,10 @@ const make = Effect.gen(function* () {
             }),
           ),
         );
+      case "automation_run.request":
+        // The record of a run that could not start must not be refused for the same reason.
+        if (command.failure !== undefined) return Effect.void;
+      // falls through
       case "delegated_task.request":
         return orchestrator.getThreadRecords(command.parentThreadId, []).pipe(
           Effect.flatMap((parent) =>

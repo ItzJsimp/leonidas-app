@@ -139,6 +139,7 @@ describe("runMigrations", () => {
         [74, "ThreadDeepNotes"],
         [75, "ProjectionProjectsSharedFolder"],
         [76, "ScheduledTaskFailures"],
+        [77, "ScheduledTaskReportsToProject"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
       const created = yield* sql<{ readonly name: string }>`
