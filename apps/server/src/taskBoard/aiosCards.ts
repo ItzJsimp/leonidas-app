@@ -1411,6 +1411,8 @@ export function discoverProjects(
         NodeFS.readFileSync(NodePath.join(dir, "project.md"), "utf8"),
       );
       // The frontmatter name is the display name; the heading is a document title.
+      // `hidden: true` keeps a folder out of the project list (an archive or a documents-only folder).
+      if (String(parsed?.fields.hidden).toLowerCase() === "true") continue;
       const field = parsed?.fields.name;
       name =
         (typeof field === "string" ? field.trim() : "") ||

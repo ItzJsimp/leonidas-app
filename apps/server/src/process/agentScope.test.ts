@@ -1,6 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- fake systemd binaries live in a temp dir.
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -73,7 +72,9 @@ const withFakeSystemd = <A, E>(
   { oomPolicy = true }: { readonly oomPolicy?: boolean } = {},
 ) =>
   Effect.gen(function* () {
-    const bin = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-agent-scope-"));
+    // The faked Linux PATH splits on ":", which cuts off a Windows drive letter, so the fake
+    // binaries must be on the drive the test runs from.
+    const bin = NodeFS.mkdtempSync(NodePath.resolve("t3-agent-scope-"));
     for (const name of ["systemd-run", "systemctl", "agent"]) {
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }

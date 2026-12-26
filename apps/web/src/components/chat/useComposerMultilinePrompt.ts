@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { observeResize } from "../../lib/observeResize";
 
 export function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
@@ -33,11 +34,22 @@ export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
     measure();
     const editor = body.querySelector<HTMLElement>('[data-testid="composer-editor"]');
     const stopObserving = observeResize(editor ? [body, editor] : body, measure);
-    const mutationObserver = new MutationObserver(measure);
+    // Reading layout inside the key event forces a second layout per key. Measure in the frame
+    // instead, after every change of that event, and commit before it paints.
+    const view = body.ownerDocument.defaultView ?? window;
+    let frame: number | null = null;
+    const mutationObserver = new MutationObserver(() => {
+      if (frame !== null) return;
+      frame = view.requestAnimationFrame(() => {
+        frame = null;
+        flushSync(measure);
+      });
+    });
     mutationObserver.observe(body, { childList: true, characterData: true, subtree: true });
     return () => {
       stopObserving();
       mutationObserver.disconnect();
+      if (frame !== null) view.cancelAnimationFrame(frame);
     };
   }, [body]);
 

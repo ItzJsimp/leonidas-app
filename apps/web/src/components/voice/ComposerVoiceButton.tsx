@@ -7,7 +7,7 @@ import {
 import { VoiceError, type EnvironmentId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { MicIcon, SquareIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironmentQuery } from "../../state/query";
 import { scribeLive, scribeStart, scribeStop } from "../../state/scribe";
@@ -37,14 +37,14 @@ import { voiceTake, type VoiceTake } from "./voiceTake";
 
 const isVoiceError = Schema.is(VoiceError);
 
-export function ComposerVoiceButton({
+export const ComposerVoiceButton = memo(function ComposerVoiceButton({
   environmentId,
   disabled,
   onText,
   globalTrigger = false,
   onHoldChange,
   captureTargetKey,
-  captureKeyterms,
+  getCaptureKeyterms,
 }: {
   environmentId: EnvironmentId;
   disabled: boolean;
@@ -55,8 +55,8 @@ export function ComposerVoiceButton({
   onHoldChange?: (held: boolean) => void;
   /** Originating chat composer target key for Composer capture streaming. */
   captureTargetKey?: string | undefined;
-  /** Context keyterms (project, git branch, @-files) passed to live STT. */
-  captureKeyterms?: readonly string[] | undefined;
+  /** Reads the context keyterms (project, git branch, @-files) for live STT when a take starts. */
+  getCaptureKeyterms?: (() => readonly string[]) | undefined;
 }) {
   const [state, setState] = useState<"idle" | "starting" | "listening" | "writing" | "done">(
     "idle",
@@ -117,7 +117,7 @@ export function ComposerVoiceButton({
                   mode: "toggle",
                   capture: true,
                   targetKey: captureTargetKey,
-                  keyterms: captureKeyterms ? [...captureKeyterms] : undefined,
+                  keyterms: getCaptureKeyterms ? [...getCaptureKeyterms()] : undefined,
                 }
               : { mode: "toggle" },
           })
@@ -429,4 +429,4 @@ export function ComposerVoiceButton({
       </Dialog>
     </>
   );
-}
+});
