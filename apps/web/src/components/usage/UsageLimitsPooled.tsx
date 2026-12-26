@@ -285,18 +285,21 @@ function PoolSegment({
           aria-hidden
           className="absolute inset-0 flex items-center justify-center text-3xs leading-none font-semibold text-foreground/80 tabular-nums @2xl/pool:hidden"
         >
-          {index}
+          {showAccountName ? index : null}
         </span>
         <div className="relative hidden h-full min-w-0 items-center gap-1.5 px-2 text-xs @2xl/pool:flex">
+          {/* With one account, the big number beside the bar already says the percent. */}
           {showAccountName ? (
-            <AccountName
-              account={account}
-              className="min-w-0 truncate font-medium text-foreground"
-            />
-          ) : null}{" "}
-          <span className="shrink-0 font-semibold text-foreground tabular-nums">
-            {percentText(window.usedPercent)}
-          </span>{" "}
+            <>
+              <AccountName
+                account={account}
+                className="min-w-0 truncate font-medium text-foreground"
+              />{" "}
+              <span className="shrink-0 font-semibold text-foreground tabular-nums">
+                {percentText(window.usedPercent)}
+              </span>{" "}
+            </>
+          ) : null}
           {/* Countdown and badge get their own plate: fill and hatching run under them otherwise. */}
           <span className="ms-auto flex shrink-0 items-center gap-1.5 rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs text-foreground tabular-nums">
             {resetsIn ?? ""}
@@ -316,7 +319,14 @@ function PoolSegment({
           </span>
         </div>
       </PopoverTrigger>
-      <LegendRow account={account} window={window} color={color} now={now} index={index} />
+      <LegendRow
+        account={account}
+        window={window}
+        color={color}
+        now={now}
+        index={index}
+        showAccountName={showAccountName}
+      />
       {account.redeem ? (
         <RedeemableSegmentPopup
           account={account}
@@ -345,7 +355,8 @@ function PoolSegment({
 /**
  * Below the strip at narrow widths: one row per account in bar order, carrying
  * the text the segment has no room for. Tapping a row opens the same popover
- * as its segment, so the two are one control with two handles.
+ * as its segment, so the two are one control with two handles. One account
+ * alone shows only its reset: the card already has the name and the percent.
  */
 function LegendRow({
   account,
@@ -353,34 +364,41 @@ function LegendRow({
   color,
   now,
   index,
+  showAccountName,
 }: {
   readonly account: LimitAccount;
   readonly window: LimitPoolMember["window"];
   readonly color: string;
   readonly now: number;
   readonly index: number;
+  readonly showAccountName: boolean;
 }) {
   const resetsIn = formatResetsIn(window, now);
   const credits = account.limits.resetCredits?.availableCount ?? 0;
+  if (!showAccountName && !resetsIn && !credits) return null;
   return (
     <PopoverTrigger
       style={{ gridColumn: "1 / -1", gridRow: index + 1 }}
       render={<Button variant="ghost" size="compact" />}
       className="min-w-0 @2xl/pool:hidden"
     >
-      <span className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-3xs leading-none font-semibold text-foreground/80 tabular-nums">
-        <span
-          aria-hidden
-          className="absolute inset-0 rounded-sm opacity-35"
-          style={{ backgroundColor: color }}
-        />
-        <span className="sr-only">Segment </span>
-        <span className="relative">{index}</span>
-      </span>
-      <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">
-        {percentText(window.usedPercent)}
-      </span>
+      {showAccountName ? (
+        <>
+          <span className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-3xs leading-none font-semibold text-foreground/80 tabular-nums">
+            <span
+              aria-hidden
+              className="absolute inset-0 rounded-sm opacity-35"
+              style={{ backgroundColor: color }}
+            />
+            <span className="sr-only">Segment </span>
+            <span className="relative">{index}</span>
+          </span>
+          <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
+          <span className="shrink-0 font-semibold text-foreground tabular-nums">
+            {percentText(window.usedPercent)}
+          </span>
+        </>
+      ) : null}
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
         {resetsIn?.replace("resets in ", "↻ ") ?? ""}
         {credits ? (

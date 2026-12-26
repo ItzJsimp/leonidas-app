@@ -32,7 +32,7 @@ vi.mock("~/components/taskBoard/DirectionSection", () => ({
 }));
 vi.mock("~/teach/Starts", () => ({ Starts: () => null }));
 vi.mock("./skillQueries", () => ({
-  useMissingNeeds: () => ({}),
+  useMissingNeeds: () => ({ "plan-my-time": ["scripts/New-Plan.ps1"] }),
   useSkillUpdates: () => ({ updates: { "grill-me": "hash-2" }, refresh: vi.fn() }),
   useSkillDetail: () => ({ data: undefined, isPending: true, refresh: vi.fn() }),
 }));
@@ -60,4 +60,14 @@ it("hides the mark once the user chose Keep mine for that core version", async (
   expect(page.getByText("Update", { exact: true }).query()).toBeNull();
   void screen;
   localStorage.clear();
+});
+
+it("lists only the skills that need setup from the header link", async () => {
+  localStorage.clear();
+  await using _screen = await render(
+    <SkillsLibrary tabs={[{ id: "skills", label: "Library" }]} onSelectTab={vi.fn()} />,
+  );
+  await page.getByRole("button", { name: "1 needs setup" }).click();
+  await expect.element(page.getByRole("button", { name: /Plan My Time/ })).toBeVisible();
+  expect(page.getByRole("button", { name: /Implement/ }).query()).toBeNull();
 });

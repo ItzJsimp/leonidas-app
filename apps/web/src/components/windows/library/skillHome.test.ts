@@ -40,10 +40,9 @@ describe("buildSkillHome", () => {
     { "to-spec": ["scripts/New-Task.ps1"] },
   );
 
-  it("counts ready, made by you and needs setup", () => {
+  it("lists made by you and needs setup", () => {
     expect(home.total).toBe(5);
-    expect(home.needsSetup).toBe(1);
-    expect(home.ready).toBe(4);
+    expect(home.needsSetup.map((s) => s.name)).toEqual(["to-spec"]);
     expect(home.mine.map((s) => s.name)).toEqual(["weekly-review"]);
   });
   it("keeps starred and recent in stored order and drops unknown names", () => {
