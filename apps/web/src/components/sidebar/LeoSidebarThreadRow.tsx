@@ -108,6 +108,8 @@ import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 import { getTriggerDisplayModelLabel } from "../chat/providerIconUtils";
 import { useRowTouchGestures } from "../Sidebar.touch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
+import { ChatState, chatStateLabel } from "./ChatState";
+import { chatRowState } from "./projectList.logic";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { draftSurfaceClassName, dropVerbBadge, draftPenClassName } from "./LeoSidebarDraftBlock";
 import { CSS } from "@dnd-kit/utilities";
@@ -457,7 +459,8 @@ export function ReplyStatusMark({ mark }: { mark: "done" | "need-you" | null }) 
 
 export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   thread: SidebarThreadSummary;
-  variant: "card" | "slim";
+  /** calm = the main column: title, state and time. The menu and the hover card hold the rest. */
+  variant: "card" | "slim" | "calm";
   // Settled rows un-settle, snoozed rows wake, and cards settle.
   variantAction: SidebarSweepAction;
   // False on environments whose server predates thread.settle/unsettle:
@@ -567,6 +570,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
     [thread.environmentId, thread.id],
   );
   const threadKey = scopedThreadKey(threadRef);
+  const calm = variant === "calm";
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   useEffect(() => {
     if (!canOperateThread && isRenaming) onCancelRename();
@@ -670,13 +674,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   // Background work always recedes when it is not selected: an unread parent
   // completion must not pull a still-working thread back into the foreground.
   // Ready and action-required rows keep their unread and wake prominence.
-  const shouldRecede = shouldRecedeSidebarThread({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const shouldRecede =
+    !calm &&
+    shouldRecedeSidebarThread({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   // Status hues follow the system-wide convention set by sidebar v1 and the
   // mobile Live Activity/widgets (amber approval, indigo input, sky working)
   // so a thread reads the same color everywhere it surfaces.
@@ -1015,13 +1021,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left select-none touch-pan-y",
     variantAction === "unsettle" &&
+      !calm &&
       !props.isActive &&
       "[&:not(:hover):not(:focus-within)_*]:text-secondary-label",
     props.isActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
-        : hasUnsentDraft
+        : hasUnsentDraft && !calm
           ? cn(draftSurfaceClassName, "text-sidebar-foreground")
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
@@ -1033,6 +1040,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     // A colored edge marks rows waiting on the user, in their status hue.
     needsUserRailClassName &&
+      !calm &&
       cn(
         "before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full",
         needsUserRailClassName,
@@ -1081,9 +1089,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
       </span>
     ) : null;
 
+  const chatState = chatRowState(thread, lastVisitedAt);
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: topStatus?.label ?? null,
+    statusLabel: calm ? chatStateLabel(chatState) : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1255,6 +1264,84 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
         Session {session}
       </Badge>
     ) : null;
+
+  if (calm) {
+    return (
+      <li
+        data-thread-item={threadKey}
+        {...sortableRootProps}
+        {...(fileDropHandlers ?? {})}
+        className={cn(
+          "relative list-none [content-visibility:auto] [contain-intrinsic-size:auto_32px] max-sm:[contain-intrinsic-size:auto_44px] pointer-coarse:[contain-intrinsic-size:auto_44px]",
+          sortable?.isDragging && "z-20",
+        )}
+      >
+        {swipeReveal}
+        <Tooltip disabled={sortable?.isDragging}>
+          <TooltipTrigger
+            render={
+              <div
+                ref={rowFrameRef}
+                className={cn(
+                  rowSurfaceClassName,
+                  "flex h-8 items-center gap-2 px-2 text-sm max-sm:h-11 pointer-coarse:h-11",
+                )}
+                {...touch.handlers}
+                onClick={handleClick}
+                onDoubleClick={handleDoubleClick}
+                onContextMenu={handleContextMenu}
+              />
+            }
+          >
+            {/* The row's button sits beside its controls, not around them (axe nested-interactive). */}
+            <div
+              ref={setRowElement}
+              role="button"
+              tabIndex={0}
+              aria-label={accessibility.label}
+              aria-current={accessibility.current}
+              data-testid="sidebar-row-calm"
+              aria-busy={isRegeneratingTitle || undefined}
+              className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onKeyDown={handleKeyDown}
+            >
+              {accessibleTitle}
+            </div>
+            {isRenaming ? (
+              title
+            ) : (
+              <span
+                aria-hidden
+                dir="auto"
+                className={cn("min-w-0 flex-1 truncate", isRegeneratingTitle && "opacity-55")}
+              >
+                {thread.title}
+              </span>
+            )}
+            {sortable?.isDragging ? (
+              dragDestination
+            ) : (
+              <span aria-hidden className="flex shrink-0 items-center gap-2">
+                <ChatState state={chatState} />
+                <span
+                  data-row-part="time"
+                  className="min-w-6.5 text-right text-xs text-sidebar-muted-foreground tabular-nums"
+                >
+                  {variantAction === "unsnooze" && props.snoozeWakeLabelText !== null
+                    ? props.snoozeWakeLabelText
+                    : variantAction === "unsettle"
+                      ? settledTimeLabel(thread)
+                      : threadTimeLabel(thread)}
+                </span>
+              </span>
+            )}
+            {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
+          </TooltipTrigger>
+          {detailsTooltip}
+        </Tooltip>
+      </li>
+    );
+  }
 
   if (variant === "slim") {
     return (

@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildProjectList } from "./projectList.logic";
+import { buildProjectList, chatRowState } from "./projectList.logic";
 
 const NOW = Date.parse("2026-12-24T12:00:00.000Z");
 
@@ -80,7 +80,7 @@ describe("buildProjectList", () => {
     expect(ids(loose)).toEqual(["trip"]);
   });
 
-  it("shows an open pull request as ready and folds old finished helpers", () => {
+  it("shows an open pull request as ready, and puts finished helpers last", () => {
     const done = Array.from({ length: 5 }, (_, n) =>
       shell(`done-${n}`, { ...helperOf("main"), lastActivityAt: `2026-12-24T0${n}:00:00.000Z` }),
     );
@@ -92,8 +92,14 @@ describe("buildProjectList", () => {
     ]);
     const bakery = projects.find((p) => p.group.id === "bakery")!;
     expect(bakery.line).toBe("1 ready for review");
-    expect(ids(bakery.helpers)).toEqual(["filter", "done-4", "done-3", "done-2"]);
-    expect(ids(bakery.olderHelpers)).toEqual(["done-1", "done-0"]);
+    expect(ids(bakery.helpers)).toEqual([
+      "filter",
+      "done-4",
+      "done-3",
+      "done-2",
+      "done-1",
+      "done-0",
+    ]);
   });
 
   it("lets an old failure go, and ignores the Project chat where the switch is off", () => {
@@ -107,5 +113,29 @@ describe("buildProjectList", () => {
     const bakery = off.projects.find((p) => p.group.id === "bakery")!;
     expect(bakery.projectChat).toBeNull();
     expect(ids(bakery.chats)).toEqual(["main"]);
+  });
+});
+
+describe("chatRowState", () => {
+  const finished = { latestRun: { status: "completed", completedAt: "2026-12-24T10:00:00.000Z" } };
+  const before = "2026-12-24T09:00:00.000Z";
+  const after = "2026-12-24T11:00:00.000Z";
+
+  it("says Done until the user opens the chat, then shows a check", () => {
+    expect(chatRowState(shell("a", finished), before)).toBe("done");
+    expect(chatRowState(shell("a", finished), after)).toBe("seen");
+  });
+
+  it("puts a request to the user before the run state", () => {
+    const asks = { runtime: { status: "running" }, hasPendingApprovals: true };
+    expect(chatRowState(shell("a", asks), before)).toBe("needsYou");
+    expect(chatRowState(shell("a", { runtime: { status: "running" } }), before)).toBe("working");
+    expect(chatRowState(shell("a", { runtime: { status: "failed" } }), before)).toBe("failed");
+  });
+
+  it("says nothing for a chat that never finished a run", () => {
+    expect(chatRowState(shell("a"), before)).toBe("none");
+    const stopped = { latestRun: { status: "interrupted", completedAt: after } };
+    expect(chatRowState(shell("a", stopped), before)).toBe("none");
   });
 });

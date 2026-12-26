@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
+import { HIDDEN_COLUMN_INSET_CLASS } from "~/workspaceTitlebar";
 import { TAB_LABEL_CLASS, TabIndicator } from "~/components/ui/underlineTabs";
 
 // The design sets tab labels at 13 px, between the xs and sm tokens.
@@ -67,8 +68,9 @@ export function WindowHeader({
         className={cn(
           // A narrow pane wraps the actions under the title instead of cutting the title.
           "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 max-[727px]:pl-14",
+          HIDDEN_COLUMN_INSET_CLASS,
           // The top-right corner buttons sit over the page when no chat claims them.
-          "min-[728px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]!",
+          "min-[728px]:[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+var(--shell-corner-width))]!",
           isElectron && "drag-region",
         )}
       >
