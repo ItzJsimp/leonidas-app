@@ -11,6 +11,7 @@ import { useRowTouchGestures } from "~/components/Sidebar.touch";
 import { readLocalApi } from "~/localApi";
 
 import {
+  currentStep,
   planState,
   selectPlan,
   steerText,
@@ -129,18 +130,23 @@ const StepRow = memo(function StepRow(props: {
 function PlanList(props: { scope: Scope; plan: LivePlan; state: PlanState; menu: boolean }) {
   const { scope, plan, state } = props;
   return (
-    <ul className="flex flex-col">
-      {plan.steps.map((step, index) => (
-        <StepRow
-          key={step.id}
-          scope={scope}
-          step={step}
-          index={index}
-          state={state}
-          menu={props.menu}
-        />
-      ))}
-    </ul>
+    <>
+      <p className="py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+        Step {currentStep(plan.steps)} of {plan.steps.length}
+      </p>
+      <ul className="flex flex-col">
+        {plan.steps.map((step, index) => (
+          <StepRow
+            key={step.id}
+            scope={scope}
+            step={step}
+            index={index}
+            state={state}
+            menu={props.menu}
+          />
+        ))}
+      </ul>
+    </>
   );
 }
 

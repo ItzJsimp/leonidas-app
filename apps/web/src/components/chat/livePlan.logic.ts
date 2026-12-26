@@ -24,6 +24,13 @@ export function selectPlan<T extends LivePlan>(plans: ReadonlyArray<T>): T | nul
   );
 }
 
+/** The step the counter names: the running one, else the first open one, else the last. */
+export function currentStep(steps: ReadonlyArray<Pick<LiveStep, "status">>): number {
+  const running = steps.findIndex((step) => step.status === "running");
+  const open = running >= 0 ? running : steps.findIndex((step) => step.status !== "completed");
+  return open >= 0 ? open + 1 : steps.length;
+}
+
 /** Maps the latest run status to what the running step shows. Approvals and questions are "waiting". */
 export function planState(
   steps: ReadonlyArray<Pick<LiveStep, "status">>,

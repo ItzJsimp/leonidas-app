@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { placePlanCards, planState, selectPlan, steerText, type LiveStep } from "./livePlan.logic";
+import {
+  currentStep,
+  placePlanCards,
+  planState,
+  selectPlan,
+  steerText,
+  type LiveStep,
+} from "./livePlan.logic";
 
 const step = (id: string, status: LiveStep["status"], at?: string): LiveStep => ({
   id,
@@ -39,6 +46,16 @@ describe("planState after a run ends", () => {
   it("stops an open step when the run completed", () => {
     expect(planState([step("1", "running")], "completed")).toBe("stopped");
     expect(planState([step("1", "completed")], "completed")).toBe("done");
+  });
+});
+
+describe("currentStep", () => {
+  it("names the running step, else the first open one, else the last", () => {
+    const done = { status: "completed" } as const;
+    const open = { status: "pending" } as const;
+    expect(currentStep([done, open, { status: "running" }])).toBe(3);
+    expect(currentStep([done, open, open])).toBe(2);
+    expect(currentStep([done, done])).toBe(2);
   });
 });
 
