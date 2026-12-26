@@ -1,8 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ContextMenuItem, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
 import { CheckCircle2Icon, CircleDashedIcon, LoaderCircleIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useRef, type MouseEvent } from "react";
 
 import { resolveComposerDraftKey, useComposerDraftStore } from "~/composerDraftStore";
 import { cn } from "~/lib/utils";
@@ -12,17 +11,13 @@ import { useRowTouchGestures } from "~/components/Sidebar.touch";
 import { readLocalApi } from "~/localApi";
 
 import {
-  formatElapsed,
-  gateTree,
   planState,
-  reasoningTail,
   selectPlan,
   steerText,
   type LivePlan,
   type LiveStep,
   type PlanState,
 } from "./livePlan.logic";
-import { useLinkedTask } from "./useLinkedTask";
 
 /** The thread's current plan and its state. Stable until the plan or run changes. */
 export function useLivePlan(environmentId: EnvironmentId, threadId: ThreadId) {
@@ -38,35 +33,6 @@ export function useLivePlan(environmentId: EnvironmentId, threadId: ThreadId) {
   return { current: picked, state: planState(picked.steps, latest?.status ?? null) };
 }
 
-/** The newest reasoning the model wrote since the running step started. */
-function useStepReasoning(
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  since: string | undefined,
-): string | undefined {
-  const items = useThreadProjection(scopeThreadRef(environmentId, threadId))?.projection?.turnItems;
-  if (since === undefined) return undefined;
-  const from = Date.parse(since);
-  // Newest first, so a long thread stops at the first match.
-  const found = items?.findLast(
-    (item) =>
-      item.type === "reasoning" &&
-      item.text.trim() !== "" &&
-      DateTime.toEpochMillis(item.startedAt ?? item.updatedAt) >= from,
-  );
-  return found?.type === "reasoning" ? found.text : undefined;
-}
-
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [active]);
-  return now;
-}
-
 function StepIcon({ status, state }: { status: LiveStep["status"]; state: PlanState }) {
   if (status === "completed")
     return <CheckCircle2Icon className="size-3.5 text-state" aria-hidden />;
@@ -74,16 +40,6 @@ function StepIcon({ status, state }: { status: LiveStep["status"]; state: PlanSt
     return <LoaderCircleIcon className="size-3.5 animate-spin text-state" aria-hidden />;
   }
   return <CircleDashedIcon className="size-3.5 text-muted-foreground" aria-hidden />;
-}
-
-function stepStatusText(step: LiveStep, state: PlanState, now: number): string | null {
-  if (step.status === "completed") {
-    return step.durationMs === undefined ? null : formatElapsed(step.durationMs);
-  }
-  if (step.status !== "running") return null;
-  if (state === "waiting") return "Waiting";
-  if (state === "stopped") return "Stopped";
-  return step.durationAnchorAt ? formatElapsed(now - Date.parse(step.durationAnchorAt)) : null;
 }
 
 /** Fills the message box with the steering text. The user sends it as a normal message. */
@@ -102,13 +58,9 @@ const StepRow = memo(function StepRow(props: {
   step: LiveStep;
   index: number;
   state: PlanState;
-  now: number;
   menu: boolean;
-  times: boolean;
-  reasoning: string | undefined;
 }) {
   const { step, index, state, scope } = props;
-  const status = stepStatusText(step, state, props.now);
   const steerable = props.menu && step.status !== "completed";
   const rowRef = useRef<HTMLLIElement>(null);
   const revealRef = useRef<HTMLDivElement>(null);
@@ -169,92 +121,30 @@ const StepRow = memo(function StepRow(props: {
           </TooltipTrigger>
           <TooltipPopup className="max-w-80">{step.text}</TooltipPopup>
         </Tooltip>
-        {status && (props.times || step.status === "running") ? (
-          <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{status}</span>
-        ) : null}
       </div>
-      {props.reasoning ? <Reasoning text={props.reasoning} /> : null}
     </li>
   );
 });
 
-function Reasoning({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  const { tail, clipped } = reasoningTail(text);
-  return (
-    <div className="ms-5 mb-1 border-s ps-2 text-2xs text-muted-foreground">
-      <p className={cn("whitespace-pre-wrap break-words", open && "max-h-48 overflow-y-auto")}>
-        {open ? text.trim() : tail}
-      </p>
-      {clipped ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="min-h-6 text-state-text max-sm:min-h-11"
-        >
-          {open ? "Show less" : "Show all thinking"}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function PlanList(props: {
-  scope: Scope;
-  plan: LivePlan;
-  state: PlanState;
-  menu: boolean;
-  /** The chat card is a plain list: no card gates and no step times. */
-  plain?: boolean;
-}) {
+function PlanList(props: { scope: Scope; plan: LivePlan; state: PlanState; menu: boolean }) {
   const { scope, plan, state } = props;
-  const { task } = useLinkedTask(scope.environmentId, scope.threadId, false);
-  const running = plan.steps.find((step) => step.status === "running");
-  const reasoning = useStepReasoning(
-    scope.environmentId,
-    scope.threadId,
-    state === "active" ? running?.durationAnchorAt : undefined,
-  );
-  const now = useNow(state === "active" && plan.steps.some((step) => step.status === "running"));
-  const gates = props.plain ? [] : (task?.gates ?? []);
-  const row = (step: LiveStep) => (
-    <StepRow
-      key={step.id}
-      scope={scope}
-      step={step}
-      index={plan.steps.indexOf(step)}
-      state={state}
-      now={now}
-      menu={props.menu}
-      times={!props.plain}
-      reasoning={step === running ? reasoning : undefined}
-    />
-  );
-  return gates.length === 0 ? (
-    <ul className="flex flex-col">{plan.steps.map(row)}</ul>
-  ) : (
-    <ul className="flex flex-col gap-1">
-      {gateTree(gates, plan.steps).map(({ gate, steps }) => (
-        <li key={gate.item}>
-          <p
-            className={cn(
-              "text-xs",
-              gate.done ? "text-muted-foreground line-through" : "font-medium",
-            )}
-          >
-            {gate.text}
-          </p>
-          <ul className="ms-3 flex flex-col">
-            {steps.map((step) => row(plan.steps.find((s) => s.id === step.id)!))}
-          </ul>
-        </li>
+  return (
+    <ul className="flex flex-col">
+      {plan.steps.map((step, index) => (
+        <StepRow
+          key={step.id}
+          scope={scope}
+          step={step}
+          index={index}
+          state={state}
+          menu={props.menu}
+        />
       ))}
     </ul>
   );
 }
 
-/** The plan's steps. Used by the details panel and the pinned card. */
+/** The plan's steps. Used by the details panel. */
 export function PlanBody(props: Scope) {
   const plan = useLivePlan(props.environmentId, props.threadId);
   if (!plan) return null;
@@ -274,7 +164,7 @@ export const PlanChatCard = memo(function PlanChatCard(props: Scope & { planId: 
   const state = planState(plan.steps, runStatus);
   return (
     <section aria-label="Plan" className="rounded-lg border bg-card px-3 py-1.5">
-      <PlanList scope={props} plan={plan} state={state} menu={state !== "done"} plain />
+      <PlanList scope={props} plan={plan} state={state} menu={state !== "done"} />
     </section>
   );
 });
