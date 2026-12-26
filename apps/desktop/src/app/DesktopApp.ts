@@ -28,6 +28,11 @@ import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
+import {
+  markLocalAppStarting,
+  readRunningShellSha,
+  takeLocalAppHandover,
+} from "./DesktopLocalRuntimeSlot.ts";
 import * as DesktopLocalRuntimeWatcher from "./DesktopLocalRuntimeWatcher.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
@@ -381,6 +386,20 @@ const startup = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
+  const pool = yield* DesktopBackendPool.DesktopBackendPool;
+
+  if (environment.isPackaged && environment.platform === "win32") {
+    // This process holds the single instance lock, so no local app runs yet: start it and step aside.
+    const localApp = takeLocalAppHandover(environment.stateDir, environment.appVersion);
+    if (localApp !== null) {
+      yield* logStartupInfo("starting the local app build", { execPath: localApp });
+      yield* electronApp.relaunch({ execPath: localApp, args: process.argv.slice(1) });
+      return yield* electronApp.exit(0);
+    }
+    if (readRunningShellSha(environment.stateDir) !== null) {
+      markLocalAppStarting(environment.stateDir, true);
+    }
+  }
 
   if (environment.platform === "win32") {
     // Warm in parallel with Electron ready on Windows; Linux and macOS keep
@@ -429,7 +448,12 @@ const startup = Effect.gen(function* () {
   yield* appIdentity.configure;
   yield* lifecycle.register;
   yield* Effect.forkScoped(
-    DesktopLocalRuntimeWatcher.watchLocalRuntime(environment, updates, lifecycle),
+    DesktopLocalRuntimeWatcher.watchLocalRuntime(
+      environment,
+      updates,
+      lifecycle,
+      pool.primary.pipe(Effect.flatMap((primary) => primary.snapshot)),
+    ),
   );
   yield* clerk.configure;
 

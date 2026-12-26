@@ -219,7 +219,7 @@ export async function resolve(s, c, next) {
             Move-Item -LiteralPath $shellDir -Destination $app
             Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
             Write-LocalJson (Join-Path $app 'local-app.json') @{ sha = $Sha; changes = $contents }
-            Write-LocalJson $appFile @{ sha = $Sha; appVersion = $AppVersion; healthy = $true }
+            Write-LocalJson $appFile @{ sha = $Sha; appVersion = $AppVersion; healthy = $true; installedExe = (Join-Path $InstallDir 'Leonidas Code.exe') }
             Write-LocalJson (Join-Path $root 'ready.json') @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o'); kind = 'app' }
             Write-LocalStatus $root 'ready'
             $runningApp = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).appSha } catch { '' }

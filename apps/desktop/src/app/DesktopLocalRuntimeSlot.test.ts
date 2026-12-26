@@ -7,6 +7,12 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   applyLocalRuntimeWeb,
   isWebOnlyLocalUpdate,
+  markLocalAppStarting,
+  readLocalBuild,
+  readRunningShellSha,
+  removeLocalChangeFile,
+  resolveLaunchExe,
+  takeLocalAppHandover,
   readWebAppliedSha,
   resolveLocalRuntimeSlotSha,
   resolveLocalRuntimeUpdate,
@@ -32,6 +38,11 @@ describe("resolveLocalRuntimeSlotSha", () => {
         slotJson: JSON.stringify({ sha: "abc", appVersion: "9.9.9" }),
       }),
     ).toBeNull());
+  it("ignores a slot built for another desktop app", () => {
+    const slotJson = JSON.stringify({ sha: "abc", appVersion: "1.2.3", shellSha: "app1" });
+    expect(resolveLocalRuntimeSlotSha({ ...base, slotJson })).toBeNull();
+    expect(resolveLocalRuntimeSlotSha({ ...base, slotJson, shellSha: "app1" })).toBe("abc");
+  });
   it("ignores an unhealthy slot", () =>
     expect(
       resolveLocalRuntimeSlotSha({
@@ -100,6 +111,82 @@ describe("web-only local updates", () => {
     expect(NodeFS.readFileSync(NodePath.join(client("old"), "assets", "a.js"), "utf8")).toBe("js");
     expect(readWebAppliedSha(state, "old")).toBe("new");
     expect(applyLocalRuntimeWeb(state, "old", "missing")).toBe(false);
+    NodeFS.rmSync(state, { recursive: true, force: true });
+  });
+});
+
+describe("local app", () => {
+  const sha = "a".repeat(40);
+  const setup = () => {
+    const state = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "local-app-"));
+    const root = NodePath.join(state, "local-runtime");
+    const exe = NodePath.join(root, "apps", sha, "Leonidas Code.exe");
+    NodeFS.mkdirSync(NodePath.dirname(exe), { recursive: true });
+    NodeFS.writeFileSync(exe, "");
+    NodeFS.writeFileSync(NodePath.join(root, "enabled"), "");
+    NodeFS.writeFileSync(
+      NodePath.join(root, "app.json"),
+      JSON.stringify({ sha, appVersion: "1.0.0", healthy: true, installedExe: "installed.exe" }),
+    );
+    return { state, exe };
+  };
+
+  it("hands over to a local app of the same version only", () => {
+    const { state, exe } = setup();
+    expect(takeLocalAppHandover(state, "1.0.0", "installed.exe")).toBe(exe);
+    expect(takeLocalAppHandover(state, "1.0.1", "installed.exe")).toBeNull();
+    expect(takeLocalAppHandover(state, "1.0.0", exe)).toBeNull();
+    expect(readRunningShellSha(state, exe)).toBe(sha);
+    expect(readRunningShellSha(state, "installed.exe")).toBeNull();
+    NodeFS.rmSync(state, { recursive: true, force: true });
+  });
+
+  it("drops a local app whose last start never finished, and goes back to the installed app", () => {
+    const { state, exe } = setup();
+    markLocalAppStarting(state, true);
+    markLocalAppStarting(state, false);
+    expect(takeLocalAppHandover(state, "1.0.0", "installed.exe")).toBe(exe);
+    markLocalAppStarting(state, true);
+    expect(takeLocalAppHandover(state, "1.0.0", "installed.exe")).toBeNull();
+    expect(takeLocalAppHandover(state, "1.0.0", "installed.exe")).toBeNull();
+    expect(resolveLaunchExe(state, "1.0.0", exe)).toBe("installed.exe");
+    NodeFS.rmSync(state, { recursive: true, force: true });
+  });
+});
+
+describe("readLocalBuild", () => {
+  it("marks new notes, live changes and failures, and removes a change", () => {
+    const state = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "local-build-"));
+    const root = NodePath.join(state, "local-runtime");
+    const write = (file: string, value: unknown) => {
+      NodeFS.mkdirSync(NodePath.dirname(NodePath.join(root, file)), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(root, file), JSON.stringify(value));
+    };
+    const one = { id: "one:s1", note: "Added one" };
+    const two = { id: "two:s2", note: "Added two" };
+    write("slots/old/slot.json", { changes: [one] });
+    write("slots/new/slot.json", { changes: [one, two] });
+    const change = (id: string, sha: string, status: string) =>
+      write(`changes/${id}.json`, { id, sha, status, notes: ["n"], approvedAt: sha, error: "why" });
+    change("two", "s2", "landing");
+    change("one", "s1", "not_landed");
+    change("odd", "s3", "unknown");
+
+    const build = () =>
+      readLocalBuild({ stateDir: state, runningSha: "old", readySha: "new", applies: "restart" });
+    expect(build().state).toBe("ready");
+    expect(build().notes.map((note) => note.isNew)).toEqual([false, true]);
+    expect(build().changes.map(({ id, live }) => [id, live])).toEqual([
+      ["one", true],
+      ["two", false],
+    ]);
+    write("status.json", { state: "failed", message: "build failed: x" });
+    expect(build()).toMatchObject({ state: "failed", message: "build failed: x" });
+
+    expect(removeLocalChangeFile(state, "two")).toBe(false);
+    expect(removeLocalChangeFile(state, "../one")).toBe(false);
+    expect(removeLocalChangeFile(state, "one")).toBe(true);
+    expect(build().changes.map(({ id }) => id)).toEqual(["two"]);
     NodeFS.rmSync(state, { recursive: true, force: true });
   });
 });

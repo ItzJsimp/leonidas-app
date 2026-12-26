@@ -300,6 +300,38 @@ export interface DesktopRuntimeInfo {
   runningUnderArm64Translation: boolean;
 }
 
+/** What the owner's local build holds and why there may be none (opt-in dev feature). */
+export const DesktopLocalBuildSchema = Schema.Struct({
+  state: Schema.Literals(["idle", "building", "ready", "failed"]),
+  /** Why the last build failed. Empty in each other state. */
+  message: Schema.String,
+  /** How the ready build applies: reload the window, restart the server, or restart into a rebuilt app. */
+  applies: Schema.Literals(["reload", "restart", "app"]),
+  notes: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      note: Schema.String,
+      /** False when the running build already has it. */
+      isNew: Schema.Boolean,
+    }),
+  ),
+  /** Approved changes that are not on main yet. */
+  changes: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      sha: Schema.String,
+      threadId: Schema.String,
+      notes: Schema.Array(Schema.String),
+      status: Schema.Literals(["approved", "landing", "not_landed", "conflict"]),
+      error: Schema.String,
+      approvedAt: Schema.String,
+      /** True when the running app has this change. */
+      live: Schema.Boolean,
+    }),
+  ),
+});
+export type DesktopLocalBuild = typeof DesktopLocalBuildSchema.Type;
+
 export interface DesktopUpdateState {
   enabled: boolean;
   status: DesktopUpdateStatus;
@@ -325,6 +357,8 @@ export interface DesktopUpdateState {
   runningLocalSha?: string;
   /** True when the staged build changed only web files: applying reloads the window and keeps agents running. */
   localUpdateWebOnly?: boolean;
+  /** Set only while local builds are on (opt-in dev feature). */
+  localBuild?: DesktopLocalBuild;
 }
 
 export const DesktopUpdateStateSchema = Schema.Struct({
@@ -349,6 +383,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   localUpdateSha: Schema.optionalKey(Schema.String),
   runningLocalSha: Schema.optionalKey(Schema.String),
   localUpdateWebOnly: Schema.optionalKey(Schema.Boolean),
+  localBuild: Schema.optionalKey(DesktopLocalBuildSchema),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({
@@ -1259,6 +1294,8 @@ export interface DesktopBridge {
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
   /** Dev only: steer the release batch. Refused unless a staged local build runs. */
   releaseControl?: (action: ReleaseControlAction) => Promise<ReleaseControlResult>;
+  /** Dev only: take an approved change out of the local build. It never lands. */
+  removeLocalChange?: (id: string) => Promise<void>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;
   installUpdate: () => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
