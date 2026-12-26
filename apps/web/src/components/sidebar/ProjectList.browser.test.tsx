@@ -44,16 +44,9 @@ function setup(
 ) {
   const actions = {
     activeThreadKey: "env:main",
-    onOpenChat: vi.fn(),
-    onChatMenu: vi.fn(),
     onOpenProject: vi.fn(),
     onProjectMenu: vi.fn(),
     onRenameProject: vi.fn(),
-    lastVisitedAt: () => new Date(NOW).toISOString(),
-    describe: () => ({ project: "No project", account: "Work account" }),
-    renamingKey: null,
-    onRename: vi.fn(),
-    onCancelRename: vi.fn(),
   };
   const list = buildProjectList({
     groups: threads.length === 0 ? [] : [group],
@@ -66,14 +59,7 @@ function setup(
     actions,
     ui: (
       <div style={{ width: 248 }}>
-        <ProjectList
-          {...list}
-          loading={false}
-          hasOtherChats={false}
-          onShowAllChats={() => {}}
-          actions={actions}
-          {...over}
-        />
+        <ProjectList {...list} loading={false} actions={actions} {...over} />
       </div>
     ),
   };
@@ -99,61 +85,13 @@ describe("ProjectList", () => {
     expect(actions.onOpenProject).toHaveBeenCalledOnce();
   });
 
-  it("lists the newest chats with state and time, by click and by key", async () => {
-    const done = { latestRun: { status: "completed", completedAt: at } };
-    const { actions, ui } = setup(
-      [
-        shell("unread", "Plan a weekend trip", { projectId: "scratch", ...done }),
-        shell("run", "Rename my photo files", {
-          projectId: "scratch",
-          runtime: { status: "running" },
-        }),
-      ],
-      {},
-    );
+  it("lists projects only, because the full chat list sits under it", async () => {
+    const { ui } = setup(THREADS);
     await using _screen = await render(ui);
-    const row = page.getByRole("button", { name: /^Rename my photo files Working/ });
-    await row.hover();
-    await expect.element(page.getByText("Work account")).toBeVisible();
-    await row.click();
-    (row.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-    expect(actions.onOpenChat).toHaveBeenCalledTimes(2);
-    await expect
-      .element(page.getByRole("button", { name: /^Plan a weekend trip Done/ }))
-      .toBeVisible();
-  });
-
-  it("shows four chats, then leads to the full list", async () => {
-    const onShowAllChats = vi.fn();
-    const many = Array.from({ length: 6 }, (_, n) =>
-      shell(`c${n}`, `Chat number ${n}`, { projectId: "scratch" }),
-    );
-    await using _screen = await render(setup(many, { onShowAllChats }).ui);
-    await expect.element(page.getByRole("region", { name: "Chats" })).toBeVisible();
-    expect(page.getByText(/^Chat number/).elements()).toHaveLength(4);
-    await page.getByRole("button", { name: "Show more" }).click();
-    expect(onShowAllChats).toHaveBeenCalledOnce();
-  });
-
-  it("keeps the way to the full list when every chat sits inside a project", async () => {
-    await using _screen = await render(
-      setup([shell("main", "Project chat", { projectChat: true })], { hasOtherChats: true }).ui,
-    );
-    await expect.element(page.getByRole("button", { name: "Show more" })).toBeVisible();
-  });
-
-  it("saves a rename once, although Enter also takes the field away", async () => {
-    const { actions, ui } = setup(THREADS);
-    await using screen = await render(ui);
-    await screen.rerender(setup(THREADS, { actions: { ...actions, renamingKey: "env:trip" } }).ui);
-    await page.getByRole("textbox", { name: "Chat title" }).fill("Trip to the coast");
-    await userEvent.keyboard("{Enter}");
-    expect(actions.onRename).toHaveBeenCalledOnce();
-    expect(actions.onRename.mock.calls[0]!.slice(1)).toEqual([
-      "Trip to the coast",
-      "Plan a weekend trip",
-    ]);
+    await expect.element(page.getByRole("region", { name: "Projects" })).toBeVisible();
+    expect(page.getByRole("region", { name: "Chats" }).query()).toBeNull();
+    expect(page.getByText("Plan a weekend trip").query()).toBeNull();
+    expect(page.getByRole("button", { name: "Show more" }).query()).toBeNull();
   });
 
   it("opens the project menu on a right click and renames the project in its row", async () => {
