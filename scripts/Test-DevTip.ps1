@@ -54,6 +54,24 @@ function Invoke-VitestLimited([string]$report, [string[]]$files) {
         }
     } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
 }
+# Knip can stop using the CPU and never end. 2026-12-26: one stuck run held the queue for over an hour.
+# A second try, then a red result that says so. It never counts as a pass.
+$KnipRunMinutes = 8
+function Invoke-KnipLimited {
+    $log = [System.IO.Path]::GetTempFileName()
+    try {
+        foreach ($try in 1, 2) {
+            $run = Start-Process -FilePath $vp -ArgumentList 'run', 'knip:check' -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+            $null = $run.Handle # Without this, ExitCode stays empty after the process ends.
+            if ($run.WaitForExit([int]($KnipRunMinutes * 60000))) {
+                $out = @(Get-Content -LiteralPath $log, "$log.err" | ForEach-Object { "$_" -replace '\x1b\[[0-9;]*m', '' })
+                return [pscustomobject]@{ Code = $run.ExitCode; Out = $out }
+            }
+            & taskkill /T /F /PID $run.Id *> $null
+        }
+        [pscustomobject]@{ Code = 1; Out = @("knip hung for over $KnipRunMinutes minutes twice and was stopped") }
+    } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
+}
 if (-not (Test-Path -LiteralPath $vp) -or -not (Test-Path -LiteralPath $stamp) -or ((Get-Content -LiteralPath $stamp -Raw).Trim() -ne $lockHash)) {
     $notes.Add('installing dependencies in the merge worktree')
     Push-Location $Worktree
@@ -257,7 +275,7 @@ if ($plan -contains 'lint|ratchet') {
 }
 if ($plan -contains 'knip|check') {
     Push-Location $Worktree
-    try { $out = @(& $vp run knip:check 2>&1 | ForEach-Object { "$_" -replace '\x1b\[[0-9;]*m', '' }); $code = $LASTEXITCODE }
+    try { $knip = Invoke-KnipLimited; $out = $knip.Out; $code = $knip.Code }
     finally { Pop-Location }
     if ($code -ne 0) {
         $fail.Add('knip|check')

@@ -24,13 +24,15 @@ const RESTART_PAUSE_MESSAGE = [
 
 /** Some harnesses drop a tool call at 3 minutes, so one wait stays shorter. */
 const HOLD = Duration.seconds(150);
+/** A run that still starts has nothing to receive the message yet, so a failed one goes out again. */
+const ASK_AGAIN_MS = 10_000;
 /** The app asks its owner at 5 minutes. A pause this old lost its app window. */
 const ABANDONED_MS = 20 * 60 * 1_000;
 
 interface Pause {
   readonly startedAtMs: number;
-  /** Runs that already got the message, so a run gets it once. */
-  readonly asked: ReadonlySet<RunId>;
+  /** When each run may be asked again. A delivered message sets Infinity, so a run gets it once. */
+  readonly asked: ReadonlyMap<RunId, number>;
   readonly ready: ReadonlySet<ThreadId>;
   readonly released: Deferred.Deferred<void>;
 }
@@ -62,11 +64,21 @@ const make = Effect.gen(function* () {
     if (pause !== null) yield* Deferred.succeed(pause.released, undefined);
   });
 
-  const ask = (threadId: ThreadId, runId: RunId) =>
+  const markAsked = (runIds: ReadonlyArray<RunId>, nextAtMs: number) =>
+    Ref.update(current, (pause) =>
+      pause === null
+        ? null
+        : {
+            ...pause,
+            asked: new Map([...pause.asked, ...runIds.map((id) => [id, nextAtMs] as const)]),
+          },
+    );
+
+  const ask = (threadId: ThreadId, runId: RunId, nowMs: number) =>
     orchestrator
       .dispatch({
         type: "message.dispatch",
-        commandId: CommandId.make(`server:restart-pause:${runId}`),
+        commandId: CommandId.make(`server:restart-pause:${runId}:${nowMs}`),
         messageId: MessageId.make(`message:restart-pause:${runId}`),
         threadId,
         text: RESTART_PAUSE_MESSAGE,
@@ -76,6 +88,7 @@ const make = Effect.gen(function* () {
         dispatchMode: { type: "steer_active", targetRunId: runId },
       })
       .pipe(
+        Effect.andThen(markAsked([runId], Number.POSITIVE_INFINITY)),
         // A run that takes no message stays on the waiting list, and the owner decides.
         Effect.catchCause((cause) =>
           Effect.logWarning("restart pause message not delivered", { threadId, runId, cause }),
@@ -86,7 +99,8 @@ const make = Effect.gen(function* () {
   const status = Effect.gen(function* () {
     const pause = yield* Ref.get(current);
     if (pause === null) return { active: false, readyCount: 0, waiting: [] };
-    if ((yield* Clock.currentTimeMillis) - pause.startedAtMs > ABANDONED_MS) {
+    const nowMs = yield* Clock.currentTimeMillis;
+    if (nowMs - pause.startedAtMs > ABANDONED_MS) {
       yield* release;
       return { active: false, readyCount: 0, waiting: [] };
     }
@@ -99,19 +113,38 @@ const make = Effect.gen(function* () {
       (thread.activityRunStatus === "running" ||
         thread.activityRunStatus === "starting" ||
         thread.activityRunStatus === "preparing")
-        ? [{ threadId: thread.id, title: thread.title, runId: thread.activeRunId }]
+        ? [
+            {
+              threadId: thread.id,
+              title: thread.title,
+              runId: thread.activeRunId,
+              // shortcut: a secret request also counts here, and a restart still closes that one.
+              atQuestion:
+                thread.pendingRuntimeRequest?.kind === "user_input" &&
+                thread.pendingRuntimeRequest.blocking !== false,
+            },
+          ]
         : [],
     );
-    const askable = running.filter((run) => !pause.asked.has(run.runId));
+    // A chat that waits for the owner's answer does nothing now and cannot read the message. Its question survives.
+    const paused = (run: (typeof running)[number]) =>
+      run.atQuestion || pause.ready.has(run.threadId);
+    const askable = running.filter(
+      (run) => !run.atQuestion && (pause.asked.get(run.runId) ?? 0) <= nowMs,
+    );
     if (askable.length > 0) {
-      yield* Ref.update(current, (latest) =>
-        latest === null
-          ? null
-          : { ...latest, asked: new Set([...latest.asked, ...askable.map((run) => run.runId)]) },
+      yield* markAsked(
+        askable.map((run) => run.runId),
+        nowMs + ASK_AGAIN_MS,
       );
-      yield* Effect.forEach(askable, (run) => ask(run.threadId, run.runId), { discard: true });
+      yield* Effect.logInfo("restart pause: asked agents to reach a safe point", {
+        threads: askable.map((run) => run.title),
+      });
+      yield* Effect.forEach(askable, (run) => ask(run.threadId, run.runId, nowMs), {
+        discard: true,
+      });
     }
-    const waiting = running.filter((run) => !pause.ready.has(run.threadId));
+    const waiting = running.filter((run) => !paused(run));
     return {
       active: true,
       readyCount: running.length - waiting.length,
@@ -126,7 +159,7 @@ const make = Effect.gen(function* () {
       const startedAtMs = yield* Clock.currentTimeMillis;
       yield* Ref.update(
         current,
-        (pause): Pause => pause ?? { startedAtMs, asked: new Set(), ready: new Set(), released },
+        (pause): Pause => pause ?? { startedAtMs, asked: new Map(), ready: new Set(), released },
       );
       return yield* status;
     }),
@@ -136,6 +169,10 @@ const make = Effect.gen(function* () {
         latest === null ? null : { ...latest, ready: new Set([...latest.ready, threadId]) },
       );
       if (pause === null) return "No restart is planned. Continue your work.";
+      yield* Effect.logInfo("restart pause: an agent is at a safe point", {
+        threadId,
+        seconds: Math.round(((yield* Clock.currentTimeMillis) - pause.startedAtMs) / 1_000),
+      });
       const forget = Ref.update(current, (latest) =>
         latest === null
           ? null

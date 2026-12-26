@@ -233,6 +233,108 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
   }).pipe(Effect.provide(layer));
 });
 
+it.effect(
+  "keeps a question the agent waited on, so its answer can still arrive as a message",
+  () => {
+    const threadId = ThreadId.make("question-thread");
+    const nodeId = NodeId.make("question-node");
+    const requestId = RuntimeRequestId.make("question-request");
+    const commits: Array<Parameters<EventSink.EventSinkV2["Service"]["commitCommand"]>[0]> = [];
+    const run = { id: "question-run", status: "running", activeAttemptId: "a1" };
+    const projection = {
+      thread: { id: threadId },
+      runtimeRequests: [
+        {
+          id: requestId,
+          nodeId,
+          kind: "user_input",
+          status: "pending",
+          responseCapability: { type: "live", providerSessionId: "old" },
+        },
+        {
+          id: RuntimeRequestId.make("approval-request"),
+          nodeId: NodeId.make("approval-node"),
+          kind: "command",
+          status: "pending",
+          responseCapability: { type: "live", providerSessionId: "old" },
+        },
+      ],
+      providerSessions: [],
+      providerThreads: [],
+      providerTurns: [],
+      attempts: [],
+      messages: [],
+      runs: [run],
+      nodes: [{ id: nodeId, runId: run.id, status: "waiting" }],
+      turnItems: [
+        {
+          id: "question-item",
+          runId: run.id,
+          nodeId,
+          type: "user_input_request",
+          requestId,
+          status: "waiting",
+          questions: [],
+        },
+      ],
+    } as unknown as OrchestrationV2ThreadProjection;
+    const layer = ProviderRuntimeRecovery.layer.pipe(
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({
+            getRecoveryThreadIds: () => Effect.succeed([threadId]),
+            getRuntimeRecoveryProjection: () => Effect.succeed(projection),
+          }),
+          Layer.mock(EventSink.EventSinkV2)({
+            commitCommand: (input) =>
+              Effect.sync(() => {
+                commits.push(input);
+                return { committed: true, cancelledEffectCount: 0 } as never;
+              }),
+          }),
+          IdAllocator.layer,
+          Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
+            runRecoveryOnce: Effect.succeed(false),
+          }),
+          Layer.mock(EffectOutbox.EffectOutboxV2)({
+            reconcileAfterProcessLoss: Effect.succeed({ requeued: 0, cancelled: 0 }),
+          }),
+        ),
+      ),
+    );
+    return Effect.gen(function* () {
+      yield* (yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService).recover;
+      const events = commits.flatMap((commit) => commit.events);
+      assert.deepEqual(
+        events.flatMap((event) =>
+          event.type === "runtime-request.updated"
+            ? [[event.payload.id, event.payload.status, event.payload.responseCapability.type]]
+            : [],
+        ),
+        [
+          [requestId, "pending", "message"],
+          ["approval-request", "expired", "not_resumable"],
+        ],
+      );
+      assert.deepEqual(
+        events.flatMap((event) =>
+          event.type === "turn-item.updated" && event.payload.type === "user_input_request"
+            ? [[event.payload.status, event.payload.responseMode]]
+            : [],
+        ),
+        [["waiting", "message"]],
+      );
+      assert.isFalse(events.some((event) => event.type === "node.updated"));
+      // The agent stays quiet until the answer wakes it.
+      assert.deepEqual(
+        commits.flatMap((commit) => commit.effects ?? []),
+        [],
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("preserves async questions across startup and shutdown", () => {
   const threadId = ThreadId.make("async-recovery-thread");
   const nodeId = NodeId.make("async-recovery-node");

@@ -8730,7 +8730,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         const replies: string[] = [];
         for (const question of approvalTurnItem.questions) {
-          const answer = answers?.[question.id];
+          const given = answers?.[question.id];
+          // A question with several choices answers with a list.
+          const answer = Array.isArray(given) ? given.join(", ") : given;
           if (typeof answer !== "string" || answer.trim().length === 0) {
             if (question.required === false) continue;
             return yield* new OrchestratorDispatchError({
