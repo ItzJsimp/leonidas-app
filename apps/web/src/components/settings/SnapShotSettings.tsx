@@ -89,6 +89,7 @@ export function SnapShotSettings() {
     snapShotShortcut: current.snapShotShortcut,
     snapShotShortcutAction: current.snapShotShortcutAction,
     snapShotSound: current.snapShotSound,
+    snipShortcutEnabled: current.snipShortcutEnabled,
   }));
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const bridge = getDesktopSnapShotBridge();
@@ -127,6 +128,10 @@ export function SnapShotSettings() {
     : null;
   const canSaveShortcut =
     shortcutChanged && candidateConflict === null && shortcutCheck.availability?.available === true;
+  const snipShortcutLabel =
+    typeof navigator !== "undefined" && /mac/i.test(navigator.platform)
+      ? "Cmd+Shift+X"
+      : "Ctrl+Shift+X";
   const windowsDesktop = typeof navigator !== "undefined" && isWindowsPlatform(navigator.platform);
   const shortcutActionLabel =
     settings.snapShotShortcutAction === "snip" ? "Open the snip tool" : "Save the active window";
@@ -401,6 +406,18 @@ export function SnapShotSettings() {
     <SettingsPageContainer>
       <SettingsSection id="snap-shot" title="Screenshots">
         <SettingsUnavailableGroup message={unavailableMessage}>
+          <SettingsRow
+            {...searchableSetting("snip-shortcut")}
+            description={`Press ${snipShortcutLabel} in any app to snip. The image goes to your chat and clipboard.`}
+            control={
+              <Switch
+                checked={settings.snipShortcutEnabled}
+                disabled={!bridge}
+                aria-label="Turn on the snip hotkey"
+                onCheckedChange={(checked) => void save({ snipShortcutEnabled: checked })}
+              />
+            }
+          />
           <SettingsRow
             {...searchableSetting("snap-shot-enabled")}
             description={snapShotDescription(state)}

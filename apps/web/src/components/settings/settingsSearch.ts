@@ -774,6 +774,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["keybindings keyboard shortcuts hotkeys commands bindings json"],
   },
   {
+    id: "snip-shortcut",
+    title: "Snip hotkey",
+    searchTerms: ["snip screenshot screen capture hotkey ctrl shift x clipboard"],
+    to: "/settings/snap-shot",
+  },
+  {
     id: "snap-shot-enabled",
     title: "Screenshots",
     searchTerms: ["window capture screenshot snapshots"],

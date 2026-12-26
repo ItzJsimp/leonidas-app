@@ -21,7 +21,12 @@ const windows: ReadonlyArray<SnipWindow> = [
 ];
 
 function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pick">) {
-  const calls = { saved: [] as Buffer[], released: 0, encoded: [] as SnipFrame[] };
+  const calls = {
+    saved: [] as Buffer[],
+    released: 0,
+    encoded: [] as SnipFrame[],
+    copied: [] as Buffer[],
+  };
   const deps: SnipRunnerDeps = {
     displays: [left, right],
     captureFrames: async () =>
@@ -38,6 +43,9 @@ function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pic
       calls.saved.push(png);
       return { path: "C:/snips/snip-1.png", name: "snip-1.png" };
     },
+    copy: async (png) => {
+      calls.copied.push(png);
+    },
     release: () => {
       calls.released += 1;
     },
@@ -49,6 +57,7 @@ function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pic
 it("saves the hovered window when the user clicks", async () => {
   const { deps, calls } = makeDeps({
     pick: async ({ session }) => {
+      session.command("toggle-window", { x: 20, y: 20 });
       session.move({ x: 20, y: 20 });
       session.down({ x: 20, y: 20 });
       return session.up({ x: 20, y: 20 }) ?? session.cancel();
@@ -66,6 +75,8 @@ it("saves the hovered window when the user clicks", async () => {
   );
   assert.strictEqual(calls.saved.length, 1);
   assert.strictEqual(calls.released, 1);
+  // One PNG goes to the clipboard for a finished snip.
+  assert.strictEqual(calls.copied.length, 1);
 });
 
 it("saves a region dragged across two displays at the true pixel size", async () => {

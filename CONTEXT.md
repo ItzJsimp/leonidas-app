@@ -263,6 +263,10 @@ The speech-to-text app that works with Leonidas. It types what you say and recor
 The muted text that Scribe shows in the composer while you still speak.
 _Avoid_: ghost text, live transcript
 
+**Snip**:
+A screenshot that the user takes with Leonidas, of a screen, an area or a window.
+_Avoid_: capture, SnapShot
+
 **Composer capture**:
 The state in which a Scribe dictation goes into the Leonidas composer and not into another app.
 

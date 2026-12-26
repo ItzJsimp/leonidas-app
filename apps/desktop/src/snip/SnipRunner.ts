@@ -1,6 +1,7 @@
 // Runs one snip from frozen frames to a saved PNG. Electron, the overlay and the disk are injected.
 import type { DesktopSnipResult } from "@t3tools/contracts";
 
+import { drawSnipShapes } from "./SnipAnnotate.ts";
 import { composeBitmap, type SnipFrame } from "./SnipCompose.ts";
 import { cropPiecesForRect, type SnipDisplay, type SnipWindow } from "./SnipGeometry.ts";
 import { createSnipSession, type SnipOutcome, type SnipSession } from "./SnipSession.ts";
@@ -20,6 +21,8 @@ export interface SnipRunnerDeps {
   }) => Promise<SnipOutcome>;
   readonly encodePng: (frame: SnipFrame) => Buffer;
   readonly save: (png: Buffer) => Promise<{ readonly path: string; readonly name: string }>;
+  /** Puts the finished image on the clipboard. */
+  readonly copy: (png: Buffer) => Promise<void>;
   /** Called once on every exit so the frozen frames and overlay files go away. */
   readonly release?: () => void;
 }
@@ -68,7 +71,11 @@ export async function runSnip(deps: SnipRunnerDeps): Promise<DesktopSnipResult> 
       height: rect.height,
       bgra: composeBitmap(pieces, frames, rect),
     };
+    const scale = displays.find((display) => display.id === pieces[0]!.displayId)?.scaleFactor;
+    drawSnipShapes(image, outcome.shapes ?? [], rect, scale ?? 1);
     const png = deps.encodePng(image);
+    // A busy clipboard must not lose the snip.
+    await deps.copy(png).catch(() => undefined);
     const saved = await deps.save(png).catch(() => ({ path: "", name: UNSAVED_NAME }));
     return {
       status: "saved",
