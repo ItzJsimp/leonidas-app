@@ -54,6 +54,7 @@ describe("V2 preview upgrade", () => {
         [72, "ThreadSearchIndex"],
         [73, "ThreadDigests"],
         [74, "ThreadDeepNotes"],
+        [75, "ProjectionProjectsSharedFolder"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);
@@ -151,6 +152,7 @@ describe("V2 preview upgrade", () => {
         [72, "ThreadSearchIndex"],
         [73, "ThreadDigests"],
         [74, "ThreadDeepNotes"],
+        [75, "ProjectionProjectsSharedFolder"],
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

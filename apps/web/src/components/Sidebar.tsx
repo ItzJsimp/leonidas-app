@@ -232,8 +232,10 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { usePlaceHelperBeside } from "./projectChat/helperPane";
+import { openNewAiosProject } from "./workspace/newAiosProjectStore";
 import { ProjectList } from "./sidebar/ProjectList";
-import { buildProjectList } from "./sidebar/projectList.logic";
+import { buildProjectList, projectHome } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { scopeToWorkspace } from "./workspace/aiosWorkspace.logic";
 import { useActiveAiosWorkspace } from "./workspace/useActiveAiosWorkspace";
@@ -1444,6 +1446,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // Settled threads are live shells, so opening one is plain navigation:
   // history stays readable without un-settling, and sending a message or
   // starting a session un-settles server-side.
+  const placeHelperBeside = usePlaceHelperBeside();
   const navigateToThread = useCallback(
     (threadRef: ScopedThreadRef) => {
       if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
@@ -3465,10 +3468,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   );
 
   const startChatIn = (group: SidebarProjectSnapshot) => {
-    const home =
-      group.memberProjects.find(
-        (member) => serverConfigs.get(member.environmentId)?.settings.projectChatEnabled === true,
-      ) ?? group;
+    const home = projectHome(group, serverConfigs);
     if (isMobile) setOpenMobile(false);
     void newThreadContext.handleNewThread(scopeProjectRef(home.environmentId, home.id));
   };
@@ -3717,7 +3717,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                       </ComboboxPopup>
                     </Combobox>
                   }
-                  onNewProject={openAddProjectCommandPalette}
+                  onNewProject={projectsFirst ? openNewAiosProject : openAddProjectCommandPalette}
                   {...(projectsFirst
                     ? { listView: { value: listView, onChange: setListView } }
                     : {})}
@@ -3856,7 +3856,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   }
                   actions={{
                     activeThreadKey: routeThreadKey,
-                    onOpenChat: (ref) => void navigateToThread(ref),
+                    onOpenChat: (ref) => {
+                      placeHelperBeside(ref);
+                      void navigateToThread(ref);
+                    },
                     onChatMenu: handleThreadContextMenu,
                     onOpenProject: ({ group, projectChat }) => {
                       if (projectChat) {

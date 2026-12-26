@@ -59,7 +59,7 @@ import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
 import { HandoffSessionCard } from "./HandoffSessionCard";
 import { compactionReceiptDetail, handoffStrategyLabel } from "./contextReceipt";
-import { HelperRowExtras } from "../projectChat/HelperRowExtras";
+import { HelperRow } from "../projectChat/HelperRow";
 import { useHelperAsk, useIsProjectChat } from "../projectChat/useProjectChat";
 import { costText } from "../projectChat/helperCost.logic";
 import { useRefreshOnChange, useThreadCosts } from "../../state/threadCosts";
@@ -488,7 +488,7 @@ function SubagentTimelineLink(props: {
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const threadId = props.threadId;
-  // The row of a past event is history: only the live row carries the brief.
+  // The row of a past event is history, so it keeps the plain look.
   const inProjectChat = useIsProjectChat(props.parentRef) && props.event === undefined;
   const ask = useHelperAsk(inProjectChat ? props.parentRef : null, threadId);
   // The record often names only the model; the helper's own chat also holds the effort.
@@ -506,13 +506,7 @@ function SubagentTimelineLink(props: {
   );
   useRefreshOnChange(costs.refresh, SETTLED_SUBAGENT_STATUSES.has(liveStatus));
   const status = props.event ? props.event.status : liveStatus;
-  const statusLabel =
-    props.event?.label ??
-    (ask === "approval"
-      ? "Needs your approval"
-      : ask === "question"
-        ? "Has a question"
-        : subagentStatusVisual(liveStatus).label);
+  const statusLabel = props.event?.label ?? subagentStatusVisual(liveStatus).label;
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
   const settled = SETTLED_SUBAGENT_STATUSES.has(status ?? liveStatus);
@@ -525,17 +519,39 @@ function SubagentTimelineLink(props: {
     startedAt: isoOrNull(agent?.startedAt ?? props.startedAt),
     completedAt: isoOrNull(agent?.completedAt ?? props.completedAt),
   };
+  const avatar = (
+    <SubagentAvatar
+      driver={agent?.driver ?? props.driver}
+      provider={props.provider}
+      model={agent?.model ?? props.model}
+      providerInstanceId={agent?.providerInstanceId ?? props.providerInstanceId}
+      providers={props.providers}
+      status={status ?? undefined}
+      asking={ask !== null}
+    />
+  );
+  if (inProjectChat) {
+    return (
+      <HelperRow
+        environmentId={props.parentRef.environmentId}
+        helper={{
+          title: props.title,
+          state:
+            ask ??
+            (failed ? "failed" : SETTLED_SUBAGENT_STATUSES.has(liveStatus) ? "idle" : "working"),
+          model: modelSelection ? helperModelLine(modelSelection) : "",
+          pullRequests: child?.pullRequests ?? [],
+        }}
+        cost={costs.costOf(threadId)?.withHelpers}
+        notes={[detail, agent?.routingReason && `Why this model: ${agent.routingReason}`]}
+        avatar={avatar}
+        onOpen={threadId === null ? null : () => props.onOpenThread(threadId)}
+      />
+    );
+  }
   const content = (
     <>
-      <SubagentAvatar
-        driver={agent?.driver ?? props.driver}
-        provider={props.provider}
-        model={agent?.model ?? props.model}
-        providerInstanceId={agent?.providerInstanceId ?? props.providerInstanceId}
-        providers={props.providers}
-        status={status ?? undefined}
-        asking={ask !== null}
-      />
+      {avatar}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className="min-w-0 truncate text-xs font-medium text-foreground">
@@ -566,23 +582,7 @@ function SubagentTimelineLink(props: {
             <span className="block truncate">{detail}</span>
           )}
         </span>
-        {inProjectChat ? (
-          <>
-            <span className="block truncate text-2xs text-muted-foreground tabular-nums">
-              {[
-                modelSelection ? helperModelLine(modelSelection) : null,
-                costText(costs.costOf(threadId)?.withHelpers),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            {agent?.routingReason ? (
-              <span className="line-clamp-2 text-2xs text-muted-foreground">
-                Why this model: {agent.routingReason}
-              </span>
-            ) : null}
-          </>
-        ) : agent?.routingReason ? (
+        {agent?.routingReason ? (
           <span className="block text-2xs text-muted-foreground">
             Chose {agent.model} on {props.provider?.displayName ?? agent.providerInstanceId}:{" "}
             {agent.routingReason}.
@@ -641,12 +641,7 @@ function SubagentTimelineLink(props: {
       </ThreadHoverCardPopup>
     </Tooltip>
   );
-  if (!inProjectChat) return row;
-  return (
-    <HelperRowExtras title={props.title} brief={agent?.prompt ?? ""}>
-      {row}
-    </HelperRowExtras>
-  );
+  return row;
 }
 
 function SubagentTimelineTooltip(

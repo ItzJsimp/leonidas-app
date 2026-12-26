@@ -1476,6 +1476,7 @@ export function makeClaudeQueryOptions(input: {
   readonly replyStyle?: string | undefined;
   /** The Home chat's `<home_agent>` block; absent for every other chat. */
   readonly homeAgent?: string | undefined;
+  readonly projectContext?: string | undefined;
   /** A Project chat: Claude's own helper tools are removed. */
   readonly projectChat?: boolean | undefined;
   /**
@@ -1610,6 +1611,7 @@ export function makeClaudeQueryOptions(input: {
                 ponytailPlugin: isPonytailPluginEnabled(input.environment),
                 replyStyle: input.replyStyle,
                 homeAgent: input.homeAgent,
+                projectContext: input.projectContext,
               }) + (input.mcpServers === undefined ? "" : LEONIDAS_ORCHESTRATION_INSTRUCTIONS),
               ...launchAppendSystemPrompt,
             ].join("\n\n"),
@@ -2472,6 +2474,7 @@ export function claudeEffectiveQueryPolicyKey(
   },
   replyStyle?: string,
   homeAgent?: string,
+  projectContext?: string,
 ): string {
   return JSON.stringify({
     runtimePolicy: claudeRuntimeQueryPolicyKey({
@@ -2483,6 +2486,7 @@ export function claudeEffectiveQueryPolicyKey(
     mcpServers: mcpOverrides.mcpServers,
     replyStyle,
     homeAgent,
+    projectContext,
   });
 }
 
@@ -9951,6 +9955,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             mcpOverrides,
             turnInput.runtimePolicy.replyStyle,
             turnInput.runtimePolicy.homeAgent,
+            turnInput.runtimePolicy.projectContext,
           );
           const compiledSelection = compileClaudeModelSelection(turnInput.modelSelection);
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
@@ -10083,6 +10088,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             cwd: turnInput.runtimePolicy.cwd,
             replyStyle: turnInput.runtimePolicy.replyStyle,
             homeAgent: turnInput.runtimePolicy.homeAgent,
+            projectContext: turnInput.runtimePolicy.projectContext,
             projectChat: turnInput.runtimePolicy.projectChat,
             attachmentsDir,
             ...(corePluginDir === undefined ? {} : { corePluginDir }),

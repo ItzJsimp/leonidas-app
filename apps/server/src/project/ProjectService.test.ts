@@ -225,6 +225,57 @@ it.layer(layerTest)("ProjectService", (it) => {
     }),
   );
 
+  it.effect("lets a second project share a folder when asked", () =>
+    Effect.gen(function* () {
+      const service = yield* ProjectService.ProjectService;
+      yield* TestClock.setTime(Date.parse("2026-06-20T10:00:00.000Z"));
+      const create = (name: string, input: { shareFolder?: boolean; startIn?: string } = {}) =>
+        service.create({
+          commandId: CommandId.make(`command:share:${name}`),
+          projectId: ProjectId.make(`project:share:${name}`),
+          title: name,
+          workspaceRoot: "/work/share",
+          ...input,
+        });
+      const first = yield* create("first", { shareFolder: true });
+      assert.isFalse(first.sharesFolder);
+      assert.isNull(first.startIn);
+
+      yield* TestClock.setTime(Date.parse("2026-06-20T11:00:00.000Z"));
+      const second = yield* create("second", { shareFolder: true, startIn: "domains\\finances/" });
+      assert.isTrue(second.sharesFolder);
+      assert.equal(second.startIn, "domains/finances");
+      assert.equal((yield* create("third").pipe(Effect.flip))._tag, "ProjectConflictError");
+
+      // A lookup by folder alone means the project made first.
+      const owner = yield* service.getByWorkspaceRoot("/work/share");
+      assert.equal(Option.getOrThrow(owner).id, first.id);
+
+      const changed = yield* service.update({
+        commandId: CommandId.make("command:share:start-in"),
+        projectId: second.id,
+        startIn: ".",
+      });
+      assert.isNull(changed.startIn);
+      yield* service.update({
+        commandId: CommandId.make("command:share:start-in-again"),
+        projectId: second.id,
+        startIn: "domains",
+      });
+      const moved = yield* service.update({
+        commandId: CommandId.make("command:share:move"),
+        projectId: second.id,
+        workspaceRoot: "/work/alone",
+      });
+      assert.isFalse(moved.sharesFolder);
+      assert.isNull(moved.startIn);
+      assert.equal(
+        Option.getOrThrow(yield* service.getById(first.id)).workspaceRoot,
+        "/work/share",
+      );
+    }),
+  );
+
   it.effect("auto-bootstraps a workspace exactly once", () =>
     Effect.gen(function* () {
       const service = yield* ProjectService.ProjectService;

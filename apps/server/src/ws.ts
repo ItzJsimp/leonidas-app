@@ -4107,17 +4107,23 @@ export const layerWsRpc = (
               });
             }
             if (input.resource._tag === "project-favicon") {
-              const project = yield* projectStore
-                .findActiveByWorkspaceRoot(input.resource.cwd)
-                .pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new AssetWorkspaceContextResolutionError({
-                        resource: input.resource,
-                        cause,
-                      }),
-                  ),
-                );
+              const { cwd, path: iconPath = null } = input.resource;
+              // Projects can share a folder, so the hint picks the one whose icon this is.
+              const project = yield* projectStore.list().pipe(
+                Effect.map((rows) => {
+                  const inFolder = rows.filter((row) => row.workspaceRoot === cwd);
+                  return Option.fromUndefinedOr(
+                    inFolder.find((row) => row.faviconPath === iconPath) ?? inFolder[0],
+                  );
+                }),
+                Effect.mapError(
+                  (cause) =>
+                    new AssetWorkspaceContextResolutionError({
+                      resource: input.resource,
+                      cause,
+                    }),
+                ),
+              );
               if (Option.isNone(project)) {
                 return yield* new AssetWorkspaceContextNotFoundError({
                   resource: input.resource,

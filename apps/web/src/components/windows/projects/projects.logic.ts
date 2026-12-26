@@ -1,3 +1,4 @@
+import { chatActivityAt, type ListedProject } from "../../sidebar/projectList.logic";
 import { changedLabel } from "../../twoState/areaRows";
 
 export interface ProjectGroup {
@@ -5,8 +6,6 @@ export interface ProjectGroup {
   readonly name: string;
   /** `environmentId:projectId` of each folder the project covers. */
   readonly memberKeys: ReadonlyArray<string>;
-  /** Where a new Project chat starts; set only while the Labs switch is on for that machine. */
-  readonly projectChatIn?: { readonly environmentId: string; readonly projectId: string };
 }
 
 export interface ProjectChat {
@@ -16,8 +15,6 @@ export interface ProjectChat {
   /** Last activity, an ISO time. */
   readonly at: string | null;
   readonly archived: boolean;
-  /** The project's Project chat, set only while its machine has the Labs switch on. */
-  readonly projectChat?: boolean;
 }
 
 export interface ProjectRow {
@@ -26,8 +23,6 @@ export interface ProjectRow {
   readonly chats: number;
   readonly lastActivity: number | null;
   readonly newest: { readonly environmentId: string; readonly id: string } | null;
-  readonly projectChat: { readonly environmentId: string; readonly id: string } | null;
-  readonly projectChatIn: NonNullable<ProjectGroup["projectChatIn"]> | null;
 }
 
 /** One row per project: its open chats and last activity. Newest activity first, then by name. */
@@ -58,8 +53,6 @@ export function projectRows(
         chats: list.length,
         lastActivity: top && top.at > 0 ? top.at : null,
         newest: top ? { environmentId: top.chat.environmentId, id: top.chat.id } : null,
-        projectChat: list.find((item) => item.chat.projectChat)?.chat ?? null,
-        projectChatIn: group.projectChatIn ?? null,
       };
     })
     .toSorted(
@@ -72,4 +65,35 @@ export function activityLabel(chats: number, lastActivity: number | null, now: n
   if (chats === 0) return "No chats yet";
   const count = `${chats} ${chats === 1 ? "chat" : "chats"}`;
   return lastActivity === null ? count : `${count} · ${changedLabel(lastActivity, now)}`;
+}
+
+export interface ProjectPageRow<Group> {
+  readonly project: ListedProject<Group>;
+  /** Last activity in any chat of the project. */
+  readonly at: number | null;
+}
+
+/** Projects whose name holds the query: those that wait on the user first, then newest activity. */
+export function projectPageRows<Group extends { readonly displayName: string }>(
+  projects: ReadonlyArray<ListedProject<Group>>,
+  query: string,
+): ProjectPageRow<Group>[] {
+  const wanted = query.trim().toLowerCase();
+  const waits = (row: ProjectPageRow<Group>) => (row.project.state === "waiting" ? 0 : 1);
+  return projects
+    .filter((project) => project.group.displayName.toLowerCase().includes(wanted))
+    .map((project) => {
+      const threads = [...project.helpers, ...project.olderHelpers, ...project.chats].map(
+        (chat) => chat.thread,
+      );
+      if (project.projectChat !== null) threads.push(project.projectChat);
+      const at = Math.max(...threads.map(chatActivityAt));
+      return { project, at: Number.isFinite(at) ? at : null };
+    })
+    .toSorted(
+      (a, b) =>
+        waits(a) - waits(b) ||
+        (b.at ?? 0) - (a.at ?? 0) ||
+        a.project.group.displayName.localeCompare(b.project.group.displayName),
+    );
 }

@@ -7480,6 +7480,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 harness: flavor.runtimeHarness ?? driver,
                 model: turnInput.modelSelection.model,
                 replyStyle: turnInput.runtimePolicy.replyStyle,
+                projectContext: turnInput.runtimePolicy.projectContext,
               }),
             });
           }

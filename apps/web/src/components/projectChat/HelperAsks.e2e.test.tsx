@@ -1,14 +1,9 @@
 // End to end: the real app and the real server. Scripted `codex` processes start helpers through
 // the app's own MCP tool, and each helper reports the answer that reached it. See test/e2e.
-import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 
-import { E2E_AUTH_TOKEN } from "../../../test/e2e/config";
-import { render } from "../../../test/render";
-import { AppRoot } from "../../AppRoot";
-import { getRouter } from "../../router";
-import { useTourStore } from "../../teach/tourStore";
+import { startProjectChat } from "../../../test/e2e/projectChat";
 import "../../index.css";
 
 const TIMEOUT = 20_000;
@@ -22,37 +17,12 @@ const heard = (text: string) =>
 it(
   "answers several helpers from the Project chat, and each one hears its own answer",
   async () => {
-    const pairing = await fetch("/api/auth/browser-session", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ credential: E2E_AUTH_TOKEN }),
-    });
-    expect(pairing.ok).toBe(true);
-    localStorage.setItem(
-      "t3code:client-settings:v1",
-      JSON.stringify({ onboardingCompletedAt: "2026-01-01T00:00:00.000Z" }),
-    );
-    useTourStore.setState({ status: "done" });
     await page.viewport(1280, 1100);
-    const router = getRouter(createMemoryHistory({ initialEntries: ["/projects"] }));
-    await using _screen = await render(<AppRoot router={router} />, { router: false });
-    // The first run questions would cover the chat.
-    for (const title of [/Help improve Leonidas/, /Help keep Leonidas fast/])
-      await page
-        .getByRole("dialog", { name: title })
-        .getByRole("button", { name: "Decline" })
-        .click(wait);
-    const start = page.getByRole("button", { name: "Start project chat" });
-    await expect.element(start, wait).toBeVisible();
-    // Not a mouse click: an update notice can lie over the button.
-    (start.element() as HTMLElement).click();
-    const composer = page.getByRole("textbox").first();
-    await expect.element(composer, wait).toBeVisible();
-    await userEvent.type(
-      composer,
+    await using app = await startProjectChat(
       "Start helpers: run ls -la; run rm notes.txt; ask color; run pwd",
+      wait,
     );
-    await userEvent.keyboard("{Enter}");
+    const { router } = app;
 
     const tasks = ["run ls", "run rm", "ask color", "run pwd"];
     for (const task of tasks) await expect.element(card(task), wait).toBeVisible();
@@ -84,7 +54,8 @@ it(
     const brief = page.getByRole("region", { name: "Brief from Project Chat" });
     await expect.element(brief, wait).toBeVisible();
     expect(brief.element().textContent).toContain("run pwd");
-    expect(document.body.textContent).not.toContain("run rm notes.txt; ask color");
+    const helperPane = brief.element().closest("[data-split-leaf]");
+    expect(helperPane?.textContent).not.toContain("run rm notes.txt; ask color");
     await page.getByRole("button", { name: "Approve", exact: true }).click(soon);
     await heard("accept for pwd").toBeInTheDocument();
     router.history.back();

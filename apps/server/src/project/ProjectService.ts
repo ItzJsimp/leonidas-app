@@ -83,6 +83,15 @@ export class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyErro
   }
 }
 
+export class ProjectStartInError extends Schema.TaggedError<ProjectStartInError>()(
+  "ProjectStartInError",
+  { projectId: ProjectId, startIn: Schema.String },
+) {
+  override get message(): string {
+    return `'${this.startIn}' is not a folder inside the project's folder.`;
+  }
+}
+
 export class ProjectOperationError extends Schema.TaggedError<ProjectOperationError>()(
   "ProjectOperationError",
   {
@@ -108,6 +117,7 @@ export type ProjectServiceError =
   | ProjectNotFoundError
   | ProjectConflictError
   | ProjectNotEmptyError
+  | ProjectStartInError
   | ProjectOperationError;
 
 export class ProjectService extends Context.Service<
@@ -164,6 +174,8 @@ export const make = Effect.gen(function* () {
     faviconPath: row.faviconPath ?? enrichment?.faviconPath ?? null,
     defaultModelSelection: row.defaultModelSelection,
     defaultThreadEnvMode: row.defaultThreadEnvMode,
+    startIn: row.startIn ?? null,
+    sharesFolder: row.sharesFolder ?? false,
     autoPull: row.autoPull,
     projectIcon: row.projectIcon,
     scripts: row.scripts,
@@ -209,6 +221,26 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
+
+  /** The child folder as stored: relative, with forward slashes. The folder itself means none. */
+  const normalizeStartIn = Effect.fn("ProjectService.normalizeStartIn")(function* (input: {
+    readonly projectId: ProjectId;
+    readonly workspaceRoot: string;
+    readonly startIn: string | null;
+  }) {
+    if (input.startIn === null) return null;
+    const refuse = () =>
+      new ProjectStartInError({ projectId: input.projectId, startIn: input.startIn ?? "" });
+    if (/^(\.[\\/]*)?$/.test(input.startIn.trim())) return null;
+    const child = yield* workspacePaths
+      .resolveRelativePathWithinRoot({
+        workspaceRoot: input.workspaceRoot,
+        relativePath: input.startIn,
+      })
+      .pipe(Effect.mapError(refuse));
+    yield* workspacePaths.normalizeWorkspaceRoot(child.absolutePath).pipe(Effect.mapError(refuse));
+    return child.relativePath.replaceAll("\\", "/").replace(/\/+$/, "");
+  });
 
   const commit = Effect.fn("ProjectService.commit")(function* (command: ProjectCommand) {
     const { projectId } = command;
@@ -332,12 +364,22 @@ export const make = Effect.gen(function* () {
         workspaceRoot: input.workspaceRoot,
         createIfMissing: input.createWorkspaceRootIfMissing ?? false,
       });
+      const startIn =
+        input.startIn === undefined
+          ? undefined
+          : yield* normalizeStartIn({
+              projectId: input.projectId,
+              workspaceRoot,
+              startIn: input.startIn,
+            });
       yield* commit({
         type: "project.create",
         commandId: input.commandId,
         projectId: input.projectId,
         title: input.title,
         workspaceRoot,
+        ...(input.shareFolder === undefined ? {} : { shareFolder: input.shareFolder }),
+        ...(startIn === undefined ? {} : { startIn }),
         ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
       });
       yield* projectEnrichment.invalidate([workspaceRoot]);
@@ -359,12 +401,21 @@ export const make = Effect.gen(function* () {
               projectId: input.projectId,
               workspaceRoot: input.workspaceRoot,
             });
+      const startIn =
+        input.startIn === undefined
+          ? undefined
+          : yield* normalizeStartIn({
+              projectId: input.projectId,
+              workspaceRoot,
+              startIn: input.startIn,
+            });
       yield* commit({
         type: "project.meta.update",
         commandId: input.commandId,
         projectId: input.projectId,
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(workspaceRoot === previousRoot ? {} : { workspaceRoot }),
+        ...(startIn === undefined ? {} : { startIn }),
         ...(input.defaultModelSelection === undefined
           ? {}
           : { defaultModelSelection: input.defaultModelSelection }),

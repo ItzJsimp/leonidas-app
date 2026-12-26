@@ -7,7 +7,16 @@ export interface CommandPaletteLinkedThreads {
 
 const COMMAND_PALETTE_OPEN_EVENT = "t3code:open-command-palette";
 
-export interface CommandPaletteOpenDetail {
+/** A way to add a project that the palette can open at once, past its list of ways. */
+export type AddProjectSource = "folder" | "git-link";
+
+export interface AddProjectRequest {
+  readonly source?: AddProjectSource;
+  /** Put in the message box of the new project's chat, ready to send. */
+  readonly firstMessage?: string;
+}
+
+export interface CommandPaletteOpenDetail extends AddProjectRequest {
   readonly open?: "add-project" | "new-thread-in";
   readonly query?: string;
   readonly linkedThreads?: CommandPaletteLinkedThreads;

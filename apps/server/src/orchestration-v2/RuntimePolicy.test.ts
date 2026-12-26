@@ -107,6 +107,7 @@ const layerTest = RuntimePolicy.layerFromProjectStore.pipe(
             projectId,
             title: "Project",
             workspaceRoot: "/project-root",
+            startIn: "domains/finances",
             defaultModelSelection: null,
             defaultThreadEnvMode: null,
             autoPull: false,
@@ -144,6 +145,8 @@ it.layer(layerTest)("RuntimePolicyV2", (it) => {
         modelSelection,
       });
       assert.equal(resolved.cwd, "/project-worktree");
+      // A helper's own copy starts at its top too, so it is told where to begin.
+      assert.include(resolved.projectContext ?? "", "`domains/finances`");
     }),
   );
 

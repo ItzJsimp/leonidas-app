@@ -2599,21 +2599,25 @@ export const make = Effect.gen(function* () {
       if (!input.threadId) {
         return Effect.void;
       }
-      return projectSetupScriptRunner
-        .runForThread({
-          threadId: input.threadId,
-          projectCwd: input.cwd,
-          worktreePath,
-        })
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("GitManager.preparePullRequestThread setup script failed", {
-              threadId: input.threadId,
-              worktreePath,
-              cause: error,
-            }).pipe(Effect.asVoid),
-          ),
-        );
+      const threadId = input.threadId;
+      return threads.getThreadShell(threadId).pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.flatMap((thread) =>
+          projectSetupScriptRunner.runForThread({
+            threadId,
+            ...(thread === null ? {} : { projectId: thread.projectId }),
+            projectCwd: input.cwd,
+            worktreePath,
+          }),
+        ),
+        Effect.catch((error) =>
+          Effect.logWarning("GitManager.preparePullRequestThread setup script failed", {
+            threadId: input.threadId,
+            worktreePath,
+            cause: error,
+          }).pipe(Effect.asVoid),
+        ),
+      );
     };
     return yield* Effect.gen(function* () {
       const normalizedReference = normalizePullRequestReference(input.reference);

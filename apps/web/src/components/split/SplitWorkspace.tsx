@@ -163,7 +163,7 @@ const SplitPane = memo(function SplitPane({
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 z-[60] h-0.5 transition-opacity duration-150",
+          "pointer-events-none absolute inset-x-0 top-0 z-[46] h-0.5 transition-opacity duration-150",
           focused ? "bg-primary/70 opacity-100" : "opacity-0",
         )}
       />
@@ -426,7 +426,8 @@ function SplitDividerHandle({
       tabIndex={0}
       data-dragging={dragging ? "true" : "false"}
       className={cn(
-        "group absolute z-[70] touch-none outline-none [-webkit-app-region:no-drag]",
+        // Over the controls of the panes (45), under every dialog and sheet (50).
+        "group absolute z-[47] touch-none outline-none [-webkit-app-region:no-drag]",
         horizontal ? "cursor-col-resize" : "cursor-row-resize",
       )}
       style={

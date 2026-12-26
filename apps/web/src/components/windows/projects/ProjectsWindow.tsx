@@ -1,14 +1,12 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { FolderKanbanIcon, FolderIcon, PlusIcon } from "lucide-react";
 import { useEffect } from "react";
 
+import { useProjectsFirst } from "~/components/projectChat/useProjectChat";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { openCommandPalette } from "~/commandPaletteBus";
-import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
@@ -18,6 +16,7 @@ import { useAiosProjectRoot } from "~/components/workspace/useAiosProjectRoot";
 import { Starts } from "~/teach/Starts";
 
 import { RailWindow } from "../../twoState/RailWindow";
+import { ProjectListPage } from "./ProjectListPage";
 import { activityLabel } from "./projects.logic";
 import { useProjectRows } from "./useProjectRows";
 
@@ -26,9 +25,7 @@ const addProject = () => openCommandPalette({ open: "add-project" });
 const BUTTON_LINK =
   "inline-flex h-7 items-center rounded-md border border-border px-2 text-xs font-medium hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11 sm:h-6";
 
-/** The Projects window: one row per project with its chats, its last activity and two actions. */
-export function ProjectsWindow() {
-  const { rows } = useProjectRows();
+function ProjectActions() {
   const canMakeProject = useAiosProjectRoot().root !== null;
   const { scopeReady } = useActiveAiosWorkspace();
   // Until the workspace list loads, keep the button the last visit had, disabled. On a phone the
@@ -42,27 +39,34 @@ export function ProjectsWindow() {
     if (scopeReady) setHadNewProject(canMakeProject);
   }, [scopeReady, canMakeProject, setHadNewProject]);
   const showNewProject = scopeReady ? canMakeProject : hadNewProject;
+  return (
+    <>
+      {showNewProject ? (
+        <Button size="xs" disabled={!scopeReady} onClick={openNewAiosProject}>
+          <PlusIcon aria-hidden />
+          New project
+        </Button>
+      ) : null}
+      <Button size="xs" variant="outline" onClick={addProject}>
+        <FolderIcon aria-hidden />
+        Add a folder
+      </Button>
+    </>
+  );
+}
+
+export function ProjectsWindow() {
+  return useProjectsFirst() ? <ProjectListPage /> : <ProjectFolders />;
+}
+
+/** One row per project with its chats, its last activity and two actions. */
+function ProjectFolders() {
+  const { rows } = useProjectRows();
+  const canMakeProject = useAiosProjectRoot().root !== null;
   const navigate = useNavigate();
-  const newThread = useNewThreadHandler();
   const now = Date.parse(`${useNowMinute()}Z`);
   return (
-    <RailWindow
-      title="Projects"
-      actions={
-        <>
-          {showNewProject ? (
-            <Button size="xs" disabled={!scopeReady} onClick={openNewAiosProject}>
-              <PlusIcon aria-hidden />
-              New project
-            </Button>
-          ) : null}
-          <Button size="xs" variant="outline" onClick={addProject}>
-            <FolderIcon aria-hidden />
-            Add a folder
-          </Button>
-        </>
-      }
-    >
+    <RailWindow title="Projects" actions={<ProjectActions />}>
       {rows === null ? (
         <div role="status" aria-label="Loading your projects" className="flex flex-col gap-3">
           {[0, 1, 2].map((key) => (
@@ -108,30 +112,19 @@ export function ProjectsWindow() {
                 <Button
                   size="xs"
                   variant="outline"
-                  disabled={row.projectChatIn === null && row.newest === null}
+                  disabled={row.newest === null}
                   onClick={() => {
-                    // With the Project chat on, a project with none opens a new chat.
-                    const chat = row.projectChatIn === null ? row.newest : row.projectChat;
-                    if (chat !== null) {
-                      void navigate({
-                        to: "/$environmentId/$threadId",
-                        params: { environmentId: chat.environmentId, threadId: chat.id },
-                      });
-                    } else if (row.projectChatIn !== null) {
-                      void newThread(
-                        scopeProjectRef(
-                          row.projectChatIn.environmentId as EnvironmentId,
-                          row.projectChatIn.projectId as ProjectId,
-                        ),
-                      );
-                    }
+                    if (row.newest === null) return;
+                    void navigate({
+                      to: "/$environmentId/$threadId",
+                      params: {
+                        environmentId: row.newest.environmentId,
+                        threadId: row.newest.id,
+                      },
+                    });
                   }}
                 >
-                  {row.projectChatIn === null
-                    ? "Open newest chat"
-                    : row.projectChat === null
-                      ? "Start project chat"
-                      : "Open project chat"}
+                  Open newest chat
                 </Button>
                 <Link
                   to="/settings/projects"

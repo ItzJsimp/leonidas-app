@@ -45,31 +45,6 @@ describe("projectRows", () => {
     expect(rows.find((row) => row.name === "Gamma")?.chats).toBe(0);
   });
 
-  it("names the Project chat even when another chat is newer", () => {
-    const rows = projectRows(
-      [group("a", "Alpha", "env:1")],
-      [
-        {
-          id: "main",
-          environmentId: "env",
-          projectKey: "env:1",
-          at: "2026-01-01T00:00:00Z",
-          archived: false,
-          projectChat: true,
-        },
-        {
-          id: "other",
-          environmentId: "env",
-          projectKey: "env:1",
-          at: "2026-02-01T00:00:00Z",
-          archived: false,
-        },
-      ],
-    );
-    expect(rows[0]?.projectChat?.id).toBe("main");
-    expect(rows[0]?.newest?.id).toBe("other");
-  });
-
   it("names the newest chat to open, or none", () => {
     const rows = projectRows(groups, chats);
     expect(rows[0]?.newest).toEqual({ environmentId: "env", id: "t3" });

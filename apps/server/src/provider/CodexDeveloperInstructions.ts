@@ -194,6 +194,7 @@ export interface CodexRuntimeInfo {
   readonly reasoningEffort?: string | undefined;
   readonly replyStyle?: string | undefined;
   readonly homeAgent?: string | undefined;
+  readonly projectContext?: string | undefined;
 }
 
 export function buildCodexDeveloperInstructions(interactionMode: ProviderInteractionMode): string {

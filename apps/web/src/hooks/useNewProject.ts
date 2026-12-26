@@ -10,6 +10,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { waitForProject } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
 import { sourceControlEnvironment } from "~/state/sourceControl";
@@ -73,6 +74,8 @@ export function useNewProject() {
     readonly environmentId: EnvironmentId;
     readonly name: string;
     readonly publishTo: NewProjectPublishTarget | null;
+    /** Put in the message box of the project's chat, ready to send. */
+    readonly firstMessage?: string;
   }): Promise<boolean> => {
     const result = await createNew({
       environmentId: input.environmentId,
@@ -126,7 +129,7 @@ export function useNewProject() {
       return null;
     });
     if (project === null) return true;
-    await handleNewThread(projectRef).catch((error: unknown) => {
+    const draft = await handleNewThread(projectRef).catch((error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -134,7 +137,10 @@ export function useNewProject() {
           description: errorMessage(error),
         }),
       );
+      return null;
     });
+    if (draft && input.firstMessage)
+      useComposerDraftStore.getState().setPrompt(draft.draftId, input.firstMessage);
     return true;
   };
 }

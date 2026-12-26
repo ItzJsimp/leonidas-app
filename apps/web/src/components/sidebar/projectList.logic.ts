@@ -1,6 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { chatHelper } from "../projectChat/workTab.logic";
 
 const DAY_MS = 86_400_000;
@@ -12,15 +14,15 @@ export type ListedState = "waiting" | "failed" | "working" | "review" | "idle";
 export interface ListedChat {
   readonly thread: EnvironmentThreadShell;
   readonly state: ListedState;
-  /** The words at the end of the row; null shows the time of the last activity. */
-  readonly note: string | null;
+  /** The open pull request that waits for a review. */
+  readonly pullRequest: number | null;
 }
 
 export interface ListedProject<Group> {
   readonly group: Group;
   readonly state: ListedState;
-  readonly line: string;
-  readonly waiting: number;
+  /** What the user can act on or wait for. Null when nothing runs. */
+  readonly line: string | null;
   /** The project's one Project chat, once the user has started it. */
   readonly projectChat: EnvironmentThreadShell | null;
   readonly helpers: ReadonlyArray<ListedChat>;
@@ -28,23 +30,23 @@ export interface ListedProject<Group> {
   readonly chats: ReadonlyArray<ListedChat>;
 }
 
-const activityAt = (thread: EnvironmentThreadShell) =>
+export const chatActivityAt = (thread: EnvironmentThreadShell) =>
   Date.parse(thread.lastActivityAt ?? thread.updatedAt);
 
 function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
   const { state } = chatHelper(thread);
-  if (state === "approval") return { thread, state: "waiting", note: "Allow?" };
-  if (state === "question") return { thread, state: "waiting", note: "Question" };
-  if (state === "working") return { thread, state, note: null };
+  if (state === "approval" || state === "question")
+    return { thread, state: "waiting", pullRequest: null };
+  if (state === "working") return { thread, state, pullRequest: null };
   // An old failure nobody acted on must not hold a project at the top for good.
-  if (state === "failed" && now - activityAt(thread) < DAY_MS)
-    return { thread, state, note: "Stopped" };
+  if (state === "failed" && now - chatActivityAt(thread) < DAY_MS)
+    return { thread, state, pullRequest: null };
   const open = visibleThreadPullRequests(thread.pullRequests).find(
     (link) => link.snapshot?.state === "open",
   );
   return open
-    ? { thread, state: "review", note: `PR ${open.number}` }
-    : { thread, state: "idle", note: null };
+    ? { thread, state: "review", pullRequest: open.number }
+    : { thread, state: "idle", pullRequest: null };
 }
 
 const ORDER: Record<ListedState, number> = {
@@ -55,22 +57,23 @@ const ORDER: Record<ListedState, number> = {
   idle: 4,
 };
 const byState = (a: ListedChat, b: ListedChat) =>
-  ORDER[a.state] - ORDER[b.state] || activityAt(b.thread) - activityAt(a.thread);
-const byActivity = (a: ListedChat, b: ListedChat) => activityAt(b.thread) - activityAt(a.thread);
+  ORDER[a.state] - ORDER[b.state] || chatActivityAt(b.thread) - chatActivityAt(a.thread);
+const byActivity = (a: ListedChat, b: ListedChat) =>
+  chatActivityAt(b.thread) - chatActivityAt(a.thread);
 
 function projectState(
   chats: ReadonlyArray<ListedChat>,
-): Pick<ListedProject<never>, "state" | "line" | "waiting"> {
+): Pick<ListedProject<never>, "state" | "line"> {
   const count = (state: ListedState) => chats.filter((chat) => chat.state === state).length;
   const waiting = count("waiting");
   const failed = count("failed");
   const working = count("working");
   const review = count("review");
-  if (waiting > 0) return { state: "waiting", line: `${waiting} waiting on you`, waiting };
-  if (failed > 0) return { state: "failed", line: `${failed} stopped with an error`, waiting };
-  if (working > 0) return { state: "working", line: `${working} working`, waiting };
-  if (review > 0) return { state: "review", line: `${review} ready for review`, waiting };
-  return { state: "idle", line: "Nothing running", waiting };
+  if (waiting > 0) return { state: "waiting", line: `${waiting} waiting on you` };
+  if (failed > 0) return { state: "failed", line: `${failed} stopped with an error` };
+  if (working > 0) return { state: "working", line: `${working} working` };
+  if (review > 0) return { state: "review", line: `${review} ready for review` };
+  return { state: "idle", line: null };
 }
 
 /**
@@ -148,4 +151,16 @@ export function buildProjectList<
       .map((thread) => listedChat(thread, input.now))
       .sort(byActivity),
   };
+}
+
+/** The folder a new chat of this project starts in: on a machine with the switch on, if any. */
+export function projectHome(
+  group: SidebarProjectSnapshot,
+  configs: ReadonlyMap<EnvironmentId, Pick<ServerConfig, "settings">>,
+): Pick<SidebarProjectSnapshot, "environmentId" | "id"> {
+  return (
+    group.memberProjects.find(
+      (member) => configs.get(member.environmentId)?.settings.projectChatEnabled === true,
+    ) ?? group
+  );
 }

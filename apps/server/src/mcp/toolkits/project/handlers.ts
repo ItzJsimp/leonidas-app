@@ -19,8 +19,10 @@ function projectFailure(error: Project.ProjectServiceError) {
     error._tag === "ProjectNotFoundError"
       ? "The project was not found."
       : error._tag === "ProjectConflictError"
-        ? "The workspace is already registered to a project."
-        : "The project is not empty; force=true is required to delete it.";
+        ? "The workspace is already registered to a project. shareFolder:true makes a second one there."
+        : error._tag === "ProjectStartInError"
+          ? error.message
+          : "The project is not empty; force=true is required to delete it.";
   return new OrchestratorMcpFailure({ code: "invalid_request", message });
 }
 
@@ -213,6 +215,8 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         if (
           input.scripts !== undefined ||
           input.createWorkspaceRootIfMissing !== undefined ||
+          input.shareFolder !== undefined ||
+          input.startIn !== undefined ||
           input.defaultModelSelection !== undefined
         )
           return yield* new OrchestratorMcpFailure({

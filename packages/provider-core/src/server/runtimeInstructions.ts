@@ -88,6 +88,8 @@ export function buildRuntimeInstructions(runtime: {
   readonly replyStyle?: string | undefined;
   /** The Home chat's `<home_agent>` block, from `runtimePolicy.homeAgent`. */
   readonly homeAgent?: string | undefined;
+  /** From `runtimePolicy.projectContext`. */
+  readonly projectContext?: string | undefined;
 }): string {
   const level = runtime.aiLevel ?? activeAiLevel();
   const builder = level === "builder";
@@ -113,7 +115,7 @@ ${builder ? USER_QUESTION_INSTRUCTIONS : FRIENDLY_QUESTION_INSTRUCTIONS}${shared
 
 ${runtime.homeAgent}`
       : ""
-  }`;
+  }${runtime.projectContext ? `\n\n${runtime.projectContext}` : ""}`;
 }
 
 function toSingleLine(value: string): string {

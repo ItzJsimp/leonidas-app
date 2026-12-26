@@ -22,6 +22,8 @@ export interface ProjectCreateCommand {
   readonly projectId: ProjectId;
   readonly title: string;
   readonly workspaceRoot: string;
+  readonly shareFolder?: boolean;
+  readonly startIn?: string | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
 }
 
@@ -31,6 +33,7 @@ export interface ProjectMetaUpdateCommand {
   readonly projectId: ProjectId;
   readonly title?: string;
   readonly workspaceRoot?: string;
+  readonly startIn?: string | null;
   readonly defaultModelSelection?: ModelSelection | null;
   readonly defaultThreadEnvMode?: ThreadEnvMode | null;
   readonly autoPull?: boolean;
@@ -152,7 +155,7 @@ export function planProjectCommand(input: {
         );
       }
       const conflict = requireWorkspaceAvailable(command.workspaceRoot);
-      if (conflict !== undefined) return Result.fail(conflict);
+      if (conflict !== undefined && command.shareFolder !== true) return Result.fail(conflict);
       return Result.succeed({
         ...base,
         type: "project.created",
@@ -160,6 +163,8 @@ export function planProjectCommand(input: {
           projectId: command.projectId,
           title: command.title,
           workspaceRoot: command.workspaceRoot,
+          startIn: command.startIn ?? null,
+          sharesFolder: conflict !== undefined,
           defaultModelSelection: null,
           faviconPath: null,
           projectIcon: null,
@@ -201,7 +206,12 @@ export function planProjectCommand(input: {
         payload: {
           projectId: command.projectId,
           ...(command.title === undefined ? {} : { title: command.title }),
-          ...(command.workspaceRoot === undefined ? {} : { workspaceRoot: command.workspaceRoot }),
+          // A move only lands on a folder no other project uses, and the old folder's
+          // child means nothing there.
+          ...(command.workspaceRoot === undefined
+            ? {}
+            : { workspaceRoot: command.workspaceRoot, sharesFolder: false, startIn: null }),
+          ...(command.startIn === undefined ? {} : { startIn: command.startIn }),
           ...(command.defaultModelSelection === undefined
             ? {}
             : { defaultModelSelection: command.defaultModelSelection }),

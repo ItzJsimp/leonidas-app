@@ -47,3 +47,17 @@ export function projectFolderPreview(aiosRoot: string, name: string): string {
   const projects = childFolder(aiosRoot, "projects");
   return name.trim() === "" ? projects : childFolder(projects, projectFolderName(name));
 }
+
+const LEAD_IN =
+  /^(?:please|i (?:want|need|would like|like)|i'd like|let's|help me|me|to|build|make|create|write|design|start|an?|the|my|our|some)\s+/i;
+const NAME_ENDS =
+  /[.,;:!?()\n]|\s(?:for|that|where|which|who|with|so|to|in|on|of|and|because|when|from)\s/i;
+
+/** A short name from what the user wants to make: "An online shop for my candles", "Online shop". */
+export function suggestedProjectName(goal: string): string {
+  let rest = goal.trim();
+  while (LEAD_IN.test(rest)) rest = rest.replace(LEAD_IN, "");
+  const words = (rest.split(NAME_ENDS)[0] ?? "").split(/\s+/).filter(Boolean).slice(0, 4);
+  const name = words.join(" ").slice(0, 80);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
