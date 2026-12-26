@@ -310,7 +310,7 @@ const AskUserTool = Tool.make("leo_ask_user", {
 
 const PlanUpdateTool = Tool.make("leo_plan_update", {
   description:
-    "Write your step plan to the Leonidas plan card. Use it only when your harness has no native to-do tool (TodoWrite, update_plan or an ACP plan). Send the full list on every change: mark a step running when you start it and completed when it is done. Rewrite the list after a detour.",
+    "Write your step plan to the Leonidas plan card. Use it only when your harness has no native to-do tool (TodoWrite, update_plan or an ACP plan). Send the full list on every change: mark a step running when you start it and completed when it is done. Rewrite the list after a detour. Name each step in 2 to 6 plain words that start with a verb.",
   parameters: OrchestratorMcpPlanUpdateInput,
   success: OrchestratorMcpPlanUpdateResult,
   failure: OrchestratorMcpFailure,

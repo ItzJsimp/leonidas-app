@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  attributeToSteps,
   gateTree,
-  planCardBody,
   planState,
-  selectPlans,
+  reasoningTail,
+  selectPlan,
   steerText,
   stepLine,
   type LiveStep,
@@ -24,18 +23,14 @@ const plan = (id: string, status: string, steps: LiveStep[], kind = "todo_list")
   steps,
 });
 
-describe("selectPlans", () => {
-  it("takes the newest live list and folds older ones", () => {
+describe("selectPlan", () => {
+  it("takes the newest live list", () => {
     const a = plan("a", "completed", [step("1", "completed")]);
-    const b = plan("b", "superseded", [step("1", "pending")]);
-    const c = plan("c", "active", [step("1", "running")]);
-    const picked = selectPlans([a, b, c]);
-    expect(picked?.current.id).toBe("c");
-    expect(picked?.older.map((p) => p.id)).toEqual(["a"]);
-  });
-  it("hides every surface with no plan", () => {
-    expect(selectPlans([plan("x", "active", [], "todo_list")])).toBeNull();
-    expect(selectPlans([plan("x", "active", [step("1", "running")], "proposed_plan")])).toBeNull();
+    const b = plan("b", "active", [step("1", "running")]);
+    const c = plan("c", "superseded", [step("1", "pending")]);
+    expect(selectPlan([a, b, c])?.id).toBe("b");
+    expect(selectPlan([plan("x", "active", [], "todo_list")])).toBeNull();
+    expect(selectPlan([plan("x", "active", [step("1", "running")], "proposed_plan")])).toBeNull();
   });
 });
 
@@ -55,26 +50,6 @@ describe("stepLine and planState", () => {
   });
 });
 
-describe("attributeToSteps", () => {
-  it("files items by step start windows", () => {
-    const steps = [
-      step("1", "completed", "2026-01-01T00:00:00Z"),
-      step("2", "running", "2026-01-01T00:01:00Z"),
-      step("3", "pending"),
-    ];
-    const items = [
-      { at: "2025-12-31T23:59:00Z", n: "early" },
-      { at: "2026-01-01T00:00:30Z", n: "a" },
-      { at: "2026-01-01T00:01:00Z", n: "b" },
-      { at: "2026-01-01T00:05:00Z", n: "c" },
-    ];
-    const map = attributeToSteps(steps, items);
-    expect(map.get("1")?.map((i) => i.n)).toEqual(["a"]);
-    expect(map.get("2")?.map((i) => i.n)).toEqual(["b", "c"]);
-    expect(map.has("3")).toBe(false);
-  });
-});
-
 describe("gateTree", () => {
   it("nests prefixed steps under their gate and the rest under the first open gate", () => {
     const gates = [
@@ -90,12 +65,17 @@ describe("gateTree", () => {
   });
 });
 
-describe("text helpers", () => {
-  it("builds steering text and card body", () => {
-    expect(steerText("skip", 2, "wire")).toBe("Skip step 3: wire");
-    expect(steerText("next", 0, "wire")).toBe("Do next step 1: wire");
-    expect(planCardBody([step("1", "completed"), step("2", "pending")])).toBe(
-      "## Done when\n\n- [x] do 1\n- [ ] do 2",
-    );
+describe("reasoningTail", () => {
+  it("keeps the last three non-empty lines and says when text is hidden", () => {
+    expect(reasoningTail("a\n\nb\nc\nd")).toEqual({ tail: "b\nc\nd", clipped: true });
+    expect(reasoningTail("a")).toEqual({ tail: "a", clipped: false });
+    expect(reasoningTail("x".repeat(500)).tail).toHaveLength(241);
+  });
+});
+
+describe("planState after a run ends", () => {
+  it("stops an open step when the run completed", () => {
+    expect(planState([step("1", "running")], "completed")).toBe("stopped");
+    expect(planState([step("1", "completed")], "completed")).toBe("done");
   });
 });

@@ -17,15 +17,13 @@ export interface LivePlan {
 
 export type PlanState = "active" | "waiting" | "stopped" | "done";
 
-/** The newest non-superseded to-do list with steps. Older ones follow, newest first. */
-export function selectPlans<T extends LivePlan>(
-  plans: ReadonlyArray<T>,
-): { readonly current: T; readonly older: ReadonlyArray<T> } | null {
-  const live = plans.filter(
-    (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps.length > 0,
+/** The newest non-superseded to-do list with steps. */
+export function selectPlan<T extends LivePlan>(plans: ReadonlyArray<T>): T | null {
+  return (
+    plans.findLast(
+      (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps.length > 0,
+    ) ?? null
   );
-  const current = live.at(-1);
-  return current === undefined ? null : { current, older: live.slice(0, -1).toReversed() };
 }
 
 /** Maps the latest run status to what the running step shows. Approvals and questions are "waiting". */
@@ -35,10 +33,23 @@ export function planState(
 ): PlanState {
   if (steps.every((step) => step.status === "completed")) return "done";
   if (runStatus === "waiting") return "waiting";
-  if (runStatus === "interrupted" || runStatus === "failed" || runStatus === "cancelled") {
+  // A finished run with open steps has stopped: nothing is working on them.
+  if (["completed", "interrupted", "failed", "cancelled"].includes(runStatus ?? "")) {
     return "stopped";
   }
   return "active";
+}
+
+/** The last lines of the model's reasoning. `clipped` is true when earlier text is hidden. */
+export function reasoningTail(text: string, max = 3) {
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const tail = lines.slice(-max).join("\n");
+  // shortcut: one very long paragraph is one line, so cap by characters too.
+  const clipped = lines.length > max || tail.length > 240;
+  return { tail: tail.length > 240 ? `…${tail.slice(-240)}` : tail, clipped };
 }
 
 const STATE_LABEL: Record<PlanState, string | null> = {
@@ -63,31 +74,6 @@ export function stepLine(steps: ReadonlyArray<LiveStep>, state: PlanState): stri
   return `Step ${index + 1} of ${steps.length}: ${steps[index]!.text}${label ? ` · ${label}` : ""}`;
 }
 
-/**
- * Files each item under the step that was running when it started. A step runs from its own
- * start to the start of the next started step. Items before the first start belong to no step.
- */
-export function attributeToSteps<T extends { readonly at: string }>(
-  steps: ReadonlyArray<LiveStep>,
-  items: ReadonlyArray<T>,
-): ReadonlyMap<string, ReadonlyArray<T>> {
-  const starts = steps
-    .flatMap((step) =>
-      step.durationAnchorAt === undefined
-        ? []
-        : [{ id: step.id, at: Date.parse(step.durationAnchorAt) }],
-    )
-    .filter((start) => Number.isFinite(start.at))
-    .toSorted((a, b) => a.at - b.at);
-  const result = new Map<string, T[]>();
-  for (const item of items) {
-    const at = Date.parse(item.at);
-    const owner = starts.findLast((start) => start.at <= at);
-    if (owner !== undefined) result.set(owner.id, [...(result.get(owner.id) ?? []), item]);
-  }
-  return result;
-}
-
 /** Card gates on top, agent steps nested under them. Without gates the steps stand alone. */
 export function gateTree(
   gates: ReadonlyArray<PlanGate>,
@@ -98,17 +84,9 @@ export function gateTree(
   return gates.map((gate) => ({ gate, steps: groups.get(gate.item) ?? [] }));
 }
 
-export const SAVE_AS_TASK_MIN_STEPS = 8;
-
 /** The steering message for a step menu action. The agent changes its own plan. */
 export function steerText(action: "skip" | "next", index: number, text: string): string {
   return `${action === "skip" ? "Skip" : "Do next"} step ${index + 1}: ${text}`;
-}
-
-/** Card body for "Save as task": the steps become Done when lines. */
-export function planCardBody(steps: ReadonlyArray<Pick<LiveStep, "text" | "status">>): string {
-  const lines = steps.map((step) => `- [${step.status === "completed" ? "x" : " "}] ${step.text}`);
-  return ["## Done when", "", ...lines].join("\n");
 }
 
 export function formatElapsed(ms: number): string {

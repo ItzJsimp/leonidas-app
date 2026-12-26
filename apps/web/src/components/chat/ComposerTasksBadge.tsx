@@ -13,7 +13,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
 import { ActivityKindIcon } from "./ActivityPanel";
 import { ComposerBanner } from "./ComposerBanner";
-import { activityBarView, activityStepLabel, LONG_RUN_MS } from "./composerActivity.logic";
+import { activityBarView, LONG_RUN_MS } from "./composerActivity.logic";
 
 export interface ComposerTasksProgress {
   readonly step: string;
@@ -80,11 +80,6 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
       ? subagentWaitDetail(view?.target ?? null, subagents, modelDisplayName)
       : (view?.target ?? null);
   const since = now?.running ? (now.since ?? activity?.startedAt ?? null) : activity?.startedAt;
-  const stepLabel = activityStepLabel({
-    currentStep: activity?.currentStep ?? null,
-    completedSteps: progress.completedSteps,
-    totalSteps: progress.totalSteps,
-  });
   // In Simple activity the chat's live line already names the step. A wait on a helper or on
   // the provider is not a step, so the bar still says it, and it still warns about a long call.
   const repeatsChat = simple && now !== null && now.kind !== "agent" && now.kind !== "idle";
@@ -179,11 +174,11 @@ export const ComposerTasksBadge = memo(function ComposerTasksBadge({
             size="xs"
             variant="ghost-muted"
             aria-pressed={activity.panelOpen}
-            aria-label={`${activity.panelOpen ? "Hide" : "Show"} the activity panel. ${stepLabel}.`}
+            aria-label={`${activity.panelOpen ? "Hide" : "Show"} the activity panel.`}
             onClick={activity.onTogglePanel}
           >
             <PanelRightIcon aria-hidden />
-            <span className="hidden @min-[360px]:inline">{stepLabel}</span>
+            <span className="hidden @min-[360px]:inline">Details</span>
           </Button>
         ) : null}
       </ComposerBanner.Actions>
