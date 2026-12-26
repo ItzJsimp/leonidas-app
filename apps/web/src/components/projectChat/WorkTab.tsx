@@ -18,10 +18,9 @@ import { Button } from "~/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useRightPanelCoversChat } from "~/hooks/useRightPanelCoversChat";
 import { useVisibleInterval } from "~/hooks/useVisibleInterval";
 import { cn } from "~/lib/utils";
-import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "~/rightPanelLayout";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
   useChildThreadInputs,
@@ -236,7 +235,7 @@ export function WorkTab(props: {
     placeHelperBeside(scopeThreadRef(environmentId, threadId));
     void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
   };
-  const coversChat = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
+  const coversChat = useRightPanelCoversChat();
   const showAsk = (threadId: string) => {
     const card = document.querySelector(`[data-helper-ask="${CSS.escape(threadId)}"]`);
     if (card === null) return openChat(threadId);

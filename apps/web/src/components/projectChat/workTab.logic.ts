@@ -13,6 +13,7 @@ import {
 } from "@t3tools/shared/projectWork";
 import { readStoppingPoint } from "@t3tools/shared/stoppingPoint";
 import { linkedThreadIds } from "@t3tools/shared/taskPresence";
+import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import { helperModelLine } from "../chat/HelperModel.logic";
 
@@ -146,6 +147,11 @@ export function chatHelper(shell: Shell): WorkHelper {
   };
 }
 
+/** Finished work with an open pull request waits for the user's review, as in the project list. */
+const isReviewable = (helper: WorkHelper | undefined) =>
+  helper?.state === "idle" &&
+  visibleThreadPullRequests(helper.pullRequests).some((link) => link.snapshot?.state === "open");
+
 /** The Work tab's groups: the project's open and closed cards, each with the chats that work on it. */
 export function buildWork(input: {
   readonly projectChatId: string;
@@ -238,7 +244,13 @@ export function buildWork(input: {
   }
 
   const groups = groupProjectWork(
-    items.map(({ groupStatus, ...item }) => ({ ...item, status: groupStatus })),
+    items.map(({ groupStatus, ...item }) => {
+      const newest = item.threadIds.findLast((id) => helpers.has(id));
+      const reviewable =
+        (groupStatus === "in_progress" || item.id.startsWith("helper:")) &&
+        isReviewable(newest === undefined ? undefined : helpers.get(newest));
+      return { ...item, status: reviewable ? ("review" as const) : groupStatus };
+    }),
     running,
     // shortcut: no app data says a branch is in a merge queue, fill this when the server reports it
     new Set(),
