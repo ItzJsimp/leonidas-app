@@ -8,16 +8,26 @@ import * as Electron from "electron";
 
 import { SNIP_OVERLAY_EVENT_CHANNEL, SNIP_OVERLAY_VIEW_CHANNEL } from "../ipc/channels.ts";
 import type { SnipFrame } from "./SnipCompose.ts";
-import type { SnipDisplay } from "./SnipGeometry.ts";
+import { dipToPhysicalPoint, type SnipDisplay } from "./SnipGeometry.ts";
 import { renderSnipOverlayPage } from "./SnipOverlayPage.ts";
-import type { SnipOutcome, SnipSession } from "./SnipSession.ts";
+import type { SnipCommand, SnipOutcome, SnipSession } from "./SnipSession.ts";
 
 /** A stuck full-screen overlay is worse than a lost snip, so it closes itself. */
 const SNIP_OVERLAY_TIMEOUT_MS = 5 * 60_000;
-const FRAME_JPEG_QUALITY = 88;
+const FRAME_JPEG_QUALITY = 95;
+const COMMANDS: ReadonlyArray<string> = [
+  "area",
+  "window",
+  "screen",
+  "arrow",
+  "box",
+  "blur",
+  "undo",
+] satisfies ReadonlyArray<SnipCommand>;
 
 type OverlayEvent = {
-  readonly type: "move" | "down" | "up" | "cancel";
+  readonly type: "move" | "down" | "up" | "cancel" | "command";
+  readonly command?: SnipCommand;
   readonly displayId: number;
   readonly x: number;
   readonly y: number;
@@ -30,7 +40,10 @@ function isOverlayEvent(value: unknown): value is OverlayEvent {
     (event.type === "move" ||
       event.type === "down" ||
       event.type === "up" ||
-      event.type === "cancel") &&
+      event.type === "cancel" ||
+      (event.type === "command" &&
+        typeof event.command === "string" &&
+        COMMANDS.includes(event.command))) &&
     typeof event.displayId === "number" &&
     typeof event.x === "number" &&
     typeof event.y === "number" &&
@@ -134,11 +147,20 @@ export function makeSnipOverlay(input: { readonly preloadPath: string }): SnipOv
         }
       };
 
+      const cursorPoint = () =>
+        dipToPhysicalPoint(displays, Electron.screen.getCursorScreenPoint());
+      const run = (command: SnipCommand, point = cursorPoint()) => {
+        const outcome = session.command(command, point);
+        if (outcome) return finish(outcome);
+        broadcast(session.move(point));
+      };
+
       const onEvent = (ipcEvent: Electron.IpcMainEvent, payload: unknown) => {
         const display = byWebContents.get(ipcEvent.sender.id);
         if (!display || !isOverlayEvent(payload)) return;
         if (payload.type === "cancel") return finish(session.cancel());
         const point = toPhysical(display, payload);
+        if (payload.type === "command") return run(payload.command!, point);
         if (payload.type === "move") return broadcast(session.move(point));
         if (payload.type === "down") return session.down(point);
         const outcome = session.up(point);
@@ -158,15 +180,19 @@ export function makeSnipOverlay(input: { readonly preloadPath: string }): SnipOv
       for (const { display, window } of created) {
         window.on("closed", () => finish({ kind: "cancelled" }));
         window.webContents.on("before-input-event", (event, keyboard) => {
-          if (keyboard.type === "keyDown" && keyboard.key === "Escape") {
-            event.preventDefault();
-            finish(session.cancel());
-          }
+          if (keyboard.type !== "keyDown") return;
+          const undo = (keyboard.control || keyboard.meta) && keyboard.key.toLowerCase() === "z";
+          if (keyboard.key !== "Escape" && keyboard.key !== " " && !undo) return;
+          event.preventDefault();
+          if (keyboard.key === "Escape") finish(session.cancel());
+          else if (!keyboard.isAutoRepeat) run(undo ? "undo" : "toggle-window");
         });
         window.once("ready-to-show", () => {
           window.setBounds(display.dipBounds);
           window.show();
           if (display.id === cursorDisplayId) window.focus();
+          // The screen under the pointer is highlighted before the first mouse move.
+          broadcast(session.move(cursorPoint()));
         });
         void window
           .loadFile(NodePath.join(dir, `overlay-${String(display.id)}.html`))
