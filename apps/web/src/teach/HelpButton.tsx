@@ -1,5 +1,6 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { create } from "zustand";
 
 import type { HelpMode } from "./HelpPanel";
 import { useHoldTips } from "./tipHold";
@@ -7,12 +8,19 @@ import { useHoldTips } from "./tipHold";
 // The chat, its text match and its actions load on the first open.
 const HelpPanel = lazy(() => import("./HelpPanel"));
 
+const useHelpOpen = create<{ readonly open: boolean }>(() => ({ open: false }));
+const setOpen = (open: boolean) => useHelpOpen.setState({ open });
+/** Opens the Help window from another place, such as the profile menu. */
+export const openHelp = () => setOpen(true);
+
 /** The round ? at the bottom right of each page. */
 export function HelpButton() {
-  const [open, setOpen] = useState(false);
+  const open = useHelpOpen((state) => state.open);
   const [mode, setMode] = useState<HelpMode>("instant");
   const button = useRef<HTMLButtonElement>(null);
   useHoldTips(open);
+  // The window goes away with its button, so a later one starts closed.
+  useEffect(() => () => setOpen(false), []);
   return (
     <>
       <button

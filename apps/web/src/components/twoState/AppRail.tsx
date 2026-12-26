@@ -149,13 +149,6 @@ export function AppRail({
   const width = draftWidth ?? railWidth;
   // Same number as the Needs you tile and card: the badge counts what needs you.
   const unread = useTwoStateCounts().needsYou;
-  const [announcement, setAnnouncement] = useState("");
-  const previousUnread = useRef<number | null>(null);
-  useEffect(() => {
-    const text = badgeAnnouncement(previousUnread.current, unread);
-    previousUnread.current = unread;
-    if (text) setAnnouncement(text);
-  }, [unread]);
   const pathname = useLocation({ select: (location) => location.pathname });
   const onChat = useParams({
     strict: false,
@@ -231,9 +224,7 @@ export function AppRail({
         <WorkspacePicker needsYou={unread} />
         {drawer ? drawerAction : null}
       </div>
-      <span role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </span>
+      <NeedsYouAnnouncer count={unread} />
 
       {drawer && !showAllTabs ? (
         <div className="flex min-h-0 flex-1 flex-col">{drawerChats}</div>
@@ -324,6 +315,22 @@ export function AppRail({
         />
       )}
     </nav>
+  );
+}
+
+/** Tells a screen reader when the count of things that need the user changes. */
+export function NeedsYouAnnouncer({ count }: { readonly count: number | null }) {
+  const [announcement, setAnnouncement] = useState("");
+  const previous = useRef<number | null>(null);
+  useEffect(() => {
+    const text = badgeAnnouncement(previous.current, count);
+    previous.current = count;
+    if (text) setAnnouncement(text);
+  }, [count]);
+  return (
+    <span role="status" aria-live="polite" className="sr-only">
+      {announcement}
+    </span>
   );
 }
 

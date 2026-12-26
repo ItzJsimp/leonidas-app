@@ -49,7 +49,8 @@ function setup(
     onOpenProject: vi.fn(),
     onProjectMenu: vi.fn(),
     onRenameProject: vi.fn(),
-    onNewChat: vi.fn(),
+    lastVisitedAt: () => new Date(NOW).toISOString(),
+    describe: () => ({ project: "No project", account: "Work account" }),
     renamingKey: null,
     onRename: vi.fn(),
     onCancelRename: vi.fn(),
@@ -64,8 +65,15 @@ function setup(
   return {
     actions,
     ui: (
-      <div style={{ width: 272 }}>
-        <ProjectList {...list} openByKey={{}} onOpenChange={() => {}} actions={actions} {...over} />
+      <div style={{ width: 248 }}>
+        <ProjectList
+          {...list}
+          loading={false}
+          hasOtherChats={false}
+          onShowAllChats={() => {}}
+          actions={actions}
+          {...over}
+        />
       </div>
     ),
   };
@@ -79,28 +87,60 @@ const THREADS = [
 ];
 
 describe("ProjectList", () => {
-  it("shows what waits, opens a helper by click and by key, and opens the project", async () => {
+  it("shows a project as its name and a needs-you mark, and opens it", async () => {
     const { actions, ui } = setup(THREADS);
     await using _screen = await render(ui);
-    await expect.element(page.getByText("1 waiting on you")).toBeVisible();
-    const row = page.getByRole("button", { name: "Fix the pickup total, waiting on you" });
+    const row = page.getByRole("button", { name: "Corner Bakery site Needs you" });
+    await expect.element(row).toHaveAttribute("aria-current", "page");
+    // What runs inside the project shows in the project, not here.
+    expect(page.getByText("Fix the pickup total").query()).toBeNull();
+    expect(page.getByText("Try a warmer color set").query()).toBeNull();
+    await row.click();
+    expect(actions.onOpenProject).toHaveBeenCalledOnce();
+  });
+
+  it("lists the newest chats with state and time, by click and by key", async () => {
+    const done = { latestRun: { status: "completed", completedAt: at } };
+    const { actions, ui } = setup(
+      [
+        shell("unread", "Plan a weekend trip", { projectId: "scratch", ...done }),
+        shell("run", "Rename my photo files", {
+          projectId: "scratch",
+          runtime: { status: "running" },
+        }),
+      ],
+      {},
+    );
+    await using _screen = await render(ui);
+    const row = page.getByRole("button", { name: /^Rename my photo files Working/ });
+    await row.hover();
+    await expect.element(page.getByText("Work account")).toBeVisible();
     await row.click();
     (row.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
     expect(actions.onOpenChat).toHaveBeenCalledTimes(2);
-    await page.getByRole("button", { name: /^Corner Bakery site/ }).click();
-    expect(actions.onOpenProject).toHaveBeenCalledOnce();
+    await expect
+      .element(page.getByRole("button", { name: /^Plan a weekend trip Done/ }))
+      .toBeVisible();
   });
 
-  it("keeps my chats folded beside a Project chat, with their own new chat button", async () => {
-    const { actions, ui } = setup(THREADS);
-    await using _screen = await render(ui);
-    await expect.element(page.getByText("Plan a weekend trip")).toBeVisible();
-    expect(page.getByText("Try a warmer color set").query()).toBeNull();
-    await page.getByRole("button", { name: "My chats 1" }).click();
-    await expect.element(page.getByText("Try a warmer color set")).toBeVisible();
-    await page.getByRole("button", { name: "New chat in Corner Bakery site" }).click();
-    expect(actions.onNewChat).toHaveBeenCalledOnce();
+  it("shows four chats, then leads to the full list", async () => {
+    const onShowAllChats = vi.fn();
+    const many = Array.from({ length: 6 }, (_, n) =>
+      shell(`c${n}`, `Chat number ${n}`, { projectId: "scratch" }),
+    );
+    await using _screen = await render(setup(many, { onShowAllChats }).ui);
+    await expect.element(page.getByRole("region", { name: "Chats" })).toBeVisible();
+    expect(page.getByText(/^Chat number/).elements()).toHaveLength(4);
+    await page.getByRole("button", { name: "Show more" }).click();
+    expect(onShowAllChats).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the way to the full list when every chat sits inside a project", async () => {
+    await using _screen = await render(
+      setup([shell("main", "Project chat", { projectChat: true })], { hasOtherChats: true }).ui,
+    );
+    await expect.element(page.getByRole("button", { name: "Show more" })).toBeVisible();
   });
 
   it("saves a rename once, although Enter also takes the field away", async () => {
@@ -140,8 +180,12 @@ describe("ProjectList", () => {
     expect(actions.onRenameProject).toHaveBeenCalledExactlyOnceWith(group, "Bakery website");
   });
 
-  it("says when there are no projects", async () => {
-    await using _screen = await render(setup([]).ui);
-    await expect.element(page.getByText("No projects yet")).toBeVisible();
+  it("shows no empty headings, and a skeleton only while nothing has arrived", async () => {
+    await using screen = await render(setup([]).ui);
+    expect(page.getByRole("heading").elements()).toHaveLength(0);
+    await screen.rerender(setup([], { loading: true }).ui);
+    await expect.element(page.getByRole("status")).toBeVisible();
+    await screen.rerender(setup(THREADS, { loading: true }).ui);
+    await expect.element(page.getByText("Corner Bakery site")).toBeVisible();
   });
 });
