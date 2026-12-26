@@ -43,7 +43,7 @@ export interface SettingsSearchItem {
   readonly searchTerms?: ReadonlyArray<string>;
   /** `null` marks a device row on a page whose other rows have a scope. */
   readonly scope?: SettingsSearchScope | null;
-  /** Hidden until "Show advanced settings" is on. */
+  /** Sits in the folded "Advanced settings" part of its section. */
   readonly advanced?: boolean;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
@@ -62,6 +62,8 @@ export interface SettingsSearchItem {
 }
 
 export interface SettingsSearchAvailability {
+  /** Tabs with nothing to show right now. */
+  readonly hiddenPaths?: ReadonlySet<SettingsPath>;
   readonly localEnvironmentDisabled?: boolean;
   readonly hasCloudPublicConfig: boolean;
   readonly hasEnvironment: boolean;
@@ -107,6 +109,34 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     paths: ["/settings/snap-shot", "/settings/keybindings", "/settings/system"],
   },
 ];
+
+const NO_HIDDEN_PATHS: ReadonlySet<SettingsPath> = new Set();
+// Every row on these tabs needs the main computer or the desktop app.
+const COMPUTER_ONLY_PATHS: ReadonlySet<SettingsPath> = new Set([
+  "/settings/models",
+  "/settings/snap-shot",
+]);
+
+/** Tabs with nothing to show: the hosted web app has no main computer, so these stay empty. */
+export function hiddenSettingsPaths(hasMainComputer: boolean): ReadonlySet<SettingsPath> {
+  return hasMainComputer ? NO_HIDDEN_PATHS : COMPUTER_ONLY_PATHS;
+}
+
+/** The tabs to list. The open tab always stays, so a link to a hidden tab still shows its place. */
+export function visibleSettingsNavGroups(input: {
+  readonly hiddenPaths: ReadonlySet<SettingsPath>;
+  readonly showProject: boolean;
+  readonly activePath: string;
+}): typeof SETTINGS_NAV_GROUPS {
+  return SETTINGS_NAV_GROUPS.map((group) => ({
+    ...group,
+    paths: group.paths.filter((to) =>
+      to === "/settings/projects"
+        ? input.showProject
+        : to === input.activePath || !input.hiddenPaths.has(to),
+    ),
+  })).filter((group) => group.paths.length > 0);
+}
 
 /** Anchor id of the first row bound to `command` on the Keybindings page. */
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -190,7 +220,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Artifacts and logs",
     to: "/settings/system",
     scope: "environment-defaults",
-    searchTerms: ["disk storage browser screenshots captures rotated logs cleanup retention"],
+    searchTerms: [
+      "Delete old files",
+      "disk storage browser screenshots captures rotated logs cleanup retention",
+    ],
   },
   {
     id: "project-defaults",
@@ -205,7 +238,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "project-overview",
     title: "Project overview",
     to: "/settings/projects",
-    searchTerms: ["name icon emoji image checkout remove delete"],
+    searchTerms: ["Danger", "name icon emoji image checkout remove delete"],
   },
   {
     id: "default-model",
@@ -234,14 +267,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "color-scheme",
     title: "Color scheme",
     to: "/settings/appearance",
-    searchTerms: ["appearance light dark system mode"],
+    searchTerms: ["Colors & themes", "appearance light dark system mode"],
     targetId: "appearance",
   },
   {
     id: "theme",
     title: "Themes",
     to: "/settings/appearance",
-    searchTerms: ["appearance colors palette custom import"],
+    searchTerms: ["Colors & themes", "appearance colors palette custom import"],
     targetId: "appearance",
   },
   {
@@ -290,6 +323,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: null,
     searchTerms: [
+      "Changes view",
       "diff colors red green blue orange additions deletions changes counts palette colorblind",
     ],
   },
@@ -368,7 +402,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Wrap long lines",
     to: "/settings/source-control",
     scope: null,
-    searchTerms: ["word wrap", "long lines code blocks tables diffs file previews"],
+    searchTerms: ["Changes view", "word wrap", "long lines code blocks tables diffs file previews"],
+  },
+  {
+    id: "appearance-tabs",
+    title: "Show in sidebar",
+    to: "/settings/appearance",
+    scope: null,
+    searchTerms: ["tabs marketing content team hide"],
   },
   {
     id: "project-grouping",
@@ -566,6 +607,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: null,
     targetId: "diffs",
     searchTerms: [
+      "Changes view",
       "hide space-only changes",
       "hide whitespace changes diff ignore spaces edits default",
     ],
@@ -577,6 +619,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: null,
     targetId: "diffs",
     searchTerms: [
+      "Changes view",
       "default state of changed files",
       "default diff file state collapsed expanded collapse expand files pull request pr code tab",
     ],
@@ -587,6 +630,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: null,
     searchTerms: [
+      "Changes view",
       "proactive panels",
       "automatically open diff pull request pr right panel agent completion",
     ],
@@ -653,6 +697,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/system",
     scope: "environment-defaults",
     searchTerms: [
+      "Upkeep",
       "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
     ],
   },
@@ -669,7 +714,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Submodules",
     to: "/settings/source-control",
     scope: "project-defaults",
-    searchTerms: ["git submodule init recursive top-level none worktree leonidas.json t3.json"],
+    searchTerms: [
+      "New separate copies",
+      "git submodule init recursive top-level none worktree leonidas.json t3.json",
+    ],
   },
   {
     id: "start-from-origin",
@@ -677,6 +725,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "project-defaults",
     searchTerms: [
+      "New separate copies",
       "start from origin",
       "new worktrees start remote origin latest fetched branch local",
     ],
@@ -687,7 +736,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Add project starts in",
     to: "/settings/source-control",
     scope: "environment-defaults",
-    searchTerms: ["base directory folder browser path home"],
+    searchTerms: ["Project folders", "base directory folder browser path home"],
   },
   {
     id: "retro-before-archive",
@@ -740,12 +789,24 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["about check for updates download install upgrade release"],
   },
   {
+    id: "auto-update",
+    title: "Install updates automatically",
+    to: "/settings/general",
+    scope: null,
+    searchTerms: ["Updates", "update when idle or on quit"],
+    desktopOnly: true,
+  },
+  {
     id: "update-track",
     advanced: true,
     title: "Update channel",
     to: "/settings/general",
     scope: null,
-    searchTerms: ["update type", "update track release channel stable latest nightly prerelease"],
+    searchTerms: [
+      "Updates",
+      "update type",
+      "update track release channel stable latest nightly prerelease",
+    ],
     releaseChannelOnly: true,
   },
   {
@@ -1000,6 +1061,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Branch naming for separate copies",
     to: "/settings/source-control",
     searchTerms: [
+      "Branches, commits and pull requests",
       "worktree branch naming static semantic prefix custom prompt instructions feat fix refactor chore",
     ],
     environmentOnly: true,
@@ -1020,6 +1082,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Source control writing style",
     to: "/settings/source-control",
     searchTerms: [
+      "Branches, commits and pull requests",
       "repository conventions conventional commits custom instructions change descriptions request titles",
     ],
     environmentOnly: true,
@@ -1029,6 +1092,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Follow pull request templates",
     to: "/settings/source-control",
     searchTerms: [
+      "Branches, commits and pull requests",
       "follow change request templates repository pr pull request description structure",
     ],
     environmentOnly: true,
@@ -1037,7 +1101,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "review-guides",
     title: "Review guides (beta)",
     to: "/settings/source-control",
-    searchTerms: ["pull request pr guided review guide tour beta experimental"],
+    searchTerms: [
+      "Branches, commits and pull requests",
+      "pull request pr guided review guide tour beta experimental",
+    ],
     environmentOnly: true,
   },
   {
@@ -1093,7 +1160,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/environments",
     scope: "connections",
     targetId: "connections-environment",
-    searchTerms: ["expose backend remote pairing local machine interfaces host restart"],
+    searchTerms: [
+      "Network and remote access",
+      "expose backend remote pairing local machine interfaces host restart",
+    ],
     localBackendManagementOnly: true,
   },
   {
@@ -1102,7 +1172,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/environments",
     scope: "connections",
     targetId: "connections-environment",
-    searchTerms: ["serve magicdns endpoint remote secure network"],
+    searchTerms: ["Network and remote access", "serve magicdns endpoint remote secure network"],
     desktopOnly: true,
     localBackendManagementOnly: true,
   },
@@ -1126,7 +1196,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/environments",
     scope: "connections",
     targetId: "connections-environment",
-    searchTerms: ["managed tunnel cloud other devices remote"],
+    searchTerms: ["Network and remote access", "managed tunnel cloud other devices remote"],
     desktopOnly: true,
     cloudOnly: true,
   },
@@ -1260,7 +1330,7 @@ const ADVANCED_SETTING_IDS: ReadonlySet<string> = new Set(
   SETTINGS_SEARCH_ITEMS.flatMap((item) => ("advanced" in item ? [item.id] : [])),
 );
 
-/** True for a row or section that shows only with "Show advanced settings" on. */
+/** True for a row or section that sits in a folded "Advanced settings" part. */
 export function isAdvancedSetting(id: string | null | undefined): boolean {
   return id != null && ADVANCED_SETTING_IDS.has(id);
 }
@@ -1384,6 +1454,7 @@ export function filterAvailableSettingsSearchItems(
   const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
   return items.filter(
     (item) =>
+      availability.hiddenPaths?.has(item.to) !== true &&
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&

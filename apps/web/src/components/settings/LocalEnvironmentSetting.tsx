@@ -13,7 +13,8 @@ import {
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import { SettingsRow, useShowAdvancedSettings } from "./settingsLayout";
+import { AdvancedSettings } from "./AdvancedSettings";
+import { SettingsRow } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
 
 // Toggling relaunches the desktop app, so the switch only reflects the value
@@ -24,8 +25,7 @@ export function LocalEnvironmentSetting() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const showAdvanced = useShowAdvancedSettings();
-  if (!setEnabled || (enabled && !showAdvanced)) return null;
+  if (!setEnabled) return null;
 
   const applyChange = async () => {
     setIsUpdating(true);
@@ -40,26 +40,30 @@ export function LocalEnvironmentSetting() {
     }
   };
 
+  const row = (
+    <SettingsRow
+      id={searchableSetting("local-environment").id}
+      title={searchableSetting("local-environment").title}
+      description={
+        enabled
+          ? "Run AI work on this computer. Turn this off to use Leonidas only with other computers."
+          : "Turned off. AI work runs only on other computers."
+      }
+      control={
+        <Switch
+          checked={enabled}
+          disabled={isUpdating}
+          onCheckedChange={() => setConfirmOpen(true)}
+          aria-label="Run AI work here"
+        />
+      }
+    />
+  );
+
   return (
     <>
-      <SettingsRow
-        // An off switch shows without Advanced, so the row must not carry the Advanced id then.
-        id={enabled ? searchableSetting("local-environment").id : undefined}
-        title={searchableSetting("local-environment").title}
-        description={
-          enabled
-            ? "Run AI work on this computer. Turn this off to use Leonidas only with other computers."
-            : "Turned off. AI work runs only on other computers."
-        }
-        control={
-          <Switch
-            checked={enabled}
-            disabled={isUpdating}
-            onCheckedChange={() => setConfirmOpen(true)}
-            aria-label="Run AI work here"
-          />
-        }
-      />
+      {/* An off switch never folds away: it is the only way to turn AI work on again. */}
+      {enabled ? <AdvancedSettings ids={["local-environment"]}>{row}</AdvancedSettings> : row}
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(open) => {

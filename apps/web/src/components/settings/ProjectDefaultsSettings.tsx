@@ -30,6 +30,7 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
+import { AdvancedSettings } from "./AdvancedSettings";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
 import { SharedBrowserSetting } from "./SharedBrowserSetting";
@@ -68,52 +69,54 @@ export function WorktreeSubmodulesRow() {
     : null;
   if (!builder) return null;
   return (
-    <SettingsRow
-      serverScoped
-      settingKeys={["worktreeSubmodules"]}
-      mixed={mixedSubmodules}
-      {...searchableSetting("worktree-submodules")}
-      description={
-        isProjectScope
-          ? "How new separate copies in this project fill in git submodules."
-          : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
-      }
-      resetAction={
-        !isProjectScope && settings.worktreeSubmodules !== null ? (
-          <SettingResetButton
-            label="submodules for separate copies"
-            onClick={() => updateSettings({ worktreeSubmodules: null })}
-          />
-        ) : null
-      }
-      control={
-        <Select
-          value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
-          onValueChange={(value) => {
-            if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Submodules for separate copies">
-            <SelectValue>
-              {(value: string | null) =>
-                isWorktreeSubmodules(value)
-                  ? WORKTREE_SUBMODULES_LABELS[value]
-                  : unavailable
-                    ? "Unavailable"
-                    : "Mixed"
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {WORKTREE_SUBMODULES_LABELS[option]}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      }
-    />
+    <AdvancedSettings ids={["worktree-submodules"]}>
+      <SettingsRow
+        serverScoped
+        settingKeys={["worktreeSubmodules"]}
+        mixed={mixedSubmodules}
+        {...searchableSetting("worktree-submodules")}
+        description={
+          isProjectScope
+            ? "How new separate copies in this project fill in git submodules."
+            : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
+        }
+        resetAction={
+          !isProjectScope && settings.worktreeSubmodules !== null ? (
+            <SettingResetButton
+              label="submodules for separate copies"
+              onClick={() => updateSettings({ worktreeSubmodules: null })}
+            />
+          ) : null
+        }
+        control={
+          <Select
+            value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
+            onValueChange={(value) => {
+              if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="Submodules for separate copies">
+              <SelectValue>
+                {(value: string | null) =>
+                  isWorktreeSubmodules(value)
+                    ? WORKTREE_SUBMODULES_LABELS[value]
+                    : unavailable
+                      ? "Unavailable"
+                      : "Mixed"
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {WORKTREE_SUBMODULES_LABELS[option]}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </AdvancedSettings>
   );
 }
 
