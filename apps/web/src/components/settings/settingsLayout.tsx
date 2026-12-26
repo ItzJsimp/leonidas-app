@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import {
   isProjectScopedSettingKey,
   listProjectOverrides,
+  lockedSettingReason,
   type ProjectOverrideEntry,
   scopedSettingsAreMixed,
   scopedSettingsSource,
@@ -358,6 +360,7 @@ export function SettingsRow({
   children?: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
+  const titleId = useId();
   const showAdvanced = useShowAdvancedSettings();
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const context = useOptionalSettingsScope();
@@ -382,10 +385,8 @@ export function SettingsRow({
     mixedOverride ?? (context !== null && scopedSettingsAreMixed(context.targets, settingKeys));
   const source =
     context && isProjectScope ? scopedSettingsSource(context.targets, scopedKeys) : null;
-  const unavailable =
-    serverScoped &&
-    (!canWriteSettings ||
-      !(context ? context.connectedEnvironments.length > 0 : primarySettingsAvailable));
+  const connected = context ? context.connectedEnvironments.length > 0 : primarySettingsAvailable;
+  const unavailable = serverScoped && (!canWriteSettings || !connected);
   const inheritedFrom =
     source === "environment" && context?.scope.environmentIds.length === 1
       ? (context.environments.find(
@@ -417,7 +418,11 @@ export function SettingsRow({
         render={
           <span
             tabIndex={0}
-            className="flex w-full items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[32rem]/settings-row:w-auto"
+            role="group"
+            aria-disabled="true"
+            aria-labelledby={titleId}
+            aria-description={message}
+            className="flex w-full cursor-not-allowed items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @min-[32rem]/settings-row:w-auto"
           />
         }
       >
@@ -434,18 +439,16 @@ export function SettingsRow({
   const renderedControl =
     unavailable && control
       ? inertControl(
-          !canWriteSettings
-            ? `This connection lacks permission to change settings on ${
-                context
-                  ? context.connectedEnvironments
-                      .filter((target) => !writableIds.has(target.environmentId))
-                      .map((target) => target.label)
-                      .join(", ") || "the chosen computer"
-                  : (primaryEnvironment?.label ?? "the main computer")
-              }.`
-            : context
-              ? "Connect the chosen computer again to change this setting."
-              : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
+          lockedSettingReason({
+            connected,
+            hasChosenComputer: context !== null && context.environments.length > 0,
+            refusedBy: context
+              ? context.connectedEnvironments
+                  .filter((target) => !writableIds.has(target.environmentId))
+                  .map((target) => target.label)
+                  .join(", ")
+              : (primaryEnvironment?.label ?? "the main computer"),
+          }) ?? PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
         )
       : environmentWide && control
         ? inertControl("This setting is for a whole computer. Choose a computer to change it.")
@@ -507,7 +510,9 @@ export function SettingsRow({
       <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
-            <h3 className="text-sm font-medium text-foreground">{title}</h3>
+            <h3 id={titleId} className="text-sm font-medium text-foreground">
+              {title}
+            </h3>
             {renderedInheritance ? (
               <span
                 className={cn(

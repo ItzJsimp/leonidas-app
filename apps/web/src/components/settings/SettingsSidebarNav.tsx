@@ -51,14 +51,17 @@ import { openFeedback } from "../feedback/feedbackStore";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import {
   searchSettings,
+  visibleSettingsNavGroups,
   isSettingsOverviewVisible,
-  SETTINGS_NAV_GROUPS,
   SETTINGS_SECTION_LABELS,
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
 import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
-import { useAvailableSettingsSearchItems } from "./useAvailableSettingsSearchItems";
+import {
+  useAvailableSettingsSearchItems,
+  useHiddenSettingsPaths,
+} from "./useAvailableSettingsSearchItems";
 import { validateSettingsScopeSearch } from "./settingsScope";
 
 const SnapShotIcon = createLucideIcon("snap-shot", [
@@ -129,17 +132,17 @@ export function SettingsSidebarNav({
   const currentHash = useLocation({ select: (location) => location.hash });
   const currentSearch = useLocation({ select: (location) => location.search });
   const scopeSearch = useMemo(() => validateSettingsScopeSearch(currentSearch), [currentSearch]);
+  const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
+  const hiddenPaths = useHiddenSettingsPaths();
   const navGroups = useMemo(
     () =>
-      SETTINGS_NAV_GROUPS.map((group) => ({
-        ...group,
-        paths: group.paths.filter(
-          (to) => to !== "/settings/projects" || isSettingsOverviewVisible(scopeSearch),
-        ),
-      })).filter((group) => group.paths.length > 0),
-    [scopeSearch],
+      visibleSettingsNavGroups({
+        hiddenPaths,
+        showProject: isSettingsOverviewVisible(scopeSearch),
+        activePath,
+      }),
+    [activePath, hiddenPaths, scopeSearch],
   );
-  const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   // Below md the nav is an icon rail; searching expands it over the page.

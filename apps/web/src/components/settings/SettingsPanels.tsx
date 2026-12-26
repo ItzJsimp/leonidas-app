@@ -560,7 +560,7 @@ function UpdateSettingsSection() {
     <SettingsSection id="updates" title="Updates">
       {hasDesktopBridge ? (
         <SettingsRow
-          title="Install updates automatically"
+          {...searchableSetting("auto-update")}
           description="When your AI is done and you are idle, or when you quit."
           control={
             <Switch
