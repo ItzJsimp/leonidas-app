@@ -2221,7 +2221,11 @@ const make = Effect.gen(function* () {
           threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
           workspaceStrategy: scheduledTaskWorkspaceStrategy(bindToCurrentThread),
           modelSelection,
-          runtimeMode: limits.runtimeMode,
+          // Runs start while nobody watches, so a new task never inherits full access.
+          runtimeMode:
+            runtimeModeRank(limits.runtimeMode) > runtimeModeRank("auto")
+              ? "auto"
+              : limits.runtimeMode,
           interactionMode: limits.interactionMode,
           createdBy: "agent",
           creationSource: "mcp",
