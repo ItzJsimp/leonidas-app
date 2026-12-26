@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
@@ -93,26 +94,32 @@ const row = () => (
   </div>
 );
 
-it("says on the row that the helper waits, and leaves the answer to the card at the end", async () => {
+it("names the helper on the row, and keeps the facts in its hover card", async () => {
   state.enabled = true;
   state.status = "running";
   state.asking = [{ id: ThreadId.make("helper"), hasPendingApprovals: true }];
   await using screen = await render(row());
-  await expect.element(screen.getByText("Needs your approval")).toBeVisible();
-  await expect.element(screen.getByText("Claude Sonnet 5.6 · Low · about $0.31")).toBeVisible();
-  await expect
-    .element(screen.getByText("Why this model: A test can prove this small text change"))
-    .toBeVisible();
+  const button = screen.getByRole("button", { name: "Open Fix the settings page title" });
+  await expect.element(button).toHaveTextContent("Fix the settings page title");
+  await button.hover();
+  for (const fact of [
+    "Needs permission",
+    "Claude Sonnet 5.6 Low",
+    "about $0.31",
+    "Why this model: A test can prove this small text change",
+  ])
+    await expect.element(page.getByText(fact, { exact: true })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: /^Allow/ })).not.toBeInTheDocument();
 });
 
-it("reads Completed once the helper reported, with no request left", async () => {
+it("shows the report in the hover card once the helper is done", async () => {
   state.enabled = true;
   state.status = "completed";
   state.asking = [];
   await using screen = await render(row());
-  await expect.element(screen.getByText("The title is fixed.")).toBeVisible();
-  await expect.element(screen.getByText("Running")).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Open Fix the settings page title" }).hover();
+  await expect.element(page.getByText("The title is fixed.")).toBeVisible();
+  await expect.element(page.getByText("Not running")).toBeVisible();
 });
 
 it("keeps the plain helper row while the switch is off", async () => {

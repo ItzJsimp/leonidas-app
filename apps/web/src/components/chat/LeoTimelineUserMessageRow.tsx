@@ -400,14 +400,13 @@ function UserTimelineRowContent({
           "relative",
           !fromProjectChat
             ? "max-w-[80%] rounded-2xl bg-message p-3 text-message-foreground [&_[data-slot=context-chip]]:[--context-chip-ink:var(--context-chip-message,var(--context-chip-accent))]"
-            : brief === null && "border-l-2 border-state py-0.5 pl-3",
+            : brief === null && "rounded-xl bg-card px-3.5 py-2.5",
         )}
       >
         <MessageAuthorHeading>{fromProjectChat ? "Project Chat" : "You"}</MessageAuthorHeading>
         {fromProjectChat && brief === null ? (
-          <p aria-hidden className="text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">Project Chat</span>{" "}
-            <span className="tabular-nums">{sentAt}</span>
+          <p aria-hidden className="mb-1 text-xs text-muted-foreground">
+            Project Chat
           </p>
         ) : null}
         {(regularImages.length > 0 || userVideos.length > 0) && (
@@ -542,7 +541,6 @@ function UserTimelineRowContent({
           ) : (
             <HelperBriefCard
               brief={brief}
-              time={sentAt}
               renderText={(text) => (
                 <UserMessageBody
                   text={text}

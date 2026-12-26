@@ -12,15 +12,15 @@ export type ListedState = "waiting" | "failed" | "working" | "review" | "idle";
 export interface ListedChat {
   readonly thread: EnvironmentThreadShell;
   readonly state: ListedState;
-  /** The words at the end of the row; null shows the time of the last activity. */
-  readonly note: string | null;
+  /** The open pull request that waits for a review. */
+  readonly pullRequest: number | null;
 }
 
 export interface ListedProject<Group> {
   readonly group: Group;
   readonly state: ListedState;
-  readonly line: string;
-  readonly waiting: number;
+  /** What the user can act on or wait for. Null when nothing runs. */
+  readonly line: string | null;
   /** The project's one Project chat, once the user has started it. */
   readonly projectChat: EnvironmentThreadShell | null;
   readonly helpers: ReadonlyArray<ListedChat>;
@@ -33,18 +33,18 @@ const activityAt = (thread: EnvironmentThreadShell) =>
 
 function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
   const { state } = chatHelper(thread);
-  if (state === "approval") return { thread, state: "waiting", note: "Allow?" };
-  if (state === "question") return { thread, state: "waiting", note: "Question" };
-  if (state === "working") return { thread, state, note: null };
+  if (state === "approval" || state === "question")
+    return { thread, state: "waiting", pullRequest: null };
+  if (state === "working") return { thread, state, pullRequest: null };
   // An old failure nobody acted on must not hold a project at the top for good.
   if (state === "failed" && now - activityAt(thread) < DAY_MS)
-    return { thread, state, note: "Stopped" };
+    return { thread, state, pullRequest: null };
   const open = visibleThreadPullRequests(thread.pullRequests).find(
     (link) => link.snapshot?.state === "open",
   );
   return open
-    ? { thread, state: "review", note: `PR ${open.number}` }
-    : { thread, state: "idle", note: null };
+    ? { thread, state: "review", pullRequest: open.number }
+    : { thread, state: "idle", pullRequest: null };
 }
 
 const ORDER: Record<ListedState, number> = {
@@ -60,17 +60,17 @@ const byActivity = (a: ListedChat, b: ListedChat) => activityAt(b.thread) - acti
 
 function projectState(
   chats: ReadonlyArray<ListedChat>,
-): Pick<ListedProject<never>, "state" | "line" | "waiting"> {
+): Pick<ListedProject<never>, "state" | "line"> {
   const count = (state: ListedState) => chats.filter((chat) => chat.state === state).length;
   const waiting = count("waiting");
   const failed = count("failed");
   const working = count("working");
   const review = count("review");
-  if (waiting > 0) return { state: "waiting", line: `${waiting} waiting on you`, waiting };
-  if (failed > 0) return { state: "failed", line: `${failed} stopped with an error`, waiting };
-  if (working > 0) return { state: "working", line: `${working} working`, waiting };
-  if (review > 0) return { state: "review", line: `${review} ready for review`, waiting };
-  return { state: "idle", line: "Nothing running", waiting };
+  if (waiting > 0) return { state: "waiting", line: `${waiting} waiting on you` };
+  if (failed > 0) return { state: "failed", line: `${failed} stopped with an error` };
+  if (working > 0) return { state: "working", line: `${working} working` };
+  if (review > 0) return { state: "review", line: `${review} ready for review` };
+  return { state: "idle", line: null };
 }
 
 /**

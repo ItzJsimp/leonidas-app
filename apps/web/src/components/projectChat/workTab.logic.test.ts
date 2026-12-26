@@ -140,7 +140,7 @@ describe("buildWork", () => {
       ],
     });
     expect(work.working.map((item) => item.id)).toEqual(["task-1"]);
-    expect(work.working[0]?.helpers[0]?.model).toBe("GPT-6-Luna · Low");
+    expect(work.working[0]?.helpers[0]?.model).toBe("GPT-6-Luna Low");
     expect(work.idle).toEqual([]);
   });
 

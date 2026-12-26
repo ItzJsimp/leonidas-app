@@ -103,10 +103,8 @@ it("counts the linked chats, lists them with state and cost, and opens one", asy
   // A closed marker asks the server for nothing.
   expect(state.asked).toEqual([]);
   await marker.click();
-  await expect
-    .element(screen.getByText("Working · Claude Opus 5.6 · Medium · about $0.53"))
-    .toBeVisible();
-  await expect.element(screen.getByText("Needs your approval", { exact: false })).toBeVisible();
+  await expect.element(screen.getByText("Claude Opus 5.6 Medium").first()).toBeVisible();
+  await expect.element(screen.getByText("Needs permission")).toBeVisible();
   await screen.getByRole("button", { name: TITLES.b! }).click();
   expect(state.navigate.mock.calls[0]?.[0].params).toEqual({ environmentId: "env", threadId: "b" });
 });
@@ -140,9 +138,7 @@ it("shows a card on hover over a chat link, and asks for the cost only then", as
   await expect.element(anchor).toHaveAttribute("href", "#a");
   expect(state.asked).toEqual([]);
   await anchor.hover();
-  await expect
-    .element(screen.getByText("Working · Claude Opus 5.6 · Medium · about $0.53"))
-    .toBeVisible();
+  await expect.element(screen.getByText("Claude Opus 5.6 Medium")).toBeVisible();
 });
 
 it("says a deleted chat is gone and shows no card", async () => {

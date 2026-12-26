@@ -1,5 +1,5 @@
 import { BRIEF_PARTS, type HelperBrief } from "@t3tools/shared/helperBrief";
-import { ChevronDownIcon, ClipboardListIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -13,7 +13,6 @@ const DETAILS = BRIEF_PARTS.filter((part) => part !== "Goal");
 /** What the Project chat told this helper: the goal always shows, the rest folds. */
 export function HelperBriefCard(props: {
   readonly brief: HelperBrief;
-  readonly time: string;
   readonly renderText: (text: string) => ReactNode;
 }) {
   const { brief, renderText } = props;
@@ -26,13 +25,11 @@ export function HelperBriefCard(props: {
   return (
     <section
       aria-label="Brief from Project Chat"
-      className="min-w-0 rounded-xl border border-state bg-card px-3.5 pt-2 pb-3.5"
+      className="min-w-0 rounded-xl bg-card px-3.5 pt-2 pb-3.5"
       data-helper-brief
     >
       <header className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <ClipboardListIcon aria-hidden className="size-3.5 shrink-0 text-state-text" />
-        <span className="truncate font-semibold text-foreground">Brief from Project Chat</span>
-        <span className="shrink-0 tabular-nums">{props.time}</span>
+        <span className="truncate">Brief from Project Chat</span>
         <Button
           size="icon-xs"
           variant="ghost-muted"
@@ -49,12 +46,7 @@ export function HelperBriefCard(props: {
       <div className="mt-1 text-sm font-medium" data-thread-find-text="true">
         {renderText(brief.parts.Goal)}
       </div>
-      <div
-        id={bodyId}
-        ref={revealRef}
-        hidden={!open}
-        className="mt-3 border-t border-border pt-3 text-xs"
-      >
+      <div id={bodyId} ref={revealRef} hidden={!open} className="mt-3 text-xs">
         {brief.intro ? (
           <div className="mb-2" data-thread-find-text="true">
             {renderText(brief.intro)}

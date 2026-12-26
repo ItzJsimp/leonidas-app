@@ -17,14 +17,14 @@ function AnsweredLine({
   return (
     <p className="flex min-w-0 items-center gap-2 px-4 py-1 text-xs text-muted-foreground max-sm:px-3">
       <CheckIcon aria-hidden className="size-3.5 shrink-0 text-state-text" />
-      <span className="max-w-2/5 shrink-0 truncate font-medium text-foreground [&_a:hover]:underline">
+      <span className="min-w-0 truncate font-medium text-foreground [&_a>span]:hidden [&_a:hover]:underline">
         <MarkdownThreadLink
           environmentId={environmentId}
           threadId={answer.threadId as ScopedThreadRef["threadId"]}
           label={answer.helper}
         />
       </span>
-      <span className="max-w-2/5 shrink-0 truncate text-foreground">{answer.choice}</span>
+      <span className="min-w-0 truncate text-foreground">{answer.choice}</span>
       <span className="min-w-0 truncate">{answer.asked}</span>
     </p>
   );
@@ -45,7 +45,7 @@ export function HelperAsks({
   const answered = answers.filter((answer) => answer.turn === turn);
   if (asking.length + answered.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-2 pt-2 pb-3" data-helper-asks>
+    <div className="flex min-w-0 flex-col gap-5 pt-2 pb-3" data-helper-asks>
       {answered.map((answer) => (
         <AnsweredLine key={answer.requestId} answer={answer} environmentId={environmentId} />
       ))}

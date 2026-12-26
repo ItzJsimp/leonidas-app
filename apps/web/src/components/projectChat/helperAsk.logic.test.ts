@@ -23,7 +23,7 @@ describe("permissionChoices", () => {
     });
     expect(names(main)).toEqual(["Allow", "Deny"]);
     expect(names(more)).toEqual(["Cancel request", "Allow all edits this session"]);
-    expect(more[1]?.leadsTo).toBe("Wide.");
+    expect(more[1]?.warning).toBe("Wide.");
   });
 
   it("shows every answer when the provider has no plain yes and no", () => {

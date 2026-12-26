@@ -10,7 +10,7 @@ import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { useRowTouchGestures } from "../Sidebar.touch";
 import { Input } from "../ui/input";
-import { threadTimeLabel } from "./LeoSidebarThreadRow";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { ListedChat, ListedProject, ListedState } from "./projectList.logic";
 
 const FOCUS =
@@ -33,11 +33,11 @@ const TEXT: Record<ListedState, string> = {
   idle: "text-sidebar-muted-foreground",
 };
 const SPOKEN: Record<ListedState, string> = {
-  waiting: "waiting on you",
-  failed: "stopped with an error",
-  working: "working",
-  review: "ready for review",
-  idle: "not running",
+  waiting: "Waiting on you",
+  failed: "Stopped with an error",
+  working: "Working",
+  review: "Ready for review",
+  idle: "Not running",
 };
 
 export interface ProjectListActions {
@@ -124,7 +124,9 @@ function ChatRow(props: {
         role="button"
         tabIndex={0}
         aria-current={active ? "page" : undefined}
-        aria-label={busy ? `${chat.thread.title}, ${SPOKEN[chat.state]}` : chat.thread.title}
+        aria-label={
+          busy ? `${chat.thread.title}, ${SPOKEN[chat.state].toLowerCase()}` : chat.thread.title
+        }
         {...touch.handlers}
         onClick={() => actions.onOpenChat(ref)}
         onKeyDown={(event) => {
@@ -145,17 +147,24 @@ function ChatRow(props: {
         )}
       >
         {busy ? (
-          <span aria-hidden className={cn("size-[7px] shrink-0 rounded-full", DOT[chat.state])} />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  aria-hidden
+                  className={cn("size-[7px] shrink-0 rounded-full", DOT[chat.state])}
+                />
+              }
+            />
+            <TooltipPopup side="right">{SPOKEN[chat.state]}</TooltipPopup>
+          </Tooltip>
         ) : null}
         <span className="min-w-0 flex-1 truncate">{chat.thread.title}</span>
-        <span
-          className={cn(
-            "shrink-0 text-2xs tabular-nums",
-            chat.note ? TEXT[chat.state] : "text-sidebar-muted-foreground",
-          )}
-        >
-          {chat.note ?? threadTimeLabel(chat.thread)}
-        </span>
+        {chat.pullRequest === null ? null : (
+          <span className="shrink-0 text-xs text-sidebar-muted-foreground tabular-nums">
+            #{chat.pullRequest}
+          </span>
+        )}
       </div>
     </li>
   );
@@ -185,7 +194,7 @@ function Fold(props: {
           className={cn("size-3.5 shrink-0", props.open && "rotate-90")}
         />
         {props.label}
-        <span className="tabular-nums">{props.count}</span>
+        {props.open ? null : <span className="tabular-nums">{props.count}</span>}
       </button>
       {props.action}
     </div>
@@ -222,7 +231,7 @@ function ChatRows(props: {
               FOCUS,
             )}
           >
-            Show {rest} more
+            Show more
           </button>
         </li>
       ) : null}
@@ -269,7 +278,7 @@ function ProjectItem(props: {
         >
           <span
             aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-md border border-input bg-surface-raised"
+            className="grid size-7 shrink-0 place-items-center rounded-md bg-surface-raised"
           >
             <ProjectFavicon project={group} className="size-4" />
           </span>
@@ -277,18 +286,12 @@ function ProjectItem(props: {
             <span className="block truncate text-sm font-medium text-sidebar-foreground">
               {group.displayName}
             </span>
-            <span className={cn("block truncate text-xs", TEXT[project.state])}>
-              {project.line}
-            </span>
+            {project.line === null ? null : (
+              <span className={cn("block truncate text-xs", TEXT[project.state])}>
+                {project.line}
+              </span>
+            )}
           </span>
-          {project.waiting > 0 ? (
-            <span
-              aria-hidden
-              className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-warning px-1 text-2xs font-semibold text-black tabular-nums"
-            >
-              {project.waiting}
-            </span>
-          ) : null}
         </button>
         <button
           type="button"
@@ -362,9 +365,7 @@ export function ProjectList(props: {
 }) {
   const { projects, loose, actions } = props;
   if (projects.length + loose.length === 0) {
-    return (
-      <p className="px-2 py-3 text-sm text-sidebar-muted-foreground">Your projects show up here.</p>
-    );
+    return <p className="px-2 py-3 text-sm text-sidebar-muted-foreground">No projects yet</p>;
   }
   const holdsActive = (project: ListedProject<SidebarProjectSnapshot>) =>
     actions.activeThreadKey !== null &&
@@ -396,7 +397,7 @@ export function ProjectList(props: {
       {loose.length > 0 ? (
         <section aria-label="Chats with no project" className="mt-2.5">
           <h3 className="flex h-8 items-center gap-1.5 px-2 font-sans text-xs font-semibold text-sidebar-muted-foreground">
-            No project <span className="font-normal tabular-nums">{loose.length}</span>
+            No project
           </h3>
           <ChatRows chats={loose} actions={actions} />
         </section>
