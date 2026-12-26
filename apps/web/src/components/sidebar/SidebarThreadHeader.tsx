@@ -6,7 +6,7 @@
 import type { EnvironmentId, SidebarThreadSortOrder } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeftIcon,
+  ChevronLeftIcon,
   CheckCheckIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
@@ -168,15 +168,20 @@ export function SidebarThreadHeader({
           onClick={onBack}
           className={cn(
             PANEL_ROW_CLASS,
-            "mt-3 -mb-1 cursor-pointer max-sm:h-11 pointer-coarse:h-11",
+            "mt-3 -mb-1 cursor-pointer text-sidebar-muted-foreground hover:text-sidebar-foreground max-sm:h-11 pointer-coarse:h-11",
           )}
         >
-          <ArrowLeftIcon aria-hidden className={PANEL_ROW_ICON_CLASS} />
+          <ChevronLeftIcon aria-hidden className={PANEL_ROW_ICON_CLASS} />
           Back to projects
         </button>
       ) : null}
       {/* Top utility bar: Search + Filter + More above a hairline divider. */}
-      <div className="flex items-center gap-1.5 border-b border-sidebar-border/65 pb-3">
+      <div
+        className={cn(
+          "flex items-center gap-1.5",
+          !onBack && "border-b border-sidebar-border/65 pb-3",
+        )}
+      >
         <div
           ref={searchFieldRef}
           data-snow-cap="field"
@@ -429,6 +434,7 @@ export function SidebarThreadHeader({
         anchor={searchFieldRef}
         sortOrder={sortOrder}
         onSortOrderChange={onSortOrderChange}
+        calm={onBack !== undefined}
       />
       {sweepOpen && sweep.environmentId && sweep.cwd ? (
         <ThreadSweepDialog

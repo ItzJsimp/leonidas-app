@@ -3442,7 +3442,9 @@ export default function Sidebar({
     updateThreadJumpHintsVisibility(shouldShowJumpHintsNow);
   }, [shouldShowJumpHintsNow, updateThreadJumpHintsVisibility]);
 
-  const showProjects = column !== undefined && listView === "projects";
+  // The main column has one row style: title, state and time.
+  const calm = column !== undefined;
+  const showProjects = calm && listView === "projects";
   const shellsLive = useAtomValue(allReachableShellsLiveAtom);
   const projectList = useMemo(
     () =>
@@ -4047,8 +4049,11 @@ export default function Sidebar({
                               section === "pinned" ||
                               section === "working" ||
                               section === "subagents";
-                            const rowVariant =
-                              isCard && sidebarView.density === "comfortable" ? "card" : "slim";
+                            const rowVariant = calm
+                              ? "calm"
+                              : isCard && sidebarView.density === "comfortable"
+                                ? "card"
+                                : "slim";
                             return (
                               <SidebarThreadRow
                                 // Fade between card and compact rows while the outer
@@ -4190,12 +4195,16 @@ export default function Sidebar({
                                       dragState?.activeKey === threadKey
                                     }
                                     estimatedHeight={
-                                      section === "active" ||
-                                      section === "pinned" ||
-                                      section === "working" ||
-                                      section === "subagents"
-                                        ? 92
-                                        : 40
+                                      calm
+                                        ? column === "phone"
+                                          ? 44
+                                          : 32
+                                        : section === "active" ||
+                                            section === "pinned" ||
+                                            section === "working" ||
+                                            section === "subagents"
+                                          ? 92
+                                          : 40
                                     }
                                     sortable={bag}
                                   >
@@ -4209,6 +4218,7 @@ export default function Sidebar({
                           const items: ReactNode[] = [
                             <SidebarDraftBlock
                               key="draft-sessions"
+                              calm={calm}
                               projectByKey={projectByKey}
                               projectDisplayNameByKey={projectDisplayNameByKey}
                               scopedProjectKeys={scopedProjectKeys}
@@ -4256,6 +4266,7 @@ export default function Sidebar({
                               items.push(
                                 <SidebarGroupHeading
                                   key={`group:${item.id}`}
+                                  calm={calm}
                                   id={item.id}
                                   label={item.label}
                                   count={item.count}
@@ -4315,6 +4326,7 @@ export default function Sidebar({
                                 items.push(
                                   <SidebarSectionHeader
                                     key="working-shelf-header"
+                                    calm={calm}
                                     marker="working-header"
                                     label="Working"
                                     count={workingThreads.length}
@@ -4329,6 +4341,7 @@ export default function Sidebar({
                                 items.push(
                                   <SidebarSectionHeader
                                     key="subagents-shelf-header"
+                                    calm={calm}
                                     marker="subagents-header"
                                     label="Subagents"
                                     count={subagentThreads.length}
@@ -4343,6 +4356,7 @@ export default function Sidebar({
                                 items.push(
                                   <SidebarSectionHeader
                                     key="snoozed-shelf-header"
+                                    calm={calm}
                                     marker="snoozed-header"
                                     label="Snoozed"
                                     count={snoozedThreads.length}
@@ -4357,6 +4371,7 @@ export default function Sidebar({
                                 items.push(
                                   <SidebarSectionHeader
                                     key="settled-shelf-header"
+                                    calm={calm}
                                     marker="settled-header"
                                     label="Archive"
                                     count={settledThreads.length}

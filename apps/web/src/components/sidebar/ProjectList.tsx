@@ -1,7 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { CheckIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -14,10 +13,10 @@ import { ThreadPullRequestsMiniList } from "../ThreadStatusIndicators";
 import { Input } from "../ui/input";
 import { Skeleton } from "../ui/skeleton";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { ChatState } from "./ChatState";
 import { threadTimeLabel } from "./LeoSidebarThreadRow";
 import {
   chatRowState,
-  type ChatRowState,
   type ListedChat,
   type ListedProject,
   type ListedState,
@@ -39,18 +38,6 @@ export const LISTED_DOT: Record<ListedState, string> = {
   review: "bg-success",
   idle: "bg-muted-foreground/60",
 };
-const CHAT_STATE: Record<
-  Exclude<ChatRowState, "seen" | "none">,
-  { label: string; tone: string }
-> = {
-  needsYou: { label: "Needs you", tone: "text-warning-foreground" },
-  failed: { label: "Failed", tone: "text-error-foreground" },
-  limited: { label: "Limited", tone: "text-warning-foreground" },
-  working: { label: "Working", tone: "text-state-text" },
-  waiting: { label: "Waiting", tone: "text-sidebar-muted-foreground" },
-  done: { label: "Done", tone: "text-sidebar-foreground" },
-};
-
 export interface ProjectListActions {
   readonly activeThreadKey: string | null;
   readonly onOpenChat: (ref: ScopedThreadRef) => void;
@@ -110,20 +97,6 @@ function RenameField(props: {
       }}
     />
   );
-}
-
-function ChatState({ state }: { readonly state: ChatRowState }) {
-  if (state === "none") return null;
-  if (state === "seen")
-    return (
-      <CheckIcon
-        role="img"
-        aria-label="Done"
-        className="size-3.5 shrink-0 text-sidebar-muted-foreground"
-      />
-    );
-  const { label, tone } = CHAT_STATE[state];
-  return <span className={cn("shrink-0 text-xs", tone)}>{label}</span>;
 }
 
 function ChatRow(props: {
