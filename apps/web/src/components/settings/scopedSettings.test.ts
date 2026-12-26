@@ -22,6 +22,7 @@ import {
   scopedSettingsAreMixed,
   scopedSettingsSource,
   selectScopedSettingsEnvironments,
+  lockedSettingReason,
 } from "./scopedSettings";
 import { resolveSettingsScope } from "./settingsScope";
 
@@ -812,5 +813,16 @@ describe("model selection patches at project scope", () => {
       optionsPlan.serverWrites[0]?.patch.projectSettingsOverrides?.[projectId]
         ?.textGenerationModelSelection,
     ).toEqual({ ...saved, options });
+  });
+});
+
+describe("locked setting reason", () => {
+  it("asks to connect a computer that is offline, and does not blame permissions", () => {
+    const offline = { connected: false, refusedBy: "" };
+    expect(lockedSettingReason({ ...offline, hasChosenComputer: true })).toMatch(/^Connect the/);
+    expect(lockedSettingReason({ ...offline, hasChosenComputer: false })).not.toMatch(/permission/);
+    expect(
+      lockedSettingReason({ connected: true, hasChosenComputer: true, refusedBy: "Laptop" }),
+    ).toBe("This connection lacks permission to change settings on Laptop.");
   });
 });

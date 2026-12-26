@@ -110,7 +110,7 @@ Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 
 All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-implement each with the upstream pull request as the spec.
 
-- **Settings shell:** hide tabs that do not apply (#45136), explain disabled controls (#31688), search by section heading (#53332), Labs graduation and first-visit warning (#33131, #54902).
+- **Settings shell (built 2026-12-26):** hide tabs with nothing to show (`hiddenSettingsPaths()`), explain disabled controls (#31688), search by section heading (#53332). Upstream #45136 hides links in the app sidebar instead, and "Show in sidebar" already does that here. Still open: Labs graduation and first-visit warning (#33131, #54902).
 - **Agent power:** fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152).
 - **Chat and sidebar:** open at last message (#54974), Ctrl+Tab recent chats (#36480), sidebar rows (#42576), shared panel width (#53406), show tool calls (#30000).
 - **Privacy and safety:** broadcast mode (#57681), terminal close confirmation (#35305, as behavior only), usage history retention (#28111).
@@ -130,4 +130,4 @@ All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-i
 1. Pass the bar above. When in doubt, ship the behavior with no row.
 2. Put the row on the tab that names its object. Never add a tab for one row.
 3. Mark rare tuning as Advanced.
-4. Add the row to `settingsSearch.ts` and to the inventory file for its tab, in the same commit.
+4. Add the row to `settingsSearch.ts`, with its section heading in `searchTerms`, and to the inventory file for its tab, in the same commit.
