@@ -111,7 +111,7 @@ All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-i
 
 - **Settings shell (built 2026-12-26):** hide tabs with nothing to show (`hiddenSettingsPaths()`), explain disabled controls (#31688), search by section heading (#53332). Upstream #45136 hides links in the app sidebar instead, and "Show in sidebar" already does that here. Still open: Labs graduation and first-visit warning (#33131, #54902).
 - **Agent power (built 2026-12-26):** Ollama turns on when it has models. Fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152). Not ported: idle compaction defaults, and the fallback for generated titles and commit text.
-- **Chat and sidebar:** open at last message (#54974), Ctrl+Tab recent chats (#36480), sidebar rows (#42576), shared panel width (#53406), show tool calls (#30000).
+- **Chat and sidebar (built 2026-12-26, except the sidebar rows):** open at last message (#54974), Ctrl+Tab recent chats (#36480), shared panel width (#53406), show tool calls (#30000). Jake gave Ctrl+Tab to recent chats, so the pane swap keeps only Ctrl+Shift+Period. The sidebar row editor (#42576) gets its own pull request. Not ported: the Zen level of #30000, and the server part of #54974 that loads your message for a turn over 500 rows.
 - **Privacy and safety:** broadcast mode (#57681), terminal close confirmation (#35305, as behavior only), usage history retention (#28111).
 - **New from the inventory:** browser search engine row (keys `browserSearchEngine` and `browserCustomSearchUrl` exist with no row), dictation shortcut recorder on macOS (the hook has Mac defaults, the UI is Windows only).
 

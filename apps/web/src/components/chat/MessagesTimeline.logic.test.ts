@@ -1467,6 +1467,36 @@ describe("deriveMessagesTimelineRows", () => {
       ]);
     });
 
+    const shownTools = (
+      toolCallVisibility: "showAll" | "hideSuccessful" | "hideAll",
+      revealedEntryId?: string,
+    ) =>
+      deriveMessagesTimelineRows({
+        ...input([
+          work("read", 1, "completed"),
+          message("note", "assistant", 2),
+          work("broken", 3, "failed"),
+          message("note-2", "assistant", 4),
+          work("test", 5, "inProgress"),
+        ]),
+        simpleActivity: false,
+        toolCallVisibility,
+        ...(revealedEntryId === undefined ? {} : { revealedEntryId }),
+      }).flatMap((row) =>
+        row.kind === "work" || row.kind === "work-live"
+          ? row.groupedEntries.map((entry) => entry.id)
+          : row.kind === "work-toggle"
+            ? [row.id.replace("work-toggle:", "")]
+            : [],
+      );
+
+    it("hides tool calls by outcome and keeps one that a link opened", () => {
+      expect(shownTools("showAll")).toEqual(["read", "broken", "test"]);
+      expect(shownTools("hideSuccessful")).toEqual(["broken", "test"]);
+      expect(shownTools("hideAll")).toEqual([]);
+      expect(shownTools("hideAll", "read")).toEqual(["read"]);
+    });
+
     it("leaves every step listed when activity is detailed", () => {
       const rows = deriveMessagesTimelineRows({
         ...input([work("read", 1), message("note", "assistant", 2)]),

@@ -105,6 +105,22 @@ describe("ColumnTop", () => {
     expect(keys).toHaveBeenCalledExactlyOnceWith("b", true);
   });
 
+  it("goes back and forward through the pages, and turns off at each end", async () => {
+    await using _screen = await renderColumn();
+    const back = page.getByRole("button", { name: "Back" });
+    const forward = page.getByRole("button", { name: "Forward" });
+    history.pushState(null, "", "#one");
+    history.pushState(null, "", "#two");
+    await expect.element(forward).toBeDisabled();
+    await back.click();
+    await vi.waitFor(() => expect(location.hash).toBe("#one"));
+    await expect.element(forward).toBeEnabled();
+    await forward.click();
+    await vi.waitFor(() => expect(location.hash).toBe("#two"));
+    await expect.element(forward).toBeDisabled();
+    await expect.element(back).toBeEnabled();
+  });
+
   it("opens the search window", async () => {
     const opened = vi.fn();
     const stop = onOpenCommandPalette(opened);

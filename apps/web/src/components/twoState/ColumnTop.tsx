@@ -12,6 +12,7 @@ import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { toggleColumn } from "./columnToggle";
+import { HistoryButtons } from "./HistoryButtons";
 import { Tip } from "./Tip";
 
 function ColumnButton({
@@ -44,7 +45,7 @@ function ColumnButton({
   );
 }
 
-/** The top of the main column: the menus, search, and the button that hides the column. */
+/** The top of the main column: the menus, back and forward, search, and the button that hides it. */
 export function ColumnTop() {
   return (
     // Only this bar moves the window. A drag area over the whole column takes the clicks of chat rows.
@@ -55,6 +56,7 @@ export function ColumnTop() {
       )}
     >
       <MenuButton />
+      <HistoryButtons />
       <span className="flex-1" />
       <ColumnButton
         label="Search"

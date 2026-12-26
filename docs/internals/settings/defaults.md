@@ -18,6 +18,7 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 
 ## Appearance
 
+- Same side panel width in every chat: on (**New**, 2026-12-26). One resize is enough.
 - Color scheme: dark. Chat width: comfortable. Contrast: 100. Glass: 80.
 - Fonts: interface 16 px, messages 14 px, code 13 px, terminal 13 px (**Changed** from 12, so the one Monospace font row sets one size).
 - Motion: full. **Existing installs move from Reduced.** Always animate: on, but a saved Off stays, because it follows the system reduced-motion setting.
@@ -31,6 +32,8 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 - Fallback model: none (**New**, 2026-12-26). The app cannot guess which second plan the user wants to use.
 - Reasoning effort: the model's own default. A fixed level is wrong for half of the models.
 - Message prediction, Rich text, Shrink when you scroll: on. Prediction uses local history, not a paid model.
+- Show tool calls: All (**New**, 2026-12-26). Agent activity already folds the live steps.
+- Open chats at my last message: on (**New**, 2026-12-26). The user reads a reply from its start.
 - Mark chats as done: after a merge, or after 3 days with no activity.
 - Permissions: Auto on a new install.
 

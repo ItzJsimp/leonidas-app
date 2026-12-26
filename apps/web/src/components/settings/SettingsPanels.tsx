@@ -30,6 +30,7 @@ import {
   type ScopedThreadRef,
   type SidebarProjectGroupingMode,
   type AgentActivity,
+  type ToolCallVisibility,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -243,6 +244,12 @@ const TIMESTAMP_FORMAT_LABELS = {
   "12-hour": "12-hour",
   "24-hour": "24-hour",
 } as const;
+
+const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string> = {
+  showAll: "All",
+  hideSuccessful: "Only failed",
+  hideAll: "None",
+};
 
 const CHAT_WIDTH_LABELS: Record<ChatWidth, string> = {
   comfortable: "Comfortable",
@@ -810,6 +817,16 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity
         ? ["Agent activity"]
         : []),
+      ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
+        ? ["Show tool calls"]
+        : []),
+      ...(settings.openThreadsAtLastUserMessage !==
+      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage
+        ? ["Open chats at my last message"]
+        : []),
+      ...(settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth
+        ? ["Same side panel width in every chat"]
+        : []),
       ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
         ? ["Retro before archive"]
         : []),
@@ -842,6 +859,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.enableAgentBrowserAccess,
       settings.confirmQuit,
       settings.agentActivity,
+      settings.toolCallVisibility,
+      settings.openThreadsAtLastUserMessage,
+      settings.sharedPanelWidth,
       settings.retroBeforeArchive,
       settings.composerCollapseOnScroll,
       settings.composerPromptPredictionEnabled,
@@ -994,6 +1014,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity,
+      toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
+      openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
+      sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth,
       retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
@@ -1442,6 +1465,26 @@ export function AppearanceSettingsPanel() {
                 </SelectPopup>
               </Select>
             </div>
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("shared-panel-width")}
+          resetAction={
+            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
+              <SettingResetButton
+                label="side panel width"
+                onClick={() =>
+                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sharedPanelWidth}
+              onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
+              aria-label="Same side panel width in every chat"
+            />
           }
         />
         <SettingsRow
@@ -2776,6 +2819,70 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     </SelectItem>
                   </SelectPopup>
                 </Select>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("tool-call-visibility")}
+              description="Commands, file edits and searches. Questions and errors from the AI always show."
+              resetAction={
+                settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility ? (
+                  <SettingResetButton
+                    label="tool calls"
+                    onClick={() =>
+                      updateSettings({
+                        toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Select
+                  value={settings.toolCallVisibility}
+                  onValueChange={(value) =>
+                    updateSettings({ toolCallVisibility: value as ToolCallVisibility })
+                  }
+                >
+                  <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Show tool calls">
+                    <SelectValue>
+                      {TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    {Object.entries(TOOL_CALL_VISIBILITY_LABELS).map(([value, label]) => (
+                      <SelectItem hideIndicator key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("open-chats-at-last-message")}
+              description="You read each reply from its start. Off opens a chat at its end."
+              resetAction={
+                settings.openThreadsAtLastUserMessage !==
+                DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
+                  <SettingResetButton
+                    label="where chats open"
+                    onClick={() =>
+                      updateSettings({
+                        openThreadsAtLastUserMessage:
+                          DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.openThreadsAtLastUserMessage}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
+                  }
+                  aria-label="Open chats at my last message"
+                />
               }
             />
             <SettingsRow
