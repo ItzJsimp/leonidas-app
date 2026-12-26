@@ -34,7 +34,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
-import { Switch } from "../ui/switch";
 import {
   SidebarContent,
   SidebarFooter,
@@ -57,7 +56,6 @@ import {
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
-import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import {
   useAvailableSettingsSearchItems,
   useHiddenSettingsPaths,
@@ -128,7 +126,6 @@ export function SettingsSidebarNav({
   header?: ReactNode;
 }) {
   const navigate = useNavigate();
-  const advanced = useAdvancedSettingsSwitch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const currentSearch = useLocation({ select: (location) => location.search });
   const scopeSearch = useMemo(() => validateSettingsScopeSearch(currentSearch), [currentSearch]);
@@ -485,22 +482,6 @@ export function SettingsSidebarNav({
           </div>
         </SidebarGroup>
       </SidebarContent>
-      <div
-        className={cn(
-          "flex h-11 shrink-0 items-center justify-between gap-2 border-t border-sidebar-border px-4 text-sm",
-          !expanded && "max-md:hidden",
-        )}
-      >
-        <label className="whitespace-nowrap" htmlFor="show-advanced-settings">
-          Show advanced settings
-        </label>
-        <Switch
-          id="show-advanced-settings"
-          checked={advanced.showAdvanced}
-          disabled={!advanced.available}
-          onCheckedChange={(checked) => advanced.setShowAdvanced(Boolean(checked))}
-        />
-      </div>
       <SidebarFooter className="max-md:hidden">
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />

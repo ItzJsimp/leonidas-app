@@ -558,7 +558,7 @@ it("finds cache warning and snooze controls", () => {
 });
 
 describe("advanced settings", () => {
-  it("still finds hidden rows and gives them their own anchor", () => {
+  it("still finds folded rows and gives them their own anchor", () => {
     const advanced: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS.filter((item) =>
       isAdvancedSetting(item.id),
     );
@@ -567,7 +567,7 @@ describe("advanced settings", () => {
       // Search leaves out desktop and macOS rows in this test environment.
       if (!item.desktopOnly && !item.macOnly && !item.releaseChannelOnly)
         expect(searchSettings(item.title).map(({ id }) => id)).toContain(item.id);
-      // The page turns the switch on from the anchor, so it must name the row and not its section.
+      // The fold opens for the anchor, so it must name the row and not its section.
       expect(item.targetId).toBeUndefined();
     }
   });

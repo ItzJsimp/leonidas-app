@@ -19,7 +19,7 @@ Glossary terms: **Setting** and **Advanced setting** in [CONTEXT.md](../../../CO
 
 1. A row stays a setting only when it is a real personal preference with no single best answer for most users.
 2. When one value is good for almost everyone, hardcode it. Delete the row and the key.
-3. A setting for rare tuning is an Advanced setting. One app-wide "Show advanced settings" switch shows or hides all of them.
+3. A setting for rare tuning is an Advanced setting. It sits in a folded "Advanced settings" part at the end of its section. There is no app-wide switch.
 4. Power-user and quality-of-life features ship on when they are safe for a new user with one provider.
 5. Actions (buttons) and status displays are not settings. They can stay on a page, but they do not count against the bar.
 
@@ -35,15 +35,15 @@ Decided on 2026-12-21 (grill rounds 1 to 4). Phases 1 and 2 are built. Build in 
 
 ## Tab map (decided)
 
-12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. The "Show advanced settings" switch sits in the Settings sidebar footer, so it is visible from every tab. It ships off.
+12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. Each section ends with one folded "Advanced settings" part that holds its Advanced rows. It starts folded each time.
 
-The switch value is saved per server (server setting `showAdvancedSettings`), not per device. Every device that uses the server sees the same rows. Jake decided this on 2026-12-21.
+Jake chose the folds on 2026-12-26. They replace the app-wide "Show advanced settings" switch from 2026-12-21.
 
 How it works in code (Phase 2, built 2026-12-23):
 
 - **Tabs:** `SETTINGS_NAV_GROUPS` in `settingsSearch.ts` has 4 groups: App, AI, Work, Device. `SettingsTabPanels.tsx` builds a tab from panels. A `SettingsPageContainer` inside another one adds only its rows.
-- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. `SettingsRow` and `SettingsSection` hide that id when the switch is off. Wrap other content in `AdvancedOnly`. An advanced item must not have a `targetId`.
-- **Search and links:** a result or link that points at a hidden row turns the switch on.
+- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. Put the row in `<AdvancedSettings ids={[...]}>` as the last child of its section, and list its id. `settingsSearch.anchors.test.ts` fails when an id is missing. An advanced item must not have a `targetId`.
+- **Search and links:** a result or link that points at a folded row opens its fold.
 - **Old links:** `legacySettingsRoutes.ts` maps each old page to its tab and section.
 
 Rows the first map did not name:
@@ -102,7 +102,6 @@ Rows the first map did not name:
 - Keep this computer awake while agents work (new): on.
 - Show tool calls (new): All. Open chats at my last message (new): on. Shared panel width (new): on.
 - Update AI tools automatically (new): on.
-- Show advanced settings: off.
 
 Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 

@@ -1,4 +1,5 @@
 import { useEnvironmentProviders } from "../../state/environments";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { CacheSettings } from "./CacheSettings";
 import { OWN_YOUR_BRAIN_LINE } from "../../onboarding/ownYourBrain";
 import { LeaderboardSettings } from "./LeaderboardSettings";
@@ -192,8 +193,6 @@ import {
 } from "./SettingsPanels.logic";
 import { ProjectChatSetting } from "./ProjectChatSetting";
 import {
-  AdvancedOnly,
-  useShowAdvancedSettings,
   PolicyTooltip,
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingResetButton,
@@ -608,69 +607,70 @@ function UpdateSettingsSection() {
           }
         />
       ) : null}
-      {hasDesktopBridge ? (
-        <SettingsRow
-          {...searchableSetting("update-track")}
-          control={
-            <Select
-              value={selectedUpdateChannel}
-              onValueChange={(value) => {
-                handleUpdateChannelChange(value as DesktopUpdateChannel);
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label="Update type"
-                disabled={isChangingUpdateChannel}
+      <AdvancedSettings ids={["update-track"]}>
+        {hasDesktopBridge ? (
+          <SettingsRow
+            {...searchableSetting("update-track")}
+            control={
+              <Select
+                value={selectedUpdateChannel}
+                onValueChange={(value) => {
+                  handleUpdateChannelChange(value as DesktopUpdateChannel);
+                }}
               >
-                <SelectValue>
-                  {selectedUpdateChannel === "nightly" ? "Nightly" : "Stable"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="latest">
-                  Stable
-                </SelectItem>
-                <SelectItem hideIndicator value="nightly">
-                  Nightly
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      ) : selectedHostedAppChannel ? (
-        <SettingsRow
-          {...searchableSetting("update-track")}
-          control={
-            <Select
-              value={selectedHostedAppChannel}
-              onValueChange={(value) => {
-                if (value === selectedHostedAppChannel) return;
-                window.location.assign(
-                  buildHostedChannelSelectionUrl({ channel: value as HostedAppChannel }),
-                );
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Update type">
-                <SelectValue>{HOSTED_APP_CHANNEL_LABEL}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="latest">
-                  Latest
-                </SelectItem>
-                <SelectItem hideIndicator value="nightly">
-                  Nightly
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      ) : null}
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-40"
+                  aria-label="Update type"
+                  disabled={isChangingUpdateChannel}
+                >
+                  <SelectValue>
+                    {selectedUpdateChannel === "nightly" ? "Nightly" : "Stable"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem hideIndicator value="latest">
+                    Stable
+                  </SelectItem>
+                  <SelectItem hideIndicator value="nightly">
+                    Nightly
+                  </SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : selectedHostedAppChannel ? (
+          <SettingsRow
+            {...searchableSetting("update-track")}
+            control={
+              <Select
+                value={selectedHostedAppChannel}
+                onValueChange={(value) => {
+                  if (value === selectedHostedAppChannel) return;
+                  window.location.assign(
+                    buildHostedChannelSelectionUrl({ channel: value as HostedAppChannel }),
+                  );
+                }}
+              >
+                <SelectTrigger size="sm" className="w-full sm:w-40" aria-label="Update type">
+                  <SelectValue>{HOSTED_APP_CHANNEL_LABEL}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem hideIndicator value="latest">
+                    Latest
+                  </SelectItem>
+                  <SelectItem hideIndicator value="nightly">
+                    Nightly
+                  </SelectItem>
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : null}
+      </AdvancedSettings>
     </SettingsSection>
   );
-  // The hosted app has only the Advanced row.
-  return hasDesktopBridge ? section : <AdvancedOnly>{section}</AdvancedOnly>;
+  return section;
 }
 
 export function useSettingsRestore(onRestored?: () => void) {
@@ -1369,98 +1369,8 @@ export function AppearanceSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="appearance-interface" title="General">
         <ColorSchemeRow appearanceMode={appearanceMode} setAppearanceMode={setAppearanceMode} />
-        <TypographyRows />
-        <SettingsRow
-          {...searchableSetting("setting-appearance-contrast")}
-          resetAction={
-            settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
-              <SettingResetButton
-                label="interface contrast"
-                onClick={() =>
-                  updateSettings({
-                    appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="appearance-contrast"
-              >
-                {settings.appearanceContrast}%
-              </output>
-              <input
-                aria-label="Interface contrast"
-                className="settings-slider min-w-0 flex-1"
-                id="appearance-contrast"
-                max={MAX_APPEARANCE_CONTRAST}
-                min={MIN_APPEARANCE_CONTRAST}
-                onChange={(event) => {
-                  const appearanceContrast = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(appearanceContrast) &&
-                    appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
-                    appearanceContrast <= MAX_APPEARANCE_CONTRAST
-                  ) {
-                    updateSettings({ appearanceContrast });
-                  }
-                }}
-                step={5}
-                style={appearanceContrastSliderStyle}
-                type="range"
-                value={settings.appearanceContrast}
-              />
-            </div>
-          }
-        />
-
-        <SettingsRow
-          {...searchableSetting("setting-glass-opacity")}
-          resetAction={
-            settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
-              <SettingResetButton
-                label="glass opacity"
-                onClick={() =>
-                  updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="glass-opacity"
-              >
-                {settings.glassOpacity}%
-              </output>
-              <input
-                aria-label="Glass opacity"
-                className="settings-slider min-w-0 flex-1"
-                id="glass-opacity"
-                max={MAX_GLASS_OPACITY}
-                min={MIN_GLASS_OPACITY}
-                onChange={(event) => {
-                  const glassOpacity = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(glassOpacity) &&
-                    glassOpacity >= MIN_GLASS_OPACITY &&
-                    glassOpacity <= MAX_GLASS_OPACITY
-                  ) {
-                    updateSettings({ glassOpacity });
-                  }
-                }}
-                step={5}
-                style={glassOpacitySliderStyle}
-                type="range"
-                value={settings.glassOpacity}
-              />
-            </div>
-          }
-        />
+        <InterfaceFontRow />
+        <CodeFontRow />
 
         {showEnvironmentIdentification ? (
           <SettingsRow
@@ -1621,6 +1531,109 @@ export function AppearanceSettingsPanel() {
             </Select>
           }
         />
+        <AdvancedSettings
+          ids={[
+            "prompt-font",
+            "terminal-font",
+            "font-smoothing",
+            "setting-appearance-contrast",
+            "setting-glass-opacity",
+          ]}
+        >
+          <PromptFontRow />
+          <TerminalFontRow />
+          <FontSmoothingRow />
+          <SettingsRow
+            {...searchableSetting("setting-appearance-contrast")}
+            resetAction={
+              settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
+                <SettingResetButton
+                  label="interface contrast"
+                  onClick={() =>
+                    updateSettings({
+                      appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output
+                  className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="appearance-contrast"
+                >
+                  {settings.appearanceContrast}%
+                </output>
+                <input
+                  aria-label="Interface contrast"
+                  className="settings-slider min-w-0 flex-1"
+                  id="appearance-contrast"
+                  max={MAX_APPEARANCE_CONTRAST}
+                  min={MIN_APPEARANCE_CONTRAST}
+                  onChange={(event) => {
+                    const appearanceContrast = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(appearanceContrast) &&
+                      appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
+                      appearanceContrast <= MAX_APPEARANCE_CONTRAST
+                    ) {
+                      updateSettings({ appearanceContrast });
+                    }
+                  }}
+                  step={5}
+                  style={appearanceContrastSliderStyle}
+                  type="range"
+                  value={settings.appearanceContrast}
+                />
+              </div>
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("setting-glass-opacity")}
+            resetAction={
+              settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
+                <SettingResetButton
+                  label="glass opacity"
+                  onClick={() =>
+                    updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <div className="flex w-full items-center gap-3 sm:w-52">
+                <output
+                  className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="glass-opacity"
+                >
+                  {settings.glassOpacity}%
+                </output>
+                <input
+                  aria-label="Glass opacity"
+                  className="settings-slider min-w-0 flex-1"
+                  id="glass-opacity"
+                  max={MAX_GLASS_OPACITY}
+                  min={MIN_GLASS_OPACITY}
+                  onChange={(event) => {
+                    const glassOpacity = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(glassOpacity) &&
+                      glassOpacity >= MIN_GLASS_OPACITY &&
+                      glassOpacity <= MAX_GLASS_OPACITY
+                    ) {
+                      updateSettings({ glassOpacity });
+                    }
+                  }}
+                  step={5}
+                  style={glassOpacitySliderStyle}
+                  type="range"
+                  value={settings.glassOpacity}
+                />
+              </div>
+            }
+          />
+        </AdvancedSettings>
       </SettingsSection>
 
       <SettingsSection id="appearance" title="Colors & themes" variant="plain" hideTitle>
@@ -1900,23 +1913,14 @@ function PromptFontRow() {
   );
 }
 
-function CodeFontRow({
-  title,
-  description = "Code blocks, changes, and file previews.",
-  preview,
-}: {
-  title?: string;
-  description?: string;
-  preview?: ReactNode;
-}) {
+function CodeFontRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const defaults = useFontDefaultFamilies();
   return (
     <FontFamilySettingsRow
       {...searchableSetting("code-font")}
-      {...(title !== undefined ? { title } : {})}
-      description={description}
+      description="Code blocks, changes, and file previews."
       defaultFamily={defaults.code}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyCode}
       value={settings.fontFamilyCode}
@@ -1936,7 +1940,7 @@ function CodeFontRow({
         defaultValue: DEFAULT_UNIFIED_SETTINGS.fontSizeCode,
         onChange: (fontSizeCode) => updateSettings({ fontSizeCode }),
       }}
-      preview={preview === undefined ? <CodeFontPreview /> : preview}
+      preview={<CodeFontPreview />}
     />
   );
 }
@@ -2053,37 +2057,6 @@ function WordWrapRow() {
       }
     />
   );
-}
-
-function FontSettingsGroup() {
-  return (
-    <>
-      <InterfaceFontRow />
-      <PromptFontRow />
-      <CodeFontRow />
-      <TerminalFontRow />
-      <FontSmoothingRow />
-    </>
-  );
-}
-
-/** The prompt follows the interface font and the terminal follows the monospace font. */
-function SimpleFontRows() {
-  return (
-    <>
-      <InterfaceFontRow />
-      <CodeFontRow
-        title="Monospace font"
-        description="Code, changes and the terminal."
-        preview={null}
-      />
-    </>
-  );
-}
-
-/** One interface and one monospace font by default. Advanced settings add a row per surface. */
-function TypographyRows() {
-  return useShowAdvancedSettings() ? <FontSettingsGroup /> : <SimpleFontRows />;
 }
 
 function FontFamilySettingsRow({
@@ -2735,20 +2708,22 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 />
               }
             />
-            <SettingsRow
-              {...searchableSetting("skill-folders")}
-              description="The / menu shows each folder as one row."
-            >
-              <SkillFoldersEditor
-                prefs={settings.skillFolders}
-                aiosRoot={settings.aiosRoot}
-                availableSkills={serverProviders.flatMap((provider) => provider.skills)}
-                onChange={(skillFolders) => {
-                  updateSettings({ skillFolders });
-                  mirrorSkillFolders(skillFolders);
-                }}
-              />
-            </SettingsRow>
+            <AdvancedSettings ids={["skill-folders"]}>
+              <SettingsRow
+                {...searchableSetting("skill-folders")}
+                description="The / menu shows each folder as one row."
+              >
+                <SkillFoldersEditor
+                  prefs={settings.skillFolders}
+                  aiosRoot={settings.aiosRoot}
+                  availableSkills={serverProviders.flatMap((provider) => provider.skills)}
+                  onChange={(skillFolders) => {
+                    updateSettings({ skillFolders });
+                    mirrorSkillFolders(skillFolders);
+                  }}
+                />
+              </SettingsRow>
+            </AdvancedSettings>
           </SettingsSection>
           <SettingsSection id="chats" title="Chat behavior">
             <SettingsRow
@@ -2901,47 +2876,56 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 ) : null}
               </>
             ) : null}
-            <ThreadTitleInstructionsSettings />
-            <SnoozePresetsRow />
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("auto-handoff")}
-              description="When a chat is 55% full, it continues in a fresh session with a short brief."
-              settingKeys={["autoHandoff"]}
-              control={
-                <ScopedSwitch
-                  settingKeys={["autoHandoff"]}
-                  checked={settings.autoHandoff}
-                  onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
-                  aria-label="Hand off full chats automatically"
-                />
-              }
-            />
-            <SettingsRow
-              {...searchableSetting("retro-before-archive")}
-              description="In a big chat, the AI writes what worked and what failed before the chat archives. This uses tokens."
-              resetAction={
-                settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive ? (
-                  <SettingResetButton
-                    label="retro before archive"
-                    onClick={() =>
-                      updateSettings({
-                        retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
-                      })
-                    }
+            <AdvancedSettings
+              ids={[
+                "thread-title-instructions",
+                "snooze-options",
+                "auto-handoff",
+                "retro-before-archive",
+              ]}
+            >
+              <ThreadTitleInstructionsSettings />
+              <SnoozePresetsRow />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("auto-handoff")}
+                description="When a chat is 55% full, it continues in a fresh session with a short brief."
+                settingKeys={["autoHandoff"]}
+                control={
+                  <ScopedSwitch
+                    settingKeys={["autoHandoff"]}
+                    checked={settings.autoHandoff}
+                    onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
+                    aria-label="Hand off full chats automatically"
                   />
-                ) : null
-              }
-              control={
-                <Switch
-                  checked={settings.retroBeforeArchive}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ retroBeforeArchive: Boolean(checked) })
-                  }
-                  aria-label="Run a retro before archiving"
-                />
-              }
-            />
+                }
+              />
+              <SettingsRow
+                {...searchableSetting("retro-before-archive")}
+                description="In a big chat, the AI writes what worked and what failed before the chat archives. This uses tokens."
+                resetAction={
+                  settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive ? (
+                    <SettingResetButton
+                      label="retro before archive"
+                      onClick={() =>
+                        updateSettings({
+                          retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
+                        })
+                      }
+                    />
+                  ) : null
+                }
+                control={
+                  <Switch
+                    checked={settings.retroBeforeArchive}
+                    onCheckedChange={(checked) =>
+                      updateSettings({ retroBeforeArchive: Boolean(checked) })
+                    }
+                    aria-label="Run a retro before archiving"
+                  />
+                }
+              />
+            </AdvancedSettings>
           </SettingsSection>
         </>
       ) : null}
@@ -3016,58 +3000,60 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                 </div>
               }
             />
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("subagent-pinned-models")}
-              description="Entries in your AIOS model-tiers.json also apply."
-              settingKeys={["subagentPinnedModels", "subagentBannedModels"]}
-              control={
-                <div className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-                  <span>Try first</span>
+            <AdvancedSettings ids={["subagent-pinned-models", "subagent-free-tier-models"]}>
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-pinned-models")}
+                description="Entries in your AIOS model-tiers.json also apply."
+                settingKeys={["subagentPinnedModels", "subagentBannedModels"]}
+                control={
+                  <div className="grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
+                    <span>Try first</span>
+                    <SubagentModelPicker
+                      providers={serverProviders}
+                      selected={settings.subagentPinnedModels}
+                      onChange={(next) =>
+                        updateSettings({
+                          subagentPinnedModels: next,
+                          subagentBannedModels: settings.subagentBannedModels.filter(
+                            (model) => !next.includes(model),
+                          ),
+                        })
+                      }
+                      aria-label="Helper models agents try first"
+                    />
+                    <span>Never use</span>
+                    <SubagentModelPicker
+                      providers={serverProviders}
+                      selected={settings.subagentBannedModels}
+                      onChange={(next) =>
+                        updateSettings({
+                          subagentBannedModels: next,
+                          subagentPinnedModels: settings.subagentPinnedModels.filter(
+                            (model) => !next.includes(model),
+                          ),
+                        })
+                      }
+                      aria-label="Helper models agents never pick"
+                    />
+                  </div>
+                }
+              />
+              <SettingsRow
+                serverScoped
+                {...searchableSetting("subagent-free-tier-models")}
+                description="Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
+                settingKeys={["subagentFreeTierModels"]}
+                control={
                   <SubagentModelPicker
                     providers={serverProviders}
-                    selected={settings.subagentPinnedModels}
-                    onChange={(next) =>
-                      updateSettings({
-                        subagentPinnedModels: next,
-                        subagentBannedModels: settings.subagentBannedModels.filter(
-                          (model) => !next.includes(model),
-                        ),
-                      })
-                    }
-                    aria-label="Helper models agents try first"
+                    selected={settings.subagentFreeTierModels}
+                    onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
+                    aria-label="Helper models that start without asking"
                   />
-                  <span>Never use</span>
-                  <SubagentModelPicker
-                    providers={serverProviders}
-                    selected={settings.subagentBannedModels}
-                    onChange={(next) =>
-                      updateSettings({
-                        subagentBannedModels: next,
-                        subagentPinnedModels: settings.subagentPinnedModels.filter(
-                          (model) => !next.includes(model),
-                        ),
-                      })
-                    }
-                    aria-label="Helper models agents never pick"
-                  />
-                </div>
-              }
-            />
-            <SettingsRow
-              serverScoped
-              {...searchableSetting("subagent-free-tier-models")}
-              description="Any other model shows a confirm card first. A model-tiers.json file in your AIOS overrides this list."
-              settingKeys={["subagentFreeTierModels"]}
-              control={
-                <SubagentModelPicker
-                  providers={serverProviders}
-                  selected={settings.subagentFreeTierModels}
-                  onChange={(next) => updateSettings({ subagentFreeTierModels: next })}
-                  aria-label="Helper models that start without asking"
-                />
-              }
-            />
+                }
+              />
+            </AdvancedSettings>
           </SettingsSection>
           <SettingsSection id="writing-text" title="Writing text">
             <SettingsRow
@@ -3364,8 +3350,8 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               }
             />
           </SettingsSection>
-          <AdvancedOnly>
-            <SettingsSection id="project-folders" title="Project folders">
+          <SettingsSection id="project-folders" title="Project folders">
+            <AdvancedSettings ids={["add-project-starts-in"]}>
               <SettingsRow
                 serverScoped
                 settingKeys={["addProjectBaseDirectory"]}
@@ -3396,14 +3382,14 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   />
                 }
               />
-            </SettingsSection>
-          </AdvancedOnly>
+            </AdvancedSettings>
+          </SettingsSection>
         </>
       ) : null}
       {page === "system" ? (
         <>
-          <AdvancedOnly>
-            <SettingsSection id="upkeep" title="Upkeep">
+          <SettingsSection id="upkeep" title="Upkeep">
+            <AdvancedSettings ids={["background-activity"]}>
               <SettingsRow
                 serverScoped
                 settingKeys={["backgroundActivity"]}
@@ -3498,8 +3484,8 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   </>
                 }
               />
-            </SettingsSection>
-          </AdvancedOnly>
+            </AdvancedSettings>
+          </SettingsSection>
           <StorageSections view="maintenance" />
           <SettingsSection id="cache" title="Cache">
             <CacheSettings />

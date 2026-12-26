@@ -12,10 +12,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
   useContext,
-  useEffect,
   useId,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -29,8 +27,6 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
-import { isAdvancedSetting } from "./settingsSearch";
-import { useAdvancedSettingsSwitch } from "./useAdvancedSettingsSwitch";
 import {
   isProjectScopedSettingKey,
   listProjectOverrides,
@@ -62,17 +58,7 @@ interface SettingsSearchTargetContextValue {
 
 const noop = () => undefined;
 
-/** Null outside a settings page, where nothing is hidden. */
-const ShowAdvancedContext = createContext<boolean | null>(null);
-
-export function useShowAdvancedSettings(): boolean {
-  return useContext(ShowAdvancedContext) ?? true;
-}
-
-/** Hides its content until "Show advanced settings" is on. */
-export function AdvancedOnly({ children }: { children: ReactNode }) {
-  return useShowAdvancedSettings() ? children : null;
-}
+const InsideSettingsPageContext = createContext(false);
 
 const SettingsSearchTargetContext = createContext<SettingsSearchTargetContextValue>({
   targetId: null,
@@ -254,8 +240,6 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLElement>(sectionProps.id);
-  const showAdvanced = useShowAdvancedSettings();
-  if (!showAdvanced && isAdvancedSetting(sectionProps.id)) return null;
 
   return (
     <section
@@ -361,7 +345,6 @@ export function SettingsRow({
 }) {
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
   const titleId = useId();
-  const showAdvanced = useShowAdvancedSettings();
   const primarySettingsAvailable = usePrimarySettingsAvailable();
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -493,7 +476,6 @@ export function SettingsRow({
       />
     ) : null;
   const renderedStatus = status;
-  if (!showAdvanced && isAdvancedSetting(rowProps.id)) return null;
 
   return (
     <div
@@ -614,7 +596,7 @@ interface SettingsPageContainerProps {
 
 /** The scrolling settings page. Inside another page it adds only its rows, so a tab can hold panels. */
 export function SettingsPageContainer(props: SettingsPageContainerProps) {
-  const nested = useContext(ShowAdvancedContext) !== null;
+  const nested = useContext(InsideSettingsPageContext);
   return nested ? props.children : <SettingsPageRoot {...props} />;
 }
 
@@ -626,15 +608,6 @@ function SettingsPageRoot({ children, className, width = "expanded" }: SettingsP
     select: (location) => location.state.settingsTargetHighlight !== false,
   });
   const targetId = hash.replace(/^#/, "") || null;
-  const { showAdvanced, setShowAdvanced } = useAdvancedSettingsSwitch();
-  // A link or a search result can point at a hidden row: turn the switch on once per target.
-  const revealedTarget = useRef<string | null>(null);
-  useEffect(() => {
-    if (targetId === null) revealedTarget.current = null;
-    if (showAdvanced || !isAdvancedSetting(targetId) || revealedTarget.current === targetId) return;
-    revealedTarget.current = targetId;
-    setShowAdvanced(true);
-  }, [setShowAdvanced, showAdvanced, targetId]);
   const clearTargetHash = () => {
     void navigate({
       hash: "",
@@ -646,7 +619,7 @@ function SettingsPageRoot({ children, className, width = "expanded" }: SettingsP
   };
 
   return (
-    <ShowAdvancedContext value={showAdvanced}>
+    <InsideSettingsPageContext value>
       <SettingsSearchTargetProvider
         targetId={targetId}
         highlightTarget={highlightTarget}
@@ -662,7 +635,7 @@ function SettingsPageRoot({ children, className, width = "expanded" }: SettingsP
           </WorkspacePageContainer>
         </div>
       </SettingsSearchTargetProvider>
-    </ShowAdvancedContext>
+    </InsideSettingsPageContext>
   );
 }
 
