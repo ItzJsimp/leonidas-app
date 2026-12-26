@@ -1,3 +1,4 @@
+import { placePlanCards } from "./livePlan.logic";
 import { questionMilestoneReplyIds } from "@t3tools/client-runtime/work-log/user-input";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 export { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
@@ -567,6 +568,7 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
 };
 
 type MessagesTimelineRowContent =
+  | { kind: "plan-card"; id: string; createdAt: null; planId: string }
   | {
       kind: "worktree-setup";
       id: string;
@@ -2253,6 +2255,31 @@ export function deriveMessagesTimelineRows(input: {
   );
 }
 
+/** Adds each run's plan card to the rows. */
+export function withPlanCards(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  planCards: ReadonlyMap<RunId, string> | undefined,
+  runningRunId: RunId | null,
+): MessagesTimelineRow[] {
+  const cards = new Map<string, MessagesTimelineRow>(
+    Array.from(planCards ?? [], ([runId, planId]) => [
+      runId,
+      { kind: "plan-card", id: `plan-card:${runId}`, createdAt: null, planId },
+    ]),
+  );
+  return [
+    ...placePlanCards(rows, cards, runningRunId, (row) => ({
+      runId:
+        row.kind === "message"
+          ? (row.message.runId ?? null)
+          : row.kind === "turn-fold"
+            ? row.runId
+            : null,
+      answer: row.kind === "message" && row.showAssistantMeta === true,
+    })),
+  ];
+}
+
 function workEntryBelongsToLiveLine(entry: WorkLogEntry): boolean {
   return (
     LIVE_LINE_ITEM_TYPES.has(entry.itemType) &&
@@ -2595,6 +2622,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       const bc = b as typeof a;
       return a.createdAt === bc.createdAt && a.label === bc.label && a.active === bc.active;
     }
+
+    case "plan-card":
+      return a.planId === (b as typeof a).planId;
 
     case "proposed-plan":
       return a.proposedPlan === (b as typeof a).proposedPlan;

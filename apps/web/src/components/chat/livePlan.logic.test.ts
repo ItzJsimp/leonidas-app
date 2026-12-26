@@ -2,11 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   gateTree,
+  placePlanCards,
   planState,
   reasoningTail,
   selectPlan,
   steerText,
-  stepLine,
   type LiveStep,
 } from "./livePlan.logic";
 
@@ -34,19 +34,12 @@ describe("selectPlan", () => {
   });
 });
 
-describe("stepLine and planState", () => {
-  const steps = [step("1", "completed"), step("2", "running"), step("3", "pending")];
-  it("names the running step", () => {
-    expect(stepLine(steps, planState(steps, "running"))).toBe("Step 2 of 3: do 2");
-  });
-  it("shows waiting and stopped", () => {
-    expect(stepLine(steps, planState(steps, "waiting"))).toBe("Step 2 of 3: do 2 · Waiting");
-    expect(stepLine(steps, planState(steps, "interrupted"))).toBe("Step 2 of 3: do 2 · Stopped");
+describe("planState", () => {
+  const steps = [step("1", "completed"), step("2", "running")];
+  it("shows waiting, stopped and done", () => {
+    expect(planState(steps, "waiting")).toBe("waiting");
     expect(planState(steps, "failed")).toBe("stopped");
-  });
-  it("collapses when all steps are done", () => {
-    const done = [step("1", "completed"), step("2", "completed")];
-    expect(stepLine(done, planState(done, "waiting"))).toBe("Plan done, 2 steps");
+    expect(planState([step("1", "completed")], "waiting")).toBe("done");
   });
 });
 
@@ -77,5 +70,22 @@ describe("planState after a run ends", () => {
   it("stops an open step when the run completed", () => {
     expect(planState([step("1", "running")], "completed")).toBe("stopped");
     expect(planState([step("1", "completed")], "completed")).toBe("done");
+  });
+});
+
+describe("placePlanCards", () => {
+  const rows = [
+    { id: "ask", runId: "r1", answer: false },
+    { id: "tool", runId: null, answer: false },
+    { id: "answer", runId: "r1", answer: true },
+  ];
+  const ids = (running: string | null) =>
+    placePlanCards(rows, new Map([["r1", { id: "card" }]]), running, (row) =>
+      "answer" in row ? row : { runId: null, answer: false },
+    ).map((row) => row.id);
+
+  it("sits above the final answer when the run is over, and at the end while it runs", () => {
+    expect(ids(null)).toEqual(["ask", "tool", "card", "answer"]);
+    expect(ids("r1")).toEqual(["ask", "tool", "answer", "card"]);
   });
 });

@@ -1,22 +1,15 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { ContextMenuItem, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import {
-  CheckCircle2Icon,
-  ChevronRightIcon,
-  CircleDashedIcon,
-  LoaderCircleIcon,
-  MoreHorizontalIcon,
-} from "lucide-react";
-import { memo, useEffect, useId, useState } from "react";
+import { CheckCircle2Icon, CircleDashedIcon, LoaderCircleIcon } from "lucide-react";
+import { memo, useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { resolveComposerDraftKey, useComposerDraftStore } from "~/composerDraftStore";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { useThreadProjection } from "~/state/entities";
-import { Button } from "~/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import { useRowTouchGestures } from "~/components/Sidebar.touch";
+import { readLocalApi } from "~/localApi";
 
 import {
   formatElapsed,
@@ -25,7 +18,6 @@ import {
   reasoningTail,
   selectPlan,
   steerText,
-  stepLine,
   type LivePlan,
   type LiveStep,
   type PlanState,
@@ -43,8 +35,7 @@ export function useLivePlan(environmentId: EnvironmentId, threadId: ThreadId) {
     (a, b) => (a === undefined || b.ordinal > a.ordinal ? b : a),
     undefined,
   );
-  const state = planState(picked.steps, latest?.status ?? null);
-  return { current: picked, state, line: stepLine(picked.steps, state) };
+  return { current: picked, state: planState(picked.steps, latest?.status ?? null) };
 }
 
 /** The newest reasoning the model wrote since the running step started. */
@@ -113,69 +104,73 @@ const StepRow = memo(function StepRow(props: {
   state: PlanState;
   now: number;
   menu: boolean;
+  times: boolean;
   reasoning: string | undefined;
 }) {
   const { step, index, state, scope } = props;
   const status = stepStatusText(step, state, props.now);
+  const steerable = props.menu && step.status !== "completed";
+  const rowRef = useRef<HTMLLIElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+
+  const openMenu = (position: { x: number; y: number }) => {
+    const api = readLocalApi();
+    if (!api || !steerable) return;
+    const items: ContextMenuItem<"skip" | "next">[] = [
+      { id: "skip", label: "Skip this" },
+      { id: "next", label: "Do this next" },
+    ];
+    void api.contextMenu.show(items, position).then((action) => {
+      if (action) {
+        steer(scope.environmentId, scope.threadId, steerText(action, index, step.text));
+      }
+    });
+  };
+  // Touch has no right click: a long press opens the same menu.
+  const touch = useRowTouchGestures({
+    rowRef,
+    revealRef,
+    canSwipe: false,
+    onLongPress: openMenu,
+    onSwipeCommit: () => {},
+  });
+  const onContextMenu = (event: MouseEvent) => {
+    if (!steerable) return;
+    event.preventDefault();
+    // Android fires this for the long press the touch gesture already handled.
+    if (touch.gesture.openedMenuWithin(1000)) return;
+    openMenu({ x: event.clientX, y: event.clientY });
+  };
+
   return (
-    <li>
-      <div className="flex items-center gap-1">
-        <div className="flex min-h-7 min-w-0 flex-1 items-center gap-1.5 text-xs max-sm:min-h-11">
-          <StepIcon status={step.status} state={state} />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span
-                  className={cn(
-                    // A phone has no hover, so the full text wraps there.
-                    "min-w-0 flex-1 truncate max-sm:whitespace-normal",
-                    step.status === "running"
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground",
-                    step.status === "completed" && "line-through",
-                  )}
-                />
-              }
-            >
-              {step.text}
-            </TooltipTrigger>
-            <TooltipPopup className="max-w-80">{step.text}</TooltipPopup>
-          </Tooltip>
-          {status ? (
-            <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{status}</span>
-          ) : null}
-        </div>
-        {props.menu && step.status !== "completed" ? (
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  className="max-sm:size-11"
-                  aria-label={`Step ${index + 1} actions`}
-                />
-              }
-            >
-              <MoreHorizontalIcon className="size-3.5" />
-            </MenuTrigger>
-            <MenuPopup align="end">
-              <MenuItem
-                onClick={() =>
-                  steer(scope.environmentId, scope.threadId, steerText("skip", index, step.text))
-                }
-              >
-                Skip this
-              </MenuItem>
-              <MenuItem
-                onClick={() =>
-                  steer(scope.environmentId, scope.threadId, steerText("next", index, step.text))
-                }
-              >
-                Do this next
-              </MenuItem>
-            </MenuPopup>
-          </Menu>
+    <li ref={rowRef} {...touch.handlers} onContextMenu={onContextMenu}>
+      <div
+        // Focus lets the keyboard menu key open the same menu.
+        tabIndex={steerable ? 0 : undefined}
+        className="flex min-h-7 min-w-0 items-center gap-1.5 rounded-sm text-xs max-sm:min-h-11"
+      >
+        <StepIcon status={step.status} state={state} />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                className={cn(
+                  // A phone has no hover, so the full text wraps there.
+                  "min-w-0 flex-1 truncate max-sm:whitespace-normal",
+                  step.status === "running"
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground",
+                  step.status === "completed" && "line-through",
+                )}
+              />
+            }
+          >
+            {step.text}
+          </TooltipTrigger>
+          <TooltipPopup className="max-w-80">{step.text}</TooltipPopup>
+        </Tooltip>
+        {status && (props.times || step.status === "running") ? (
+          <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{status}</span>
         ) : null}
       </div>
       {props.reasoning ? <Reasoning text={props.reasoning} /> : null}
@@ -205,7 +200,14 @@ function Reasoning({ text }: { text: string }) {
   );
 }
 
-function PlanList(props: { scope: Scope; plan: LivePlan; state: PlanState; menu: boolean }) {
+function PlanList(props: {
+  scope: Scope;
+  plan: LivePlan;
+  state: PlanState;
+  menu: boolean;
+  /** The chat card is a plain list: no card gates and no step times. */
+  plain?: boolean;
+}) {
   const { scope, plan, state } = props;
   const { task } = useLinkedTask(scope.environmentId, scope.threadId, false);
   const running = plan.steps.find((step) => step.status === "running");
@@ -215,7 +217,7 @@ function PlanList(props: { scope: Scope; plan: LivePlan; state: PlanState; menu:
     state === "active" ? running?.durationAnchorAt : undefined,
   );
   const now = useNow(state === "active" && plan.steps.some((step) => step.status === "running"));
-  const gates = task?.gates ?? [];
+  const gates = props.plain ? [] : (task?.gates ?? []);
   const row = (step: LiveStep) => (
     <StepRow
       key={step.id}
@@ -225,6 +227,7 @@ function PlanList(props: { scope: Scope; plan: LivePlan; state: PlanState; menu:
       state={state}
       now={now}
       menu={props.menu}
+      times={!props.plain}
       reasoning={step === running ? reasoning : undefined}
     />
   );
@@ -260,49 +263,18 @@ export function PlanBody(props: Scope) {
   );
 }
 
-/**
- * The plan pinned at the top of the thread. Open while the agent works on a wide screen, one line
- * on a phone or when the plan is done. The user's own toggle wins.
- */
-export function PlanCard(props: Scope) {
-  const plan = useLivePlan(props.environmentId, props.threadId);
-  const phone = useMediaQuery("max-sm");
-  const [choice, setChoice] = useState<boolean | null>(null);
-  const panelId = useId();
-  if (!plan) return null;
-  const { steps } = plan.current;
-  const open = choice ?? (!phone && plan.state !== "done");
-  const current =
-    steps.find((step) => step.status === "running") ??
-    steps.find((step) => step.status === "pending");
+/** The plan card in the chat output, one per run. */
+export const PlanChatCard = memo(function PlanChatCard(props: Scope & { planId: string }) {
+  const projection = useThreadProjection(
+    scopeThreadRef(props.environmentId, props.threadId),
+  )?.projection;
+  const plan = projection?.plans.find((candidate) => candidate.id === props.planId);
+  if (plan?.kind !== "todo_list") return null;
+  const runStatus = projection?.runs.find((run) => run.id === plan.runId)?.status ?? null;
+  const state = planState(plan.steps, runStatus);
   return (
-    <section
-      aria-label="Plan"
-      className="relative z-10 mx-auto w-full max-w-(--chat-content-max-width) px-3 pt-2 sm:px-5"
-    >
-      <div className="rounded-lg border bg-card">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setChoice(!open)}
-          className="flex min-h-8 w-full items-center gap-1.5 rounded-lg px-3 text-start text-xs transition-colors hover:bg-accent/40 max-sm:min-h-11"
-        >
-          <StepIcon status={current?.status ?? "completed"} state={plan.state} />
-          <span role="status" aria-live="polite" className="min-w-0 flex-1 truncate font-medium">
-            {plan.line}
-          </span>
-          <ChevronRightIcon
-            className={cn("size-3 shrink-0 text-muted-foreground", open && "rotate-90")}
-            aria-hidden
-          />
-        </button>
-        {open ? (
-          <div id={panelId} className="max-h-[40dvh] overflow-y-auto border-t px-3 py-1.5">
-            <PlanBody {...props} />
-          </div>
-        ) : null}
-      </div>
+    <section aria-label="Plan" className="rounded-lg border bg-card px-3 py-1.5">
+      <PlanList scope={props} plan={plan} state={state} menu={state !== "done"} plain />
     </section>
   );
-}
+});
