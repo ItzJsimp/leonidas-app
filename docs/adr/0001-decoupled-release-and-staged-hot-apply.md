@@ -5,6 +5,17 @@
 
 We decouple `main` landings from public release cuts, move macOS builds out of `team-release.yml`, run a local self-healing CI watcher with self-compiling preventative guards, and add a verified staged `web + server` runtime slot to `apps/desktop` that powers both instant local hot-apply and future ~60-second signed cross-platform JS delta releases.
 
+## Amendment 2026-12-25: approve first, land later
+
+The first version built only `main`, refused every build when one desktop file changed, and showed only a commit id. This replaces points 1 and 4 where they differ.
+
+- **Source:** a local build is `main` plus each change the owner approved in a chat. A change lands 2 hours after approval, when its checks pass. A failed landing keeps the change in the app and returns it to its chat. We accept that the owner's app can run code that has not passed the merge checks. The smoke test and the rollback stay.
+- **Apply:** interface changes reload at once. An approved server change restarts the app after running agents wait at a safe point, inside a tool call, so their turns stay open and `RestartContinuation` resumes them. After 5 minutes the owner decides. Other server changes wait for an idle moment.
+- **Desktop shell:** a change there builds a whole app into `local-runtime/apps/<sha>` and starts it from that folder. The installed app is never overwritten, and it takes over again when a local app does not finish its start.
+- **Team releases:** two a day, in the hour after 8 AM and 8 PM Arizona time, from the newest commit that passed CI. This replaces the 2-hour quiet window. `Release-Urgent` and Pause stay.
+
+We rejected landing first with a faster build, because the merge checks would still come before every test in the app. We rejected ending an agent's turn at the pause, because a parent agent would read that as a finished helper.
+
 ## Context
 
 Every push to `main` previously started a full Windows and macOS release build. Bursts of agent landings queued 20 runs in 20 hours, cancelled in-flight builds, and failed 14 of 20 runs because GitHub hosted `macos-latest` arm64 runners timed out after 15 minutes without acquiring a host. Meanwhile, `ci.yml` drifted red (`knip:check`, mobile dependency graph, web and server tests) because the local landing gate (`scripts/Test-DevTip.ps1`) skipped those checks. Finally, testing a server change locally required either a separate dev profile or a full GitHub release cycle, even though `apps/server` already supported UI hot-reload (`LEONIDAS_WEB_DIST`) and safe restart continuation.

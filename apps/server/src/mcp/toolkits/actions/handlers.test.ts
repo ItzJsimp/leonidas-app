@@ -7,6 +7,7 @@ import * as Logger from "effect/Logger";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
+import * as RestartPauseService from "#server/orchestration-v2/RestartPauseService.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
 import * as ThreadManagementService from "#server/orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
@@ -35,6 +36,7 @@ const server = McpHttpServer.toolkitRegistration(ActionToolkit, layer).pipe(
   Layer.provide(
     Layer.mergeAll(
       Layer.succeed(LocalModelsService.LocalModelsService, models as never),
+      Layer.mock(RestartPauseService.RestartPauseService)({}),
       Layer.succeed(ScribeEngine.ScribeEngine, {
         getDictionary: Effect.succeed({ replacements: [] }),
         putDictionary: (dictionary: unknown) =>

@@ -301,7 +301,7 @@ export interface DesktopRuntimeInfo {
 }
 
 /** What the owner's local build holds and why there may be none (opt-in dev feature). */
-export const DesktopLocalBuildSchema = Schema.Struct({
+const DesktopLocalBuildSchema = Schema.Struct({
   state: Schema.Literals(["idle", "building", "ready", "failed"]),
   /** Why the last build failed. Empty in each other state. */
   message: Schema.String,

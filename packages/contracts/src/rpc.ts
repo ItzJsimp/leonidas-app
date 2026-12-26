@@ -608,6 +608,8 @@ import {
   ServerRemoveKeybindingResult,
   ServerProviderUpdatedPayload,
   ServerSelfUpdateError,
+  ServerRestartPauseInput,
+  ServerRestartPauseStatus,
   ServerSelfUpdateInput,
   ServerSelfUpdateProgressEvent,
   ServerSelfUpdateResult,
@@ -1131,6 +1133,7 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
+  serverRestartPause: "server.restartPause",
   serverUpdateServerWithProgress: "server.updateServerWithProgress",
   serverCommitDesktopUpdate: "server.commitDesktopUpdate",
   serverUpsertKeybinding: "server.upsertKeybinding",
@@ -1429,6 +1432,14 @@ const WsProviderInstallRemoveRpc = defineWsRpc(WS_METHODS.providerInstallRemove,
   payload: ProviderSetupInput,
   success: ProviderInstallState,
   error: ProviderSetupRpcError,
+});
+
+const WsServerRestartPauseRpc = defineWsRpc(WS_METHODS.serverRestartPause, {
+  scope: AuthEnvironmentMaintainScope,
+  category: "server",
+  payload: ServerRestartPauseInput,
+  success: ServerRestartPauseStatus,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerUpdateServerRpc = defineWsRpc(WS_METHODS.serverUpdateServer, {
@@ -5158,6 +5169,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,
   WsProviderInstallRemoveRpc,
+  WsServerRestartPauseRpc,
   WsServerUpdateServerRpc,
   WsServerUpdateServerWithProgressRpc,
   WsServerCommitDesktopUpdateRpc,

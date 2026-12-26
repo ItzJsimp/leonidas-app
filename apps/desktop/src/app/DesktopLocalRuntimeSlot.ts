@@ -202,7 +202,7 @@ export function readRunningShellSha(stateDir: string, execPath = process.execPat
   return sha && file && /^[0-9a-f]{40}$/.test(sha) ? sha : null;
 }
 
-export interface LocalApp {
+interface LocalApp {
   readonly sha: string;
   readonly exe: string;
   readonly installedExe: string | null;

@@ -32,7 +32,7 @@ $log = Join-Path $root 'stage.log'
 # The first line that names an error, so the app can say why a build failed.
 function Get-FirstError([string]$text) {
     $lines = $text -split '\r?\n' | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '').Trim() } | Where-Object { $_ }
-    $line = $lines | Where-Object { $_ -match '\berror\b|failed|cannot find' } | Select-Object -First 1
+    $line = $lines | Where-Object { $_ -match '\berror\b|failed|cannot find' -and $_ -notmatch 'BuildCommandFailedError|DeprecationWarning' } | Select-Object -First 1
     if (-not $line) { $line = $lines | Select-Object -Last 1 }
     "$line".Substring(0, [Math]::Min(300, "$line".Length))
 }
@@ -92,6 +92,9 @@ function Publish-Slot {
     Write-LocalJson (Join-Path $root 'ready.json') @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o'); kind = 'slot' }
     Write-LocalStatus $root 'ready'
 }
+
+# An agent starts this from Git Bash, whose link.exe hides the Microsoft linker that Rust needs.
+$env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\(usr|mingw64)\\bin' }) -join ';'
 
 # One build checkout, so one stage at a time. A lock older than 26 minutes is from a stage the watchdog killed.
 $lock = Join-Path $root 'stage.lock'
@@ -180,9 +183,22 @@ try {
             Log "app build: $shellReason"
             Push-Location 'apps/desktop'
             try { $out = & $vp run build 2>&1 | Out-String; if ($LASTEXITCODE) { throw "desktop build failed: $(Get-FirstError $out)" } } finally { Pop-Location }
+            # Rust programs change rarely and take minutes: take them from the app this build replaces.
+            foreach ($crate in @(
+                    @{ Source = 'native/resource-monitor'; Flag = 'T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR'; File = 'resource-monitor/t3-resource-monitor.exe' },
+                    @{ Source = 'services/scribe-engine'; Flag = 'T3CODE_DESKTOP_REUSE_SCRIBE_ENGINE'; File = 'scribe-engine/scribe-engine.exe' })) {
+                Set-Item "Env:$($crate.Flag)" 'false'
+                $old = Join-Path $shellDir "resources/$($crate.File)"
+                git diff --quiet $shellRef HEAD -- $crate.Source 2>$null
+                if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $old)) { continue }
+                $target = Join-Path $build "$($crate.Source)/target/x86_64-pc-windows-msvc/release/$(Split-Path $crate.File -Leaf)"
+                New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+                Copy-Item -LiteralPath $old -Destination $target -Force
+                Set-Item "Env:$($crate.Flag)" 'true'
+            }
             $out = Join-Path $root "apps/$Sha.build"
             Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
-            $text = & node scripts/build-desktop-artifact.ts --platform win --target dir --arch x64 --build-version $AppVersion --skip-build --output-dir $out 2>&1 | Out-String
+            $text = & node scripts/build-desktop-artifact.ts --verbose --platform win --target dir --arch x64 --build-version $AppVersion --skip-build --output-dir $out 2>&1 | Out-String
             if ($LASTEXITCODE) { throw "app package failed: $(Get-FirstError $text)" }
             $unpacked = Get-ChildItem -LiteralPath $out -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Leonidas Code.exe') } | Select-Object -First 1
             if (-not $unpacked) { throw 'app package left no unpacked app' }

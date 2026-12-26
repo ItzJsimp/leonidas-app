@@ -58,7 +58,7 @@ switch ($Action) {
         Save-LocalChange $root ([ordered]@{
                 id = $Id; branch = $Branch; sha = $sha
                 task = $(if ($Task) { $Task } elseif ($change) { $change.task } else { '' })
-                threadId = $(if ($ThreadId) { $ThreadId } elseif ($change) { $change.threadId } else { '' })
+                threadId = $(if ($ThreadId) { $ThreadId } elseif ($change.threadId) { $change.threadId } else { "$env:T3CODE_THREAD_ID" })
                 notes = $notes
                 approvedAt = $(if ($Action -eq 'Update') { $change.approvedAt } else { [DateTime]::UtcNow.ToString('o') })
                 status = 'approved'; error = ''

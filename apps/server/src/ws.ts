@@ -8,6 +8,7 @@ import {
 import * as DevPreviewService from "./devPreview/DevPreviewService.ts";
 import * as ImageService from "./images/ImageService.ts";
 import * as LocalModelsService from "./localModels/LocalModelsService.ts";
+import * as RestartPauseService from "./orchestration-v2/RestartPauseService.ts";
 import * as AttachmentArchive from "./files/AttachmentArchive.ts";
 import * as SubagentRuns from "./subagents/SubagentRuns.ts";
 import * as SubagentDraftLive from "./subagents/subagentDraftLive.ts";
@@ -1641,6 +1642,7 @@ export const layerWsRpc = (
       const images = yield* ImageService.ImageService;
       const imageTextGeneration = yield* TextGeneration.TextGeneration;
       const localModels = yield* LocalModelsService.LocalModelsService;
+      const restartPause = yield* RestartPauseService.RestartPauseService;
       const attachmentArchive = yield* AttachmentArchive.AttachmentArchive;
       const subagentRuns = yield* SubagentRuns.SubagentRuns;
       // The creator draft reads the AIOS model map, so a model it marks free needs no confirm.
@@ -2873,6 +2875,7 @@ export const layerWsRpc = (
         [WS_METHODS.providerInstallCancel]: (input) => providerInstallation.cancel(input),
         [WS_METHODS.providerInstallSubscribe]: (input) => providerInstallation.subscribe(input),
         [WS_METHODS.providerInstallRemove]: (input) => providerInstallation.remove(input),
+        [WS_METHODS.serverRestartPause]: (input) => restartPause[input.action],
         [WS_METHODS.serverUpdateServer]: (input) => serverSelfUpdate.update(input),
         [WS_METHODS.serverUpdateServerWithProgress]: (input) =>
           ServerSelfUpdate.updateProgressStream(serverSelfUpdate, input),

@@ -17,6 +17,7 @@ import { Mail } from "../mail/Mail.ts";
 import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
 import { ModelBenchmarks } from "../benchmarks/ModelBenchmarks.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
+import { RestartPauseService } from "../orchestration-v2/RestartPauseService.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import { PreviewBrowser } from "../preview/PreviewBrowser.ts";
 import { PreviewManager } from "../preview/Manager.ts";
@@ -69,6 +70,7 @@ const toolHandlerServices = Layer.mergeAll(
   McpProviderSessions.layer,
   Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
   Layer.mock(OrchestratorV2)({}),
+  Layer.mock(RestartPauseService)({}),
   Layer.mock(PreviewAutomationBroker)({}),
   Layer.mock(PreviewBrowser)({}),
   Layer.mock(PreviewManager)({}),

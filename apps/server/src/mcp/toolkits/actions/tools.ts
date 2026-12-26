@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure, ReleaseControlResult } from "@t3tools/contracts
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
+import * as RestartPauseService from "#server/orchestration-v2/RestartPauseService.ts";
 import * as ThreadManagementService from "#server/orchestration-v2/ThreadManagementService.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -67,8 +68,24 @@ const ReleaseControlTool = Tool.make("leo_release_control", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false);
 
+const RestartReadyTool = Tool.make("leo_restart_ready", {
+  ...shared,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    RestartPauseService.RestartPauseService,
+  ],
+  description: "Wait at a safe point for an app restart. Call it only when Leonidas asks.",
+  parameters: Tool.EmptyParams,
+  success: Schema.Struct({ message: Schema.String }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true);
+
 export const ActionToolkit = Toolkit.make(
   ScribeDictionaryAddTool,
   LocalModelsRunTool,
   ReleaseControlTool,
+  RestartReadyTool,
 );

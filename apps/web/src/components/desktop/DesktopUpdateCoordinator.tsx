@@ -13,6 +13,7 @@ import {
   getDesktopUpdateDownloadedVersion,
   shouldInstallAutomatically,
 } from "../desktopUpdate.logic";
+import { LocalBuildCoordinator } from "./LocalBuildCoordinator";
 import { UpdateDetailsDialogHost } from "./UpdateDetailsDialog";
 import { UpdatedNoticeBar } from "./UpdatedNoticeBar";
 import { fetchLatestReleaseWhatsNew, onWhatsNewPreviewRequested } from "./whatsNewPreview";
@@ -52,8 +53,7 @@ export function DesktopUpdateCoordinator() {
 
   const downloadedVersion =
     state?.status === "downloaded" ? getDesktopUpdateDownloadedVersion(state) : null;
-  // A staged local build applies through the same install call and timer as a download.
-  const readyKey = downloadedVersion ?? state?.localUpdateSha ?? null;
+  const readyKey = downloadedVersion;
   const reportedVersionRef = useRef<string | null>(null);
   useEffect(() => {
     if (!downloadedVersion || reportedVersionRef.current === downloadedVersion) return;
@@ -61,11 +61,6 @@ export function DesktopUpdateCoordinator() {
     sendUsageEvent("update_downloaded");
   }, [downloadedVersion]);
 
-  const webOnlyRef = useRef(false);
-  const webOnly = state?.localUpdateWebOnly === true;
-  useEffect(() => {
-    webOnlyRef.current = webOnly;
-  }, [webOnly]);
   const lastInputAtRef = useRef(0);
   useEffect(() => {
     lastInputAtRef.current = Date.now();
@@ -90,7 +85,6 @@ export function DesktopUpdateCoordinator() {
           hasDownloadedUpdate: true,
           runningCount: runningCountRef.current,
           idleMs: Date.now() - lastInputAtRef.current,
-          webOnly: webOnlyRef.current,
         })
       ) {
         return;
@@ -106,6 +100,7 @@ export function DesktopUpdateCoordinator() {
     <>
       <UpdateDetailsDialogHost />
       <UpdatedNoticeBar />
+      <LocalBuildCoordinator />
     </>
   );
 }

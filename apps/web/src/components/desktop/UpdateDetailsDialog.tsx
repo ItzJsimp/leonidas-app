@@ -23,6 +23,9 @@ import {
 } from "../ui/dialog";
 import { fetchReleaseHistory, type ReleaseHistoryEntry } from "./releaseHistory";
 import { openReleaseHistoryDialog } from "./ReleaseHistoryDialog";
+import { readyLocalBuild } from "./localBuild.logic";
+import { applyLocalBuild } from "./LocalBuildCoordinator";
+import { LocalBuildSection } from "./LocalBuildSection";
 
 const MAX_PAGES = 3;
 const NEWEST_COUNT = 5;
@@ -132,6 +135,7 @@ function UpdateDetailsDialog({
 
   const readyVersion =
     state?.status === "downloaded" ? getDesktopUpdateDownloadedVersion(state) : null;
+  const localReady = readyLocalBuild(state);
   const canRestart = readyVersion !== null && readyVersion === range.through;
   const entries = load.status === "ready" ? load.entries : [];
   const changeCount = entries.reduce((sum, entry) => sum + entry.notes.length, 0);
@@ -159,6 +163,9 @@ function UpdateDetailsDialog({
           <DialogDescription>{subtitle}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="max-h-[60dvh]">
+          {state?.localBuild ? (
+            <LocalBuildSection build={state.localBuild} onOpenChat={onClose} />
+          ) : null}
           {load.status === "loading" ? (
             <p role="status" className="text-sm text-muted-foreground">
               Loading the notes…
@@ -234,6 +241,17 @@ function UpdateDetailsDialog({
               <Button variant="ghost" onClick={onClose}>
                 Close
               </Button>
+              {localReady ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    onClose();
+                    applyLocalBuild(localReady.applies, runningCount);
+                  }}
+                >
+                  {localReady.applies === "reload" ? "Reload now" : "Restart now"}
+                </Button>
+              ) : null}
               {canRestart ? (
                 <Button variant="outline" onClick={restart}>
                   Restart now
