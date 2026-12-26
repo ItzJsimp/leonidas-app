@@ -85,8 +85,7 @@ import {
   type ChatAttachment as ContractChatAttachment,
   EnvironmentAuthorizationError,
   type EnvironmentId,
-  HANDOFF_REQUEST_MESSAGE_PREFIX,
-  MessageId,
+  type MessageId,
   type ModelSelection,
   type ProjectScript,
   type ProjectId,
@@ -7883,7 +7882,7 @@ export default function ChatView(props: ChatViewProps) {
     if (handoffUnavailable) return noteHandoffBusy();
     // A project has one Project chat, so its handoff cannot move to another chat.
     if (inProjectChat) return onHandoffInPlace();
-    const messageId = MessageId.make(`${HANDOFF_REQUEST_MESSAGE_PREFIX}${newMessageId()}`);
+    const messageId = newMessageId();
     const { start, remove } = usePendingHandoffStore.getState();
     start(activeThreadRef, messageId);
     void sendStandaloneCommand(
@@ -11322,11 +11321,13 @@ export default function ChatView(props: ChatViewProps) {
             key={routeThreadKey}
             chatKey={routeThreadKey}
             session={handoffSessionCount}
+            offerWhenFull={settings.autoHandoff && !inProjectChat}
+            pending={handoffPending}
             contextWindow={usageSinceHandoff(
               activeContextWindow,
               briefHandoffs.at(-1)?.createdAt ?? null,
             )}
-            {...(handoffUnavailable ? {} : { onHandoff })}
+            {...(handoffUnavailable ? {} : { onHandoff: composerContext.onHandoff })}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

@@ -766,7 +766,7 @@ export function useSettingsRestore(onRestored?: () => void) {
         ? ["Pause chats that reach a usage limit"]
         : []),
       ...(settings.autoHandoff !== DEFAULT_UNIFIED_SETTINGS.autoHandoff
-        ? ["Hand off full chats automatically"]
+        ? ["Offer a handoff when a chat is full"]
         : []),
       ...(!Equal.equals(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
         ? ["Snooze options"]
@@ -2906,14 +2906,14 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               serverScoped
               {...searchableSetting("auto-handoff")}
-              description="When a chat is 55% full, it continues in a fresh session with a short brief."
+              description="At 55% full, the app asks to continue in a new chat."
               settingKeys={["autoHandoff"]}
               control={
                 <ScopedSwitch
                   settingKeys={["autoHandoff"]}
                   checked={settings.autoHandoff}
                   onCheckedChange={(checked) => updateSettings({ autoHandoff: Boolean(checked) })}
-                  aria-label="Hand off full chats automatically"
+                  aria-label="Offer a handoff when a chat is full"
                 />
               }
             />

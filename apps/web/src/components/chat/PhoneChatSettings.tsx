@@ -48,7 +48,7 @@ export function PhoneChatSettings(props: {
             ) : null}
             <Button
               variant="outline"
-              className="h-12 shrink-0"
+              className="mb-3 h-12 shrink-0"
               disabled={props.handoffDisabled}
               onClick={() => {
                 props.onOpenChange(false);

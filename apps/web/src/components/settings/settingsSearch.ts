@@ -396,9 +396,11 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "auto-handoff",
     advanced: true,
-    title: "Hand off full chats automatically",
+    title: "Offer a handoff when a chat is full",
     to: "/settings/threads",
-    searchTerms: ["auto handoff context full compact brief fresh session new session tokens"],
+    searchTerms: [
+      "auto handoff automatic context full compact brief fresh session new chat tokens",
+    ],
   },
   {
     id: "auto-resume-limited-threads",

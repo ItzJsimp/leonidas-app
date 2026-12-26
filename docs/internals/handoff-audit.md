@@ -28,14 +28,14 @@ How the handoff worked before [ADR-0006](../../decisions/0006-handoff-opens-a-ne
 - A click sends the `session-handoff` skill. The app opens a new, unsent chat with the resume prompt.
 - The old chat stays a separate chat. The new chat links to it.
 - The header shows "Writing handoff" while the agent works. A reload does not lose the handoff.
-- The automatic handoff no longer starts after a handoff turn. Without this, a turn that crossed 55% made the old chat continue the same work.
+- At 55% full, the app offers the new chat. Before, the server moved the chat to a new session by itself.
 
-The server path stays for `/compact`, the automatic handoff and Project chats, so its findings above still apply there.
+The server path stays for `/compact` and Project chats, so its findings above still apply there.
 
 ## Five improvements, most effect first
 
 1. **Save the link and the draft on the server.** The new chat knows its old chat only from a line in the prompt, and the old chat has no link forward. A saved link gives "Part 2 of 3" with a click to each chat, and the draft appears on the phone too. Cost: a new relationship type, a saved draft and a migration.
-2. **Make the automatic handoff ask first.** At 55% it still moves the chat to a new session in place, which is the behavior that the owner rejected. It can write the handoff and offer the new chat instead. This also leaves one kind of handoff to learn.
-3. **Write the handoff while the cache is warm.** A click on a cold chat makes the agent read the full history again at full price. The early save already writes a brief before the cache ends, but only for users who turned on idle work. Reuse that brief for a cold chat.
+2. **Use one writer for every handoff.** The server brief, the skill and the "Review old chats" prompt give three shapes. Let all three use the skill format and open the new chat the same way. This leaves one kind of handoff to learn and test.
+3. **Write the handoff while the cache is warm.** A click on a cold chat makes the agent read the full history again at full price. The early save already writes a brief before the cache ends, and the new flow does not read it. Reuse that brief for a cold chat.
 4. **Move the open work too.** Queued messages, unsent text, the task card claim, watched pull requests and running helpers stay with the old chat. A short checklist in the new chat can move each one, with an optional line for the goal of the next chat.
 5. **Check the handoff before the new chat opens.** Nothing checks that the document exists or that its file paths are real. A fast check without AI can test both, and test for the required sections and for secrets. Show a warning next to the prompt when one fails.

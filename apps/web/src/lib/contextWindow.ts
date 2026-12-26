@@ -29,6 +29,7 @@ export type ContextWindowSnapshot = NullableContextWindowUsage & {
 
 export function shouldNudgeContextHandoff(
   usage: Pick<ContextWindowSnapshot, "usedTokens" | "maxTokens"> | null,
+  minUse = 0.45,
 ): boolean {
   return (
     usage !== null &&
@@ -36,7 +37,7 @@ export function shouldNudgeContextHandoff(
     Number.isFinite(usage.maxTokens) &&
     usage.maxTokens > 0 &&
     Number.isFinite(usage.usedTokens) &&
-    usage.usedTokens / usage.maxTokens >= 0.45
+    usage.usedTokens / usage.maxTokens >= minUse
   );
 }
 

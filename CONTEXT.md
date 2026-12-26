@@ -67,7 +67,7 @@ _Avoid_: banner, toast
 ### Handoffs and prompt cache
 
 **Handoff**:
-A transfer of work to a new chat. The agent writes a handoff document and a resume prompt, and the app opens a new chat with that prompt, unsent. `/compact` and the automatic handoff stay in one chat and start a new session instead.
+A transfer of work to a new chat. The agent writes a handoff document and a resume prompt, and the app opens a new chat with that prompt, unsent. `/compact` and a Project chat stay in one chat and start a new session instead.
 _Avoid_: compaction
 
 **Handoff brief**:

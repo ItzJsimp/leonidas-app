@@ -25,10 +25,11 @@ ADR-0004 kept one thread and started a new provider session in it. The owner use
 
 ## Consequences
 
-- The button is in the chat header. On a phone it is in the chat settings sheet. The context meter, `/handoff`, the 30-turn banner and the 45% reminder start the same flow.
+- The button is in the chat header. It shows an icon only when the header is narrow, and it hides when the title needs the room. On a phone it is in the chat settings sheet. The context meter, `/handoff`, the 30-turn banner and the 45% reminder start the same flow.
 - The new chat keeps the project, folder, branch, model, effort and permission mode of the old chat. The user can change each one before the first message.
 - The prompt ends with a link to the old chat. The new chat shows "Continued from" with that link.
 - A saved list of pending handoffs survives a reload. If the user is in another chat when the agent finishes, a toast offers the new chat and the screen does not move.
 - The draft lives in the browser or window that started the handoff. Another device does not see it until the first message.
 - The skill is optional. Without it, the message carries the steps itself.
-- `/compact`, the automatic handoff at 55% and a Project chat still start a new session in the same chat. A project has one Project chat, so its handoff cannot move.
+- At 55% full, the app offers the new chat. It does not move the chat by itself.
+- `/compact` and a Project chat still start a new session in the same chat. A project has one Project chat, so its handoff cannot move, and it still hands off by itself at 55%.

@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EventId,
-  HANDOFF_REQUEST_MESSAGE_PREFIX,
   MessageId,
   NodeId,
   ProjectId,
@@ -596,7 +595,11 @@ describe("earlySaveWindow", () => {
 describe("early save", () => {
   const earlySaveService = (
     saved: unknown,
-    options: { readonly usedTokens?: number; readonly autoHandoff?: boolean } = {},
+    options: {
+      readonly usedTokens?: number;
+      readonly autoHandoff?: boolean;
+      readonly projectChat?: boolean;
+    } = {},
   ) =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);
@@ -605,6 +608,7 @@ describe("early save", () => {
         usedTokens: options.usedTokens ?? 100_000,
         cacheExpiresInMs: 4 * MINUTE_MS,
       });
+      value.thread = { ...value.thread, projectChat: options.projectChat ?? false };
       yield* seed(value);
       const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
       const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
@@ -646,6 +650,7 @@ describe("early save", () => {
             // Early save runs only for users who opted into idle work.
             compactIdleThreads: true,
             autoHandoff: options.autoHandoff ?? false,
+            projectChatEnabled: true,
           }),
         }),
         Layer.mock(Orchestrator.OrchestratorV2)({
@@ -749,13 +754,13 @@ describe("early save", () => {
       handoff: false,
     },
     {
-      name: "after a handoff to a new chat",
+      name: "in a chat that can move to a new chat",
       usedTokens: 110_000,
       autoHandoff: true,
       handoff: false,
-      userMessageId: MessageId.make(`${HANDOFF_REQUEST_MESSAGE_PREFIX}1`),
+      projectChat: false,
     },
-  ])("auto handoff $name", ({ usedTokens, autoHandoff, handoff, userMessageId }) =>
+  ])("auto handoff $name", ({ usedTokens, autoHandoff, handoff, projectChat = true }) =>
     Effect.gen(function* () {
       // 45% to 55% is the early-save band: the brief is also asked for, so skip it with a saved row.
       const saved = Option.some({
@@ -770,6 +775,7 @@ describe("early save", () => {
       const { value, events, commands, reads, dependencies } = yield* earlySaveService(saved, {
         usedTokens,
         autoHandoff,
+        projectChat,
       });
       yield* Effect.gen(function* () {
         const service = yield* IdleCompactionService.make;
@@ -779,7 +785,7 @@ describe("early save", () => {
           type: "run.updated",
           threadId,
           occurredAt: at(),
-          payload: { ...value.runs[0]!, ...(userMessageId ? { userMessageId } : {}) },
+          payload: value.runs[0]!,
         });
         yield* Queue.take(reads);
         yield* TestClock.adjust("1 minute");
