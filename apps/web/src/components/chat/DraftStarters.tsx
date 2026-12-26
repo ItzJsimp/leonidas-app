@@ -41,7 +41,7 @@ export function DraftStarters({
     <ul
       aria-label="Example starts"
       // One row always. A phone scrolls it sideways, so the words stay readable.
-      className="mt-2 flex justify-center max-sm:pointer-events-auto max-sm:justify-start max-sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="mt-2 flex max-sm:mt-0 justify-center max-sm:pointer-events-auto max-sm:justify-start max-sm:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {starters.map((starter) => (
         <li
