@@ -50,6 +50,12 @@ export interface ProjectListActions {
   ) => void;
   /** Opens the Project chat, or starts it when the project has none yet. */
   readonly onOpenProject: (project: ListedProject<SidebarProjectSnapshot>) => void;
+  readonly onProjectMenu: (
+    group: SidebarProjectSnapshot,
+    position: { x: number; y: number },
+    startRename: () => void,
+  ) => void;
+  readonly onRenameProject: (group: SidebarProjectSnapshot, title: string) => void;
   readonly onNewChat: (project: ListedProject<SidebarProjectSnapshot>) => void;
   readonly renamingKey: string | null;
   readonly onRename: (ref: ScopedThreadRef, title: string, originalTitle: string) => void;
@@ -57,6 +63,7 @@ export interface ProjectListActions {
 }
 
 function RenameField(props: {
+  readonly label: string;
   readonly title: string;
   readonly onDone: (title: string) => void;
   readonly onCancel: () => void;
@@ -74,7 +81,7 @@ function RenameField(props: {
     <Input
       autoFocus
       size="sm"
-      aria-label="Chat title"
+      aria-label={props.label}
       value={title}
       onChange={(event) => setTitle(event.currentTarget.value)}
       onFocus={(event) => event.currentTarget.select()}
@@ -109,6 +116,7 @@ function ChatRow(props: {
     return (
       <li>
         <RenameField
+          label="Chat title"
           title={chat.thread.title}
           onDone={(title) => actions.onRename(ref, title, chat.thread.title)}
           onCancel={actions.onCancelRename}
@@ -253,6 +261,7 @@ function ProjectItem(props: {
   );
   const [chatsOpen, setChatsOpen] = useState<boolean | null>(null);
   const [olderOpen, setOlderOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   // Without a Project chat the user's own chats are all there is, so they start open.
   const showChats = chatsOpen ?? (projectChat === null || chatsActive);
   const active =
@@ -261,51 +270,71 @@ function ProjectItem(props: {
       actions.activeThreadKey;
   return (
     <li>
-      <div
-        className={cn(
-          "flex min-h-12 items-center rounded-lg transition-colors hover:bg-sidebar-row-hover motion-reduce:transition-none",
-          active && "bg-sidebar-row-active hover:bg-sidebar-row-active",
-        )}
-      >
-        <button
-          type="button"
-          aria-current={active ? "page" : undefined}
-          onClick={() => actions.onOpenProject(project)}
+      {renaming ? (
+        <div className="flex min-h-12 items-center">
+          <RenameField
+            label="Project name"
+            title={group.displayName}
+            onDone={(title) => {
+              setRenaming(false);
+              actions.onRenameProject(group, title);
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        </div>
+      ) : (
+        <div
           className={cn(
-            "flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg pl-2 text-left",
-            FOCUS,
+            "flex min-h-12 items-center rounded-lg transition-colors hover:bg-sidebar-row-hover motion-reduce:transition-none",
+            active && "bg-sidebar-row-active hover:bg-sidebar-row-active",
           )}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            actions.onProjectMenu(group, { x: event.clientX, y: event.clientY }, () =>
+              setRenaming(true),
+            );
+          }}
         >
-          <span
-            aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-md bg-surface-raised"
-          >
-            <ProjectFavicon project={group} className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-sidebar-foreground">
-              {group.displayName}
-            </span>
-            {project.line === null ? null : (
-              <span className={cn("block truncate text-xs", TEXT[project.state])}>
-                {project.line}
-              </span>
+          <button
+            type="button"
+            aria-current={active ? "page" : undefined}
+            onClick={() => actions.onOpenProject(project)}
+            className={cn(
+              "flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg pl-2 text-left",
+              FOCUS,
             )}
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? `Fold ${group.displayName}` : `Show chats in ${group.displayName}`}
-          onClick={props.onToggle}
-          className={cn(
-            "grid h-12 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-muted-foreground transition-colors hover:text-sidebar-foreground max-sm:w-11 pointer-coarse:w-11",
-            FOCUS,
-          )}
-        >
-          <ChevronRightIcon aria-hidden className={cn("size-3.5", open && "rotate-90")} />
-        </button>
-      </div>
+          >
+            <span
+              aria-hidden
+              className="grid size-7 shrink-0 place-items-center rounded-md bg-surface-raised"
+            >
+              <ProjectFavicon project={group} className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-sidebar-foreground">
+                {group.displayName}
+              </span>
+              {project.line === null ? null : (
+                <span className={cn("block truncate text-xs", TEXT[project.state])}>
+                  {project.line}
+                </span>
+              )}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? `Fold ${group.displayName}` : `Show chats in ${group.displayName}`}
+            onClick={props.onToggle}
+            className={cn(
+              "grid h-12 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-muted-foreground transition-colors hover:text-sidebar-foreground max-sm:w-11 pointer-coarse:w-11",
+              FOCUS,
+            )}
+          >
+            <ChevronRightIcon aria-hidden className={cn("size-3.5", open && "rotate-90")} />
+          </button>
+        </div>
+      )}
       {open ? (
         <div className="pt-0.5 pb-1.5 pl-6">
           {project.helpers.length > 0 ? (

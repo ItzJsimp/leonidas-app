@@ -47,6 +47,8 @@ function setup(
     onOpenChat: vi.fn(),
     onChatMenu: vi.fn(),
     onOpenProject: vi.fn(),
+    onProjectMenu: vi.fn(),
+    onRenameProject: vi.fn(),
     onNewChat: vi.fn(),
     renamingKey: null,
     onRename: vi.fn(),
