@@ -3,21 +3,19 @@ import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 import { openCommandPalette } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { useServerConfigs } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
+import { useProjectsFirst } from "./projectChat/useProjectChat";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
+import { openNewAiosProject } from "./workspace/newAiosProjectStore";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoProjectsHero() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
-  // Projects come first while the Project chat switch (Settings, Labs) is on.
-  const projectsFirst = [...useServerConfigs().values()].some(
-    (config) => config.settings.projectChatEnabled,
-  );
+  const projectsFirst = useProjectsFirst();
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
@@ -45,7 +43,14 @@ export function NoProjectsHero() {
                 </EmptyDescription>
               )}
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    projectsFirst
+                      ? openNewAiosProject()
+                      : openCommandPalette({ open: "add-project" })
+                  }
+                >
                   <PlusIcon className="size-4" />
                   {projectsFirst ? "New project" : "Add project"}
                 </Button>

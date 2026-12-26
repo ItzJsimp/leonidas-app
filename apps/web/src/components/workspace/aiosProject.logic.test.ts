@@ -7,7 +7,8 @@ import {
   projectFillInPrompt,
   projectFolderName,
   projectFolderPreview,
-} from "./aiosProject.logic.ts";
+  suggestedProjectName,
+} from "./aiosProject.logic";
 
 const workspace = (root: string, status: AiosWorkspaceSummary["status"] = "ready") =>
   ({ root, status }) as AiosWorkspaceSummary;
@@ -61,4 +62,17 @@ describe("projectFolderPreview", () => {
     expect(projectFolderName("!!!")).toBe("project");
     expect(projectFolderName("a".repeat(80))).toHaveLength(60);
   });
+});
+
+it("suggests a short name from what the user wants to make", () => {
+  const names = {
+    "An online shop for my handmade candles. I want to open it in March.": "Online shop",
+    "I want to build a website where my regulars can order bread": "Website",
+    "please make me a menu app": "Menu app",
+    "Trail finder": "Trail finder",
+    "Notes from each podcast episode": "Notes",
+    "": "",
+    "   ": "",
+  };
+  for (const [goal, name] of Object.entries(names)) expect(suggestedProjectName(goal)).toBe(name);
 });

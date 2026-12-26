@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronRightIcon, SearchIcon, SettingsIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ChevronRightIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { useState } from "react";
 
 import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { LISTED_DOT } from "~/components/sidebar/ProjectList";
@@ -20,6 +20,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "~/components/ui/em
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { openNewAiosProject } from "~/components/workspace/newAiosProjectStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
@@ -35,6 +36,13 @@ const ROWS_SHOWN = 20;
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 const ROW =
   "grid min-h-14 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 px-2 py-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_6rem_auto]";
+
+const NEW_PROJECT = (
+  <Button size="xs" onClick={openNewAiosProject}>
+    <PlusIcon aria-hidden />
+    New project
+  </Button>
+);
 
 type Row = ProjectPageRow<SidebarProjectSnapshot>;
 
@@ -158,7 +166,7 @@ function LoadingRows() {
 }
 
 /** The Projects page while the Project chat switch is on: a row opens that project's chat. */
-export function ProjectListPage(props: { readonly actions: ReactNode }) {
+export function ProjectListPage() {
   const now = Date.parse(`${useNowMinute()}Z`);
   const [query, setQuery] = useQuery();
   const [all, setAll] = useState(false);
@@ -182,7 +190,7 @@ export function ProjectListPage(props: { readonly actions: ReactNode }) {
   };
 
   return (
-    <RailWindow title="Projects" actions={empty ? null : props.actions}>
+    <RailWindow title="Projects" actions={empty ? null : NEW_PROJECT}>
       {list === null ? (
         <LoadingRows />
       ) : empty ? (
@@ -190,7 +198,7 @@ export function ProjectListPage(props: { readonly actions: ReactNode }) {
           <EmptyHeader>
             <EmptyTitle>No projects yet</EmptyTitle>
           </EmptyHeader>
-          <EmptyContent className="flex-row justify-center">{props.actions}</EmptyContent>
+          <EmptyContent>{NEW_PROJECT}</EmptyContent>
         </Empty>
       ) : (
         <div className="flex flex-col gap-3">

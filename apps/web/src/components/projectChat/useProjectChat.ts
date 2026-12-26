@@ -2,10 +2,20 @@ import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { readThreadShell, useChildThreadInputs, useQuietThreadShell } from "~/state/entities";
+import {
+  readThreadShell,
+  useChildThreadInputs,
+  useQuietThreadShell,
+  useServerConfigs,
+} from "~/state/entities";
 import { environmentServerConfigsAtom } from "~/state/server";
 
 import { isProjectChat } from "./projectChat.logic";
+
+/** Projects come first while a connected machine has the Project chat switch (Settings, Labs) on. */
+export function useProjectsFirst(): boolean {
+  return [...useServerConfigs().values()].some((config) => config.settings.projectChatEnabled);
+}
 
 /** Whether this chat is its project's Project chat, with the feature switched on. */
 export function useIsProjectChat(ref: ScopedThreadRef): boolean {

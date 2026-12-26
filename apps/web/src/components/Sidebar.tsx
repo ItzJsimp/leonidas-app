@@ -233,6 +233,7 @@ import {
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
+import { openNewAiosProject } from "./workspace/newAiosProjectStore";
 import { ProjectList } from "./sidebar/ProjectList";
 import { buildProjectList, projectHome } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -3716,7 +3717,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                       </ComboboxPopup>
                     </Combobox>
                   }
-                  onNewProject={openAddProjectCommandPalette}
+                  onNewProject={projectsFirst ? openNewAiosProject : openAddProjectCommandPalette}
                   {...(projectsFirst
                     ? { listView: { value: listView, onChange: setListView } }
                     : {})}

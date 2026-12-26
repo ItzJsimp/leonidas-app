@@ -9,8 +9,8 @@ import { useTourStore } from "../../src/teach/tourStore";
 import { render } from "../render";
 import { E2E_AUTH_TOKEN } from "./config";
 
-/** Pairs with the test server, opens the app and sends the first message of a new Project chat. */
-export async function startProjectChat(message: string, wait: { readonly timeout: number }) {
+/** Pairs with the test server and opens the app on its Projects page. */
+export async function openProjects() {
   const pairing = await fetch("/api/auth/browser-session", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -26,6 +26,12 @@ export async function startProjectChat(message: string, wait: { readonly timeout
   useUsageAnalyticsStore.setState({ consent: "declined", performanceConsent: "declined" });
   const router = getRouter(createMemoryHistory({ initialEntries: ["/projects"] }));
   const screen = await render(<AppRoot router={router} />, { router: false });
+  return { router, [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose]() };
+}
+
+/** Opens the app and sends the first message of a new Project chat. */
+export async function startProjectChat(message: string, wait: { readonly timeout: number }) {
+  const app = await openProjects();
   const start = page
     .getByRole("region", { name: "Projects", exact: true })
     .getByRole("button", { name: /^workspace/ });
@@ -36,5 +42,5 @@ export async function startProjectChat(message: string, wait: { readonly timeout
   await expect.element(composer, wait).toBeVisible();
   await userEvent.type(composer, message);
   await userEvent.keyboard("{Enter}");
-  return { router, [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose]() };
+  return app;
 }
