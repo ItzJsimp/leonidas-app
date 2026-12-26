@@ -255,7 +255,6 @@ function githubRepository(project: Project): string | null {
     : null;
 }
 
-/** The slug cards use for a Leonidas project: its folder under `projects/`, else its slugified title. */
 const MAX_RECENT_COMPLETIONS = 20;
 
 /** Reads the lane from `Test-TaskGate.ps1` output: a JSON object, maybe with log text around it. */
@@ -271,7 +270,15 @@ function parseGateLane(stdout: string): (typeof CARD_LANES)[number] | null {
   }
 }
 
-function aiosSlugFor(project: Project): string {
+/**
+ * The slug cards use for a Leonidas project: its folder under `projects/`, else its slugified title.
+ * A project that shares a folder uses its title, so it does not list the other project's cards.
+ * ponytail: a rename changes a title slug and leaves its old cards behind; store the slug if that hurts.
+ */
+export function aiosSlugFor(
+  project: Pick<Project, "workspaceRoot" | "title" | "sharesFolder">,
+): string {
+  if (project.sharesFolder === true) return slugify(project.title);
   const root = project.workspaceRoot.replace(/\\/g, "/").replace(/\/+$/, "");
   const inProjects = NodePath.posix.basename(NodePath.posix.dirname(root)) === "projects";
   return inProjects ? NodePath.posix.basename(root).toLowerCase() : slugify(project.title);

@@ -56,6 +56,8 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
   replyStyle: Schema.optional(Schema.String),
   /** The `<home_agent>` block for the Home chat only: its team and delegate rules. */
   homeAgent: Schema.optional(Schema.String),
+  /** What only this project's agents are told, such as the child folder they begin in. */
+  projectContext: Schema.optional(Schema.String),
   /**
    * A Project chat: the provider's own helper tools are off, so every helper
    * starts through `leo_delegate_task` with a brief, a worktree and the spawn gate.

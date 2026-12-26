@@ -1414,3 +1414,9 @@ it.effect("undo leaves a card alone when it changed after the change set", () =>
     }),
   ).pipe(Effect.provide(boardLayer(noGithub))),
 );
+
+it("gives a project in a shared folder its own task label", () => {
+  const folder = { workspaceRoot: "D:\\work\\projects\\aios", title: "My Finances" };
+  expect(TaskBoardService.aiosSlugFor(folder)).toBe("aios");
+  expect(TaskBoardService.aiosSlugFor({ ...folder, sharesFolder: true })).toBe("my-finances");
+});

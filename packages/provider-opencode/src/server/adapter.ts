@@ -3305,6 +3305,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                   harness: "OpenCode",
                   model: turnInput.modelSelection.model,
                   replyStyle: turnInput.runtimePolicy.replyStyle,
+                  projectContext: turnInput.runtimePolicy.projectContext,
                 }),
               ]
                 .filter(Boolean)
