@@ -36,6 +36,7 @@ import { PhoneTabBar } from "./twoState/PhoneTabBar";
 import { RailDrawer } from "./twoState/RailDrawer";
 import { ShellCornerFallback } from "./shellCorner/ShellCornerControls";
 import { DRAWER_BELOW_WIDTH } from "./twoState/shellLayout";
+import { toggleColumn } from "./twoState/columnToggle";
 import { useTwoStateStore } from "./twoState/twoStateStore";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { MainAppLocationTracker } from "./sidebar/mainAppLocation";
@@ -75,8 +76,9 @@ function readInitialThreadSidebarWidth(): number {
   }
 }
 
-// Moves through the app's route history like a browser's back/forward buttons.
-function NavigationHistoryShortcuts() {
+// Moves through the app's route history like a browser's back/forward buttons, and hides or shows
+// the main column while it is on screen.
+function ShellShortcuts({ column }: { readonly column: boolean }) {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const routeThreadRef = useThreadRouteRef();
 
@@ -107,17 +109,20 @@ function NavigationHistoryShortcuts() {
           modelPickerOpen: isModelPickerOpen(),
         },
       });
-      if (command !== "navigation.back" && command !== "navigation.forward") return;
+      const togglesColumn = column && command === "sidebar.toggle";
+      if (!togglesColumn && command !== "navigation.back" && command !== "navigation.forward")
+        return;
 
       event.preventDefault();
       event.stopPropagation();
-      if (command === "navigation.back") window.history.back();
+      if (togglesColumn) toggleColumn();
+      else if (command === "navigation.back") window.history.back();
       else window.history.forward();
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [keybindings, routeThreadRef]);
+  }, [column, keybindings, routeThreadRef]);
 
   return null;
 }
@@ -181,6 +186,8 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   const railWidth = useTwoStateStore((state) =>
     projectsFirst ? state.columnWidth : state.railWidth,
   );
+  const columnOnScreen = railVisible && projectsFirst;
+  const columnHidden = useTwoStateStore((state) => state.columnHidden) && columnOnScreen;
   // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
   const tabBarVisible =
     viewportWidth < DRAWER_BELOW_WIDTH && !isShortTouchScreen && pathname !== "/welcome";
@@ -191,7 +198,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...(isMacosDesktop && !isWindowFullscreen
       ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
-      : railVisible
+      : railVisible && !columnHidden
         ? { "--workspace-controls-left": `calc(${railWidth}px + 0.75rem)` }
         : {}),
   } as CSSProperties;
@@ -207,6 +214,11 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         openCapture({ source: "hotkey" });
         return;
       }
+      // The shortcut, pressed while a page in the built-in browser has the focus.
+      if (action === "sidebar.toggle" && columnOnScreen) {
+        toggleColumn();
+        return;
+      }
       if (action === "open-settings") {
         const isSettingsRoute = /^\/settings(\/|$)/.test(pathname);
         if (!isSettingsRoute) {
@@ -218,12 +230,13 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
     return () => {
       unsubscribe?.();
     };
-  }, [navigate, pathname]);
+  }, [columnOnScreen, navigate, pathname]);
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
         className="min-h-0! flex-col"
+        data-column-hidden={columnHidden ? "" : undefined}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         defaultOpen
         style={sidebarProviderStyle}
@@ -240,7 +253,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         {pathname === "/welcome" || tabBarVisible ? null : <BottomStatusRail />}
         {tabBarVisible && !keyboardOpen ? <PhoneTabBar /> : null}
         <ShellCornerFallback />
-        <NavigationHistoryShortcuts />
+        <ShellShortcuts column={columnOnScreen} />
         <MainAppLocationTracker />
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

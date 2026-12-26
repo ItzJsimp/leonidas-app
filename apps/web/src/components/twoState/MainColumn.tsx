@@ -7,6 +7,7 @@ import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
 
 import { NeedsYouAnnouncer } from "./AppRail";
+import { ColumnTop, ShowColumnButton } from "./ColumnTop";
 import { ProfileMenu } from "./ProfileMenu";
 import { RailResizer } from "./RailResizer";
 import { COLUMN_DEFAULT_WIDTH } from "./shellLayout";
@@ -35,12 +36,15 @@ export function MainColumn({
   const [draft, setDraft] = useState<number | null>(null);
   const width = draft ?? saved;
   const { needsYou } = useTwoStateCounts();
-  return (
+  const hidden = useTwoStateStore((state) => state.columnHidden) && !phone;
+  const column = (
     <div
       style={phone ? undefined : { width, minWidth: width }}
       className={cn(
         "relative flex h-full shrink-0",
         phone && "w-full",
+        // Still mounted: it owns the chat shortcuts and keeps its scroll place.
+        hidden && "hidden",
         isElectron && "drag-region",
       )}
     >
@@ -51,7 +55,7 @@ export function MainColumn({
         ) : isElectron && isMacPlatform(navigator.platform) ? (
           <div className="h-10 shrink-0" />
         ) : null}
-        <NeedsYouAnnouncer count={needsYou} />
+        {phone ? null : <ColumnTop />}
         <ThreadSidebar column={phone ? "phone" : "window"} onLeave={onLeave} />
         {phone ? null : (
           <Suspense fallback={null}>
@@ -77,5 +81,13 @@ export function MainColumn({
         />
       )}
     </div>
+  );
+  return (
+    <>
+      {/* Outside the column, so it also speaks while the column is hidden. */}
+      <NeedsYouAnnouncer count={needsYou} />
+      {hidden ? <ShowColumnButton /> : null}
+      {column}
+    </>
   );
 }

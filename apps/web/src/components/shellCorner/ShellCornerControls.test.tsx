@@ -2,7 +2,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-const counts = vi.hoisted(() => ({ needsYou: 3 as number | null, width: 1440 }));
+const counts = vi.hoisted(() => ({
+  needsYou: 3 as number | null,
+  width: 1440,
+  projectsFirst: false,
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
@@ -14,6 +18,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
 vi.mock("~/state/server", () => ({ primaryServerKeybindingsAtom: {} }));
 vi.mock("~/keybindings", () => ({ shortcutLabelForCommand: () => "Ctrl+\\" }));
+vi.mock("../projectChat/useProjectChat", () => ({
+  useProjectsFirst: () => counts.projectsFirst,
+}));
 vi.mock("../twoState/AppRail", () => ({ badgeText: (count: number) => String(count) }));
 vi.mock("../twoState/useTwoStateData", () => ({
   useTwoStateCounts: () => ({ needsYou: counts.needsYou, running: 0, today: null }),
@@ -50,6 +57,15 @@ describe("shell corner", () => {
 
   it("has no split view toggle", () => {
     expect(render().querySelector("[aria-label='Split view']")).toBeNull();
+  });
+
+  it("has no bell while the main column shows the count, and keeps New chat on a phone", () => {
+    counts.projectsFirst = true;
+    expect(render().innerHTML).toBe("");
+    counts.width = 390;
+    expect(render().querySelector("[aria-label='New chat']")).not.toBeNull();
+    counts.width = 1440;
+    counts.projectsFirst = false;
   });
 
   it("swaps the bell for New chat on a phone", () => {
