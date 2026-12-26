@@ -5,7 +5,7 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ProjectWorkGroup } from "@t3tools/shared/projectWork";
 import { onlyProjectCards } from "@t3tools/shared/taskPresence";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -35,6 +35,7 @@ import { useRefreshOnChange, useThreadCosts, type ThreadCosts } from "~/state/th
 
 import { AgentElapsed } from "../chat/AgentElapsed";
 import { HELPER_STATE, HelperCard, HelperDot, HelperPullRequests } from "./HelperFacts";
+import { usePlaceHelperBeside } from "./helperPane";
 import {
   buildWork,
   WORK_GROUP_LABEL,
@@ -229,11 +230,12 @@ export function WorkTab(props: {
       return next;
     });
   const openCard = (id: string) => void navigate({ to: "/tasks", search: { task: id } });
-  const openChat = (threadId: string) =>
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: { environmentId, threadId: threadId as ThreadId },
-    });
+  const placeHelperBeside = usePlaceHelperBeside();
+  const openChat = (id: string) => {
+    const threadId = id as ThreadId;
+    placeHelperBeside(scopeThreadRef(environmentId, threadId));
+    void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
+  };
   const coversChat = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const showAsk = (threadId: string) => {
     const card = document.querySelector(`[data-helper-ask="${CSS.escape(threadId)}"]`);

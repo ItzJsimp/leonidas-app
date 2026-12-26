@@ -1,7 +1,9 @@
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { useChildThreadInputs, useQuietThreadShell } from "~/state/entities";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readThreadShell, useChildThreadInputs, useQuietThreadShell } from "~/state/entities";
+import { environmentServerConfigsAtom } from "~/state/server";
 
 import { isProjectChat } from "./projectChat.logic";
 
@@ -10,6 +12,12 @@ export function useIsProjectChat(ref: ScopedThreadRef): boolean {
   const settings = useEnvironmentSettings(ref.environmentId);
   const thread = useQuietThreadShell(ref);
   return isProjectChat(settings, thread?.source);
+}
+
+/** The same answer for an event handler, at the moment of the event. */
+export function readIsProjectChat(ref: ScopedThreadRef): boolean {
+  const config = appAtomRegistry.get(environmentServerConfigsAtom).get(ref.environmentId);
+  return config !== undefined && isProjectChat(config.settings, readThreadShell(ref)?.source);
 }
 
 export type HelperAsk = "approval" | "question";

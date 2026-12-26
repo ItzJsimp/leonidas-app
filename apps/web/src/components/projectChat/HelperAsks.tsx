@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { CheckIcon } from "lucide-react";
 
@@ -6,6 +7,7 @@ import { useChildThreadInputs } from "~/state/entities";
 import { MarkdownThreadLink } from "../chat/MarkdownThreadLink";
 import { type HelperAnswer, useHelperAnswerStore } from "./helperAnswerStore";
 import { HelperAsk } from "./HelperAsk";
+import { useIsInOtherPane } from "./helperPane";
 
 function AnsweredLine({
   answer,
@@ -39,7 +41,11 @@ export function HelperAsks({
   readonly turn: string;
 }) {
   const { environmentId } = threadRef;
-  const asking = useChildThreadInputs(threadRef);
+  const isInOtherPane = useIsInOtherPane();
+  // A helper that is open beside this chat shows its own request.
+  const asking = useChildThreadInputs(threadRef).filter(
+    (helper) => !isInOtherPane(scopeThreadRef(environmentId, helper.id)),
+  );
   const answers = useHelperAnswerStore((store) => store.answers);
   const add = useHelperAnswerStore((store) => store.add);
   const answered = answers.filter((answer) => answer.turn === turn);

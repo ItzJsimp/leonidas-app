@@ -13,6 +13,7 @@ import { useProject, useThreadRefs, useThreadShell } from "../../state/entities"
 import { useThreadCosts } from "../../state/threadCosts";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { HelperFacts } from "../projectChat/HelperFacts";
+import { usePlaceHelperBeside } from "../projectChat/helperPane";
 import { chatHelper } from "../projectChat/workTab.logic";
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 
@@ -39,11 +40,17 @@ export function MarkdownThreadLink(props: {
   const project = useProject(
     thread === null ? null : scopeProjectRef(environmentId, thread.projectId),
   );
+  const placeHelperBeside = usePlaceHelperBeside();
   const title = thread?.title.trim() || props.label;
   const link = (
     <Link
       to="/$environmentId/$threadId"
       params={{ environmentId, threadId }}
+      onClick={(event) => {
+        // With a modifier key the link opens elsewhere, so this window keeps its layout.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        placeHelperBeside(scopeThreadRef(environmentId, threadId));
+      }}
       title={thread === null ? "This chat is gone" : undefined}
       data-markdown-copy={formatThreadLink(threadId, title)}
     >

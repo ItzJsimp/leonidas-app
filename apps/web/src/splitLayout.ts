@@ -42,7 +42,7 @@ export interface Rect {
 
 export const MAX_PANES = 6;
 const MIN_RATIO = 0.15;
-const MIN_PANE_WIDTH_PX = 320;
+export const MIN_PANE_WIDTH_PX = 320;
 const MIN_PANE_HEIGHT_PX = 260;
 
 const EPSILON = 1e-6;
