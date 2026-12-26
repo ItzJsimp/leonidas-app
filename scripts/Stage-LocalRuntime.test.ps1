@@ -63,5 +63,29 @@ if ((Run) -notmatch 'plus 2 approved change') { throw 'The build must include ea
 if ((@(Get-LocalChanges $root).id -join ',') -ne 'two') { throw 'Remove must delete only its change.' }
 Update-LocalChange $root 'one' @{ status = 'approved' }
 if (@(Get-LocalChanges $root).Count -ne 1) { throw 'A removed change must stay removed.' }
+
+# Merges in the git store, against real git: clean, repeated, conflicting and already landed.
+Remove-Item Function:\git
+$repo = Join-Path $state 'repo'
+git init -q -b main $repo
+function Save-Commit([string]$Text, [string]$File = 'a.txt') {
+    Set-Content -LiteralPath (Join-Path $repo $File) -Value $Text
+    git -C $repo add -A
+    git -C $repo -c user.name=t -c user.email=t@invalid -c core.hooksPath=NUL commit -qm $Text
+    (git -C $repo rev-parse HEAD).Trim()
+}
+$base = Save-Commit 'base'
+$clean = Save-Commit 'clean' 'b.txt'
+git -C $repo checkout -q --detach $base
+$other = Save-Commit 'other'
+git -C $repo checkout -q --detach $base
+$head = Save-Commit 'main'
+$merge = { param($sha) Join-LocalChange $repo $head $head ([pscustomobject]@{ id = 'x'; sha = $sha; approvedAt = '2026-01-01T00:00:00.0000000Z' }) }
+$merged = & $merge $clean
+if ((git -C $repo show "${merged}:a.txt") -ne 'main' -or (git -C $repo show "${merged}:b.txt") -ne 'clean') { throw 'A merge must hold both sides.' }
+if ((& $merge $clean) -ne $merged) { throw 'The same merge must give the same commit.' }
+if ((git -C $repo rev-parse HEAD) -ne $head) { throw 'A merge must not move a checkout.' }
+if ((& $merge $other) -ne "conflict`na.txt") { throw "A conflict must name its file, got $(& $merge $other)." }
+if ((& $merge $base) -ne 'landed') { throw 'A change that main holds must count as landed.' }
 Remove-Item $state -Recurse -Force
 Write-Host 'Stage-LocalRuntime gate checks passed.'

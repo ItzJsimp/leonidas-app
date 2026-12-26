@@ -5,6 +5,8 @@
   Does nothing unless <stateDir>/local-runtime/enabled exists. Never call it alone: Watch-LocalRuntime.ps1
   decides when to build, so two builds never race.
   Compose: main plus each file in local-runtime/changes, merged in approval order. A change that conflicts is left out and says so.
+  A merge with the same two commits is remembered in merges.json, so an unchanged change costs nothing.
+  Build: scripts/local-build.ts builds only the half (web or server) that changed. See docs/operations/local-build-speed.md.
   Slot build: web and server only, in local-runtime/slots/<sha>. The app reloads or restarts into it.
   App build: when the desktop shell, native code or dependencies changed, a whole unpacked app in
   local-runtime/apps/<sha>. The installed app is never overwritten, so it stays the fallback.
@@ -91,10 +93,28 @@ if (Test-Path -LiteralPath $appFile) {
         $shellDir = $dir; $shellRef = $localApp.sha; $shellSha = $localApp.sha
     }
 }
-$shellReason = Get-ShellReason $shellRef $Sha $changes
 if ($DryRun) {
+    $shellReason = Get-ShellReason $shellRef $Sha $changes
     Log "plan: $(if ($shellReason) { "app build ($shellReason)" } else { 'slot build' }) of $Sha plus $($changes.Count) approved change(s), app $AppVersion"
     exit 0
+}
+
+# How to run the built server under one shell: its Electron as Node, and a hook that finds packages in its server.asar.
+function Get-SmokeSetup([string]$Shell) {
+    $resources = Join-Path $Shell 'resources'
+    $hook = Join-Path $root 'asar-hook.mjs'
+    $parent = ([Uri](Join-Path $resources 'server.asar/apps/server/dist/bin.mjs')).AbsoluteUri
+    @"
+import { register } from "node:module";
+register("data:text/javascript," + encodeURIComponent(``
+export async function resolve(s, c, next) {
+  try { return await next(s, c); } catch (e) {
+    if (e?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^[a-z]+:/i.test(s)) throw e;
+    return next(s, { ...c, parentURL: "$parent" });
+  }
+}``));
+"@ | Set-Content -LiteralPath $hook -Encoding utf8
+    @{ exe = Join-Path $Shell 'Leonidas Code.exe'; nodePath = Join-Path $resources 'server.asar/node_modules'; nodeOptions = "--import=$(([Uri]$hook).AbsoluteUri)" }
 }
 
 function Publish-Slot {
@@ -124,38 +144,43 @@ Write-LocalStatus $root 'building'
 $dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 1500; taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $phases = [ordered]@{}
-function Step([string]$name) { $phases[$name] = [int]$clock.Elapsed.TotalSeconds }
+function Step([string]$name) { $phases[$name] = [Math]::Round($clock.Elapsed.TotalSeconds, 1) }
 $vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
 try {
-    # One reusable checkout, so a stage after the first only installs the difference.
-    $build = Join-Path $root 'build'
-    if (-not (Test-Path -LiteralPath $build)) { git -C $repo worktree add --detach $build $Sha 2>&1 | Out-Null }
-    else { git -C $build checkout -q --detach $Sha }
-    if ($LASTEXITCODE) { throw 'checkout failed' }
-
     # Fixed names and dates: the same main and the same changes always give the same commit.
+    # The merges happen in the git store, so the build checkout moves once and only the files that differ are written.
+    $build = Join-Path $root 'build'
     $included = @()
-    $merge = @('-c', 'user.name=Leonidas local build', '-c', 'user.email=local-build@invalid', '-c', 'core.hooksPath=NUL', 'merge', '-q', '--no-edit', '--no-ff')
+    $memoFile = Join-Path $root 'merges.json'
+    # The checkout keeps the remembered commits alive in git, so without it the memory is not safe to use.
+    $memo = if (Test-Path -LiteralPath $build) { try { Get-Content -LiteralPath $memoFile -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable } catch { @{} } } else { @{} }
+    $merges = @{}
+    $head = $Sha
     foreach ($change in $changes) {
-        git merge-base --is-ancestor $change.sha $Sha 2>$null
-        if ($LASTEXITCODE -eq 0) { Remove-Item -LiteralPath (Join-Path $root "changes/$($change.id).json") -Force -ErrorAction SilentlyContinue; continue }
-        $env:GIT_AUTHOR_DATE = $env:GIT_COMMITTER_DATE = $change.approvedAt
-        git -C $build @merge -m "Local build: $($change.id)" $change.sha 2>&1 | Out-Null
-        $merged = $LASTEXITCODE -eq 0
-        Remove-Item Env:GIT_AUTHOR_DATE, Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue
-        if ($merged) {
+        # Git names hold the content, so this key covers everything a merge depends on.
+        $key = "$head $($change.sha) $($change.approvedAt) $($change.id)"
+        $result = $memo[$key]
+        if (-not $result) { $result = Join-LocalChange $repo $head $Sha $change }
+        $merges[$key] = $result
+        if ($result -eq 'landed') { Remove-Item -LiteralPath (Join-Path $root "changes/$($change.id).json") -Force -ErrorAction SilentlyContinue; continue }
+        if ($result -notlike 'conflict*') {
+            $head = $result
             $included += $change
             if ($change.status -eq 'conflict') { Update-LocalChange $root $change.id @{ status = 'approved'; error = '' } }
             continue
         }
-        $files = @(git -C $build diff --name-only --diff-filter=U)
-        git -C $build merge --abort 2>&1 | Out-Null
+        $files = @(($result -split "`n") | Select-Object -Skip 1)
         Log "left out $($change.id): conflict in $($files -join ', ')"
         Update-LocalChange $root $change.id @{ status = 'conflict'; error = "Conflicts with newer changes in: $(($files | Select-Object -First 5) -join ', ')" }
     }
+    # One reusable checkout, so a stage after the first only installs the difference.
+    if (-not (Test-Path -LiteralPath $build)) { git -C $repo worktree add --detach $build $head 2>&1 | Out-Null }
+    else { git -C $build checkout -q --detach $head }
+    if ($LASTEXITCODE) { throw 'checkout failed' }
+    Write-LocalJson $memoFile $merges
     $mainSha = $Sha
-    $Sha = (git -C $build rev-parse HEAD).Trim()
+    $Sha = $head
     $slot = Join-Path $root "slots/$Sha"
     # Compare the merged result: a local app already holds approved changes that main lacks.
     $shellReason = Get-ShellReason $shellRef $Sha @()
@@ -188,13 +213,24 @@ try {
             Set-Content -LiteralPath $marker -Value $lockHash
         }
         Step 'install'
+        $smokeArgs = @()
+        $tmp = "$slot.tmp"
+        if (-not $shellReason) {
+            # Smoke: the app's own Electron as Node, deps from its server.asar. An app build tests its new shell below.
+            $smoke = Get-SmokeSetup $shellDir
+            # A failed build leaves its copy behind.
+            Remove-Item -Path (Join-Path $root 'slots/*.tmp') -Recurse -Force -ErrorAction SilentlyContinue
+            $smokeArgs = "--slot=$tmp", "--smoke-runtime=$($smoke.exe)", "--smoke-node-path=$($smoke.nodePath)", "--smoke-node-options=$($smoke.nodeOptions)"
+        }
         # Same channel and defines as a release: the repo build config reads these from the environment.
-        Push-Location 'apps/server'
-        try { Invoke-Logged 'build' { & $vp run build } } finally { Pop-Location }
+        $buildLog = Join-Path $root 'build.log'
+        & node scripts/local-build.ts @smokeArgs *>&1 | Tee-Object -FilePath $buildLog | ForEach-Object { if ("$_" -match '^\[(smoke|local-build)\]') { Log "$($Matches[1]): $_" } }
+        if ($LASTEXITCODE) {
+            $smokeError = Select-String -LiteralPath $buildLog -Pattern '^\[smoke\] FAIL: (.*)' | Select-Object -First 1
+            $why = if ($smokeError) { "smoke failed: $($smokeError.Matches[0].Groups[1].Value)" } else { "build failed: $(Get-FirstError (Get-Content -LiteralPath $buildLog -Raw))" }
+            throw "$why Full log: $buildLog"
+        }
         if (-not (Test-Path 'apps/server/dist/client/index.html')) { throw 'build left no dist/client/index.html' }
-        # The server build leaves the development icons in dist/client. A release replaces them, so do the same.
-        & node scripts/apply-web-brand-assets.ts production apps/server/dist/client 2>&1 | Out-Null
-        if ($LASTEXITCODE) { throw 'brand icons failed' }
         Step 'build'
 
         if ($shellReason) {
@@ -225,32 +261,14 @@ try {
             }
             $shellDir = $unpacked.FullName
             Step 'package'
-        }
-        $resources = Join-Path $shellDir 'resources'
-        $exe = Join-Path $shellDir 'Leonidas Code.exe'
-
-        # Smoke: the installed Electron as Node, deps from the installed server.asar.
-        $hook = Join-Path $root 'asar-hook.mjs'
-        $parent = ([Uri](Join-Path $resources 'server.asar/apps/server/dist/bin.mjs')).AbsoluteUri
-        @"
-import { register } from "node:module";
-register("data:text/javascript," + encodeURIComponent(``
-export async function resolve(s, c, next) {
-  try { return await next(s, c); } catch (e) {
-    if (e?.code !== "ERR_MODULE_NOT_FOUND" || /^[./]|^[a-z]+:/i.test(s)) throw e;
-    return next(s, { ...c, parentURL: "$parent" });
-  }
-}``));
-"@ | Set-Content -LiteralPath $hook -Encoding utf8
-        $env:NODE_PATH = Join-Path $resources 'server.asar/node_modules'
-        $env:NODE_OPTIONS = "--import=$(([Uri]$hook).AbsoluteUri)"
-        try {
-            node scripts/smoke.mjs --runtime $exe --entry (Resolve-Path 'apps/server/dist/bin.mjs').Path 2>&1 | ForEach-Object { Log "smoke: $_" }
-            if ($LASTEXITCODE) { throw 'smoke failed' }
-        } finally { Remove-Item Env:NODE_PATH, Env:NODE_OPTIONS -ErrorAction SilentlyContinue }
-
-        Step 'smoke'
-        if ($shellReason) {
+            $smoke = Get-SmokeSetup $shellDir
+            $env:NODE_PATH = $smoke.nodePath
+            $env:NODE_OPTIONS = $smoke.nodeOptions
+            try {
+                node scripts/smoke.mjs --runtime $smoke.exe --entry (Resolve-Path 'apps/server/dist/bin.mjs').Path 2>&1 | ForEach-Object { Log "smoke: $_" }
+                if ($LASTEXITCODE) { throw 'smoke failed' }
+            } finally { Remove-Item Env:NODE_PATH, Env:NODE_OPTIONS -ErrorAction SilentlyContinue }
+            Step 'smoke'
             $app = Join-Path $root "apps/$Sha"
             Remove-Item -LiteralPath $app -Recurse -Force -ErrorAction SilentlyContinue
             Move-Item -LiteralPath $shellDir -Destination $app
@@ -265,16 +283,11 @@ export async function resolve(s, c, next) {
             Log "staged app $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', '))"
             return
         }
-
-        $tmp = "$slot.tmp"
-        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-        New-Item -ItemType Directory -Force -Path "$tmp/apps/server" | Out-Null
-        Copy-Item -Recurse 'apps/server/dist' "$tmp/apps/server/dist"
     } finally { Pop-Location }
     # serverHash lets the app tell a web-only change from a server change: equal hashes mean it can reload without a restart.
     $serverHash = (Get-ChildItem -LiteralPath "$tmp/apps/server/dist" -File -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '[\\/]client[\\/]' } | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash } | Out-String)
-    $serverHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($serverHash))).Replace('-', '')
+        Where-Object { $_.FullName -notmatch '[\\/]client[\\/]' } | Sort-Object FullName | ForEach-Object { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($_.FullName))) } | Out-String)
+    $serverHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($serverHash)))
     @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true; serverHash = $serverHash; shellSha = $shellSha; changes = $contents } |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$tmp/slot.json" -Encoding utf8
     New-Item -ItemType Directory -Force -Path (Split-Path $slot) | Out-Null
@@ -287,8 +300,14 @@ export async function resolve(s, c, next) {
     $runningSha = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).sha } catch { '' }
     $keep = @(Get-ChildItem -LiteralPath (Join-Path $root 'slots') -Directory | Where-Object Name -NotLike '*.tmp' |
         Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha | Where-Object Name -ne $runningSha)
-    $keep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
-    Log "staged $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', ')), removed $($keep.Count) old slot(s)"
+    # Moved out first: a half-deleted slot must never look like a build to use again. The delete itself runs on its
+    # own, because the new build is already out. It also takes what an earlier, interrupted delete left behind.
+    # A slot that a program still holds open stays until the next build.
+    $trash = Join-Path $root 'trash'
+    New-Item -ItemType Directory -Force -Path $trash | Out-Null
+    $keep | ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination (Join-Path $trash "$($_.Name).$PID") -ErrorAction SilentlyContinue }
+    Start-Process cmd -WindowStyle Hidden -ArgumentList '/c', "rd /s /q `"$trash`""
+    Log "staged $Sha in $([Math]::Round($clock.Elapsed.TotalSeconds, 1))s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', ')), removed $($keep.Count) old slot(s)"
 } catch {
     Log "stage failed for ${Sha}: $_"
     Write-LocalStatus $root 'failed' "$_"
