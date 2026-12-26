@@ -167,6 +167,7 @@ import {
   ProjectSearchContentsError,
   ProjectSearchEntriesError,
   ProjectWriteFileError,
+  VAULT_NOTES_DIRECTORY,
   ProjectMutationError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
@@ -4028,6 +4029,30 @@ export const layerWsRpc = (
                 new ProjectWriteFileError({
                   cwd: input.cwd,
                   relativePath: input.relativePath,
+                  ...projectFileFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
+        [WS_METHODS.projectsListVaultNotes]: (input) =>
+          workspaceFileSystem.listVaultNotes(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectReadFileError({
+                  cwd: input.cwd,
+                  relativePath: VAULT_NOTES_DIRECTORY,
+                  ...projectFileFailureContext(cause),
+                  cause,
+                }),
+            ),
+          ),
+        [WS_METHODS.projectsDeleteVaultNote]: (input) =>
+          workspaceFileSystem.deleteVaultNote(input).pipe(
+            Effect.mapError(
+              (cause) =>
+                new ProjectWriteFileError({
+                  cwd: input.cwd,
+                  relativePath: `${VAULT_NOTES_DIRECTORY}/${input.name}`,
                   ...projectFileFailureContext(cause),
                   cause,
                 }),
