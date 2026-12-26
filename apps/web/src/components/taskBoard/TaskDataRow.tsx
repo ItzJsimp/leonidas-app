@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 import { TruncatedText } from "../windows/shared/TruncatedText";
+import { LiveStepChip } from "./LiveStepChip";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import {
   DueEditCell,
@@ -29,6 +30,7 @@ import {
 } from "./TaskCells";
 import { PresenceChips } from "./TaskPresence";
 import { OwnerCell } from "./TaskRowParts";
+import { hasActiveAgent } from "./owner.logic";
 import { isOpen, statusLabel, taskFlags, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
 import { type RowLayout, type TaskColumn } from "./taskColumns.logic";
@@ -208,6 +210,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
           <span className="sr-only">Shared</span>
         </>
       ) : null}
+      {hasActiveAgent(task) ? <LiveStepChip task={task} /> : null}
       <PresenceChips taskId={task.id} />
     </button>
   );
@@ -316,6 +319,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
           </div>
           <div role="cell" className="flex min-w-0 items-center justify-between gap-3 text-xs">
             <ProjectFace name={props.projectName} />
+            {hasActiveAgent(task) ? <LiveStepChip task={task} /> : null}
             <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
             {gates}
           </div>
