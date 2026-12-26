@@ -3568,6 +3568,14 @@ export const layerWsRpc = (
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.viewsList(projects, input)),
           ),
+        [WS_METHODS.taskBoardProperties]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => taskBoard.propertiesList(projects, input.workspaceId)),
+          ),
+        [WS_METHODS.taskBoardPropertySet]: (input) =>
+          allTaskBoardProjects.pipe(
+            Effect.flatMap((projects) => taskBoard.propertySet(projects, input)),
+          ),
         [WS_METHODS.taskBoardViewsSet]: (input) =>
           allTaskBoardProjects.pipe(
             Effect.flatMap((projects) => taskBoard.viewsSet(projects, input)),

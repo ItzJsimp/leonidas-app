@@ -32,6 +32,9 @@ function setKey(front: string, eol: string, key: string, value: string | null): 
     : `${front}${eol}${key}: ${value}`;
 }
 
+// A custom property (`x_` key, ADR-0112) with its value, or with the list lines under it.
+const CUSTOM_LINES = /^x_[A-Za-z0-9_]+:.*(?:\r?\n[ \t]*- .*)*(?:\r?\n|$)/gm;
+
 const join = ({ front, body, eol }: CardParts) => `---${eol}${front}${eol}---${body}`;
 
 /**
@@ -42,7 +45,9 @@ export function maskCard(raw: string, area: { slug: string; name: string }): str
   const card = splitCard(raw);
   if (!card) return null;
   const mask = maskedTitle(oneLine(area.name));
-  let front = setKey(card.front, card.eol, "name", JSON.stringify(mask));
+  // Custom values are details too: they stay in the Area copy only.
+  const kept = card.front.replace(CUSTOM_LINES, "").trimEnd();
+  let front = setKey(kept, card.eol, "name", JSON.stringify(mask));
   front = setKey(front, card.eol, "private", "true");
   front = setKey(front, card.eol, "area", area.slug);
   return join({ front, eol: card.eol, body: `${card.eol}${card.eol}# ${mask}${card.eol}` });
@@ -54,8 +59,10 @@ export function unmaskCard(raw: string, areaRaw: string): string | null {
   const real = splitCard(areaRaw);
   const title = readFrontmatter(areaRaw).name;
   if (!card || !real || !title) return null;
+  const custom = (real.front.match(CUSTOM_LINES) ?? []).map((line) => line.trimEnd());
+  const base = [card.front.replace(CUSTOM_LINES, "").trimEnd(), ...custom].join(card.eol);
   const front = setKey(
-    setKey(card.front, card.eol, "name", JSON.stringify(oneLine(title))),
+    setKey(base, card.eol, "name", JSON.stringify(oneLine(title))),
     card.eol,
     "private",
     null,

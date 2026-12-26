@@ -37,7 +37,10 @@ import { useElementWidth } from "./useElementWidth";
 import { useShortcutsEnabled, useTaskShortcuts } from "./useTaskShortcuts";
 import { useTaskColumns } from "./useTaskColumns";
 import { useTaskLayouts } from "./useTaskLayout";
-import type { ColumnLayout } from "./taskColumns.logic";
+import { withColumns, type ColumnLayout } from "./taskColumns.logic";
+import { PropertyForm, type PropertyFormTarget } from "./PropertyForm";
+import { customColumns } from "./taskProperties.logic";
+import { useTaskProperties } from "./useTaskProperties";
 import { adjacentTaskId, peekModeFor } from "./taskPeek.logic";
 import { draftHasText, newDraft, type TaskDraft } from "./taskDraft.logic";
 import { activePreset, presetPrefs, type PresetId } from "./taskPresets.logic";
@@ -213,6 +216,44 @@ export function TasksPage() {
   });
 
   const actions = inPractice ? practice.actions : realActions;
+  const properties = useTaskProperties(board.environmentId, board.member);
+  const [propertyForm, setPropertyForm] = useState<PropertyFormTarget | null>(null);
+  const { byProject, save: saveProperty } = properties;
+  const { allTasks, refresh: refreshTasks } = board;
+  const propertyContext: TaskContext["properties"] = {
+    byProject,
+    canEdit: properties.canEdit && !inPractice,
+    save: async (change) => {
+      const problem = await saveProperty(change);
+      // A delete also clears the value from the tasks.
+      if (problem === null) refreshTasks();
+      return problem;
+    },
+    countValues: (slug, key) =>
+      allTasks.filter(
+        (task) =>
+          task.section.toLowerCase() === slug.toLowerCase() && task.props?.[key] !== undefined,
+      ).length,
+  };
+  const scopeSlugs = prefs.section ? [prefs.section] : prefs.projects;
+  const custom = customColumns(byProject, allTasks, scopeSlugs);
+  const customLabels = new Map<string, string>(custom.map((column) => [column.id, column.label]));
+  const tableColumns = [
+    ...columns,
+    ...custom.map((column) => column.id).filter((id) => !properties.hidden.includes(id)),
+  ];
+  const editProperty = (key: string | null, anchor: Element | null) => {
+    // An edit opens on a project that has the property; a new one on the project in view.
+    const owner = Object.keys(byProject).find(
+      (slug) =>
+        (scopeSlugs === null || scopeSlugs.some((item) => item.toLowerCase() === slug)) &&
+        byProject[slug]?.some((item) => item.key === key),
+    );
+    const slug = key === null ? (scopeSlugs?.[0] ?? board.projects[0]?.slug ?? "general") : owner;
+    if (slug === undefined) return;
+    const listed = board.projects.find((item) => item.slug.toLowerCase() === slug.toLowerCase());
+    setPropertyForm({ key, slug: listed?.slug ?? slug, anchor });
+  };
   const saved = useSavedViews(board.environmentId, board.member);
 
   useEffect(() => {
@@ -334,8 +375,18 @@ export function TasksPage() {
       aiosRoot: board.aiosRoot,
       projects: board.projects,
       areas,
+      properties: propertyContext,
     }),
-    [board.aiosRoot, board.member, board.viewer, board.team, board.now, board.projects, areas],
+    [
+      board.aiosRoot,
+      board.member,
+      board.viewer,
+      board.team,
+      board.now,
+      board.projects,
+      areas,
+      propertyContext,
+    ],
   );
 
   const selectedTask = selectedId
@@ -577,8 +628,10 @@ export function TasksPage() {
         groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
         overrides={groupFold}
         onOverridesChange={setGroupFold}
-        columns={columns}
-        layout={layoutFor(prefs.view)}
+        columns={tableColumns}
+        layout={withColumns(layoutFor(prefs.view), tableColumns)}
+        customLabels={customLabels}
+        onEditProperty={propertyContext.canEdit ? editProperty : null}
         onLayoutChange={changeLayout}
         sort={prefs.sort}
         onSort={sortBy}
@@ -660,6 +713,14 @@ export function TasksPage() {
 
   return (
     <TaskPresenceProvider tasks={board.allTasks}>
+      <PropertyForm
+        target={propertyForm}
+        byProject={byProject}
+        projects={board.projects}
+        countValues={propertyContext.countValues}
+        onSave={propertyContext.save}
+        onClose={() => setPropertyForm(null)}
+      />
       <SidebarInset
         data-tasks-surface
         // Breakpoints follow the pane, not the window: in the split the pane is half the width.
@@ -777,6 +838,16 @@ export function TasksPage() {
               owners={ownerOptions}
               columns={prefs.view === "table" ? columns : null}
               onColumnsChange={setColumns}
+              customColumns={custom.map((column) => ({
+                ...column,
+                shown: !properties.hidden.includes(column.id),
+              }))}
+              onCustomColumn={(key, show) => properties.setHidden(key, !show)}
+              onAddProperty={
+                propertyContext.canEdit
+                  ? () => editProperty(null, document.querySelector("[data-add-property]"))
+                  : null
+              }
               view={prefs.view}
               onViewChange={changeView}
               onRefresh={board.refresh}

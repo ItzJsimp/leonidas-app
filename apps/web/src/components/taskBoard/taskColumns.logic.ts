@@ -1,7 +1,13 @@
+type BuiltInColumn = "status" | "priority" | "project" | "owner" | "due" | "gates";
+/** A custom property's column: its id is the card key. */
+export type CustomColumn = `x_${string}`;
 /** The Table's property columns. The title is always shown, so it is not in this list. */
-export type TaskColumn = "status" | "priority" | "project" | "owner" | "due" | "gates";
+export type TaskColumn = BuiltInColumn | CustomColumn;
 
-export const TASK_COLUMNS: ReadonlyArray<{ readonly id: TaskColumn; readonly label: string }> = [
+export const isCustomColumn = (id: unknown): id is CustomColumn =>
+  typeof id === "string" && id.startsWith("x_");
+
+export const TASK_COLUMNS: ReadonlyArray<{ readonly id: BuiltInColumn; readonly label: string }> = [
   { id: "status", label: "Status" },
   { id: "priority", label: "Priority" },
   { id: "project", label: "Project" },
@@ -14,7 +20,8 @@ export const COLUMNS_KEY = "leonidas-tasks:columns:v1";
 export const LAYOUT_KEY = "leonidas-tasks:layout:v1";
 
 /** Fixed track widths (px) keep every row aligned: only the title flexes. The ends are the checkbox and the row menu. */
-const DEFAULT_WIDTH: Record<TaskColumn, number> = {
+const CUSTOM_WIDTH = 128;
+const DEFAULT_WIDTH: Record<BuiltInColumn, number> = {
   status: 112,
   priority: 88,
   project: 128,
@@ -35,7 +42,17 @@ export type ColumnLayout = {
 export const DEFAULT_LAYOUT: ColumnLayout = { order: TASK_COLUMNS.map((c) => c.id), widths: {} };
 
 export const widthOf = (layout: ColumnLayout, column: TaskColumn) =>
-  layout.widths[column] ?? DEFAULT_WIDTH[column];
+  layout.widths[column] ?? (isCustomColumn(column) ? CUSTOM_WIDTH : DEFAULT_WIDTH[column]);
+
+/** The layout with every shown column in its order; a new one goes last. */
+export function withColumns(
+  layout: ColumnLayout,
+  columns: ReadonlyArray<TaskColumn>,
+): ColumnLayout {
+  const added = columns.filter((column) => !layout.order.includes(column));
+  return added.length === 0 ? layout : { ...layout, order: [...layout.order, ...added] };
+}
+
 /** Columns leave in this order when the title would get less than its minimum. */
 const DROP_ORDER: ReadonlyArray<TaskColumn> = ["owner", "gates", "project"];
 /** The title keeps this much room (px) before a column is hidden. */
@@ -59,7 +76,8 @@ export function fitColumns(
     MIN_TITLE_PX +
     columns.reduce((sum, column) => sum + widthOf(layout, column) + GAP_PX, GAP_PX);
   let shown = visible;
-  for (const drop of DROP_ORDER) {
+  // Custom columns go after the built-in ones that give way, the last one first.
+  for (const drop of [...DROP_ORDER, ...visible.filter(isCustomColumn).toReversed()]) {
     if (need(shown) <= width) break;
     shown = shown.filter((column) => column !== drop);
   }
@@ -159,10 +177,10 @@ export function parseLayouts(raw: string | null): Record<string, ColumnLayout> {
       const { order, widths } = (saved ?? {}) as { order?: unknown; widths?: unknown };
       const known = (Array.isArray(order) ? order : []).filter(
         (id, i, all): id is TaskColumn =>
-          DEFAULT_LAYOUT.order.includes(id) && all.indexOf(id) === i,
+          (DEFAULT_LAYOUT.order.includes(id) || isCustomColumn(id)) && all.indexOf(id) === i,
       );
       const fixed: Partial<Record<TaskColumn, number>> = {};
-      for (const id of DEFAULT_LAYOUT.order) {
+      for (const id of new Set([...DEFAULT_LAYOUT.order, ...known])) {
         const px = (widths as Record<string, unknown> | null | undefined)?.[id];
         if (typeof px === "number" && Number.isFinite(px)) {
           fixed[id] = Math.round(Math.min(COLUMN_MAX, Math.max(COLUMN_MIN, px)));

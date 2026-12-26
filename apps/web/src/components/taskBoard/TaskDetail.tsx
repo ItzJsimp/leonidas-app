@@ -29,6 +29,7 @@ import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import { Fold } from "./Fold";
 import { ownerOf, ownerPickerItems, ownerPickerValue } from "./owner.logic";
 import { DateRow, OwnerValue, PROPERTY_ROWS_CLASS, SelectRow } from "./TaskPropertyRows";
+import { TaskCustomRows } from "./TaskCustomRows";
 import { useDutyRuns } from "./dutyRuns";
 import { LiveRunSteps } from "./LiveRun";
 import { TaskHistory } from "./TaskHistory";
@@ -364,6 +365,7 @@ function TaskDetailBody(props: {
             disabled={busy || !actions.canEdit}
             onCommit={(due) => actions.setDue(task, due || null)}
           />
+          <TaskCustomRows task={task} context={context} actions={actions} busy={busy} />
           {task.labels.length > 0 ? (
             <Property label="Labels">
               <div className="flex flex-wrap gap-1.5">

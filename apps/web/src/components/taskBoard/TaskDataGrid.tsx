@@ -6,6 +6,8 @@ import {
   ArrowUpIcon,
   ChevronDownIcon,
   MoveHorizontalIcon,
+  PencilIcon,
+  PlusIcon,
   TableIcon,
 } from "lucide-react";
 import {
@@ -17,7 +19,9 @@ import {
 } from "react";
 
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { DataRow, type RowAction } from "./TaskDataRow";
 import { useElementWidth } from "./useElementWidth";
@@ -31,6 +35,7 @@ import {
   COLUMN_MAX,
   COLUMN_MIN,
   fitColumns,
+  isCustomColumn,
   gridTemplate,
   maxWidthFor,
   moveColumn,
@@ -108,6 +113,9 @@ function GroupRow({
   );
 }
 
+/** Opens the property form at an element: for a new property (`key` null) or one to change. */
+export type EditProperty = (key: string | null, anchor: Element | null) => void;
+
 type LayoutChange = (label: string, next: ColumnLayout) => void;
 
 /**
@@ -127,6 +135,9 @@ function HeaderRow(props: {
   readonly layout: ColumnLayout;
   readonly tableWidth: number;
   readonly onLayoutChange: LayoutChange;
+  readonly customLabels: ReadonlyMap<string, string>;
+  /** Null when the user cannot change properties here. */
+  readonly onEditProperty: EditProperty | null;
 }) {
   const { layout, columns, onLayoutChange } = props;
   const rowRef = useRef<HTMLDivElement>(null);
@@ -134,7 +145,9 @@ function HeaderRow(props: {
   const guideRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   const draggable = props.tableWidth > RESIZE_MIN_WIDTH;
-  const labelOf = (id: TaskColumn) => TASK_COLUMNS.find((entry) => entry.id === id)?.label ?? id;
+  const labelOf = (id: TaskColumn) =>
+    TASK_COLUMNS.find((entry) => entry.id === id)?.label ?? props.customLabels.get(id) ?? id;
+  const { onEditProperty } = props;
   const cellOf = (id: TaskColumn) =>
     rowRef.current?.querySelector<HTMLElement>(`[data-col="${id}"]`) ?? null;
 
@@ -301,6 +314,12 @@ function HeaderRow(props: {
               <ChevronDownIcon aria-hidden className="size-3" />
             </MenuTrigger>
             <MenuPopup align="start" className="min-w-44">
+              {isCustomColumn(property) && onEditProperty ? (
+                <MenuItem onClick={() => onEditProperty(property, cellOf(property))}>
+                  <PencilIcon aria-hidden />
+                  Edit property
+                </MenuItem>
+              ) : null}
               <MenuItem onClick={() => fit(property)}>
                 <MoveHorizontalIcon aria-hidden />
                 Fit width to content
@@ -362,8 +381,26 @@ function HeaderRow(props: {
       </div>
       {head("title", "Title")}
       {columns.map((column) => head(column, labelOf(column)))}
-      <div role="columnheader">
+      <div role="columnheader" className="flex justify-end">
         <span className="sr-only">Actions</span>
+        {onEditProperty ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label="Add property"
+                  data-add-property
+                  onClick={(event) => onEditProperty(null, event.currentTarget)}
+                />
+              }
+            >
+              <PlusIcon aria-hidden />
+            </TooltipTrigger>
+            <TooltipPopup>Add property</TooltipPopup>
+          </Tooltip>
+        ) : null}
       </div>
       <div
         ref={guideRef}
@@ -395,6 +432,8 @@ export function TaskDataGrid(props: {
   columns: ReadonlyArray<TaskColumn>;
   layout: ColumnLayout;
   onLayoutChange: LayoutChange;
+  customLabels: ReadonlyMap<string, string>;
+  onEditProperty: EditProperty | null;
   sort: TaskSort;
   onSort: (sort: TaskSort) => void;
   onMoveRow: RowMove;
@@ -556,6 +595,8 @@ export function TaskDataGrid(props: {
               layout={props.layout}
               tableWidth={width}
               onLayoutChange={props.onLayoutChange}
+              customLabels={props.customLabels}
+              onEditProperty={props.onEditProperty}
             />
           </div>
         ) : null}

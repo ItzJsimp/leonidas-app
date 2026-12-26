@@ -27,8 +27,12 @@ import {
   type TaskBoardCardCreateInput,
   type TaskBoardCapSetInput,
   type TaskBoardSavedView,
+  type TaskBoardProperties,
+  type TaskBoardPropertySetInput,
   type TaskBoardViewsInput,
   type TaskBoardViewsSetInput,
+  type TaskProperty,
+  type TaskPropertyValue,
   type AiosLimit,
   type AiosLimitSetInput,
   type TaskBoardChangeSetInput,
@@ -99,6 +103,7 @@ import { createdIssue, planCardIssue } from "./cardIssueSync.ts";
 import { cachedFolder } from "./aiosFolders.ts";
 import { readLimits, updateLimit } from "./aiosLimits.ts";
 import { readSavedViews, writeSavedViews } from "./savedViews.ts";
+import { checkValues, readAllProperties, readProperties, writeProperty } from "./taskProperties.ts";
 import { readVoiceLimit, setVoiceLimit } from "./voiceLimit.ts";
 import {
   capLevel,
@@ -508,7 +513,28 @@ function cardPatchFor(input: TaskBoardCardUpdateInput, card: TaskBoardTask): Aio
     verify: input.verify,
     startFiles: input.startFiles,
     blockedBy: input.blockedBy,
+    props: input.props,
   };
+}
+
+/** The values after an edit; undefined when none are left. */
+function withProps(
+  current: TaskBoardTask["props"],
+  edit: TaskBoardCardUpdateInput["props"],
+): TaskBoardTask["props"] {
+  const next = Object.entries({ ...current, ...edit }).filter(
+    (entry): entry is [string, TaskPropertyValue] => entry[1] !== null && entry[1].length > 0,
+  );
+  return next.length > 0 ? Object.fromEntries(next) : undefined;
+}
+
+function assertProps(root: string | null, slug: string, props: TaskBoardCardUpdateInput["props"]) {
+  const problem = props
+    ? checkValues(root === null ? [] : readProperties(root, slug), props)
+    : null;
+  if (problem !== null) {
+    throw new TaskBoardOperationError({ reason: "invalid_data", message: problem });
+  }
 }
 
 const invalidRequest = (message: string) =>
@@ -652,6 +678,8 @@ function mirrorCard(
     ...(input.assignee !== undefined || input.claimedBy !== undefined
       ? { assignee: card.assignee ?? null }
       : {}),
+    // Only the edited keys, so a collaborator's other values stay.
+    ...(input.props !== undefined ? { props: withProps(base.props, input.props) } : {}),
     project: copy.project,
     shared: true,
     sharedBy: copy.sharedBy ?? card.sharedBy ?? null,
@@ -756,6 +784,16 @@ export class TaskBoardService extends Context.Service<
       projects: ReadonlyArray<Project>,
     ) => Effect.Effect<TaskBoardChangeSetResult, TaskBoardReadError | TaskBoardOperationError>;
     /** Sets one project's open-task limit and warning in its project.md. */
+    /** Every project's custom property definitions, by project slug. */
+    readonly propertiesList: (
+      projects: ReadonlyArray<Project>,
+      workspaceId?: string,
+    ) => Effect.Effect<TaskBoardProperties>;
+    /** Adds, changes or deletes one custom property. Returns the project's new list. */
+    readonly propertySet: (
+      projects: ReadonlyArray<Project>,
+      input: TaskBoardPropertySetInput,
+    ) => Effect.Effect<ReadonlyArray<TaskProperty>, TaskBoardReadError | TaskBoardOperationError>;
     readonly viewsList: (
       projects: ReadonlyArray<Project>,
       input: TaskBoardViewsInput,
@@ -1822,7 +1860,11 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed((): TaskBoardTask => ({ ...card, sharedSync: sharedSync ?? "pending" })),
     );
 
-  const boardCardUpdate = (projectInput: Project, input: TaskBoardCardUpdateInput) =>
+  const boardCardUpdate = (
+    projectInput: Project,
+    input: TaskBoardCardUpdateInput,
+    propertyRoot: string | null,
+  ) =>
     Effect.gen(function* () {
       const project = yield* projectContext(projectInput);
       const now = yield* Clock.currentTimeMillis;
@@ -1838,6 +1880,7 @@ const make = Effect.gen(function* () {
           throw staleRevision();
         const conflict = claimConflict(existing, input);
         if (conflict) throw conflict;
+        assertProps(propertyRoot, aiosSlugFor(projectInput), input.props);
         const status = cardPatchFor(input, existing).status ?? existing.status;
         const claimed = typeof input.claimedBy === "string";
         const released = input.claimedBy === null;
@@ -1852,6 +1895,7 @@ const make = Effect.gen(function* () {
           priority: input.priority ?? existing.priority,
           effort: input.effort === undefined ? existing.effort : input.effort,
           labels: input.labels ?? existing.labels,
+          ...(input.props ? { props: withProps(existing.props, input.props) } : {}),
           claimedBy: claimed ? input.claimedBy! : released ? null : existing.claimedBy,
           claimedAt: claimed ? now : released ? null : existing.claimedAt,
           claimedAgent: claimed ? (input.agent ?? null) : released ? null : existing.claimedAgent,
@@ -1911,7 +1955,7 @@ const make = Effect.gen(function* () {
             message: "Task not found.",
           });
         }
-        return yield* boardCardUpdate(project, input);
+        return yield* boardCardUpdate(project, input, scope.root ?? nativeRoot);
       }
       if (requested.privateArea !== undefined) {
         // The move rewrites the file, so the stale check runs here and not after it.
@@ -1971,6 +2015,19 @@ const make = Effect.gen(function* () {
           }
           const conflict = claimConflict(current, input);
           if (conflict) throw conflict;
+          assertProps(
+            scope.root ?? nativeRoot,
+            (input.projectSlug === undefined ? current.projectSlug : input.projectSlug) ??
+              "general",
+            input.props,
+          );
+          // Every Member reads the Home copy of a private task, so it takes no custom values.
+          if (input.props && current.labels.some((label) => label.startsWith("area:"))) {
+            throw new TaskBoardOperationError({
+              reason: "invalid_data",
+              message: "Make this task public before you change its properties.",
+            });
+          }
           const movesIn =
             input.projectSlug !== undefined &&
             input.projectSlug !== current.projectSlug &&
@@ -2894,6 +2951,59 @@ const make = Effect.gen(function* () {
       });
     });
 
+  /** Definitions sit with the workspace's cards, or on the native board for a user with no AIOS. */
+  const propertiesList = (projects: ReadonlyArray<Project>, workspaceId?: string) =>
+    Effect.sync(() => {
+      const root = scopeFor(projects, { workspaceId }).root ?? nativeRoot;
+      return root === null ? {} : readAllProperties(root);
+    });
+
+  const propertySet = (projects: ReadonlyArray<Project>, input: TaskBoardPropertySetInput) =>
+    Effect.gen(function* () {
+      const scope = scopeFor(projects, input);
+      const root = scope.root ?? nativeRoot;
+      if (root === null || unknownWorkspace(input, scope.root)) {
+        return yield* storageError("No task folder is open.");
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const { key } = input;
+      const slug = input.projectSlug.toLowerCase();
+      const holders =
+        key === null
+          ? []
+          : (yield* readLocalCards(projects, now, input)).filter(
+              (card) =>
+                (card.projectSlug?.toLowerCase() ?? "general") === slug &&
+                card.props?.[key] !== undefined,
+            );
+      return yield* Effect.try({
+        try: () => {
+          // Clear the cards first: if one fails, the definition is still there to try again.
+          if (input.property === null && key !== null) {
+            for (const card of holders) {
+              const file =
+                card.sourceRoot && card.sourceFile
+                  ? findCardFile(card.sourceRoot, card.sourceFile)
+                  : null;
+              if (!file || !card.sourceRoot) continue;
+              const raw = NodeFS.readFileSync(file, "utf8");
+              const patch = { actor: input.actor, props: { [key]: null } };
+              writeCardAtomically(file, applyCardPatch(raw, patch, now));
+              cardReader.invalidate(card.sourceRoot);
+            }
+          }
+          return writeProperty(
+            root,
+            slug,
+            key,
+            input.property,
+            holders.map((card) => card.props![key!]!),
+          );
+        },
+        catch: cardWriteFailure,
+      });
+    });
+
   const hiddenProjectsSet = (
     projects: ReadonlyArray<Project>,
     input: AiosWorkspaceHiddenProjectsInput,
@@ -3057,6 +3167,8 @@ const make = Effect.gen(function* () {
     capSet,
     viewsList,
     viewsSet,
+    propertiesList,
+    propertySet,
     aiosLimits,
     aiosLimitSet,
     voiceLimitGet,
