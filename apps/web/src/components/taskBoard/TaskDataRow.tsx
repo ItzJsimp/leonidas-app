@@ -29,6 +29,7 @@ import {
   TitleEdit,
 } from "./TaskCells";
 import { PresenceChips } from "./TaskPresence";
+import { RowMoveButtons } from "./TaskRowMove";
 import { OwnerCell } from "./TaskRowParts";
 import { hasActiveAgent } from "./owner.logic";
 import { isOpen, statusLabel, taskFlags, type TaskView } from "./taskBoard.logic";
@@ -58,6 +59,10 @@ export type RowProps = {
   readonly checked: boolean;
   readonly selecting: boolean;
   readonly onCheck: ((id: string) => void) | undefined;
+  /** Set on a phone under the Manual sort: the row shows move buttons. */
+  readonly onStep?: ((id: string, direction: -1 | 1) => void) | undefined;
+  readonly canUp?: boolean;
+  readonly canDown?: boolean;
 };
 
 function RowMenu(props: {
@@ -280,6 +285,16 @@ export const DataRow = memo(function DataRow(props: RowProps) {
     />
   );
 
+  const move = props.onStep ? (
+    <RowMoveButtons
+      id={task.id}
+      title={task.title}
+      up={props.canUp ?? false}
+      down={props.canDown ?? false}
+      onStep={props.onStep}
+    />
+  ) : null;
+
   const shared = cn(
     "group/row relative border-b",
     "hover:bg-accent/40",
@@ -289,7 +304,14 @@ export const DataRow = memo(function DataRow(props: RowProps) {
 
   if (layout === "card") {
     return (
-      <div ref={rowRef} role="row" aria-busy={busy} onFocus={wake} className="px-3 py-1.5">
+      <div
+        ref={rowRef}
+        role="row"
+        aria-busy={busy}
+        data-drag-row={task.id}
+        onFocus={wake}
+        className="px-3 py-1.5"
+      >
         <div
           className={cn(
             "relative flex flex-col gap-2 rounded-lg border bg-card p-3",
@@ -322,6 +344,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
             {hasActiveAgent(task) ? <LiveStepChip task={task} /> : null}
             <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
             {gates}
+            {move}
           </div>
         </div>
       </div>
@@ -334,6 +357,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         ref={rowRef}
         role="row"
         aria-busy={busy}
+        data-drag-row={task.id}
         onFocus={wake}
         onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
         className={cn(
@@ -344,6 +368,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         <div className="row-span-2 flex justify-center">{check}</div>
         <div role="cell" className="flex min-w-0 items-center">
           {title}
+          {move}
         </div>
         <div role="cell" className="min-w-max whitespace-nowrap">
           {has("due") ? due : null}
@@ -373,6 +398,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
       ref={rowRef}
       role="row"
       aria-busy={busy}
+      data-drag-row={task.id}
       onFocus={wake}
       // Swap in the live cells before the press starts: a press on a node that a later render
       // removes fires no click.
@@ -383,6 +409,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
       {check}
       <div role="cell" className="flex min-w-0 items-center">
         {title}
+        {move}
       </div>
       {columns.map((column) => (
         <div key={column} role="cell" className="min-w-0 overflow-hidden">
