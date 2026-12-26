@@ -39,7 +39,8 @@ export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
     const view = body.ownerDocument.defaultView ?? window;
     let frame: number | null = null;
     const mutationObserver = new MutationObserver(() => {
-      frame ??= view.requestAnimationFrame(() => {
+      if (frame !== null) return;
+      frame = view.requestAnimationFrame(() => {
         frame = null;
         flushSync(measure);
       });
