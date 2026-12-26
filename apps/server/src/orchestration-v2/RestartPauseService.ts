@@ -99,10 +99,23 @@ const make = Effect.gen(function* () {
       (thread.activityRunStatus === "running" ||
         thread.activityRunStatus === "starting" ||
         thread.activityRunStatus === "preparing")
-        ? [{ threadId: thread.id, title: thread.title, runId: thread.activeRunId }]
+        ? [
+            {
+              threadId: thread.id,
+              title: thread.title,
+              runId: thread.activeRunId,
+              // shortcut: a secret request also counts here, and a restart still closes that one.
+              atQuestion:
+                thread.pendingRuntimeRequest?.kind === "user_input" &&
+                thread.pendingRuntimeRequest.blocking !== false,
+            },
+          ]
         : [],
     );
-    const askable = running.filter((run) => !pause.asked.has(run.runId));
+    // A chat that waits for the owner's answer does nothing now and cannot read the message. Its question survives.
+    const paused = (run: (typeof running)[number]) =>
+      run.atQuestion || pause.ready.has(run.threadId);
+    const askable = running.filter((run) => !run.atQuestion && !pause.asked.has(run.runId));
     if (askable.length > 0) {
       yield* Ref.update(current, (latest) =>
         latest === null
@@ -114,7 +127,7 @@ const make = Effect.gen(function* () {
       });
       yield* Effect.forEach(askable, (run) => ask(run.threadId, run.runId), { discard: true });
     }
-    const waiting = running.filter((run) => !pause.ready.has(run.threadId));
+    const waiting = running.filter((run) => !paused(run));
     return {
       active: true,
       readyCount: running.length - waiting.length,

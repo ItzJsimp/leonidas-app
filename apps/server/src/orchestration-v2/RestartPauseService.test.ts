@@ -68,6 +68,26 @@ it.effect("asks each running agent once and counts it when it waits at a safe po
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("does not wait for a chat that waits for the owner's answer", () => {
+  const { sent, threads, layer } = setup();
+  Object.assign(threads[1]!, { pendingRuntimeRequest: { kind: "user_input", blocking: true } });
+  return Effect.gen(function* () {
+    const pause = yield* RestartPauseService.RestartPauseService;
+    assert.deepEqual(
+      (yield* pause.start).waiting.map((thread) => thread.threadId),
+      [one],
+    );
+    yield* Effect.yieldNow;
+    assert.deepEqual(
+      sent.map(({ threadId }) => threadId),
+      [one],
+    );
+    // An approval cannot survive the restart, so it still holds the pause.
+    Object.assign(threads[1]!, { pendingRuntimeRequest: { kind: "command", blocking: true } });
+    assert.lengthOf((yield* pause.status).waiting, 2);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("forgets a stopped agent, keeps a long wait ready, and ends an abandoned pause", () => {
   const { layer } = setup();
   return Effect.gen(function* () {

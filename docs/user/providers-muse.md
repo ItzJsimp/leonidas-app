@@ -14,7 +14,7 @@ fail until you run `muse login` on the host.
 
 ## Sign-in and API keys
 
-Leonidas ignores a `META_API_KEY` that the T3 server inherits from its own
+Leonidas ignores a `META_API_KEY` that the Leonidas server inherits from its own
 environment, so Muse uses the credential saved on the host by `muse login`. To
 use an API key instead, add `META_API_KEY` to the Muse instance's environment
 variables in **Settings → AI accounts**. Muse gives that key priority over the
