@@ -99,9 +99,11 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The scheduled task was not found.",
         });
-      const { task, threadId } = yield* scheduler
-        .runNow({ id: input.taskId })
+      const { task, threadId, skipped } = yield* scheduler
+        .runNow({ id: input.taskId }, { byAgent: true })
         .pipe(Effect.mapError(unavailable));
+      if (skipped !== undefined)
+        return yield* new OrchestratorMcpFailure({ code: "invalid_request", message: skipped });
       return {
         taskId: task.id,
         threadId,

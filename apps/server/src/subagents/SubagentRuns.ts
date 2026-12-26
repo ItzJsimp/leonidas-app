@@ -61,6 +61,7 @@ interface RunRow {
 }
 
 interface UsageRow {
+  readonly usage_run_id: string | null;
   readonly thread_id: string;
   /** Null for a turn that no stored run owns. */
   readonly run_model: string | null;
@@ -81,6 +82,8 @@ export interface SpawnContextInput {
   readonly account: string;
   /** Start of the local day, as an ISO time: runs from then on count toward today's spend. */
   readonly sinceIso: string;
+  /** Also count today's automation runs. The daily limit sets it, the helper spawn gate does not. */
+  readonly includeAutomationRuns?: boolean;
 }
 
 export interface SpawnContext {
@@ -189,12 +192,20 @@ const toSubagentRun = (
   };
 };
 
-/** Token sums per chat and per model its runs used, because a chat can change model midway. */
-const readUsage = (sql: SqlClient.SqlClient, threadIds: ReadonlyArray<string>) =>
+/**
+ * Token sums per chat and per model its runs used, because a chat can change model midway.
+ * With `runIds`, only those runs count and each gets its own sum.
+ */
+const readUsage = (
+  sql: SqlClient.SqlClient,
+  threadIds: ReadonlyArray<string>,
+  runIds?: ReadonlyArray<string>,
+) =>
   threadIds.length === 0
     ? Effect.succeed<ReadonlyArray<UsageRow>>([])
     : sql<UsageRow>`
         SELECT turn.thread_id,
+          ${runIds === undefined ? sql`NULL` : sql`attempt.run_id`} AS usage_run_id,
           json_extract(run.payload_json, '$.modelSelection.model') AS run_model,
           SUM(json_extract(turn.payload_json, '$.turnTokenUsage.inputTokens')) AS input_tokens,
           SUM(json_extract(turn.payload_json, '$.turnTokenUsage.cachedInputTokens')) AS cached_tokens,
@@ -214,7 +225,8 @@ const readUsage = (sql: SqlClient.SqlClient, threadIds: ReadonlyArray<string>) =
           ON attempt.attempt_id = turn.run_attempt_id
         LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = attempt.run_id
         WHERE turn.thread_id IN ${sql.in(threadIds)}
-        GROUP BY turn.thread_id, run_model
+          ${runIds === undefined ? sql`` : sql`AND attempt.run_id IN ${sql.in(runIds)}`}
+        GROUP BY turn.thread_id, usage_run_id, run_model
       `;
 
 const readRates = Effect.fnUntraced(function* (
@@ -289,6 +301,52 @@ const priceChildren = Effect.fnUntraced(function* (
     const usage = row.child_thread_id === null ? undefined : usageByThread.get(row.child_thread_id);
     return usage === undefined ? null : priceUsage(usage, row.model, rateOf).usd;
   };
+});
+
+/**
+ * What the automation runs of one account cost since `sinceIso`. A run posts into a chat that may
+ * be old, so only that run's turns count. A helper chat that is already counted is left out.
+ */
+const automationSpend = Effect.fnUntraced(function* (
+  sql: SqlClient.SqlClient,
+  input: SpawnContextInput,
+  countedThreads: ReadonlySet<string>,
+  rateFor: RateFor | undefined,
+) {
+  // The id range is a primary key search. CROSS JOIN keeps SQLite from scanning the runs table.
+  // shortcut: reads every automation message ever sent, add a date index when that gets slow.
+  const rows = yield* sql<{
+    readonly run_id: string;
+    readonly thread_id: string;
+    readonly model: string | null;
+  }>`
+    SELECT run.run_id, run.thread_id,
+      json_extract(run.payload_json, '$.modelSelection.model') AS model
+    FROM orchestration_v2_projection_messages AS message
+    CROSS JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
+    WHERE message.message_id >= 'scheduled-task-message:'
+      AND message.message_id < 'scheduled-task-message;'
+      AND run.requested_at >= ${input.sinceIso}
+      AND run.provider_instance_id = ${input.account}
+      AND json_extract(run.payload_json, '$.userMessageId') = message.message_id
+  `;
+  const runs = rows.filter((row) => !countedThreads.has(row.thread_id));
+  if (runs.length === 0) return 0;
+  const usage = yield* readUsage(
+    sql,
+    [...new Set(runs.map((row) => row.thread_id))],
+    runs.map((row) => row.run_id),
+  );
+  const usageOf = Map.groupBy(usage, (row) => row.usage_run_id);
+  const rateOf = yield* readRates(
+    [...runs.map((row) => row.model), ...usage.map((row) => row.run_model)],
+    rateFor,
+  );
+  return runs.reduce(
+    (sum, row) =>
+      sum + (priceUsage(usageOf.get(row.run_id) ?? [], row.model, rateOf).usd ?? UNPRICED_RUN_USD),
+    0,
+  );
 });
 
 const medianOf = (values: ReadonlyArray<number>): number => {
@@ -433,11 +491,22 @@ const make = Effect.gen(function* () {
           AND COALESCE(s.started_at, s.updated_at) >= ${input.sinceIso}
       `;
       const costOf = yield* priceChildren(sql, today, rateFor);
+      const automationUsd = input.includeAutomationRuns
+        ? yield* automationSpend(
+            sql,
+            input,
+            new Set(today.map((row) => row.child_thread_id)),
+            rateFor,
+          )
+        : 0;
       return {
         depth: depthRows[0]?.depth ?? 0,
         runningChildren: runningRows[0]?.count ?? 0,
         callerCanSpawn: callerRows[0]?.can_spawn === 1,
-        spendUsd: today.reduce((sum, row) => sum + (costOf(row) ?? UNPRICED_RUN_USD), 0),
+        spendUsd: today.reduce(
+          (sum, row) => sum + (costOf(row) ?? UNPRICED_RUN_USD),
+          automationUsd,
+        ),
       } satisfies SpawnContext;
     }).pipe(Effect.mapError((cause) => new SubagentRunsError({ cause })));
 

@@ -210,6 +210,9 @@ export const ScheduledTaskWebhookEndpoint = Schema.Struct({
 });
 export type ScheduledTaskWebhookEndpoint = typeof ScheduledTaskWebhookEndpoint.Type;
 
+/** The reason saved when 3 failed runs turn an automation off. Clients raise their notice on it. */
+export const SCHEDULED_TASK_STOPPED_REASON = "Turned off because the last 3 runs failed.";
+
 export const ScheduledTask = Schema.Struct({
   savedItemId: Schema.optionalKey(TrimmedNonEmptyString),
   id: ScheduledTaskId,
