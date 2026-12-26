@@ -1572,7 +1572,7 @@ export default function ChatView(props: ChatViewProps) {
     // The row only caps an open panel. A closed one must not re-render the chat when the rail resizes.
     container: activeRightPanelKind === null ? null : workspaceLayoutElement,
     // The Work panel is a list, so a Project chat starts with a narrow one.
-    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width:${activeThreadKey}`,
+    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width${settings.sharedPanelWidth ? "" : `:${activeThreadKey}`}`,
     defaultWidth: inProjectChat ? 360 : undefined,
   });
   const relationshipShells = useThreadRelationshipShells(isServerThread ? activeThreadRef : null);

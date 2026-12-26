@@ -430,6 +430,9 @@ export type WordHelpLevel = typeof WordHelpLevel.Type;
 export const AgentActivity = Schema.Literals(["simple", "detailed"]);
 export type AgentActivity = typeof AgentActivity.Type;
 
+export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll"]);
+export type ToolCallVisibility = typeof ToolCallVisibility.Type;
+
 /** Raise this and add a step to `updateClientDefaults` to move saved old defaults once. */
 const CLIENT_DEFAULTS_REVISION = 1;
 
@@ -526,6 +529,11 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   /** How a running turn shows in the chat: one live line, or every step. */
   agentActivity: AgentActivity.pipe(Schema.withDecodingDefault(Effect.succeed("simple" as const))),
+  toolCallVisibility: ToolCallVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
+  ),
+  /** One side panel width for every chat. When off, each chat keeps its own. */
+  sharedPanelWidth: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2132,6 +2140,8 @@ export const ClientSettingsPatch = Schema.Struct({
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
   agentActivity: Schema.optionalKey(AgentActivity),
+  toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
+  sharedPanelWidth: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),
   diffLayout: Schema.optionalKey(DiffLayout),

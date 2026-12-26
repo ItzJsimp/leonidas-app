@@ -664,6 +664,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
     [activeFindAttemptId, paintedExpandedAttemptIds],
   );
 
+  const [pendingReveal, setPendingReveal] = useState<{
+    readonly itemId: string;
+    readonly nonce: number;
+    readonly steps: number;
+  } | null>(null);
+  const [revealedEntry, setRevealedEntry] = useState<TimelineReveal | null>(null);
   const rowsProjectionRef = useRef<{
     readonly threadKey: string;
     readonly workspaceRoot: string | undefined;
@@ -672,6 +678,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Find has to reach a running turn's steps, so it shows them for as long as it is open.
   const simpleActivity =
     useClientSettings((settings) => settings.agentActivity) === "simple" && !findActive;
+  const preferredToolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
+  const toolCallVisibility = findActive ? "showAll" : preferredToolCallVisibility;
+  const revealedEntryId = pendingReveal?.itemId ?? revealedEntry?.entryId ?? null;
   const rawRows = useMemo(() => {
     const previous = rowsProjectionRef.current;
     const projection = deriveMessagesTimelineRowsWithState(
@@ -689,6 +698,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
         supportsConversationRollback,
         worktreeSetup,
         simpleActivity,
+        toolCallVisibility,
+        revealedEntryId,
       },
       previous?.threadKey === listIdentityKey && previous.workspaceRoot === workspaceRoot
         ? previous.projection
@@ -713,6 +724,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     supportsConversationRollback,
     worktreeSetup,
     simpleActivity,
+    toolCallVisibility,
+    revealedEntryId,
   ]);
   const allRows = useStableRows(rawRows, listIdentityKey);
   // Rows before the newest handoff brief fold behind its card until the user opens them.
@@ -760,12 +773,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
 
   // Open whatever hides the requested tool call (a folded turn, an attempt, a group),
   // one level per render, then scroll to its row and open it.
-  const [pendingReveal, setPendingReveal] = useState<{
-    readonly itemId: string;
-    readonly nonce: number;
-    readonly steps: number;
-  } | null>(null);
-  const [revealedEntry, setRevealedEntry] = useState<TimelineReveal | null>(null);
   useEffect(() => {
     // A list that mounts later must not replay an old request and scroll by surprise.
     if (revealRequest && Date.now() - revealRequest.at < 3_000) {

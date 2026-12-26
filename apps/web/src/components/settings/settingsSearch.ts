@@ -341,6 +341,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["wide full width column layout messages composer monitor"],
   },
   {
+    id: "shared-panel-width",
+    title: "Same side panel width in every chat",
+    to: "/settings/appearance",
+    searchTerms: ["shared right panel changes browser resize size all chats"],
+  },
+  {
     id: "word-help",
     title: "Word help",
     to: "/settings/appearance",
@@ -764,6 +770,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: null,
     searchTerms: ["simple detailed working line tool calls commands steps chat"],
+  },
+  {
+    id: "tool-call-visibility",
+    title: "Show tool calls",
+    to: "/settings/threads",
+    scope: null,
+    searchTerms: ["hide commands file edits searches steps failed only none quiet chat behavior"],
   },
   {
     id: "quit-confirmation",

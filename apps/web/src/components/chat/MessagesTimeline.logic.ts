@@ -58,6 +58,7 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
+import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
 import {
   resolveT3McpToolDefinition,
@@ -1466,8 +1467,33 @@ function settleSupersededReasoning(entries: ReadonlyArray<TimelineEntry>) {
   });
 }
 
-function timelineRowEntries(entries: ReadonlyArray<TimelineEntry>) {
-  return withoutSubagentDelegationRows(settleSupersededReasoning(entries));
+type ToolCallFilter = {
+  readonly toolCallVisibility?: ToolCallVisibility | undefined;
+  /** A tool call that a link opened. It shows even when its kind is hidden. */
+  readonly revealedEntryId?: string | null | undefined;
+};
+
+function toolCallIsHidden(entry: WorkLogEntry, filter: ToolCallFilter): boolean {
+  if (
+    entry.id === filter.revealedEntryId ||
+    entry.itemType === "reasoning" ||
+    !LIVE_LINE_ITEM_TYPES.has(entry.itemType) ||
+    entry.questionAnswer !== undefined
+  ) {
+    return false;
+  }
+  return (
+    filter.toolCallVisibility === "hideAll" ||
+    (entry.toolLifecycleStatus === "completed" && workEntryBelongsToLiveLine(entry))
+  );
+}
+
+function timelineRowEntries(entries: ReadonlyArray<TimelineEntry>, filter: ToolCallFilter = {}) {
+  const shown =
+    (filter.toolCallVisibility ?? "showAll") === "showAll"
+      ? entries
+      : entries.filter((entry) => entry.kind !== "work" || !toolCallIsHidden(entry.entry, filter));
+  return withoutSubagentDelegationRows(settleSupersededReasoning(shown));
 }
 
 /** The turn folds the timeline would draw, before applying expansion state. */
@@ -1558,8 +1584,10 @@ export function deriveMessagesTimelineRows(input: {
   worktreeSetup?: WorktreeSetupSnapshot | null;
   /** Hides the running turn's steps behind one live line. Finished turns fold as usual. */
   simpleActivity?: boolean;
+  toolCallVisibility?: ToolCallVisibility;
+  revealedEntryId?: string | null;
 }): MessagesTimelineRow[] {
-  const timelineEntries = timelineRowEntries(input.timelineEntries);
+  const timelineEntries = timelineRowEntries(input.timelineEntries, input);
   const turnDiffSummaryByAssistantMessageId = new Map<MessageId, TurnDiffSummary>();
   for (const summary of input.turnDiffSummaries) {
     if (summary.assistantMessageId) {
@@ -1569,7 +1597,8 @@ export function deriveMessagesTimelineRows(input: {
   keepOneDiffSummaryPerPrompt(timelineEntries, turnDiffSummaryByAssistantMessageId);
   const revertTurnCountByUserMessageId = input.supportsConversationRollback
     ? deriveRevertTurnCountByUserMessageId({
-        timelineEntries: timelineEntries,
+        // Undo targets come from the full history, not from the visible rows.
+        timelineEntries: input.timelineEntries,
         checkpoints: input.turnDiffSummaries,
         threadStartCheckpointReady: true,
       })
