@@ -24,10 +24,11 @@ function ChangeRow({
   readonly onOpenChat: () => void;
 }) {
   const [removing, setRemoving] = useState(false);
+  const [openedAtMs] = useState(() => Date.now());
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const navigate = useNavigate();
   const status = localChangeStatus(change);
-  const detail = status.problem ? change.error : localChangeLanding(change, Date.now());
+  const detail = status.problem ? change.error : localChangeLanding(change, openedAtMs);
   const remove = () => {
     setRemoving(true);
     void window.desktopBridge?.removeLocalChange?.(change.id).catch((error: unknown) => {

@@ -6,7 +6,9 @@ import * as NodePath from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 const script = NodePath.resolve(import.meta.dirname, "release-batch.sh").replaceAll("\\", "/");
-const bash = process.platform === "win32" ? String.raw`C:\Program Files\Git\bin\bash.exe` : "bash";
+const gitBash = String.raw`C:\Program Files\Git\bin\bash.exe`;
+// On Windows, a plain "bash" can be the WSL one, which cannot see this repository.
+const bash = NodeFS.existsSync(gitBash) ? gitBash : "bash";
 // 2026-12-26 08:05 and 12:05 in Arizona.
 const EIGHT_AM = 1798297500;
 const NOON = 1798311900;
