@@ -458,7 +458,7 @@ import { isProjectChat } from "./projectChat/projectChat.logic";
 import { HelperAsks } from "./projectChat/HelperAsks";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { CloseHelperPane } from "./projectChat/CloseHelperPane";
-import { useIsProjectChat } from "./projectChat/useProjectChat";
+import { useIsProjectChat, useProjectsFirst } from "./projectChat/useProjectChat";
 import { helperReviewBannerItem } from "./projectChat/HelperReview";
 import { useHelperAnswerStore } from "./projectChat/helperAnswerStore";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
@@ -1473,6 +1473,7 @@ export default function ChatView(props: ChatViewProps) {
     return scopeThreadRef(parentSubagentEnvironmentId, parentSubagentThreadId);
   }, [parentSubagentEnvironmentId, parentSubagentThreadId]);
   const parentSubagentThread = useThreadShell(parentSubagentThreadRef);
+  const projectsFirst = useProjectsFirst();
   const isProjectHelper =
     useIsProjectChat(parentSubagentThreadRef ?? routeThreadRef) && parentSubagentThreadRef !== null;
   const parentThreadLink = useMemo(
@@ -11296,7 +11297,7 @@ export default function ChatView(props: ChatViewProps) {
             isProjectChat={inProjectChat}
             hasGoal={appGoal !== null}
             {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
-            hostsShellCorner={reserveTitleBarControlInset}
+            hostsShellCorner={reserveTitleBarControlInset && !projectsFirst}
             activeProject={activeProject ?? null}
             parentThreadLink={parentThreadLink}
             copyThreadLink={copyThreadLink}
