@@ -45,7 +45,6 @@ export function MainColumn({
         phone && "w-full",
         // Still mounted: it owns the chat shortcuts and keeps its scroll place.
         hidden && "hidden",
-        isElectron && "drag-region",
       )}
     >
       <Sidebar collapsible="none" role="navigation" aria-label="Main" className="w-full">
@@ -53,7 +52,7 @@ export function MainColumn({
         {phone ? (
           <div className="h-11 shrink-0" />
         ) : isElectron && isMacPlatform(navigator.platform) ? (
-          <div className="h-10 shrink-0" />
+          <div className="drag-region h-10 shrink-0" />
         ) : null}
         {phone ? null : <ColumnTop />}
         <ThreadSidebar column={phone ? "phone" : "window"} onLeave={onLeave} />

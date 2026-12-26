@@ -4,7 +4,6 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { chatHelper } from "../projectChat/workTab.logic";
-import { hasUnseenCompletion, resolveSidebarThreadStatus } from "../Sidebar.logic";
 
 const DAY_MS = 86_400_000;
 
@@ -47,28 +46,6 @@ function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
     : { thread, state: "idle", pullRequest: null };
 }
 
-export type ChatRowState =
-  | "needsYou"
-  | "failed"
-  | "limited"
-  | "working"
-  | "waiting"
-  | "done"
-  | "seen"
-  | "none";
-
-/** What a chat row says. A finished chat says Done until the user opens it, then shows a check. */
-export function chatRowState(
-  thread: EnvironmentThreadShell,
-  lastVisitedAt: string | undefined,
-): ChatRowState {
-  const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input") return "needsYou";
-  if (status !== "ready") return status;
-  if (thread.latestRun?.status !== "completed" || !thread.latestRun.completedAt) return "none";
-  return hasUnseenCompletion({ ...thread, lastVisitedAt }) ? "done" : "seen";
-}
-
 const ORDER: Record<ListedState, number> = {
   waiting: 0,
   failed: 1,
@@ -97,9 +74,8 @@ function projectState(
 }
 
 /**
- * The sidebar with projects first: each project with its helpers and the user's own chats, then the
- * chats that belong to no project. A project that waits on the user comes first; the others keep the
- * order they came in, which is the sort the user picked.
+ * The sidebar's projects, each with its helpers and the user's own chats. A project that waits on the
+ * user comes first; the others keep the order they came in, which is the sort the user picked.
  */
 export function buildProjectList<
   Group extends { readonly memberProjects: ReadonlyArray<{ environmentId: string; id: string }> },
@@ -111,7 +87,7 @@ export function buildProjectList<
   /** Chats the user put away: archived by age, or snoozed. */
   readonly isAway: (thread: EnvironmentThreadShell) => boolean;
   readonly now: number;
-}): { readonly projects: ListedProject<Group>[]; readonly loose: ListedChat[] } {
+}): { readonly projects: ListedProject<Group>[] } {
   const byProject = new Map<string, EnvironmentThreadShell[]>();
   for (const thread of input.threads) {
     if (thread.archivedAt !== null) continue;
@@ -125,7 +101,6 @@ export function buildProjectList<
     const threads = group.memberProjects.flatMap((member) => {
       const key = `${member.environmentId}:${member.id}`;
       const list = byProject.get(key) ?? [];
-      byProject.delete(key);
       return list;
     });
     const projectChat =
@@ -158,16 +133,7 @@ export function buildProjectList<
   });
 
   const rank = (project: ListedProject<Group>) => (project.state === "waiting" ? 0 : 1);
-  return {
-    projects: projects.toSorted((a, b) => rank(a) - rank(b)),
-    loose: [...byProject.values()]
-      .flat()
-      .filter(
-        (thread) => thread.lineage.relationshipToParent !== "subagent" && !input.isAway(thread),
-      )
-      .map((thread) => listedChat(thread, input.now))
-      .sort(byActivity),
-  };
+  return { projects: projects.toSorted((a, b) => rank(a) - rank(b)) };
 }
 
 /** The folder a new chat of this project starts in: on a machine with the switch on, if any. */

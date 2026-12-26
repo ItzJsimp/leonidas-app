@@ -75,13 +75,12 @@ function countNestedInteractive(root: ParentNode): number {
 }
 
 async function renderRow(input: {
-  variant: "card" | "slim" | "calm";
+  variant: "card" | "slim";
   thread?: SidebarThreadSummary;
   variantAction: SidebarSweepAction;
   snoozeWakeLabelText?: string | null;
   onThreadClick?: () => void;
   onThreadActivate?: () => void;
-  onContextMenu?: () => void;
 }) {
   const noop = () => {};
   return render(
@@ -119,7 +118,7 @@ async function renderRow(input: {
           onCancelRename={noop}
           isRenaming={false}
           renamingTitle=""
-          onContextMenu={input.onContextMenu ?? noop}
+          onContextMenu={noop}
           onSettle={noop}
           onActionSweepStart={noop}
           onUnsettle={noop}
@@ -210,42 +209,5 @@ describe("SidebarThreadRow accessibility", () => {
   it("keeps the slim row's unarchive button out of its role=button", async () => {
     await using screen = await renderRow({ variant: "slim", variantAction: "unsettle" });
     expect(countNestedInteractive(screen.container)).toBe(0);
-  });
-
-  it("shows only the title, the state and the time on a calm row", async () => {
-    await using screen = await renderRow({
-      variant: "calm",
-      variantAction: "settle",
-      thread: {
-        ...ran("completed", "2026-11-19T09:00:00.000Z"),
-        branch: "fix/login",
-      } as SidebarThreadSummary,
-    });
-    // The row itself, without the hidden label behind it that a left swipe shows.
-    const row = screen.container.querySelector('[data-testid="sidebar-row-calm"]')!;
-    const text = row.parentElement!.cloneNode(true) as HTMLElement;
-    text.querySelectorAll(".sr-only").forEach((node) => node.remove());
-    const time = text.querySelector('[data-row-part="time"]')!.textContent!;
-    expect(time).not.toBe("");
-    expect(text.textContent).toBe(`Fix loginDone${time}`);
-    expect(screen.container.querySelectorAll("button")).toHaveLength(0);
-    expect(countNestedInteractive(screen.container)).toBe(0);
-  });
-
-  it("opens the chat and its menu from a calm row", async () => {
-    const onThreadActivate = vi.fn();
-    const onContextMenu = vi.fn();
-    await using screen = await renderRow({
-      variant: "calm",
-      variantAction: "settle",
-      onThreadActivate,
-      onContextMenu,
-    });
-    const row = screen.container.querySelector<HTMLElement>('[data-testid="sidebar-row-calm"]')!;
-    row.focus();
-    await userEvent.keyboard("{Enter}");
-    expect(onThreadActivate).toHaveBeenCalledTimes(1);
-    await userEvent.click(row, { button: "right" });
-    expect(onContextMenu).toHaveBeenCalledTimes(1);
   });
 });
