@@ -6,6 +6,7 @@ status: "Active"
 owner: leonidas
 scope: structural
 category: app
+repo: ItzJsimp/leonidas-app
 description: "Shared Jake + Mob fork of T3 Code (MIT) as the single agent harness replacing the Claude Code front end and Antigravity: shared repo, push-to-update releases, synced task board, rebrand to Leonidas."
 created: 2026-10-09
 verified: 2026-10-10
