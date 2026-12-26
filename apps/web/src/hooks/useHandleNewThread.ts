@@ -14,6 +14,10 @@ import {
   type DraftThreadState,
   useComposerDraftStore,
 } from "../composerDraftStore";
+import {
+  rememberNewChatFallback,
+  resolveNewChatFallback,
+} from "../components/chat/newChatFallback";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import {
@@ -155,14 +159,23 @@ export function useNewThreadHandler() {
       );
       const projectDefaultModelSelection = projectSettings.settings.defaultModelSelection;
       const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
-      const resolveModelSelectionOverride = (destinationDraftId: DraftId) =>
-        resolveNewThreadModelSelectionOverride({
+      const resolveModelSelectionOverride = (destinationDraftId: DraftId) => {
+        const usual = resolveNewThreadModelSelectionOverride({
           projectDefaultSelection: projectDefaultModelSelection ?? null,
           carrySelection: carryModelSelection,
           carrySourceDraftId:
             currentRouteTarget?.kind === "draft" ? currentRouteTarget.draftId : null,
           destinationDraftId,
         });
+        const limited = resolveNewChatFallback({
+          usual,
+          fallback: projectSettings.settings.fallbackModelSelection,
+          providers: environmentServerConfigs.get(projectRef.environmentId)?.providers ?? [],
+          nowMs: Date.now(),
+        });
+        rememberNewChatFallback(destinationDraftId, limited);
+        return limited?.fallback ?? usual;
+      };
       // The shared resolver owns the priority order. The t3.json read is
       // skipped entirely when a higher-priority source decides, and its
       // query atom caches per project after the first call.

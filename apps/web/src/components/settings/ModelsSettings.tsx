@@ -1,4 +1,5 @@
 import type { LocalModelRow, LocalModelsState } from "@t3tools/contracts";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { ArtificialAnalysisKeySettings } from "./ApiKeysSettings";
 import { searchableSetting } from "./settingsSearch";
 import { useMemo, useState } from "react";
@@ -441,7 +442,9 @@ export function ModelsSettingsPanel() {
         </AlertDialogPopup>
       </AlertDialog>
       <SettingsSection id={searchableSetting("artificial-analysis-key").id} title="Model scores">
-        <ArtificialAnalysisKeySettings />
+        <AdvancedSettings ids={["artificial-analysis-key"]}>
+          <ArtificialAnalysisKeySettings />
+        </AdvancedSettings>
       </SettingsSection>
     </SettingsPageContainer>
   );
