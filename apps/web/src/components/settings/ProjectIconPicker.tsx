@@ -92,9 +92,15 @@ export function ProjectIconPicker({
             if (value === "lucide" || value === "emoji" || value === "monogram") setMode(value);
           }}
         >
-          <Toggle value="lucide">Icons</Toggle>
-          <Toggle value="emoji">Emoji</Toggle>
-          <Toggle value="monogram">Monogram</Toggle>
+          <Toggle value="lucide" className="max-sm:h-11">
+            Icons
+          </Toggle>
+          <Toggle value="emoji" className="max-sm:h-11">
+            Emoji
+          </Toggle>
+          <Toggle value="monogram" className="max-sm:h-11">
+            Monogram
+          </Toggle>
         </ToggleGroup>
 
         {mode !== "emoji" ? (
@@ -108,7 +114,7 @@ export function ProjectIconPicker({
                   aria-label={option.label}
                   aria-pressed={color === option.value}
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "flex size-6 max-sm:size-11 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     color === option.value && "border-foreground/64",
                   )}
                   onClick={() => setColor(option.value)}
@@ -125,12 +131,12 @@ export function ProjectIconPicker({
             <Input
               type="search"
               value={query}
-              aria-label="Search Lucide icons"
-              placeholder="Search all Lucide icons"
+              aria-label="Search icons"
+              placeholder="Search icons"
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
             <ScrollArea scrollFade className="max-h-64">
-              <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
+              <div className="grid grid-cols-7 gap-1 p-0.5 sm:grid-cols-10">
                 {icons.map((name) => (
                   <button
                     key={name}
@@ -180,7 +186,7 @@ export function ProjectIconPicker({
         ) : (
           <>
             <ScrollArea scrollFade className="max-h-64">
-              <div className="grid grid-cols-8 gap-1 p-0.5 sm:grid-cols-10">
+              <div className="grid grid-cols-7 gap-1 p-0.5 sm:grid-cols-10">
                 {PROJECT_EMOJIS.map((option) => (
                   <button
                     key={option.emoji}
@@ -218,10 +224,14 @@ export function ProjectIconPicker({
         )}
       </DialogPanel>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" className="max-sm:h-11 pointer-coarse:h-11" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={save} disabled={mode === "monogram" && !validMonogram}>
+        <Button
+          className="max-sm:h-11 pointer-coarse:h-11"
+          onClick={save}
+          disabled={mode === "monogram" && !validMonogram}
+        >
           Save icon
         </Button>
       </DialogFooter>

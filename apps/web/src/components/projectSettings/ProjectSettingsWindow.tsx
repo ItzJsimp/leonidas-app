@@ -2,6 +2,7 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
 import type { SidebarProjectGroupMember, SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { useAllEnvironmentProjectSnapshotsReady, useProjects } from "~/state/entities";
@@ -31,6 +32,7 @@ import { StartInField } from "./StartInField";
 import { useProjectCommands } from "./useProjectCommands";
 
 const CHOOSE_FOLDER = "choose-folder";
+const TOUCH = "max-sm:min-h-11 pointer-coarse:min-h-11";
 
 function Row(props: {
   readonly label: string;
@@ -42,7 +44,7 @@ function Row(props: {
       <label htmlFor={props.htmlFor} className="truncate text-sm sm:leading-8">
         {props.label}
       </label>
-      <div className="flex min-w-0 items-center gap-2">{props.children}</div>
+      <div className="flex min-w-0 items-center gap-2 max-sm:[&_input]:h-11">{props.children}</div>
     </div>
   );
 }
@@ -83,7 +85,7 @@ function FolderSelect(props: {
       onValueChange={(value) => void choose(value)}
     >
       <Tooltip>
-        <TooltipTrigger render={<SelectTrigger id={props.id} className="w-full" />}>
+        <TooltipTrigger render={<SelectTrigger id={props.id} className="w-full max-sm:min-h-11" />}>
           <SelectValue>
             {(value: string) => choices.find((choice) => choice.path === value)?.label}
           </SelectValue>
@@ -114,7 +116,7 @@ function DeleteProject(props: {
       <Button
         size="sm"
         variant="outline"
-        className="self-start"
+        className={cn("self-start", TOUCH)}
         disabled={props.disabled}
         onClick={() => setAsking(true)}
       >
@@ -127,6 +129,7 @@ function DeleteProject(props: {
       <Button
         size="sm"
         variant="destructive"
+        className={TOUCH}
         disabled={deleting}
         onClick={async () => {
           setDeleting(true);
@@ -139,6 +142,7 @@ function DeleteProject(props: {
         autoFocus
         size="sm"
         variant="outline"
+        className={TOUCH}
         disabled={deleting}
         onClick={() => setAsking(false)}
       >
@@ -174,7 +178,13 @@ function General({ group }: { readonly group: SidebarProjectSnapshot }) {
         <Popover open={iconOpen} onOpenChange={setIconOpen}>
           <PopoverTrigger
             render={
-              <Button size="icon" variant="outline" aria-label="Change icon" disabled={locked} />
+              <Button
+                size="icon"
+                variant="outline"
+                className="max-sm:size-11 pointer-coarse:size-11"
+                aria-label="Change icon"
+                disabled={locked}
+              />
             }
           >
             <ProjectFavicon project={group} className="size-4" />
@@ -281,7 +291,7 @@ export function ProjectSettingsWindow({ projectKey }: { readonly projectKey: str
   return (
     <AppRouteModal label="Project settings" size="compact">
       <header className="flex h-13 shrink-0 items-center justify-between pr-3 pl-4 sm:pl-6">
-        <h2 className="text-base font-semibold">Project settings</h2>
+        <h2 className="font-sans! text-base font-semibold">Project settings</h2>
         <AppRouteModalClose />
       </header>
       <ScrollArea className="min-h-0 flex-1">
