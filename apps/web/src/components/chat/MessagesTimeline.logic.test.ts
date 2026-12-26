@@ -1437,18 +1437,38 @@ describe("deriveMessagesTimelineRows", () => {
 
     it("keeps the text before a waiting question in the chat", () => {
       const question = work("ask", 3, "inProgress");
-      const rows = deriveMessagesTimelineRows(
-        input([
-          work("read", 1),
-          message("the full spec", "assistant", 2),
-          {
-            ...question,
-            entry: { ...question.entry, itemType: "user_input_request" as never },
-          },
-        ]),
-      );
+      const ask = {
+        ...question,
+        entry: { ...question.entry, itemType: "user_input_request" as never },
+      };
+      const shown = (state: ReturnType<typeof input>) =>
+        deriveMessagesTimelineRows(state).some(
+          (row) => row.kind === "message" && row.message.text === "the full spec",
+        );
+      const waiting = input([
+        work("read", 1),
+        message("the full spec", "assistant", 2),
+        ask as ReturnType<typeof work>,
+      ]);
+      expect(shown(waiting)).toBe(true);
+
+      const ended = input([
+        work("read", 1),
+        message("the full spec", "assistant", 2),
+        ask as ReturnType<typeof work>,
+        message("progress", "assistant", 4),
+        message("done", "assistant", 5),
+      ]);
       expect(
-        rows.some((row) => row.kind === "message" && row.message.text === "the full spec"),
+        shown({
+          ...ended,
+          isWorking: false,
+          latestRun: {
+            ...ended.latestRun,
+            status: "completed" as never,
+            completedAt: at(6) as never,
+          },
+        }),
       ).toBe(true);
     });
 

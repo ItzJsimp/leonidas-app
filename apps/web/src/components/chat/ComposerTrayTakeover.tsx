@@ -16,7 +16,7 @@ export function TrayWaitingChip({
   onToggle,
   compact = false,
 }: WaitingRows & {
-  /** Only the number on a phone, for a row with little space. */
+  /** Only the number on a phone or in a narrow chat. */
   readonly compact?: boolean;
 }) {
   if (hiddenCount === 0) return null;
@@ -27,7 +27,9 @@ export function TrayWaitingChip({
       onClick={onToggle}
     >
       {open ? "Hide" : hiddenCount}{" "}
-      <span className={compact ? "max-sm:hidden" : undefined}>{open ? "others" : "waiting"}</span>
+      <span className={compact ? "max-sm:hidden @max-md:hidden" : undefined}>
+        {open ? "others" : "waiting"}
+      </span>
       <ChevronDownIcon className={open ? "rotate-180" : undefined} />
     </TrayChip>
   );

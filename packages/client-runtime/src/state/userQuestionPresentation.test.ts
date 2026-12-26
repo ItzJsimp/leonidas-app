@@ -159,6 +159,8 @@ describe("option markers and reasoning", () => {
       ],
     ],
     ["This explains why: it works", [{ label: null, text: "This explains why: it works" }]],
+    ["Uses v1.Why: not split", [{ label: null, text: "Uses v1.Why: not split" }]],
+    ["Why:", [{ label: null, text: "Why:" }]],
     ["", []],
   ])("splits the reasoning into lines: %s", (description, reasons) => {
     expect(present([{ label: "One", description }])[0]?.reasons).toEqual(reasons);

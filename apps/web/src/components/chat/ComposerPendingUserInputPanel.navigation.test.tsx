@@ -49,7 +49,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-09-05T00:00:00.000Z"));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const document = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  const document = {
+    addEventListener: vi.fn(),
+    querySelector: () => null,
+    removeEventListener: vi.fn(),
+  };
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", {
     document,
@@ -234,7 +238,7 @@ it("picks with number keys, and the number after the last option opens Other", a
     act(async () => {
       const calls = vi.mocked(document.addEventListener).mock.calls;
       const handler = calls.findLast(([type]) => type === "keydown")![1] as (e: unknown) => void;
-      handler({ key, target: null, preventDefault: vi.fn() });
+      handler({ key, target: null, composedPath: () => [], preventDefault: vi.fn() });
     });
   await press("2");
   const selected = renderer!.root

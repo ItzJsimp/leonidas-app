@@ -14,15 +14,26 @@ vi.mock("../../lib/imageCompression", async (original) => ({
   ...(await original<typeof import("../../lib/imageCompression")>()),
   prepareImageForAttachment: prepare,
 }));
-vi.mock("../../lib/attachmentUploadQueue", () => ({ releaseDraftAttachments: vi.fn() }));
+const upload = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/attachmentUploadQueue", () => ({
+  releaseDraftAttachments: vi.fn(),
+  startAttachmentUpload: upload,
+}));
 
+const environmentId = EnvironmentId.make("e");
 const draftId = (question: string) =>
-  questionAttachmentDraftId(EnvironmentId.make("e"), ThreadId.make("t"), "request", question);
+  questionAttachmentDraftId(environmentId, ThreadId.make("t"), "request", question);
 const target = draftId("one");
 const other = draftId("two");
 const file = (name: string, type: string, body = "x") => new File([body], name, { type });
 const add = (files: File[], maxFileBytes = 100) =>
-  addQuestionAttachments({ target, requestTargets: [target, other], files, maxFileBytes });
+  addQuestionAttachments({
+    environmentId,
+    target,
+    requestTargets: [target, other],
+    files,
+    maxFileBytes,
+  });
 const names = (id = target) => {
   const draft = useComposerDraftStore.getState().getComposerDraft(id);
   return [...(draft?.images ?? []), ...(draft?.files ?? [])].map((entry) => entry.name);
@@ -31,12 +42,15 @@ const names = (id = target) => {
 beforeEach(() => {
   useComposerDraftStore.setState({ draftsByThreadKey: {}, draftThreadsByThreadKey: {} });
   useQuestionAttachmentPreparation.setState({ counts: {} });
+  upload.mockClear();
   prepare.mockImplementation(async (image: File) => ({ ok: true, file: image }));
 });
 
 it("puts pictures and files on their own question", async () => {
   expect(await add([file("a.png", "image/png"), file("b.pdf", "application/pdf")])).toBeNull();
   expect(names()).toEqual(["a.png", "b.pdf"]);
+  // At once, so the user can go to the next question while they upload.
+  expect(upload.mock.calls.map(([input]) => input.image.name)).toEqual(["b.pdf", "a.png"]);
   expect(names(other)).toEqual([]);
 });
 

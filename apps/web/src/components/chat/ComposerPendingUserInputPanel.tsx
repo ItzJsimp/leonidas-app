@@ -39,6 +39,11 @@ import {
 import type { PendingUserInput } from "../../session-logic";
 import { cn } from "~/lib/utils";
 import { readClipboardFiles, shouldHandleComposerAttachmentPaste } from "./composerAttachmentFiles";
+import {
+  eventPathContainsSelector,
+  TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
+  TYPE_TO_FOCUS_INTERACTIVE_SELECTOR,
+} from "./leoComposerFocusRedirect";
 import { PendingOptionRow, pendingOptionBadgeClass } from "./PendingOptionRow";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
@@ -47,11 +52,11 @@ const FOCUS_HANDOVER_MS = 100;
 const MAX_TEXTAREA_HEIGHT_PX = 84;
 
 const HEADER_ICON_BUTTON =
-  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:h-11 max-sm:w-9";
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:size-11";
 // Looks 32 px on a phone and takes a 44 px tap.
 const ROUND_HIT = "relative touch-hit max-sm:size-8";
 const CHIP_BUTTON =
-  "inline-flex h-full w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none max-sm:w-9";
+  "inline-flex h-full w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none max-sm:w-11";
 
 function currentTimeMs(): number {
   return Date.now();
@@ -436,7 +441,10 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   useEffect(() => {
     if (!activeQuestion || responseDisabled || isCollapsed || embedded) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.repeat) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // An open menu or dialog owns the keys.
+      if (view.document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return;
       const target = event.target;
       if (
         target instanceof HTMLInputElement ||
@@ -453,7 +461,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       }
 
       if (event.key === "Enter" && progress.resolvedAnswer !== null) {
-        if (target instanceof HTMLButtonElement) return;
+        if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return;
         event.preventDefault();
         handlePrimaryAction();
         return;
@@ -545,7 +553,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           type="button"
           data-pending-user-input-resume
           onClick={() => setCollapsed(false)}
-          className="inline-flex min-h-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-foreground px-3 py-1 text-xs font-semibold text-background transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:min-h-9"
+          className="inline-flex min-h-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-foreground px-3 py-1 text-xs font-semibold text-background transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:min-h-11"
         >
           Resume
         </button>
@@ -589,7 +597,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       data-pending-user-input-card
       data-pending-user-input-active-index={progress.questionIndex}
       data-question-number-keys={
-        embedded || responseDisabled ? undefined : presentation.options.length + 1
+        embedded || responseDisabled || presentation.options.length === 0
+          ? undefined
+          : presentation.options.length + 1
       }
       className="flex w-full min-w-0 flex-col overflow-hidden"
     >
@@ -602,7 +612,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           data-pending-user-input-steps
           role="navigation"
           aria-label="Question progress"
-          className="relative z-2 -mb-2 grid gap-2"
+          className="relative z-4 -mb-2 grid gap-2"
           style={{ gridTemplateColumns: `repeat(${totalQuestions}, minmax(0, 1fr))` }}
         >
           {prompt.questions.map((question, index) => {
@@ -637,7 +647,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   navigateToQuestionIndex(index, true);
                 }}
                 className={cn(
-                  "group/seg relative flex h-4 items-start p-0 outline-none after:absolute after:inset-x-0 after:top-0 after:-bottom-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "group/seg relative flex h-4 items-start p-0 outline-none max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-0 max-sm:after:h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   disabled || isResponding ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                 )}
               >
@@ -666,7 +676,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
       <div
         data-pending-user-input-header
-        className="relative z-3 flex min-w-0 items-start justify-between gap-2.5 pt-2.5 pr-2 pb-2 pl-3.5 max-sm:pr-1.5 max-sm:pl-3"
+        /* The tap area of the progress bar lies over the question text, and the buttons lie over it. */
+        className="flex min-w-0 items-start justify-between gap-2.5 pt-2.5 pr-2 pb-2 pl-3.5 max-sm:pr-1.5 max-sm:pl-3"
       >
         <div className="min-w-0 flex-1 pt-0.5">
           <p
@@ -688,7 +699,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+        <div className="relative z-5 flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
           {cacheNote ? (
             <span className="me-1 inline-flex shrink-0 items-center gap-1 text-2xs tabular-nums">
               <ClockIcon className="size-3 shrink-0" aria-hidden="true" />
@@ -700,11 +711,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             <>
               <span
                 data-pending-user-input-count
-                className="me-1 shrink-0 tabular-nums max-sm:hidden"
+                className="me-1 shrink-0 tabular-nums max-sm:hidden @max-md:hidden"
               >
                 {progress.questionIndex + 1} of {totalQuestions}
               </span>
-              {/* A phone taps the progress bar instead. */}
+              {/* A phone or a narrow chat uses the progress bar instead. */}
               <button
                 type="button"
                 data-pending-user-input-back
@@ -714,7 +725,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   if (event.detail > 1) return;
                   navigateToQuestionIndex(progress.questionIndex - 1, true);
                 }}
-                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden")}
+                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
               >
                 <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
               </button>
@@ -727,7 +738,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   if (event.detail > 1) return;
                   navigateToQuestionIndex(progress.questionIndex + 1, true);
                 }}
-                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden")}
+                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
               >
                 <ChevronRightIcon className="size-3.5" aria-hidden="true" />
               </button>
@@ -793,7 +804,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 description={
                   option.description && option.description !== option.label
                     ? option.reasons.map((reason) => (
-                        <span key={reason.label ?? ""} className="block">
+                        <span key={`${reason.label}:${reason.text}`} className="block">
                           {reason.label ? (
                             <span className="font-medium text-foreground">{reason.label} </span>
                           ) : null}
@@ -885,7 +896,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                   key={item.id}
                   data-question-attachment={item.status}
                   className={cn(
-                    "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md border pl-2 text-xs max-sm:h-9",
+                    "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-md border pl-2 text-xs max-sm:h-11",
                     item.status === "failed"
                       ? "border-error/50 text-error-foreground"
                       : "border-border bg-secondary text-foreground",
@@ -902,25 +913,39 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     <span className="shrink-0 text-muted-foreground">Uploading</span>
                   ) : null}
                   {item.status === "failed" ? (
-                    <button
-                      type="button"
-                      aria-label={`Upload ${item.name} again`}
-                      disabled={responseDisabled}
-                      onClick={() => attachments.onRetry(item.id)}
-                      className={CHIP_BUTTON}
-                    >
-                      <RotateCwIcon className="size-3" aria-hidden="true" />
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            aria-label={`Upload ${item.name} again`}
+                            disabled={responseDisabled}
+                            onClick={() => attachments.onRetry(item.id)}
+                            className={CHIP_BUTTON}
+                          />
+                        }
+                      >
+                        <RotateCwIcon className="size-3" aria-hidden="true" />
+                      </TooltipTrigger>
+                      <TooltipPopup>Upload again</TooltipPopup>
+                    </Tooltip>
                   ) : null}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${item.name}`}
-                    disabled={responseDisabled}
-                    onClick={() => attachments.onRemove(item.id)}
-                    className={CHIP_BUTTON}
-                  >
-                    <XIcon className="size-3" aria-hidden="true" />
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.name}`}
+                          disabled={responseDisabled}
+                          onClick={() => attachments.onRemove(item.id)}
+                          className={CHIP_BUTTON}
+                        />
+                      }
+                    >
+                      <XIcon className="size-3" aria-hidden="true" />
+                    </TooltipTrigger>
+                    <TooltipPopup>Remove</TooltipPopup>
+                  </Tooltip>
                 </li>
               ))}
             </ul>

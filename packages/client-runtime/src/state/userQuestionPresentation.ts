@@ -2,7 +2,7 @@ import type { UserInputQuestion } from "@t3tools/contracts";
 
 const plainText = (text: string) => text.replace(/\*\*|_(?=\()|(?<=\))_/g, "").trim();
 
-const REASON_LABEL = /(?:^|(?<=[.!?]\s*)|\n\s*)(Why|Wins when|Flips if):\s*/g;
+const REASON_LABEL = /(?:^|(?<=[.!?]\s+)|\n\s*)(Why|Wins when|Flips if):\s*/g;
 
 /** Splits "Why: a. Wins when: b." into labelled lines. Other text stays one unlabelled line. */
 function splitReasons(description: string) {
@@ -12,7 +12,7 @@ function splitReasons(description: string) {
     const text = parts[index]!.trim();
     if (text) reasons.push({ label: index === 0 ? null : parts[index - 1]!, text });
   }
-  return reasons;
+  return reasons.length > 0 || !description ? reasons : [{ label: null, text: description }];
 }
 
 /** Repair complete grill-style option blocks for display only; provider answer values stay exact. */

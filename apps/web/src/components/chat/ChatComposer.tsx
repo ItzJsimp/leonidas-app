@@ -565,18 +565,6 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   pendingUserInputs: PendingUserInput[];
-  activePendingProgress: {
-    questionIndex: number;
-    isLastQuestion: boolean;
-    canAdvance: boolean;
-    customAnswer: string;
-    activeQuestion: {
-      id: string;
-      initialAnswer?: string | undefined;
-      multiSelect?: boolean | undefined;
-      allowCustomAnswer?: boolean | undefined;
-    } | null;
-  } | null;
   activePendingResolvedAnswers: Record<string, unknown> | null;
   activePendingIsResponding: boolean;
   activePendingDraftAnswers: Record<string, PendingUserInputDraftAnswer>;
@@ -687,7 +675,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     pendingUserInputs: incomingPendingUserInputs,
-    activePendingProgress: incomingPendingProgress,
     activePendingResolvedAnswers,
     activePendingIsResponding: incomingPendingIsResponding,
     activePendingDraftAnswers,
@@ -813,7 +800,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? heldRequestIds.has(incomingPendingUserInputs[0].requestId)
     : false;
   const pendingUserInputs = holdingUserInput ? [] : incomingPendingUserInputs;
-  const activePendingProgress = holdingUserInput ? null : incomingPendingProgress;
   const activePendingIsResponding = !holdingUserInput && incomingPendingIsResponding;
   // The question card sits in the tray and holds its own answer; the message box stays normal.
   const isLiteralPendingAnswer = false;
@@ -1939,6 +1925,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingUserInput?.questions[
       Math.max(0, Math.min(activePendingQuestionIndex, activePendingUserInput.questions.length - 1))
     ]?.id;
+  // A question that takes only its own options needs the exact option back. The server adds file
+  // paths to the answer text, so such a question takes no files.
   const pendingQuestionTargets =
     activePendingUserInput && activeThreadId
       ? activePendingUserInput.questions.map((question) => ({
@@ -3491,7 +3479,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) {
         return false;
       }
-      if (pendingUserInputs.length > 0) return false;
       // A composer holding an image, file, picked element, preview
       // annotation, or review comment is not empty. Recalling text into it
       // would send the old prompt with the new context, which is never what
@@ -3531,7 +3518,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerImagesRef,
       composerPreviewAnnotations.length,
       composerReviewComments.length,
-      pendingUserInputs.length,
       promptRef,
       replacePromptFromHistory,
     ],
@@ -4922,11 +4908,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (isCommandPaletteOpen() || isRevertingCheckpoint) {
         return;
       }
-      if (pendingUserInputs.length > 0) {
-        setIsStashMenuOpen((open) => !open);
-        return;
-      }
-      if (projectSelectionRequired || activePendingProgress !== null) {
+      if (projectSelectionRequired) {
         return;
       }
       void stashCurrentPrompt();
@@ -4934,11 +4916,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     view.addEventListener("keydown", handler, true);
     return () => view.removeEventListener("keydown", handler, true);
   }, [
-    activePendingProgress,
     view,
     isComposerModelPickerOpen,
     keybindings,
-    pendingUserInputs.length,
     projectSelectionRequired,
     stashCurrentPrompt,
     isRevertingCheckpoint,
@@ -5234,11 +5214,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ): boolean => {
     // Editor answers keep pasted text in the answer, regardless of paste size.
     if (isLiteralPendingAnswer) return false;
-    const questionCanAttach =
-      pendingUserInputs.length === 0 ||
-      (supportsQuestionAttachments &&
-        activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
-        !activePendingIsResponding);
     const hasAttachmentSlot = countReservedAttachments() < PROVIDER_SEND_TURN_MAX_ATTACHMENTS;
     const selection = selectionOverride ?? composerEditorRef.current?.readSelectionRange();
     const wouldExceedInputLimit = wouldTextPasteExceedLimit({
@@ -5259,10 +5234,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
 
     const canStageAttachment =
-      Boolean(activeThreadId) &&
-      !isRevertingCheckpointRef.current &&
-      questionCanAttach &&
-      hasAttachmentSlot;
+      Boolean(activeThreadId) && !isRevertingCheckpointRef.current && hasAttachmentSlot;
     if (!canStageAttachment || fileStagingLimit === null) {
       if (!wouldExceedInputLimit) {
         return false;
@@ -5820,7 +5792,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isConnecting,
       isChoiceOnlyPendingQuestion,
       isLiteralPendingAnswer,
-      pendingUserInputs.length,
       projectSelectionRequired,
       applyPromptReplacement,
       isComposerModelPickerOpen,
@@ -6084,7 +6055,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 items={bannerStackItems}
                 attachedAbove={props.queuedRunsControl}
                 headerChips={
-                  pendingUserInputs.length === 0 && stashQueue.length > 0 ? (
+                  stashQueue.length > 0 ? (
                     <ComposerStashBadge
                       count={stashQueue.length}
                       menuOpen={isStashMenuOpen}
@@ -6345,7 +6316,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
 
                 {!isComposerCollapsedMobile &&
-                  pendingUserInputs.length === 0 &&
                   editingQueuedAttachments !== null &&
                   editingQueuedAttachments.length > 0 && (
                     <div className="mb-3 flex flex-wrap gap-2">

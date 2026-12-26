@@ -226,6 +226,7 @@ import {
   buildPendingUserInputContext,
   buildSkippedPendingUserInputAnswers,
   buildSkippedPendingUserInputDraftAnswer,
+  carryDisplacedCustomAnswerIntoPrompt,
   derivePendingUserInputProgress,
   collectPendingUserInputTypedText,
   MESSAGE_INSTEAD_ANSWER,
@@ -397,6 +398,7 @@ import { submitArena } from "./chat/arenaSubmission";
 import { dispatchTurn } from "./chat/turnDispatch";
 import { handleTurnFailure } from "./chat/turnFailure";
 import { redirectPendingApprovals } from "./chat/approvalRedirect";
+import { skipQuestionsForMessage } from "./chat/questionSkip";
 import { prepareOutgoingTurn } from "./chat/turnPreparation";
 import { buildMessageContext } from "../lib/composerContextRecords";
 import { environmentCatalog } from "../connection/catalog";
@@ -9346,7 +9348,7 @@ export default function ChatView(props: ChatViewProps) {
           );
           return (
             (await declinePendingApprovals(approvals, onRespondToApprovalStable)) &&
-            (await skipQuestionsForMessage(questions))
+            (await skipPendingQuestions(questions, threadIdForSend))
           );
         },
         livePrompt: () => readComposerSendSnapshot().prompt,
@@ -9960,69 +9962,79 @@ export default function ChatView(props: ChatViewProps) {
     ],
   );
 
-  /**
-   * A message sent while questions wait skips them. The picks are dropped. Typed text and files
-   * go to Saved drafts first, so a failed skip loses nothing. False stops the send.
-   */
-  const skipQuestionsForMessage = async (
-    requests: ReadonlyArray<PendingUserInput>,
-  ): Promise<boolean> => {
-    if (requests.length === 0) return true;
-    if (!activeThreadId) return false;
-    const drafts = usePendingUserInputDraftStore.getState().answersByRequestKey;
-    const composerDrafts = useComposerDraftStore.getState();
-    const text = requests
-      .map((request) =>
-        collectPendingUserInputTypedText(
-          request.questions,
-          drafts[pendingUserInputRequestKey(environmentId, activeThreadId, request.requestId)] ??
-            {},
-        ),
-      )
-      .filter(Boolean)
-      .join("\n");
-    const targets = requests.flatMap((request) =>
-      request.questions.map((question) => {
-        const target = questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          request.requestId,
-          question.id,
-        );
-        const draft = composerDrafts.getComposerDraft(target);
-        return { target, images: draft?.images ?? [], files: draft?.files ?? [] };
-      }),
+  const skipPendingQuestions = (requests: ReadonlyArray<PendingUserInput>, threadId: ThreadId) => {
+    const store = useComposerDraftStore.getState();
+    const targetsOf = (request: PendingUserInput) =>
+      request.questions.map((question) =>
+        questionAttachmentDraftId(environmentId, threadId, request.requestId, question.id),
+      );
+    return skipQuestionsForMessage(
+      {
+        read: (request) => {
+          const key = pendingUserInputRequestKey(environmentId, threadId, request.requestId);
+          const answers = usePendingUserInputDraftStore.getState().answersByRequestKey[key] ?? {};
+          const preparing = useQuestionAttachmentPreparation.getState().counts;
+          const parts = targetsOf(request).map((target) => {
+            const draft = store.getComposerDraft(target);
+            return { target, images: draft?.images ?? [], files: draft?.files ?? [] };
+          });
+          const content = {
+            prompt: collectPendingUserInputTypedText(request.questions, answers),
+            images: parts.flatMap((part) => part.images),
+            files: parts.flatMap((part) => part.files),
+            parts,
+            preparing: parts.some(({ target }) => (preparing[target] ?? 0) > 0),
+          };
+          return content.prompt ||
+            content.preparing ||
+            content.images.length > 0 ||
+            content.files.length > 0
+            ? content
+            : null;
+        },
+        blockReason: ({ files, preparing }) =>
+          preparing || getUploadedAttachments({ environmentId, images: files }) === null
+            ? "Wait for the files on the question, or remove them. Then send again."
+            : null,
+        blocked: (reason) => setThreadError(threadId, reason),
+        takeFiles: (request) => {
+          for (const target of targetsOf(request)) store.clearComposerContent(target);
+        },
+        restoreFiles: (_request, { parts }) => {
+          for (const { target, images, files } of parts) {
+            store.addImages(target, images);
+            store.addFiles(target, files, { appendReference: false });
+          }
+        },
+        skip: async (request) => {
+          const result = await (request.dismissible
+            ? onDismissUserInput(request.requestId)
+            : onRespondToUserInput(
+                request.requestId,
+                buildSkippedPendingUserInputAnswers(request.questions, MESSAGE_INSTEAD_ANSWER),
+              ));
+          return result?._tag === "Success";
+        },
+        save: async ({ prompt, images, files }) => {
+          const saved = (await composerRef.current?.saveDraft({ prompt, images, files })) ?? false;
+          if (saved) {
+            // Saved drafts keeps its own copy of each picture.
+            releaseDraftAttachments(images);
+            for (const image of images) revokeBlobPreviewUrl(image.previewUrl);
+          }
+          return saved;
+        },
+        keepInMessage: ({ prompt, images, files }) => {
+          setComposerDraftPrompt(
+            composerDraftTarget,
+            carryDisplacedCustomAnswerIntoPrompt(readComposerSendSnapshot().prompt, prompt),
+          );
+          addComposerDraftImages(composerDraftTarget, images);
+          addComposerDraftFiles(composerDraftTarget, files);
+        },
+      },
+      requests,
     );
-    const preparing = useQuestionAttachmentPreparation.getState().counts;
-    if (targets.some(({ target }) => (preparing[target] ?? 0) > 0)) {
-      setThreadError(activeThreadId, "Wait for the files on the question, then send again.");
-      return false;
-    }
-    const images = targets.flatMap((entry) => entry.images);
-    const files = targets.flatMap((entry) => entry.files);
-    if (text || images.length > 0 || files.length > 0) {
-      const saved = await composerRef.current?.saveDraft({ prompt: text, images, files });
-      if (!saved) return false;
-    }
-    // Take the files off the card before it closes: closing it deletes their uploads.
-    for (const { target } of targets) composerDrafts.clearComposerContent(target);
-    for (const request of requests) {
-      const result = await (request.dismissible
-        ? onDismissUserInput(request.requestId)
-        : onRespondToUserInput(
-            request.requestId,
-            buildSkippedPendingUserInputAnswers(request.questions, MESSAGE_INSTEAD_ANSWER),
-          ));
-      if (result?._tag !== "Success") {
-        for (const entry of targets) {
-          composerDrafts.addImages(entry.target, [...entry.images]);
-          composerDrafts.addFiles(entry.target, [...entry.files], { appendReference: false });
-        }
-        return false;
-      }
-    }
-    for (const image of images) releaseDraftAttachments([image]);
-    return true;
   };
 
   const setActivePendingUserInputQuestionIndex = useCallback(
@@ -11725,7 +11737,6 @@ export default function ChatView(props: ChatViewProps) {
                               activePendingApproval={activePendingApproval}
                               pendingApprovals={pendingApprovals}
                               pendingUserInputs={pendingUserInputs}
-                              activePendingProgress={activePendingProgress}
                               activePendingResolvedAnswers={activePendingResolvedAnswers}
                               activePendingIsResponding={activePendingIsResponding}
                               activePendingDraftAnswers={activePendingDraftAnswers}

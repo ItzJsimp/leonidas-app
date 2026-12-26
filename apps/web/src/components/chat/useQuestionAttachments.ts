@@ -37,13 +37,20 @@ const NO_QUESTION = DraftId.make("no-question");
 
 /** Puts files in a question's own draft. Returns the reason when one was refused. */
 export async function addQuestionAttachments(input: {
+  readonly environmentId: EnvironmentId;
   readonly target: DraftId;
   /** Drafts of every question in the request: they share one limit. */
   readonly requestTargets: ReadonlyArray<DraftId>;
   readonly files: ReadonlyArray<File>;
   readonly maxFileBytes: number;
 }): Promise<string | null> {
-  const { target } = input;
+  const { environmentId, target } = input;
+  // Not left to the open card: the user can move to the next question before a picture is ready.
+  const upload = (attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>) => {
+    for (const image of attachments) {
+      startAttachmentUpload({ environmentId, image, draftTarget: target });
+    }
+  };
   const store = useComposerDraftStore.getState();
   let free = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - countQuestionAttachments(input.requestTargets);
   let error: string | null = null;
@@ -79,7 +86,10 @@ export async function addQuestionAttachments(input: {
     }
     free -= 1;
   }
-  if (files.length > 0) store.addFiles(target, files, { appendReference: false });
+  if (files.length > 0) {
+    const stored = new Set(store.addFiles(target, files, { appendReference: false }));
+    upload(files.filter((file) => stored.has(file.id)));
+  }
   if (images.length === 0) return error;
 
   changeQuestionAttachmentPreparation(target, images.length);
@@ -109,7 +119,10 @@ export async function addQuestionAttachments(input: {
       for (const image of ready) URL.revokeObjectURL(image.previewUrl);
       return null;
     }
-    if (ready.length > 0) store.addImages(target, ready);
+    if (ready.length > 0) {
+      const stored = new Set(store.addImages(target, ready));
+      upload(ready.filter((image) => stored.has(image.id)));
+    }
   } finally {
     changeQuestionAttachmentPreparation(target, -images.length);
   }
@@ -153,7 +166,13 @@ export function useQuestionAttachments(input: {
       return { id: attachment.id, name: attachment.name, status };
     }),
     onAdd: (files) => {
-      void addQuestionAttachments({ target, requestTargets, files, maxFileBytes }).then((error) => {
+      void addQuestionAttachments({
+        environmentId,
+        target,
+        requestTargets,
+        files,
+        maxFileBytes,
+      }).then((error) => {
         if (error) onError(error);
       });
     },
