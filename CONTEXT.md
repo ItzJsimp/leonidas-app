@@ -419,3 +419,25 @@ _Avoid_: option, preference (as synonyms for Setting)
 
 **Advanced setting**:
 A setting for rare tuning. It stays hidden until the user turns on the one app-wide "Show advanced settings" switch.
+
+### Releases and local builds
+
+**Local build**:
+A version of the app made on the owner's computer and run in the installed app: `main` plus every approved change that has not landed.
+_Avoid_: hot apply, live build, dev build
+
+**Approved change**:
+A change the owner accepted after the agent showed it. It joins the local build at once and has not reached `main` yet.
+
+**Test period**:
+The 2 hours of clock time between approval and landing. A removed change never lands.
+
+**Landing**:
+The moment a change joins `main`, after its checks pass.
+_Avoid_: ship, release (as synonyms for Landing)
+
+**Team release**:
+A version published to all users at 8 AM or 8 PM, made from the newest passing commit on `main`.
+
+**Safe point**:
+A moment between two commands when an agent can stop and later continue with no lost work.
