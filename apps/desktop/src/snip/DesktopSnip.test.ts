@@ -29,6 +29,7 @@ vi.mock("./WindowList.ts", () => ({
 }));
 vi.mock("./SnipElectron.ts", () => ({
   captureSnipFrames: vi.fn(),
+  copySnipPng: vi.fn(async () => {}),
   encodeSnipPng: vi.fn(),
   openSnipsDirectory: vi.fn(),
   readSnipDisplays: () => [],

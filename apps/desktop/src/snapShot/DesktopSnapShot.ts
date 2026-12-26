@@ -736,6 +736,15 @@ function observedPairMessage(
   return base;
 }
 
+const SNIP_ACCELERATOR = "CommandOrControl+Shift+X";
+
+/** True for the keys that the snip hotkey already holds. */
+function isSnipShortcut(shortcut: SnapShotShortcut): boolean {
+  if (isModifierPairShortcut(shortcut) || shortcut.altKey) return false;
+  const primary = shortcut.modKey || shortcut.ctrlKey || shortcut.metaKey;
+  return primary && shortcut.shiftKey && shortcut.key.toLowerCase() === "x";
+}
+
 function probeGlobalShortcut(accelerator: string): DesktopSnapShotShortcutAvailability {
   try {
     if (!Electron.globalShortcut.register(accelerator, () => undefined)) {
@@ -1118,13 +1127,13 @@ export const make = Effect.gen(function* () {
     }
     const accelerator = toElectronAccelerator(shortcut);
     const available =
-      registeredAccelerator === accelerator
+      registeredAccelerator === accelerator || (snipHotkeyHeld && isSnipShortcut(shortcut))
         ? { available: true, message: null }
         : probeGlobalShortcut(accelerator);
     return available;
   });
 
-  const applySettings = Effect.fn("desktop.snapShot.applySettings")(function* (
+  const applySnapShotSettings = Effect.fn("desktop.snapShot.applySettings")(function* (
     settings: ClientSettings,
     requestedPermissionMessage: string | null,
     forceShortcut = false,
@@ -1344,6 +1353,30 @@ export const make = Effect.gen(function* () {
         : snapShotShortcutRegistrationFailureMessage(shortcut, environment.platform),
     });
   });
+
+  // The snip hotkey works without SnapShots. It lets go first, so a SnapShot shortcut on the
+  // same keys wins.
+  let snipHotkeyHeld = false;
+  const releaseSnipHotkey = () => {
+    if (snipHotkeyHeld) Electron.globalShortcut.unregister(SNIP_ACCELERATOR);
+    snipHotkeyHeld = false;
+  };
+  const onSnipHotkey = () =>
+    runPromise(shortcutSuppressed ? Effect.void : emit({ type: "snip-requested" })).catch(
+      () => undefined,
+    );
+  const applySettings = (...args: Parameters<typeof applySnapShotSettings>) =>
+    Effect.sync(releaseSnipHotkey).pipe(
+      Effect.andThen(applySnapShotSettings(...args)),
+      Effect.ensuring(
+        Effect.sync(() => {
+          const supported = environment.platform === "win32" || environment.platform === "darwin";
+          if (!args[0].snipShortcutEnabled || !supported) return;
+          if (Electron.globalShortcut.isRegistered(SNIP_ACCELERATOR)) return;
+          snipHotkeyHeld = Electron.globalShortcut.register(SNIP_ACCELERATOR, onSnipHotkey);
+        }),
+      ),
+    );
 
   const setShortcutSuppressed = (suppressed: boolean) =>
     Effect.sync(() => {

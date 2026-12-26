@@ -57,6 +57,14 @@ export function encodeSnipPng(frame: SnipFrame): Buffer {
     .toPNG();
 }
 
+export async function copySnipPng(png: Buffer): Promise<void> {
+  await Electron.clipboard.write([
+    new Electron.ClipboardItem({
+      "image/png": new Blob([Uint8Array.from(png)], { type: "image/png" }),
+    }),
+  ]);
+}
+
 function pad(value: number, length = 2): string {
   return String(value).padStart(length, "0");
 }

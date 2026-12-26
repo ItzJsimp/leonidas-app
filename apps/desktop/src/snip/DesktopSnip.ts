@@ -13,6 +13,7 @@ import { captureMacSnip } from "./MacSnip.ts";
 import { makeSnipOverlay } from "./SnipOverlay.ts";
 import {
   captureSnipFrames,
+  copySnipPng,
   encodeSnipPng,
   isMacScreenRecordingBlocked,
   openMacScreenRecordingSettings,
@@ -95,6 +96,7 @@ export const layer = Layer.effect(
         try: async (): Promise<DesktopSnipResult> => {
           const png = await captureMacSnip();
           if (png === null) return { status: "cancelled" };
+          await copySnipPng(png).catch(() => undefined);
           const saved = await saveSnipPng(snipsDirectory, png, now).catch(() => ({
             path: "",
             name: "snip.png",
@@ -130,6 +132,7 @@ export const layer = Layer.effect(
             pick: overlay.pick,
             encodePng: encodeSnipPng,
             save: (png) => saveSnipPng(snipsDirectory, png, now),
+            copy: copySnipPng,
             release: overlay.release,
           });
         },
