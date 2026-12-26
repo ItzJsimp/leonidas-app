@@ -39,7 +39,7 @@ if ($repo -ne $runner) {
     else { git -C $runner checkout -q --detach --force origin/main 2>&1 | Out-Null }
     $script = Join-Path $runner 'scripts/Watch-LocalRuntime.ps1'
     if (-not (Test-Path -LiteralPath $script)) { Write-LocalStatus $root 'failed' 'The local build scripts could not update.'; exit 1 }
-    & $script -DryRun:$DryRun
+    & $script @PSBoundParameters
     exit $LASTEXITCODE
 }
 # Kept for people who read the main checkout. ff-only never discards local work: it just fails.
@@ -56,13 +56,13 @@ if ($due -and -not $landing) {
 $landing | Where-Object { (Get-Item -LiteralPath (Join-Path $root "changes/$($_.id).json")).LastWriteTime -lt (Get-Date).AddMinutes(-90) } |
     ForEach-Object { if (-not $DryRun) { Update-LocalChange $root $_.id @{ status = 'not_landed'; error = 'The landing stopped before it finished.' } } }
 
-$install = Join-Path $env:LOCALAPPDATA 'Programs/t3code/Leonidas Code.exe'
+$installedExe = Join-Path $env:LOCALAPPDATA 'Programs/t3code/Leonidas Code.exe'
 $last = Join-Path $root 'watch.last'
 $lock = Join-Path $root 'stage.lock'
 # A change that arrives during a build starts the next build at once.
 foreach ($round in 1..5) {
     $sha = (git -C $main rev-parse origin/main).Trim()
-    $version = if (Test-Path -LiteralPath $install) { (Get-Item -LiteralPath $install).VersionInfo.ProductVersion } else { '' }
+    $version = if (Test-Path -LiteralPath $installedExe) { (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion } else { '' }
     $key = (@($sha, $version) + @(Get-LocalChanges $root | ForEach-Object { "$($_.id)@$($_.sha)" })) -join ' '
     # shortcut: a failed build is tried once, not retried until main or a change moves again.
     if ((Test-Path -LiteralPath $last) -and ((Get-Content -LiteralPath $last -Raw).Trim() -eq $key)) { exit 0 }

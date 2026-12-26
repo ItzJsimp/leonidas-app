@@ -1,4 +1,11 @@
 $ErrorActionPreference = 'Stop'
+# Names ignore case, so "$install = <path>" writes to the [switch]$Install parameter and stops the script.
+foreach ($name in 'Watch-LocalRuntime', 'Stage-LocalRuntime', 'Set-LocalChange') {
+    $ast = [Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot/$name.ps1", [ref]$null, [ref]$null)
+    $switches = $ast.ParamBlock.Parameters | Where-Object { $_.StaticType -eq [switch] } | ForEach-Object { $_.Name.VariablePath.UserPath }
+    $clash = $ast.FindAll({ $args[0] -is [Management.Automation.Language.AssignmentStatementAst] }, $true) | Where-Object { "$($_.Left)".TrimStart('$') -in $switches }
+    if ($clash) { throw "$name.ps1 assigns to its own switch: $($clash[0].Left)" }
+}
 # Fake git: the tag exists unless $global:stagerTestNoTag, and the diff comes from $global:stagerTestDiff.
 $global:stagerTestDiff = @()
 $global:stagerTestNoTag = $false
