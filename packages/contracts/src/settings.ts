@@ -532,6 +532,10 @@ export const ClientSettingsSchema = Schema.Struct({
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
+  /** A chat opens with the user's last message at the top, not at the end of the reply. */
+  openThreadsAtLastUserMessage: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
   /** One side panel width for every chat. When off, each chat keeps its own. */
   sharedPanelWidth: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
@@ -2146,6 +2150,7 @@ export const ClientSettingsPatch = Schema.Struct({
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
   agentActivity: Schema.optionalKey(AgentActivity),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
+  openThreadsAtLastUserMessage: Schema.optionalKey(Schema.Boolean),
   sharedPanelWidth: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),

@@ -772,6 +772,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["simple detailed working line tool calls commands steps chat"],
   },
   {
+    id: "open-chats-at-last-message",
+    title: "Open chats at my last message",
+    to: "/settings/threads",
+    scope: null,
+    searchTerms: ["scroll position start jump top bottom end reply reading chat behavior"],
+  },
+  {
     id: "tool-call-visibility",
     title: "Show tool calls",
     to: "/settings/threads",

@@ -64,6 +64,12 @@ including for remote connections. An unavailable or stale response shows Offline
 an environment connection failure shows Disconnected. This card provides status only.
 Recording controls and transcripts remain in Scribe. Mobile has no Command Center card.
 
+## Where a chat opens
+
+A chat opens with your last message at the top, so you read the reply from its start. A short reply
+stays at the end and follows new text. To open each chat at its end, turn off **Settings → Chats →
+Open chats at my last message**.
+
 ## Open a chat in its own window
 
 In the desktop app, right-click a chat and pick **Open in its own window**. The chat

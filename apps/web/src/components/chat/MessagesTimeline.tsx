@@ -407,10 +407,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<ReadonlySet<RunAttemptId>>(
     () => rememberedPosition?.disclosures?.attempts ?? new Set(),
   );
+  const openAtLastUserMessage = useClientSettings(
+    (settings) => settings.openThreadsAtLastUserMessage,
+  );
   const [positionedThreadKey, setPositionedThreadKey] = useState<string | null>(() =>
-    rememberedPosition?.atEnd === false ? null : listIdentityKey,
+    rememberedPosition?.atEnd === false || openAtLastUserMessage ? null : listIdentityKey,
   );
   const restoringThreadPosition = positionedThreadKey !== listIdentityKey;
+  const [alignedThreadKey, setAlignedThreadKey] = useState<string | null>(null);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const listIdentityRef = useRef(listIdentityKey);
   const previousLatestRunRef = useRef(latestRun);
@@ -836,17 +840,38 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // must not change with them or every timeline row re-renders per event.
   const runs = useStableHandoffRuns(runsProp);
   const minimapItems = useMemo(() => deriveTimelineMinimapItems(rows), [rows]);
+  // A sent message has its own anchor, and a chat the user left scrolled up opens there.
+  const anchorRowId =
+    openAtLastUserMessage &&
+    !findActive &&
+    anchorMessageId === null &&
+    rememberedPosition?.atEnd !== false
+      ? rows.findLast((row) => row.kind === "message" && row.message.role === "user")?.id
+      : undefined;
+  const openingPosition = useMemo<typeof rememberedPosition>(
+    () =>
+      anchorRowId === undefined
+        ? rememberedPosition
+        : {
+            rowId: anchorRowId,
+            offsetWithinRow: -CHAT_TIMELINE_ANCHOR_OFFSET,
+            scrollOffset: 0,
+            atEnd: false,
+          },
+    [anchorRowId, rememberedPosition],
+  );
   const restoreRowIndex =
-    restoringThreadPosition && rememberedPosition?.atEnd === false
-      ? rows.findIndex((row) => row.id === rememberedPosition.rowId)
+    restoringThreadPosition && openingPosition?.atEnd === false
+      ? rows.findIndex((row) => row.id === openingPosition.rowId)
       : -1;
+  const restoreReady = restoringThreadPosition && rows.length > 0;
   const restoringAlwaysRender = useMemo(
     () =>
       restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined,
     [restoreRowIndex, restoringThreadPosition],
   );
   useLayoutEffect(() => {
-    if (!restoringThreadPosition || rows.length === 0) return;
+    if (!restoreReady) return;
     const list = listRef.current;
     if (!list) return;
     if (citationRequest !== null) {
@@ -855,6 +880,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
     let cancelled = false;
     let settleFrame: number | null = null;
+    let revealFrame: number | null = null;
     const viewport: HTMLElement | null = list.getScrollableNode();
     const cancelRestoration = () => {
       if (cancelled) return;
@@ -882,9 +908,22 @@ const ConversationTimeline = memo(function ConversationTimeline({
     viewport?.addEventListener("touchmove", cancelForNavigation, { passive: true });
     viewport?.addEventListener("pointerdown", cancelForNavigation, { passive: true });
     viewport?.ownerDocument.addEventListener("keydown", onScrollKey);
-    const position = rememberedPosition;
-    const index = position ? rows.findIndex((row) => row.id === position.rowId) : -1;
-    if (position?.atEnd === false) onManualNavigation();
+    const position = openingPosition;
+    const index = restoreRowIndex;
+    if (position?.atEnd === false && anchorRowId === undefined) onManualNavigation();
+    const finish = () => {
+      const element = list.getScrollableNode();
+      // A short reply ends in view, so the chat keeps following it. A long one lets go.
+      if (
+        anchorRowId !== undefined &&
+        element &&
+        element.scrollHeight - element.clientHeight - element.scrollTop > 1
+      ) {
+        onManualNavigation();
+        onIsAtEndChange(false);
+      }
+      setPositionedThreadKey(listIdentityKey);
+    };
     if (cancelPositionRestoreRef) cancelPositionRestoreRef.current = cancelRestoration;
     const scrolling =
       position?.atEnd === false
@@ -897,33 +936,53 @@ const ConversationTimeline = memo(function ConversationTimeline({
             })
           : list.scrollToOffset({ offset: position.scrollOffset, animated: false })
         : list.scrollToEnd({ animated: false });
+    /** Where the opening row belongs. Undefined while the row is not mounted. */
+    const openingOffset = () => {
+      const state = list.getState();
+      const rowIndex = position === undefined ? undefined : state.indexByKey(position.rowId);
+      const row = rowIndex === undefined ? undefined : state.elementAtIndex(rowIndex);
+      const element = list.getScrollableNode();
+      if (!row || !element || position === undefined) return undefined;
+      return Math.max(
+        0,
+        Math.min(
+          element.scrollTop +
+            row.getBoundingClientRect().top -
+            element.getBoundingClientRect().top +
+            position.offsetWithinRow,
+          element.scrollHeight - element.clientHeight,
+        ),
+      );
+    };
+    // Show the chat at the first moment the row is in place, often before the first paint. The
+    // steps below still correct a row that measures differently.
+    const revealWhenAligned = () => {
+      if (cancelled) return;
+      const offset = openingOffset();
+      if (offset !== undefined && Math.abs(list.getScrollableNode().scrollTop - offset) <= 1) {
+        setAlignedThreadKey(listIdentityKey);
+      } else {
+        revealFrame = requestAnimationFrame(revealWhenAligned);
+      }
+    };
+    if (anchorRowId !== undefined) revealWhenAligned();
     void Promise.resolve(scrolling).then(() => {
       if (cancelled) return;
-      if (position?.atEnd !== false || index < 0) {
-        setPositionedThreadKey(listIdentityKey);
-        return;
-      }
+      if (position?.atEnd !== false || index < 0) return finish();
       // Index scrolling starts from estimates. Keep the saved row mounted
       // until its measured position and the DOM agree for two layout frames.
       let stableFrames = 0;
+      let missedFrames = 0;
       const reconcile = () => {
         if (cancelled) return;
-        const state = list.getState();
-        const rowIndex = state.indexByKey(position.rowId);
-        const row = rowIndex === undefined ? undefined : state.elementAtIndex(rowIndex);
-        const element = list.getScrollableNode();
-        if (!row || !element) return;
-        const offset = Math.max(
-          0,
-          Math.min(
-            element.scrollTop +
-              row.getBoundingClientRect().top -
-              element.getBoundingClientRect().top +
-              position.offsetWithinRow,
-            element.scrollHeight - element.clientHeight,
-          ),
-        );
-        if (Math.abs(element.scrollTop - offset) > 1) {
+        const offset = openingOffset();
+        if (offset === undefined) {
+          // A row that never mounts must not hold the chat hidden.
+          if (++missedFrames >= 10) finish();
+          else settleFrame = requestAnimationFrame(reconcile);
+          return;
+        }
+        if (Math.abs(list.getScrollableNode().scrollTop - offset) > 1) {
           stableFrames = 0;
           void list.scrollToOffset({ offset, animated: false }).then(() => {
             if (!cancelled) settleFrame = requestAnimationFrame(reconcile);
@@ -931,7 +990,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           return;
         }
         if (++stableFrames >= 2) {
-          setPositionedThreadKey(listIdentityKey);
+          finish();
         } else {
           settleFrame = requestAnimationFrame(reconcile);
         }
@@ -944,6 +1003,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         cancelPositionRestoreRef.current = null;
       }
       if (settleFrame !== null) cancelAnimationFrame(settleFrame);
+      if (revealFrame !== null) cancelAnimationFrame(revealFrame);
       viewport?.removeEventListener("wheel", cancelForNavigation);
       viewport?.removeEventListener("touchmove", cancelForNavigation);
       viewport?.removeEventListener("pointerdown", cancelForNavigation);
@@ -955,9 +1015,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listIdentityKey,
     listRef,
     onManualNavigation,
-    rememberedPosition,
-    restoringThreadPosition,
-    rows,
+    onIsAtEndChange,
+    anchorRowId,
+    openingPosition,
+    restoreReady,
+    restoreRowIndex,
   ]);
 
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
@@ -1578,7 +1640,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   renderItem={renderItem}
                   estimatedItemSize={90}
                   initialScrollAtEnd={
-                    !findActive && citationRequest === null && rememberedPosition?.atEnd !== false
+                    !findActive && citationRequest === null && openingPosition?.atEnd !== false
                   }
                   // Legend needs a data refresh to mount new pins without a scroll event.
                   dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRender?.keys?.join(",") ?? ""}`}
@@ -1588,7 +1650,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
                   maintainScrollAtEnd={
                     citationPositioning ||
-                    (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
+                    (restoringThreadPosition && openingPosition?.atEnd === false) ||
                     anchoredEndSpace ||
                     !liveFollowEnabled ||
                     fullscreenAppRowId !== null ||
@@ -1601,7 +1663,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   maintainVisibleContentPosition={
                     findActive ||
                     citationPositioning ||
-                    (restoringThreadPosition && rememberedPosition?.atEnd === false)
+                    (restoringThreadPosition && openingPosition?.atEnd === false)
                       ? false
                       : maintainVisibleContentPosition
                   }
@@ -1611,6 +1673,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   className={cn(
                     "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain",
                     topFadeEnabled && "topbar-scroll-fade",
+                    // The scroll to an unmeasured row lands a frame late. Do not paint the way there.
+                    anchorRowId !== undefined &&
+                      restoreRowIndex >= 0 &&
+                      alignedThreadKey !== listIdentityKey &&
+                      "invisible",
                   )}
                   ListHeaderComponent={listHeader}
                   ListFooterComponent={timelineListFooter}

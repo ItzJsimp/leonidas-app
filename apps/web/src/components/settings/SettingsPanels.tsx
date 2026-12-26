@@ -820,6 +820,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
         ? ["Show tool calls"]
         : []),
+      ...(settings.openThreadsAtLastUserMessage !==
+      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage
+        ? ["Open chats at my last message"]
+        : []),
       ...(settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth
         ? ["Same side panel width in every chat"]
         : []),
@@ -856,6 +860,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.confirmQuit,
       settings.agentActivity,
       settings.toolCallVisibility,
+      settings.openThreadsAtLastUserMessage,
       settings.sharedPanelWidth,
       settings.retroBeforeArchive,
       settings.composerCollapseOnScroll,
@@ -1010,6 +1015,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
       agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
+      openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
       sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth,
       retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
       confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
@@ -2850,6 +2856,33 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                     ))}
                   </SelectPopup>
                 </Select>
+              }
+            />
+            <SettingsRow
+              {...searchableSetting("open-chats-at-last-message")}
+              description="You read each reply from its start. Off opens a chat at its end."
+              resetAction={
+                settings.openThreadsAtLastUserMessage !==
+                DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
+                  <SettingResetButton
+                    label="where chats open"
+                    onClick={() =>
+                      updateSettings({
+                        openThreadsAtLastUserMessage:
+                          DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
+                      })
+                    }
+                  />
+                ) : null
+              }
+              control={
+                <Switch
+                  checked={settings.openThreadsAtLastUserMessage}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
+                  }
+                  aria-label="Open chats at my last message"
+                />
               }
             />
             <SettingsRow
