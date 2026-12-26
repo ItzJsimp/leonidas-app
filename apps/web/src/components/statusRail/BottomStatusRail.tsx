@@ -18,6 +18,7 @@ import { useState } from "react";
 import { APP_VERSION_LABEL } from "~/branding";
 import { GameModeControls, LEVELS } from "~/components/commandCenter/GameModeControls";
 import { openReleaseHistoryDialog } from "~/components/desktop/ReleaseHistoryDialog";
+import { useProjectsFirst } from "~/components/projectChat/useProjectChat";
 import { KeyCaps } from "~/components/scribe/ScribeParts";
 import { INITIAL_SCRIBE_LIVE } from "~/components/scribe/scribeLive.logic";
 import { useScribeToggle } from "~/components/scribe/useScribeToggle";
@@ -113,7 +114,8 @@ export function BottomStatusRail() {
     noticeLevel,
     versionLabel: APP_VERSION_LABEL,
   });
-  const needsYou = counts.needsYou ?? 0;
+  // The main column shows the one count, on its Notifications row.
+  const needsYou = useProjectsFirst() ? 0 : (counts.needsYou ?? 0);
 
   return (
     <footer

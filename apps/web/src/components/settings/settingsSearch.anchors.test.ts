@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { SETTINGS_SEARCH_ITEMS } from "./settingsSearch";
+import { isAdvancedSetting, SETTINGS_SEARCH_ITEMS } from "./settingsSearch";
 
 const sources = import.meta.glob<string>(["../../**/*.{ts,tsx}", "!../../**/*.test.*"], {
   query: "?raw",
@@ -23,5 +23,18 @@ describe("settings search anchors", () => {
       return !text.includes(`"${anchor}"`) && !text.includes(`\`${anchor}\``);
     }).map((item) => item.id);
     expect(dead).toEqual([]);
+  });
+
+  it("gives every advanced row one fold that opens for it", () => {
+    const folded = Object.values(sources).flatMap((source) =>
+      [...source.matchAll(/<AdvancedSettings\s+ids=\{\[([^\]]*)\]\}/g)].flatMap((match) =>
+        [...match[1]!.matchAll(/"([^"]+)"/g)].map((id) => id[1]!),
+      ),
+    );
+    // GitHub sharing is one folded section of its own.
+    const advanced = SETTINGS_SEARCH_ITEMS.map((item) => item.id).filter(
+      (id) => isAdvancedSetting(id) && id !== "github-routing",
+    );
+    expect(folded.toSorted()).toEqual(advanced.toSorted());
   });
 });

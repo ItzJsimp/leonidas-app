@@ -6,12 +6,14 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
+  hiddenSettingsPaths,
   isAdvancedSetting,
   isSettingsOverviewVisible,
   isSettingsSearchScopeAvailable,
   searchableSetting,
   searchSettings,
   SETTINGS_SEARCH_ITEMS,
+  visibleSettingsNavGroups,
   type SettingsSearchItem,
 } from "./settingsSearch";
 
@@ -556,7 +558,7 @@ it("finds cache warning and snooze controls", () => {
 });
 
 describe("advanced settings", () => {
-  it("still finds hidden rows and gives them their own anchor", () => {
+  it("still finds folded rows and gives them their own anchor", () => {
     const advanced: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS.filter((item) =>
       isAdvancedSetting(item.id),
     );
@@ -565,7 +567,7 @@ describe("advanced settings", () => {
       // Search leaves out desktop and macOS rows in this test environment.
       if (!item.desktopOnly && !item.macOnly && !item.releaseChannelOnly)
         expect(searchSettings(item.title).map(({ id }) => id)).toContain(item.id);
-      // The page turns the switch on from the anchor, so it must name the row and not its section.
+      // The fold opens for the anchor, so it must name the row and not its section.
       expect(item.targetId).toBeUndefined();
     }
   });
@@ -574,5 +576,57 @@ describe("advanced settings", () => {
     expect(isAdvancedSetting("background-activity")).toBe(true);
     expect(isAdvancedSetting("theme")).toBe(false);
     expect(isAdvancedSetting(null)).toBe(false);
+  });
+});
+
+it.each([
+  ["Network and remote access", "/settings/environments"],
+  ["Colors & themes", "/settings/appearance"],
+  ["Show in sidebar", "/settings/appearance"],
+  ["New separate copies", "/settings/source-control"],
+  ["Project folders", "/settings/source-control"],
+  ["Changes view", "/settings/source-control"],
+  ["Branches, commits and pull requests", "/settings/source-control"],
+  ["Upkeep", "/settings/system"],
+  ["Delete old files", "/settings/system"],
+  ["Danger", "/settings/projects"],
+])("finds the tab that holds the section %s", (heading, path) => {
+  const catalog: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
+  // Desktop rows are left out of search in this test environment, so drop that mark.
+  const items = catalog.map((item) => ({ ...item, desktopOnly: false }));
+  expect(searchSettings(heading, items)[0]?.to).toBe(path);
+});
+
+describe("tabs with nothing to show", () => {
+  const paths = (input: Parameters<typeof visibleSettingsNavGroups>[0]) =>
+    visibleSettingsNavGroups(input).flatMap((group) => group.paths);
+  const hidden = hiddenSettingsPaths(false);
+
+  it("hides them when the app has no main computer", () => {
+    expect([...hidden]).toEqual(["/settings/models", "/settings/snap-shot"]);
+    expect(hiddenSettingsPaths(true).size).toBe(0);
+    const shown = paths({ hiddenPaths: hidden, showProject: false, activePath: "/settings" });
+    expect(shown).toHaveLength(9);
+    expect(shown).not.toContain("/settings/models");
+  });
+
+  it("keeps the open tab in the list", () => {
+    expect(
+      paths({ hiddenPaths: hidden, showProject: false, activePath: "/settings/models" }),
+    ).toContain("/settings/models");
+  });
+
+  it("leaves their rows out of search", () => {
+    const items = filterAvailableSettingsSearchItems({
+      hiddenPaths: hidden,
+      hasCloudPublicConfig: true,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      hasMacProviderSettingsEnvironment: true,
+      canManageLocalBackend: true,
+      isWslSettingsRowVisible: true,
+      hasThreadAutoSettlement: true,
+    });
+    expect(items.some((item) => hidden.has(item.to))).toBe(false);
   });
 });

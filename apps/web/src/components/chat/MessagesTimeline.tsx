@@ -65,7 +65,7 @@ import { toastManager } from "../ui/toast";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 
-import { BotIcon, Minimize2Icon } from "lucide-react";
+import { BotIcon, LinkIcon, Minimize2Icon } from "lucide-react";
 import { ChevronDown, ChevronRight } from "lucide";
 
 import { MorphIcon } from "~/components/MorphIcon";
@@ -239,6 +239,11 @@ interface MessagesTimelineProps {
     readonly threadId: ThreadId;
     readonly title: string;
   } | null;
+  /** The chat whose handoff started this one. */
+  continuedFromLink?: {
+    readonly threadId: ThreadId;
+    readonly title: string;
+  } | null;
   onForkFromRun: (input: {
     readonly sourceThreadId: ThreadId;
     readonly runId: RunId;
@@ -358,6 +363,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onOpenTurnDiff,
   onOpenThread,
   parentThreadLink = null,
+  continuedFromLink = null,
   onForkFromRun,
   onRollbackCheckpoint,
   supportsConversationRollback,
@@ -1362,8 +1368,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ],
   );
   const listHeader = useMemo(() => {
+    const topLink = parentThreadLink ?? continuedFromLink;
     const leadingContent =
-      parentThreadLink === null ? (
+      topLink === null ? (
         topFadeEnabled ? (
           TIMELINE_LIST_FADE_HEADER
         ) : (
@@ -1373,24 +1380,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <div className="messages-timeline-row-frame">
           <div className="chat-content-lane pt-1 sm:pt-2">
             <TimelineSystemDivider
-              label="Helper in"
+              label={parentThreadLink === null ? "Continued from" : "Helper in"}
               showDetailSeparator={false}
-              detail={parentThreadLink.title}
-              icon={BotIcon}
-              actionLabel="Open main chat"
-              onAction={() => onOpenThread(parentThreadLink.threadId)}
+              detail={topLink.title}
+              icon={parentThreadLink === null ? LinkIcon : BotIcon}
+              actionLabel={parentThreadLink === null ? "Open that chat" : "Open main chat"}
+              onAction={() => onOpenThread(topLink.threadId)}
             />
           </div>
         </div>
       );
     return (
       <>
-        {parentThreadLink === null ? leadingContent : null}
+        {topLink === null ? leadingContent : null}
         {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
-        {parentThreadLink !== null ? leadingContent : null}
+        {topLink !== null ? leadingContent : null}
       </>
     );
-  }, [historyControls, onOpenThread, parentThreadLink, topFadeEnabled]);
+  }, [continuedFromLink, historyControls, onOpenThread, parentThreadLink, topFadeEnabled]);
 
   const canvas = useChatCanvas();
   const registerTimeline = canvas?.registerTimeline;

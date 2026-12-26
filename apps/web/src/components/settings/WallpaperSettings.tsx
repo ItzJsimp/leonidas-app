@@ -26,20 +26,15 @@ import {
 } from "~/wallpaper/wallpaper.logic";
 import { useThemeSnapshot } from "~/wallpaper/WallpaperLayer";
 
+import { AdvancedSettings } from "./AdvancedSettings";
 import { searchableSetting } from "./settingsSearch";
-import {
-  AdvancedOnly,
-  useShowAdvancedSettings,
-  SettingsRow,
-  SettingsSection,
-} from "./settingsLayout";
+import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { rovingGroup } from "~/lib/rovingGroup";
 
 const THEME_LABELS = new Map(BUILT_IN_THEMES.map((theme) => [theme.id, theme.label]));
 
 /** Settings > Appearance > Wallpaper: pick an image, then tune blur, brightness and contrast. */
 export function WallpaperSettings() {
-  const showAdvanced = useShowAdvancedSettings();
   const { settings, update } = useWallpaperSettings();
   const customUrl = useCustomWallpaperUrl();
   const { themeId } = useThemeSnapshot();
@@ -72,7 +67,7 @@ export function WallpaperSettings() {
       {...searchableSetting("setting-wallpaper")}
       title="Wallpaper"
       headerAction={
-        slidersChanged && showAdvanced ? (
+        slidersChanged ? (
           <Button
             size="xs"
             variant="ghost"
@@ -187,7 +182,7 @@ export function WallpaperSettings() {
           </p>
         ) : null}
       </SettingsRow>
-      <AdvancedOnly>
+      <AdvancedSettings>
         <WallpaperSlider
           label="Blur"
           unit="px"
@@ -216,7 +211,7 @@ export function WallpaperSettings() {
           disabled={off}
           update={update}
         />
-      </AdvancedOnly>
+      </AdvancedSettings>
     </SettingsSection>
   );
 }

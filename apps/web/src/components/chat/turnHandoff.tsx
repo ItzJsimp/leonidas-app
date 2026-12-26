@@ -63,7 +63,7 @@ export function useTurnHandoffBanner({
       icon: <ArrowRightIcon />,
       title: `${turnCount} turns in this thread`,
       description:
-        "Hand off at a good stopping point to continue in a fresh session with a short brief.",
+        "At a good stopping point, hand off to a new chat that starts from a short document.",
       dismissLabel: "Dismiss handoff reminder",
       onDismiss: dismiss,
       actions: (

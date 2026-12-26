@@ -17,6 +17,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { searchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
@@ -78,47 +79,47 @@ export function UsageProviderSettings({
           />
         </SettingsSection>
       ) : null}
-      <SettingsSection
-        {...searchableSetting("usage-providers")}
-        headerAction={
-          !readOnly ? (
-            <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
-              <PlusIcon className="size-3" aria-hidden />
-              Add usage source
-            </Button>
-          ) : null
-        }
-      >
-        {entries.length === 0 ? (
-          <SettingsRow
-            title="No usage sources yet."
-            description="Click Add usage source to show the usage of more AI accounts."
-          />
-        ) : (
-          entries.map(([id, source]) => {
-            const label = source.label?.trim() || source.url;
-            return (
-              <SettingsRow
-                key={id}
-                title={label}
-                description={
-                  <span className="break-all">
-                    CLI Proxy{source.enabled ? "" : " · Disabled"}
-                    {label !== source.url ? ` · ${source.url}` : ""}
-                  </span>
-                }
-                control={
-                  !readOnly ? (
-                    <RemoveUsageProviderButton
-                      label={label}
-                      onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
-                    />
-                  ) : null
-                }
-              />
-            );
-          })
-        )}
+      <SettingsSection {...searchableSetting("usage-providers")}>
+        <AdvancedSettings ids={["usage-providers"]}>
+          {entries.length === 0 ? (
+            <SettingsRow
+              title="No usage sources yet."
+              description="Click Add usage source to show the usage of more AI accounts."
+            />
+          ) : (
+            entries.map(([id, source]) => {
+              const label = source.label?.trim() || source.url;
+              return (
+                <SettingsRow
+                  key={id}
+                  title={label}
+                  description={
+                    <span className="break-all">
+                      CLI Proxy{source.enabled ? "" : " · Disabled"}
+                      {label !== source.url ? ` · ${source.url}` : ""}
+                    </span>
+                  }
+                  control={
+                    !readOnly ? (
+                      <RemoveUsageProviderButton
+                        label={label}
+                        onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
+                      />
+                    ) : null
+                  }
+                />
+              );
+            })
+          )}
+          {!readOnly ? (
+            <div className="px-3 py-3 sm:px-4">
+              <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
+                <PlusIcon className="size-3" aria-hidden />
+                Add usage source
+              </Button>
+            </div>
+          ) : null}
+        </AdvancedSettings>
       </SettingsSection>
       {adding && !readOnly ? (
         <AddUsageLimitSourceDialog

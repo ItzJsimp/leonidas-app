@@ -1459,6 +1459,10 @@ export const ServerSettings = Schema.Struct({
   projectListView: Schema.NullOr(ProjectListView).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Tab ids pinned in the main window's column. Null until the user changes them. */
+  pinnedTabs: Schema.NullOr(Schema.Array(TrimmedNonEmptyString)).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means no client has migrated this preference yet; an empty value is
   // authoritative so another device cannot resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1546,14 +1550,12 @@ export const ServerSettings = Schema.Struct({
   retroIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: archiving a Claude chat over 200K tokens with a warm prompt cache runs a retro first, then archives. */
   retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Shows the Advanced settings on every Settings tab, for every device that uses this server. */
-  showAdvancedSettings: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
   threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
   ),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Hand a chat off to a fresh session when a run ends with its context 55% full. */
+  /** Offer a handoff when a chat is 55% full. A Project chat cannot move, so it starts a fresh session. */
   autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
@@ -1855,6 +1857,7 @@ const ModelSelectionPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   projectListView: Schema.optionalKey(Schema.NullOr(ProjectListView)),
+  pinnedTabs: Schema.optionalKey(Schema.NullOr(Schema.Array(TrimmedNonEmptyString))),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
@@ -1952,7 +1955,6 @@ export const ServerSettingsPatch = Schema.Struct({
   compactIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroBeforeArchive: Schema.optionalKey(Schema.Boolean),
-  showAdvancedSettings: Schema.optionalKey(Schema.Boolean),
   threadDigestMode: Schema.optionalKey(Schema.Literals(["off", "extract", "free"])),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),

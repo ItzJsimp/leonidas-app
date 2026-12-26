@@ -19,7 +19,7 @@ Glossary terms: **Setting** and **Advanced setting** in [CONTEXT.md](../../../CO
 
 1. A row stays a setting only when it is a real personal preference with no single best answer for most users.
 2. When one value is good for almost everyone, hardcode it. Delete the row and the key.
-3. A setting for rare tuning is an Advanced setting. One app-wide "Show advanced settings" switch shows or hides all of them.
+3. A setting for rare tuning is an Advanced setting. It sits in a folded "Advanced settings" part at the end of its section. There is no app-wide switch.
 4. Power-user and quality-of-life features ship on when they are safe for a new user with one provider.
 5. Actions (buttons) and status displays are not settings. They can stay on a page, but they do not count against the bar.
 
@@ -35,15 +35,15 @@ Decided on 2026-12-21 (grill rounds 1 to 4). Phases 1 and 2 are built. Build in 
 
 ## Tab map (decided)
 
-12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. The "Show advanced settings" switch sits in the Settings sidebar footer, so it is visible from every tab. It ships off.
+12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. Each section ends with one folded "Advanced settings" part that holds its Advanced rows. It starts folded each time.
 
-The switch value is saved per server (server setting `showAdvancedSettings`), not per device. Every device that uses the server sees the same rows. Jake decided this on 2026-12-21.
+Jake chose the folds on 2026-12-26. They replace the app-wide "Show advanced settings" switch from 2026-12-21.
 
 How it works in code (Phase 2, built 2026-12-23):
 
 - **Tabs:** `SETTINGS_NAV_GROUPS` in `settingsSearch.ts` has 4 groups: App, AI, Work, Device. `SettingsTabPanels.tsx` builds a tab from panels. A `SettingsPageContainer` inside another one adds only its rows.
-- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. `SettingsRow` and `SettingsSection` hide that id when the switch is off. Wrap other content in `AdvancedOnly`. An advanced item must not have a `targetId`.
-- **Search and links:** a result or link that points at a hidden row turns the switch on.
+- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. Put the row in `<AdvancedSettings ids={[...]}>` as the last child of its section, and list its id. `settingsSearch.anchors.test.ts` fails when an id is missing. An advanced item must not have a `targetId`.
+- **Search and links:** a result or link that points at a folded row opens its fold.
 - **Old links:** `legacySettingsRoutes.ts` maps each old page to its tab and section.
 
 Rows the first map did not name:
@@ -57,7 +57,7 @@ Rows the first map did not name:
 
 1. **General:** Your name. Start with computer. Show menu bar. Time format. Quit key behavior. Keep this computer awake while agents work (new). Notifications: one select (Off, In app, Desktop, Desktop with sound), Quiet hours, Volume (shows only with sound). Updates: Install automatically, Tell me about updates, Update channel (Adv). Privacy: Help improve Leonidas (one switch for usage counts and crash data), Broadcast mode (new), Friends leaderboard, Show my nickname.
 2. **Appearance:** Color scheme. Theme. Wallpaper, Adjust image (Adv: blur, brightness, contrast). Interface contrast, Glass opacity (Adv). Leonidas theme extras (grid, glow). Interface font, Monospace font. Message font, Terminal font, Font smoothing (Adv). Chat width. Motion: one select (Full, Reduced, Off) that replaces Calm motion and Panel animations. Word help. Show in sidebar (Marketing, Content, Team). Sidebar rows (new, upstream #42576). Same side panel width in every chat (new, upstream #53406).
-3. **Chats:** New chats: Model, Reply style, Permissions, Folder, Reasoning effort, Fallback model when out of usage (new). Message box: Send shortcut, Sending during a reply, Rich text, Shrink when you scroll, Message prediction, Auto-pick skills, Skill folders (Adv). Chat behavior: Show step updates, Show tool calls (new: All, Summary, Hidden), Open chats at my last message (new), When a chat hits a usage limit (one select: Wait, Continue automatically, Pause), Mark chats as done (when merged, after N days), Chat title instructions (Adv), Snooze options (Adv), Hand off full chats automatically (Adv), Write a retro before archiving (Adv).
+3. **Chats:** New chats: Model, Reply style, Permissions, Folder, Reasoning effort, Fallback model when out of usage (new). Message box: Send shortcut, Sending during a reply, Rich text, Shrink when you scroll, Message prediction, Auto-pick skills, Skill folders (Adv). Chat behavior: Show step updates, Show tool calls (new: All, Summary, Hidden), Open chats at my last message (new), When a chat hits a usage limit (one select: Wait, Continue automatically, Pause), Mark chats as done (when merged, after N days), Chat title instructions (Adv), Snooze options (Adv), Offer a handoff when a chat is full (Adv), Write a retro before archiving (Adv).
 4. **AI accounts:** Connect tiles. Account card: Display name, Models (show, favorite, order, custom). Binary path, home folder, environment variables, idle compaction (Adv). Update AI tools automatically (new, upstream #55152). Cursor usage reading. Usage sources (Adv).
 5. **Local models:** Models table and actions. Ollama turns on by itself when found. Compare models. PC advisor. Token report. Artificial Analysis key (Adv).
 6. **Agents:** Helpers: Let agents start helpers, Helpers at once, Daily spend cap, Helper model preferences (Adv, one editor for banned and preferred), Helper models that start without asking (Adv). Model for writing text (titles, commits, pull requests: one row). Browser: AI browser access, Keep website logins for the AI, Browser profiles and default profile, Open links in, Search engine (new), Auto-show floating preview, Show my input in recordings, Default viewport, zoom and appearance (Adv). Devices: Device access (one select: Off, Only me, Me and the AI), Computers that run devices. Tools: Extra tools (MCP servers), Image approval.
@@ -102,7 +102,6 @@ Rows the first map did not name:
 - Keep this computer awake while agents work (new): on.
 - Show tool calls (new): All. Open chats at my last message (new): on. Shared panel width (new): on.
 - Update AI tools automatically (new): on.
-- Show advanced settings: off.
 
 Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 
@@ -110,7 +109,7 @@ Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 
 All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-implement each with the upstream pull request as the spec.
 
-- **Settings shell:** hide tabs that do not apply (#45136), explain disabled controls (#31688), search by section heading (#53332), Labs graduation and first-visit warning (#33131, #54902).
+- **Settings shell (built 2026-12-26):** hide tabs with nothing to show (`hiddenSettingsPaths()`), explain disabled controls (#31688), search by section heading (#53332). Upstream #45136 hides links in the app sidebar instead, and "Show in sidebar" already does that here. Still open: Labs graduation and first-visit warning (#33131, #54902).
 - **Agent power:** fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152).
 - **Chat and sidebar:** open at last message (#54974), Ctrl+Tab recent chats (#36480), sidebar rows (#42576), shared panel width (#53406), show tool calls (#30000).
 - **Privacy and safety:** broadcast mode (#57681), terminal close confirmation (#35305, as behavior only), usage history retention (#28111).
@@ -130,4 +129,4 @@ All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-i
 1. Pass the bar above. When in doubt, ship the behavior with no row.
 2. Put the row on the tab that names its object. Never add a tab for one row.
 3. Mark rare tuning as Advanced.
-4. Add the row to `settingsSearch.ts` and to the inventory file for its tab, in the same commit.
+4. Add the row to `settingsSearch.ts`, with its section heading in `searchTerms`, and to the inventory file for its tab, in the same commit.

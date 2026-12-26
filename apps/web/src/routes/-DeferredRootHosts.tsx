@@ -1,3 +1,4 @@
+import { HandoffCoordinator } from "../components/chat/HandoffCoordinator";
 import { CacheNoticeCoordinator } from "../components/chat/CacheAwareness";
 import { ReleaseStatusWatcher } from "../components/commandCenter/ReleaseStatusWatcher";
 import { PermissionUpdateNotice } from "../components/PermissionUpdateNotice";
@@ -66,6 +67,7 @@ export function DeferredRootHosts({
       <DutyTrayCoordinator />
       <MailNotificationCoordinator />
       <CacheNoticeCoordinator />
+      <HandoffCoordinator />
       <TaskCelebrationCoordinator />
       <ReleaseHistoryDialogHost />
       <CustomSnoozeDialogHost />
