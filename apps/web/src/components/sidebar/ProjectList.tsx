@@ -18,7 +18,7 @@ const FOCUS =
 const TOUCH = "max-sm:min-h-11 pointer-coarse:min-h-11";
 const CHATS_SHOWN = 6;
 
-const DOT: Record<ListedState, string> = {
+export const LISTED_DOT: Record<ListedState, string> = {
   waiting: "bg-warning",
   failed: "bg-error",
   working: "bg-state",
@@ -152,7 +152,7 @@ function ChatRow(props: {
               render={
                 <span
                   aria-hidden
-                  className={cn("size-[7px] shrink-0 rounded-full", DOT[chat.state])}
+                  className={cn("size-[7px] shrink-0 rounded-full", LISTED_DOT[chat.state])}
                 />
               }
             />

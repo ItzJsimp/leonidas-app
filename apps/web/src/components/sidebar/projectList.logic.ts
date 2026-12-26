@@ -1,6 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { chatHelper } from "../projectChat/workTab.logic";
 
 const DAY_MS = 86_400_000;
@@ -28,7 +30,7 @@ export interface ListedProject<Group> {
   readonly chats: ReadonlyArray<ListedChat>;
 }
 
-const activityAt = (thread: EnvironmentThreadShell) =>
+export const chatActivityAt = (thread: EnvironmentThreadShell) =>
   Date.parse(thread.lastActivityAt ?? thread.updatedAt);
 
 function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
@@ -37,7 +39,7 @@ function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
     return { thread, state: "waiting", pullRequest: null };
   if (state === "working") return { thread, state, pullRequest: null };
   // An old failure nobody acted on must not hold a project at the top for good.
-  if (state === "failed" && now - activityAt(thread) < DAY_MS)
+  if (state === "failed" && now - chatActivityAt(thread) < DAY_MS)
     return { thread, state, pullRequest: null };
   const open = visibleThreadPullRequests(thread.pullRequests).find(
     (link) => link.snapshot?.state === "open",
@@ -55,8 +57,9 @@ const ORDER: Record<ListedState, number> = {
   idle: 4,
 };
 const byState = (a: ListedChat, b: ListedChat) =>
-  ORDER[a.state] - ORDER[b.state] || activityAt(b.thread) - activityAt(a.thread);
-const byActivity = (a: ListedChat, b: ListedChat) => activityAt(b.thread) - activityAt(a.thread);
+  ORDER[a.state] - ORDER[b.state] || chatActivityAt(b.thread) - chatActivityAt(a.thread);
+const byActivity = (a: ListedChat, b: ListedChat) =>
+  chatActivityAt(b.thread) - chatActivityAt(a.thread);
 
 function projectState(
   chats: ReadonlyArray<ListedChat>,
@@ -148,4 +151,16 @@ export function buildProjectList<
       .map((thread) => listedChat(thread, input.now))
       .sort(byActivity),
   };
+}
+
+/** The folder a new chat of this project starts in: on a machine with the switch on, if any. */
+export function projectHome(
+  group: SidebarProjectSnapshot,
+  configs: ReadonlyMap<EnvironmentId, Pick<ServerConfig, "settings">>,
+): Pick<SidebarProjectSnapshot, "environmentId" | "id"> {
+  return (
+    group.memberProjects.find(
+      (member) => configs.get(member.environmentId)?.settings.projectChatEnabled === true,
+    ) ?? group
+  );
 }
