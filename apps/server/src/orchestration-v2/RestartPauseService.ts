@@ -109,6 +109,9 @@ const make = Effect.gen(function* () {
           ? null
           : { ...latest, asked: new Set([...latest.asked, ...askable.map((run) => run.runId)]) },
       );
+      yield* Effect.logInfo("restart pause: asked agents to reach a safe point", {
+        threads: askable.map((run) => run.title),
+      });
       yield* Effect.forEach(askable, (run) => ask(run.threadId, run.runId), { discard: true });
     }
     const waiting = running.filter((run) => !pause.ready.has(run.threadId));
@@ -136,6 +139,10 @@ const make = Effect.gen(function* () {
         latest === null ? null : { ...latest, ready: new Set([...latest.ready, threadId]) },
       );
       if (pause === null) return "No restart is planned. Continue your work.";
+      yield* Effect.logInfo("restart pause: an agent is at a safe point", {
+        threadId,
+        seconds: Math.round(((yield* Clock.currentTimeMillis) - pause.startedAtMs) / 1_000),
+      });
       const forget = Ref.update(current, (latest) =>
         latest === null
           ? null
