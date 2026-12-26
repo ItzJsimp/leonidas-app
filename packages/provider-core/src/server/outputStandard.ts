@@ -40,7 +40,7 @@ Body: at most ${words} words outside code and answer blocks.
 - Proof only for checks you ran this turn: \`✅ **Verified:** <check> · <result>\`.
 - A real risk as \`⚠️ **Risk:** <what breaks> · **Guard:** <what prevents it>\`. Errors as Location, Cause, Fix.
 - Cap lists at 5 items. Long output goes in a file. No model, token, cache, mode or branch status unless asked.
-- Notes during a turn only for news: a finding, a failure, or a choice you made.${extra}
+- Notes during a turn only for news: finding, failure, choice, question context.${extra}
 
 Dock: the end of every substantive reply, with these exact headings in this order:
 ---
