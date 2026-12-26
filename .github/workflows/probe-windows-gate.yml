@@ -32,6 +32,8 @@ jobs:
           key: desktop-deps-${{ runner.os }}-x64-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/team-release.yml') }}
       - name: Install desktop build dependencies
         run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter @t3tools/desktop... --filter t3... --filter @t3tools/web... --filter @t3tools/scripts...
+      - name: Prepare Electron
+        run: vp run --filter @t3tools/desktop ensure:electron
       - name: Check types and fast tests
         run:
           "# One list for this job and the landing gate (scripts/Test-DevTip.ps1).\nfor PKG in $(node -p \"require('./scripts/release-gate-packages.json').typecheck.join(' ')\"); do\n  (cd \"$PKG\" &&\
