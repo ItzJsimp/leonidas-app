@@ -348,6 +348,7 @@ import { resizeSnapShotSource } from "../../lib/snapShotSource";
 import { basenameOfPath } from "../../pierre-icons.helpers";
 import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import {
+  getBlockedSendNotice,
   getComposerPromptLengthValidationMessage,
   getComposerSubmissionValidationMessage,
   submitComposerDraft,
@@ -634,7 +635,7 @@ export interface ChatComposerProps {
     model: string,
     options?: { focusComposer?: boolean },
   ) => void;
-  onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+  onOpenProviderSetup: (instanceId?: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   toggleInteractionMode: () => void;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -3213,11 +3214,31 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
     ) => {
-      if (
-        noProviderAvailable ||
-        isSendDisabled ||
-        !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
-      ) {
+      const blocked = getBlockedSendNotice({
+        noProviderAvailable,
+        showProviderUnavailable,
+        sendDisabledReason,
+        providerSendBlockReason,
+      });
+      if (blocked) {
+        event?.preventDefault();
+        toastManager.add({
+          id: "composer-send-blocked",
+          type: "warning",
+          title: blocked.title,
+          description: blocked.description,
+          ...(blocked.offerAccountSettings
+            ? {
+                actionProps: {
+                  children: "Open AI account settings",
+                  onClick: () => onOpenProviderSetup(providerSetupInstanceId),
+                },
+              }
+            : {}),
+        });
+        return;
+      }
+      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
         event?.preventDefault();
         return;
       }
@@ -3282,8 +3303,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       onTypingGuardSend,
       blurMobileComposerAfterSend,
       environmentId,
-      isSendDisabled,
       noProviderAvailable,
+      showProviderUnavailable,
+      sendDisabledReason,
+      providerSendBlockReason,
+      providerSetupInstanceId,
+      onOpenProviderSetup,
       onSend,
       followUpBehavior,
       phase,

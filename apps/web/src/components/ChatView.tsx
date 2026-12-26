@@ -4894,10 +4894,10 @@ export default function ChatView(props: ChatViewProps) {
     handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   }, [handleInteractionModeChange, interactionMode, interactionModeEnabled]);
   const openProviderSetup = useCallback(
-    (instanceId: ProviderInstanceId) => {
+    (instanceId?: ProviderInstanceId) => {
       void navigate({
         to: "/settings/providers",
-        search: { environmentId, instanceId },
+        search: instanceId ? { environmentId, instanceId } : { environmentId },
       });
     },
     [environmentId, navigate],
