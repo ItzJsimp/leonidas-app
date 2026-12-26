@@ -95,6 +95,12 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
   );
 
   const restart = useStableCallback(async () => {
+    // A team release that arrived during the pause would install instead. It waits until no agent runs.
+    if (readyLocalBuild(state) === null) {
+      void callPause("cancel");
+      setRestart({ phase: "idle", waiting: [] });
+      return;
+    }
     setRestart({ phase: "restarting" });
     await installDesktopUpdate();
     window.setTimeout(() => {

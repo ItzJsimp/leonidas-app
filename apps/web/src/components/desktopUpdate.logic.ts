@@ -190,7 +190,7 @@ export function resolveUpdatePill(
   // The owner turned local builds on, so the notice level of team releases does not hide them.
   if (
     state.localBuild !== undefined &&
-    state.status !== "downloaded" &&
+    state.downloadedVersion === null &&
     (state.localUpdateSha !== undefined || state.localBuild.state !== "idle")
   ) {
     return "local";
