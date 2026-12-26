@@ -2419,6 +2419,22 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               }
             />
             <LoginItemSettings />
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("keep-awake")}
+              description="The screen can still turn off."
+              settingKeys={["keepAwakeWhileAgentsWork"]}
+              control={
+                <ScopedSwitch
+                  settingKeys={["keepAwakeWhileAgentsWork"]}
+                  checked={settings.keepAwakeWhileAgentsWork}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ keepAwakeWhileAgentsWork: Boolean(checked) })
+                  }
+                  aria-label="Keep this computer awake while agents work"
+                />
+              }
+            />
             <MenuBarSettingsRow />
             <SettingsRow
               {...searchableSetting("time-format")}

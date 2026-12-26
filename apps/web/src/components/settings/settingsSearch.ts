@@ -248,6 +248,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["new thread project provider reasoning effort"],
   },
   {
+    id: "fallback-model",
+    title: "Fallback model",
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: ["New chats", "usage limit out of usage backup switch model quota"],
+  },
+  {
     id: "default-permissions",
     title: "Permissions",
     to: "/settings/threads",
@@ -572,6 +579,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["backup restore transfer sync json file share baseline"],
   },
   {
+    id: "keep-awake",
+    title: "Keep this computer awake while agents work",
+    to: "/settings/general",
+    scope: "environment-defaults",
+    searchTerms: ["sleep standby caffeine power idle long runs"],
+  },
+  {
     id: "start-with-computer",
     title: "Start with computer",
     to: "/settings/general",
@@ -883,6 +897,13 @@ export const SETTINGS_SEARCH_ITEMS = [
       "ai services and accounts",
       "providers agents cli codex claude cursor grok opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory endpoint arguments environment variables display name accent color custom favorite hidden auto compact",
     ],
+  },
+  {
+    id: "provider-auto-update",
+    title: "Update AI tools automatically",
+    to: "/settings/providers",
+    searchTerms: ["AI tools", "claude codex cli upgrade version install"],
+    providerSettingsOnly: true,
   },
   {
     id: "usage-providers",

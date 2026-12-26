@@ -264,6 +264,9 @@ usage limit**: **Wait for me**, **Continue automatically**, or **Pause until the
 On mobile, choose **Continue 2 minutes
 after reset** on the chat.
 
+To start new chats on another model while your usual one has no usage left, set **Settings → Chats →
+New chats → Fallback model**. A notice above the message box says so and lets you go back.
+
 Choose **Snooze this chat until the reset** to hide it until then. Snooze alone wakes
 the chat without a message. Providers without a reset time offer a manual retry.
 

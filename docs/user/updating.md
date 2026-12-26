@@ -36,6 +36,18 @@ The confirmation counts the running threads that the restarts will interrupt,
 and how many can resume afterwards. See **Continue threads after restarts**
 below.
 
+## AI tools update by themselves
+
+**Settings → AI accounts → AI tools → Update AI tools automatically** is on by default. Leonidas
+installs a new version of a tool, such as Claude or Codex, when:
+
+- The version has been the latest one for a day.
+- No agent worked on this computer in the last 31 minutes.
+- Leonidas can update the tool. A tool that you installed by hand stays as it is.
+
+A failed update is tried once more, a day later. Leonidas cannot see a tool that you use in your own
+terminal. Turn the setting off if you want to choose each update yourself.
+
 ## Before you update
 
 Server updates restart the connection and can interrupt active agents and

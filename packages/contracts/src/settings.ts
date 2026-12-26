@@ -1489,6 +1489,10 @@ export const ServerSettings = Schema.Struct({
   replyStyle: TrimmedNonEmptyString.pipe(
     Schema.withDecodingDefault(Effect.succeed(LEONIDAS_REPLY_STYLE_SLUG)),
   ),
+  /** Installs a new AI tool version after a day, when no agent on this computer works. */
+  autoUpdateProviders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Stops the computer from going to sleep while an agent works. The screen can still turn off. */
+  keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -1511,6 +1515,10 @@ export const ServerSettings = Schema.Struct({
   ),
   projectAutoPullOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  /** A new chat uses this model while its usual model has no usage left. Null keeps the usual one. */
+  fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   defaultModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1904,6 +1912,8 @@ export const ServerSettingsPatch = Schema.Struct({
   skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
+  autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
+  keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enableSharedBrowser: Schema.optionalKey(Schema.Boolean),
@@ -1919,6 +1929,7 @@ export const ServerSettingsPatch = Schema.Struct({
   projectAutoPullOverrides: Schema.optionalKey(
     Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
   ),
+  fallbackModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   /**
@@ -2055,7 +2066,12 @@ export function requiredScopesForServerSettingsPatch(
   let changesSettings = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (key === "providers" || key === "providerInstances" || key === "usageLimitSources") {
+    if (
+      key === "providers" ||
+      key === "providerInstances" ||
+      key === "usageLimitSources" ||
+      key === "autoUpdateProviders"
+    ) {
       changesProviders = true;
     } else {
       changesSettings = true;
