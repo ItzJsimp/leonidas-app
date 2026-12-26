@@ -31,8 +31,19 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $main = Split-Path -Parent (git -C $repo rev-parse --path-format=absolute --git-common-dir)
 git -C $main fetch -q origin main
 if ($LASTEXITCODE) { Write-Error 'fetch failed'; exit 1 }
-# The stager runs from the main checkout, so keep it on origin/main. ff-only never discards local work: it just fails.
-git -C $main merge --ff-only -q origin/main 2>$null
+# The rest runs from a clean checkout of origin/main that nobody edits. The main checkout can stay behind for
+# days when it holds unsaved work, and a task worktree disappears after its landing.
+$runner = Join-Path $root 'runner'
+if ($repo -ne $runner) {
+    if (-not (Test-Path -LiteralPath $runner)) { git -C $main worktree add -q --detach $runner origin/main 2>&1 | Out-Null }
+    else { git -C $runner checkout -q --detach --force origin/main 2>&1 | Out-Null }
+    $script = Join-Path $runner 'scripts/Watch-LocalRuntime.ps1'
+    if (-not (Test-Path -LiteralPath $script)) { Write-LocalStatus $root 'failed' 'The local build scripts could not update.'; exit 1 }
+    & $script -DryRun:$DryRun
+    exit $LASTEXITCODE
+}
+# Kept for people who read the main checkout. ff-only never discards local work: it just fails.
+git -C $main merge --ff-only -q origin/main 2>&1 | Out-Null
 
 # One landing per run, in its own process: the merge checks take minutes and must not hold the build.
 $due = Get-LocalChanges $root | Where-Object { $_.status -eq 'approved' -and [DateTime]::UtcNow - [DateTime]::Parse($_.approvedAt).ToUniversalTime() -ge $landAfter } | Select-Object -First 1
