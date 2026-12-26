@@ -1,421 +1,332 @@
 # Leonidas app
 
-Canonical engineering domain vocabulary for Leonidas. User-facing interface labels live separately in [docs/user/glossary.md](./docs/user/glossary.md).
+The words of the Leonidas project and what each one means here. For the words that users see in the app, read [docs/user/glossary.md](./docs/user/glossary.md).
 
 ## Language
 
-### Workspace and conversation
+### Workspace and chats
 
 **Environment**:
-One running server and the machine, credentials, workspace access, and state it owns.
-
-**Client**:
-A web, desktop, or mobile UI connected to an environment. The desktop app can also host a server.
+One running Leonidas server, with the computer, sign-ins, projects and data it owns.
 
 **Project**:
-An environment-local workspace record rooted at a directory.
-
-**Workspace root**:
-The project's base filesystem directory on the environment.
+A folder on one environment that you work on with agents. Its base folder is the workspace root.
 
 **Worktree**:
-A separate Git checkout a thread can use instead of the project's main checkout.
+A separate copy of the project's files on its own Git branch, so a chat does not change the main folder.
 
 **Thread**:
-The durable conversation and work history for a project. It survives provider process exits.
-_Avoid_: chat (in contracts and server code)
-
-**Thread search**:
-Finding threads by a word the user remembers, from the command palette or the sidebar. Each result shows the word highlighted in up to 3 snippets, newest first. A click opens the thread with the word highlighted. The match rule: every word must appear, and each word matches at the start of a word.
-_Avoid_: chat search, content search
-
-**Thread find**:
-The find bar inside one open thread (Ctrl+F). It highlights every use of the word and steps through them. Thread search opens it already filled with the word.
-_Avoid_: in-chat search, page find
-
-**Archive**:
-The shelf in the sidebar that holds settled threads. Search covers it. The older `archivedAt` state is merged into the shelf and is not a separate place.
-_Avoid_: archived thread, hidden thread
+The code name for a chat: one conversation with an agent, with its messages and work. Say "chat" to people and "thread" in code.
 
 **Project chat**:
-The one default thread for a project. The user talks to it for anything in that project. It answers quick asks in place, turns real work into tasks, and hands that work to helper threads or on-duty agents. Each turn it reads recent messages, open tasks and the project memory, never its full history.
-_Avoid_: lead, stream, main chat, home chat
-
-**Turn**:
-One user-to-agent cycle. Provider work can end before checkpoint and diff work settles.
-
-**Activity**:
-A non-message timeline item, such as a tool action, approval, or failure.
-
-**T3 home**:
-The base data directory. Runtime state normally lives under its `userdata` directory.
-
-### Teaching
-
-**ChatGPT dabbler**:
-The reference reader for every teaching surface. They have typed questions into ChatGPT, know no AI terms, and fear they will break something. Write for them in plain words and short sentences.
-
-**Guide**:
-One record per feature in `apps/web/src/teach/guides.ts`: id, page, name, line, optional picture, 1 to 3 pro moves, optional help questions. The hover card, tour, Help and update spotlight all read it, so nobody writes the same text twice.
-
-**Hover card**:
-The short guide line shows first on a tab, a sidebar heading or a named feature. The full card grows 1 second later, by hover or by keyboard focus. A small button keeps the plain short tooltip.
-
-**Word help**:
-Marks hard words in an AI reply and explains each one in a card, at the reader level the user picks: New, Learning or Pro.
-
-**Word entry**:
-One hard word in the shipped list: the term, its other forms, the lowest reader level that needs it, a plain meaning and one example.
-
-### Orchestration
-
-**Command**:
-A request to change domain state. Accepting it does not mean its side effects have finished.
-
-**Event**:
-A persisted fact produced by a command.
-
-**Orchestrator**:
-The service that serializes commands and decides their events from current state, without I/O.
-
-**Projection / read model**:
-A persisted view of current state, committed in the same transaction as the events that change it.
-
-**Command receipt**:
-A durable record of a command's result, used to make retries idempotent.
-
-**Outbox effect**:
-Side-effect intent committed with the events, such as starting a provider turn or capturing a checkpoint.
-
-**Effect worker**:
-The worker that runs outbox effects after commit and feeds their results back as commands.
-
-**RPC policy**:
-The scope and metrics category declared on each WebSocket RPC definition.
-
-### Providers and checkpoints
-
-**Provider**:
-The agent runtime Leonidas controls, such as Codex or Claude Code.
-
-**Driver**:
-The integration for a provider kind.
-
-**Provider instance**:
-One configured provider, with its own settings and lifecycle. Multiple instances can use the same driver.
-
-**Adapter**:
-The boundary translating a provider's native protocol into Leonidas operations and events.
+The one main chat of a project, which answers quick questions and gives larger work to helpers. It is off by default.
+_Avoid_: main chat, lead
 
 **Session**:
-The provider runtime attached to a thread. A session can be stopped and resumed without deleting the thread. A handoff ends one session and starts the next in the same thread. Users see each one as "Session N of M".
+One stretch of a chat between handoffs. A chat can hold several sessions.
 
-**Runtime mode**:
-The thread's permission policy.
+**Turn**:
+One message from the user and all the work the agent does to answer it.
 
-**Interaction mode**:
-How the agent approaches the task, such as planning. Separate from permission policy.
+**Thread search**:
+The search across all chats, from the command palette or the sidebar.
+_Avoid_: thread find
 
-**Checkpoint**:
-A saved workspace state used for diffs and restore, stored as a hidden Git ref.
+**Thread find**:
+The Ctrl+F bar that finds words inside one open chat.
+_Avoid_: thread search
 
-**Checkpoint baseline**:
-The workspace state captured before the work being compared.
+**T3 home**:
+The folder that holds the app's data, `~/.t3` by default. The name comes from T3 Code, the project that Leonidas is built on.
 
-**Turn diff**:
-The workspace changes attributed to one turn.
+### Sidebar
 
-### Pull requests
-
-**Pull request link**:
-A persisted thread association identified by host, repository, and number. Links can cross projects within an environment and carry a server-maintained snapshot.
-
-**Pull request sync**:
-The worker that refreshes each distinct linked review once per cadence and discovers native stack layers. Explicit refreshes and failed stack reads trigger another read.
-
-**Current pull request**:
-The link used by single-review controls and older clients. Open work takes precedence; a completed single chain points at its top layer. Unrelated terminal links use the latest update.
-
-### Composer and context
-
-**Model traits**:
-The resolved option set for one model on one provider, including effort, speed, prompt-driven ultrathink, and explicit dispatch options.
-
-**Composer session**:
-The live input state for one active chat or draft, including its draft text, selected model, attachments, and send state.
-
-**Context record**:
-The typed payload behind a composer chip, keyed by `contextId`. It never holds raw attachment bytes.
-
-**Context reference**:
-One occurrence of a record in message text using a `t3-context://v1/` link. Several references can share one record.
-
-**Attachment binding**:
-The link from an image or file record to its server-owned attachment. Its attachment ID can change without changing `contextId`.
-
-**Attachment inventory**:
-The ordered image records shown as thumbnails above the prose, including images with no inline references.
-
-**Composer tray**:
-The one rounded card joined to the top of the composer. It holds a header line of chips, up to three rows (notices and activity), and an overflow row, while an approval or question fills the tray alone.
-_Avoid_: notice card, banner stack, drawer, shoulder tabs
-
-**Notice**:
-A row in the composer tray that may need action, such as a usage warning or a failed clone. A notice can be dismissed.
-_Avoid_: pill, banner, toast
-
-**Info row**:
-An information-only notice in the composer tray that needs no action now, such as an expired cache or a branch change. Info rows fold into one summary chip.
-_Avoid_: note (collides with Scribe notes and saved item notes), quiet notice, info banner
-
-### Prompt cache and context recovery
-
-**Expired thread**:
-A thread whose provider prompt cache has expired, so the next message pays full price to reread context. A thread with no reported cache lifetime is never expired.
-_Avoid_: stale thread, cold thread, dead chat
-
-**Cache filter**:
-A sidebar choice of `All`, `Cached`, or `Expired` that hides threads by whether their prompt cache has expired. It removes rows, whereas a sort only reorders them.
-_Avoid_: stale filter, cache sort
-
-**Keep-warm**:
-A per-thread switch that sends cheap pings for a fixed time so the prompt cache does not expire.
-_Avoid_: keep-alive, cache refresh
-
-**Digest**:
-A saved rolling summary of a thread, updated in the background at no provider quota cost. Writes the handoff brief when the outgoing agent cannot (cold cache or no quota).
-_Avoid_: compact summary
-
-**Light copy**:
-A forked child thread seeded with the parent's digest and newest messages instead of the full provider session history.
-_Avoid_: full fork
-
-**Handoff**:
-The one context action: end the thread's current session and start a new session in the same thread, seeded with a handoff brief. The same path carries context when the user switches provider or model.
-_Avoid_: compact, new chat, resume from digest
-
-**Handoff brief**:
-The small plain-text summary the outgoing agent writes for the next session: goal, settled decisions, current state, next steps, files and open questions. Always loaded by the next session.
-_Avoid_: digest, resume prompt, summary
-
-**Deep notes**:
-Longer notes written with the handoff brief: decisions with their reasons, dead ends and open doubts. The next session loads them only on request.
-_Avoid_: long brief, full brief
-
-**Early save**:
-Writing the handoff brief and deep notes while an idle thread's prompt cache is still warm, so a later handoff never sends a turn to a cold session.
-_Avoid_: idle handoff, pre-handoff
-
-**Compaction**:
-A provider's own in-place compression of a session's history. In Leonidas it is only an engine backstop: users hand off instead.
-_Avoid_: light copy, handoff
-
-**Project memory**:
-A small per-project file of durable facts and preferences. The project chat and every thread in the project read it at turn start. It never lives in the project's repository.
-_Avoid_: context, notes, brief
-
-### Sidebar and thread views
-
-**Last message from you**:
-The canonical sidebar sort and activity timestamp: the latest user message time, falling back to `updatedAt` then `createdAt` when a thread has no user messages.
-_Avoid_: updated at, modified time, last activity
-
-**Status lane**:
-One group in the sidebar Status view: `Needs attention` (approval, input, failed, limit, or woke from snooze), `Working`, `Finished` (done and not yet seen), or `Earlier` (seen).
-_Avoid_: bucket, Running, Needs you (reserved for Tasks), Ready to review, Recent
+**Archive**:
+The sidebar shelf for chats that are done. The code calls these threads settled, and thread search still finds them.
 
 **Working shelf**:
-The collapsible sidebar section that holds working chats at the bottom of the active list across views when enabled. (Settings UI currently labels this "Working section".)
-_Avoid_: in-progress list
+The collapsible sidebar section that holds chats where an agent works now. Settings call it "Working section".
 
-**Group by / Sort by**:
-Group by splits the list into headed groups (`None`, `Date`, `Status`, `Project`, `Account`). Sort by orders chats inside a group or flat list (`Last message from you`, `Created`, `Manual`), where `Manual` is a sort order without groups.
-_Avoid_: view mode, classic
+**Status group**:
+One group in the sidebar when chats are grouped by status: Needs attention, Working, Finished or Earlier.
+_Avoid_: lane, needs you (that is for requests)
 
-### Tasks and requests
+### Composer
 
-**Task**:
-One work item on the task board, regardless of whether it comes from an AIOS markdown card, the native board store, or a GitHub issue.
+**Composer**:
+The box where you type a message to an agent.
 
-**Card**:
-An AIOS markdown task file (`tasks/<slug>.md`) with YAML frontmatter and a `## Done when` checklist.
-_Avoid_: ticket
+**Composer tray**:
+The card joined to the top of the composer. It shows notices, activity and approval questions.
+_Avoid_: banner stack, drawer
 
-**Request**:
-A task waiting on a human answer (`approval`, `question`, `review`, or `manual`). Clearing the answer resolves the request without closing the task unless specified.
+**Notice**:
+A row in the composer tray that tells the user something, such as a usage warning. An info row is a notice that needs no action.
+_Avoid_: banner, toast
 
-**Needs you**:
-The Tasks page tab and feed priority for open `Request` tasks waiting on a human decision or step. Distinct from the sidebar `Needs attention` status lane.
+### Handoffs and prompt cache
 
-**Gate**:
-A single checkable item in a task's `## Done when` checklist that gates completion.
-_Avoid_: sub-task (unless backed by a child card)
+**Handoff**:
+A transfer of work to a fresh AI, with a short summary of the goal, state and next steps. The app does it inside one chat, and a file in `handoff-docs/` does it between chats.
+_Avoid_: compaction
 
-**Verify**:
-A runnable command or check attached to a task card to prove its outcome.
+**Handoff brief**:
+The short summary that starts the next session: goal, decisions, current state and next steps. Deep notes hold the longer reasons, and an early save writes both before the prompt cache expires.
 
-**Lane**:
-The delegation executor lane assigned to a card (`hermes`, `leonidas`, `grill`, `draft`, or `human`). Distinct from sidebar `Status lane`.
+**Digest**:
+A saved summary of a chat that the app updates in the background without using provider quota.
+_Avoid_: handoff brief
 
-**Retired task**:
-A task closed as no longer wanted (`retired`) rather than deleted from disk, preserving history and links.
-_Avoid_: deleted task
+**Light copy**:
+A new chat that starts from another chat's digest and newest messages, not its full history.
 
-**Stopping point**:
-The short "where work stopped and what comes next" section on a task. The agent writes it. When the agent did not, it is filled from the thread's digest when the thread goes idle.
-_Avoid_: handoff (a transfer prompt), digest (a thread summary), status
+**Compaction**:
+The provider's own way to shorten a session's history in place. In Leonidas it is only a backup for a handoff.
+_Avoid_: handoff
 
-**Live plan**:
-The thread's current step plan. It holds the agent's latest to-do steps, in their current state only, with no revision history. When the thread links to a card, the card's gates show on top, with the steps nested under them. The first open gate is the current step. The agent starts each to-do line with "Gate N:", and a line with no prefix goes under the first open gate.
-_Avoid_: checklist, steps, progress
+**Expired thread**:
+A thread whose prompt cache has expired, so the next message pays full price to read the context again. The cache filter in the sidebar shows or hides these threads.
+_Avoid_: stale thread, cold thread
 
-**Proof close**:
-A task closes with no human look when every gate is ticked with evidence, its verify check passes, and its code is on the main branch.
-_Avoid_: auto-done, auto-approve
+**Keep-warm**:
+A switch on a chat that keeps its prompt cache from expiring for a set time.
 
-**Daily review**:
-The once-a-day batch of tasks that need human eyes (no full proof, risky, or disputed), plus a short digest of what closed by proof.
-_Avoid_: review queue, inbox
+### Agents and subagents
 
-**Now view**:
-The one screen across all projects that shows what waits on the user, what runs, and the top-ranked tasks for the user's time and energy. The project chat and the Tasks tab use the same ranking.
-_Avoid_: dashboard, today view, focus view
+**Agent**:
+Any AI that does work in a chat, as the main AI or as a subagent.
 
-### Subagents and workflows
+**Orchestrator**:
+The lead agent that plans the work, gives parts to subagents and combines the results.
+_Avoid_: orchestrator service (that is the server part)
 
 **Subagent**:
-An orchestration-tracked child execution record attached to a parent thread (`OrchestrationV2Subagent`). Presented in user-facing UI as a "helper".
-_Avoid_: worker (ambiguous with effect worker)
+An agent that does one part of the work for another chat, in its own child thread. The app shows it to users as a "helper".
+_Avoid_: worker (that is the effect worker)
 
-**Child thread**:
-A separate persisted thread linked to a parent thread by lineage (`subagent` or `fork`).
+**Harness**:
+The app around a model that gives it tools, rules and memory, such as Claude Code. Leonidas is one too, and it runs other harnesses.
 
 **Workflow**:
-A server-owned delegated multi-step execution tracked on a subagent run (`orchestration.v2.workflow.stop`).
-_Avoid_: composer flow
+The way that a kind of work gets done from start to finish: its steps, tools and checks.
+_Avoid_: subagent workflow (that is a script)
 
-**Composer flow**:
-A client-side multi-step UI action sequence in the composer (such as queuing, forking, or handoff preparation), distinct from server `Workflow`.
+**Subagent workflow**:
+A script that runs many subagents in set steps and reports back to one chat.
 
-**Pending background work**:
-In-flight background commands or subagents that will report back into a thread's next turn.
+**Grill**:
+An interview in which an agent asks questions until a plan or idea is clear. The `grill-me` skill runs it.
 
 **Spawn trigger**:
-One of 5 cases where an agent starts a subagent without a user request: wide search or reading, independent slices, a read-only second opinion, long runs, planned execution. The rule text is in `orchestrationInstructions.ts`.
-
-**Planned execution**:
-The spawn trigger where the parent plans and scopes the work, a cheap subagent executes it, and the parent runs the card's checks, then reads the diff, before it reports done.
-
-**Cheap tier**:
-Models with an output price under $5 per million tokens at low or medium effort. A subagent uses the cheapest model that fits its spawn trigger.
+One of 5 cases in which an agent may start a subagent without a request: wide search, independent parts, a second opinion, a long run or planned execution. In planned execution the lead agent plans, a cheap subagent builds, and the lead agent checks the result.
 
 **Model ranking**:
-The ordering of ready models by cost and fit for a spawn trigger. Agents read it from `leo_rank_models`. The user bans or pins models in Settings or in the AIOS `model-tiers.json`.
+The list of ready models ordered by cost and fit for a spawn trigger. The cheap tier is its low-price group.
 
-**Pareto line**:
-The model and effort pairs where no other pair scores higher for the same or lower cost.
-_Avoid_: best value, sweet spot
+### Providers
 
-**Model auto-pick**:
-A model picker choice that sets the model and effort for a new chat from its first prompt and the Pareto line.
-_Avoid_: Auto-pick (that picks skills), smart model, auto model, router
+**Provider**:
+The AI service that runs an agent, such as Claude or Codex.
 
-**Drift alert**:
-A notice that a chat has outgrown its model and effort. It offers a fresh chat on a stronger pick, with a handoff.
-_Avoid_: escalation, model switch
+**Provider instance**:
+One AI account set up in Leonidas. Several accounts can use the same provider.
 
-**Start load**:
-The input tokens a chat holds before the agent's first reply: system prompt, instruction files, tool lists and hooks.
-_Avoid_: harness overhead, system prompt size
+**Runtime mode**:
+The permission level of a chat: what the agent can do without asking, up to full access.
+_Avoid_: interaction mode
 
-**Quality loop**:
-A loop inside one run: the builder agent finishes, checks and a cheap critic score the work against a checklist, and the builder fixes the top findings without a human.
-_Avoid_: review loop (Reviewer is a board stage), self-review, QA pass
+**Interaction mode**:
+Whether the agent works normally or only makes a plan.
+_Avoid_: runtime mode
+
+**Checkpoint**:
+A saved state of the project files that a chat can compare with or go back to.
+
+### Tasks
+
+**Task**:
+One piece of work on the task board. It can come from a card, the app itself or a GitHub issue.
+
+**Card**:
+The markdown file that holds a task in an AIOS, with its status and its `## Done when` list.
+_Avoid_: ticket
+
+**Gate**:
+One check that must pass before a task can close, written as a checkbox under `## Done when`. An approval gate also waits for a yes from the user.
+
+**Request**:
+A task that waits for a human answer, such as an approval or a question. Open requests show under "Needs you" on the Tasks page.
+
+**Lane**:
+Who does a task card: Hermes, Leonidas, a grill first, a draft, or a human.
+_Avoid_: status group (that is a sidebar group), stage
+
+**Stopping point**:
+The note on a task that says where work stopped and what comes next.
+_Avoid_: handoff
+
+**Live plan**:
+The agent's current step list for a chat, shown under the gates of its card.
+
+**Proof close**:
+The automatic close of a task when every gate is ticked, its check passed and its code is on `main`.
+
+**Daily review**:
+The once-a-day list of tasks that need a human look, with a summary of what closed by proof.
+
+**Retired task**:
+A task that is no longer wanted. It is closed but its file stays, so history and links still work.
+_Avoid_: deleted task
 
 ### Agents & board
 
-**Agent**:
-A named definition with a model, tools, skills and limits. A chat can call it, and a Duty can run it in the background.
+**Saved agent**:
+A named agent with its own model, tools, skills and limits, kept on the Agents page.
 _Avoid_: subagent (in UI text), worker, bot
 
 **Duty**:
-The standing job of an agent: which cards it takes, when it wakes and its autonomy level.
-_Avoid_: lane, job, cron, shift
-
-**On duty**:
-The state of an agent whose Duty is switched on. It takes cards in the background while Leonidas runs, also with the window closed.
-_Avoid_: always-on, active, enabled
-
-**Assignee**:
-The one agent or person named on a card as its owner. An on-duty agent also takes unassigned cards that match its Duty.
-_Avoid_: owner, claimer
+The standing job of a saved agent: which cards it takes, when it wakes and how much it can finish alone. An agent is on duty while its Duty is switched on.
+_Avoid_: lane, job, cron, shift, always-on, active, enabled, claimer, owner
 
 **Autonomy level**:
-Stop at review or Full finish. Set per agent; a card can force Stop at review.
+How far a saved agent goes alone: Stop at review, or Full finish.
 _Avoid_: autopilot, trust mode, permission mode
 
+**Stage**:
+One column of the task board, such as To do, Review or Land.
+_Avoid_: lane, step, phase
+
 **Reviewer**:
-An agent whose Duty owns the Review stage. It checks one card's work before the card lands.
+A saved agent whose Duty is to check a card's work before it lands.
 _Avoid_: checker, verifier, QA
 
 **Steward**:
-The 24/7 board supervisor. Free script checks find duplicates, card loops, stuck runs and bad routing; an agent wakes only for a judgment call.
+The background supervisor of the task board. It looks for duplicate cards, stuck runs and cards that go in circles.
 _Avoid_: reviewer, dispatcher, lead, board keeper
 
-**Stage**:
-One board column that a Duty can own, such as To do, Review or Land. A card moves stage to stage.
-_Avoid_: lane, step, phase
+### Shipping
+
+**Land**:
+To get finished work into `main`. Each landing ships a release.
+
+**Merge queue**:
+The line of finished branches that are checked and added to `main` one at a time. See [Invoke-MergeQueue.ps1](./scripts/Invoke-MergeQueue.ps1).
 
 ### Automations and saved items
 
-**Scheduled task**:
-A per-project recurring or webhook-triggered schedule that launches a thread on an interval, cron expression, or HTTP hook.
-
 **Automation**:
-An entry in the app or AIOS automation register (such as a watcher, digest generator, daemon, git hook, or OS scheduled task).
+Anything that runs without a person starting it, such as a scheduled task, a Git hook or a watcher.
+
+**Scheduled task**:
+A saved prompt that starts a chat on a schedule or when a webhook calls it.
 
 **Saved item**:
-A reusable `prompt` or `note` stored in the saved items library that can be launched into a thread, scheduled, or promoted to a board task.
-_Avoid_: snippet, Scribe notes
+A prompt or note kept in the app to use again.
 
-### Images
-
-**Image source**:
-A generation backend configured for the Images tab (local ComfyUI or a cloud provider such as OpenRouter).
-
-**Spend cap**:
-A daily, weekly, or monthly USD limit enforced by `ImageService` before paid cloud generation runs (default $5/month).
-
-**Image approval**:
-The user setting (`approval.required` and `approval.seen` in `images/approval.json`) controlling whether agents ask before generating images (default on, once per chat, can be toggled in Settings or on first prompt). A model install always asks.
-
-### Scribe dictation
-
-**Dictation preview**:
-Muted inline streaming text shown inside the chat composer at the caret during an active Scribe take before final polish commits editable text into the draft.
-_Avoid_: ghost text, live transcript, interim preview
-
-**Composer capture**:
-The short-lived focus lease held by Leonidas Chat when the chat route is in focus and no other editable control owns the cursor, claiming a Scribe dictation take so it streams into the composer and suppresses OS paste.
-_Avoid_: focus lock, dictation hijack
+### Side panel, images and dictation
 
 **Surface**:
-One pane in a thread's right panel, such as a browser, a diff, a terminal or a file. You add a Surface from the plus button.
+One pane in the right panel of a chat, such as a browser, a diff, a terminal or a file.
 _Avoid_: tab, panel
 
 **Browser**:
-The Surface that shows a web page in real Chromium, with an address bar and tabs. It exists to preview your app and to pick elements for chat. It does not replace your daily browser.
-_Avoid_: preview, web view
+The surface that shows a web page, to preview an app and pick elements for a chat.
+_Avoid_: preview
 
-**Clean session**:
-A browser session with no saved logins or cookies, deleted when you close the app. Agents use it for first-run tests. The app calls it Incognito.
-_Avoid_: private mode
+**Incognito**:
+A browser window in the app with no saved logins, deleted when the app closes. Agents use it to test the app as a first-time user.
 
-### Settings
+**Image source**:
+A service that makes images for the Images tab, on this computer or in the cloud.
+
+**Leonidas Scribe**:
+The speech-to-text app that works with Leonidas. It types what you say and records meetings.
+
+**Dictation preview**:
+The muted text that Scribe shows in the composer while you still speak.
+_Avoid_: ghost text, live transcript
+
+**Composer capture**:
+The state in which a Scribe dictation goes into the Leonidas composer and not into another app.
+
+### Settings and help
 
 **Setting**:
-A user choice that persists. A choice earns a setting only when it is a real personal preference with no single best answer for most users. All other behavior ships as one hardcoded best value.
-_Avoid_: option, preference (as synonyms for Setting)
+A saved user choice that has no single best answer for most users. An advanced setting stays hidden until the user turns on "Show advanced settings".
 
-**Advanced setting**:
-A setting for rare tuning. It stays hidden until the user turns on the one app-wide "Show advanced settings" switch.
+**Game Mode**:
+The switch that tells agents the user is playing a game. Agents work as normal unless the strict level is on, which stops heavy work.
+
+**New user**:
+The reader for all help text in the app. They have typed questions into ChatGPT, know no AI terms and fear that they will break something.
+
+**Guide**:
+The plain-language text that explains one feature. The hover card, the tour, Help and the update spotlight all show it.
+
+**Word help**:
+The feature that marks hard words in an AI reply and explains each one in a card. Each explained word is a word entry.
+
+### Engine words
+
+Names from the server and app code. Use them in code work, not in replies to the user.
+
+**Command**:
+A request to change saved state. An accepted command does not mean its follow-up work is done.
+
+**Event**:
+A saved fact that a command produced.
+
+**Command receipt**:
+The saved result of a command, which makes a retry safe.
+
+**Orchestrator service**:
+The server part that takes commands one at a time and decides which events they produce.
+_Avoid_: orchestrator (that is the lead agent)
+
+**Projection / read model**:
+A saved view of current state, built from events.
+
+**Outbox effect**:
+A follow-up action saved together with the events, such as starting a provider turn.
+
+**Effect worker**:
+The server worker that runs outbox effects and reports their results as new commands.
+
+**RPC policy**:
+The permission scope and metrics category declared for each WebSocket call.
+
+**Driver**:
+The integration for one kind of provider.
+
+**Adapter**:
+The layer that translates one provider's own protocol into Leonidas commands and events.
+
+**Model traits**:
+The options that apply to one model on one provider, such as effort and speed.
+
+**Checkpoint baseline**:
+The checkpoint taken before the work that a diff compares.
+
+**Turn diff**:
+The file changes that belong to one turn.
+
+**Pull request link**:
+The saved connection between a thread and one pull request. A thread can have several.
+
+**Pull request sync**:
+The server worker that refreshes the status of linked pull requests.
+
+**Current pull request**:
+The one linked pull request that a thread shows when there is room for only one.
+
+**Context record**:
+The data behind one chip in the composer, such as a file or an image.
+
+**Context reference**:
+One mention of a context record in the message text. Several mentions can share one record.
+
+**Attachment binding**:
+The connection from a context record to its uploaded file on the server.
+
+**Pending background work**:
+Commands or subagents that still run and will report back to the thread.
