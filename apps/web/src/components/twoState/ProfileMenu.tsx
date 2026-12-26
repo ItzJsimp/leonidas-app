@@ -35,6 +35,7 @@ export function ProfileMenu({ onLeave }: { readonly onLeave?: (() => void) | und
         render={
           <button
             type="button"
+            data-profile-menu=""
             aria-label={`${name}. Workspaces, settings and help`}
             className="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-row-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none max-sm:h-11 pointer-coarse:h-11 [-webkit-app-region:no-drag]"
           />
