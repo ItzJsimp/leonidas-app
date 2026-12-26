@@ -66,7 +66,6 @@ import {
   BrainIcon,
   BriefcaseIcon,
   ChartNoAxesColumnIcon,
-  LayoutDashboardIcon,
   InboxIcon,
   LifeBuoyIcon,
   MessageSquareWarningIcon,
@@ -88,6 +87,7 @@ import {
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
+  RadarIcon,
   RotateCcwIcon,
   SettingsIcon,
   SparklesIcon,
@@ -2656,8 +2656,8 @@ function OpenCommandPaletteDialog(props: {
       "attention",
       "limits",
     ],
-    title: "Open Home",
-    icon: <LayoutDashboardIcon className={ITEM_ICON_CLASS} />,
+    title: "Open Command Center",
+    icon: <RadarIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/command-center" });
     },

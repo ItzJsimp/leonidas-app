@@ -61,7 +61,7 @@ describe("ColumnNav", () => {
     expect(rows()).toEqual([
       "New chat",
       "New project",
-      "Home",
+      "Command Center",
       "Notifications, 3 need you",
       "Tasks",
       "More",
@@ -102,7 +102,7 @@ describe("ColumnNav", () => {
       expect(rows()).toEqual([
         "New chat",
         "New project",
-        "Home",
+        "Command Center",
         "Notifications, 3 need you",
         "Mail",
         "More",

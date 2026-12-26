@@ -89,9 +89,9 @@ const under = (pathname: string, base: string) =>
 
 /** Business tabs (Marketing, Content, Team) show for a business workspace or one switch each. */
 const MAIN: readonly RailItem[] = [
-  // The first group holds the two main tabs: Chat first, then Home (Jake, 2026-11-18).
+  // The first group holds the two main tabs: Chat first, then Command Center (Jake, 2026-11-18).
   { ...item("home", "chat", "Leonidas Chat", "/"), short: "Chat" },
-  item("home", "command-center", "Home", "/command-center"),
+  item("home", "command-center", "Command Center", "/command-center"),
   item("work", "today", "Today", "/today"),
   item("work", "inbox", "Notifications", "/inbox"),
   item("work", "mail", "Mail", "/mail"),

@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams } from "@tanstack/react-router";
-import { BellIcon, LayoutDashboardIcon, ListChecksIcon, MessageSquareIcon } from "lucide-react";
+import { BellIcon, ListChecksIcon, MessageSquareIcon, RadarIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { resolveThreadRouteTarget } from "~/threadRoutes";
@@ -13,7 +13,7 @@ import { useTwoStateCounts } from "./useTwoStateData";
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   chat: MessageSquareIcon,
-  "command-center": LayoutDashboardIcon,
+  "command-center": RadarIcon,
   tasks: ListChecksIcon,
   inbox: BellIcon,
 };
@@ -22,7 +22,8 @@ const TAB_CLASS =
   "group/tab relative flex min-h-12 min-w-0 flex-1 items-center justify-center outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 
 /**
- * The phone's bottom tab bar: Chat, Home, Tasks and Alerts. The menu button at the top left opens the drawer.
+ * The phone's bottom tab bar: Chat, Command Center, Tasks and Notifications. The menu button at the
+ * top left opens the drawer.
  * It sits at the bottom of the flex column, so the keyboard covers it like any bottom bar.
  */
 export function PhoneTabBar() {
@@ -69,7 +70,7 @@ export function PhoneTabBar() {
         const common = {
           className: cn(TAB_CLASS, tone(on)),
           "aria-current": on ? ("page" as const) : undefined,
-          "aria-label": tab.id === "inbox" ? railLinkLabel("Alerts", badge) : tab.label,
+          "aria-label": tab.id === "inbox" ? railLinkLabel(tab.label, badge) : tab.label,
         };
         // Chat returns to the last chat, as the rail does.
         return tab.id === "chat" && lastThread ? (

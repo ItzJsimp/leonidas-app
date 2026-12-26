@@ -23,6 +23,7 @@ import {
   MicIcon,
   NotebookPenIcon,
   PaperclipIcon,
+  RadarIcon,
   SettingsIcon,
   ShieldAlertIcon,
   SunIcon,
@@ -81,7 +82,7 @@ import { useTwoStateStore } from "./twoStateStore";
 import { useTwoStateCounts } from "./useTwoStateData";
 
 export const ICONS: Readonly<Record<string, LucideIcon>> = {
-  "command-center": LayoutDashboardIcon,
+  "command-center": RadarIcon,
   chat: MessageSquareIcon,
   scribe: MicIcon,
   meetings: AudioLinesIcon,

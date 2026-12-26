@@ -301,9 +301,9 @@ describe("chat panel pins", () => {
 describe("columnTabs", () => {
   const all = { business: true, builder: true, scribe: true };
 
-  it("pins Home, Notifications and Tasks at first", () => {
+  it("pins Command Center, Notifications and Tasks at first", () => {
     const { pinned } = columnTabs(railItems(all).main, DEFAULT_COLUMN_PINS);
-    expect(pinned.map((item) => item.label)).toEqual(["Home", "Notifications", "Tasks"]);
+    expect(pinned.map((item) => item.label)).toEqual(["Command Center", "Notifications", "Tasks"]);
   });
 
   it.each([
