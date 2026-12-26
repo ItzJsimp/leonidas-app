@@ -350,4 +350,7 @@ One mention of a context record in the message text. Several mentions can share 
 The connection from a context record to its uploaded file on the server.
 
 **Pending background work**:
-Commands or subagents that still run and will report back to the thread.
+Commands or subagents that still run and will report back to the thread. The chat shows Waiting and sits with the working chats until the work ends.
+
+**Service command**:
+A command that runs until someone stops it, such as a dev server. A chat never waits for it. The other kind is a task command.

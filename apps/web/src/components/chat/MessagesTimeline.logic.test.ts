@@ -312,32 +312,29 @@ describe("work entry labels", () => {
     );
   });
 
-  it("keeps command summaries compact without replacing the full command in expanded rows", () => {
+  it("names a command in plain words and keeps the full command for expanded rows", () => {
     const commandEntry = { ...entry, command: "vp test run", detail: "All tests passed" };
-    expect(liveWorkEntryLabel(commandEntry, undefined, true)).toBe("Running vp");
-    expect(liveWorkEntryLabel(commandEntry, undefined, false)).toBe("Ran vp");
-    expect(workEntryDisplayLabel(commandEntry, undefined)).toBe("vp test run");
+    expect(liveWorkEntryLabel(commandEntry, undefined, true)).toBe("Run tests");
+    expect(workEntryDisplayLabel(commandEntry, undefined)).toBe("Run tests");
+    expect(commandEntry.command).toBe("vp test run");
   });
 
-  it("summarizes the program inside a shell wrapper while preserving the expanded command", () => {
+  it("names what the script inside a shell wrapper does while preserving the expanded command", () => {
     const command = "/bin/zsh -lc 'vp test run apps/web/src/session-logic.test.ts'";
     const commandEntry = { ...entry, command };
-    expect(liveWorkEntryLabel(commandEntry, undefined, true)).toBe("Running vp");
-    expect(liveWorkEntryLabel(commandEntry, undefined, false)).toBe("Ran vp");
-    expect(workEntryDisplayLabel(commandEntry, undefined)).toBe(
-      "vp test run apps/web/src/session-logic.test.ts",
-    );
+    expect(liveWorkEntryLabel(commandEntry, undefined, true)).toBe("Run tests");
+    expect(workEntryDisplayLabel(commandEntry, undefined)).toBe("Run tests");
     expect(commandEntry.command).toBe(command);
   });
 
   it.each([
-    ["inProgress", "Running vp", "Running vp"],
-    ["completed", "Running vp", "Ran vp"],
-    ["failed", "Failed vp", "Failed vp"],
-    ["declined", "Declined vp", "Declined vp"],
-    ["stopped", "Stopped vp", "Stopped vp"],
+    ["inProgress", "Run tests", "Run tests"],
+    ["completed", "Run tests", "Run tests"],
+    ["failed", "Failed: Run tests", "Failed: Run tests"],
+    ["declined", "Declined: Run tests", "Declined: Run tests"],
+    ["stopped", "Stopped: Run tests", "Stopped: Run tests"],
   ] as const)(
-    "uses present tense for a live %s command and the outcome once it is no longer live",
+    "adds the outcome of a %s command only when it did not succeed",
     (toolLifecycleStatus, liveLabel, settledLabel) => {
       const commandEntry = {
         ...entry,
@@ -2867,7 +2864,7 @@ describe("deriveMessagesTimelineRows", () => {
     expect(rows.find((row) => row.kind === "work")).toMatchObject({
       groupedEntries: [{ id: "completed-command", command: "rg toolCall" }],
       isExpandedToolGroup: false,
-      displayLabel: "rg toolCall",
+      displayLabel: 'Search for "toolCall"',
     });
   });
 
@@ -4474,7 +4471,7 @@ describe("v2 run and attempt history", () => {
     expect(stoppedRows.map((row) => row.id)).toEqual(["stopped-command-entry", "interrupt-result"]);
     expect(stoppedRows[0]).toMatchObject({
       kind: "work",
-      displayLabel: "sleep 90 && echo slept",
+      displayLabel: "Wait",
     });
   });
 });
