@@ -9,11 +9,11 @@ import { ensureTrustedSnapShotSender } from "./snapShot.ts";
 
 export const startSnip = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.START_SNIP_CHANNEL,
-  payload: Schema.Void,
+  payload: Schema.NullOr(Schema.String),
   result: DesktopSnipResult,
-  handler: Effect.fn("desktop.ipc.snip.start")(function* (_, event) {
+  handler: Effect.fn("desktop.ipc.snip.start")(function* (id, event) {
     yield* ensureTrustedSnapShotSender(event);
-    return yield* (yield* DesktopSnip.DesktopSnip).start;
+    return yield* (yield* DesktopSnip.DesktopSnip).start(id);
   }),
 });
 

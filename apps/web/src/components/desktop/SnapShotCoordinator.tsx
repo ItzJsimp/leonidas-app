@@ -260,40 +260,43 @@ export function SnapShotCoordinator() {
     [captureSound],
   );
 
-  // The capture shortcut can open the snip overlay instead of saving the active window.
-  const runShortcutSnip = useCallback(async () => {
-    const snipBridge = getDesktopSnipBridge();
-    if (!snipBridge) return;
-    // Pin an existing draft now. A new draft would navigate the window before the snip ends.
-    const current = lastTargetRef.current;
-    const pinned = current ? resolveExistingSnapShotTarget(current, routeThreadRef) : null;
-    try {
-      const file = snipResultToFile(await snipBridge.startSnip());
-      if (!file) return;
-      const resolved = pinned ?? (await resolveCaptureTarget());
-      const target = resolved ? resolveExistingSnapShotTarget(resolved, routeThreadRef) : null;
-      if (!target) {
+  // The desktop app starts a hotkey snip by itself. This waits for the image and attaches it.
+  const runShortcutSnip = useCallback(
+    async (id: string) => {
+      const snipBridge = getDesktopSnipBridge();
+      if (!snipBridge) return;
+      // Pin an existing draft now. A new draft would navigate the window before the snip ends.
+      const current = lastTargetRef.current;
+      const pinned = current ? resolveExistingSnapShotTarget(current, routeThreadRef) : null;
+      try {
+        const file = snipResultToFile(await snipBridge.startSnip(id));
+        if (!file) return;
+        const resolved = pinned ?? (await resolveCaptureTarget());
+        const target = resolved ? resolveExistingSnapShotTarget(resolved, routeThreadRef) : null;
+        if (!target) {
+          toastManager.add(
+            stackedThreadToast({
+              type: "error",
+              title: "Snip taken, but there is no project",
+              description: "Add a project, then snip again.",
+            }),
+          );
+          return;
+        }
+        await deliverSnipFile(file, target);
+        dispatchSnapShotComposerFocus();
+      } catch (error) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Snip taken, but there is no project",
-            description: "Add a project, then snip again.",
+            title: "Could not take the snip",
+            ...userErrorToastFields(error),
           }),
         );
-        return;
       }
-      await deliverSnipFile(file, target);
-      dispatchSnapShotComposerFocus();
-    } catch (error) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: "Could not take the snip",
-          ...userErrorToastFields(error),
-        }),
-      );
-    }
-  }, [resolveCaptureTarget, routeThreadRef]);
+    },
+    [resolveCaptureTarget, routeThreadRef],
+  );
 
   const drain = useCallback(async () => {
     const bridge = getDesktopSnapShotBridge();
@@ -423,7 +426,7 @@ export function SnapShotCoordinator() {
         case "shortcut-changed":
           return;
         case "snip-requested":
-          void runShortcutSnip();
+          void runShortcutSnip(event.id);
           return;
       }
     });

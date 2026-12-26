@@ -39,6 +39,7 @@ import * as Electron from "electron";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import * as DesktopSnip from "../snip/DesktopSnip.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 import { startGlobalShiftShortcutProcess } from "./GlobalShiftShortcutProcess.ts";
 import { startMacModifierPairShortcutProcess } from "./MacModifierPairShortcutProcess.ts";
@@ -737,6 +738,8 @@ function observedPairMessage(
 }
 
 const SNIP_ACCELERATOR = "CommandOrControl+Shift+X";
+const SNIP_HOTKEY_RETRY_MS = 15_000;
+const SHORTCUT_SUPPRESSION_LIMIT_MS = 2 * 60_000;
 
 /** True for the keys that the snip hotkey already holds. */
 function isSnipShortcut(shortcut: SnapShotShortcut): boolean {
@@ -765,6 +768,7 @@ export const make = Effect.gen(function* () {
   const permissions = yield* MacPermissions.MacPermissions;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  const snip = yield* DesktopSnip.DesktopSnip;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const crypto = yield* Crypto.Crypto;
@@ -1050,20 +1054,25 @@ export const make = Effect.gen(function* () {
     );
   }).pipe(Effect.withSpan("desktop.snapShot.capture"));
 
+  // The snip starts here, not in the renderer: a busy or hidden window must not delay or lose it.
+  const pressSnip = Effect.suspend(() => {
+    const id = snip.press();
+    return id ? emit({ type: "snip-requested", id }) : Effect.void;
+  });
   const captureFromShortcut = Effect.gen(function* () {
     // Repeated shortcuts must not tear down a moving capture and start another
     // renderer. Drop them while the flight runs, just as during pixel acquisition.
-    if (shortcutSuppressed || transition.isAnimating) return;
+    if (shortcutSuppressed) return;
+    const settings = yield* Ref.get(settingsRef);
+    if (settings.snapShotShortcutAction === "snip" && environment.platform === "win32") {
+      shortcutVerified = true;
+      return yield* pressSnip;
+    }
+    if (transition.isAnimating) return;
     shortcutVerified = true;
     const now = yield* Clock.currentTimeNanos;
     if (lastShortcutAt !== undefined && now - lastShortcutAt < SHORTCUT_COOLDOWN_NS) return;
     lastShortcutAt = now;
-    const settings = yield* Ref.get(settingsRef);
-    // The renderer owns draft targets, so it runs the snip and attaches the image.
-    if (settings.snapShotShortcutAction === "snip" && (yield* HostProcess.isWindows)) {
-      yield* emit({ type: "snip-requested" });
-      return;
-    }
     yield* capture;
   }).pipe(Effect.withSpan("desktop.snapShot.shortcutActivated"));
   const onShortcut = () => runPromise(captureFromShortcut).catch(() => undefined);
@@ -1357,30 +1366,55 @@ export const make = Effect.gen(function* () {
   // The snip hotkey works without SnapShots. It lets go first, so a SnapShot shortcut on the
   // same keys wins.
   let snipHotkeyHeld = false;
+  let snipHotkeyMessage: string | null = null;
+  let snipHotkeyRetry: ReturnType<typeof setTimeout> | undefined;
   const releaseSnipHotkey = () => {
+    clearTimeout(snipHotkeyRetry);
+    snipHotkeyMessage = null;
     if (snipHotkeyHeld) Electron.globalShortcut.unregister(SNIP_ACCELERATOR);
     snipHotkeyHeld = false;
   };
   const onSnipHotkey = () =>
-    runPromise(shortcutSuppressed ? Effect.void : emit({ type: "snip-requested" })).catch(
-      () => undefined,
-    );
+    runPromise(shortcutSuppressed ? Effect.void : pressSnip).catch(() => undefined);
+  /** Another app can hold the keys, so this tries again until it lets go. */
+  const holdSnipHotkey = () => {
+    const lost = snipHotkeyMessage !== null;
+    snipHotkeyHeld = Electron.globalShortcut.register(SNIP_ACCELERATOR, onSnipHotkey);
+    snipHotkeyMessage = snipHotkeyHeld
+      ? null
+      : "Another app uses this hotkey. Close that app or change its hotkey, and Leonidas takes the hotkey back.";
+    if (!snipHotkeyHeld) snipHotkeyRetry = setTimeout(holdSnipHotkey, SNIP_HOTKEY_RETRY_MS);
+    if (lost && snipHotkeyHeld) {
+      void runPromise(emit({ type: "shortcut-changed" })).catch(() => undefined);
+    }
+  };
   const applySettings = (...args: Parameters<typeof applySnapShotSettings>) =>
     Effect.sync(releaseSnipHotkey).pipe(
       Effect.andThen(applySnapShotSettings(...args)),
       Effect.ensuring(
         Effect.sync(() => {
           const supported = environment.platform === "win32" || environment.platform === "darwin";
-          if (!args[0].snipShortcutEnabled || !supported) return;
-          if (Electron.globalShortcut.isRegistered(SNIP_ACCELERATOR)) return;
-          snipHotkeyHeld = Electron.globalShortcut.register(SNIP_ACCELERATOR, onSnipHotkey);
+          const wanted = args[0].snipShortcutEnabled && supported;
+          snip.setWarm(
+            wanted || (args[0].snapShotEnabled && args[0].snapShotShortcutAction === "snip"),
+          );
+          if (wanted && !Electron.globalShortcut.isRegistered(SNIP_ACCELERATOR)) holdSnipHotkey();
         }),
       ),
     );
 
+  let suppressionTimer: ReturnType<typeof setTimeout> | undefined;
+  const suppressShortcut = (suppressed: boolean) => {
+    shortcutSuppressed = suppressed;
+    // A renderer that reloads while it records a shortcut never turns this off.
+    clearTimeout(suppressionTimer);
+    if (suppressed) {
+      suppressionTimer = setTimeout(() => suppressShortcut(false), SHORTCUT_SUPPRESSION_LIMIT_MS);
+    }
+  };
   const setShortcutSuppressed = (suppressed: boolean) =>
     Effect.sync(() => {
-      shortcutSuppressed = suppressed;
+      suppressShortcut(suppressed);
     });
 
   const configure = Effect.fn("desktop.snapShot.configure")(function* (settings: ClientSettings) {
@@ -1555,6 +1589,8 @@ export const make = Effect.gen(function* () {
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
       releaseShortcut();
+      releaseSnipHotkey();
+      clearTimeout(suppressionTimer);
       flash.dispose();
       transition.dispose();
       closeLinuxFeedback();
@@ -1715,6 +1751,7 @@ export const make = Effect.gen(function* () {
                 }
               : {}),
             ...hyprlandShortcut,
+            snipShortcutMessage: snipHotkeyMessage,
             ...(state.linuxBackend === "niri"
               ? { shortcutConfigPath: niriCaptureConfigPath(home) }
               : {}),

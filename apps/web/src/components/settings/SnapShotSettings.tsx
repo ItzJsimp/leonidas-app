@@ -409,6 +409,9 @@ export function SnapShotSettings() {
           <SettingsRow
             {...searchableSetting("snip-shortcut")}
             description={`Press ${snipShortcutLabel} in any app to snip. The image goes to your chat and clipboard.`}
+            status={
+              settings.snipShortcutEnabled ? (state?.snipShortcutMessage ?? undefined) : undefined
+            }
             control={
               <Switch
                 checked={settings.snipShortcutEnabled}

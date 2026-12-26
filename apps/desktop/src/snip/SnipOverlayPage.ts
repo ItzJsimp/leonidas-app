@@ -1,18 +1,10 @@
 // The page one overlay window shows: the frozen frame, the pick box, drawn marks, a toolbar and a magnifier.
-export type SnipOverlayPageInput = {
-  readonly displayId: number;
-  /** File name of the frozen frame, next to the page. */
-  readonly frameFile: string;
-  /** Physical pixel origin of this display in the desktop space. */
-  readonly originX: number;
-  readonly originY: number;
-  readonly scaleFactor: number;
-};
+// One page serves every snip. The preload draws the frozen frame and passes on where the display is.
 
 const TOOLBAR = [
-  ["area", "Area", "Drag an area, or click for the whole screen"],
-  ["window", "Window", "Click a window (Space)"],
-  ["screen", "Screen", "Take this whole screen"],
+  ["area", "Area", "Click takes the blue outline, drag takes an area"],
+  ["window", "Window", "Outline whole windows only"],
+  ["screen", "Screen", "Take this whole screen (Space)"],
   ["arrow", "Arrow", "Drag to draw an arrow"],
   ["box", "Box", "Drag to draw a box"],
   ["blur", "Blur", "Drag to hide private details"],
@@ -24,18 +16,12 @@ const TOOLBAR = [
   )
   .join("");
 
-export function renderSnipOverlayPage(input: SnipOverlayPageInput): string {
-  const config = JSON.stringify({
-    displayId: input.displayId,
-    originX: input.originX,
-    originY: input.originY,
-    scale: input.scaleFactor,
-  });
+export function renderSnipOverlayPage(): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Snip</title>
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: crosshair; user-select: none; font: 12px system-ui, sans-serif; }
@@ -56,7 +42,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
 </style>
 </head>
 <body>
-<img id="frame" alt="" src="${input.frameFile}">
+<canvas id="frame"></canvas>
 <div id="dim"></div>
 <div id="box"></div>
 <div id="blurs"></div>
@@ -64,10 +50,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
 <div id="label"></div>
 <div id="bar" role="toolbar" aria-label="Snip tools">${TOOLBAR}</div>
 <div id="loupe" aria-hidden="true"><canvas></canvas><span></span></div>
-<div id="hint">Click for the whole screen, or drag an area. Space picks a window. Esc cancels.</div>
+<div id="hint">Click takes the blue outline. Drag takes an area. Space takes the whole screen. Esc cancels.</div>
 <script>
 (() => {
-  const config = ${config};
+  let config = { originX: 0, originY: 0, scale: 1 };
   const bridge = window.snipOverlay;
   const box = document.getElementById("box");
   const dim = document.getElementById("dim");
@@ -90,12 +76,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
   let pointer;
 
   const drawLoupe = () => {
-    if (!pointer || bar.contains(pointer.target) || !frame.naturalWidth) {
+    if (!pointer || bar.contains(pointer.target) || !frame.width) {
       loupe.style.display = "none";
       return;
     }
-    const x = Math.floor(pointer.clientX * frame.naturalWidth / window.innerWidth);
-    const y = Math.floor(pointer.clientY * frame.naturalHeight / window.innerHeight);
+    const x = Math.floor(pointer.clientX * frame.width / window.innerWidth);
+    const y = Math.floor(pointer.clientY * frame.height / window.innerHeight);
     const size = Math.round(loupeSize * window.devicePixelRatio);
     if (lens.width !== size) {
       lens.width = lens.height = size;
@@ -155,7 +141,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
   const send = (type, event, command) => bridge.send({
     type,
     command,
-    displayId: config.displayId,
     x: event ? event.clientX : 0,
     y: event ? event.clientY : 0,
   });
@@ -177,7 +162,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
   document.addEventListener("mouseup", (event) => { if (event.button === 0) send("up", event); });
   document.addEventListener("contextmenu", (event) => { event.preventDefault(); send("cancel"); });
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") send("cancel"); });
-  bridge.onView((view) => {
+  const render = (view) => {
     for (const button of bar.querySelectorAll("button")) {
       if (button.dataset.command !== "screen" && button.dataset.command !== "undo") {
         button.setAttribute("aria-pressed", String(button.dataset.command === view.tool));
@@ -185,26 +170,33 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor
     }
     drawShapes(view.shapes);
     const rect = view.selection || view.highlight;
-    if (!rect) {
+    const local = rect && toLocal(rect);
+    const here = local && local.x < window.innerWidth && local.y < window.innerHeight && local.x + local.width > 0 && local.y + local.height > 0;
+    // The rectangle can be on another display. This one then stays dim.
+    if (!here) {
       box.style.display = "none";
       label.style.display = "none";
       dim.style.display = "block";
       return;
     }
-    const local = toLocal(rect);
     dim.style.display = "none";
     box.style.display = "block";
     box.style.left = local.x + "px";
     box.style.top = local.y + "px";
     box.style.width = local.width + "px";
     box.style.height = local.height + "px";
-    const text = view.selection
-      ? Math.round(rect.width) + " x " + Math.round(rect.height)
-      : (view.label || "");
-    label.textContent = text;
-    label.style.display = text ? "block" : "none";
+    label.textContent = view.label || Math.round(rect.width) + " x " + Math.round(rect.height);
+    label.style.display = "block";
     label.style.left = Math.max(0, local.x) + "px";
     label.style.top = Math.max(0, local.y - 24) + "px";
+  };
+  bridge.onView(render);
+  bridge.onFrame((next) => {
+    config = next;
+    pointer = undefined;
+    drawLoupe();
+    document.getElementById("hint").style.display = "block";
+    render(next.view);
   });
 })();
 </script>

@@ -16,18 +16,46 @@ const windows: ReadonlyArray<SnipWindow> = [
 
 const windowSession = () => {
   const session = createSnipSession({ displays: [display], windows });
-  session.command("toggle-window", { x: 0, y: 0 });
+  session.command("window", { x: 0, y: 0 });
   return session;
 };
 
-it("takes the whole screen on a quick click", () => {
-  const session = createSnipSession({ displays: [display], windows });
-  assert.deepStrictEqual(session.move({ x: 150, y: 150 }).highlight, display.physicalBounds);
-  session.down({ x: 150, y: 150 });
-  assert.deepStrictEqual(session.up({ x: 151, y: 150 }), {
-    kind: "selected",
-    rect: display.physicalBounds,
+it("outlines the smallest control, else the window, else the screen, without a click", () => {
+  const button = { x: 120, y: 120, width: 40, height: 20 };
+  const panel = { x: 110, y: 110, width: 200, height: 100 };
+  const session = createSnipSession({
+    displays: [display],
+    windows: [{ ...windows[0]!, children: [panel, button] }],
   });
+  assert.deepStrictEqual(session.move({ x: 125, y: 125 }).highlight, button);
+  assert.deepStrictEqual(session.move({ x: 200, y: 200 }).highlight, panel);
+  assert.deepStrictEqual(session.move({ x: 395, y: 295 }).highlight, windows[0]!.bounds);
+  assert.deepStrictEqual(session.move({ x: 900, y: 700 }).highlight, display.physicalBounds);
+  session.down({ x: 125, y: 125 });
+  assert.deepStrictEqual(session.up({ x: 126, y: 125 }), { kind: "selected", rect: button });
+});
+
+it("uses controls that arrive later, cut to their window, only for that window", () => {
+  const session = createSnipSession({ displays: [display], windows });
+  const point = { x: 150, y: 150 };
+  assert.deepStrictEqual(session.lookupWindow(point)?.id, 1);
+  session.addElements(2, [{ x: 140, y: 140, width: 20, height: 20 }]);
+  assert.deepStrictEqual(session.move(point).highlight, windows[0]!.bounds);
+  session.addElements(1, [{ x: 50, y: 140, width: 200, height: 20 }]);
+  assert.deepStrictEqual(session.move(point).highlight, { x: 100, y: 140, width: 150, height: 20 });
+  // A panel that fills the window is the window, and a sliver is not a target.
+  session.addElements(1, [
+    { x: 102, y: 102, width: 296, height: 196 },
+    { x: 300, y: 250, width: 4, height: 20 },
+  ]);
+  assert.strictEqual(session.move({ x: 301, y: 255 }).label, "Front");
+});
+
+it("asks for no controls in window mode or during a drag", () => {
+  assert.strictEqual(windowSession().lookupWindow({ x: 150, y: 150 }), undefined);
+  const session = createSnipSession({ displays: [display], windows });
+  session.down({ x: 150, y: 150 });
+  assert.strictEqual(session.lookupWindow({ x: 150, y: 150 }), undefined);
 });
 
 it("keeps drawn marks, undoes the last one, and finishes on the area drag", () => {
@@ -63,9 +91,9 @@ it("highlights the top window under the pointer", () => {
   assert.strictEqual(view.selection, undefined);
 });
 
-it("clears the highlight over empty desktop", () => {
+it("outlines the whole screen over empty desktop in window mode too", () => {
   const session = windowSession();
-  assert.strictEqual(session.move({ x: 950, y: 750 }).highlight, undefined);
+  assert.deepStrictEqual(session.move({ x: 950, y: 750 }).highlight, display.physicalBounds);
 });
 
 it("selects the hovered window on a click", () => {
@@ -92,12 +120,6 @@ it("selects a dragged region and ignores the window under it", () => {
   });
 });
 
-it("keeps waiting when the user clicks empty desktop", () => {
-  const session = windowSession();
-  session.down({ x: 950, y: 750 });
-  assert.strictEqual(session.up({ x: 950, y: 750 }), undefined);
-});
-
 it("cancels on Esc and stays cancelled", () => {
   const session = createSnipSession({ displays: [display], windows });
   assert.deepStrictEqual(session.cancel(), { kind: "cancelled" });
@@ -108,15 +130,6 @@ it("cancels on Esc and stays cancelled", () => {
 it("ignores a pointer release that never had a press", () => {
   const session = createSnipSession({ displays: [display], windows });
   assert.strictEqual(session.up({ x: 150, y: 150 }), undefined);
-});
-
-it("allows a second selection attempt after an empty click", () => {
-  const session = windowSession();
-  session.down({ x: 950, y: 750 });
-  session.up({ x: 950, y: 750 });
-  session.down({ x: 150, y: 150 });
-  const outcome = session.up({ x: 150, y: 150 });
-  assert.strictEqual(outcome?.kind, "selected");
 });
 
 it("keeps the drag inside the displays", () => {

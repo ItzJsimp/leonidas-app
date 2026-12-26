@@ -13,6 +13,7 @@ import {
   type FeedEvent,
   type FeedEventDraft,
   type OrchestrationV2ThreadShell,
+  SCHEDULED_TASK_STOPPED_REASON,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -32,6 +33,7 @@ import { popsUp } from "../notificationRules";
 import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useEnvironmentIds } from "../state/environments";
 import { eventFeedLive, eventsAppend } from "../state/eventFeed";
+import { serverEnvironment } from "../state/server";
 import { subagentSpawnApprovalsLive } from "../state/subagents";
 import { modelDisplayName } from "./subagents/spawnApproval.logic";
 import { useEnvironmentQuery } from "../state/query";
@@ -355,6 +357,32 @@ function EnvironmentNotifications({
     );
     return () => timers.forEach(clearTimeout);
   }, [environmentId, spawnApprovals]);
+
+  // The server writes this notice to the feed. With no AIOS there is no feed, so an open app
+  // raises it here when it sees a turn-off happen. The shared dedupe key keeps it to one.
+  const automations = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  ).data;
+  const turnedOff = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!automations) return;
+    const stopped = automations.tasks.filter(
+      (task) => !task.enabled && task.lastRunError === SCHEDULED_TASK_STOPPED_REASON,
+    );
+    for (const task of stopped) {
+      if (turnedOff.current === null || turnedOff.current.has(task.id)) continue;
+      emitRef.current({
+        level: "needs_you",
+        type: "automation.stopped",
+        title: `Automation turned off: ${task.title}`.slice(0, 80),
+        body: SCHEDULED_TASK_STOPPED_REASON,
+        actor: { kind: "app", name: "Leonidas" },
+        target: { automation: task.id },
+        dedupe: `automation.stopped:${task.id}:${task.lastRunAt}`.slice(0, 200),
+      });
+    }
+    turnedOff.current = new Set(stopped.map((task) => task.id));
+  }, [automations]);
 
   useEffect(() => {
     if (threads === null) {

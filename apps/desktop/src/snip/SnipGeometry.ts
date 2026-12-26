@@ -46,6 +46,9 @@ export type SnipWindow = {
   readonly id: number;
   readonly title: string;
   readonly bounds: SnipRect;
+  /** Panels and controls inside the window. Windows only. */
+  readonly children?: ReadonlyArray<SnipRect>;
+  readonly processId?: number;
 };
 
 export type SnipCropPiece = {
@@ -64,8 +67,12 @@ export const SNIP_DRAG_THRESHOLD_PX = 4;
 const SNIP_RECENT_LIMIT = 12;
 /** A maximized window reports a border this far past its display. */
 const MAXIMIZED_OVERFLOW_PX = 16;
+/** Smaller rectangles are separators and hidden helpers, not things to capture. */
+const MIN_ELEMENT_PX = 8;
+/** A panel this close to every window edge is the window itself without its border. */
+const FULL_PANEL_MARGIN_PX = 8;
 
-function contains(rect: SnipRect, point: SnipPoint): boolean {
+export function contains(rect: SnipRect, point: SnipPoint): boolean {
   return (
     point.x >= rect.x &&
     point.y >= rect.y &&
@@ -140,6 +147,28 @@ export function hitTestWindow(
   if (!hit) return undefined;
   const display = displays.find((candidate) => contains(candidate.physicalBounds, point));
   return display ? { ...hit, bounds: clipOverflow(hit.bounds, display.physicalBounds) } : hit;
+}
+
+/** The smallest rectangle under a point, cut to its window. Undefined when only the window fits. */
+export function smallestElement(
+  rects: Iterable<SnipRect>,
+  window: SnipRect,
+  point: SnipPoint,
+): SnipRect | undefined {
+  let best: SnipRect | undefined;
+  for (const rect of rects) {
+    if (!contains(rect, point)) continue;
+    const visible = intersect(rect, window);
+    if (!visible || visible.width < MIN_ELEMENT_PX || visible.height < MIN_ELEMENT_PX) continue;
+    if (
+      window.width - visible.width <= FULL_PANEL_MARGIN_PX * 2 &&
+      window.height - visible.height <= FULL_PANEL_MARGIN_PX * 2
+    ) {
+      continue;
+    }
+    if (!best || visible.width * visible.height < best.width * best.height) best = visible;
+  }
+  return best;
 }
 
 /** A small movement is a click. A larger one is a region drag, normalized to a positive size. */

@@ -38,6 +38,7 @@ import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
 import * as UsageService from "../usage/UsageService.ts";
 import { applyConfigure, brakeProblem } from "./configure.ts";
+import { readDollarsToday } from "./dailySpend.ts";
 import { trayBadge } from "./duty.ts";
 import { dryRun } from "./dryRun.ts";
 import {
@@ -213,27 +214,10 @@ const make = Effect.gen(function* () {
       // Spend matters only to a paid engine, so a plan or local engine skips the read.
       const dollarsToday =
         enginePaid(providers, engine, nowMs) && account !== ""
-          ? yield* subagentRuns
-              .spawnContext(
-                {
-                  threadId: "duty-runner",
-                  account: ProviderInstanceId.make(account),
-                  sinceIso: DateTime.formatIso(
-                    DateTime.toUtc(
-                      DateTime.startOf(
-                        DateTime.makeZonedUnsafe(nowMs, { timeZone: DateTime.zoneMakeLocal() }),
-                        "day",
-                      ),
-                    ),
-                  ),
-                },
-                usageService.rateFor,
-              )
-              .pipe(
-                Effect.map((facts) => facts.spendUsd),
-                // A spend read that fails counts as at the cap, so a paid run never starts blind.
-                Effect.orElseSucceed(() => Number.POSITIVE_INFINITY),
-              )
+          ? yield* readDollarsToday(
+              { subagentRuns, usageService },
+              { threadId: "duty-runner", account, nowMs },
+            )
           : 0;
       return engineConditions({ providers, engine, nowMs, dollarsToday, cpuBusy: cpuBusyNow() });
     }, Effect.orDie),
