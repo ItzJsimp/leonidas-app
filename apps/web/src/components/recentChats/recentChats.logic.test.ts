@@ -7,6 +7,7 @@ import {
   openSwitcher,
   RECENT_CHAT_LIMIT,
   recentChatOrder,
+  recentChatState,
   switcherKeyEvent,
   updateSwitcher,
 } from "./recentChats.logic";
@@ -21,6 +22,26 @@ describe("recentChatOrder", () => {
 
   it("stops at the limit", () => {
     expect(recentChatOrder([], chats("abcdefghijklmnop"))).toHaveLength(RECENT_CHAT_LIMIT);
+  });
+});
+
+describe("recentChatState", () => {
+  const thread = (extra: object) =>
+    ({ hasPendingApprovals: false, hasPendingUserInput: false, runtime: null, ...extra }) as never;
+  const done = thread({
+    latestRun: { status: "completed", completedAt: "2026-12-26T10:00:00.000Z" },
+  });
+
+  it("names the state, and marks a finished chat once the user opened it", () => {
+    expect(recentChatState(thread({ hasPendingUserInput: true }), undefined)?.label).toBe(
+      "Needs you",
+    );
+    expect(recentChatState(thread({ runtime: { status: "running" } }), undefined)?.label).toBe(
+      "Working",
+    );
+    expect(recentChatState(thread({ latestRun: null }), undefined)).toBeNull();
+    expect(recentChatState(done, "2026-12-26T09:00:00.000Z")).toMatchObject({ seen: false });
+    expect(recentChatState(done, "2026-12-26T11:00:00.000Z")).toMatchObject({ seen: true });
   });
 });
 

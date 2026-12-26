@@ -1,6 +1,38 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { KeybindingCommand } from "@t3tools/contracts";
 
+import {
+  hasUnseenCompletion,
+  resolveSidebarThreadStatus,
+  type SidebarThreadStatus,
+} from "~/components/Sidebar.logic";
+
 export const RECENT_CHAT_LIMIT = 10;
+
+const NEEDS_YOU = { label: "Needs you", tone: "text-warning-foreground" };
+const CHAT_STATES: Record<
+  Exclude<SidebarThreadStatus, "ready">,
+  { readonly label: string; readonly tone: string }
+> = {
+  approval: NEEDS_YOU,
+  input: NEEDS_YOU,
+  failed: { label: "Failed", tone: "text-error-foreground" },
+  limited: { label: "Limited", tone: "text-warning-foreground" },
+  working: { label: "Working", tone: "text-state-text" },
+  waiting: { label: "Waiting", tone: "text-muted-foreground" },
+};
+
+/** The state word of a chat in the list. `seen` marks a finished chat that the user opened. */
+export function recentChatState(
+  thread: EnvironmentThreadShell,
+  lastVisitedAt: string | undefined,
+): { readonly label: string; readonly tone: string; readonly seen?: boolean } | null {
+  const status = resolveSidebarThreadStatus(thread);
+  if (status !== "ready") return CHAT_STATES[status];
+  if (thread.latestRun?.status !== "completed" || !thread.latestRun.completedAt) return null;
+  const seen = !hasUnseenCompletion({ ...thread, lastVisitedAt });
+  return { label: "Done", tone: seen ? "text-muted-foreground" : "text-foreground", seen };
+}
 
 export interface SwitcherOpen {
   readonly order: readonly string[];

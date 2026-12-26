@@ -6,6 +6,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { useRouter } from "@tanstack/react-router";
+import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -13,9 +14,8 @@ import { create } from "zustand";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { resolveThreadLastVisitedAt } from "~/components/Sidebar.logic";
-import { ChatState, chatStateLabel } from "~/components/sidebar/ChatState";
 import { threadTimeLabel } from "~/components/sidebar/LeoSidebarThreadRow";
-import { chatActivityAt, chatRowState } from "~/components/sidebar/projectList.logic";
+import { chatActivityAt } from "~/components/sidebar/projectList.logic";
 import { CommandFooter } from "~/components/ui/command";
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -34,6 +34,7 @@ import {
   openSwitcher,
   RECENT_CHAT_LIMIT,
   recentChatOrder,
+  recentChatState,
   switcherKeyEvent,
   updateSwitcher,
   type SwitcherEvent,
@@ -220,11 +221,11 @@ function RecentChatRow({
   );
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[chatKey]);
   if (thread === null) return null;
-  const state = chatRowState(
+  const state = recentChatState(
     thread,
     resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
   );
-  const label = [thread.title, project?.title, chatStateLabel(state)].filter(Boolean).join(", ");
+  const label = [thread.title, project?.title, state?.label].filter(Boolean).join(", ");
   return (
     <div
       ref={selected ? scrollIntoView : undefined}
@@ -250,7 +251,11 @@ function RecentChatRow({
           {project.title}
         </span>
       ) : null}
-      <ChatState state={state} />
+      {state?.seen ? (
+        <CheckIcon role="img" aria-label="Done" className={cn("size-3.5 shrink-0", state.tone)} />
+      ) : state ? (
+        <span className={cn("shrink-0 text-xs", state.tone)}>{state.label}</span>
+      ) : null}
       <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
         {threadTimeLabel(thread)}
       </span>
