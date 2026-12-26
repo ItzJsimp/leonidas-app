@@ -57,8 +57,12 @@ _Avoid_: lane, needs you (that is for requests)
 The box where you type a message to an agent.
 
 **Composer tray**:
-The card joined to the top of the composer. It shows notices, activity and approval questions.
+The card joined to the top of the composer. It shows notices, activity and the question card.
 _Avoid_: banner stack, drawer
+
+**Question card**:
+The card in the composer tray where an agent asks the user to choose. Its last option is always Other, for an answer, context or files of the user's own.
+_Avoid_: ask user tool, popup
 
 **Notice**:
 A row in the composer tray that tells the user something, such as a usage warning. An info row is a notice that needs no action.

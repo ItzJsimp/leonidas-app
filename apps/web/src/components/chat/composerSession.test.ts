@@ -320,7 +320,7 @@ describe("readComposerSendSnapshot", () => {
     );
 
     expect(snapshot.answeringPendingUserInput).toBe(false);
-    expect(snapshot.shownPendingApprovalIds).toEqual([approvalShown.requestId]);
+    expect(snapshot.shownPendingRequestIds).toEqual([approvalShown.requestId]);
     expect(snapshot.prompt).toBe("still typing");
     expect(snapshot.images).toEqual([threadImage]);
   });

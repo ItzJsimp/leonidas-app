@@ -68,7 +68,7 @@ describe("redirectPendingApprovals", () => {
     expect(await redirectPendingApprovals(ports, input())).toBe("stopped");
     expect(calls).toEqual([
       "release",
-      "toast:An approval is already being answered, so your message wasn't sent.",
+      "toast:A request is already being answered, so your message wasn't sent.",
     ]);
   });
 
@@ -91,7 +91,7 @@ describe("redirectPendingApprovals", () => {
     expect(await redirectPendingApprovals(ports, input())).toBe("stopped");
     expect(calls).toEqual([
       "release",
-      "toast:Another approval arrived, so your message wasn't sent.",
+      "toast:Another request arrived, so your message wasn't sent.",
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("redirectPendingApprovals", () => {
     expect(await redirectPendingApprovals(ports, input())).toBe("stopped");
     expect(calls).toEqual([
       "release",
-      "toast:Approval declined. Your message changed, so it wasn't sent.",
+      "toast:The request was declined. Your message changed, so it wasn't sent.",
     ]);
   });
 

@@ -1435,6 +1435,23 @@ describe("deriveMessagesTimelineRows", () => {
       expect(liveLine(rows)?.expanded).toBe(false);
     });
 
+    it("keeps the text before a waiting question in the chat", () => {
+      const question = work("ask", 3, "inProgress");
+      const rows = deriveMessagesTimelineRows(
+        input([
+          work("read", 1),
+          message("the full spec", "assistant", 2),
+          {
+            ...question,
+            entry: { ...question.entry, itemType: "user_input_request" as never },
+          },
+        ]),
+      );
+      expect(
+        rows.some((row) => row.kind === "message" && row.message.text === "the full spec"),
+      ).toBe(true);
+    });
+
     it("stops naming a finished step once the agent writes after it", () => {
       const between = deriveMessagesTimelineRows(input([work("read", 1)]));
       expect(liveLine(between)?.entry?.id).toBe("read");

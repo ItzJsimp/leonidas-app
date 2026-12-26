@@ -210,6 +210,7 @@ import {
   findLatestProposedPlan,
   hasActionableProposedPlan,
   isLatestRunSettled,
+  type PendingUserInput,
 } from "../session-logic";
 import { type LegendListRef } from "@legendapp/list/react";
 import {
@@ -222,10 +223,14 @@ import {
 } from "./chat/timelineScrollAnchoring";
 import {
   buildPendingUserInputAnswers,
+  buildPendingUserInputContext,
   buildSkippedPendingUserInputAnswers,
   buildSkippedPendingUserInputDraftAnswer,
   derivePendingUserInputProgress,
-  setPendingUserInputInlineCustomAnswer,
+  collectPendingUserInputTypedText,
+  MESSAGE_INSTEAD_ANSWER,
+  pendingUserInputRequestKey,
+  setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "../pendingUserInput";
@@ -1199,12 +1204,6 @@ export default function ChatView(props: ChatViewProps) {
   );
   const setPendingUserInputQuestionIndexByRequestId = usePendingUserInputDraftStore(
     (state) => state.setQuestionIndexes,
-  );
-  const pendingUserInputAdditionalContextByRequestId = usePendingUserInputDraftStore(
-    (state) => state.additionalContextByRequestKey,
-  );
-  const setPendingUserInputAdditionalContextByRequestId = usePendingUserInputDraftStore(
-    (state) => state.setAdditionalContexts,
   );
   const shouldUsePlanSidebarSheet = useRightPanelCoversChat();
   const isMobileViewport = useMediaQuery("max-sm");
@@ -2813,9 +2812,6 @@ export default function ChatView(props: ChatViewProps) {
   const activePendingQuestionIndex = activePendingUserInput
     ? (pendingUserInputQuestionIndexByRequestId[activePendingRequestKey] ?? 0)
     : 0;
-  const activePendingAdditionalContext = activePendingUserInput
-    ? (pendingUserInputAdditionalContextByRequestId[activePendingRequestKey] ?? "")
-    : "";
   const activePendingProgress = useMemo(
     () =>
       activePendingUserInput
@@ -2898,11 +2894,13 @@ export default function ChatView(props: ChatViewProps) {
   const activePendingApproval = pendingApprovals[0] ?? null;
   // A send awaits uploads before it declines, so it reads the approvals pending by then.
   const pendingApprovalsRef = useRef(pendingApprovals);
-  const respondingRequestIdsRef = useRef(respondingRequestIds);
+  const pendingUserInputsRef = useRef(pendingUserInputs);
+  const respondingRequestIdsRef = useRef<ReadonlyArray<string>>(respondingRequestIds);
   useLayoutEffect(() => {
     pendingApprovalsRef.current = pendingApprovals;
-    respondingRequestIdsRef.current = respondingRequestIds;
-  }, [pendingApprovals, respondingRequestIds]);
+    pendingUserInputsRef.current = pendingUserInputs;
+    respondingRequestIdsRef.current = [...respondingRequestIds, ...respondingUserInputRequestIds];
+  }, [pendingApprovals, pendingUserInputs, respondingRequestIds, respondingUserInputRequestIds]);
   // The open /usage-limits panel for this thread, model and turn. Only the open
   // moment is stored: the rows read live provider data, so a redeemed reset
   // credit or refreshed probe shows through. Anything that spends quota closes
@@ -9331,10 +9329,26 @@ export default function ChatView(props: ChatViewProps) {
     const redirected = await redirectPendingApprovals(
       {
         isSendingChatActive: () => currentRouteThreadKeyRef.current === routeThreadKey,
-        pendingApprovals: () => pendingApprovalsRef.current,
+        pendingApprovals: () => [
+          ...pendingApprovalsRef.current,
+          // A question that lost its AI service cannot be skipped, and it holds nothing back.
+          ...pendingUserInputsRef.current.filter(
+            (request) => request.responseCapability !== "not_resumable",
+          ),
+        ],
         respondingRequestIds: () => respondingRequestIdsRef.current,
-        decline: (approvals) =>
-          declinePendingApprovals(approvals, onRespondToApprovalStable).catch(() => false),
+        decline: async (requests) => {
+          const questions = requests.flatMap((request) =>
+            "questions" in request ? [request] : [],
+          );
+          const approvals = requests.flatMap((request) =>
+            "questions" in request ? [] : [request],
+          );
+          return (
+            (await declinePendingApprovals(approvals, onRespondToApprovalStable)) &&
+            (await skipQuestionsForMessage(questions))
+          );
+        },
         livePrompt: () => readComposerSendSnapshot().prompt,
         hasPendingAttachments: () => composerRef.current?.hasPendingAttachments() === true,
         liveAttachmentIds: () => {
@@ -9352,7 +9366,7 @@ export default function ChatView(props: ChatViewProps) {
           toastManager.add({ type: "info", title, description: "Send again when it's ready." }),
       },
       {
-        shownApprovalIds: sendCtx.shownPendingApprovalIds,
+        shownApprovalIds: sendCtx.shownPendingRequestIds,
         promptAtSend,
         promptForSend: draft.promptForSend,
         attachmentIdsAtSend: composerAttachmentsSnapshot.map((attachment) => attachment.id),
@@ -9946,6 +9960,71 @@ export default function ChatView(props: ChatViewProps) {
     ],
   );
 
+  /**
+   * A message sent while questions wait skips them. The picks are dropped. Typed text and files
+   * go to Saved drafts first, so a failed skip loses nothing. False stops the send.
+   */
+  const skipQuestionsForMessage = async (
+    requests: ReadonlyArray<PendingUserInput>,
+  ): Promise<boolean> => {
+    if (requests.length === 0) return true;
+    if (!activeThreadId) return false;
+    const drafts = usePendingUserInputDraftStore.getState().answersByRequestKey;
+    const composerDrafts = useComposerDraftStore.getState();
+    const text = requests
+      .map((request) =>
+        collectPendingUserInputTypedText(
+          request.questions,
+          drafts[pendingUserInputRequestKey(environmentId, activeThreadId, request.requestId)] ??
+            {},
+        ),
+      )
+      .filter(Boolean)
+      .join("\n");
+    const targets = requests.flatMap((request) =>
+      request.questions.map((question) => {
+        const target = questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          request.requestId,
+          question.id,
+        );
+        const draft = composerDrafts.getComposerDraft(target);
+        return { target, images: draft?.images ?? [], files: draft?.files ?? [] };
+      }),
+    );
+    const preparing = useQuestionAttachmentPreparation.getState().counts;
+    if (targets.some(({ target }) => (preparing[target] ?? 0) > 0)) {
+      setThreadError(activeThreadId, "Wait for the files on the question, then send again.");
+      return false;
+    }
+    const images = targets.flatMap((entry) => entry.images);
+    const files = targets.flatMap((entry) => entry.files);
+    if (text || images.length > 0 || files.length > 0) {
+      const saved = await composerRef.current?.saveDraft({ prompt: text, images, files });
+      if (!saved) return false;
+    }
+    // Take the files off the card before it closes: closing it deletes their uploads.
+    for (const { target } of targets) composerDrafts.clearComposerContent(target);
+    for (const request of requests) {
+      const result = await (request.dismissible
+        ? onDismissUserInput(request.requestId)
+        : onRespondToUserInput(
+            request.requestId,
+            buildSkippedPendingUserInputAnswers(request.questions, MESSAGE_INSTEAD_ANSWER),
+          ));
+      if (result?._tag !== "Success") {
+        for (const entry of targets) {
+          composerDrafts.addImages(entry.target, [...entry.images]);
+          composerDrafts.addFiles(entry.target, [...entry.files], { appendReference: false });
+        }
+        return false;
+      }
+    }
+    for (const image of images) releaseDraftAttachments([image]);
+    return true;
+  };
+
   const setActivePendingUserInputQuestionIndex = useCallback(
     (nextQuestionIndex: number) => {
       if (!activePendingUserInput) {
@@ -9964,7 +10043,7 @@ export default function ChatView(props: ChatViewProps) {
       if (!activePendingUserInput) {
         return;
       }
-      // Typed text stays in the composer as a note sent with the option.
+      // Typed text stays beside the option as context.
       setPendingUserInputAnswersByRequestId((existing) => {
         const question =
           (activePendingProgress?.activeQuestion?.id === questionId
@@ -9980,17 +10059,11 @@ export default function ChatView(props: ChatViewProps) {
           existing[activePendingRequestKey]?.[questionId],
           optionValue,
         );
-        const normalizedDraft =
-          !question.multiSelect &&
-          question.initialAnswer === undefined &&
-          (nextDraft.selectedOptionValues?.length ?? 0) > 0
-            ? { ...nextDraft, customAnswer: "" }
-            : nextDraft;
         return {
           ...existing,
           [activePendingRequestKey]: {
             ...existing[activePendingRequestKey],
-            [questionId]: normalizedDraft,
+            [questionId]: nextDraft,
           },
         };
       });
@@ -10004,39 +10077,22 @@ export default function ChatView(props: ChatViewProps) {
         return;
       }
       const question = activePendingUserInput.questions.find((entry) => entry.id === questionId);
-      if (!question || question.allowCustomAnswer === false) {
+      if (!question) {
         return;
       }
       setPendingUserInputAnswersByRequestId((existing) => ({
         ...existing,
         [activePendingRequestKey]: {
           ...existing[activePendingRequestKey],
-          [questionId]: setPendingUserInputInlineCustomAnswer(
-            question,
+          [questionId]: setPendingUserInputCustomAnswer(
             existing[activePendingRequestKey]?.[questionId],
             value,
+            question,
           ),
         },
       }));
     },
     [activePendingUserInput, activePendingRequestKey, setPendingUserInputAnswersByRequestId],
-  );
-
-  const onChangeActivePendingUserInputAdditionalContext = useCallback(
-    (value: string) => {
-      if (!activePendingUserInput) {
-        return;
-      }
-      setPendingUserInputAdditionalContextByRequestId((existing) => ({
-        ...existing,
-        [activePendingRequestKey]: value,
-      }));
-    },
-    [
-      activePendingRequestKey,
-      activePendingUserInput,
-      setPendingUserInputAdditionalContextByRequestId,
-    ],
   );
 
   const onSkipActivePendingUserInputQuestion = useCallback(
@@ -10064,33 +10120,16 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const onSubmitActivePendingUserInput = useCallback(
-    (answersOverride?: Record<string, string | string[]>) => {
+    (answers: Record<string, string | string[]>, additionalContext: string) => {
       if (
         !activePendingUserInput ||
         activePendingUserInput.responseCapability === "not_resumable"
       ) {
         return;
       }
-      const answersToSubmit = answersOverride ?? activePendingResolvedAnswers;
-      if (!answersToSubmit) {
-        return;
-      }
-      const latestAdditionalContext =
-        usePendingUserInputDraftStore.getState().additionalContextByRequestKey[
-          activePendingRequestKey
-        ];
-      void onRespondToUserInput(
-        activePendingUserInput.requestId,
-        answersToSubmit,
-        latestAdditionalContext,
-      );
+      void onRespondToUserInput(activePendingUserInput.requestId, answers, additionalContext);
     },
-    [
-      activePendingRequestKey,
-      activePendingResolvedAnswers,
-      activePendingUserInput,
-      onRespondToUserInput,
-    ],
+    [activePendingUserInput, onRespondToUserInput],
   );
 
   const onAdvanceActivePendingUserInput = useCallback(() => {
@@ -10103,22 +10142,18 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (activePendingProgress.isLastQuestion) {
       if (activePendingResolvedAnswers) {
-        const latestAdditionalContext =
-          usePendingUserInputDraftStore.getState().additionalContextByRequestKey[
-            activePendingRequestKey
-          ];
         void onRespondToUserInput(
           activePendingUserInput.requestId,
           activePendingResolvedAnswers,
-          latestAdditionalContext,
+          buildPendingUserInputContext(activePendingUserInput.questions, activePendingDraftAnswers),
         );
       }
       return;
     }
     setActivePendingUserInputQuestionIndex(activePendingProgress.questionIndex + 1);
   }, [
+    activePendingDraftAnswers,
     activePendingProgress,
-    activePendingRequestKey,
     activePendingResolvedAnswers,
     activePendingUserInput,
     onRespondToUserInput,
@@ -11695,7 +11730,6 @@ export default function ChatView(props: ChatViewProps) {
                               activePendingIsResponding={activePendingIsResponding}
                               activePendingDraftAnswers={activePendingDraftAnswers}
                               activePendingQuestionIndex={activePendingQuestionIndex}
-                              activePendingAdditionalContext={activePendingAdditionalContext}
                               activePendingSubmitError={
                                 activePendingUserInput &&
                                 pendingUserInputSubmitError?.requestId ===
@@ -11740,9 +11774,6 @@ export default function ChatView(props: ChatViewProps) {
                               }
                               onChangeActivePendingUserInputCustomAnswer={
                                 onChangeActivePendingUserInputCustomAnswer
-                              }
-                              onChangeActivePendingUserInputAdditionalContext={
-                                onChangeActivePendingUserInputAdditionalContext
                               }
                               onSelectActivePendingUserInputQuestionIndex={
                                 setActivePendingUserInputQuestionIndex
