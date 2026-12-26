@@ -21,6 +21,7 @@ export const readDollarsToday = (
       {
         threadId: input.threadId,
         account: ProviderInstanceId.make(input.account),
+        includeAutomationRuns: true,
         sinceIso: DateTime.formatIso(
           DateTime.toUtc(
             DateTime.startOf(
