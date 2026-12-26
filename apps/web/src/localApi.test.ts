@@ -99,7 +99,7 @@ describe("LocalApi", () => {
   it("uses the themed confirmation host when it is available", async () => {
     requestConfirmDialogMock.mockResolvedValue(true);
     const { createLocalApi } = await import("./localApi");
-    const options = { variant: "destructive" } as const;
+    const options = { variant: "destructive", confirmLabel: "Delete thread" } as const;
 
     await expect(createLocalApi().dialogs.confirm("Delete this thread?", options)).resolves.toBe(
       true,
@@ -111,7 +111,9 @@ describe("LocalApi", () => {
     requestConfirmDialogMock.mockReturnValue(undefined);
     const { createLocalApi } = await import("./localApi");
 
-    await expect(createLocalApi().dialogs.confirm("Delete this thread?")).resolves.toBe(false);
+    await expect(
+      createLocalApi().dialogs.confirm("Delete this thread?", { confirmLabel: "Delete thread" }),
+    ).resolves.toBe(false);
   });
 
   it("rejects opening System Settings when the desktop bridge is unavailable", async () => {
@@ -141,7 +143,9 @@ describe("LocalApi", () => {
 
     await expect(api.contextMenu.show(items)).resolves.toBe("delete");
     requestConfirmDialogMock.mockReturnValue(undefined);
-    await expect(api.dialogs.confirm("Install update?")).resolves.toBe(false);
+    await expect(api.dialogs.confirm("Install update?", { confirmLabel: "Install" })).resolves.toBe(
+      false,
+    );
     await expect(api.dialogs.pickFolder({ initialPath: "/tmp" })).resolves.toBe("/tmp/project");
     await expect(api.persistence.getClientSettings()).resolves.toEqual(DEFAULT_CLIENT_SETTINGS);
     await api.persistence.setClientSettings(DEFAULT_CLIENT_SETTINGS);

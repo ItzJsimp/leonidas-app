@@ -52,18 +52,19 @@ const fail = (title: string, message: string | null) => {
 export function MeetingReader(props: {
   readonly summary: MeetingSummary;
   readonly call: Call;
+  readonly tab: "summary" | "transcript";
+  readonly onTab: (tab: "summary" | "transcript") => void;
   readonly onChanged: () => Promise<void>;
   readonly onDeleted: () => void;
   readonly templates: readonly MeetingTemplate[] | null;
   readonly templateError: string | null;
   readonly onRetryTemplates: () => void;
 }) {
-  const { summary, call } = props;
+  const { summary, call, tab, onTab: setTab } = props;
   const [detail, setDetail] = useState<MeetingDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [working, setWorking] = useState(false);
-  const [tab, setTab] = useState<"summary" | "transcript">("summary");
   const [nextTemplate, setNextTemplate] = useState<string | null>(null);
   const [writeTemplate, setWriteTemplate] = useState<string | null>(null);
   const [query, setQuery] = useState("");

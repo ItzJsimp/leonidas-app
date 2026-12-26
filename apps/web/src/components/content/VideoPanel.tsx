@@ -2,6 +2,7 @@ import type { ContentHistoryResult, ContentStage, ContentVideo } from "@t3tools/
 import { XIcon } from "lucide-react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
@@ -92,7 +93,6 @@ function Scorecard({ video }: { readonly video: ContentVideo }) {
 }
 
 const TABS = ["Script", "Footage", "Notes"] as const;
-type Tab = (typeof TABS)[number];
 
 /**
  * One video: script, footage and notes, with the stage actions a person may take. Below 1100 px
@@ -109,7 +109,7 @@ export function VideoPanel(props: {
   readonly onClose: () => void;
 }) {
   const { video } = props;
-  const [tab, setTab] = useState<Tab>("Script");
+  const [tab, setTab] = useUrlChoice("view", TABS, "Script");
   const [reader, setReader] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);

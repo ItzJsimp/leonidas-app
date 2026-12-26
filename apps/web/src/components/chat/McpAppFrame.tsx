@@ -304,9 +304,9 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
     };
     // Approvals render in the page, beneath the top layer a full-screen app
     // occupies, so the app returns inline before T3 asks.
-    const ask = async (message: string) => {
+    const ask = async (message: string, confirmLabel: string) => {
       flushSync(() => setDisplayMode("inline"));
-      const approved = await requestConfirmDialog(message);
+      const approved = await requestConfirmDialog(message, { confirmLabel });
       if (approved === undefined) {
         throw new McpAppHostRefusal("Leonidas could not ask you for approval here.");
       }
@@ -332,6 +332,7 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
         if (!info.value.readOnly) {
           const approved = await ask(
             `Allow ${app.server} to run ${info.value.title ?? name}?\n${JSON.stringify(args, null, 2)}`,
+            "Allow",
           );
           if (approved !== true) throw new McpAppHostRefusal("You said no.");
         }
@@ -363,7 +364,10 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
       sendMessage: async (text) => {
         const send = latest.current.props.onSendMessage;
         if (send === undefined) throw new McpAppHostRefusal("This app cannot send messages here.");
-        const approved = await ask(`Send this message from ${app.server}?\n${text}`);
+        const approved = await ask(
+          `Send this message from ${app.server}?\n${text}`,
+          "Send message",
+        );
         if (approved !== true) throw new McpAppHostRefusal("You said no.");
         await send(text);
       },
@@ -397,7 +401,7 @@ function EmbeddedMcpAppFrame(props: McpAppFrameProps) {
       },
       downloadFile: async (files) => {
         const names = files.map((file) => file.name).join(", ");
-        const approved = await ask(`Save ${names} from ${app.server}?`);
+        const approved = await ask(`Save ${names} from ${app.server}?`, "Save");
         if (approved !== true) throw new McpAppHostRefusal("You said no.");
         for (const file of files) {
           let bytes: Uint8Array | undefined;

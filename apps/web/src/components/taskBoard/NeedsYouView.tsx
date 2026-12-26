@@ -1,7 +1,7 @@
 import type { TaskBoardRequestKind } from "@t3tools/contracts";
 import { CircleHelpIcon, EyeIcon, KeyRoundIcon, PlusIcon, ShieldCheckIcon } from "lucide-react";
-import { useState } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { cn } from "~/lib/utils";
@@ -70,7 +70,11 @@ export function NeedsYouView(props: {
   readonly canCreate: boolean;
 }) {
   const { requests, now, actions, selectedId, onSelect } = props;
-  const [filter, setFilter] = useState<RequestFilter>("all");
+  const [filter, setFilter] = useUrlChoice<RequestFilter>(
+    "request",
+    ["all", ...REQUEST_KINDS],
+    "all",
+  );
   const counts = requestCounts(requests);
   // A filter whose requests are all answered falls back to All, so the list never looks empty.
   const active: RequestFilter = counts[filter] === 0 ? "all" : filter;

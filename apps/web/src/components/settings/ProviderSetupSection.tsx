@@ -180,6 +180,7 @@ function ProviderSetupActions({
   async function removeRuntime() {
     const confirmed = await ensureLocalApi().dialogs.confirm(
       `Remove the downloaded Antigravity program from ${environmentLabel}? Your Google sign-in and chat history stay.`,
+      { confirmLabel: "Remove program" },
     );
     if (confirmed) {
       await runCommand("Removing runtime", () => removeInstall(target));

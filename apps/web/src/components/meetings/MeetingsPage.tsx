@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { ArrowLeftIcon, PinIcon, VideoIcon } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useUrlChoice, useUrlChoices, useUrlText } from "~/hooks/useUrlState";
 import { RightPanelResizeHandle } from "~/components/preview/RightPanelResizeHandle";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
 import { cn } from "~/lib/utils";
@@ -22,7 +23,6 @@ import {
   parseMeetingTemplates,
   stateLabel,
   type MeetingSummary,
-  type MeetingFilter,
   type MeetingTemplate,
 } from "./meetings.logic";
 import { MeetingsLive } from "./MeetingsLive";
@@ -69,8 +69,12 @@ function MeetingsBody({ environmentId }: { readonly environmentId: EnvironmentId
   const [items, setItems] = useState<readonly MeetingSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<readonly MeetingFilter[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [filters, setFilters] = useUrlChoices(
+    "filter",
+    FILTERS.map((filter) => filter.id),
+  );
+  const [selected, setSelected] = useUrlText("meeting");
+  const [readerTab, setReaderTab] = useUrlChoice("view", ["summary", "transcript"], "summary");
   const [readerOpen, setReaderOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -184,9 +188,7 @@ function MeetingsBody({ environmentId }: { readonly environmentId: EnvironmentId
                 pressed={filters.includes(id)}
                 title={hint}
                 onPressedChange={(pressed) =>
-                  setFilters((current) =>
-                    pressed ? [...current, id] : current.filter((filter) => filter !== id),
-                  )
+                  setFilters(pressed ? [...filters, id] : filters.filter((filter) => filter !== id))
                 }
               >
                 {label} <span className="tabular-nums">{counts[index]}</span>
@@ -253,6 +255,7 @@ function MeetingsBody({ environmentId }: { readonly environmentId: EnvironmentId
                           active={item.id === current?.id}
                           onSelect={() => {
                             setSelected(item.id);
+                            if (item.id !== current?.id) setReaderTab("summary");
                             setReaderOpen(true);
                           }}
                         />
@@ -305,13 +308,16 @@ function MeetingsBody({ environmentId }: { readonly environmentId: EnvironmentId
             <MeetingReader
               key={current.id}
               summary={current}
+              tab={readerTab}
+              onTab={setReaderTab}
               call={call}
               templates={templates}
               templateError={templateError}
               onRetryTemplates={retryTemplates}
               onChanged={load}
               onDeleted={() => {
-                setSelected(null);
+                setSelected(undefined);
+                setReaderTab("summary");
                 void load();
               }}
             />

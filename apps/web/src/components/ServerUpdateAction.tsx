@@ -159,6 +159,7 @@ export function ServerUpdatesAction({
         const confirmed =
           (await requestConfirmDialog(
             `Update the Leonidas desktop apps on ${desktopTargets.map((target) => target.serverLabel).join(", ")}? They will close and relaunch on those computers.`,
+            { confirmLabel: "Update apps" },
           )) ?? true;
         if (!confirmed) return;
       }
@@ -274,6 +275,7 @@ export function ServerUpdateAction({
         (await requestConfirmDialog(
           confirmMessage ??
             `Update the Leonidas desktop app that runs the ${serverLabel}? It will close and open again on that computer.`,
+          { confirmLabel: "Update app" },
         )) ?? true;
       if (!confirmed) {
         return;

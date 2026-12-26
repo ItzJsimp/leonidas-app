@@ -2,8 +2,9 @@ import type { MarketingListResult } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { MailIcon, MegaphoneIcon } from "lucide-react";
 import { AsyncResult } from "effect/reactivity";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { WindowEmpty } from "~/components/twoState/RailWindow";
 import { WindowHeader } from "~/components/twoState/WindowHeader";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -53,7 +54,11 @@ export function MarketingScreen(props: {
   readonly onRefresh: () => void;
 }) {
   const { list, error } = props;
-  const [tab, setTab] = useState<TabId>("approval");
+  const [tab, setTab] = useUrlChoice(
+    "tab",
+    TABS.map((item) => item.id),
+    "approval",
+  );
   const brandNames = useMemo(
     () => Object.fromEntries((list?.brands ?? []).map((brand) => [brand.slug, brand.name])),
     [list],

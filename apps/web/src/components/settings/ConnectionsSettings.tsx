@@ -2859,7 +2859,7 @@ export function ConnectionsSettings() {
       // Fail closed: no mounted confirm host means no removal.
       const confirmed = await requestConfirmDialog(
         `Remove ${environment.label} from this device?\nThis device forgets how to connect to it, and forgets its saved chats. To keep it saved, turn it off instead.`,
-        { variant: "destructive" },
+        { variant: "destructive", confirmLabel: "Remove from this device" },
       );
       if (confirmed === true) await removeSavedBackend(environment);
     },

@@ -201,6 +201,7 @@ describe("pullRequestsSearchForRestore", () => {
         host: "filter.example.com",
         selectedHost: "old",
         number: 1,
+        detailTab: "code",
       },
       {
         kind: "pull-request",

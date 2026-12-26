@@ -59,6 +59,11 @@ export const Route = createFileRoute("/_chat/pull-requests")({
       : {}),
     // Always an own key: the router lays this result over the parent route's unvalidated
     // search, so leaving out a `q` the URL parser made a number would let the number through.
+    // The same goes for an unknown `detailTab`.
+    detailTab:
+      raw.detailTab === "guide" || raw.detailTab === "timeline" || raw.detailTab === "code"
+        ? raw.detailTab
+        : undefined,
     q: typeof raw.q === "string" && raw.q ? raw.q.slice(0, 200) : undefined,
     ...(raw.draft === "only" || raw.draft === "hide" ? { draft: raw.draft } : {}),
     ...(raw.review === "approved" ||

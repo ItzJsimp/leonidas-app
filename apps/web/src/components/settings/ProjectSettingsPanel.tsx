@@ -356,7 +356,10 @@ function ProjectDetail({
             : "Other entries in this grouped project are unaffected.",
           "This action cannot be undone.",
         ].join("\n"),
-        { variant: "destructive" },
+        {
+          variant: "destructive",
+          confirmLabel: targetKind === "project" ? "Remove project" : "Remove checkout",
+        },
       ),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;

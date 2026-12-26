@@ -2,6 +2,8 @@ import { deriveTradingState, type TradingEvent } from "@t3tools/trading";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("~/hooks/useUrlState");
+
 import { MoneyView } from "./MoneyView";
 
 vi.mock("./useTradingSettingsSave", () => ({

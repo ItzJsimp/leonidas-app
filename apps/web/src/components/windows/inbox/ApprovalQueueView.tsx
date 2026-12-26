@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CircleCheckIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { Button } from "~/components/ui/button";
 import { Kbd } from "~/components/ui/kbd";
 import { useEventFeedStore } from "~/eventFeedStore";
@@ -135,7 +136,11 @@ export function ApprovalQueueView() {
   const minute = useNowMinute();
   const now = Date.parse(`${minute}Z`);
 
-  const [filter, setFilter] = useState<QueueFilter>("all");
+  const [filter, setFilter] = useUrlChoice(
+    "queue",
+    QUEUE_FILTERS.map((item) => item.id),
+    "all",
+  );
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [lastIndex, setLastIndex] = useState(0);
   const [skipped, setSkipped] = useState<ReadonlyArray<string>>([]);

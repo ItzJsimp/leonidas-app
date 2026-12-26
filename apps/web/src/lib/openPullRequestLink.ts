@@ -198,7 +198,8 @@ export function useOpenChangeRequestLink(
       if (!resolvedThreadRef) {
         void navigate({
           to: "/pull-requests",
-          search: (previous) => ({
+          // The new pull request opens on its Summary.
+          search: ({ detailTab: _detailTab, ...previous }) => ({
             ...previous,
             involvement: previous.involvement ?? "all",
             state: previous.state ?? "all",

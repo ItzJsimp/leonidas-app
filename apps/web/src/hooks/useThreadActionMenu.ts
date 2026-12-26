@@ -365,7 +365,7 @@ export function useThreadActionMenu(input: {
                   `Delete chat "${thread.title}"?`,
                   "This permanently deletes the messages in this chat.",
                 ].join("\n"),
-                { variant: "destructive" },
+                { variant: "destructive", confirmLabel: "Delete chat" },
               ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;

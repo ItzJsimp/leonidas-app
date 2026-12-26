@@ -1364,13 +1364,15 @@ export interface DesktopPreviewBridge {
 export type ConfirmDialogVariant = "default" | "destructive";
 
 export interface ConfirmDialogOptions {
+  /** The button text. It names the exact action, such as "Delete chat". */
+  readonly confirmLabel: string;
   readonly variant?: ConfirmDialogVariant;
 }
 
 export interface LocalApi {
   dialogs: {
     pickFolder: (options?: PickFolderOptions) => Promise<string | null>;
-    confirm: (message: string, options?: ConfirmDialogOptions) => Promise<boolean>;
+    confirm: (message: string, options: ConfirmDialogOptions) => Promise<boolean>;
   };
   shell: {
     openExternal: (url: string) => Promise<void>;

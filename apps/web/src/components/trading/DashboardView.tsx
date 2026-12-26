@@ -1,7 +1,8 @@
 import type { TradingCrewResult, TradingState } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
+import { useUrlChoice } from "~/hooks/useUrlState";
 import { ProgressBar } from "~/components/commandCenter/charts";
 import { cn } from "~/lib/utils";
 
@@ -51,7 +52,7 @@ export function NetReturnChart({
   readonly defaultRange?: Range;
   readonly markers?: boolean;
 }) {
-  const [range, setRange] = useState<Range>(defaultRange);
+  const [range, setRange] = useUrlChoice("range", RANGES, defaultRange);
   const chart = useMemo(() => chartModel(state, range), [state, range]);
   const marks = markers ? chartMarkers(chart.plot) : [];
   return (

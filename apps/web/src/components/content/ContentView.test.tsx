@@ -4,6 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("~/hooks/useUrlState");
+
 import { EMPTY_LIST, fixtureList, PROPOSAL } from "./content.fixtures";
 
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({

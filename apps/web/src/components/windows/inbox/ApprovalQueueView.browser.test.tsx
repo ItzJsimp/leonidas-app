@@ -1,5 +1,7 @@
 import "~/index.css";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("~/hooks/useUrlState");
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../../test/render";

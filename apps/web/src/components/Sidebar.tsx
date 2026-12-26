@@ -2884,7 +2884,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             `Delete ${count} thread${count === 1 ? "" : "s"}?`,
             "This permanently clears conversation history for these chats.",
           ].join("\n"),
-          { variant: "destructive" },
+          {
+            variant: "destructive",
+            confirmLabel: count === 1 ? "Delete thread" : "Delete threads",
+          },
         ),
       );
       if (confirmed._tag === "Failure" || !confirmed.value) return;
@@ -3269,7 +3272,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   `Delete chat "${thread.title}"?`,
                   "This permanently clears conversation history for this chat.",
                 ].join("\n"),
-                { variant: "destructive" },
+                { variant: "destructive", confirmLabel: "Delete chat" },
               ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;

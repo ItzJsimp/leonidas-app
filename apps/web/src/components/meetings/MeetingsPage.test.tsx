@@ -4,6 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("~/hooks/useUrlState");
+
 const mocks = vi.hoisted(() => ({
   discord: { configured: true, connected: true, user: { username: "Jake" } } as unknown,
   call: vi.fn(),

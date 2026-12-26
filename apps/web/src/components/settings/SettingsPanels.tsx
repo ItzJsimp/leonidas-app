@@ -396,6 +396,7 @@ function AboutVersionSection() {
           getDesktopUpdateInstallConfirmationMessage(
             updateState ?? { availableVersion: null, downloadedVersion: null },
           ),
+          { confirmLabel: "Install and restart" },
         );
       } catch (error) {
         setIsUpdateActionPending(false);
@@ -897,7 +898,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ["Restore default settings?", `This will reset: ${changedSettingLabels.join(", ")}.`].join(
         "\n",
       ),
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: "Restore defaults" },
     );
     if (!confirmed) return;
 

@@ -192,7 +192,7 @@ export function AcpSessionManagementSection(props: {
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
       `Delete the chat "${session.title ?? session.sessionId}" for good? You cannot undo this.`,
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: "Delete chat" },
     );
     if (!confirmed || !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope))
       return;
@@ -282,7 +282,7 @@ export function AcpSessionManagementSection(props: {
     if (projectId === null || savingProviderId !== null || provider.required) return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
       `Turn off the AI service "${provider.providerId}"?`,
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: "Turn off" },
     );
     if (!confirmed || !readEnvironmentScope(props.environmentId, AuthProvidersManageScope)) return;
     setSavingProviderId(provider.providerId);

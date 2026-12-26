@@ -62,6 +62,7 @@ const PC_TABS = [
 ] as const;
 
 export type PcTab = (typeof PC_TABS)[number]["id"];
+export const PC_TAB_IDS: readonly PcTab[] = PC_TABS.map((tab) => tab.id);
 
 /** The Machine sections switch. Arrow keys, Home and End move between them. */
 export function PcTabs(props: { value: PcTab; onChange: (tab: PcTab) => void }) {

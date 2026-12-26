@@ -25,7 +25,10 @@ export async function confirmTerminalClose(
               .map((label) => `"${label}"`)
               .join(", ")}.`,
           ].join("\n"),
-      { variant: "destructive" },
+      {
+        variant: "destructive",
+        confirmLabel: labels.length === 1 ? "Close terminal" : "Close terminals",
+      },
     );
   } catch {
     return false;

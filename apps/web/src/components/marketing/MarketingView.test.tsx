@@ -4,6 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+vi.mock("~/hooks/useUrlState");
+
 import type { DecideFn } from "./BatchApproval";
 import { EMPTY_LIST, fixtureList } from "./marketing.fixtures";
 
