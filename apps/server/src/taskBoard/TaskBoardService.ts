@@ -2958,51 +2958,53 @@ const make = Effect.gen(function* () {
       return root === null ? {} : readAllProperties(root);
     });
 
-  const propertySet = (projects: ReadonlyArray<Project>, input: TaskBoardPropertySetInput) =>
-    Effect.gen(function* () {
-      const scope = scopeFor(projects, input);
-      const root = scope.root ?? nativeRoot;
-      if (root === null || unknownWorkspace(input, scope.root)) {
-        return yield* storageError("No task folder is open.");
-      }
-      const now = yield* Clock.currentTimeMillis;
-      const { key } = input;
-      const slug = input.projectSlug.toLowerCase();
-      const holders =
-        key === null
-          ? []
-          : (yield* readLocalCards(projects, now, input)).filter(
-              (card) =>
-                (card.projectSlug?.toLowerCase() ?? "general") === slug &&
-                card.props?.[key] !== undefined,
-            );
-      return yield* Effect.try({
-        try: () => {
-          // Clear the cards first: if one fails, the definition is still there to try again.
-          if (input.property === null && key !== null) {
-            for (const card of holders) {
-              const file =
-                card.sourceRoot && card.sourceFile
-                  ? findCardFile(card.sourceRoot, card.sourceFile)
-                  : null;
-              if (!file || !card.sourceRoot) continue;
-              const raw = NodeFS.readFileSync(file, "utf8");
-              const patch = { actor: input.actor, props: { [key]: null } };
-              writeCardAtomically(file, applyCardPatch(raw, patch, now));
-              cardReader.invalidate(card.sourceRoot);
-            }
-          }
-          return writeProperty(
-            root,
-            slug,
-            key,
-            input.property,
-            holders.map((card) => card.props![key!]!),
+  const propertySet = Effect.fn("TaskBoard.propertySet")(function* (
+    projects: ReadonlyArray<Project>,
+    input: TaskBoardPropertySetInput,
+  ) {
+    const scope = scopeFor(projects, input);
+    const root = scope.root ?? nativeRoot;
+    if (root === null || unknownWorkspace(input, scope.root)) {
+      return yield* storageError("No task folder is open.");
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const { key } = input;
+    const slug = input.projectSlug.toLowerCase();
+    const holders =
+      key === null
+        ? []
+        : (yield* readLocalCards(projects, now, input)).filter(
+            (card) =>
+              (card.projectSlug?.toLowerCase() ?? "general") === slug &&
+              card.props?.[key] !== undefined,
           );
-        },
-        catch: cardWriteFailure,
-      });
+    return yield* Effect.try({
+      try: () => {
+        // Clear the cards first: if one fails, the definition is still there to try again.
+        if (input.property === null && key !== null) {
+          for (const card of holders) {
+            const file =
+              card.sourceRoot && card.sourceFile
+                ? findCardFile(card.sourceRoot, card.sourceFile)
+                : null;
+            if (!file || !card.sourceRoot) continue;
+            const raw = NodeFS.readFileSync(file, "utf8");
+            const patch = { actor: input.actor, props: { [key]: null } };
+            writeCardAtomically(file, applyCardPatch(raw, patch, now));
+            cardReader.invalidate(card.sourceRoot);
+          }
+        }
+        return writeProperty(
+          root,
+          slug,
+          key,
+          input.property,
+          holders.map((card) => card.props![key!]!),
+        );
+      },
+      catch: cardWriteFailure,
     });
+  });
 
   const hiddenProjectsSet = (
     projects: ReadonlyArray<Project>,
