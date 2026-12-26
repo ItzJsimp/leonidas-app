@@ -116,6 +116,30 @@ describe("ProjectList", () => {
     ]);
   });
 
+  it("opens the project menu on a right click and renames the project in its row", async () => {
+    const { actions, ui } = setup(THREADS);
+    await using _screen = await render(ui);
+    const row = page.getByRole("button", { name: /^Corner Bakery site/ });
+    await row.click({ button: "right" });
+    expect(actions.onOpenProject).not.toHaveBeenCalled();
+    expect(actions.onProjectMenu).toHaveBeenCalledOnce();
+    const [menuGroup, , startRename] = actions.onProjectMenu.mock.calls[0]!;
+    expect(menuGroup).toBe(group);
+
+    startRename();
+    const name = page.getByRole("textbox", { name: "Project name" });
+    await expect.element(name).toHaveValue("Corner Bakery site");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(row).toBeVisible();
+    expect(actions.onRenameProject).not.toHaveBeenCalled();
+
+    startRename();
+    await name.fill("Bakery website");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(row).toBeVisible();
+    expect(actions.onRenameProject).toHaveBeenCalledExactlyOnceWith(group, "Bakery website");
+  });
+
   it("says when there are no projects", async () => {
     await using _screen = await render(setup([]).ui);
     await expect.element(page.getByText("No projects yet")).toBeVisible();
