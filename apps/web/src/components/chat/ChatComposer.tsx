@@ -376,6 +376,7 @@ import { Button } from "../ui/button";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useProjectsFirst } from "../projectChat/useProjectChat";
 import { ComposerSnipButton, useDesktopSnips } from "./ComposerSnipButton";
 import { toastManager } from "../ui/toast";
 import { AtSignIcon, CircleAlertIcon, PlayIcon, ShieldIcon, XIcon } from "lucide-react";
@@ -1416,6 +1417,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isPhoneSettingsOpen, setIsPhoneSettingsOpen] = useState(false);
   const [isWritingFullScreen, setIsWritingFullScreen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
+  const projectsFirst = useProjectsFirst();
   const isTouchInput = useMediaQuery("(pointer: coarse)");
   const {
     isComposerFocused,
@@ -4530,6 +4532,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // On the new chat screen the settings (permission, reply style) sit under the card, not in the bar.
   const settingsHost = showProviderUnavailable ? null : settingsControlsHost;
   const controlSize = composerControlsCollapsed || settingsHost ? "xs" : "sm";
+  // While projects come first, attach is on the left and the model is beside Send.
+  const modelBesideSend =
+    projectsFirst && settingsHost !== null && !isMobileViewport && !composerControlsCollapsed;
   // The phone settings sheet has room for every control, so none folds away there.
   const restingHiddenBlockCount =
     settingsHost || isMobileViewport
@@ -4627,6 +4632,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       environmentId={environmentId}
       compact={false}
       isComposerOwned
+      chevron={modelBesideSend}
       reasoningColumn={providerReasoningColumn}
       disabled={providerCatalogPending || isSendBusy}
       {...(routeKind === "draft" && supportsMultipleModels
@@ -4664,7 +4670,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               !showInlineRestingControls &&
                 "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
             )
-          : "-ms-2.5 min-w-13",
+          : cn("min-w-13", !modelBesideSend && "-ms-2.5"),
       )}
       terminalOpen={terminalOpen}
       open={isComposerModelPickerOpen}
@@ -6859,7 +6865,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? "Type changes to the plan, or leave this empty to build it"
                               : projectSelectionRequired
                                 ? "Choose a project above to start a chat"
-                                : phase === "disconnected"
+                                : phase === "disconnected" && !projectsFirst
                                   ? DISCONNECTED_COMPOSER_PLACEHOLDER
                                   : (props.idlePlaceholder ??
                                     "Ask anything. Type @ to add files, $ to use a skill, or / for commands.")
@@ -6969,6 +6975,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       className={cn(
                         "relative -m-1 -ms-3.5 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 ps-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
                         isComposerResting && "hidden",
+                        modelBesideSend && "flex-none",
                       )}
                     >
                       {isMobileViewport && !showProviderUnavailable ? (
@@ -6991,7 +6998,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             workspace={props.phoneWorkspaceRows}
                           />
                         </>
-                      ) : composerControlsCollapsed ? null : (
+                      ) : composerControlsCollapsed ? null : modelBesideSend ? (
+                        attachActions
+                      ) : (
                         composerControls
                       )}
                     </div>
@@ -7004,11 +7013,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       data-chat-composer-primary-actions-compact={
                         isComposerPrimaryActionsCompact ? "true" : "false"
                       }
-                      className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
+                      className={cn(
+                        "flex flex-nowrap items-center justify-end gap-2",
+                        // A narrow chat cuts the model name, never the attach button.
+                        modelBesideSend ? "min-w-0 flex-1" : "shrink-0",
+                      )}
                     >
-                      {isMobileViewport ? null : attachActions}
-                      {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
+                      {isMobileViewport || modelBesideSend ? null : attachActions}
+                      {showMobilePendingAnswerActions || modelBesideSend ? null : (
+                        <VoiceSlot host={voiceHost} />
+                      )}
                       <ComposerFooterPrimaryActions
+                        modelControls={
+                          modelBesideSend ? (
+                            <>
+                              {composerControls}
+                              <VoiceSlot host={voiceHost} />
+                            </>
+                          ) : undefined
+                        }
                         compact={isComposerResting || isComposerPrimaryActionsCompact}
                         canOperateThread={canOperateThread}
                         activeVelocitySummary={context.velocity}

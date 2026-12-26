@@ -3808,7 +3808,7 @@ export default function ChatView(props: ChatViewProps) {
     hasActiveProject: activeProject !== null && !showProviderSubagentBar,
     isGitRepo,
     showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    hostsRestingComposerControls: routeKind === "server",
+    hostsRestingComposerControls: projectsFirst || routeKind === "server",
   });
   const showComposerContextStrip = shouldShowComposerContextStrip({
     isDraftHeroState,
@@ -3816,7 +3816,8 @@ export default function ChatView(props: ChatViewProps) {
     hasActiveProject: activeProject !== null && !showProviderSubagentBar,
     isGitRepo,
     showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
+    hostsRestingComposerControls:
+      projectsFirst || (routeKind === "server" && restingComposerControlsVisible),
   });
   const mountComposerModelStrip =
     routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
@@ -8883,7 +8884,7 @@ export default function ChatView(props: ChatViewProps) {
     void sendStandaloneCommand("/compact", "Could not compact context.");
   };
   const settingsInStrip = shouldHostSettingsInStrip({
-    isDraftHeroState,
+    isDraftHeroState: projectsFirst || isDraftHeroState,
     contextStripVisible: showComposerContextStrip,
   });
   const composerLayoutLeadingContext =
@@ -11668,7 +11669,11 @@ export default function ChatView(props: ChatViewProps) {
                           {!composerMounted ? null : (
                             <ChatComposer
                               idlePlaceholder={
-                                inProjectChat ? "Ask for anything in this project" : undefined
+                                projectsFirst
+                                  ? "Ask anything"
+                                  : inProjectChat
+                                    ? "Ask for anything in this project"
+                                    : undefined
                               }
                               session={composerSession}
                               attachments={composerAttachments}

@@ -92,6 +92,7 @@ import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
 import { DiffFileStatus } from "./diffs/DiffFileStatus";
+import { Tip } from "~/components/twoState/Tip";
 
 type DiffThemeType = "light" | "dark";
 const AUTOMATIC_BASE_REF = "__automatic_base_ref__";
@@ -985,12 +986,16 @@ export default function DiffPanel({
             }
           }}
         >
-          <Toggle aria-label="Stacked view of the changes" value="stacked">
-            <Rows3Icon className="size-3.5" />
-          </Toggle>
-          <Toggle aria-label="Side-by-side view of the changes" value="split">
-            <Columns2Icon className="size-3.5" />
-          </Toggle>
+          <Tip text="Stacked view">
+            <Toggle aria-label="Stacked view of the changes" value="stacked">
+              <Rows3Icon className="size-3.5" />
+            </Toggle>
+          </Tip>
+          <Tip text="Side-by-side view">
+            <Toggle aria-label="Side-by-side view of the changes" value="split">
+              <Columns2Icon className="size-3.5" />
+            </Toggle>
+          </Tip>
         </ToggleGroup>
         <Tooltip>
           <TooltipTrigger

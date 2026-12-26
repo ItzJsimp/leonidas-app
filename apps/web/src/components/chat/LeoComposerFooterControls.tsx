@@ -5,7 +5,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { runtimeModeConfig, runtimeModeOptions as runtimeModes } from "./runtimeModeConfig";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
 import {
@@ -152,7 +152,12 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   );
 });
 
+// The model controls beside it change on each key press. The ring does not.
+const StableContextWindowMeter = memo(ContextWindowMeter);
+
 export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(props: {
+  /** Model and voice, between the context ring and Send. Handoff is then only in the ring's menu. */
+  modelControls?: ReactNode;
   compact: boolean;
   canOperateThread: boolean;
   activeVelocitySummary?: VelocitySummary | null | undefined;
@@ -201,20 +206,22 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
 }) {
   return (
     <>
-      <ContextWindowMeter
-        usage={props.activeContextWindow}
-        velocity={props.activeVelocitySummary}
-        threadTarget={props.activeThreadTarget}
-        modelDisplayName={props.activeThreadModelDisplayName}
-        onCompact={props.onCompactContext}
-        onLightCopy={props.onLightCopy}
-        lightCopyDisabled={props.lightCopyDisabled}
-        onHandoff={props.onHandoff}
-        handoffDisabled={props.handoffDisabled}
-        compactDisabled={props.compactDisabled}
-        compactDisabledReason={props.compactDisabledReason}
-      />
-      {props.onHandoff && props.activeContextWindow ? (
+      {props.modelControls && !props.activeContextWindow ? null : (
+        <StableContextWindowMeter
+          usage={props.activeContextWindow}
+          velocity={props.activeVelocitySummary}
+          threadTarget={props.activeThreadTarget}
+          modelDisplayName={props.activeThreadModelDisplayName}
+          onCompact={props.onCompactContext}
+          onLightCopy={props.onLightCopy}
+          lightCopyDisabled={props.lightCopyDisabled}
+          onHandoff={props.onHandoff}
+          handoffDisabled={props.handoffDisabled}
+          compactDisabled={props.compactDisabled}
+          compactDisabledReason={props.compactDisabledReason}
+        />
+      )}
+      {props.onHandoff && props.activeContextWindow && !props.modelControls ? (
         <Button
           type="button"
           size="compact"
@@ -228,6 +235,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
           Handoff
         </Button>
       ) : null}
+      {props.modelControls}
       <ComposerPrimaryActions
         compact={props.compact}
         canOperateThread={props.canOperateThread}

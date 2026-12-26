@@ -7,6 +7,7 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { HelpText } from "./catalogBadges";
 import { formatSeconds } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
+import { Hint } from "./Hint";
 
 const ZOOMS = [1, 1.5, 2, 3, 4];
 
@@ -42,27 +43,31 @@ export function CompareDialog(props: {
         <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center gap-2 pe-10">
             <DialogTitle className="flex-1">Compare {props.items.length} pictures</DialogTitle>
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="Zoom out"
-              disabled={zoomIndex === 0}
-              onClick={() => setZoomIndex((value) => Math.max(0, value - 1))}
-            >
-              <ZoomOutIcon />
-            </Button>
+            <Hint tip="Zoom out">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Zoom out"
+                disabled={zoomIndex === 0}
+                onClick={() => setZoomIndex((value) => Math.max(0, value - 1))}
+              >
+                <ZoomOutIcon />
+              </Button>
+            </Hint>
             <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">
               {Math.round(zoom * 100)}%
             </span>
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="Zoom in"
-              disabled={zoomIndex === ZOOMS.length - 1}
-              onClick={() => setZoomIndex((value) => Math.min(ZOOMS.length - 1, value + 1))}
-            >
-              <ZoomInIcon />
-            </Button>
+            <Hint tip="Zoom in">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Zoom in"
+                disabled={zoomIndex === ZOOMS.length - 1}
+                onClick={() => setZoomIndex((value) => Math.min(ZOOMS.length - 1, value + 1))}
+              >
+                <ZoomInIcon />
+              </Button>
+            </Hint>
           </div>
           <HelpText>
             Zoom and scroll move every picture together, so you see the same part.

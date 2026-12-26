@@ -68,6 +68,7 @@ import {
   type ListNavigationKey,
 } from "./taskRows";
 import type { TaskListGroupBy } from "./tasksPage.logic";
+import { Tip } from "~/components/twoState/Tip";
 
 /** A status names the status to set: "done" completes, "todo" reopens. */
 type RowAction = "send" | "claim" | "release" | TaskBoardTaskStatus;
@@ -171,15 +172,17 @@ const TaskRow = memo(function TaskRow({
           onCheckedChange={() => onCheck(task.id)}
         />
       ) : null}
-      <Button
-        variant="ghost-muted"
-        size="icon-sm"
-        disabled={busy}
-        aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
-        onClick={() => onAction(task, done ? "todo" : "done")}
-      >
-        {done ? <CheckIcon /> : <CircleIcon />}
-      </Button>
+      <Tip text={done ? "Reopen task" : "Complete task"}>
+        <Button
+          variant="ghost-muted"
+          size="icon-sm"
+          disabled={busy}
+          aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
+          onClick={() => onAction(task, done ? "todo" : "done")}
+        >
+          {done ? <CheckIcon /> : <CircleIcon />}
+        </Button>
+      </Tip>
       <button
         aria-current={selected ? "true" : undefined}
         className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-3 py-1.5 text-left outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"

@@ -34,7 +34,9 @@ export async function startProjectChat(message: string, wait: { readonly timeout
   const app = await openProjects();
   const start = page
     .getByRole("region", { name: "Projects", exact: true })
-    .getByRole("button", { name: /^workspace/ });
+    .getByRole("button", { name: /^workspace/ })
+    // The left column lists the same project first.
+    .last();
   await expect.element(start, wait).toBeVisible();
   // Not a mouse click: an update notice can lie over the button.
   (start.element() as HTMLElement).click();

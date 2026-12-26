@@ -113,6 +113,7 @@ import {
   saveUsagePagePreferences,
   type UsagePagePreferences,
 } from "./usagePagePreferences";
+import { Tip } from "~/components/twoState/Tip";
 
 function isUsageMetric(value: string | null | undefined): value is UsageMetric {
   return METRIC_OPTIONS.some((option) => option.value === value);
@@ -469,19 +470,23 @@ export function UsagePage() {
           />
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
-      <Button
-        className="ms-auto"
-        onClick={refreshWindow}
-        aria-label={
-          showingLimits ? "Refresh limits" : showingQuota ? "Refresh quota" : "Refresh usage"
-        }
-        aria-busy={isRefreshing}
-        disabled={isRefreshing || (!showingLimits && !showingQuota && !canReadDiagnostics)}
-        size="icon-sm"
-        variant="ghost"
+      <Tip
+        text={showingLimits ? "Refresh limits" : showingQuota ? "Refresh quota" : "Refresh usage"}
       >
-        <RefreshIcon size="sm" refreshing={isRefreshing} />
-      </Button>
+        <Button
+          className="ms-auto"
+          onClick={refreshWindow}
+          aria-label={
+            showingLimits ? "Refresh limits" : showingQuota ? "Refresh quota" : "Refresh usage"
+          }
+          aria-busy={isRefreshing}
+          disabled={isRefreshing || (!showingLimits && !showingQuota && !canReadDiagnostics)}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <RefreshIcon size="sm" refreshing={isRefreshing} />
+        </Button>
+      </Tip>
     </div>
   );
 

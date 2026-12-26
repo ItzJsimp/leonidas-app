@@ -17,6 +17,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
 
 import { copyRole, diffRoleTable, SHIPPED_ROLES, summarizeResults } from "./teamView.logic";
+import { Tip } from "~/components/twoState/Tip";
 
 type Role = WorkspaceOrg["roles"][number];
 /** `fresh` marks a row the Owner added here, so its name stays editable while typed. */
@@ -214,32 +215,36 @@ export function RolesEditor(props: {
                     </td>
                     <td className="max-sm:block">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`Copy the ${role.name} Role`}
-                          disabled={busy}
-                          onClick={() =>
-                            setDraft((old) => [
-                              ...old,
-                              { role: copyRole(role, `${role.name} copy`), fresh: true },
-                            ])
-                          }
-                        >
-                          <CopyIcon aria-hidden />
-                        </Button>
-                        {shipped(role.name) ? null : (
+                        <Tip text="Copy this Role">
                           <Button
                             type="button"
                             size="icon-sm"
                             variant="ghost"
-                            aria-label={`Remove the ${role.name || "new"} Role`}
+                            aria-label={`Copy the ${role.name} Role`}
                             disabled={busy}
-                            onClick={() => setDraft((old) => old.filter((_, i) => i !== index))}
+                            onClick={() =>
+                              setDraft((old) => [
+                                ...old,
+                                { role: copyRole(role, `${role.name} copy`), fresh: true },
+                              ])
+                            }
                           >
-                            <Trash2Icon aria-hidden />
+                            <CopyIcon aria-hidden />
                           </Button>
+                        </Tip>
+                        {shipped(role.name) ? null : (
+                          <Tip text="Remove this Role">
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`Remove the ${role.name || "new"} Role`}
+                              disabled={busy}
+                              onClick={() => setDraft((old) => old.filter((_, i) => i !== index))}
+                            >
+                              <Trash2Icon aria-hidden />
+                            </Button>
+                          </Tip>
                         )}
                       </div>
                     </td>

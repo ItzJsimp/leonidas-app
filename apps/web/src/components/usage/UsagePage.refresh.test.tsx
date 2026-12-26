@@ -1,6 +1,6 @@
 import { EnvironmentId, ProviderInstanceId, USAGE_CONTRACT_VERSION } from "@t3tools/contracts";
 import { mergeUsage } from "@t3tools/shared/usageMerge";
-import { StrictMode, act } from "react";
+import { StrictMode, act, type ReactElement } from "react";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -70,6 +70,9 @@ vi.mock("../ui/select", () => ({
 }));
 vi.mock("../AppRouteModal", () => ({ AppRouteModal: "div", AppRouteModalClose: () => null }));
 vi.mock("../ui/toggle-group", () => ({ Toggle: "button", ToggleGroup: "div" }));
+vi.mock("~/components/twoState/Tip", () => ({
+  Tip: (props: { children: ReactElement }) => props.children,
+}));
 vi.mock("../ui/tooltip", () => ({ Tooltip: "div", TooltipPopup: "div", TooltipTrigger: "div" }));
 vi.mock("../ui/popover", () => ({ Popover: "div", PopoverPopup: "div", PopoverTrigger: "div" }));
 vi.mock("../ui/menu", () => ({
