@@ -352,6 +352,7 @@ describe("buildProjectGroups", () => {
       expect(groups[0]!.key).toBe(deriveLogicalProjectKeyFromSettings(first, settings(mode)));
       expect(groups[1]!.key).toBe(deriveLogicalProjectKeyFromSettings(second, settings(mode)));
       expect(derivePhysicalProjectKey(first)).toBe("environment:/work/aios");
+      expect(derivePhysicalProjectKey(second)).toBe("environment:/work/aios#finances");
     },
   );
 
