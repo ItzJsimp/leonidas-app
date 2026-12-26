@@ -40,13 +40,15 @@ function Write-LocalStatus([string]$Root, [string]$State, [string]$Message = '')
     Write-LocalJson (Join-Path $Root 'status.json') @{ state = $State; message = $Message; at = [DateTime]::UtcNow.ToString('o') }
 }
 
-# Release-Note trailers of a commit range, newest first. "none" is not a note.
+# Release-Note lines of a commit range, newest first. "none" is not a note.
+# The whole message is read: git counts a trailer only in the last paragraph, and many commits put a blank line after it.
 function Get-ReleaseNotes([string]$Repo, [string]$Range) {
-    git -C $Repo log $Range --no-merges '--format=%H%x1f%(trailers:key=Release-Note,valueonly,unfold,separator=%x1e)' | ForEach-Object {
-        $sha, $notes = $_ -split [char]0x1f, 2
-        foreach ($note in ($notes -split [char]0x1e)) {
-            $text = $note.Trim()
-            if ($text -and $text -notmatch '^none\b') { [pscustomobject]@{ sha = $sha; note = $text } }
+    $log = (git -C $Repo log $Range --no-merges '--format=%H%x1f%B%x1e') -join "`n"
+    foreach ($entry in ($log -split [char]0x1e)) {
+        $sha, $body = $entry.Trim() -split [char]0x1f, 2
+        foreach ($match in [regex]::Matches("$body", '(?im)^Release-Note:[ \t]*(.+?)[ \t]*$')) {
+            $text = $match.Groups[1].Value
+            if ($text -notmatch '^none\b') { [pscustomobject]@{ sha = $sha; note = $text } }
         }
     }
 }

@@ -10,7 +10,7 @@ function git {
     }
     if ($args[0] -eq 'rev-parse') { return 'abc123' }
     if ($args -contains 'rev-list') { return 1 }
-    if ($args -contains 'log') { return "abc$([char]0x1f)Fixed a thing" }
+    if ($args -contains 'log') { return @("abc$([char]0x1f)fix: a", "", "Release-Note: Fixed a thing", "", "Co-Authored-By: x$([char]0x1e)", "def$([char]0x1f)ci: b", "Release-Note: none$([char]0x1e)") }
     if ($args[0] -eq '-C') { return 'abc1234567' }
     if ($args[0] -eq 'diff') { return $global:stagerTestDiff }
 }
@@ -46,7 +46,7 @@ $set = "$PSScriptRoot/Set-LocalChange.ps1"
 & $set -Action Approve -Branch task/two -StateDir $state -NoBuild | Out-Null
 $all = @(Get-LocalChanges $root)
 if (($all.id -join ',') -ne 'one,two') { throw "Changes must list in approval order, got $($all.id -join ',')." }
-if ($all[0].threadId -ne 't1' -or $all[0].status -ne 'approved' -or $all[0].notes[0] -ne 'Fixed a thing') { throw 'Approve must record the chat, the state and the notes.' }
+if ($all[0].threadId -ne 't1' -or $all[0].status -ne 'approved' -or "$($all[0].notes)" -ne 'Fixed a thing') { throw 'Approve must record the chat, the state and the notes.' }
 Update-LocalChange $root 'one' @{ status = 'not_landed'; error = 'red' }
 & $set -Action Update -Id one -StateDir $state -NoBuild | Out-Null
 $one = @(Get-LocalChanges $root)[0]

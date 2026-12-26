@@ -202,6 +202,10 @@ try {
             if ($LASTEXITCODE) { throw "app package failed: $(Get-FirstError $text)" }
             $unpacked = Get-ChildItem -LiteralPath $out -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Leonidas Code.exe') } | Select-Object -First 1
             if (-not $unpacked) { throw 'app package left no unpacked app' }
+            # Only an installer build writes these two. Without them the local app would never see a team release.
+            foreach ($name in 'app-update.yml', 'elevate.exe') {
+                Copy-Item -LiteralPath (Join-Path $shellDir "resources/$name") -Destination (Join-Path $unpacked.FullName "resources/$name") -Force
+            }
             $shellDir = $unpacked.FullName
             Step 'package'
         }
