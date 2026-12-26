@@ -44,7 +44,7 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 
 - Automatically pull: on. It skips folders with local changes.
 - Start from the latest remote branch: on. Branch names: from the task.
-- Cleanup: merged copies (**Changed, Owner**), copies with 14 inactive days, browser captures after 14 days, logs after 30 days. A copy with uncommitted changes stays. Files that git ignores, such as `.env` and build output, do not protect a copy.
+- Cleanup: merged copies (**Changed, Owner**), copies with 14 inactive days, browser captures after 14 days, logs after 30 days. A copy with any local file stays, also one that git ignores, such as `.env` or build output (**Changed, Owner**, 2026-12-26). Only `node_modules` does not count. A lost key costs more than disk space.
 - Hide whitespace-only changes, Changed files start collapsed, Wrap long lines: on.
 - Open panels when the AI changes files: on. **Existing installs move from Off.**
 - Remove AI co-author lines: off. Credit is a choice for each team.
