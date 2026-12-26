@@ -151,7 +151,7 @@ impl Default for GroqConfig {
             whisper_model_backup: "whisper-large-v3".into(),
             polish_model: "qwen/qwen3.8-27b".into(),
             backup_polish_model: "openai/gpt-oss-20b".into(),
-            hedge_ms: 800,
+            hedge_ms: 2000,
             transcribe_timeout_s: 30,
             polish_timeout_s: 4,
         }
@@ -270,7 +270,16 @@ impl Config {
     /// A missing file gives the defaults. A malformed file is an error, never a silent reset.
     pub fn load(path: &Path) -> Result<Self, String> {
         match std::fs::read_to_string(path) {
-            Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display())),
+            Ok(text) => {
+                let mut config: Self =
+                    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+                // 800 was the old default, and a settings save wrote it to the file. No setting
+                // in the app shows it, so a saved 800 is not a choice.
+                if config.groq.hedge_ms == 800 {
+                    config.groq.hedge_ms = GroqConfig::default().hedge_ms;
+                }
+                Ok(config)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
@@ -321,7 +330,7 @@ mod tests {
         assert_eq!(c.bindings.cancel, vec!["Escape"]);
         assert_eq!(c.bindings.rewrite, vec!["Ctrl + Shift + A"]);
         assert_eq!(c.bindings.save_buffer, vec!["Ctrl + Alt + B"]);
-        assert_eq!(c.groq.hedge_ms, 800);
+        assert_eq!(c.groq.hedge_ms, 2000);
         assert_eq!(c.backup.speech_hedge_ms, 800);
         assert!(c.live_preview_in_chat);
         let off: Config = serde_json::from_str(r#"{"livePreviewInChat":false}"#).unwrap();
@@ -336,6 +345,11 @@ mod tests {
             Config::load(&dir.join("none.json")).unwrap(),
             Config::default()
         );
+        let old = dir.join("old.json");
+        for (saved, loaded) in [(800, 2000), (500, 500)] {
+            std::fs::write(&old, format!(r#"{{"groq":{{"hedgeMs":{saved}}}}}"#)).unwrap();
+            assert_eq!(Config::load(&old).unwrap().groq.hedge_ms, loaded);
+        }
         let bad = dir.join("bad.json");
         std::fs::write(&bad, "{port:").unwrap();
         assert!(Config::load(&bad).is_err());
