@@ -14,6 +14,7 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 - Quiet hours: off (22:00 to 07:00 when turned on). Work hours differ too much to guess.
 - Quit key: hold. It stops an accidental quit that ends running agents.
 - Time format: the system format.
+- Keep this computer awake while agents work: on (**New**, 2026-12-26). A computer that sleeps stops a long run. The screen can still turn off.
 
 ## Appearance
 
@@ -27,10 +28,16 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 - When a chat hits a usage limit: pause until the reset. **Changed, Owner** (was Wait for me). It sends nothing by itself.
 - Hand off full chats automatically: on. **Changed, Owner.** A chat at 55 percent context continues in a fresh session. It uses tokens for the brief.
 - Write a retro before archiving: on. **Changed, Owner.** It runs only for a Claude chat over 200,000 tokens with a warm cache.
+- Fallback model: none (**New**, 2026-12-26). The app cannot guess which second plan the user wants to use.
 - Reasoning effort: the model's own default. A fixed level is wrong for half of the models.
 - Message prediction, Rich text, Shrink when you scroll: on. Prediction uses local history, not a paid model.
 - Mark chats as done: after a merge, or after 3 days with no activity.
 - Permissions: Auto on a new install.
+
+## AI accounts
+
+- Update AI tools automatically: on (**New**, 2026-12-26). It waits one day after a release and installs only when no agent works.
+- Ollama account: on when Ollama has models and the Claude tool is installed. A saved Off stays.
 
 ## Agents
 

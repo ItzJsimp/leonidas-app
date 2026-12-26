@@ -60,7 +60,8 @@ import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { openStuck, STUCK_ENABLED } from "./community/stuckStore";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
-import { usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { modelFallbackBannerItem, usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { newChatFallbackOf } from "./chat/newChatFallback";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 import * as Schema from "effect/Schema";
 import {
@@ -518,7 +519,11 @@ import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
-import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
+import {
+  formatRelativeTimeLabel,
+  formatRelativeTimeUntilLabel,
+  formatUpcomingTimestamp,
+} from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
 import {
@@ -7880,12 +7885,57 @@ export default function ChatView(props: ChatViewProps) {
         : null,
     [reviewablePullRequests, routeThreadRef],
   );
+  const [dismissedFallbackDraftId, setDismissedFallbackDraftId] = useState<DraftId | null>(null);
+  const draftModelSelection = useComposerDraftStore((store) => {
+    const draft = draftId === null ? null : store.getComposerDraft(draftId);
+    return draft?.activeProvider
+      ? (draft.modelSelectionByProvider[draft.activeProvider] ?? null)
+      : null;
+  });
+  const modelFallbackBanner = useMemo(() => {
+    const limited = isServerThread ? null : newChatFallbackOf(draftId);
+    if (
+      limited === null ||
+      draftId === null ||
+      draftId === dismissedFallbackDraftId ||
+      draftModelSelection?.instanceId !== limited.fallback.instanceId ||
+      draftModelSelection.model !== limited.fallback.model
+    )
+      return null;
+    const nameOf = (selection: ModelSelection) =>
+      providerStatuses
+        .find((provider) => provider.instanceId === selection.instanceId)
+        ?.models.find((model) => model.slug === selection.model)?.name ?? selection.model;
+    return modelFallbackBannerItem({
+      fallbackModelName: nameOf(limited.fallback),
+      usualModelName: nameOf(limited.usual),
+      resetsAtLabel: limited.resetsAt && formatUpcomingTimestamp(limited.resetsAt, timestampFormat),
+      onUseUsual: () =>
+        setComposerDraftModelSelection(draftId, limited.usual, {
+          explicit: true,
+          replaceOptions: true,
+        }),
+      onDismiss: () => setDismissedFallbackDraftId(draftId),
+    });
+  }, [
+    dismissedFallbackDraftId,
+    draftId,
+    draftModelSelection,
+    isServerThread,
+    providerStatuses,
+    setComposerDraftModelSelection,
+    timestampFormat,
+  ]);
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
     // A stopped turn outranks a warning about the next one, so the pre-flight only fills an empty slot.
     const limitRecoveryItems = [
-      limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
+      limitRecoveryBanner ??
+        modelFallbackBanner ??
+        quotaPreflightBanner ??
+        usageWarningBanner ??
+        uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
       archiveRetroBannerItem,
@@ -7969,6 +8019,7 @@ export default function ChatView(props: ChatViewProps) {
     canWriteSourceControl,
     feedbackBannerItems,
     limitRecoveryBanner,
+    modelFallbackBanner,
     quotaPreflightBanner,
     usageWarningBanner,
     uiVerificationBanner,

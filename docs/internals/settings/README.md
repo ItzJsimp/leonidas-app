@@ -110,7 +110,7 @@ Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-implement each with the upstream pull request as the spec.
 
 - **Settings shell (built 2026-12-26):** hide tabs with nothing to show (`hiddenSettingsPaths()`), explain disabled controls (#31688), search by section heading (#53332). Upstream #45136 hides links in the app sidebar instead, and "Show in sidebar" already does that here. Still open: Labs graduation and first-visit warning (#33131, #54902).
-- **Agent power:** fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152).
+- **Agent power (built 2026-12-26):** Ollama turns on when it has models. Fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152). Not ported: idle compaction defaults, and the fallback for generated titles and commit text.
 - **Chat and sidebar:** open at last message (#54974), Ctrl+Tab recent chats (#36480), sidebar rows (#42576), shared panel width (#53406), show tool calls (#30000).
 - **Privacy and safety:** broadcast mode (#57681), terminal close confirmation (#35305, as behavior only), usage history retention (#28111).
 - **New from the inventory:** browser search engine row (keys `browserSearchEngine` and `browserCustomSearchUrl` exist with no row), dictation shortcut recorder on macOS (the hook has Mac defaults, the UI is Windows only).
