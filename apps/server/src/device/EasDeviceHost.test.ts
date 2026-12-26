@@ -343,9 +343,16 @@ describe("EAS Simulator host", () => {
         ),
         (entries) => entries.map((entry) => entry.name),
       );
+      // Windows can refuse the ledger rename while this loop reads the file. The writer then
+      // retries after a sleep, so the pause frees the file and the test clock has to move.
+      const pause = TestClock.withLive(Effect.sleep("10 millis")).pipe(
+        Effect.andThen(TestClock.adjust("100 millis")),
+      );
       yield* Effect.eventually(
         Effect.flatMap(ledgerNames, (names) =>
-          names.length === 1 ? Effect.void : Effect.fail("not swept yet"),
+          names.length === 1
+            ? Effect.void
+            : pause.pipe(Effect.andThen(Effect.fail("not swept yet"))),
         ),
       );
       expect(expo.stopped()).toEqual(["left-behind"]);
