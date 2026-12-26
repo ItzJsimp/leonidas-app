@@ -6,7 +6,7 @@ kind: event
 owner: shared
 generated: false
 load: reference
-status: Active
+status: Superseded by adr-0006-handoff-opens-a-new-chat
 ---
 
 # Handoff Is the One Context Action: New Session in the Same Chat

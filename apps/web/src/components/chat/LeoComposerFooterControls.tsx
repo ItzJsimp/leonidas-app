@@ -17,7 +17,6 @@ import {
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { PencilRulerIcon, BotIcon } from "lucide-react";
 import { Select, SelectValue, SelectPopup, SelectItem } from "../ui/select";
-import { Button } from "../ui/button";
 import { type VelocitySummary } from "./AgentVelocityMeter.logic";
 import { type ContextWindowSnapshot } from "../../lib/contextWindow";
 import { ContextWindowMeter } from "./ContextWindowMeter";
@@ -213,20 +212,6 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         compactDisabled={props.compactDisabled}
         compactDisabledReason={props.compactDisabledReason}
       />
-      {props.onHandoff && props.activeContextWindow ? (
-        <Button
-          type="button"
-          size="compact"
-          variant="outline"
-          className="shrink-0 max-sm:h-11"
-          disabled={props.handoffDisabled}
-          // Keeps the phone keyboard and the composer as they are.
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={props.onHandoff}
-        >
-          Handoff
-        </Button>
-      ) : null}
       <ComposerPrimaryActions
         compact={props.compact}
         canOperateThread={props.canOperateThread}

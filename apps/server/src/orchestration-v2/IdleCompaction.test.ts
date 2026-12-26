@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EventId,
+  HANDOFF_REQUEST_MESSAGE_PREFIX,
   MessageId,
   NodeId,
   ProjectId,
@@ -747,7 +748,14 @@ describe("early save", () => {
       autoHandoff: false,
       handoff: false,
     },
-  ])("auto handoff $name", ({ usedTokens, autoHandoff, handoff }) =>
+    {
+      name: "after a handoff to a new chat",
+      usedTokens: 110_000,
+      autoHandoff: true,
+      handoff: false,
+      userMessageId: MessageId.make(`${HANDOFF_REQUEST_MESSAGE_PREFIX}1`),
+    },
+  ])("auto handoff $name", ({ usedTokens, autoHandoff, handoff, userMessageId }) =>
     Effect.gen(function* () {
       // 45% to 55% is the early-save band: the brief is also asked for, so skip it with a saved row.
       const saved = Option.some({
@@ -771,7 +779,7 @@ describe("early save", () => {
           type: "run.updated",
           threadId,
           occurredAt: at(),
-          payload: value.runs[0]!,
+          payload: { ...value.runs[0]!, ...(userMessageId ? { userMessageId } : {}) },
         });
         yield* Queue.take(reads);
         yield* TestClock.adjust("1 minute");

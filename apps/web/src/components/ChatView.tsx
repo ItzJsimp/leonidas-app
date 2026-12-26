@@ -85,7 +85,8 @@ import {
   type ChatAttachment as ContractChatAttachment,
   EnvironmentAuthorizationError,
   type EnvironmentId,
-  type MessageId,
+  HANDOFF_REQUEST_MESSAGE_PREFIX,
+  MessageId,
   type ModelSelection,
   type ProjectScript,
   type ProjectId,
@@ -516,6 +517,11 @@ import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
+import {
+  buildHandoffRequest,
+  continuedFromThreadId,
+  usePendingHandoffStore,
+} from "../lib/handoffToNewChat";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
 import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
@@ -1479,6 +1485,20 @@ export default function ChatView(props: ChatViewProps) {
             title: parentSubagentThread?.title ?? "Parent chat",
           },
     [parentSubagentThread?.title, parentSubagentThreadRef],
+  );
+  const continuedFromId = useMemo(() => {
+    const first = serverVisibleTurnItems.find(({ item }) => item.type === "user_message")?.item;
+    return first?.type === "user_message" ? continuedFromThreadId(first.text) : null;
+  }, [serverVisibleTurnItems]);
+  const continuedFromTitle = useThreadShell(
+    continuedFromId === null ? null : scopeThreadRef(environmentId, continuedFromId),
+  )?.title;
+  const continuedFromLink = useMemo(
+    () =>
+      continuedFromId === null
+        ? null
+        : { threadId: continuedFromId, title: continuedFromTitle ?? "Earlier chat" },
+    [continuedFromId, continuedFromTitle],
   );
   const threadError = isServerThread
     ? (localServerError ?? serverRuntime?.lastError ?? null)
@@ -7160,13 +7180,12 @@ export default function ChatView(props: ChatViewProps) {
   // Commands such as /compact and /goal clear run as their own turn. The draft
   // and its attachments stay local.
   const sendStandaloneCommand = useCallback(
-    async (text: string, failureMessage: string) => {
+    async (text: string, failureMessage: string, messageId = newMessageId()) => {
       if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return false;
       const context = readComposerSendSnapshot();
       if (!context.providerAvailable) return false;
 
       const threadId = activeThread.id;
-      const messageId = newMessageId();
       const createdAt = new Date().toISOString();
       sendInFlightRef.current = true;
       beginLocalDispatch();
@@ -7828,18 +7847,24 @@ export default function ChatView(props: ChatViewProps) {
     () => countHandoffTurns(serverProjection?.runs ?? []),
     [serverProjection?.runs],
   );
-  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffPending = usePendingHandoffStore((store) => routeThreadKey in store.pending);
+  // A handoff is a turn of its own, so it waits while a reply runs.
   const handoffUnavailable =
-    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
-  const onHandoff = () => {
+    phase === "running" ||
+    !isServerThread ||
+    !activeThread ||
+    activeEnvironmentUnavailable ||
+    handoffPending;
+  const noteHandoffBusy = () => {
+    // A plain notice: the thread error banner would show this as an unknown error.
+    if (phase === "running")
+      toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
+  };
+  // Starts a fresh session from a short brief and stays in this chat (/compact).
+  const onHandoffInPlace = () => {
     if (!activeThread) return;
     const threadId = activeThread.id;
-    if (handoffUnavailable) {
-      // A plain notice: the thread error banner would show this as an unknown error.
-      if (phase === "running")
-        toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
-      return;
-    }
+    if (handoffUnavailable) return noteHandoffBusy();
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
@@ -7847,6 +7872,26 @@ export default function ChatView(props: ChatViewProps) {
         threadId,
         error instanceof Error ? error.message : "Could not hand off the chat.",
       );
+    });
+  };
+  const timelineSkills = activeProviderStatus
+    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
+    : EMPTY_PROVIDER_SKILLS;
+  // The agent writes the handoff in this chat. HandoffCoordinator then opens the new chat, unsent.
+  const onHandoff = () => {
+    if (!activeThreadRef) return;
+    if (handoffUnavailable) return noteHandoffBusy();
+    // A project has one Project chat, so its handoff cannot move to another chat.
+    if (inProjectChat) return onHandoffInPlace();
+    const messageId = MessageId.make(`${HANDOFF_REQUEST_MESSAGE_PREFIX}${newMessageId()}`);
+    const { start, remove } = usePendingHandoffStore.getState();
+    start(activeThreadRef, messageId);
+    void sendStandaloneCommand(
+      buildHandoffRequest(timelineSkills.map((skill) => skill.name)),
+      "Could not start the handoff.",
+      messageId,
+    ).then((sent) => {
+      if (!sent) remove(activeThreadRef);
     });
   };
   const handleTurnHandoff = useCallback(
@@ -8079,9 +8124,6 @@ export default function ChatView(props: ChatViewProps) {
     }),
     [composerRef, previewPanelOpen, terminalUiState.terminalOpen, routeKind, phase, view],
   );
-  const timelineSkills = activeProviderStatus
-    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
-    : EMPTY_PROVIDER_SKILLS;
   const threadFindControlsRef = useRef<ThreadFindControls | null>(null);
   const [isThreadFindActive, setIsThreadFindActive] = useState(false);
   const openThreadFind = useCallback(() => threadFindControlsRef.current?.open(), []);
@@ -8877,6 +8919,7 @@ export default function ChatView(props: ChatViewProps) {
     onLightCopy,
     handoffUnavailable,
     onHandoff,
+    onHandoffInPlace,
   });
 
   const onResume = async () => {
@@ -11205,6 +11248,13 @@ export default function ChatView(props: ChatViewProps) {
           ) : null}
           <ChatHeader
             sessionCount={handoffSessionCount}
+            {...(isServerThread && canOperateThread
+              ? {
+                  onHandoff: composerContext.onHandoff,
+                  handoffDisabled: handoffUnavailable,
+                  handoffPending,
+                }
+              : {})}
             keepWarmControls={
               isServerThread ? (
                 <KeepWarmControl
@@ -11424,6 +11474,7 @@ export default function ChatView(props: ChatViewProps) {
                       }
                       onOpenThread={onOpenRelatedThread}
                       parentThreadLink={paintOnlyDisplayedTimeline ? null : parentThreadLink}
+                      continuedFromLink={paintOnlyDisplayedTimeline ? null : continuedFromLink}
                       onForkFromRun={paintOnlyDisplayedTimeline ? async () => {} : onForkFromRun}
                       onRollbackCheckpoint={onTimelineRollbackCheckpoint}
                       supportsConversationRollback={

@@ -757,6 +757,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onLightCopy,
     handoffUnavailable,
     onHandoff,
+    onHandoffInPlace,
   } = context;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
@@ -1709,14 +1710,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           type: "slash-command",
           command: "handoff",
           label: "/handoff",
-          description: "Continue in a fresh session that starts from a short brief",
+          description: "Write a handoff and open a new chat with it, ready to send",
         },
         {
           id: "slash:compact",
           type: "slash-command",
           command: "compact",
           label: "/compact",
-          description: "Hand off to a fresh session with a short brief",
+          description: "Shorten the chat memory and stay in this chat",
         },
         ...(planModeUiEnabled
           ? ([
@@ -3029,7 +3030,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           });
           if (applied) {
             setComposerHighlightedItemId(null);
-            if (!isSendBusy && !isConnecting) onHandoff();
+            if (!isSendBusy && !isConnecting) {
+              if (item.command === "handoff") onHandoff();
+              else onHandoffInPlace();
+            }
           }
           return;
         }
@@ -3174,6 +3178,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isConnecting,
       isSendBusy,
       onHandoff,
+      onHandoffInPlace,
       planModeUiEnabled,
       onUsageLimitsCommand,
       markSkillUsed,

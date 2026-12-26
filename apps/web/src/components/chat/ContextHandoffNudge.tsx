@@ -41,8 +41,8 @@ export function ContextHandoffNudge({
       description: (
         <span className="flex flex-col items-start gap-2">
           <span>
-            This chat has used at least 45% of its memory. Hand off to a fresh session when you
-            reach a good place to stop.
+            This chat has used at least 45% of its memory. Hand off to a new chat when you reach a
+            good place to stop.
           </span>
           {onHandoff ? (
             <Button

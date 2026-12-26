@@ -1024,6 +1024,9 @@ export const OrchestrationV2HistoricalMessage = Schema.Struct({
 });
 export type OrchestrationV2HistoricalMessage = typeof OrchestrationV2HistoricalMessage.Type;
 
+/** Message id prefix of the turn that writes the handoff for a new chat. */
+export const HANDOFF_REQUEST_MESSAGE_PREFIX = "handoff-request:";
+
 /** Facts about a handoff brief. The brief text itself is the handoff `summary`. */
 export const OrchestrationV2HandoffBrief = Schema.Struct({
   author: Schema.Literals(["agent", "digest"]),

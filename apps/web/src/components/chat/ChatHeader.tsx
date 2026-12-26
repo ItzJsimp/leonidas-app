@@ -1,4 +1,6 @@
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { sessionPillLabel } from "./handoffSessions.logic";
 import {
   AuthOrchestrationOperateScope,
@@ -11,7 +13,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { ChevronDownIcon, GitForkIcon } from "lucide-react";
+import { ArrowRightLeftIcon, ChevronDownIcon, GitForkIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -40,6 +42,11 @@ interface ChatHeaderProps {
   goalControls?: ReactNode;
   /** The keep-warm menu, shown beside the title when the cache lasts long enough. */
   keepWarmControls?: ReactNode;
+  /** Starts a handoff to a new chat. A phone starts it from the chat settings sheet. */
+  onHandoff?: (() => void) | undefined;
+  handoffDisabled?: boolean;
+  /** The agent writes the handoff now. The new chat opens when it finishes. */
+  handoffPending?: boolean;
   /** Sessions in this chat, counting each handoff. The pill shows from 2. */
   sessionCount?: number;
   hasGoal?: boolean;
@@ -99,6 +106,9 @@ export const ChatHeader = memo(function ChatHeader({
   goalControls,
   keepWarmControls,
   sessionCount = 1,
+  onHandoff,
+  handoffDisabled = false,
+  handoffPending = false,
   hasGoal = false,
   onOpenGoal,
   hostsShellCorner = false,
@@ -413,6 +423,29 @@ export const ChatHeader = memo(function ChatHeader({
               <span className="max-sm:hidden">Copy</span>
             </TooltipTrigger>
             <TooltipPopup side="bottom">{copyThreadLink.title}</TooltipPopup>
+          </Tooltip>
+        ) : null}
+        {onHandoff ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="compact"
+                  variant="ghost-muted"
+                  className="shrink-0 max-sm:hidden"
+                  disabled={handoffDisabled || handoffPending}
+                  onClick={onHandoff}
+                />
+              }
+            >
+              {handoffPending ? <Spinner size="sm" /> : <ArrowRightLeftIcon aria-hidden />}
+              {handoffPending ? "Writing handoff" : "Handoff"}
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">
+              {handoffPending
+                ? "The new chat opens when the handoff is written"
+                : "Write a handoff and open a new chat with it"}
+            </TooltipPopup>
           </Tooltip>
         ) : null}
         {/* Callers key both by thread. A fragment each keeps equal keys from being siblings. */}
