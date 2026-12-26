@@ -1006,6 +1006,7 @@ export const layer: Layer.Layer<
           ? ""
           : restartCancelledBackgroundWorkNote(restartCancelledWork);
       // What automations reported since this chat's agent last heard from the user.
+      // shortcut: reads every helper of the chat (9 ms per 1000), filter by end time in SQL then.
       const automationNote = yield* Effect.gen(function* () {
         if (projection.thread.projectChat !== true || !carriesAutomationNews(message)) return "";
         const { subagents } = yield* projectionStore.getThreadRecords(projection.thread.id, [
