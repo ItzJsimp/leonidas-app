@@ -1643,7 +1643,7 @@ export function PullRequestDetailPanel({
         {...(onClose ? { onClose } : {})}
         actions={
           handoffSummary ? (
-            <TooltipProvider delay={150} closeDelay={150} timeout={400}>
+            <TooltipProvider delay={150} closeDelay={150}>
               {handoffSummary.state === "open" && handoffSummary.mergeability === "conflicting"
                 ? resolveConflictsControl
                 : null}
@@ -1827,7 +1827,7 @@ export function PullRequestDetailPanel({
         </div>
         <div className="mr-4 flex h-7 shrink-0 items-center justify-end gap-1">
           {detail ? (
-            <TooltipProvider delay={150} closeDelay={150} timeout={400}>
+            <TooltipProvider delay={150} closeDelay={150}>
               {!nativeStack && supportsStackActions && nativeStackQuery.error ? (
                 <Button variant="ghost" size="xs" onClick={nativeStackQuery.refresh}>
                   Try the stack lookup again

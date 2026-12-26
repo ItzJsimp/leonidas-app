@@ -8,6 +8,7 @@ import {
   step3DPhysics,
   project3DTo2D,
 } from "./LeonidasVault.logic.ts";
+import { Tip } from "~/components/twoState/Tip";
 
 export interface LeonidasKnowledgeGraph3DProps {
   readonly graphData: GraphData3D;
@@ -471,72 +472,84 @@ export function LeonidasKnowledgeGraph3D({
 
         {/* Action Controls */}
         <div className="flex items-center gap-1.5 p-1 rounded-lg bg-card/90 border border-border shadow-lg backdrop-blur-md pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => setAutoRotate(!autoRotate)}
-            className={cn(
-              "p-1.5 rounded hover:bg-muted transition",
-              autoRotate
-                ? "text-primary bg-primary/15"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-label={autoRotate ? "Stop turning the map" : "Turn the map by itself"}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-          </button>
+          <Tip text={autoRotate ? "Stop turning the map" : "Turn the map by itself"}>
+            <button
+              type="button"
+              onClick={() => setAutoRotate(!autoRotate)}
+              className={cn(
+                "p-1.5 rounded hover:bg-muted transition",
+                autoRotate
+                  ? "text-primary bg-primary/15"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-label={autoRotate ? "Stop turning the map" : "Turn the map by itself"}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </button>
+          </Tip>
 
-          <button
-            type="button"
-            onClick={() => setIsSimulating(!isSimulating)}
-            className={cn(
-              "p-1.5 rounded hover:bg-muted transition",
-              isSimulating ? "text-success" : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-label={isSimulating ? "Hold the notes still" : "Let the notes move"}
-          >
-            {isSimulating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-          </button>
+          <Tip text={isSimulating ? "Hold the notes still" : "Let the notes move"}>
+            <button
+              type="button"
+              onClick={() => setIsSimulating(!isSimulating)}
+              className={cn(
+                "p-1.5 rounded hover:bg-muted transition",
+                isSimulating ? "text-success" : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-label={isSimulating ? "Hold the notes still" : "Let the notes move"}
+            >
+              {isSimulating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
+          </Tip>
 
-          <button
-            type="button"
-            onClick={() => setShowTags(!showTags)}
-            className={cn(
-              "p-1.5 rounded hover:bg-muted transition",
-              showTags
-                ? "text-primary bg-primary/15"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-label="Show or hide tags"
-          >
-            <Layers className="w-3.5 h-3.5" />
-          </button>
+          <Tip text={showTags ? "Hide tags" : "Show tags"}>
+            <button
+              type="button"
+              onClick={() => setShowTags(!showTags)}
+              className={cn(
+                "p-1.5 rounded hover:bg-muted transition",
+                showTags
+                  ? "text-primary bg-primary/15"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-label="Show or hide tags"
+            >
+              <Layers className="w-3.5 h-3.5" />
+            </button>
+          </Tip>
 
           <div className="w-[1px] h-4 bg-border mx-1" />
 
-          <button
-            type="button"
-            onClick={zoomIn}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
-            aria-label="Zoom In"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={zoomOut}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
-            aria-label="Zoom Out"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={resetCamera}
-            className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
-            aria-label="Reset the view"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          <Tip text="Zoom in">
+            <button
+              type="button"
+              onClick={zoomIn}
+              className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
+              aria-label="Zoom In"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </Tip>
+          <Tip text="Zoom out">
+            <button
+              type="button"
+              onClick={zoomOut}
+              className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
+              aria-label="Zoom Out"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+          </Tip>
+          <Tip text="Reset the view">
+            <button
+              type="button"
+              onClick={resetCamera}
+              className="p-1.5 text-muted-foreground hover:text-foreground rounded hover:bg-muted transition"
+              aria-label="Reset the view"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </Tip>
         </div>
       </div>
 

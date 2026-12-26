@@ -11,6 +11,7 @@ import { Switch } from "../ui/switch";
 import { groupGitHubAccounts, nextGitHubHosts } from "./GitHubAccountSettings.logic";
 import { readGitHubSettings } from "@t3tools/client-runtime/source-control-clients";
 import { redactedPlaceholder } from "./RedactedSensitiveText";
+import { Tip } from "~/components/twoState/Tip";
 
 /** Sentinel select value for "follow gh's active login"; logins never contain spaces. */
 const ACTIVE_ACCOUNT = "active gh account";
@@ -83,15 +84,17 @@ export function GitHubAccountSettings({
           Choose which <code className="rounded bg-muted px-1 py-px text-2xs">gh</code> login each
           GitHub site uses, or turn a site off.
         </p>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          onClick={() => setRevealed((current) => !current)}
-          aria-label={revealed ? "Hide GitHub accounts" : "Reveal GitHub accounts"}
-          aria-pressed={revealed}
-        >
-          {revealed ? <EyeOffIcon /> : <EyeIcon />}
-        </Button>
+        <Tip text={revealed ? "Hide GitHub accounts" : "Reveal GitHub accounts"}>
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
+            onClick={() => setRevealed((current) => !current)}
+            aria-label={revealed ? "Hide GitHub accounts" : "Reveal GitHub accounts"}
+            aria-pressed={revealed}
+          >
+            {revealed ? <EyeOffIcon /> : <EyeIcon />}
+          </Button>
+        </Tip>
       </div>
       {groups.map((group) => {
         const choice = hosts[group.host];
