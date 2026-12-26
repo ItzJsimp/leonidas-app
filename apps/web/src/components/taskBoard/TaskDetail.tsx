@@ -47,6 +47,7 @@ import type { OpenMode } from "./tasksPage.logic";
 import { ActivityFold, TaskExtraSections } from "./TaskDetailSections";
 import { ChatMarkdown, Description, PlainText, Property, Section } from "./TaskDetailParts";
 import { TaskMoreDetails } from "./TaskMoreDetails";
+import { Tip } from "~/components/twoState/Tip";
 
 const EDITABLE_STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "todo",
@@ -188,48 +189,56 @@ function TaskDetailBody(props: {
               {layout.sheet ? null : (
                 <>
                   <OpenModeMenu value={layout.openIn} onChange={layout.onOpenInChange} />
-                  <Button
-                    variant="ghost-muted"
-                    size="icon-sm"
-                    aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
-                    aria-pressed={layout.fullPage}
-                    onClick={layout.onToggleFullPage}
-                  >
-                    {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
-                  </Button>
+                  <Tip text={layout.fullPage ? "Back to the saved mode" : "Open as full page"}>
+                    <Button
+                      variant="ghost-muted"
+                      size="icon-sm"
+                      aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
+                      aria-pressed={layout.fullPage}
+                      onClick={layout.onToggleFullPage}
+                    >
+                      {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
+                    </Button>
+                  </Tip>
                 </>
               )}
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label="Previous task"
-                className={layout.sheet ? "size-11" : undefined}
-                disabled={!layout.onPrevious}
-                onClick={layout.onPrevious ?? undefined}
-              >
-                <ChevronUpIcon />
-              </Button>
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label="Next task"
-                className={layout.sheet ? "size-11" : undefined}
-                disabled={!layout.onNext}
-                onClick={layout.onNext ?? undefined}
-              >
-                <ChevronDownIcon />
-              </Button>
+              <Tip text="Previous task">
+                <Button
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label="Previous task"
+                  className={layout.sheet ? "size-11" : undefined}
+                  disabled={!layout.onPrevious}
+                  onClick={layout.onPrevious ?? undefined}
+                >
+                  <ChevronUpIcon />
+                </Button>
+              </Tip>
+              <Tip text="Next task">
+                <Button
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label="Next task"
+                  className={layout.sheet ? "size-11" : undefined}
+                  disabled={!layout.onNext}
+                  onClick={layout.onNext ?? undefined}
+                >
+                  <ChevronDownIcon />
+                </Button>
+              </Tip>
             </>
           ) : null}
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label="Close task"
-            className={layout?.sheet ? "size-11" : undefined}
-            onClick={onClose}
-          >
-            <XIcon />
-          </Button>
+          <Tip text="Close task">
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label="Close task"
+              className={layout?.sheet ? "size-11" : undefined}
+              onClick={onClose}
+            >
+              <XIcon />
+            </Button>
+          </Tip>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

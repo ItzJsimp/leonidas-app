@@ -111,6 +111,7 @@ import {
   usePullRequestReviewStore,
   type PendingReviewComment,
 } from "./pullRequestReviewStore";
+import { Tip } from "~/components/twoState/Tip";
 
 interface ReviewAnnotationGroup {
   readonly threads: ReadonlyArray<PullRequestReviewThread>;
@@ -1208,12 +1209,16 @@ function PullRequestCodeTab({
               }
             }}
           >
-            <Toggle aria-label="Stacked view of the changes" value="stacked">
-              <Rows3Icon className="size-3.5" />
-            </Toggle>
-            <Toggle aria-label="Side-by-side view of the changes" value="split">
-              <Columns2Icon className="size-3.5" />
-            </Toggle>
+            <Tip text="Stacked view">
+              <Toggle aria-label="Stacked view of the changes" value="stacked">
+                <Rows3Icon className="size-3.5" />
+              </Toggle>
+            </Tip>
+            <Tip text="Side-by-side view">
+              <Toggle aria-label="Side-by-side view of the changes" value="split">
+                <Columns2Icon className="size-3.5" />
+              </Toggle>
+            </Tip>
           </ToggleGroup>
           <Tooltip>
             <TooltipTrigger
