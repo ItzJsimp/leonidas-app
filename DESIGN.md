@@ -16,6 +16,43 @@ Every UI change in this app follows this file. Values live in one token file; th
 4. **Tokens only.** No hex, font name, radius or duration typed in a component. If a value is missing, add a token first.
 5. **Designed in Doop first.** Jake picks from rendered frames of the real screen. The agent builds only the approved frame.
 
+## Screen rules
+
+Apply these to new screens and to every part you change. An approved exception in this file wins.
+
+### Copy
+
+- Delete text the user can act without. Show each fact once per page.
+- Use customer words, with one term per concept on every surface. Keep code terms out of the UI.
+- Write plain, literal copy: no slogans or "X, not Y" phrasing.
+- Name the exact action on a button: "Create task", not "Submit".
+- Give each input one visible label. Add a line below only for an error or a required format.
+- Put secondary help in a tooltip. Keep text the user needs on the page, because phones have no hover.
+- Use sentence case. No eyebrow labels or "01" numbering.
+- Separate facts with layout, not with `·` or `|`.
+
+### Less UI
+
+- Show a count, timestamp, KPI tile or share bar only when it helps the user act or decide.
+- Separate with space first, then one hairline. Never nest borders or use a colored left border.
+- Use a badge only for an exception the user must notice.
+- No decorative glows, gradients, pulsing dots or icons. Never use the `Sparkles` icon. Pick one that matches the meaning.
+- Hide a section that does not apply.
+
+### Layout and behavior
+
+- Give each view one dominant element, and put each control next to what it changes.
+- Keep the main content above the fold at 1366x768.
+- Use the shared page container (`WorkspacePageContainer`, or `SettingsPageContainer` in Settings). Use its full width before you wrap or truncate rows and tables.
+- Reserve space for loading, hover and selected states, so nothing shifts.
+- Make the full row clickable, with a cue visible before hover.
+- Use one skeleton that matches the final layout. Never show an empty state while data loads.
+- Never open a modal from a modal.
+- Keep tabs and filters in the URL.
+- Apply a change to all sibling pages, and remove the code it makes obsolete.
+- Show the logo for a known brand or integration, with an accessible name.
+- Show isolated points on charts.
+
 ## Tokens
 
 ### Color roles
@@ -73,7 +110,7 @@ Weights: 400 body, 500 labels and selected items, 600 titles. Numbers that updat
 ## Component rules
 
 - **Reuse first:** `apps/web/src/components/ui` (button, switch, checkbox, menu, dialog), then `components/commandCenter/charts.tsx` (ProgressBar, Ring, HalfGauge), then `components/twoState` (rail, window header, tabs). Add a new shared component before you add a one-off.
-- **Buttons:** one filled `bg-primary` button per group. Others are outline or ghost. Every icon button has an `aria-label` and a tooltip.
+- **Buttons:** one filled `bg-primary` button per view. A dialog counts as its own view. Others are outline or ghost. Every icon button has an `aria-label` and a tooltip.
 - **Switch:** white thumb, `bg-state` track when on, `bg-input` when off.
 - **Checkbox:** `bg-state` fill with a `text-state-foreground` check.
 - **Progress:** track `muted-foreground/70`, fill `state`, green only at 100 percent.
