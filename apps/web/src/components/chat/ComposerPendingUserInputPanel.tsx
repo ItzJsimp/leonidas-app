@@ -612,7 +612,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           data-pending-user-input-steps
           role="navigation"
           aria-label="Question progress"
-          className="relative z-4 -mb-2 grid gap-2"
+          className="relative z-4 -mb-2 grid gap-1"
           style={{ gridTemplateColumns: `repeat(${totalQuestions}, minmax(0, 1fr))` }}
         >
           {prompt.questions.map((question, index) => {
@@ -654,10 +654,11 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "block h-1.5 w-full transition-opacity duration-150 group-hover/seg:opacity-80",
-                    stepState === "active" && "bg-foreground",
-                    stepState === "answered" && "bg-state",
-                    stepState === "pending" && "bg-muted-foreground/45",
+                    "block w-full origin-top transition-[background-color,transform] duration-150 group-hover/seg:scale-y-125 motion-reduce:transition-none",
+                    stepState === "active" && "h-[4px] bg-foreground",
+                    stepState === "answered" && "h-[3px] bg-state",
+                    stepState === "skipped" && "h-[3px]",
+                    stepState === "pending" && "h-[2px] bg-muted-foreground/45",
                   )}
                   style={
                     stepState === "skipped"
