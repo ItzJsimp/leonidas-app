@@ -7,9 +7,11 @@ import * as Electron from "electron";
 
 import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import type { SnipFrame } from "./SnipCompose.ts";
-import type { SnipDisplay } from "./SnipGeometry.ts";
+import { macSnipDisplays, type SnipDisplay } from "./SnipGeometry.ts";
 
-export function readSnipDisplays(): ReadonlyArray<SnipDisplay> {
+export function readSnipDisplays(platform: NodeJS.Platform): ReadonlyArray<SnipDisplay> {
+  // `dipToScreenRect` does not exist on macOS.
+  if (platform === "darwin") return macSnipDisplays(Electron.screen.getAllDisplays());
   return Electron.screen.getAllDisplays().map((display) => ({
     id: display.id,
     dipBounds: display.bounds,
@@ -128,8 +130,4 @@ export function isMacScreenRecordingBlocked(): boolean {
 /** Opens System Settings at Screen Recording. Best effort: the error message tells the same path. */
 export function openMacScreenRecordingSettings(): Promise<void> {
   return Electron.shell.openExternal(MAC_PERMISSION_SETTINGS_URLS["screen-recording"]);
-}
-
-export function snipPngSize(png: Buffer): { readonly width: number; readonly height: number } {
-  return Electron.nativeImage.createFromBuffer(png).getSize();
 }

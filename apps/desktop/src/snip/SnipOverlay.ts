@@ -62,7 +62,10 @@ export type SnipOverlay = {
   readonly release: () => void;
 };
 
-export function makeSnipOverlay(input: { readonly preloadPath: string }): SnipOverlay {
+export function makeSnipOverlay(input: {
+  readonly preloadPath: string;
+  readonly mac: boolean;
+}): SnipOverlay {
   let tempDir: string | undefined;
   let windows: Electron.BrowserWindow[] = [];
   let cleanup: (() => void) | undefined;
@@ -112,6 +115,15 @@ export function makeSnipOverlay(input: { readonly preloadPath: string }): SnipOv
         skipTaskbar: true,
         hasShadow: false,
         backgroundColor: "#000000",
+        // A panel takes keys without bringing Leonidas forward, and may cover the menu bar.
+        ...(input.mac
+          ? {
+              type: "panel",
+              enableLargerThanScreen: true,
+              roundedCorners: false,
+              acceptFirstMouse: true,
+            }
+          : {}),
         webPreferences: {
           preload: input.preloadPath,
           sandbox: true,
@@ -120,6 +132,12 @@ export function makeSnipOverlay(input: { readonly preloadPath: string }): SnipOv
         },
       });
       window.setAlwaysOnTop(true, "screen-saver");
+      if (input.mac) {
+        window.setVisibleOnAllWorkspaces(true, {
+          visibleOnFullScreen: true,
+          skipTransformProcessType: true,
+        });
+      }
       // Track each window at once so release can close it if a later step throws.
       windows.push(window);
       created.push({ display, window });

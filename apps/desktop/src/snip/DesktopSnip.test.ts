@@ -12,14 +12,14 @@ const mocks = vi.hoisted(() => ({
   runSnip: vi.fn(),
   release: vi.fn(),
   loadWindowListApi: vi.fn(),
-  captureMacSnip: vi.fn(),
+  listMacWindows: vi.fn(),
   saveSnipPng: vi.fn(),
   isMacScreenRecordingBlocked: vi.fn(),
   openMacScreenRecordingSettings: vi.fn(),
 }));
 
 vi.mock("./SnipRunner.ts", () => ({ runSnip: mocks.runSnip }));
-vi.mock("./MacSnip.ts", () => ({ captureMacSnip: mocks.captureMacSnip }));
+vi.mock("./MacWindowList.ts", () => ({ listMacWindows: mocks.listMacWindows }));
 vi.mock("./SnipOverlay.ts", () => ({
   makeSnipOverlay: () => ({ pick: vi.fn(), release: mocks.release }),
 }));
@@ -35,7 +35,6 @@ vi.mock("./SnipElectron.ts", () => ({
   readSnipDisplays: () => [],
   readSnipImage: vi.fn(),
   saveSnipPng: mocks.saveSnipPng,
-  snipPngSize: () => ({ width: 4, height: 2 }),
   snipThumbnailDataUrl: vi.fn(),
   isMacScreenRecordingBlocked: mocks.isMacScreenRecordingBlocked,
   openMacScreenRecordingSettings: mocks.openMacScreenRecordingSettings,
@@ -61,7 +60,7 @@ beforeEach(() => {
   mocks.runSnip.mockReset();
   mocks.release.mockReset();
   mocks.loadWindowListApi.mockReset().mockResolvedValue({});
-  mocks.captureMacSnip.mockReset();
+  mocks.listMacWindows.mockReset().mockResolvedValue([]);
   mocks.saveSnipPng.mockReset();
   mocks.isMacScreenRecordingBlocked.mockReset().mockReturnValue(false);
   mocks.openMacScreenRecordingSettings.mockReset().mockResolvedValue(undefined);
@@ -132,48 +131,16 @@ it.effect("cancels a second start while the first overlay is open, then allows a
   );
 });
 
-it.effect("on macOS saves the snip from the system selector and returns it", () => {
-  mocks.captureMacSnip.mockResolvedValue(Buffer.from("png-bytes"));
-  mocks.saveSnipPng.mockResolvedValue({ path: "/state/snips/m.png", name: "m.png" });
+it.effect("on macOS runs the same overlay with the macOS window list", () => {
+  const windows = [{ id: 1, title: "App", bounds: { x: 0, y: 0, width: 10, height: 10 } }];
+  mocks.listMacWindows.mockResolvedValue(windows);
+  mocks.runSnip.mockResolvedValue({ status: "cancelled" });
   return withService(
     Effect.gen(function* () {
-      const result = yield* (yield* DesktopSnip.DesktopSnip).start;
-      assert.deepStrictEqual(result, {
-        status: "saved",
-        path: "/state/snips/m.png",
-        name: "m.png",
-        width: 4,
-        height: 2,
-        dataUrl: `data:image/png;base64,${Buffer.from("png-bytes").toString("base64")}`,
-      });
-      assert.strictEqual(mocks.runSnip.mock.calls.length, 0);
-    }),
-    "darwin",
-  );
-});
-
-it.effect("on macOS still returns the snip when it cannot be saved to disk", () => {
-  mocks.captureMacSnip.mockResolvedValue(Buffer.from("png-bytes"));
-  mocks.saveSnipPng.mockRejectedValue(new Error("disk full"));
-  return withService(
-    Effect.gen(function* () {
-      const result = yield* (yield* DesktopSnip.DesktopSnip).start;
-      assert.strictEqual(result.status, "saved");
-      assert.strictEqual(result.status === "saved" ? result.name : "", "snip.png");
-    }),
-    "darwin",
-  );
-});
-
-it.effect("on macOS a cancelled selection saves nothing and a second snip can start", () => {
-  mocks.captureMacSnip.mockResolvedValue(null);
-  return withService(
-    Effect.gen(function* () {
-      const service = yield* DesktopSnip.DesktopSnip;
-      assert.deepStrictEqual(yield* service.start, { status: "cancelled" });
-      assert.deepStrictEqual(yield* service.start, { status: "cancelled" });
-      assert.strictEqual(mocks.saveSnipPng.mock.calls.length, 0);
-      assert.strictEqual(mocks.captureMacSnip.mock.calls.length, 2);
+      yield* (yield* DesktopSnip.DesktopSnip).start;
+      const deps = mocks.runSnip.mock.calls[0]![0];
+      assert.deepStrictEqual(deps.listWindows(), windows);
+      assert.strictEqual(mocks.loadWindowListApi.mock.calls.length, 0);
     }),
     "darwin",
   );
@@ -189,20 +156,9 @@ it.effect(
         assert.strictEqual(error.operation, "permission");
         assert.include(error.message, "Screen Recording");
         assert.strictEqual(mocks.openMacScreenRecordingSettings.mock.calls.length, 1);
-        assert.strictEqual(mocks.captureMacSnip.mock.calls.length, 0);
+        assert.strictEqual(mocks.runSnip.mock.calls.length, 0);
       }),
       "darwin",
     );
   },
 );
-
-it.effect("on macOS maps a capture failure to a snip error", () => {
-  mocks.captureMacSnip.mockRejectedValue(new Error("ENOENT"));
-  return withService(
-    Effect.gen(function* () {
-      const error = yield* Effect.flip((yield* DesktopSnip.DesktopSnip).start);
-      assert.strictEqual(error.operation, "capture");
-    }),
-    "darwin",
-  );
-});
