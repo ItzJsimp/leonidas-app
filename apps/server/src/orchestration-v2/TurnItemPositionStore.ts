@@ -53,11 +53,15 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
       }
     };
 
-    const allocate: TurnItemPositionStoreV2Shape["allocate"] = ({
+    const allocate = ({
       threadId,
       turnItemId,
       runId,
       runOrdinal: suppliedRunOrdinal,
+      afterLatestRun = false,
+    }: Parameters<TurnItemPositionStoreV2Shape["allocate"]>[0] & {
+      /** For an item of no run that arrives now, such as an automation result. */
+      readonly afterLatestRun?: boolean;
     }) => {
       const key = `${threadId}\n${turnItemId}`;
       const cached = cachedOrdinals.get(key);
@@ -65,7 +69,14 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
       return Effect.gen(function* () {
         const runRows =
           runId === null
-            ? []
+            ? // Queued runs have not happened yet, so the item goes ahead of them.
+              afterLatestRun
+              ? yield* sql<{ readonly ordinal: number | null }>`
+                  SELECT MAX(ordinal) AS ordinal
+                  FROM orchestration_v2_projection_runs
+                  WHERE thread_id = ${threadId} AND status <> 'queued'
+                `
+              : []
             : yield* sql<{ readonly ordinal: number }>`
                 SELECT ordinal
                 FROM orchestration_v2_projection_runs
@@ -120,6 +131,7 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           turnItemId: item.id,
           runId: item.runId,
           ...(runOrdinal === undefined ? {} : { runOrdinal }),
+          afterLatestRun: item.type === "subagent" && item.scheduledTaskId !== undefined,
         }).pipe(Effect.map((ordinal) => (item.ordinal === ordinal ? item : { ...item, ordinal }))),
     });
   }),

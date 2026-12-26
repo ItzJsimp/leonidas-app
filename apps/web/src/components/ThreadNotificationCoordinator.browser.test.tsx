@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   turnError: false,
   limited: false,
   subagent: false,
+  automationRun: false,
+  append: vi.fn(async () => ({ _tag: "Success" })),
   background: [] as Array<{ taskId: string; kind: "command" | "monitor" }>,
   delegatedChild: null as "running" | "approval" | null,
   add: vi.fn(
@@ -53,6 +55,7 @@ function mockThreadShell() {
       parentThreadId: state.subagent ? "parent" : null,
       relationshipToParent: state.subagent ? "subagent" : null,
     },
+    automationRun: state.automationRun,
     forkedFrom: null,
     createdBy: "user",
     creationSource: "web",
@@ -117,6 +120,13 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
     snapshot: Option.some({ threads: mockThreads() }),
   })) as never,
 }));
+vi.mock(import("../state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: (() => state.append) as never,
+}));
+vi.mock("./workspace/useActiveAiosWorkspace", () => ({
+  useActiveAiosWorkspace: () => ({ environmentId: null, scopeReady: false, scope: null }),
+}));
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: (() => state.navigate) as never,
@@ -169,9 +179,11 @@ function setup() {
     turnError: false,
     limited: false,
     subagent: false,
+    automationRun: false,
     background: [],
     delegatedChild: null,
   });
+  state.append.mockClear();
   stableParent = null;
   const stack = new AsyncDisposableStack();
   stack.use(
@@ -211,6 +223,18 @@ describe("thread notifications", () => {
     expect(state.sound).not.toHaveBeenCalled();
     expect(state.add).not.toHaveBeenCalled();
     expect(state.notification).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { kind: "a helper", automationRun: false, reports: 1 },
+    { kind: "an automation run", automationRun: true, reports: 0 },
+  ])("reports $reports finished events when $kind finishes", async ({ automationRun, reports }) => {
+    await using app = setup();
+    state.subagent = true;
+    state.automationRun = automationRun;
+    await app.render();
+    await app.complete();
+    expect(state.append).toHaveBeenCalledTimes(reports);
   });
 
   it("alerts on the parent when its delegated subagent asks for approval", async () => {

@@ -436,6 +436,26 @@ it.effect("posts one result of an automation run and starts no turn in the Proje
   ),
 );
 
+it.effect("places a result after what the chat already held, and before what comes next", () =>
+  withProjectChat(({ world, run, say }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      world.reply = "Two branches are stale.";
+      yield* run("first");
+      yield* say("Thanks");
+      const { turnItems } = yield* orchestrator.getThreadRecords(chatId, ["turnItems"]);
+      assert.deepEqual(
+        turnItems
+          .toSorted((a, b) => a.ordinal - b.ordinal)
+          .flatMap((item) =>
+            item.type === "user_message" || item.type === "subagent" ? [item.type] : [],
+          ),
+        ["user_message", "subagent", "user_message"],
+      );
+    }),
+  ),
+);
+
 it.effect("posts nothing for a run that found no change", () =>
   withProjectChat(({ world, turns, run }) =>
     Effect.gen(function* () {

@@ -53,6 +53,7 @@ import {
   type MessageId,
   type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
   type RunAttemptId,
   RunId,
   type ThreadId,
@@ -1024,9 +1025,14 @@ function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): Readon
   return visible;
 }
 
+const isAutomationResult = (item: OrchestrationV2TurnItem) =>
+  item.type === "subagent" && item.scheduledTaskId !== undefined;
+
 /** `runlessKey` stands in for the run of entries that have none. */
 function timelineEntryFoldRunId(entry: TimelineEntry, runlessKey: RunId | null): RunId | null {
   if (entry.kind === "work" && entry.entry.itemType === "system_notice") return null;
+  // An automation result is news for the user, so no turn folds it away.
+  if (entry.kind === "event" && isAutomationResult(entry.projectedItem.item)) return null;
   if (entry.kind === "message" && entry.message.role === "assistant") {
     return entry.message.runId ?? runlessKey;
   }
@@ -2066,7 +2072,10 @@ export function deriveMessagesTimelineRows(input: {
       const previous = nextRows.at(-1);
       if (
         timelineEntry.projectedItem.item.type === "subagent" &&
+        // Each automation result keeps its own report.
+        !isAutomationResult(timelineEntry.projectedItem.item) &&
         previous?.kind === "event" &&
+        !isAutomationResult(previous.projectedItem.item) &&
         previous.projectedItem.item.type === "subagent" &&
         previous.projectedItem.item.runId === timelineEntry.projectedItem.item.runId &&
         previous.projectedItem.item.providerTurnId ===

@@ -424,7 +424,8 @@ function EnvironmentNotifications({
             : null;
       if (!kind) continue;
       // Children report completion; their parent owns approval and input requests.
-      if (isDelegatedChild && kind !== "completion") continue;
+      // An automation run reports in the Project chat, and a quiet run reports nothing.
+      if (isDelegatedChild && (kind !== "completion" || rawThread.automationRun)) continue;
       const startedAt = Date.parse(thread.latestRun?.startedAt ?? "");
       if (
         kind === "completion" &&

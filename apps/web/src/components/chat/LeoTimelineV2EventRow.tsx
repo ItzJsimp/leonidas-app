@@ -21,6 +21,7 @@ import {
   SubagentElapsed,
 } from "./V2LifecycleRow";
 import { isClaudeSignedOutFailure, signInInstanceId } from "./signInAgain";
+import { AutomationResult } from "../projectChat/AutomationResult";
 import { useIsProjectChat } from "../projectChat/useProjectChat";
 import { cn } from "~/lib/utils";
 import ChatMarkdown from "../ChatMarkdown";
@@ -133,6 +134,32 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
+      />
+    );
+  }
+  if (item.type === "subagent" && item.scheduledTaskId !== undefined) {
+    return (
+      <AutomationResult
+        report={item.status === "completed" ? item.result : null}
+        row={
+          <V2LifecycleRow
+            environmentId={ctx.activeThreadEnvironmentId}
+            item={item}
+            createdAt={row.createdAt}
+            timestampFormat={ctx.timestampFormat}
+            providerStatuses={ctx.providerStatuses}
+            runs={ctx.runs}
+            onOpenThread={ctx.onOpenThread}
+          />
+        }
+        renderText={(text) => (
+          <ChatMarkdown
+            text={text}
+            cwd={ctx.markdownCwd}
+            threadRef={ctx.threadRef ?? undefined}
+            skills={ctx.skills}
+          />
+        )}
       />
     );
   }

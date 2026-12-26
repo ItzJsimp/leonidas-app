@@ -4094,6 +4094,56 @@ describe("v2 run and attempt history", () => {
       "assistant-final-entry",
     ]);
   });
+  it("keeps each automation result on its own row, outside every turn fold", () => {
+    const said = (id: string, role: "user" | "assistant", second: number) => ({
+      id: `${id}-entry`,
+      kind: "message" as const,
+      createdAt: `2026-01-01T00:00:0${second}Z`,
+      message: {
+        id: id as never,
+        role,
+        text: id,
+        runId: role === "user" ? null : ("turn-1" as never),
+        createdAt: `2026-01-01T00:00:0${second}Z`,
+        updatedAt: `2026-01-01T00:00:0${second}Z`,
+        streaming: false,
+      },
+    });
+    const result = (id: string, second: number) => ({
+      id,
+      kind: "event" as const,
+      createdAt: `2026-01-01T00:00:0${second}Z`,
+      projectedItem: {
+        item: {
+          type: "subagent",
+          runId: null,
+          providerTurnId: null,
+          scheduledTaskId: "scheduled-task:nightly",
+        },
+      } as never,
+    });
+
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        said("ask", "user", 1),
+        said("working", "assistant", 2),
+        result("first-result", 3),
+        result("second-result", 4),
+        said("answer", "assistant", 5),
+      ],
+      isWorking: false,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+
+    expect(rows.map((row) => row.id)).toEqual([
+      "ask-entry",
+      "turn-fold:turn-1",
+      "first-result",
+      "second-result",
+      "answer-entry",
+    ]);
+  });
   it("collapses only output from a superseded V2 attempt within the active logical run", () => {
     const runId = "run-steered" as never;
     const supersededAttemptId = "attempt-1" as never;
