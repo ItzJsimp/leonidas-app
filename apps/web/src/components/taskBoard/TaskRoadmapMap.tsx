@@ -6,6 +6,7 @@ import { observeResize } from "~/lib/observeResize";
 import { StatusBadge } from "./TaskBadges";
 import type { TaskView } from "./taskBoard.logic";
 import type { buildRoadmap } from "./taskRoadmap.logic";
+import { Tip } from "~/components/twoState/Tip";
 
 type Stage = ReturnType<typeof buildRoadmap<TaskView>>[number];
 type Point = { x: number; y: number; top: number; bottom: number; left: number; right: number };
@@ -88,32 +89,38 @@ export function TaskRoadmapMap(props: {
           open it.
         </p>
         <div className="flex items-center gap-1" aria-label="Map zoom">
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Zoom out roadmap"
-            disabled={zoom <= 0.4}
-            onClick={() => setZoom((value) => Math.max(0.4, value - 0.15))}
-          >
-            <MinusIcon aria-hidden />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`${Math.round(zoom * 100)}% zoom, select to reset`}
-            onClick={() => setZoom(1)}
-          >
-            {Math.round(zoom * 100)}%
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="outline"
-            aria-label="Zoom in roadmap"
-            disabled={zoom >= 1.5}
-            onClick={() => setZoom((value) => Math.min(1.5, value + 0.15))}
-          >
-            <PlusIcon aria-hidden />
-          </Button>
+          <Tip text="Zoom out">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Zoom out roadmap"
+              disabled={zoom <= 0.4}
+              onClick={() => setZoom((value) => Math.max(0.4, value - 0.15))}
+            >
+              <MinusIcon aria-hidden />
+            </Button>
+          </Tip>
+          <Tip text="Reset zoom">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`${Math.round(zoom * 100)}% zoom, select to reset`}
+              onClick={() => setZoom(1)}
+            >
+              {Math.round(zoom * 100)}%
+            </Button>
+          </Tip>
+          <Tip text="Zoom in">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Zoom in roadmap"
+              disabled={zoom >= 1.5}
+              onClick={() => setZoom((value) => Math.min(1.5, value + 0.15))}
+            >
+              <PlusIcon aria-hidden />
+            </Button>
+          </Tip>
         </div>
       </div>
       <div

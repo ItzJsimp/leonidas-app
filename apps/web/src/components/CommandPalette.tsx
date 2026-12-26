@@ -302,6 +302,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { userErrorToastFields } from "~/lib/userErrorToast";
 import { openGuide } from "~/components/onboarding/guideEvents";
+import { Tip } from "~/components/twoState/Tip";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const NEWEST_FIRST_SEARCH = { sort: "newest" } as const;
@@ -1410,22 +1411,23 @@ function OpenCommandPaletteDialog(props: {
       },
       icon: projectFaviconIcon,
       renderTrailingContent: (project) => (
-        <Button
-          variant="ghost-destructive"
-          size="icon-xs"
-          aria-label={`Remove project ${project.displayName}`}
-          title="Remove project (files stay on disk)"
-          className="ml-auto shrink-0 opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [[data-slot=command-item]:hover_&]:opacity-100 [[data-slot=command-item][data-highlighted]_&]:opacity-100"
-          onClick={(event) => {
-            event.stopPropagation();
-            void removeProject(
-              project,
-              projectEnvironmentLocationById.get(project.environmentId)?.label,
-            );
-          }}
-        >
-          <Trash2Icon aria-hidden className="size-3.5" />
-        </Button>
+        <Tip text="Remove project (files stay on disk)">
+          <Button
+            variant="ghost-destructive"
+            size="icon-xs"
+            aria-label={`Remove project ${project.displayName}`}
+            className="ml-auto shrink-0 opacity-0 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [[data-slot=command-item]:hover_&]:opacity-100 [[data-slot=command-item][data-highlighted]_&]:opacity-100"
+            onClick={(event) => {
+              event.stopPropagation();
+              void removeProject(
+                project,
+                projectEnvironmentLocationById.get(project.environmentId)?.label,
+              );
+            }}
+          >
+            <Trash2Icon aria-hidden className="size-3.5" />
+          </Button>
+        </Tip>
       ),
       // A row is one project on one computer: the chat starts exactly there.
       runProject: async (project) => {

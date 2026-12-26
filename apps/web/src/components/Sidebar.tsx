@@ -3797,7 +3797,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                     key="sidebar-thread-search-tooltips-150"
                     delay={150}
                     closeDelay={0}
-                    timeout={400}
                   >
                     <ul
                       id="sidebar-thread-search-results"
@@ -3919,12 +3918,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                 />
               ) : null}
               {!isSearchingThreads && !projectList ? (
-                <TooltipProvider
-                  key="sidebar-thread-tooltips-150"
-                  delay={150}
-                  closeDelay={0}
-                  timeout={400}
-                >
+                <TooltipProvider key="sidebar-thread-tooltips-150" delay={150} closeDelay={0}>
                   <DndContext
                     sensors={dndSensors}
                     autoScroll={!isContextDrag}

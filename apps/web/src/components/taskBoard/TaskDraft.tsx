@@ -47,6 +47,7 @@ import {
 } from "./taskDraft.logic";
 import { priorityLabel, statusLabel } from "./taskBoard.logic";
 import { failureText } from "./useTaskActions.logic";
+import { Tip } from "~/components/twoState/Tip";
 
 const ANYONE = "__anyone__";
 const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
@@ -183,26 +184,30 @@ export function TaskDraftPanel(props: {
           {layout.sheet ? null : (
             <>
               <OpenModeMenu value={layout.openIn} onChange={layout.onOpenInChange} />
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
-                aria-pressed={layout.fullPage}
-                onClick={layout.onToggleFullPage}
-              >
-                {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
-              </Button>
+              <Tip text={layout.fullPage ? "Back to the saved mode" : "Open as full page"}>
+                <Button
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label={layout.fullPage ? "Back to the saved mode" : "Open as full page"}
+                  aria-pressed={layout.fullPage}
+                  onClick={layout.onToggleFullPage}
+                >
+                  {layout.fullPage ? <Minimize2Icon /> : <Maximize2Icon />}
+                </Button>
+              </Tip>
             </>
           )}
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label="Close draft"
-            className={layout.sheet ? "size-11" : undefined}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
+          <Tip text="Close draft">
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label="Close draft"
+              className={layout.sheet ? "size-11" : undefined}
+              onClick={props.onClose}
+            >
+              <XIcon />
+            </Button>
+          </Tip>
         </div>
       </header>
 

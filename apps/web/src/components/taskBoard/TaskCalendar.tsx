@@ -17,6 +17,7 @@ import {
 } from "./taskCalendar.logic";
 import type { TaskView } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
+import { Tip } from "~/components/twoState/Tip";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 /** Tasks a day cell lists before it says "+N more". */
@@ -113,14 +114,16 @@ export function TaskCalendar(props: {
           >
             {monthLabel(shown.year, shown.month)}
           </h2>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Previous month"
-            onClick={() => setShown((current) => shiftMonth(current.year, current.month, -1))}
-          >
-            <ChevronLeftIcon />
-          </Button>
+          <Tip text="Previous month">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Previous month"
+              onClick={() => setShown((current) => shiftMonth(current.year, current.month, -1))}
+            >
+              <ChevronLeftIcon />
+            </Button>
+          </Tip>
           <Button
             variant="outline"
             size="compact"
@@ -129,14 +132,16 @@ export function TaskCalendar(props: {
           >
             Today
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Next month"
-            onClick={() => setShown((current) => shiftMonth(current.year, current.month, 1))}
-          >
-            <ChevronRightIcon />
-          </Button>
+          <Tip text="Next month">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Next month"
+              onClick={() => setShown((current) => shiftMonth(current.year, current.month, 1))}
+            >
+              <ChevronRightIcon />
+            </Button>
+          </Tip>
         </div>
         <div className="grid grid-cols-7 border-b text-muted-foreground text-xs">
           {WEEKDAYS.map((day) => (
