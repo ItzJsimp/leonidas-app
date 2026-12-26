@@ -16,6 +16,9 @@ const SCAN_MAX_CHARS = 200_000;
 /** A note saved in a chat must be found soon after, so the scan is reused only for a burst of calls. */
 const SCAN_TTL_MS = 10_000;
 
+/** Logs and handoffs are raw history: a note that states the fact ranks above them. */
+const HISTORY_WEIGHT = 0.8;
+
 /** Words that match almost every note. The AIOS index builder drops the same kind of words. */
 const STOP_WORDS = new Set(
   (
@@ -147,7 +150,8 @@ export function searchMemory(
     const rows = db
       .prepare(
         `SELECT path, name, desc, snippet(memory_fts, 3, '[', ']', ' ... ', 20) AS snip,
-                bm25(memory_fts, 0.0, 4.0, 3.0, 1.0) AS score
+                bm25(memory_fts, 0.0, 4.0, 3.0, 1.0)
+                  * (CASE WHEN path LIKE 'logs/%' OR path LIKE 'handoff-docs/%' THEN ${HISTORY_WEIGHT} ELSE 1 END) AS score
          FROM memory_fts WHERE memory_fts MATCH ? ORDER BY score LIMIT ?`,
       )
       .all(terms.map((term) => `"${term}"`).join(" OR "), limit) as ReadonlyArray<

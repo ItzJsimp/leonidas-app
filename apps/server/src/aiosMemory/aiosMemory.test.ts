@@ -34,6 +34,17 @@ describe("searchMemory", () => {
     expect(hit?.line).toBe(2);
   });
 
+  it("ranks a note above the same words in a log", () => {
+    build([
+      ["logs/talk.md", "Talk", "d", "purr purr"],
+      ["memory/cats.md", "Talk", "d", "purr purr"],
+    ]);
+    expect(searchMemory(root, "purr", 5)?.map((hit) => hit.path)).toEqual([
+      "memory/cats.md",
+      "logs/talk.md",
+    ]);
+  });
+
   it("finds nothing for a miss, and for a query with no usable word", () => {
     build([["memory/a.md", "A", "d", "alpha beta"]]);
     expect(searchMemory(root, "zebra", 5)).toEqual([]);
