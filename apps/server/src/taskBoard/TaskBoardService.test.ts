@@ -1420,3 +1420,132 @@ it("gives a project in a shared folder its own task label", () => {
   expect(TaskBoardService.aiosSlugFor(folder)).toBe("aios");
   expect(TaskBoardService.aiosSlugFor({ ...folder, sharesFolder: true })).toBe("my-finances");
 });
+
+// A fake `gh`: it records every `issue` and `label` call and never reaches GitHub.
+const ghRunner = (calls: Array<ReadonlyArray<string>>, loggedIn = true) =>
+  ProcessRunner.ProcessRunner.of({
+    run: (input) =>
+      Effect.sync(() => {
+        calls.push(input.args);
+        if (!loggedIn) return output("", 4, "To get started with GitHub CLI, run: gh auth login");
+        return output(
+          input.args[1] === "create" ? "https://github.com/ItzJsimp/leonidas-code/issues/41\n" : "",
+        );
+      }),
+  });
+
+const moveCards = (
+  cards: Readonly<Record<string, string>>,
+  moves: ReadonlyArray<readonly [string, "in_progress" | "done" | "retired" | "todo"]>,
+  loggedIn = true,
+) => {
+  const calls: Array<ReadonlyArray<string>> = [];
+  return withAios(cards, (root, project) =>
+    Effect.gen(function* () {
+      NodeFS.writeFileSync(
+        NodePath.join(root, "projects", "leonidas-code", "project.md"),
+        "---\nrepo: ItzJsimp/leonidas-code\n---\n",
+      );
+      const board = yield* TaskBoardService.TaskBoardService;
+      const results: TaskBoardTask[] = [];
+      for (const [taskId, status] of moves) {
+        results.push(yield* board.cardUpdate({ taskId, actor: "Jake", status }, [project]));
+      }
+      const files = Object.keys(cards).map((name) =>
+        NodeFS.readFileSync(NodePath.join(root, "tasks", name), "utf8"),
+      );
+      return { calls, results, files };
+    }),
+  ).pipe(Effect.provide(boardLayer(ghRunner(calls, loggedIn))));
+};
+
+const issueCard = (id: string, extra: string, body = "Secret plan text.") =>
+  `${cardFile(id, `Card ${id}`, extra)}\n${body}\n\n## Done when\n- [ ] the gate for ${id}\n`;
+
+it.effect("closes a card's issue when it moves to Done, and reopens it", () =>
+  Effect.gen(function* () {
+    const { calls } = yield* moveCards({ "one.md": issueCard("one", "issue: 12\n") }, [
+      ["one", "in_progress"],
+      ["one", "done"],
+      ["one", "todo"],
+    ]);
+    const repo = ["--repo", "ItzJsimp/leonidas-code"];
+    expect(calls).toEqual([
+      ["issue", "close", "12", ...repo],
+      ["issue", "reopen", "12", ...repo],
+    ]);
+  }),
+);
+
+it.effect("closes a retired card's issue with a label", () =>
+  Effect.gen(function* () {
+    const { calls } = yield* moveCards({ "one.md": issueCard("one", "issue: 12\n") }, [
+      ["one", "retired"],
+    ]);
+    expect(calls.map((args) => args.slice(0, 2).join(" "))).toEqual([
+      "label create",
+      "issue edit",
+      "issue close",
+    ]);
+  }),
+);
+
+it.effect("creates an issue from the title and Done when lines only", () =>
+  Effect.gen(function* () {
+    const { calls, results, files } = yield* moveCards(
+      {
+        "one.md": issueCard("one", "issue: new\n"),
+        "two.md": issueCard("two", "issue: new\n"),
+      },
+      [
+        ["one", "in_progress"],
+        ["two", "in_progress"],
+        ["one", "in_progress"],
+      ],
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual([
+      "issue",
+      "create",
+      "--repo",
+      "ItzJsimp/leonidas-code",
+      "--title",
+      "Card one",
+      "--body",
+      "## Done when\n- [ ] the gate for one",
+    ]);
+    expect(JSON.stringify(calls)).not.toContain("Secret plan text");
+    expect(files[0]).toContain("issue: https://github.com/ItzJsimp/leonidas-code/issues/41");
+    expect(results).toHaveLength(3);
+  }),
+);
+
+it.effect("never calls gh for a private or sensitive card", () =>
+  Effect.gen(function* () {
+    const { calls } = yield* moveCards(
+      {
+        "tag.md": issueCard("tag", 'issue: new\ntags: ["private"]\n'),
+        "flag.md": issueCard("flag", "issue: new\nprivate: true\n"),
+        "biz.md": issueCard("biz", "issue: new\n", "A SimplyGersi deal."),
+        "money.md": issueCard("money", "issue: new\n", "See domains/finances/summary.md"),
+        "person.md": issueCard("person", "issue: new\n", "See contacts/josh.md"),
+        "plain.md": issueCard("plain", ""),
+      },
+      ["tag", "flag", "biz", "money", "person", "plain"].map((id) => [id, "done"] as const),
+    );
+    expect(calls).toEqual([]);
+  }),
+);
+
+it.effect("keeps a card file-only, with no error, when gh has no login", () =>
+  Effect.gen(function* () {
+    const { calls, results, files } = yield* moveCards(
+      { "one.md": issueCard("one", "issue: new\n") },
+      [["one", "done"]],
+      false,
+    );
+    expect(calls).toHaveLength(1);
+    expect(results[0]?.status).toBe("done");
+    expect(files[0]).toContain("issue: new");
+  }),
+);
