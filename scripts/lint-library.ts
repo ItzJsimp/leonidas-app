@@ -8,7 +8,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { SKILL_JOB_GROUPS } from "../packages/client-runtime/src/skillMenu.ts";
+import { SKILL_JOBS } from "@t3tools/shared/skillMarkdown";
 
 // Leonidas originals are MIT too (Jake, 2026-10-21).
 const ALLOWED_LICENSES: ReadonlySet<string> = new Set(["MIT", "Apache-2.0"]);
@@ -32,7 +32,7 @@ function frontmatterLicense(text: string): string | undefined {
   return /^license:[ \t]*"?([^"\r\n]*?)"?[ \t]*$/m.exec(frontmatter)?.[1] || undefined;
 }
 
-const JOB_IDS: ReadonlySet<string> = new Set(SKILL_JOB_GROUPS.map(([id]) => id));
+const JOB_IDS: ReadonlySet<string> = new Set(SKILL_JOBS.map(([id]) => id));
 
 /** `metadata.job` from the frontmatter: the Skills tab and the / menu group skills by it. */
 function frontmatterJob(text: string): string | undefined {

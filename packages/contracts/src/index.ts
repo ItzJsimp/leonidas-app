@@ -99,6 +99,7 @@ export * from "./secretRequest.ts";
 export * from "./replyStyle.ts";
 export * from "./instructionFile.ts";
 export * from "./subagentSpawn.ts";
+export * from "./skillCreate.ts";
 export * from "./threadSweep.ts";
 export * from "./clientRpcPermissions.ts";
 export * from "./rpcPolicy.ts";

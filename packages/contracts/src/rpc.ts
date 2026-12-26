@@ -729,6 +729,13 @@ import {
   SubagentUpdateInput,
 } from "./subagentSpawn.ts";
 import {
+  SkillCreateError,
+  SkillDraft,
+  SkillDraftInput,
+  SkillSaveInput,
+  SkillSaveResult,
+} from "./skillCreate.ts";
+import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
   ProjectCloneListEvent,
@@ -1024,6 +1031,8 @@ export const WS_METHODS = {
   projectsPredictPrompt: "projects.predictPrompt",
   projectsPickSkills: "projects.pickSkills",
   projectsReadSkill: "projects.readSkill",
+  projectsDraftSkill: "projects.draftSkill",
+  projectsSaveSkill: "projects.saveSkill",
   projectsTakeCoreSkill: "projects.takeCoreSkill",
   projectsCancelPromptPrediction: "projects.cancelPromptPrediction",
   projectsSearchContents: "projects.searchContents",
@@ -3712,6 +3721,24 @@ const WsProjectsPickSkillsRpc = defineWsRpc(WS_METHODS.projectsPickSkills, {
   error: EnvironmentAuthorizationError,
 });
 
+/** One sentence, or a change to the current draft, in; a skill draft out. It writes nothing. */
+const WsProjectsDraftSkillRpc = defineWsRpc(WS_METHODS.projectsDraftSkill, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: SkillDraftInput,
+  success: SkillDraft,
+  error: Schema.Union([SkillCreateError, EnvironmentAuthorizationError]),
+});
+
+/** Writes the SKILL.md into this project or into every connected engine's own skill folder. */
+const WsProjectsSaveSkillRpc = defineWsRpc(WS_METHODS.projectsSaveSkill, {
+  scope: AuthFilesystemWriteScope,
+  category: "workspace",
+  payload: SkillSaveInput,
+  success: SkillSaveResult,
+  error: Schema.Union([SkillCreateError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsReadSkillRpc = defineWsRpc(WS_METHODS.projectsReadSkill, {
   scope: AuthFilesystemReadScope,
   category: "workspace",
@@ -5446,6 +5473,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsPredictPromptRpc,
   WsProjectsPickSkillsRpc,
   WsProjectsReadSkillRpc,
+  WsProjectsDraftSkillRpc,
+  WsProjectsSaveSkillRpc,
   WsProjectsTakeCoreSkillRpc,
   WsProjectsCancelPromptPredictionRpc,
   WsProjectsSearchContentsRpc,

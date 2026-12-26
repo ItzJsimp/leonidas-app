@@ -1,5 +1,8 @@
 import { WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
-import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+} from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "~/connection/runtime";
 import { useEnvironmentQuery } from "~/state/query";
@@ -48,3 +51,15 @@ export function useSkillDetail(
       : null,
   );
 }
+
+/** One sentence, or a change to the current draft, in; a skill draft out. It writes nothing. */
+export const draftSkillCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:skills:draft",
+  tag: WS_METHODS.projectsDraftSkill,
+});
+
+/** Writes the skill into this project or every connected engine's skill folder. */
+export const saveSkillCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:skills:save",
+  tag: WS_METHODS.projectsSaveSkill,
+});

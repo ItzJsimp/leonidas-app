@@ -21,6 +21,7 @@ const OpenCodeTextGenerationOperation = Schema.Literals([
   "improveImagePrompt",
   "pickSkills",
   "draftAgent",
+  "draftSkill",
   "generateVoiceLogDraft",
   "generateReviewGuide",
 ]);
