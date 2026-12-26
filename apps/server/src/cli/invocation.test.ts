@@ -121,7 +121,9 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const pathWithT3 = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const bin = yield* fs.makeTempDirectoryScoped();
+    // The faked Linux PATH splits on ":", which cuts off a Windows drive letter, so this
+    // directory must be on the drive the test runs from.
+    const bin = yield* fs.makeTempDirectoryScoped({ directory: process.cwd(), prefix: "t3-bin-" });
     yield* fs.writeFileString(path.join(bin, "t3"), "#!/bin/sh\n", { mode: 0o755 });
     return bin;
   });

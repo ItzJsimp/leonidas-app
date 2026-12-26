@@ -1,6 +1,7 @@
 // Renderer jank audit bench. Boots this checkout's server on a copy of the DB, drives the built web app in headed Chrome.
 //   node audit-bench.mjs --root <checkout> --home <dir holding userdata/statev2.sqlite> --fixture <dir with fixture.json>
-//        --surface scroll|sidebar|tabs|typing|idle --runs 3 [--react-renders] [--trace <file>] --out <jsonl>
+//        --surface scroll|sidebar|tabs|typing|idle --runs 3 [--react-renders] [--vsync] [--trace <file>] --out <jsonl>
+//        [--dist <built web app> --label <name>] to A/B two builds with one server checkout
 // Per run: frame time p50/p95 (rAF gaps), longest task, long tasks over 50 ms, Chrome layout and style counters.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -39,6 +40,7 @@ const env = {
   T3CODE_NO_BROWSER: "1",
   ELECTRON_RUN_AS_NODE: "1",
   LEONIDAS_SCRIBE_ENGINE_BIN: "",
+  ...(flag("--dist", null) ? { LEONIDAS_WEB_DIST: NodePath.resolve(flag("--dist", null)) } : {}),
 };
 const entry = NodePath.join(root, "apps/server/src/bin.ts");
 const port = await new Promise((res) => {
@@ -98,8 +100,9 @@ browser = await pw.chromium.launch({
     "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows",
     "--disable-background-timer-throttling",
-    "--disable-gpu-vsync",
-    "--disable-frame-rate-limit",
+    // Uncapped frames split one update over several layouts. Use --vsync to count layouts as a real
+    // screen shows them. It needs an uncovered window.
+    ...(argv.includes("--vsync") ? [] : ["--disable-gpu-vsync", "--disable-frame-rate-limit"]),
     "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,AllowAggressiveThrottlingWithWebSocket",
   ],
 });
@@ -173,6 +176,17 @@ const url = (p) => `${origin}/${p}`;
 const threadUrl = (id) => `${origin}/${envId}/${encodeURIComponent(id)}`;
 await page.goto(threadUrl(fixture.threadIds.p40));
 await page.waitForSelector("[data-timeline-row-id]", { timeout: 120_000 });
+// First-run questions open late, one after the other, and take the keys. Answer no to each.
+for (let quiet = 0; quiet < 8;) {
+  const no = page.locator('[role="dialog"], [role="alertdialog"]').getByRole("button", {
+    name: /^(Decline|Not now|No thanks|Skip|Close)$/,
+  });
+  if (await no.count()) {
+    await no.first().click();
+    quiet = 0;
+  } else quiet++;
+  await sleep(500);
+}
 
 const nav = (to) =>
   page.evaluate((u) => {
@@ -244,7 +258,7 @@ const rrTake = () =>
       ? {
           commits: window.__rr.commits,
           renders: [...window.__rr.renders.values()].reduce((a, b) => a + b, 0),
-          top: [...window.__rr.renders].sort((a, b) => b[1] - a[1]).slice(0, 12),
+          top: [...window.__rr.renders].sort((a, b) => b[1] - a[1]).slice(0, 40),
         }
       : null,
   );
@@ -411,9 +425,12 @@ const surfaces = {
         { delay: 30 },
       );
       await sleep(300);
+      // A run where a dialog or another field took some keys does not compare: discard it.
+      const typedChars = (await ed.innerText()).trim().length;
+      const focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160));
       await page.keyboard.press("Control+A");
       await page.keyboard.press("Delete");
-      return {};
+      return { typedChars, ...(typedChars === 82 ? {} : { focus }) };
     });
   },
   // Idle open chat for 15 s.
@@ -435,6 +452,7 @@ if (traceOut)
       "devtools.timeline",
       "disabled-by-default-devtools.timeline",
       "disabled-by-default-devtools.timeline.stack",
+      "disabled-by-default-devtools.timeline.invalidationTracking",
       "v8.execute",
       "blink.user_timing",
     ],
@@ -448,6 +466,7 @@ for (const [r, sf] of surface
     const line = {
       at: new Date().toISOString(),
       run: r + 1,
+      label: flag("--label", null),
       reactRenders,
       ...x,
       pageErrors: errors.slice(0, 3),
