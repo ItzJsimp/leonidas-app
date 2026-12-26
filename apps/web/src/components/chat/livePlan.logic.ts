@@ -45,20 +45,55 @@ export function planState(
   return "active";
 }
 
-/** Where each run's plan card sits in the chat: the last to-do list the run wrote. */
+interface CardRun<R extends string> {
+  readonly id: R;
+  readonly ordinal: number;
+  readonly status: string;
+  readonly startedAt: unknown;
+}
+
+/** The newest turn that has output. A queued message has none yet. */
+export function latestStartedRun<T extends CardRun<string>>(runs: ReadonlyArray<T>): T | null {
+  let latest: T | null = null;
+  for (const run of runs) {
+    if (run.startedAt === null || run.status === "rolled_back") continue;
+    if (latest === null || run.ordinal > latest.ordinal) latest = run;
+  }
+  return latest;
+}
+
+/**
+ * Which run shows which plan card. A finished plan stays in its turn. An unfinished plan has one
+ * card only, and it moves to the newest turn.
+ */
 export function planCardRuns<R extends string>(
   plans: ReadonlyArray<{
     readonly id: string;
     readonly kind: string;
+    readonly status: string;
     readonly runId: R | null;
-    readonly steps?: ReadonlyArray<unknown>;
+    readonly steps?: ReadonlyArray<Pick<LiveStep, "status">>;
   }>,
+  runs: ReadonlyArray<CardRun<R>>,
 ): ReadonlyMap<R, string> {
-  const cards = new Map<R, string>();
+  const last = new Map<R, (typeof plans)[number]>();
   for (const plan of plans) {
     if (plan.kind === "todo_list" && plan.steps?.length && plan.runId !== null) {
-      cards.set(plan.runId, plan.id);
+      last.set(plan.runId, plan);
     }
+  }
+  const current = plans.findLast(
+    (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps?.length,
+  );
+  const open = (plan: (typeof plans)[number]) =>
+    plan.steps!.some((step) => step.status !== "completed");
+  const cards = new Map<R, string>();
+  for (const [runId, plan] of last) {
+    if (!open(plan)) cards.set(runId, plan.id);
+  }
+  if (current && open(current)) {
+    const host = latestStartedRun(runs)?.id ?? current.runId;
+    if (host !== null) cards.set(host, current.id);
   }
   return cards;
 }

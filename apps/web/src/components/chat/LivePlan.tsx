@@ -12,6 +12,7 @@ import { readLocalApi } from "~/localApi";
 
 import {
   currentStep,
+  latestStartedRun,
   planState,
   selectPlan,
   steerText,
@@ -27,10 +28,7 @@ export function useLivePlan(environmentId: EnvironmentId, threadId: ThreadId) {
   const runs = projection?.runs;
   const picked = plans ? selectPlan(plans as ReadonlyArray<LivePlan>) : null;
   if (!picked) return null;
-  const latest = runs?.reduce<(typeof runs)[number] | undefined>(
-    (a, b) => (a === undefined || b.ordinal > a.ordinal ? b : a),
-    undefined,
-  );
+  const latest = latestStartedRun(runs ?? []);
   return { current: picked, state: planState(picked.steps, latest?.status ?? null) };
 }
 
@@ -159,14 +157,15 @@ export function PlanBody(props: Scope) {
   );
 }
 
-/** The plan card in the chat output, one per run. */
+/** The plan card in the chat output. */
 export const PlanChatCard = memo(function PlanChatCard(props: Scope & { planId: string }) {
   const projection = useThreadProjection(
     scopeThreadRef(props.environmentId, props.threadId),
   )?.projection;
   const plan = projection?.plans.find((candidate) => candidate.id === props.planId);
   if (plan?.kind !== "todo_list") return null;
-  const runStatus = projection?.runs.find((run) => run.id === plan.runId)?.status ?? null;
+  // An unfinished card sits in the newest turn, so that turn gives its state.
+  const runStatus = latestStartedRun(projection?.runs ?? [])?.status ?? null;
   const state = planState(plan.steps, runStatus);
   return (
     <section aria-label="Plan" className="rounded-lg border bg-card px-3 py-1.5">

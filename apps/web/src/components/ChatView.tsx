@@ -976,8 +976,8 @@ export default function ChatView(props: ChatViewProps) {
   );
   const serverVisibleTurnItems = useThreadVisibleTurnItems(routeThreadDetailRef);
   const planCards = useMemo(
-    () => planCardRuns(serverProjection?.plans ?? []),
-    [serverProjection?.plans],
+    () => planCardRuns(serverProjection?.plans ?? [], serverProjection?.runs ?? []),
+    [serverProjection?.plans, serverProjection?.runs],
   );
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const threadHistoryControls = useMemo<MessagesTimelineHistoryControls | undefined>(() => {
