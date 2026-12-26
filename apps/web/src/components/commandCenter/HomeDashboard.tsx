@@ -143,65 +143,59 @@ function NeedsYouCard({ className }: { readonly className?: string }) {
         <WidgetSkeleton rows={5} />
       ) : (
         <>
-          <BigNumber
-            value={needsYou.length}
-            unit="waiting"
-            note={oldest === null ? undefined : `Oldest since ${sinceLabel(oldest, now)}`}
-          />
           {needsYou.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+            <div className="flex items-center gap-2">
               <CircleCheckIcon
                 aria-hidden
                 className={cn(
-                  "size-6 text-muted-foreground",
+                  "size-4 shrink-0 text-muted-foreground",
                   cleared &&
                     "transition-[opacity,scale] duration-240 ease-drawer starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100",
                 )}
               />
-              <p className="max-w-64 text-sm text-muted-foreground">
-                Questions, permission requests and failures show here.
-              </p>
-              <Link
-                to="/inbox"
-                className="rounded-sm text-sm font-medium underline underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                See every notification
-              </Link>
+              <WidgetEmpty>Nothing is waiting for you.</WidgetEmpty>
             </div>
           ) : (
-            <ul className="mt-3 -mx-2 divide-y divide-border/60">
-              {shown.map((event) => {
-                const label = actionLabel(event);
-                const line = needsYouLine(event);
-                return (
-                  <li key={event.id} className="flex min-w-0 items-center gap-3 px-2 py-2.5">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        event.level === "failed" ? "bg-destructive" : "bg-warning",
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="sr-only">
-                        {event.level === "failed" ? "Failed: " : "Needs you: "}
+            <>
+              <BigNumber
+                value={needsYou.length}
+                unit="waiting"
+                note={oldest === null ? undefined : `Oldest since ${sinceLabel(oldest, now)}`}
+              />
+              <ul className="mt-3 -mx-2 divide-y divide-border/60">
+                {shown.map((event) => {
+                  const label = actionLabel(event);
+                  const line = needsYouLine(event);
+                  return (
+                    <li key={event.id} className="flex min-w-0 items-center gap-3 px-2 py-2.5">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          event.level === "failed" ? "bg-destructive" : "bg-warning",
+                        )}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="sr-only">
+                          {event.level === "failed" ? "Failed: " : "Needs you: "}
+                        </span>
+                        <span className="block truncate text-sm font-medium">{line.primary}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {line.secondary}
+                          {event.count > 1 ? ` · x${event.count}` : ""} ·{" "}
+                          {changedLabel(Date.parse(event.ts), now)}
+                        </span>
                       </span>
-                      <span className="block truncate text-sm font-medium">{line.primary}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {line.secondary}
-                        {event.count > 1 ? ` · x${event.count}` : ""} ·{" "}
-                        {changedLabel(Date.parse(event.ts), now)}
-                      </span>
-                    </span>
-                    {label !== null ? (
-                      <Button size="xs" variant="outline" onClick={() => open(event)}>
-                        {label}
-                      </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+                      {label !== null ? (
+                        <Button size="xs" variant="outline" onClick={() => open(event)}>
+                          {label}
+                        </Button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
           {needsYou.length > 0 ? (
             <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-sm">
@@ -241,11 +235,11 @@ function TodayCard() {
         {() => {
           const done = priorities.filter((priority) => priority.done).length;
           const percent = ringPercent(done, priorities.length);
-          const dueNote = due === null ? null : `${due} ${plural(due, "task", "tasks")} due`;
+          const dueNote = due ? `${due} ${plural(due, "task", "tasks")} due` : null;
           if (percent === null) {
             return (
               <WidgetEmpty>
-                No priorities for today{dueNote ? ` · ${dueNote}` : ""}.{" "}
+                No priorities for today.{dueNote ? ` ${dueNote}.` : ""}{" "}
                 <Link
                   to="/today"
                   className="rounded-sm font-medium text-foreground underline underline-offset-4 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
@@ -295,50 +289,46 @@ function TasksCard({ className }: { readonly className?: string }) {
       <HomeBody rows={5}>
         {(home) => {
           const { total, segments, legend } = statusSegments(home.counts);
+          if (total === 0) {
+            return (
+              <WidgetEmpty>
+                No open tasks.{" "}
+                <Link
+                  to="/tasks"
+                  className="rounded-sm font-medium text-foreground underline underline-offset-4 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  Add a task
+                </Link>
+              </WidgetEmpty>
+            );
+          }
           return (
             <>
               <BigNumber
                 value={total}
                 unit="open"
-                note={[
-                  `${home.counts.inProgress.toLocaleString("en-US")} in progress`,
-                  ...(week === null ? [] : [`${week} done this week`]),
-                ].join(" · ")}
+                note={week ? `${week} done this week` : undefined}
               />
-              {total > 0 ? (
-                <div className="mt-3 grid gap-2">
-                  <SegmentBar segments={segments} label={`${total} open tasks by status`} />
-                  <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {legend
-                      .filter((row) => row.value > 0)
-                      .map((row) => (
-                        <li key={row.key} className="flex items-center gap-1.5">
-                          <span
-                            aria-hidden
-                            className={cn("size-2 rounded-full", toneClass(row.tone))}
-                          />
-                          <span className="tabular-nums">{row.value.toLocaleString("en-US")}</span>{" "}
-                          {row.label.toLowerCase()}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ) : null}
+              <div className="mt-3 grid gap-2">
+                <SegmentBar segments={segments} label={`${total} open tasks by status`} />
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {legend
+                    .filter((row) => row.value > 0)
+                    .map((row) => (
+                      <li key={row.key} className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className={cn("size-2 rounded-full", toneClass(row.tone))}
+                        />
+                        <span className="tabular-nums">{row.value.toLocaleString("en-US")}</span>{" "}
+                        {row.label.toLowerCase()}
+                      </li>
+                    ))}
+                </ul>
+              </div>
               {top === null ? (
                 <div className="mt-4">
                   <WidgetSkeleton rows={4} />
-                </div>
-              ) : top.length === 0 ? (
-                <div className="mt-4">
-                  <WidgetEmpty>
-                    No open tasks.{" "}
-                    <Link
-                      to="/tasks"
-                      className="rounded-sm font-medium text-foreground underline underline-offset-4 pointer-coarse:py-3 focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      Add a task
-                    </Link>
-                  </WidgetEmpty>
                 </div>
               ) : (
                 <ul
@@ -418,60 +408,63 @@ function AgentsCard({ className }: { readonly className?: string }) {
       ) : (
         <div className="grid gap-4">
           <div className="grid min-w-0 content-start gap-3">
-            <BigNumber
-              value={running.length}
-              unit="working now"
-              note={`${series.total} ${plural(series.total, "chat", "chats")} finished in 14 days`}
-            />
             {running.length === 0 ? (
               <WidgetEmpty>No agent is working right now.</WidgetEmpty>
             ) : (
-              <ul className="grid gap-1.5">
-                {shown.map(({ thread, status }) => {
-                  const ref = scopeThreadRef(thread.environmentId, thread.id);
-                  const live = status === "working";
-                  return (
-                    <li key={scopedThreadKey(ref)} className="min-w-0">
-                      <Link
-                        to="/$environmentId/$threadId"
-                        params={buildThreadRouteParams(ref)}
-                        className="flex min-w-0 items-center gap-2.5 rounded-lg bg-surface-raised px-3 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "size-2 shrink-0 rounded-full",
-                            live ? "bg-state" : "bg-muted-foreground/70",
-                          )}
-                        />
-                        <MiddleTruncateText
-                          text={thread.title || "Untitled chat"}
-                          className="min-w-0 flex-1 text-sm font-medium"
-                        />
-                        <span
-                          className={cn(
-                            "shrink-0 text-xs",
-                            live ? "text-state-text" : "text-muted-foreground",
-                          )}
+              <>
+                <BigNumber value={running.length} unit="working now" />
+                <ul className="grid gap-1.5">
+                  {shown.map(({ thread, status }) => {
+                    const ref = scopeThreadRef(thread.environmentId, thread.id);
+                    const live = status === "working";
+                    return (
+                      <li key={scopedThreadKey(ref)} className="min-w-0">
+                        <Link
+                          to="/$environmentId/$threadId"
+                          params={buildThreadRouteParams(ref)}
+                          className="flex min-w-0 items-center gap-2.5 rounded-lg bg-surface-raised px-3 py-2 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
                         >
-                          {live ? "Working" : "Waiting"}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-                {hidden > 0 ? (
-                  <li className="px-3 text-xs text-muted-foreground">+{hidden} more</li>
-                ) : null}
-              </ul>
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "size-2 shrink-0 rounded-full",
+                              live ? "bg-state" : "bg-muted-foreground/70",
+                            )}
+                          />
+                          <MiddleTruncateText
+                            text={thread.title || "Untitled chat"}
+                            className="min-w-0 flex-1 text-sm font-medium"
+                          />
+                          <span
+                            className={cn(
+                              "shrink-0 text-xs",
+                              live ? "text-state-text" : "text-muted-foreground",
+                            )}
+                          >
+                            {live ? "Working" : "Waiting"}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                  {hidden > 0 ? (
+                    <li className="px-3 text-xs text-muted-foreground">+{hidden} more</li>
+                  ) : null}
+                </ul>
+              </>
             )}
           </div>
-          <DoneBars
-            days={series.days}
-            average={series.average}
-            unit={["chat finished", "chats finished"]}
-            height={48}
-          />
+          {series.total > 0 ? (
+            <div className="grid gap-2">
+              <p className="text-xs text-muted-foreground">Chats finished each day</p>
+              <DoneBars
+                days={series.days}
+                average={series.average}
+                unit={["chat finished", "chats finished"]}
+                height={48}
+              />
+            </div>
+          ) : null}
         </div>
       )}
     </HomeCard>

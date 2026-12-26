@@ -15,7 +15,7 @@ const DAY_MS = 24 * 60 * 60_000;
 export interface HealthScore {
   readonly score: number | null;
   readonly headline: string;
-  /** The readings that cost points, worst first, in plain words. */
+  /** The readings that cost points, worst first. A reading with an open alert is left out: its alert says it. */
   readonly reasons: ReadonlyArray<string>;
 }
 
@@ -29,11 +29,15 @@ export function healthScore(
   alerts: ReadonlyArray<HardwareAlert>,
 ): HealthScore {
   if (!sample) return { score: null, headline: "Waiting for the first reading", reasons: [] };
-  const penalties: Array<readonly [points: number, reason: string]> = [];
+  const open = openAlerts(alerts);
+  const penalties: Array<readonly [points: number, reason: string | null]> = [];
   const check = (metric: string, value: number | null | undefined, what: string) => {
     const level = limitLevel(value, limits.get(metric));
-    if (level === "critical") penalties.push([20, `${what} is past its safe limit`]);
-    else if (level === "warning") penalties.push([8, `${what} is close to its limit`]);
+    const alerted = open.some((alert) => alert.metric === metric);
+    if (level === "critical")
+      penalties.push([20, alerted ? null : `${what} is past its safe limit`]);
+    else if (level === "warning")
+      penalties.push([8, alerted ? null : `${what} is close to its limit`]);
   };
   check("cpu.temp", sample.cpu.packageTempC ?? sample.cpu.maxCoreTempC, "Processor heat");
   sample.gpus.forEach((gpu) => check(`gpu.${gpu.index}.temp`, gpu.tempC, "Graphics heat"));
@@ -48,8 +52,8 @@ export function healthScore(
   }
   if (sample.gpus.some((gpu) => gpu.thermalThrottling))
     penalties.push([10, "Graphics is slowing down to cool off"]);
-  for (const alert of openAlerts(alerts).filter((entry) => !entry.acknowledged))
-    penalties.push([alert.severity === "critical" ? 15 : 5, alert.message]);
+  for (const alert of open.filter((entry) => !entry.acknowledged))
+    penalties.push([alert.severity === "critical" ? 15 : 5, null]);
 
   penalties.sort((a, b) => b[0] - a[0]);
   const score = Math.max(0, 100 - penalties.reduce((sum, [points]) => sum + points, 0));
@@ -61,7 +65,7 @@ export function healthScore(
         : score >= 50
           ? "Needs attention soon"
           : "Struggling: tune it now";
-  return { score, headline, reasons: penalties.map(([, reason]) => reason) };
+  return { score, headline, reasons: penalties.flatMap(([, reason]) => reason ?? []) };
 }
 
 export interface QuickWin {
@@ -90,6 +94,7 @@ export function quickWins(
   sample: HardwareSample | null,
   now: number,
   status: HardwarePcStatus | null = null,
+  alerts: ReadonlyArray<HardwareAlert> = [],
 ): QuickWin[] {
   const wins: QuickWin[] = [];
   if (status) {
@@ -174,6 +179,7 @@ export function quickWins(
       });
   }
   for (const volume of sample?.volumes ?? []) {
+    if (alerts.some((alert) => alert.metric === `volume.${volume.mount}.used`)) continue;
     const free = volume.totalBytes - volume.usedBytes;
     if (free / Math.max(1, volume.totalBytes) < 0.1)
       wins.push({

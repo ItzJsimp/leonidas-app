@@ -148,7 +148,7 @@ export function AutomationsPage(props: {
   const status =
     summary.needs.length > 0
       ? `${summary.needs.length} ${summary.needs.length === 1 ? "needs" : "need"} a look`
-      : "Nothing needs you";
+      : null;
   // Ready-made jobs: the whole page while it is empty, and one button away after that.
   const [readyOpen, setReadyOpen] = useState(false);
   const known = !data.loading && !data.jobsLoading;
@@ -174,17 +174,12 @@ export function AutomationsPage(props: {
               aria-live="polite"
               className="inline-flex items-center gap-2 text-xs text-muted-foreground"
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "size-2 rounded-full",
-                  summary.needs.length > 0 ? "bg-warning" : "bg-state",
-                )}
-              />
-              {status}
-              {data.registerBuiltAt
-                ? ` · register built ${timeLabel(Date.parse(data.registerBuiltAt), now)}`
-                : ""}
+              {status ? (
+                <>
+                  <span aria-hidden className="size-2 rounded-full bg-warning" />
+                  {status}
+                </>
+              ) : null}
             </span>
             {known && data.rows.length > 0 && data.environmentId ? (
               <Button
@@ -197,7 +192,14 @@ export function AutomationsPage(props: {
                 {readyOpen ? "Show my jobs" : "Ready-made"}
               </Button>
             ) : null}
-            <Button size="xs" data-guide="automations-new" disabled={!openNew} onClick={openNew}>
+            <Button
+              size="xs"
+              // Tune my PC is the main button of This computer.
+              variant={props.view === "machine" ? "outline" : "default"}
+              data-guide="automations-new"
+              disabled={!openNew}
+              onClick={openNew}
+            >
               <PlusIcon className="size-3" />
               New
             </Button>
