@@ -53,9 +53,12 @@ jobs:
       - name: Install desktop build dependencies
         run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter @t3tools/desktop... --filter t3... --filter @t3tools/web... --filter @t3tools/scripts...
 
-      # Stops a release on a type error or a failed test. Tests cover only the
-      # packages that pass on Windows today; provider-core and server still hold
-      # Windows-only test failures, so add them once they are green.
+      # Electron downloads on first import, so parallel test files race to unpack it.
+      - name: Prepare Electron
+        run: vp run --filter @t3tools/desktop ensure:electron
+
+      # Stops a release on a type error or a failed test. The server suite runs in the
+      # `server` job below, because one run takes about 55 minutes.
       - name: Check types and fast tests
         run: |
           # One list for this job and the landing gate (scripts/Test-DevTip.ps1).
@@ -64,6 +67,8 @@ jobs:
           done
           (cd packages/client-runtime && vp test run)
           (cd packages/shared && vp test run src/usageLimits.test.ts src/promptPrediction.test.ts src/harnessReliability.test.ts src/hardwareWatch.test.ts src/turnLedger.test.ts)
+          (cd packages/provider-core && vp test run)
+          (cd apps/desktop && vp test run)
 
   # Renders real screens in headless Chromium. This is the check that catches a screen that
   # crashes or loops, such as the render loop that shipped in 0.124.103. It runs beside the
@@ -344,12 +349,56 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # The server suite on Windows, split over 8 shards like the Linux CI job. apps/server runs its
+  # test files one at a time (fileParallelism: false), so each shard has its own runner. A
+  # failure here stops the release: this is the check that catches a Windows-only break.
+  server:
+    name: Server tests ${{ matrix.shard }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Locate dependency cache
+        id: dependencies
+        run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore desktop dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.dependencies.outputs.path }}
+          key: desktop-deps-${{ runner.os }}-x64-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/team-release.yml') }}
+
+      - name: Install server dependencies
+        run: vp install --frozen-lockfile --filter @t3tools/monorepo --filter t3...
+
+      - name: Install Chromium for server browser tests
+        run: node apps/server/node_modules/playwright-core/cli.js install --only-shell chromium
+
+      - name: Run server tests
+        run: vp run --filter t3 test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
   publish:
     name: Publish complete release
-    needs: [js, windows, checks, browser]
+    needs: [js, windows, checks, browser, server]
     # Windows publishes as soon as it and the checks pass, so Windows users get the update even when
     # GitHub has no free Mac runner. The Mac files join the same release from mac-release.yml.
-    if: ${{ always() && !cancelled() && needs.js.result == 'success' && needs.windows.result == 'success' && needs.checks.result == 'success' && needs.browser.result == 'success' }}
+    if: ${{ always() && !cancelled() && needs.js.result == 'success' && needs.windows.result == 'success' && needs.checks.result == 'success' && needs.browser.result == 'success' && needs.server.result == 'success' }}
     outputs:
       published: ${{ steps.publish.outputs.published }}
     permissions:

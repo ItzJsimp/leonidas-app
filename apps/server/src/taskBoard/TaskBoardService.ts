@@ -74,6 +74,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -94,6 +95,7 @@ import {
 } from "../workspacePack/workspacePack.ts";
 import { buildHome, cachedAreas } from "./aiosHome.ts";
 import { BRIEF_PATH, toggleBriefLine } from "./briefPriorityToggle.ts";
+import { createdIssue, planCardIssue } from "./cardIssueSync.ts";
 import { cachedFolder } from "./aiosFolders.ts";
 import { readLimits, updateLimit } from "./aiosLimits.ts";
 import { readSavedViews, writeSavedViews } from "./savedViews.ts";
@@ -1030,6 +1032,35 @@ const make = Effect.gen(function* () {
           );
         }),
       );
+
+  // One sync at a time, so two quick edits cannot create two issues for one card.
+  const issueLock = Semaphore.makeUnsafe(1);
+
+  /** Sends a card file's state to its GitHub issue. A failure never fails the card write. */
+  const syncCardIssue = (root: string, file: string, previous: TaskBoardTaskStatus) =>
+    issueLock.withPermits(1)(
+      Effect.gen(function* () {
+        const raw = NodeFS.readFileSync(file, "utf8");
+        const plan = planCardIssue(root, raw, previous);
+        if (plan?.kind === "commands") {
+          for (const command of plan.commands) yield* runGh(command);
+        }
+        if (plan?.kind !== "create") return;
+        const result = yield* runGh(plan.create);
+        // Read again: the card can change while `gh` runs.
+        const made = createdIssue(result!.stdout, NodeFS.readFileSync(file, "utf8"));
+        if (!made) return;
+        writeCardAtomically(file, made.raw);
+        cardReader.invalidate(root);
+        const next = planCardIssue(root, made.raw, "todo");
+        if (next?.kind === "commands") {
+          for (const command of next.commands) yield* runGh(command);
+        }
+      }).pipe(
+        // No `gh` or no login: the card stays file-only.
+        Effect.catchCause((cause) => Effect.logDebug("Card issue sync skipped", { cause })),
+      ),
+    );
 
   const readIssues = (project: BoardProject) =>
     runGh([
@@ -1970,7 +2001,7 @@ const make = Effect.gen(function* () {
             ? {
                 file,
                 before: current.updatedAt,
-                wasDone: current.status === "done",
+                previous: current.status,
                 updated: { ...updated, sourceRoot: root },
               }
             : undefined;
@@ -1983,8 +2014,12 @@ const make = Effect.gen(function* () {
           message: "Task not found after the update.",
         });
       }
-      const { file, before, wasDone, updated } = written;
-      if (!wasDone && updated.status === "done") {
+      const { file, before, previous } = written;
+      yield* syncCardIssue(root, file, previous);
+      // A new issue rewrites the file, so the caller needs the newer revision.
+      const reread = readAiosCardFile(root, file, { now, cache: cardCache });
+      const updated = reread?.id === card.id ? { ...reread, sourceRoot: root } : written.updated;
+      if (previous !== "done" && updated.status === "done") {
         yield* announce(updated, input.actor, input.agent !== undefined, now);
       }
       const project =
@@ -2069,7 +2104,7 @@ const make = Effect.gen(function* () {
         cardReader.invalidate(root);
         const read = readAiosCardFile(root, file, { now, cache: cardCache });
         return read?.id === card.id
-          ? { wasDone: current.status === "done", updated: { ...read, sourceRoot: root } }
+          ? { file, previous: current.status, updated: { ...read, sourceRoot: root } }
           : undefined;
       },
       catch: cardWriteFailure,
@@ -2080,8 +2115,9 @@ const make = Effect.gen(function* () {
         message: "Task not found after the update.",
       });
     }
+    yield* syncCardIssue(root, written.file, written.previous);
     // An accepted review is a completion, so it is announced like a status change to done.
-    if (!written.wasDone && written.updated.status === "done") {
+    if (written.previous !== "done" && written.updated.status === "done") {
       yield* announce(written.updated, input.actor, false, now);
     }
     return written.updated;
