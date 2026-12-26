@@ -1835,7 +1835,6 @@ export default function ChatView(props: ChatViewProps) {
       startPhase,
     });
   }, [activityLive, activityRun, serverProjection]);
-  const activeComposerActivity = activityLive ? runActivity : null;
   const activeProjectRef = useMemo(
     () =>
       activeThread ? scopeProjectRef(activeThread.environmentId, activeThread.projectId) : null,
@@ -5199,48 +5198,6 @@ export default function ChatView(props: ChatViewProps) {
       }
     },
     [activeThreadRef, activityPanelOpen, shouldUsePlanSidebarSheet],
-  );
-  const backgroundCommand = useAtomCommand(orchestrationEnvironment.backgroundCommand);
-  const sendToBackground = useCallback(async () => {
-    if (!activeThread) return;
-    const result = await backgroundCommand({
-      environmentId,
-      input: { threadId: activeThread.id },
-    });
-    if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: "Could not send the command to the background." });
-    }
-  }, [activeThread, backgroundCommand, environmentId]);
-  const toggleActivityPanel = useCallback(() => {
-    if (activeThreadRef) useRightPanelStore.getState().toggle(activeThreadRef, "activity");
-  }, [activeThreadRef]);
-  const activeComposerTasksProgress = useMemo(
-    () =>
-      activeComposerActivity
-        ? {
-            step: activeComposerActivity.step,
-            completedSteps: activeComposerActivity.completedSteps,
-            totalSteps: activeComposerActivity.totalSteps,
-            activity: {
-              ...activeComposerActivity,
-              startedAt: activeWorkStartedAt,
-              onOpenFile: openFileSurface,
-              onShowItem: showActivityItem,
-              onTogglePanel: toggleActivityPanel,
-              onBackground: sendToBackground,
-              panelOpen: activityPanelOpen,
-            },
-          }
-        : null,
-    [
-      activeComposerActivity,
-      activeWorkStartedAt,
-      openFileSurface,
-      showActivityItem,
-      toggleActivityPanel,
-      sendToBackground,
-      activityPanelOpen,
-    ],
   );
   // The thread's own change request, placed against the project it belongs to. Without a
   // project there is nothing to resolve it against, so the caller falls back to the browser.
@@ -11889,7 +11846,6 @@ export default function ChatView(props: ChatViewProps) {
                               threadSyncPhase={
                                 activeEnvironmentUnavailable ? null : threadSyncPhase
                               }
-                              activeTasksProgress={activeComposerTasksProgress}
                               resolvedTheme={resolvedTheme}
                               settings={settings}
                               keybindings={keybindings}

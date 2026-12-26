@@ -171,7 +171,6 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerFocusState } from "./useComposerFocusState";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
-import { ComposerTasksBadge, type ComposerTasksProgress } from "./ComposerTasksBadge";
 import { ComposerActivityRow } from "./ComposerActivityStatus";
 import {
   reconcileAttachmentContextReferences,
@@ -586,7 +585,6 @@ export interface ChatComposerProps {
   // Plan
   showPlanFollowUpPrompt: boolean;
   activeProposedPlan: LatestProposedPlanState | null;
-  activeTasksProgress: ComposerTasksProgress | null;
   threadSyncPhase: ThreadSyncPhase | null;
 
   // Context window
@@ -821,7 +819,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // hide the tasks row for it, only when the sync lasts. Logic that depends on
   // the real phase keeps reading `props.threadSyncPhase`.
   const shownSyncPhase = useDelayedStatus(composerDraftTargetKey, props.threadSyncPhase);
-  const activeTasksProgress = shownSyncPhase === null ? props.activeTasksProgress : null;
   const isEditingQueuedMessage = editingQueuedAttachments !== null;
   // ------------------------------------------------------------------
   // Store subscriptions (prompt / images / terminal contexts)
@@ -4252,13 +4249,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const hasBannerItems = props.bannerItems.length > 0 || staleCacheBanner !== null;
   const hasBlockingComposerTopDrawer =
     activePendingApproval !== null || pendingUserInputs.length > 0;
-  const showInlineTasksBadge =
-    activeTasksProgress !== null &&
-    !hasBlockingComposerTopDrawer &&
-    (hasBannerItems || showComposerTopDrawer || isComposerCollapsedMobile);
-  const inlineTasksBadge = showInlineTasksBadge ? (
-    <ComposerTasksBadge placement="inline" progress={activeTasksProgress} />
-  ) : null;
   const hasImageAttachmentAttention = standaloneComposerImages.some((image) => {
     const upload = uploadsByImageId[image.id];
     const failedInCurrentEnvironment =
@@ -4427,8 +4417,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const canScrollCollapseComposer =
     canTrackComposerScrollGesture &&
     settings.composerCollapseOnScroll &&
-    !composerHasExpandedChrome &&
-    !showInlineTasksBadge;
+    !composerHasExpandedChrome;
   // Scrolling only has something to collapse while the composer is expanded,
   // focused or not, so the wheel handler keys off the resting state rather
   // than editor focus.
@@ -4847,27 +4836,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       )}
     </>
   );
-  const showTasksTab =
-    !hasBannerItems &&
-    !showComposerTopDrawer &&
-    !isComposerCollapsedMobile &&
-    activeTasksProgress !== null &&
-    (activeTasksProgress.totalSteps > 0 || activeTasksProgress.activity !== undefined);
-  const activityStackContent = hasBannerItems ? (
-    shownSyncPhase ? (
-      <ComposerActivityRow phase={shownSyncPhase} />
-    ) : !hasBlockingComposerTopDrawer && activeTasksProgress ? (
-      <ComposerTasksBadge placement="inline" progress={activeTasksProgress} />
-    ) : null
-  ) : null;
-  const activityStackItem: ComposerBannerStackContent | null = activityStackContent
-    ? {
-        id: "composer-activity",
-        variant: "default",
-        priority: "activity",
-        content: activityStackContent,
-      }
-    : null;
+  const activityStackItem: ComposerBannerStackContent | null =
+    hasBannerItems && shownSyncPhase
+      ? {
+          id: "composer-activity",
+          variant: "default",
+          priority: "activity",
+          content: <ComposerActivityRow phase={shownSyncPhase} />,
+        }
+      : null;
   const composerBannerItems = staleCacheBanner
     ? [...props.bannerItems, staleCacheBanner]
     : props.bannerItems;
@@ -4882,7 +4859,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     bannerStackItems.length +
     (props.queuedRunsControl ? 1 : 0) +
     (props.taskBar ? 1 : 0) +
-    (showTasksTab ? 1 : 0) +
     (stashQueue.length > 0 ? 1 : 0);
 
   // Close the stash menu whenever the trigger-driven command menu opens so
@@ -6146,19 +6122,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   ) : null
                 }
               />
-              {showTasksTab ? (
-                <ComposerBanner.Attachment>
-                  <ComposerTasksBadge progress={activeTasksProgress} />
-                </ComposerBanner.Attachment>
-              ) : null}
-              {!activityStackItem && (shownSyncPhase || inlineTasksBadge) ? (
+              {!activityStackItem && shownSyncPhase ? (
                 <ComposerBanner.Attachment>
                   <ComposerBanner.Root data-chat-composer-activity-strip="true">
-                    {shownSyncPhase ? (
-                      <ComposerActivityRow phase={shownSyncPhase} />
-                    ) : (
-                      inlineTasksBadge
-                    )}
+                    <ComposerActivityRow phase={shownSyncPhase} />
                   </ComposerBanner.Root>
                 </ComposerBanner.Attachment>
               ) : null}
