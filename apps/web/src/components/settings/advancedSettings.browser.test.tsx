@@ -60,3 +60,13 @@ it("turns the switch on when a link points at a hidden row", async () => {
   await using _screen = await open({ hash: "background-activity" });
   expect(state.setShowAdvanced).toHaveBeenCalledExactlyOnceWith(true);
 });
+
+it("names a locked control and says why it is locked", async () => {
+  await using screen = await render(
+    <SettingsRow title="Helpers at once" serverScoped control={<button>3</button>} />,
+  );
+  const locked = screen.container.querySelector('[role="group"][aria-disabled="true"]');
+  const labelId = locked?.getAttribute("aria-labelledby");
+  expect(document.getElementById(labelId ?? "")?.textContent).toBe("Helpers at once");
+  expect(locked?.getAttribute("aria-description")).toBeTruthy();
+});
