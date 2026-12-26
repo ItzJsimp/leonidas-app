@@ -2,6 +2,7 @@ import {
   SCHEDULED_TASK_STOPPED_REASON,
   ThreadId,
   type ModelSelection,
+  type ProjectId,
   type ScheduledTaskId,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -16,6 +17,7 @@ import { dutyStateFile, readDutyState } from "../duties/dutyLoop.ts";
 import { engineConditions, enginePaid } from "../duties/liveConditions.ts";
 import { appendDraft } from "../events/eventsRpc.ts";
 import { spawnQuotaBlock, subagentCapFor } from "../mcp/spawnQuotaGuard.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -24,7 +26,7 @@ import * as SubagentRuns from "../subagents/SubagentRuns.ts";
 import { TaskBoardService } from "../taskBoard/TaskBoardService.ts";
 import * as UsageService from "../usage/UsageService.ts";
 
-/** What an automation run must pass, and who hears when one is turned off. */
+/** What an automation run must pass, and who hears about it. */
 export class ScheduledTaskGuard extends Context.Service<
   ScheduledTaskGuard,
   {
@@ -34,6 +36,8 @@ export class ScheduledTaskGuard extends Context.Service<
       readonly threadId: string | null;
       readonly modelSelection: ModelSelection;
     }) => Effect.Effect<string | null>;
+    /** The Project chat that shows this project's automation results, or null to run as before. */
+    readonly projectChat: (projectId: ProjectId) => Effect.Effect<ThreadId | null>;
     /** Tells the user once that 3 failed runs turned an automation off. */
     readonly notifyStopped: (task: {
       readonly id: string;
@@ -52,6 +56,23 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
   const taskBoard = yield* TaskBoardService;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+  const projectChat: ScheduledTaskGuard["Service"]["projectChat"] = Effect.fn(
+    "ScheduledTaskGuard.projectChat",
+  )(
+    function* (projectId) {
+      if (!(yield* settingsService.getSettings).projectChatEnabled) return null;
+      const chatId = yield* projections.getProjectChatId(projectId);
+      if (chatId === null) return null;
+      const shell = yield* threads.getThreadShell(chatId);
+      return shell !== null && shell.archivedAt === null ? chatId : null;
+    },
+    // A run that cannot find the chat still runs, the way it did before.
+    Effect.catch((cause) =>
+      Effect.logWarning("Could not read the Project chat", { cause }).pipe(Effect.as(null)),
+    ),
+  );
 
   const blockReason: ScheduledTaskGuard["Service"]["blockReason"] = Effect.fn(
     "ScheduledTaskGuard.blockReason",
@@ -141,13 +162,14 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("automation notice failed", { cause })),
     );
 
-  return ScheduledTaskGuard.of({ blockReason, notifyStopped });
+  return ScheduledTaskGuard.of({ blockReason, projectChat, notifyStopped });
 });
 
 export const layer = Layer.effect(ScheduledTaskGuard, make);
 
-/** No limits and no notices, for tests of the service's other behaviour. */
+/** No limits, notices or Project chat, for tests of the service's other behaviour. */
 export const openTestLayer = Layer.succeed(ScheduledTaskGuard, {
   blockReason: () => Effect.succeed(null),
+  projectChat: () => Effect.succeed(null),
   notifyStopped: () => Effect.void,
 });

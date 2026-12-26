@@ -67,6 +67,7 @@ import {
   NodeId,
   PlanId,
   TurnItemId,
+  ProviderDriverKind,
 } from "@t3tools/contracts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { modelSwitchSince } from "./modelSwitch.ts";
@@ -89,6 +90,7 @@ import * as Stream from "effect/Stream";
 
 import { DelegatedTaskAcceptance } from "../mcp/DelegatedTaskAcceptance.ts";
 import { checkFolder, helperWorkLocation } from "../subagents/projectChatDelegation.ts";
+import { automationResultItem, automationRunPrompt } from "./automationResults.ts";
 import { makeProjectChats } from "./ProjectChat.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import {
@@ -535,6 +537,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
     case "thread.created.record":
+    case "automation_run.request":
       return command.parentThreadId;
     case "secret_request.record":
     case "user_input_request.record":
@@ -7789,6 +7792,144 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  /**
+   * One automation run as a helper of the Project chat. No parent run owns it, so nothing wakes
+   * the chat: `finalizeAppOwnedSubagentTask` adds its result as a line of its own.
+   */
+  const dispatchAutomationRunRequest = Effect.fn("orchestrationV2.dispatch.automationRunRequest")(
+    function* (
+      command: Extract<OrchestrationV2ServerCommand, { readonly type: "automation_run.request" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    ) {
+      const parent = yield* projectionStore
+        .getThreadRecords(command.parentThreadId, ["subagents"])
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+          ),
+        );
+      const chat = parent.thread;
+      if (chat.projectChat !== true || chat.archivedAt !== null || chat.deletedAt !== null) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Thread ${chat.id} is not an open Project chat.`,
+        });
+      }
+      const failed = command.failure !== undefined;
+      // A run that could not start may name a provider that is gone, so no adapter is read.
+      const driver = failed
+        ? ProviderDriverKind.make(command.modelSelection.instanceId)
+        : (yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
+            Effect.mapError(
+              (cause) =>
+                new OrchestratorProviderAdapterError({
+                  commandId: command.commandId,
+                  providerInstanceId: command.modelSelection.instanceId,
+                  cause,
+                }),
+            ),
+          )).driver;
+      const now = yield* DateTime.now;
+      const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
+      const childThreadId = idAllocator.derive.delegatedTaskThread({
+        commandId: command.commandId,
+      });
+      const task: OrchestrationV2Subagent = {
+        id: taskId,
+        threadId: chat.id,
+        runId: null,
+        parentNodeId: taskId,
+        origin: "app_owned",
+        createdBy: command.createdBy,
+        driver,
+        providerInstanceId: command.modelSelection.instanceId,
+        providerThreadId: null,
+        childThreadId: failed ? null : childThreadId,
+        nativeTaskRef: null,
+        prompt: command.task,
+        title: command.title,
+        model: command.modelSelection.model,
+        modelSelection: command.modelSelection,
+        scheduledTaskId: command.scheduledTaskId,
+        completionDelivery: { state: "disposed", observedByRunId: null },
+        status: failed ? "failed" : "running",
+        result: command.failure ?? null,
+        startedAt: now,
+        completedAt: failed ? now : null,
+        updatedAt: now,
+      };
+      const emitEvent = emit(events, command);
+      const scope = {
+        threadId: chat.id,
+        nodeId: taskId,
+        driver,
+        providerInstanceId: command.modelSelection.instanceId,
+        occurredAt: now,
+      };
+      yield* emitEvent({ ...scope, type: "subagent.updated", payload: task });
+      if (failed) {
+        const item = automationResultItem(task, yield* nextTurnItemOrdinal(parent), now);
+        if (item !== null) {
+          yield* emitEvent({ ...scope, type: "turn-item.updated", payload: item });
+        }
+        return;
+      }
+
+      const strategy = command.workspaceStrategy;
+      yield* emitEvent({
+        type: "thread.created",
+        threadId: childThreadId,
+        driver,
+        providerInstanceId: command.modelSelection.instanceId,
+        occurredAt: now,
+        payload: {
+          ...makeSubagentChildThread({
+            parentThread: chat,
+            childThreadId,
+            parentNodeId: taskId,
+            activeProviderThreadId: null,
+            providerInstanceId: command.modelSelection.instanceId,
+            modelSelection: command.modelSelection,
+            title: command.title,
+            now,
+            createdBy: command.createdBy,
+            creationSource: command.creationSource,
+          }),
+          automationRun: true,
+          runtimeMode: command.runtimeMode,
+          interactionMode: command.interactionMode,
+          worktreePath: strategy.type === "existing_worktree" ? strategy.worktreePath : null,
+          branch: strategy.type === "worktree" ? null : (strategy.branch ?? null),
+        },
+      });
+      yield* dispatchMessage(
+        {
+          type: "message.dispatch",
+          createdBy: command.createdBy,
+          creationSource: command.creationSource,
+          commandId: command.commandId,
+          threadId: childThreadId,
+          messageId: command.messageId,
+          scheduledTaskId: command.scheduledTaskId,
+          text: automationRunPrompt(
+            command.task,
+            parent.subagents.filter((run) => run.scheduledTaskId === command.scheduledTaskId),
+          ),
+          attachments: [],
+          modelSelection: command.modelSelection,
+          dispatchMode:
+            strategy.type === "worktree"
+              ? { type: "defer_start", workspaceStrategy: strategy }
+              : { type: "start_immediately" },
+        },
+        events,
+        effects,
+      );
+    },
+  );
+
   const recordSubagentFollowup = Effect.fnUntraced(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -7860,6 +8001,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...original,
       createdBy: command.createdBy,
       driver: adapter.driver,
+      // The user's own follow-up reports like any helper's.
+      scheduledTaskId: undefined,
       id: taskId,
       runId: owner.id,
       parentNodeId: owner.rootNodeId,
@@ -11904,7 +12047,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           payload: resultTransfer,
         },
       ];
-      yield* writeSystemEvents(completionEvents, [], { updateDelegatedCompletionOnly: true });
+      const automationItem =
+        task.scheduledTaskId === undefined
+          ? null
+          : automationResultItem(
+              completionPlan.task,
+              yield* nextTurnItemOrdinal(parentProjection),
+              now,
+            );
+      yield* writeSystemEvents(
+        automationItem === null
+          ? completionEvents
+          : [
+              ...completionEvents,
+              {
+                type: "turn-item.updated" as const,
+                threadId: parentThreadId,
+                nodeId: task.id,
+                driver: completionPlan.task.driver,
+                occurredAt: now,
+                payload: automationItem,
+              },
+            ],
+        [],
+        { updateDelegatedCompletionOnly: true },
+      );
 
       if (completionPlan.offer && completionPlan.parentRun !== undefined) {
         yield* offerDelegatedCompletionDelivery(parentThreadId, completionPlan.parentRun.id);
@@ -12563,6 +12730,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.handoff":
         yield* dispatchThreadHandoff(command, events);
+        break;
+      case "automation_run.request":
+        yield* dispatchAutomationRunRequest(command, events, effects);
         break;
       case "delegated_task.request":
         yield* dispatchDelegatedTaskRequest(command, events, effects);

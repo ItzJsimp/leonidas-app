@@ -464,6 +464,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
   /** The one Project chat of its project: the default chat that opening the project lands in. */
   projectChat: Schema.optional(Schema.Boolean),
+  /** A helper chat that one automation run made. It raises no finished notice. */
+  automationRun: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -786,6 +788,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   /** One-time fallback when the first provider fails before changing files. */
   fallbackModelSelection: Schema.optional(ModelSelection),
   routingReason: Schema.optional(TrimmedNonEmptyString),
+  /** The automation whose run this is. Its result goes to the chat and wakes no one. */
+  scheduledTaskId: Schema.optional(ScheduledTaskId),
   // Parent-wake policy for app-owned tasks: "always" offers a continuation on
   // every terminal (async delegations; queue_after_active sequences it behind
   // a live parent run), "settled_only" offers only when the parent has no
@@ -1656,6 +1660,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     model: Schema.optional(Schema.NullOr(Schema.String)),
     progress: Schema.optional(Schema.String),
     result: Schema.NullOr(Schema.String),
+    scheduledTaskId: Schema.optional(ScheduledTaskId),
     /** Same as the prompt and result of subagent `subagentId`. */
     promptOmitted: DedupedBodyMarker,
     resultOmitted: DedupedBodyMarker,
@@ -2044,6 +2049,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** `home` marks the permanent Home chat, which gets the team list. Absent or null is a plain chat. */
   role: Schema.optional(Schema.NullOr(Schema.Literal("home"))),
   projectChat: Schema.optional(Schema.Boolean),
+  /** A helper chat that one automation run made. It raises no finished notice. */
+  automationRun: Schema.optional(Schema.Boolean),
   /** Reply style slug chosen for this chat; null or absent uses the project choice. */
   replyStyle: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   /** The first title ran out of retries; the next message asks for a new one. */
@@ -2476,6 +2483,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     model: Schema.optional(Schema.NullOr(Schema.String)),
     progress: Schema.optional(Schema.String),
     result: Schema.NullOr(Schema.String),
+    scheduledTaskId: Schema.optional(ScheduledTaskId),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
@@ -3253,6 +3261,25 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
  * send them.
  */
 const OrchestrationV2InternalCommand = Schema.Union([
+  /**
+   * One automation run as a new helper of the Project chat. No parent run exists, so the result
+   * reaches the chat without a model turn. With `failure`, records a run that could not start.
+   */
+  Schema.Struct({
+    type: Schema.Literal("automation_run.request"),
+    ...OrchestrationV2CreationFields,
+    commandId: CommandId,
+    parentThreadId: ThreadId,
+    scheduledTaskId: ScheduledTaskId,
+    messageId: MessageId,
+    title: TrimmedNonEmptyString,
+    task: TrimmedNonEmptyString,
+    modelSelection: ModelSelection,
+    runtimeMode: RuntimeMode,
+    interactionMode: ProviderInteractionMode,
+    workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
+    failure: Schema.optional(TrimmedNonEmptyString),
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.goal.advance"),
     commandId: CommandId,

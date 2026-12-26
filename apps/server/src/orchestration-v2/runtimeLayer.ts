@@ -294,7 +294,9 @@ const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
       layerManagedProjectFoldersProvided,
       layerSecretRequestsProvided,
       ScheduledTaskGuard.layer.pipe(
-        Layer.provide(Layer.merge(layerThreadManagementProvided, layerProjectService)),
+        Layer.provide(
+          Layer.mergeAll(layerThreadManagementProvided, layerProjectService, ProjectionStore.layer),
+        ),
       ),
     ),
   ),

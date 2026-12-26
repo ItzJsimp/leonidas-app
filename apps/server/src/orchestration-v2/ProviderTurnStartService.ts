@@ -48,6 +48,7 @@ import { deliverContextHandoffs } from "./ContextHandoffDelivery.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { automationNews, carriesAutomationNews } from "./automationResults.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
   knownProviderFailureMessage,
@@ -1004,6 +1005,26 @@ export const layer: Layer.Layer<
         restartCancelledWork.length === 0
           ? ""
           : restartCancelledBackgroundWorkNote(restartCancelledWork);
+      // What automations reported since this chat's agent last heard from the user.
+      const automationNote = yield* Effect.gen(function* () {
+        if (projection.thread.projectChat !== true || !carriesAutomationNews(message)) return "";
+        const { subagents } = yield* projectionStore.getThreadRecords(projection.thread.id, [
+          "subagents",
+        ]);
+        if (!subagents.some((task) => task.scheduledTaskId !== undefined)) return "";
+        const reached = new Set(projection.providerTurns.map((turn) => turn.runAttemptId));
+        for (const earlier of projection.runs.toReversed()) {
+          if (earlier.ordinal >= run.ordinal || earlier.startedAt === null) continue;
+          if (earlier.activeAttemptId === null || !reached.has(earlier.activeAttemptId)) continue;
+          const said = yield* projectionStore.getRunMessage(projection.thread.id, earlier.id);
+          if (said !== undefined && carriesAutomationNews(said)) {
+            return automationNews(subagents, earlier.startedAt.epochMilliseconds);
+          }
+        }
+        return automationNews(subagents, 0);
+      });
+      // Both go ahead of the user's own words.
+      const appNote = [restartNote, automationNote].filter((note) => note !== "").join("\n\n");
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -1145,7 +1166,7 @@ export const layer: Layer.Layer<
               return handoffBudget({
                 tokenCap,
                 modelContextWindow,
-                userText: restartNote === "" ? userText : `${restartNote}\n\n${userText}`,
+                userText: appNote === "" ? userText : `${appNote}\n\n${userText}`,
                 attachments: message.attachments,
                 providerThread: budgetProviderThread,
                 nativeContextEstimate:
@@ -1185,9 +1206,7 @@ export const layer: Layer.Layer<
           });
           if (!(yield* isCurrentAttemptInStatus("running"))) return;
           const start = compact ? session.compactThread! : session.startTurn;
-          const context = [delivery.context, restartNote]
-            .filter((part) => part !== "")
-            .join("\n\n");
+          const context = [delivery.context, appNote].filter((part) => part !== "").join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
           yield* start({
             ...(noteContinuation ? promptedInput : turnInput),
@@ -1236,7 +1255,7 @@ export const layer: Layer.Layer<
       const deliverySession =
         effectiveHandoffs.length === 0 &&
         missedItems.length === 0 &&
-        restartNote === "" &&
+        appNote === "" &&
         !noteContinuation
           ? session
           : makeDeliverySession(session, startWithHandoffs);

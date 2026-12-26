@@ -24,6 +24,7 @@ import {
   type ScheduledTaskSetEnabledInput,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { seedTitle } from "@t3tools/shared/String";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -589,6 +590,8 @@ export const layer = Layer.effect(
         readonly secret: string | null;
         readonly secretChanged: boolean;
       },
+      /** Set once, on insert: an edit never changes where an automation reports. */
+      reportsToProject = false,
     ) =>
       sql<{ task_id: string }>`
         INSERT INTO scheduled_tasks (
@@ -613,7 +616,8 @@ export const layer = Layer.effect(
           last_run_error,
           run_count,
           webhook_token,
-          webhook_secret
+          webhook_secret,
+          reports_to_project
         )
         SELECT
           ${task.id},
@@ -637,7 +641,8 @@ export const layer = Layer.effect(
           ${task.lastRunError},
           ${task.runCount},
           ${webhook.token},
-          ${webhook.secret}
+          ${webhook.secret},
+          ${reportsToProject ? 1 : 0}
         WHERE ${requireExisting ? 0 : 1} = 1
            OR EXISTS (SELECT 1 FROM scheduled_tasks WHERE task_id = ${task.id})
         ON CONFLICT (task_id)
@@ -964,10 +969,22 @@ export const layer = Layer.effect(
                     if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
                   }
 
+                  // A saved choice. A run that continues another chat keeps doing that.
+                  const [saved] = yield* sql<{ readonly reports_to_project: number }>`
+                    SELECT reports_to_project FROM scheduled_tasks WHERE task_id = ${active.id}
+                  `;
+                  const chat =
+                    saved?.reports_to_project === 1
+                      ? yield* guard.projectChat(active.projectId)
+                      : null;
+                  const reportTo =
+                    active.threadId === null || active.threadId === chat ? chat : null;
+
                   // A person who presses Run now decides for themselves.
                   if (trigger !== "manual") {
                     // A webhook run leaves a full-access chat, so the task's own account pays.
                     const leavesChat =
+                      reportTo === null &&
                       webhook !== undefined &&
                       active.threadId !== null &&
                       (yield* threadManagement.getThreadShell(ThreadId.make(active.threadId)).pipe(
@@ -975,7 +992,7 @@ export const layer = Layer.effect(
                         Effect.orElseSucceed(() => false),
                       ));
                     const reason = yield* guard.blockReason(
-                      leavesChat ? { ...active, threadId: null } : active,
+                      leavesChat || reportTo !== null ? { ...active, threadId: null } : active,
                     );
                     if (reason !== null) {
                       const kept = yield* skipRun(active, reason, startedAt);
@@ -1001,11 +1018,11 @@ export const layer = Layer.effect(
                           taskError("Could not start webhook run.", { taskId: task.id, cause }),
                         ),
                       );
-                  return { active };
+                  return { active, reportTo };
                 }),
               );
               if ("early" in gated) return gated.early;
-              const { active } = gated;
+              const { active, reportTo } = gated;
 
               yield* notifyChanged;
 
@@ -1018,6 +1035,58 @@ export const layer = Layer.effect(
               // A webhook prompt was rendered from the row when the request arrived.
               const prompt = webhook?.prompt ?? active.prompt;
 
+              // Whoever can reach a webhook sender writes part of its prompt, so a
+              // webhook run never gets full access; it waits for approval instead.
+              const accessFor = (runtimeMode: ScheduledTask["runtimeMode"]) =>
+                webhook !== undefined && runtimeMode === "full-access"
+                  ? "approval-required"
+                  : runtimeMode;
+              /** A fresh helper of the Project chat, which shows its result without a model turn. */
+              const runAsHelper = Effect.fn("ScheduledTaskService.runAsHelper")(function* (
+                parentThreadId: ThreadId,
+              ) {
+                const command = {
+                  type: "automation_run.request",
+                  commandId,
+                  parentThreadId,
+                  scheduledTaskId: active.id,
+                  messageId,
+                  title: seedTitle(active.title),
+                  task: prompt,
+                  modelSelection: active.modelSelection,
+                  runtimeMode: accessFor(active.runtimeMode),
+                  interactionMode: active.interactionMode,
+                  workspaceStrategy: active.workspaceStrategy,
+                  createdBy: active.createdBy,
+                  creationSource: active.creationSource,
+                } as const;
+                yield* threadManagement.dispatch(command).pipe(
+                  // A run that could not start still gets its one line in the chat.
+                  Effect.tapError((error) =>
+                    threadManagement
+                      .dispatch({
+                        ...command,
+                        commandId: CommandId.make(`${commandId}:failed`),
+                        failure: errorMessage(error),
+                      })
+                      .pipe(Effect.ignoreCause({ log: true })),
+                  ),
+                );
+                const threadId = IdAllocator.derive.delegatedTaskThread({ commandId });
+                // A new worktree waits until its checkout is made. A failure there fails the run.
+                if (active.workspaceStrategy.type === "worktree") {
+                  const { runs } = yield* threadManagement.getThreadRecords(threadId, ["runs"]);
+                  const preparing = runs.find((run) => run.status === "preparing");
+                  if (preparing !== undefined) {
+                    yield* threadLaunch.prepareRun({
+                      commandId: CommandId.make(`${commandId}:prepare`),
+                      threadId,
+                      runId: preparing.id,
+                    });
+                  }
+                }
+                return threadId;
+              });
               const launchInNewThread = (runtimeMode: ScheduledTask["runtimeMode"]) =>
                 threadLaunch
                   .launch({
@@ -1025,12 +1094,7 @@ export const layer = Layer.effect(
                     projectId: active.projectId,
                     title: seedTitle(active.title),
                     modelSelection: active.modelSelection,
-                    // Whoever can reach a webhook sender writes part of its prompt, so a
-                    // webhook run never gets full access; it waits for approval instead.
-                    runtimeMode:
-                      webhook !== undefined && runtimeMode === "full-access"
-                        ? "approval-required"
-                        : runtimeMode,
+                    runtimeMode: accessFor(runtimeMode),
                     interactionMode: active.interactionMode,
                     workspaceStrategy: active.workspaceStrategy,
                     initialMessage: {
@@ -1067,6 +1131,7 @@ export const layer = Layer.effect(
               // aborting before markCompleted.
               const result = yield* Effect.exit(
                 Effect.gen(function* () {
+                  if (reportTo !== null) return yield* runAsHelper(reportTo);
                   if (boundThreadId === null) return yield* launchInNewThread(active.runtimeMode);
                   if (webhook !== undefined) {
                     // Apply the same access rule to every automation that another app starts.
@@ -1432,7 +1497,9 @@ export const layer = Layer.effect(
         lastRunError: existingTask?.lastRunError ?? null,
         runCount: existingTask?.runCount ?? 0,
       };
-      yield* saveTask(task, input.requireExisting === true, webhook);
+      const reportsToProject =
+        existingTask === null && (yield* guard.projectChat(task.projectId)) !== null;
+      yield* saveTask(task, input.requireExisting === true, webhook, reportsToProject);
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };
     });
