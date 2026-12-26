@@ -67,7 +67,7 @@ describe("serverSettings helpers", () => {
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
-      worktreeKeepWhen: "uncommitted-changes",
+      worktreeKeepWhen: "any-local-files",
       browserArtifactsAfterDays: null,
       logsAfterDays: 30,
     });
@@ -1003,7 +1003,7 @@ describe("team settings defaults", () => {
     expect(seeded.branchNamingMode).toBe("semantic");
     expect(seeded.storageCleanup).toEqual({
       worktreeAfterDays: 14,
-      worktreeKeepWhen: "uncommitted-changes",
+      worktreeKeepWhen: "any-local-files",
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
