@@ -105,7 +105,7 @@ if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lo
 Set-Content -LiteralPath $lock -Value $Sha
 Write-LocalStatus $root 'building'
 # Watchdog: a hung build must not hold the lock. It ends this stage and its children.
-$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep $(if ($shellReason) { 1500 } else { 900 }); taskkill /PID $PID /T /F"
+$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 1500; taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $phases = [ordered]@{}
 function Step([string]$name) { $phases[$name] = [int]$clock.Elapsed.TotalSeconds }
@@ -141,6 +141,8 @@ try {
     $mainSha = $Sha
     $Sha = (git -C $build rev-parse HEAD).Trim()
     $slot = Join-Path $root "slots/$Sha"
+    # Compare the merged result: a local app already holds approved changes that main lacks.
+    $shellReason = Get-ShellReason $shellRef $Sha @()
     # What this build holds: approved changes first, then what landed since the installed release.
     $contents = @($included | ForEach-Object { $c = $_; $c.notes | ForEach-Object { [ordered]@{ id = "$($c.id):$($c.sha)"; note = $_; changeId = $c.id } } }) +
         @(Get-ReleaseNotes $repo "v$AppVersion..$mainSha" | Select-Object -First 60 | ForEach-Object { [ordered]@{ id = $_.sha; note = $_.note } })
@@ -204,7 +206,7 @@ try {
             if (-not $unpacked) { throw 'app package left no unpacked app' }
             # Only an installer build writes these two. Without them the local app would never see a team release.
             foreach ($name in 'app-update.yml', 'elevate.exe') {
-                Copy-Item -LiteralPath (Join-Path $shellDir "resources/$name") -Destination (Join-Path $unpacked.FullName "resources/$name") -Force
+                Copy-Item -LiteralPath (Join-Path $InstallDir "resources/$name") -Destination (Join-Path $unpacked.FullName "resources/$name") -Force
             }
             $shellDir = $unpacked.FullName
             Step 'package'
