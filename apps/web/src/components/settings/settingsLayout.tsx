@@ -19,7 +19,10 @@ import {
   useState,
 } from "react";
 
-import { usePrimarySettingsAvailable } from "../../hooks/useSettings";
+import {
+  PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
+  usePrimarySettingsAvailable,
+} from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
@@ -445,7 +448,7 @@ export function SettingsRow({
                   .map((target) => target.label)
                   .join(", ")
               : (primaryEnvironment?.label ?? "the main computer"),
-          }),
+          }) ?? PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
         )
       : environmentWide && control
         ? inertControl("This setting is for a whole computer. Choose a computer to change it.")

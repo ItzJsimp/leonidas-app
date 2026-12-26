@@ -21,7 +21,6 @@ import {
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 
-import { PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE } from "../../hooks/useSettings";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type ScopedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
@@ -491,16 +490,19 @@ export async function persistScopedSettingsPatch(
   };
 }
 
-/** Why a locked settings control cannot change. A lost connection comes before a missing permission. */
+/**
+ * Why a locked settings control cannot change. A lost connection comes before a missing
+ * permission. Null when the app has no computer at all.
+ */
 export function lockedSettingReason(input: {
   readonly connected: boolean;
   readonly hasChosenComputer: boolean;
   /** Connected computers that refuse the change. */
   readonly refusedBy: string;
-}): string {
+}): string | null {
   if (input.connected)
     return `This connection lacks permission to change settings on ${input.refusedBy}.`;
   return input.hasChosenComputer
     ? "Connect the chosen computer again to change this setting."
-    : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE;
+    : null;
 }

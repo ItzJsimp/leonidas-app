@@ -820,7 +820,7 @@ describe("locked setting reason", () => {
   it("asks to connect a computer that is offline, and does not blame permissions", () => {
     const offline = { connected: false, refusedBy: "" };
     expect(lockedSettingReason({ ...offline, hasChosenComputer: true })).toMatch(/^Connect the/);
-    expect(lockedSettingReason({ ...offline, hasChosenComputer: false })).not.toMatch(/permission/);
+    expect(lockedSettingReason({ ...offline, hasChosenComputer: false })).toBeNull();
     expect(
       lockedSettingReason({ connected: true, hasChosenComputer: true, refusedBy: "Laptop" }),
     ).toBe("This connection lacks permission to change settings on Laptop.");
