@@ -1245,3 +1245,16 @@ describe("synchronized model preferences", () => {
     });
   });
 });
+
+describe("pinnedTabs", () => {
+  it("replaces the whole list, so an unpinned tab stays unpinned", () => {
+    expect(DEFAULT_SERVER_SETTINGS.pinnedTabs).toBeNull();
+    const two = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      pinnedTabs: ["tasks", "mail"],
+    });
+    expect(two.pinnedTabs).toEqual(["tasks", "mail"]);
+    const none = applyServerSettingsPatch(two, { pinnedTabs: [] });
+    expect(none.pinnedTabs).toEqual([]);
+    expect(applyServerSettingsPatch(two, {}).pinnedTabs).toEqual(["tasks", "mail"]);
+  });
+});
