@@ -68,7 +68,7 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   threadActivityTimestamp,
-  waitingLabel,
+  sidebarWaitingWork,
   sidebarClockNow,
   resolveSidebarHeadingStatus,
 } from "./Sidebar.logic";
@@ -2290,7 +2290,15 @@ describe("navigation after parking a thread", () => {
 
 describe("unseen completion with background work", () => {
   it.each([
-    { kind: "command", status: "ready", topStatus: "done", receded: false, pill: "Completed" },
+    { kind: "command", status: "waiting", topStatus: "waiting", receded: true, pill: "Waiting" },
+    {
+      kind: "command",
+      service: true,
+      status: "ready",
+      topStatus: "done",
+      receded: false,
+      pill: "Completed",
+    },
     { kind: "monitor", status: "waiting", topStatus: "waiting", receded: true, pill: "Waiting" },
   ] as const)("presents a completed thread with a $kind roster", (expected) => {
     const thread = presentThreadShell(localEnvironmentId, {
@@ -2299,7 +2307,13 @@ describe("unseen completion with background work", () => {
       status: "completed",
       latestRunCompletedAt: DateTime.makeUnsafe("2026-06-20T01:00:00.000Z"),
       lastVisitedAt: DateTime.makeUnsafe("2026-06-20T00:59:00.000Z"),
-      pendingBackgroundTasks: [{ taskId: "background-work", kind: expected.kind }],
+      pendingBackgroundTasks: [
+        {
+          taskId: "background-work",
+          kind: expected.kind,
+          ...("service" in expected ? { service: true } : {}),
+        },
+      ],
     });
     const status = resolveSidebarThreadStatus(thread);
     const isUnread = hasUnseenCompletion(thread);
@@ -2717,18 +2731,30 @@ describe("isSidebarThreadUnreadOrWoke and sidebarThreadNeedsAttention", () => {
   });
 });
 
-describe("waitingLabel", () => {
-  it("counts task commands and skips services", () => {
-    expect(waitingLabel(undefined)).toBe("Waiting");
-    expect(waitingLabel([{ taskId: "a", kind: "command" }])).toBe("Waiting on 1 command");
+describe("sidebarWaitingWork", () => {
+  it("names the work and its start, and leaves services out", () => {
+    const at = (iso: string) => DateTime.makeUnsafe(iso);
+    expect(sidebarWaitingWork(undefined)).toEqual({ text: null, startedAt: null });
     expect(
-      waitingLabel([
-        { taskId: "a", kind: "command" },
-        { taskId: "b", kind: "command" },
-        { taskId: "c", kind: "command", service: true },
+      sidebarWaitingWork([
+        {
+          taskId: "a",
+          kind: "command",
+          command: "vp test run a.test.ts",
+          startedAt: at("2026-12-26T10:05:00.000Z"),
+        },
+        {
+          taskId: "dev",
+          kind: "command",
+          service: true,
+          startedAt: at("2026-12-26T08:00:00.000Z"),
+        },
       ]),
-    ).toBe("Waiting on 2 commands");
-    expect(waitingLabel([{ taskId: "d", kind: "subagent" }])).toBe("Waiting");
+    ).toEqual({ text: "Waiting for: Run tests", startedAt: "2026-12-26T10:05:00.000Z" });
+    expect(sidebarWaitingWork([{ taskId: "d", kind: "subagent" }])).toEqual({
+      text: "Waiting on a subagent",
+      startedAt: null,
+    });
   });
 });
 

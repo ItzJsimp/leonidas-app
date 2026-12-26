@@ -162,6 +162,14 @@ Labels are one plain word. Command Center and Leonidas Chat are the exceptions. 
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.
 - A long rail scrolls. The list fades at each edge that has more rows out of view (3 rem deep). The workspace picker and Usage and Settings stay fixed.
 
+## Commands and background work
+
+Doop frames: `Z-LrgZ-zmn` (above the message box) and `hlBLAvetlT` (chat list).
+
+- **Plain words first:** a command shows as what it does, such as "Run tests". The agent's own description wins. Without one, `describeCommand` names it from the shell text. The raw command shows on hover, or on a click with its output. A permission request always shows the raw command.
+- **One row for each command:** label, how far it is, elapsed time and Stop. A count in the output ("40 of 200") draws the bar. After 3 minutes with no change the row says "No new output for 3m". A service says "Stays on until you stop it".
+- **Chat state:** a chat with a live command shows Waiting, its time and what it waits for, and it sits in the Working group. A service command does not hold a chat.
+
 ## Chat details panel
 
 One card holds **Run**, **Context** and **Limits**, in that order. `Ctrl+Shift+B` (`threadPanel.toggle`) shows or hides it. It opens by default. Decision record: ADR 0100 in the Leonidas AIOS. Doop frames: `dBl8_4S-Tq` (the built 1440 screen) and `eQT4quJsfT` (new chat plus panel at 1280, and the Limits-hidden state). Further down, **Tasks** lists every task card the chat works on or filed, then its background work. A sidebar chat row shows no task.

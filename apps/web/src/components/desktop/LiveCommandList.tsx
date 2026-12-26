@@ -12,7 +12,7 @@ export function LiveCommandList() {
     <ul className="mt-2 flex flex-col gap-1" aria-label="Commands that stop">
       {commands.slice(0, SHOWN).map((item) => (
         <li key={item.key} className="min-w-0 text-xs">
-          <div className="break-all font-mono text-foreground">{item.command}</div>
+          <div className="text-foreground wrap-anywhere">{item.command}</div>
           <div className="truncate text-muted-foreground">{item.threadTitle}</div>
         </li>
       ))}
