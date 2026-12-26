@@ -21,6 +21,8 @@ param(
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$env:LEONIDAS_LOCAL_BUILD = '1'
 . (Join-Path $PSScriptRoot 'lib/LocalRuntime.ps1')
 $root = Join-Path $StateDir 'local-runtime'
 if (-not (Test-Path -LiteralPath (Join-Path $root 'enabled'))) { exit 0 }
@@ -32,9 +34,23 @@ $log = Join-Path $root 'stage.log'
 # The first line that names an error, so the app can say why a build failed.
 function Get-FirstError([string]$text) {
     $lines = $text -split '\r?\n' | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '').Trim() } | Where-Object { $_ }
-    $line = $lines | Where-Object { $_ -match '\berror\b|failed|cannot find' -and $_ -notmatch 'BuildCommandFailedError|DeprecationWarning' } | Select-Object -First 1
+    $line = $lines | Where-Object { $_ -match '\berror\b|failed|cannot find' -and $_ -notmatch 'BuildCommandFailedError|DeprecationWarning|Build failed in|version-label' } | Select-Object -First 1
     if (-not $line) { $line = $lines | Select-Object -Last 1 }
     "$line".Substring(0, [Math]::Min(300, "$line".Length))
+}
+# Runs one build step and keeps its whole output in <step>.log. A busy computer can fail a step that passes a
+# moment later, so it gets a second try, and the log keeps both.
+function Invoke-Logged([string]$Name, [scriptblock]$Step) {
+    $file = Join-Path $root "$($Name -replace ' ', '-').log"
+    Set-Content -LiteralPath $file -Value ''
+    foreach ($try in 1, 2) {
+        $text = & $Step 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        Add-Content -LiteralPath $file -Value "== try $try, exit $code`n$text"
+        if (-not $code) { return }
+        Log "$Name try $try failed: $(Get-FirstError $text)"
+    }
+    throw "$Name failed: $(Get-FirstError $text) Full log: $file"
 }
 function Log($m) {
     $line = "$([DateTime]::UtcNow.ToString('o')) $m"
@@ -174,7 +190,7 @@ try {
         Step 'install'
         # Same channel and defines as a release: the repo build config reads these from the environment.
         Push-Location 'apps/server'
-        try { $out = & $vp run build 2>&1 | Out-String; if ($LASTEXITCODE) { throw "build failed: $(Get-FirstError $out)" } } finally { Pop-Location }
+        try { Invoke-Logged 'build' { & $vp run build } } finally { Pop-Location }
         if (-not (Test-Path 'apps/server/dist/client/index.html')) { throw 'build left no dist/client/index.html' }
         # The server build leaves the development icons in dist/client. A release replaces them, so do the same.
         & node scripts/apply-web-brand-assets.ts production apps/server/dist/client 2>&1 | Out-Null
@@ -184,7 +200,7 @@ try {
         if ($shellReason) {
             Log "app build: $shellReason"
             Push-Location 'apps/desktop'
-            try { $out = & $vp run build 2>&1 | Out-String; if ($LASTEXITCODE) { throw "desktop build failed: $(Get-FirstError $out)" } } finally { Pop-Location }
+            try { Invoke-Logged 'desktop build' { & $vp run build } } finally { Pop-Location }
             # Rust programs change rarely and take minutes: take them from the app this build replaces.
             foreach ($crate in @(
                     @{ Source = 'native/resource-monitor'; Flag = 'T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR'; File = 'resource-monitor/t3-resource-monitor.exe' },
@@ -200,8 +216,7 @@ try {
             }
             $out = Join-Path $root "apps/$Sha.build"
             Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
-            $text = & node scripts/build-desktop-artifact.ts --verbose --platform win --target dir --arch x64 --build-version $AppVersion --skip-build --output-dir $out 2>&1 | Out-String
-            if ($LASTEXITCODE) { throw "app package failed: $(Get-FirstError $text)" }
+            Invoke-Logged 'app package' { & node scripts/build-desktop-artifact.ts --verbose --platform win --target dir --arch x64 --build-version $AppVersion --skip-build --output-dir $out }
             $unpacked = Get-ChildItem -LiteralPath $out -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Leonidas Code.exe') } | Select-Object -First 1
             if (-not $unpacked) { throw 'app package left no unpacked app' }
             # Only an installer build writes these two. Without them the local app would never see a team release.

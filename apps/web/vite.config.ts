@@ -474,7 +474,8 @@ export default defineConfig(() => {
       collectUsedLucideIconsPlugin(usedLucideIconFiles),
       stripUnusedMicromarkMathHtmlPlugin(),
       devCompressionPlugin(),
-      precompressBrotliPlugin(),
+      // A local build stays on one computer, and the server compresses a file without a .br copy by itself.
+      ...(process.env.LEONIDAS_LOCAL_BUILD === "1" ? [] : [precompressBrotliPlugin()]),
       devIconPlugin(),
       thirdPartyLicensesPlugin({
         bundleName: "web",
