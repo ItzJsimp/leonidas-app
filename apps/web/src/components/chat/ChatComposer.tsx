@@ -2059,12 +2059,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const pendingPrimaryAction = null;
   const showResumeAction =
     canResume && !composerDraftHasUserContent(composerDraft) && !isEditingQueuedMessage;
+  const explainsBlockedSend =
+    environmentUnavailable === null &&
+    !projectSelectionRequired &&
+    (noProviderAvailable || sendDisabledReason !== null);
   const collapsedComposerPrimaryActionDisabled =
     phase === "running" ||
     isSendBusy ||
-    isSendDisabled ||
+    ((isSendDisabled || noProviderAvailable) && (!explainsBlockedSend || showResumeAction)) ||
     isConnecting ||
-    noProviderAvailable ||
     projectSelectionRequired ||
     environmentUnavailable !== null ||
     (!composerSendState.hasSendableContent && !showResumeAction);
@@ -6218,6 +6221,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       data-chat-composer-transition-actions="true"
                       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-64"
                       disabled={collapsedComposerPrimaryActionDisabled}
+                      aria-disabled={explainsBlockedSend || undefined}
                       aria-label={collapsedComposerPrimaryActionLabel}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={(event) => {
@@ -6998,6 +7002,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           noProviderAvailable ||
                           projectSelectionRequired
                         }
+                        explainsBlockedSend={explainsBlockedSend}
                         isPreparingWorktree={isPreparingWorktree}
                         hasSendableContent={composerSendState.hasSendableContent}
                         canResume={showResumeAction}
