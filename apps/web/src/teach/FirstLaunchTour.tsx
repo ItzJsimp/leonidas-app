@@ -25,10 +25,13 @@ import { useAiName } from "./useAiName";
 
 const FIND_TRIES = 4;
 
-/** The rail tab of a stop, or null when the rail is not on screen (a phone keeps it in a menu). */
-function useStopRect(stop: TourStop | undefined): DOMRect | null {
-  // The rect carries its tab id, so a rect of the last stop never shows on the next one.
-  const [found, setFound] = useState<{ readonly id: string; readonly rect: DOMRect } | null>(null);
+/**
+ * The rail tab of a stop, or null when the rail is not on screen (a phone keeps it in a menu).
+ * Undefined until the first search ends. The last tab stays lit while the next one is found, so
+ * the light can glide there.
+ */
+function useStopRect(stop: TourStop | undefined): DOMRect | null | undefined {
+  const [rect, setRect] = useState<DOMRect | null>();
   const id = stop?.item.id;
   const group = stop?.item.group;
   useEffect(() => {
@@ -40,18 +43,19 @@ function useStopRect(stop: TourStop | undefined): DOMRect | null {
       const node = document.querySelector(target);
       node?.scrollIntoView({ block: "nearest" });
       const box = node?.getBoundingClientRect();
-      if (box && box.width > 0) return setFound({ id, rect: box });
+      if (box && box.width > 0) return setRect(box);
       // A closed heading hides its tabs. Open it, so the tab is there to light up.
       const railShown = document.querySelector("[data-rail-item]") !== null;
       if (railShown && tries === 0 && group) useTwoStateStore.getState().setRailGroup(group, true);
       tries += 1;
       if (tries < FIND_TRIES) frame = requestAnimationFrame(find);
+      else setRect(null);
     };
     // One frame later, so the tab has been laid out.
     frame = requestAnimationFrame(find);
     const follow = () => {
       const box = document.querySelector(target)?.getBoundingClientRect();
-      if (box && box.width > 0) setFound({ id, rect: box });
+      if (box && box.width > 0) setRect(box);
     };
     window.addEventListener("resize", follow);
     return () => {
@@ -59,7 +63,7 @@ function useStopRect(stop: TourStop | undefined): DOMRect | null {
       window.removeEventListener("resize", follow);
     };
   }, [id, group]);
-  return found && found.id === id ? found.rect : null;
+  return rect;
 }
 
 /**
@@ -79,7 +83,7 @@ export function TourCards({
   const stop = stops[index];
   const rect = useStopRect(stop);
   useHoldTips(true);
-  if (!stop) return null;
+  if (!stop || rect === undefined) return null;
   const last = index === stops.length - 1;
   const skip = () => onEnd("skipped", index + 1);
   const next = () => (last ? onEnd("finished", stops.length) : setIndex(index + 1));

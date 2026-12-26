@@ -17,7 +17,7 @@ describe("ChecklistBar", () => {
     expect(html).toContain("bg-muted-foreground/70");
     expect(html).toContain("bg-state");
     expect(html).not.toContain("bg-success");
-    expect(html).toContain("width:75%");
+    expect(html).toContain("transform:translateX(-25%)");
     expect(html).toContain("3/4");
   });
 

@@ -11,6 +11,7 @@ import { formatSeconds } from "./images.logic";
 import type { GalleryItem } from "./imageTypes";
 import { MakeFields, priceLine } from "./MakePanel";
 import { EXAMPLE_PROMPT, useMakeForm, type MakeForm } from "./useMakeForm";
+import { useArrivingPicture } from "./useArrivingPicture";
 import type { CreateMemory } from "./useCreateMemory";
 import type { GenerateRequest, ImagesApi } from "./useImagesCatalog";
 
@@ -23,6 +24,8 @@ function ResultTile(props: {
   readonly url: string | null;
   readonly status: string | null;
   readonly phone: boolean;
+  /** This view started the run. Its first picture can be done before the tile shows. */
+  readonly startedHere: boolean;
   readonly onEdit: (item: GalleryItem) => void;
   readonly onKeep: (item: GalleryItem, kept: boolean) => unknown;
   readonly onReuse: (item: GalleryItem) => void;
@@ -31,6 +34,10 @@ function ResultTile(props: {
   const { item, url } = props;
   const failed = item.status === "error" || item.status === "cancelled";
   const done = item.status === "done" && url !== null;
+  const arriving = useArrivingPicture(
+    props.startedHere || item.status !== "done",
+    "size-full object-contain",
+  );
   return (
     <figure
       className={cn(
@@ -40,13 +47,7 @@ function ResultTile(props: {
       )}
     >
       {done ? (
-        <img
-          src={url}
-          alt={item.prompt}
-          loading="lazy"
-          className="size-full object-contain"
-          draggable={false}
-        />
+        <img src={url} alt={item.prompt} loading="lazy" draggable={false} {...arriving} />
       ) : null}
       {props.status !== null && !done ? (
         <div
@@ -341,6 +342,7 @@ export function CreateView({
               index={index}
               url={api.imageUrl(item)}
               phone={phone}
+              startedHere={jobId === pendingJobId}
               status={
                 item.status === "running"
                   ? item.totalSteps

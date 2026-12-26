@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { useArrivingPicture } from "./useArrivingPicture";
 
 export type ImageTileState = "ready" | "bare" | "running" | "queued" | "error";
 
@@ -22,15 +23,10 @@ export function ImageTile(props: {
 }) {
   const state = props.state ?? "ready";
   const done = state === "ready" || state === "bare";
+  const arriving = useArrivingPicture(!done, "size-full object-cover");
   const picture =
     done && props.src ? (
-      <img
-        src={props.src}
-        alt={props.alt ?? ""}
-        loading="lazy"
-        decoding="async"
-        className="size-full object-cover"
-      />
+      <img src={props.src} alt={props.alt ?? ""} loading="lazy" decoding="async" {...arriving} />
     ) : null;
   return (
     <figure

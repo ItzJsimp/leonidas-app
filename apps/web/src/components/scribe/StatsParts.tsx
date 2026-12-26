@@ -96,10 +96,10 @@ export function Meter(props: {
     >
       <div
         className={cn(
-          "h-full rounded-full",
+          "h-full w-full rounded-full transition-transform duration-240 ease-drawer motion-reduce:transition-none",
           props.tone === "neutral" ? "bg-muted-foreground/70" : "bg-state",
         )}
-        style={{ width: `${props.percent}%` }}
+        style={{ transform: `translateX(${props.percent - 100}%)` }}
       />
     </div>
   );

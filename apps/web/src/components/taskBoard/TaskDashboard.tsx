@@ -615,7 +615,7 @@ export function TaskDashboardView(props: TaskDashboardViewProps) {
       <div className="grid gap-4">
         <Empty size="compact">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
+            <EmptyMedia variant="icon" fan>
               <ListChecksIcon />
             </EmptyMedia>
             <EmptyTitle>No tasks yet</EmptyTitle>

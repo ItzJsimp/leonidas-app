@@ -160,6 +160,27 @@ describe("first-launch tour", () => {
     }
   });
 
+  it("keeps the light on while it glides to the next tab", async () => {
+    await reset("armed");
+    setup({});
+    await using _screen = await render(<Screen />);
+    const light = () => document.querySelector<HTMLElement>("[data-slot=spotlight] > button");
+    await vi.waitFor(() => expect(light()).not.toBeNull());
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    const start = light()!.style.translate;
+    (page.getByRole("button", { name: "Next" }).element() as HTMLElement).click();
+    const moving = new Set<string>();
+    for (let frame = 0; frame < 8; frame++) {
+      await new Promise(requestAnimationFrame);
+      expect(light()).not.toBeNull();
+      for (const animation of light()!.getAnimations()) {
+        moving.add((animation as CSSTransition).transitionProperty);
+      }
+    }
+    expect(light()!.style.translate).not.toBe(start);
+    expect([...moving]).toEqual(["translate"]);
+  });
+
   it("has a Next button, a quiet Skip and the AI name, and follows the rail", async () => {
     await reset("armed");
     setup({});

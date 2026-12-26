@@ -254,7 +254,7 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
     return (
       <Empty>
         <EmptyHeader>
-          <EmptyMedia variant="icon">
+          <EmptyMedia variant="icon" fan>
             <MicIcon />
           </EmptyMedia>
           <EmptyTitle>No dictations yet</EmptyTitle>

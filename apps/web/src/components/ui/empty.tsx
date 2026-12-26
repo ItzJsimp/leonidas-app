@@ -52,11 +52,20 @@ const emptyMediaVariants = cva(
   },
 );
 
+/** The two cards behind the icon open from a closed stack, once, when the state first shows. */
+const FAN_CLASS =
+  "transition-[rotate,translate] duration-240 ease-drawer starting:translate-x-0 starting:rotate-0 motion-reduce:transition-none";
+
 function EmptyMedia({
   className,
   variant = "default",
+  fan = false,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof emptyMediaVariants> & {
+    /** For a first-use state only. Never for search results or errors, which show often. */
+    fan?: boolean;
+  }) {
   return (
     <div
       className={cn("relative mb-6", className)}
@@ -71,6 +80,7 @@ function EmptyMedia({
             className={cn(
               emptyMediaVariants({ className, variant }),
               "-translate-x-0.5 -rotate-10 pointer-events-none absolute bottom-px origin-bottom-left scale-84 shadow-none",
+              fan && FAN_CLASS,
             )}
           />
           <div
@@ -78,6 +88,7 @@ function EmptyMedia({
             className={cn(
               emptyMediaVariants({ className, variant }),
               "pointer-events-none absolute bottom-px origin-bottom-right translate-x-0.5 rotate-10 scale-84 shadow-none",
+              fan && FAN_CLASS,
             )}
           />
         </>
