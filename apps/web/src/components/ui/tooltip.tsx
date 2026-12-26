@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -26,12 +25,11 @@ const TooltipGroup = TooltipPrimitive.Provider;
 type TooltipDelays = Pick<TooltipPrimitive.Provider.Props, "delay" | "closeDelay">;
 const TooltipDelayContext = createContext<TooltipDelays>({});
 
-/** Sets the delays of one area. A nested Base UI provider would split the app group. */
-function TooltipProvider({
-  delay,
-  closeDelay,
-  children,
-}: TooltipDelays & { readonly children: ReactNode }) {
+/**
+ * Sets the delays of one area. A nested Base UI provider would split the app group.
+ * `timeout` belongs to the app group, so it has no effect here.
+ */
+function TooltipProvider({ delay, closeDelay, children }: TooltipPrimitive.Provider.Props) {
   return <TooltipDelayContext value={{ delay, closeDelay }}>{children}</TooltipDelayContext>;
 }
 

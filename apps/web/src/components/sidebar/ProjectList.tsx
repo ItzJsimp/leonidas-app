@@ -12,7 +12,6 @@ import { useRowTouchGestures } from "../Sidebar.touch";
 import { Input } from "../ui/input";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { ListedChat, ListedProject, ListedState } from "./projectList.logic";
-import { Tip } from "~/components/twoState/Tip";
 
 const FOCUS =
   "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
@@ -322,20 +321,18 @@ function ProjectItem(props: {
               )}
             </span>
           </button>
-          <Tip text={open ? "Hide chats" : "Show chats"}>
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-label={open ? `Fold ${group.displayName}` : `Show chats in ${group.displayName}`}
-              onClick={props.onToggle}
-              className={cn(
-                "grid h-12 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-muted-foreground transition-colors hover:text-sidebar-foreground max-sm:w-11 pointer-coarse:w-11",
-                FOCUS,
-              )}
-            >
-              <ChevronRightIcon aria-hidden className={cn("size-3.5", open && "rotate-90")} />
-            </button>
-          </Tip>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? `Fold ${group.displayName}` : `Show chats in ${group.displayName}`}
+            onClick={props.onToggle}
+            className={cn(
+              "grid h-12 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sidebar-muted-foreground transition-colors hover:text-sidebar-foreground max-sm:w-11 pointer-coarse:w-11",
+              FOCUS,
+            )}
+          >
+            <ChevronRightIcon aria-hidden className={cn("size-3.5", open && "rotate-90")} />
+          </button>
         </div>
       )}
       {open ? (
@@ -366,19 +363,17 @@ function ProjectItem(props: {
             open={showChats}
             onToggle={() => setChatsOpen(!showChats)}
             action={
-              <Tip text="New chat in this project">
-                <button
-                  type="button"
-                  aria-label={`New chat in ${group.displayName}`}
-                  onClick={() => actions.onNewChat(project)}
-                  className={cn(
-                    "grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-md text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground max-sm:size-11 pointer-coarse:size-11",
-                    FOCUS,
-                  )}
-                >
-                  <PlusIcon aria-hidden className="size-3.5" />
-                </button>
-              </Tip>
+              <button
+                type="button"
+                aria-label={`New chat in ${group.displayName}`}
+                onClick={() => actions.onNewChat(project)}
+                className={cn(
+                  "grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-md text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground max-sm:size-11 pointer-coarse:size-11",
+                  FOCUS,
+                )}
+              >
+                <PlusIcon aria-hidden className="size-3.5" />
+              </button>
             }
           />
           {showChats ? <ChatRows chats={project.chats} actions={actions} /> : null}
