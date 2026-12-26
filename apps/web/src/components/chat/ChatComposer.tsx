@@ -1258,17 +1258,31 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Composer trait controls hide prompt-injected levels and only strip an existing prefix,
   // so pass the prompt only while ultrathink is active to keep modelTraits stable per keystroke.
   const ultrathinkPrompt = isClaudeUltrathinkPrompt(prompt) ? prompt : "";
-  const modelTraits = resolveModelTraits({
-    provider: selectedProvider,
-    instanceId: selectedInstanceId,
-    model: selectedModel,
-    models: selectedProviderModels,
-    modelOptions: composerModelOptions?.[selectedInstanceId],
-    reportedModelSelection,
-    prompt: ultrathinkPrompt,
-    defaultReasoningEffort: settings.defaultReasoningEffort,
-    planModeEnabled: false,
-  });
+  const selectedInstanceModelOptions = composerModelOptions?.[selectedInstanceId];
+  const modelTraits = useMemo(
+    () =>
+      resolveModelTraits({
+        provider: selectedProvider,
+        instanceId: selectedInstanceId,
+        model: selectedModel,
+        models: selectedProviderModels,
+        modelOptions: selectedInstanceModelOptions,
+        reportedModelSelection,
+        prompt: ultrathinkPrompt,
+        defaultReasoningEffort: settings.defaultReasoningEffort,
+        planModeEnabled: false,
+      }),
+    [
+      selectedProvider,
+      selectedInstanceId,
+      selectedModel,
+      selectedProviderModels,
+      selectedInstanceModelOptions,
+      reportedModelSelection,
+      ultrathinkPrompt,
+      settings.defaultReasoningEffort,
+    ],
+  );
 
   const selectedPromptEffort = modelTraits.promptEffort;
   const selectedModelOptionsForDispatch = modelTraits.modelOptionsForDispatch;
@@ -1292,12 +1306,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const selectedModelName = selectedProviderModels.find(
     (option) => option.slug === selectedModel,
   )?.name;
-  const selectedModelStats = benchmarkIndex
-    ? pickerModelStats(benchmarkIndex, {
-        modelId: selectedModel,
-        ...(selectedModelName ? { displayName: selectedModelName } : {}),
-      })
-    : null;
+  const selectedModelStats = useMemo(
+    () =>
+      benchmarkIndex
+        ? pickerModelStats(benchmarkIndex, {
+            modelId: selectedModel,
+            ...(selectedModelName ? { displayName: selectedModelName } : {}),
+          })
+        : null,
+    [benchmarkIndex, selectedModel, selectedModelName],
+  );
   const pendingCacheNote = usePendingCacheNote(activeContextWindow, pendingUserInputs.length > 0);
   const selectedModelForPicker = selectedModel;
   // Instance-keyed option list so the picker can show each configured
@@ -2021,14 +2039,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const traitPersistenceTarget =
-    routeKind === "server"
-      ? { threadRef: routeThreadRef }
-      : routeKind === "draft" && draftId
-        ? { draftId }
-        : null;
-  const providerReasoningColumn =
-    traitPersistenceTarget && modelTraits.hasAnyControls && !modelTraits.modelIsUnavailable ? (
+  const traitPersistenceTarget = useMemo(
+    () =>
+      routeKind === "server"
+        ? { threadRef: routeThreadRef }
+        : routeKind === "draft" && draftId
+          ? { draftId }
+          : null,
+    [routeKind, routeThreadRef, draftId],
+  );
+  // One element identity, so the memoized model picker skips a keystroke.
+  const providerReasoningColumn = useMemo(() => {
+    return traitPersistenceTarget &&
+      modelTraits.hasAnyControls &&
+      !modelTraits.modelIsUnavailable ? (
       <ComposerReasoningColumn
         environmentId={environmentId}
         instanceEntries={providerInstanceEntries}
@@ -2044,6 +2068,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         {...(aaKeySaved ? {} : { onConnectKey: openBenchmarkKeyDialog })}
       />
     ) : null;
+  }, [
+    traitPersistenceTarget,
+    modelTraits,
+    environmentId,
+    providerInstanceEntries,
+    modelOptionsByInstance,
+    selectedInstanceId,
+    selectedModel,
+    selectedModelName,
+    setPromptFromTraits,
+    selectedModelStats,
+    openBenchmarkWindow,
+    aaKeySaved,
+    openBenchmarkKeyDialog,
+  ]);
   const [inlineRestingControlsHost, setInlineRestingControlsHost] = useState<HTMLDivElement | null>(
     null,
   );
@@ -4510,6 +4549,50 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const hiddenRestingBlockIds = restingBlockDefs
     .slice(restingBlockDefs.length - restingHiddenBlockCount)
     .map((def) => def.id);
+  const onToggleModel = useStableCallback((instanceId: ProviderInstanceId, model: string) => {
+    const current = multipleModelSelections ?? [selectedModelSelection];
+    const matchesModel = (selection: ModelSelection) => {
+      if (selection.instanceId !== instanceId) return false;
+      const entry = providerInstanceEntries.find(
+        (entry) => entry.instanceId === selection.instanceId,
+      );
+      const resolvedModel = resolveModelPickerSelectedModel({
+        driverKind: entry?.driverKind,
+        model: selection.model,
+        options: modelOptionsByInstance.get(selection.instanceId) ?? [],
+      });
+      return (resolvedModel?.slug ?? selection.model) === model;
+    };
+    const exists = current.some(matchesModel);
+    const next = exists
+      ? current.filter((selection) => !matchesModel(selection))
+      : [...current, createModelSelection(instanceId, model)];
+    if (next.length > 1) {
+      cacheWarning.run(
+        exists
+          ? null
+          : withSwitchCost(
+              cacheActionImpact(
+                activeThreadModelSelection,
+                { instanceId, model, options: activeThreadModelSelection?.options },
+                (activeContextWindow?.cachedInputTokens ?? 0) > 0,
+              ),
+              switchCostTo(instanceId, model),
+            ),
+        () => setMultipleModelSelections(next),
+      );
+    } else {
+      setMultipleModelSelections(null);
+      const remaining = next[0] ?? selectedModelSelection;
+      onProviderModelSelect(remaining.instanceId, remaining.model, {
+        focusComposer: false,
+      });
+    }
+  });
+  const onPickModel = useStableCallback((instanceId: ProviderInstanceId, model: string) => {
+    setMultipleModelSelections(null);
+    onProviderModelSelect(instanceId, model);
+  });
   const modelPicker = (
     <ProviderModelPicker
       row={isMobileViewport}
@@ -4523,46 +4606,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ...(multipleModelSelections !== null
               ? { selectedModels: multipleModelSelections }
               : {}),
-            onToggleModel: (instanceId: ProviderInstanceId, model: string) => {
-              const current = multipleModelSelections ?? [selectedModelSelection];
-              const matchesModel = (selection: ModelSelection) => {
-                if (selection.instanceId !== instanceId) return false;
-                const entry = providerInstanceEntries.find(
-                  (entry) => entry.instanceId === selection.instanceId,
-                );
-                const resolvedModel = resolveModelPickerSelectedModel({
-                  driverKind: entry?.driverKind,
-                  model: selection.model,
-                  options: modelOptionsByInstance.get(selection.instanceId) ?? [],
-                });
-                return (resolvedModel?.slug ?? selection.model) === model;
-              };
-              const exists = current.some(matchesModel);
-              const next = exists
-                ? current.filter((selection) => !matchesModel(selection))
-                : [...current, createModelSelection(instanceId, model)];
-              if (next.length > 1) {
-                cacheWarning.run(
-                  exists
-                    ? null
-                    : withSwitchCost(
-                        cacheActionImpact(
-                          activeThreadModelSelection,
-                          { instanceId, model, options: activeThreadModelSelection?.options },
-                          (activeContextWindow?.cachedInputTokens ?? 0) > 0,
-                        ),
-                        switchCostTo(instanceId, model),
-                      ),
-                  () => setMultipleModelSelections(next),
-                );
-              } else {
-                setMultipleModelSelections(null);
-                const remaining = next[0] ?? selectedModelSelection;
-                onProviderModelSelect(remaining.instanceId, remaining.model, {
-                  focusComposer: false,
-                });
-              }
-            },
+            onToggleModel,
           }
         : {})}
       activeInstanceId={
@@ -4612,10 +4656,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : {})}
       onOpenChange={setIsComposerModelPickerOpen}
       getModelDisabledReason={getModelDisabledReason}
-      onInstanceModelChange={(instanceId, model) => {
-        setMultipleModelSelections(null);
-        onProviderModelSelect(instanceId, model);
-      }}
+      onInstanceModelChange={onPickModel}
       onOpenProviderSetup={onOpenProviderSetup}
     />
   );
@@ -5288,7 +5329,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const insertDictation = (text: string): boolean => {
+  const insertDictation = useStableCallback((text: string): boolean => {
     if (isPendingUserInputMerged && activePendingUserInput) {
       const trimmed = text.trim();
       if (trimmed.length === 0) return false;
@@ -5328,7 +5369,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
     if (inserted && isComposerCollapsedMobile) expandMobileComposer();
     return inserted;
-  };
+  });
 
   const scribeCapture = useComposerScribeCapture({
     environmentId,
@@ -5342,6 +5383,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     gitBranch: activeThread?.branch ?? activeThreadShell?.branch ?? null,
     insertDictation,
   });
+
+  const getCaptureKeyterms = useStableCallback(() => scribeCapture.captureKeyterms);
 
   const readRewriteSelection = (): RewriteSelection | null => {
     const range = composerEditorRef.current?.readSelectionRange();
@@ -7036,7 +7079,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           disabled={!canOperateThread}
           onText={insertDictation}
           captureTargetKey={scribeCapture.targetKey}
-          captureKeyterms={scribeCapture.captureKeyterms}
+          getCaptureKeyterms={getCaptureKeyterms}
         />,
         voiceHost,
       )}

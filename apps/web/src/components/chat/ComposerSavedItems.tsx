@@ -110,7 +110,25 @@ export const ComposerSavedItems = memo(function ComposerSavedItems(props: Props)
   useLayoutEffect(() => {
     targetRef.current = props.target;
   }, [props.target]);
-  const draft = useComposerDraftStore((state) => state.getComposerDraft(props.target));
+  // Yes or no only: the draft itself changes on every key.
+  const hasPrompt = useComposerDraftStore(
+    (state) => !!state.getComposerDraft(props.target)?.prompt.trim(),
+  );
+  const hasContext = useComposerDraftStore((state) => {
+    const draft = state.getComposerDraft(props.target);
+    return (
+      !!draft &&
+      [
+        draft.images,
+        draft.files,
+        draft.persistedAttachments,
+        draft.terminalContexts,
+        draft.previewAnnotations,
+        draft.reviewComments,
+        draft.threadContexts,
+      ].some((items) => items.length > 0)
+    );
+  });
   const canOperate = useAtomValue(
     serverEnvironment.createSavedItem.permissionAtom(props.environmentId),
   );
@@ -131,28 +149,12 @@ export const ComposerSavedItems = memo(function ComposerSavedItems(props: Props)
       }),
     [create, task, props.environmentId, workspace.scope],
   );
-  const hasContext =
-    !!draft &&
-    [
-      draft.images,
-      draft.files,
-      draft.persistedAttachments,
-      draft.terminalContexts,
-      draft.previewAnnotations,
-      draft.reviewComments,
-      draft.threadContexts,
-    ].some((items) => items.length > 0);
   const disabled =
-    !workspace.scopeReady ||
-    !canOperate ||
-    !props.canSave ||
-    busy ||
-    !draft?.prompt.trim() ||
-    hasContext;
+    !workspace.scopeReady || !canOperate || !props.canSave || busy || !hasPrompt || hasContext;
   const save = async (kind: "prompt" | "note" | "task") => {
-    if (disabled || !draft) return;
-    const captured = draft;
     const target = props.target;
+    const captured = useComposerDraftStore.getState().getComposerDraft(target);
+    if (disabled || !captured) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -185,7 +187,7 @@ export const ComposerSavedItems = memo(function ComposerSavedItems(props: Props)
               <BookmarkPlusIcon />
               <span data-composer-toolbar-label>Saved messages</span>
             </Button>
-            {draft?.prompt.trim() ? (
+            {hasPrompt ? (
               <div className="flex items-center">
                 <Button
                   size="xs"
@@ -227,7 +229,7 @@ export const ComposerSavedItems = memo(function ComposerSavedItems(props: Props)
               {notice}
             </p>
           ) : null}
-          {hasContext && draft?.prompt.trim() ? (
+          {hasContext && hasPrompt ? (
             <p className="max-w-64 text-xs text-muted-foreground">
               To save the text only, remove the files and attached items. Or save a draft instead.
             </p>

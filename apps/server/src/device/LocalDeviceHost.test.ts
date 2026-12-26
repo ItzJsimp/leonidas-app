@@ -591,7 +591,12 @@ http.createServer((req,res)=>res.end('ok')).listen(Number(args[args.indexOf('--p
 it.effect("keeps local Android and iOS available without ffmpeg", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-ffmpeg-" });
+    // The faked macOS PATH splits on ":", which cuts off a Windows drive letter, so this
+    // directory must be on the drive the test runs from.
+    const baseDir = yield* fs.makeTempDirectoryScoped({
+      directory: process.cwd(),
+      prefix: "t3-device-ffmpeg-",
+    });
     yield* fs.makeDirectory(`${baseDir}/bin`);
     yield* fs.writeFileString(`${baseDir}/bin/xcrun`, "#!/bin/sh\nexit 0\n");
     yield* fs.chmod(`${baseDir}/bin/xcrun`, 0o755);
