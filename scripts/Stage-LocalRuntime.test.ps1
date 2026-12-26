@@ -9,6 +9,9 @@ function git {
         return 'tagsha'
     }
     if ($args[0] -eq 'rev-parse') { return 'abc123' }
+    if ($args -contains 'rev-list') { return 1 }
+    if ($args -contains 'log') { return "abc$([char]0x1f)Fixed a thing" }
+    if ($args[0] -eq '-C') { return 'abc1234567' }
     if ($args[0] -eq 'diff') { return $global:stagerTestDiff }
 }
 $stager = "$PSScriptRoot/Stage-LocalRuntime.ps1"
@@ -21,16 +24,37 @@ if (Run) { throw 'Without the enabled marker the stager must do nothing.' }
 New-Item (Join-Path $state 'local-runtime/enabled') -ItemType File | Out-Null
 
 $global:stagerTestDiff = @('apps/web/src/a.ts', 'apps/server/src/b.ts', 'apps/server/src/persistence/Migrations/9_x.ts')
-if ((Run) -notmatch 'plan: build abc123') { throw 'Web, server and migration changes must pass the gate.' }
+if ((Run) -notmatch 'plan: slot build of abc123') { throw 'Web, server and migration changes must pass the gate.' }
 
 foreach ($bad in 'apps/desktop/src/main.ts', 'services/scribe-engine/x.rs', 'native/resource-monitor/y.rs', 'pnpm-lock.yaml') {
     $global:stagerTestDiff = @('apps/web/src/a.ts', $bad)
-    if ((Run) -notmatch "needs a full release: .*$([regex]::Escape($bad))") { throw "$bad must need a full release." }
+    if ((Run) -notmatch "plan: app build .*$([regex]::Escape($bad))") { throw "$bad must need an app build." }
 }
-$global:stagerTestDiff = @('apps/desktop-ui-notes.md')
-if ((Run) -notmatch 'plan: build') { throw 'A path that only starts like apps/desktop must pass.' }
+$global:stagerTestDiff = @('apps/desktop-ui-notes.md', 'apps/desktop/src/a.test.ts', 'services/feedback-relay/src/x.ts', 'native/README.md')
+if ((Run) -notmatch 'plan: slot build') { throw 'Tests, docs and the cloud relay must not need an app build.' }
 
 $global:stagerTestNoTag = $true
-if ((Run) -notmatch 'needs a full release: no tag v1.2.3') { throw 'A missing tag must refuse.' }
+if ((Run) -notmatch 'app build .*no commit v1.2.3') { throw 'A missing tag must need an app build.' }
+$global:stagerTestNoTag = $false
+
+# Approved changes: approve, update, order, remove.
+. "$PSScriptRoot/lib/LocalRuntime.ps1"
+$root = Join-Path $state 'local-runtime'
+$global:stagerTestDiff = @()
+$set = "$PSScriptRoot/Set-LocalChange.ps1"
+& $set -Action Approve -Branch task/one -ThreadId t1 -StateDir $state -NoBuild | Out-Null
+& $set -Action Approve -Branch task/two -StateDir $state -NoBuild | Out-Null
+$all = @(Get-LocalChanges $root)
+if (($all.id -join ',') -ne 'one,two') { throw "Changes must list in approval order, got $($all.id -join ',')." }
+if ($all[0].threadId -ne 't1' -or $all[0].status -ne 'approved' -or $all[0].notes[0] -ne 'Fixed a thing') { throw 'Approve must record the chat, the state and the notes.' }
+Update-LocalChange $root 'one' @{ status = 'not_landed'; error = 'red' }
+& $set -Action Update -Id one -StateDir $state -NoBuild | Out-Null
+$one = @(Get-LocalChanges $root)[0]
+if ($one.status -ne 'approved' -or $one.approvedAt -ne $all[0].approvedAt -or $one.threadId -ne 't1') { throw 'Update must clear the failure and keep the approval.' }
+if ((Run) -notmatch 'plus 2 approved change') { throw 'The build must include each approved change.' }
+& $set -Action Remove -Id one -StateDir $state -NoBuild | Out-Null
+if ((@(Get-LocalChanges $root).id -join ',') -ne 'two') { throw 'Remove must delete only its change.' }
+Update-LocalChange $root 'one' @{ status = 'approved' }
+if (@(Get-LocalChanges $root).Count -ne 1) { throw 'A removed change must stay removed.' }
 Remove-Item $state -Recurse -Force
 Write-Host 'Stage-LocalRuntime gate checks passed.'

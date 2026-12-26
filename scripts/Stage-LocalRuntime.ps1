@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-  Build a commit of main into a staged slot the installed Windows app can run (opt-in).
+  Build main plus the approved changes into something the installed Windows app can run (opt-in).
 .DESCRIPTION
-  Does nothing unless <stateDir>/local-runtime/enabled exists.
-  Gate: refuses when the commits since the installed version touch the desktop shell, native
-  services or dependencies. Those need a full release.
-  Build: vp run build in apps/server (web build, server bundle, client copy), the same as a release.
-  Smoke: the staged bin.mjs runs under the installed app's Electron on a throwaway home.
-  Slot: local-runtime/slots/<sha>, then the `current` junction flips, then ready.json is written.
+  Does nothing unless <stateDir>/local-runtime/enabled exists. Never call it alone: Watch-LocalRuntime.ps1
+  decides when to build, so two builds never race.
+  Compose: main plus each file in local-runtime/changes, merged in approval order. A change that conflicts is left out and says so.
+  Slot build: web and server only, in local-runtime/slots/<sha>. The app reloads or restarts into it.
+  App build: when the desktop shell, native code or dependencies changed, a whole unpacked app in
+  local-runtime/apps/<sha>. The installed app is never overwritten, so it stays the fallback.
+  Smoke: the built server runs under the app's own Electron on a throwaway home before the app sees it.
+  The app reads ready.json (what to apply), status.json (why there is nothing to apply) and the notes in slot.json or local-app.json.
 #>
 [CmdletBinding()]
 param(
@@ -19,6 +21,7 @@ param(
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib/LocalRuntime.ps1')
 $root = Join-Path $StateDir 'local-runtime'
 if (-not (Test-Path -LiteralPath (Join-Path $root 'enabled'))) { exit 0 }
 
@@ -26,22 +29,31 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 # A scheduled task starts in System32: every bare git call below needs the repo as cwd.
 Set-Location -LiteralPath $repo
 $log = Join-Path $root 'stage.log'
+# The first line that names an error, so the app can say why a build failed.
+function Get-FirstError([string]$text) {
+    $lines = $text -split '\r?\n' | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '').Trim() } | Where-Object { $_ }
+    $line = $lines | Where-Object { $_ -match '\berror\b|failed|cannot find' } | Select-Object -First 1
+    if (-not $line) { $line = $lines | Select-Object -Last 1 }
+    "$line".Substring(0, [Math]::Min(300, "$line".Length))
+}
 function Log($m) {
     $line = "$([DateTime]::UtcNow.ToString('o')) $m"
     Write-Output $line
     if (-not $DryRun) { Add-Content -LiteralPath $log -Value $line }
 }
-# Paths that need a full release: the app shell, native code, and dependencies (Electron too).
-$fullReleasePaths = @('apps/desktop/', 'services/', 'native/', 'pnpm-lock.yaml')
+# Paths that a slot cannot carry: the app shell, native code, and dependencies (Electron too).
+# Tests, docs and the cloud relay never reach the installed app, so they need nothing.
+$shellPaths = '^(apps/desktop/|native/|services/scribe-engine/|pnpm-lock\.yaml$)'
+$ignoredPaths = '\.(test|testkit)\.|\.md$|/tests?/|TestHarness\.ts$'
 
-function Get-Gate([string]$Version, [string]$Head) {
-    $tag = "v$Version"
-    git rev-parse -q --verify "refs/tags/$tag" 2>&1 | Out-Null
-    if ($LASTEXITCODE) { return "no tag $tag for the installed version" }
-    $files = @(git diff --name-only "$tag..$Head")
-    if ($LASTEXITCODE) { return "git diff $tag..$Head failed" }
-    $hit = @($files | Where-Object { $f = $_; $fullReleasePaths | Where-Object { $f.StartsWith($_) } })
-    if ($hit) { return "$($hit.Count) changed file(s) need a full release, first: $($hit[0])" }
+function Get-ShellReason([string]$ShellRef, [string]$Head, $Changes) {
+    git rev-parse -q --verify "$ShellRef^{commit}" 2>&1 | Out-Null
+    if ($LASTEXITCODE) { return "no commit $ShellRef for the running app" }
+    $files = @(git diff --name-only "$ShellRef..$Head")
+    if ($LASTEXITCODE) { return "git diff $ShellRef..$Head failed" }
+    foreach ($change in $Changes) { $files += @(git diff --name-only "$Head...$($change.sha)") }
+    $hit = @($files | Select-Object -Unique | Where-Object { $_ -match $shellPaths -and $_ -notmatch $ignoredPaths })
+    if ($hit) { return "$($hit.Count) changed file(s) in the desktop app, first: $($hit[0])" }
     return $null
 }
 
@@ -51,29 +63,49 @@ if (-not $AppVersion) {
 }
 if (-not $Sha) { $Sha = (git rev-parse origin/main).Trim() }
 $Sha = (git rev-parse $Sha).Trim()
+$changes = @(Get-LocalChanges $root)
 
-$reason = Get-Gate $AppVersion $Sha
-if ($reason) { Log "needs a full release: $reason"; exit 0 }
-
-$resources = Join-Path $InstallDir 'resources'
-$exe = Join-Path $InstallDir 'Leonidas Code.exe'
-$slot = Join-Path $root "slots/$Sha"
+# The shell this build runs in: the newest local app of this version, or the installed app.
+$shellDir = $InstallDir; $shellRef = "v$AppVersion"; $shellSha = $null
+$appFile = Join-Path $root 'app.json'
+if (Test-Path -LiteralPath $appFile) {
+    $localApp = Get-Content -LiteralPath $appFile -Raw | ConvertFrom-Json
+    $dir = Join-Path $root "apps/$($localApp.sha)"
+    if ($localApp.appVersion -eq $AppVersion -and $localApp.healthy -ne $false -and (Test-Path -LiteralPath (Join-Path $dir 'Leonidas Code.exe'))) {
+        $shellDir = $dir; $shellRef = $localApp.sha; $shellSha = $localApp.sha
+    }
+}
+$shellReason = Get-ShellReason $shellRef $Sha $changes
 if ($DryRun) {
-    Log "plan: build $Sha (app $AppVersion) in $root/build, smoke under $exe, slot $slot, flip current, write ready.json"
+    Log "plan: $(if ($shellReason) { "app build ($shellReason)" } else { 'slot build' }) of $Sha plus $($changes.Count) approved change(s), app $AppVersion"
     exit 0
 }
-if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Log "slot $Sha already staged"; exit 0 }
 
-# One build checkout, so one stage at a time. A lock older than 15 minutes is from a stage the watchdog killed.
+function Publish-Slot {
+    # Flip: Windows cannot rename over a directory, so delete then move. The gap is milliseconds, and
+    # the app reads current only at backend start.
+    $next = Join-Path $root "current.$PID"
+    New-Item -ItemType Junction -Path $next -Target $slot | Out-Null
+    $current = Join-Path $root 'current'
+    if (Test-Path -LiteralPath $current) { [IO.Directory]::Delete($current) }
+    [IO.Directory]::Move($next, $current)
+    Write-LocalJson (Join-Path $root 'ready.json') @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o'); kind = 'slot' }
+    Write-LocalStatus $root 'ready'
+}
+
+# One build checkout, so one stage at a time. A lock older than 26 minutes is from a stage the watchdog killed.
 $lock = Join-Path $root 'stage.lock'
-if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 15) {
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 26) {
     # shortcut: a landing during a stage is skipped, the next landing stages the newer main.
     Log "skip $Sha`: another stage is running"; exit 0
 }
 Set-Content -LiteralPath $lock -Value $Sha
-# Watchdog: a hung build must not hold the lock. It ends this stage and its children after 15 minutes.
-$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 900; taskkill /PID $PID /T /F"
+Write-LocalStatus $root 'building'
+# Watchdog: a hung build must not hold the lock. It ends this stage and its children.
+$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep $(if ($shellReason) { 1500 } else { 900 }); taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
+$phases = [ordered]@{}
+function Step([string]$name) { $phases[$name] = [int]$clock.Elapsed.TotalSeconds }
 $vp = Join-Path $repo 'node_modules/.bin/vp.cmd'
 if (-not (Test-Path $vp)) { $vp = 'vp' }
 try {
@@ -82,6 +114,41 @@ try {
     if (-not (Test-Path -LiteralPath $build)) { git -C $repo worktree add --detach $build $Sha 2>&1 | Out-Null }
     else { git -C $build checkout -q --detach $Sha }
     if ($LASTEXITCODE) { throw 'checkout failed' }
+
+    # Fixed names and dates: the same main and the same changes always give the same commit.
+    $included = @()
+    $merge = @('-c', 'user.name=Leonidas local build', '-c', 'user.email=local-build@invalid', '-c', 'core.hooksPath=NUL', 'merge', '-q', '--no-edit', '--no-ff')
+    foreach ($change in $changes) {
+        git merge-base --is-ancestor $change.sha $Sha 2>$null
+        if ($LASTEXITCODE -eq 0) { Remove-Item -LiteralPath (Join-Path $root "changes/$($change.id).json") -Force -ErrorAction SilentlyContinue; continue }
+        $env:GIT_AUTHOR_DATE = $env:GIT_COMMITTER_DATE = $change.approvedAt
+        git -C $build @merge -m "Local build: $($change.id)" $change.sha 2>&1 | Out-Null
+        $merged = $LASTEXITCODE -eq 0
+        Remove-Item Env:GIT_AUTHOR_DATE, Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue
+        if ($merged) {
+            $included += $change
+            if ($change.status -eq 'conflict') { Update-LocalChange $root $change.id @{ status = 'approved'; error = '' } }
+            continue
+        }
+        $files = @(git -C $build diff --name-only --diff-filter=U)
+        git -C $build merge --abort 2>&1 | Out-Null
+        Log "left out $($change.id): conflict in $($files -join ', ')"
+        Update-LocalChange $root $change.id @{ status = 'conflict'; error = "Conflicts with newer changes in: $(($files | Select-Object -First 5) -join ', ')" }
+    }
+    $mainSha = $Sha
+    $Sha = (git -C $build rev-parse HEAD).Trim()
+    $slot = Join-Path $root "slots/$Sha"
+    # What this build holds: approved changes first, then what landed since the installed release.
+    $contents = @($included | ForEach-Object { $c = $_; $c.notes | ForEach-Object { [ordered]@{ id = "$($c.id):$($c.sha)"; note = $_; changeId = $c.id } } }) +
+        @(Get-ReleaseNotes $repo "v$AppVersion..$mainSha" | Select-Object -First 60 | ForEach-Object { [ordered]@{ id = $_.sha; note = $_.note } })
+    Step 'merge'
+    # Removing a change can lead back to a build that still exists: use it again.
+    $old = if (Test-Path -LiteralPath (Join-Path $slot 'slot.json')) { Get-Content -LiteralPath (Join-Path $slot 'slot.json') -Raw | ConvertFrom-Json }
+    if (-not $shellReason -and $old -and $old.healthy -ne $false -and $old.shellSha -eq $shellSha -and $old.appVersion -eq $AppVersion) {
+        Publish-Slot
+        Log "reused $Sha"
+        return
+    }
     # The build reads Google, relay and Clerk values from the main checkout's .env, as a release does.
     $mainCheckout = Split-Path -Parent (git -C $repo rev-parse --path-format=absolute --git-common-dir)
     $envFile = Join-Path $mainCheckout '.env'
@@ -99,13 +166,31 @@ try {
             if ($LASTEXITCODE) { throw 'install failed' }
             Set-Content -LiteralPath $marker -Value $lockHash
         }
+        Step 'install'
         # Same channel and defines as a release: the repo build config reads these from the environment.
         Push-Location 'apps/server'
-        try { & $vp run build 2>&1 | Out-Null; if ($LASTEXITCODE) { throw 'build failed' } } finally { Pop-Location }
+        try { $out = & $vp run build 2>&1 | Out-String; if ($LASTEXITCODE) { throw "build failed: $(Get-FirstError $out)" } } finally { Pop-Location }
         if (-not (Test-Path 'apps/server/dist/client/index.html')) { throw 'build left no dist/client/index.html' }
         # The server build leaves the development icons in dist/client. A release replaces them, so do the same.
         & node scripts/apply-web-brand-assets.ts production apps/server/dist/client 2>&1 | Out-Null
         if ($LASTEXITCODE) { throw 'brand icons failed' }
+        Step 'build'
+
+        if ($shellReason) {
+            Log "app build: $shellReason"
+            Push-Location 'apps/desktop'
+            try { $out = & $vp run build 2>&1 | Out-String; if ($LASTEXITCODE) { throw "desktop build failed: $(Get-FirstError $out)" } } finally { Pop-Location }
+            $out = Join-Path $root "apps/$Sha.build"
+            Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
+            $text = & node scripts/build-desktop-artifact.ts --platform win --target dir --arch x64 --build-version $AppVersion --skip-build --output-dir $out 2>&1 | Out-String
+            if ($LASTEXITCODE) { throw "app package failed: $(Get-FirstError $text)" }
+            $unpacked = Get-ChildItem -LiteralPath $out -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'Leonidas Code.exe') } | Select-Object -First 1
+            if (-not $unpacked) { throw 'app package left no unpacked app' }
+            $shellDir = $unpacked.FullName
+            Step 'package'
+        }
+        $resources = Join-Path $shellDir 'resources'
+        $exe = Join-Path $shellDir 'Leonidas Code.exe'
 
         # Smoke: the installed Electron as Node, deps from the installed server.asar.
         $hook = Join-Path $root 'asar-hook.mjs'
@@ -127,6 +212,23 @@ export async function resolve(s, c, next) {
             if ($LASTEXITCODE) { throw 'smoke failed' }
         } finally { Remove-Item Env:NODE_PATH, Env:NODE_OPTIONS -ErrorAction SilentlyContinue }
 
+        Step 'smoke'
+        if ($shellReason) {
+            $app = Join-Path $root "apps/$Sha"
+            Remove-Item -LiteralPath $app -Recurse -Force -ErrorAction SilentlyContinue
+            Move-Item -LiteralPath $shellDir -Destination $app
+            Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
+            Write-LocalJson (Join-Path $app 'local-app.json') @{ sha = $Sha; changes = $contents }
+            Write-LocalJson $appFile @{ sha = $Sha; appVersion = $AppVersion; healthy = $true }
+            Write-LocalJson (Join-Path $root 'ready.json') @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o'); kind = 'app' }
+            Write-LocalStatus $root 'ready'
+            $runningApp = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).appSha } catch { '' }
+            Get-ChildItem -LiteralPath (Join-Path $root 'apps') -Directory | Where-Object Name -NotIn $Sha, $runningApp |
+                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            Log "staged app $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', '))"
+            return
+        }
+
         $tmp = "$slot.tmp"
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force -Path "$tmp/apps/server" | Out-Null
@@ -136,28 +238,23 @@ export async function resolve(s, c, next) {
     $serverHash = (Get-ChildItem -LiteralPath "$tmp/apps/server/dist" -File -Recurse -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -notmatch '[\\/]client[\\/]' } | Sort-Object FullName | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash } | Out-String)
     $serverHash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($serverHash))).Replace('-', '')
-    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true; serverHash = $serverHash } |
-        ConvertTo-Json | Set-Content -LiteralPath "$tmp/slot.json" -Encoding utf8
+    @{ sha = $Sha; builtAt = [DateTime]::UtcNow.ToString('o'); appVersion = $AppVersion; healthy = $true; serverHash = $serverHash; shellSha = $shellSha; changes = $contents } |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$tmp/slot.json" -Encoding utf8
     New-Item -ItemType Directory -Force -Path (Split-Path $slot) | Out-Null
+    Remove-Item -LiteralPath $slot -Recurse -Force -ErrorAction SilentlyContinue
     Move-Item -LiteralPath $tmp -Destination $slot
 
-    # Flip: Windows cannot rename over a directory, so delete then move. The gap is milliseconds, and
-    # the app reads current only at backend start.
-    $next = Join-Path $root "current.$PID"
-    New-Item -ItemType Junction -Path $next -Target $slot | Out-Null
-    $current = Join-Path $root 'current'
-    if (Test-Path -LiteralPath $current) { [IO.Directory]::Delete($current) }
-    [IO.Directory]::Move($next, $current)
-    @{ sha = $Sha; at = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'ready.json') -Encoding utf8
+    Publish-Slot
 
     # The app writes running.json at start: never delete the slot its server runs from.
     $runningSha = try { (Get-Content -LiteralPath (Join-Path $root 'running.json') -Raw | ConvertFrom-Json).sha } catch { '' }
     $keep = @(Get-ChildItem -LiteralPath (Join-Path $root 'slots') -Directory | Where-Object Name -NotLike '*.tmp' |
         Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepSlots | Where-Object Name -ne $Sha | Where-Object Name -ne $runningSha)
     $keep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
-    Log "staged $Sha in $([int]$clock.Elapsed.TotalSeconds)s, removed $($keep.Count) old slot(s)"
+    Log "staged $Sha in $([int]$clock.Elapsed.TotalSeconds)s ($(($phases.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)s" }) -join ', ')), removed $($keep.Count) old slot(s)"
 } catch {
     Log "stage failed for ${Sha}: $_"
+    Write-LocalStatus $root 'failed' "$_"
     exit 1
 } finally {
     Stop-Process -Id $dog.Id -Force -ErrorAction SilentlyContinue

@@ -1,0 +1,52 @@
+# Shared by Stage-LocalRuntime.ps1, Watch-LocalRuntime.ps1 and Set-LocalChange.ps1. Dot-source it.
+# local-runtime/changes/<id>.json holds one approved change that is not on main yet:
+#   id, branch, sha, task, threadId, notes[], approvedAt, status (approved | landing | not_landed | conflict), error
+
+function Get-LocalRuntimeRoot([string]$StateDir) {
+    if (-not $StateDir) { $StateDir = Join-Path $(if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }) 'userdata' }
+    Join-Path $StateDir 'local-runtime'
+}
+
+# Write then rename, so the app never reads half a file.
+function Write-LocalJson([string]$Path, $Value) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    $tmp = "$Path.$PID.tmp"
+    ConvertTo-Json -InputObject $Value -Depth 6 | Set-Content -LiteralPath $tmp -Encoding utf8
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+}
+
+function Get-LocalChanges([string]$Root) {
+    $dir = Join-Path $Root 'changes'
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    Get-ChildItem -LiteralPath $dir -Filter '*.json' -File | ForEach-Object {
+        # Dates stay text: ConvertFrom-Json would turn approvedAt into a local DateTime.
+        try { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json -DateKind String } catch { Write-Warning "unreadable change file: $($_.Name)" }
+    } | Where-Object { $_.id -and $_.sha } | Sort-Object approvedAt, id
+}
+
+function Save-LocalChange([string]$Root, $Change) { Write-LocalJson (Join-Path $Root "changes/$($Change.id).json") $Change }
+
+# Changes one field set on the newest copy of the file. A removed change stays removed.
+function Update-LocalChange([string]$Root, [string]$Id, [hashtable]$Set) {
+    $file = Join-Path $Root "changes/$Id.json"
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    $change = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -DateKind String
+    foreach ($key in $Set.Keys) { $change | Add-Member -NotePropertyName $key -NotePropertyValue $Set[$key] -Force }
+    Save-LocalChange $Root $change
+}
+
+# What the app shows while there is no new build to apply: building, blocked, failed or idle, and why.
+function Write-LocalStatus([string]$Root, [string]$State, [string]$Message = '') {
+    Write-LocalJson (Join-Path $Root 'status.json') @{ state = $State; message = $Message; at = [DateTime]::UtcNow.ToString('o') }
+}
+
+# Release-Note trailers of a commit range, newest first. "none" is not a note.
+function Get-ReleaseNotes([string]$Repo, [string]$Range) {
+    git -C $Repo log $Range --no-merges '--format=%H%x1f%(trailers:key=Release-Note,valueonly,unfold,separator=%x1e)' | ForEach-Object {
+        $sha, $notes = $_ -split [char]0x1f, 2
+        foreach ($note in ($notes -split [char]0x1e)) {
+            $text = $note.Trim()
+            if ($text -and $text -notmatch '^none\b') { [pscustomobject]@{ sha = $sha; note = $text } }
+        }
+    }
+}
