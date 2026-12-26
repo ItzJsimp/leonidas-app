@@ -151,9 +151,17 @@ A saved state of the project files that a chat can compare with or go back to.
 **Task**:
 One piece of work on the task board. It can come from a card, the app itself or a GitHub issue.
 
+**Task ID**:
+The short name of a task that people say and write, such as LEO-123. The letters name the project.
+_Avoid_: slug, issue number
+
 **Card**:
 The markdown file that holds a task in an AIOS, with its status and its `## Done when` list.
 _Avoid_: ticket
+
+**Issue**:
+The public GitHub copy of a task. It holds the title and the checks, and no private notes.
+_Avoid_: task, ticket
 
 **Gate**:
 One check that must pass before a task can close, written as a checkbox under `## Done when`. An approval gate also waits for a yes from the user.
@@ -174,6 +182,14 @@ The agent's current step list for a chat, shown under the gates of its card.
 
 **Proof close**:
 The automatic close of a task when every gate is ticked, its check passed and its code is on `main`.
+
+**Merged**:
+The state of a task whose pull requests are all merged but whose change is not released yet.
+_Avoid_: landed, done
+
+**Triage**:
+The inbox for work that did not come from the team, such as an issue from a stranger. Nothing in it becomes a task until a team member accepts it.
+_Avoid_: Needs you, backlog
 
 **Daily review**:
 The once-a-day list of tasks that need a human look, with a summary of what closed by proof.
@@ -209,6 +225,10 @@ The background supervisor of the task board. It looks for duplicate cards, stuck
 _Avoid_: reviewer, dispatcher, lead, board keeper
 
 ### Shipping
+
+**Pull request**:
+The proposed change that delivers a task. It is a complete record by itself when no task exists.
+_Avoid_: task (a task plans the work)
 
 **Land**:
 To add a change to `main` after its checks pass. A landing is not a release: a team release publishes it later.
