@@ -5922,6 +5922,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <CacheConfigurationNotice
         from={activeThreadModelSelection}
         to={selectedModelSelection}
+        driver={selectedProvider}
         hasReusableContext={(activeContextWindow?.cachedInputTokens ?? 0) > 0}
       />
       {traitPersistenceTarget ? (

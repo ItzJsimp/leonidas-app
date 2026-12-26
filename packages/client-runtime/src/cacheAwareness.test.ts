@@ -44,6 +44,54 @@ describe("cache awareness", () => {
     expect(cacheActionImpact(from, from, true)).toBeNull();
     expect(cacheActionImpact(from, { ...from, model: "sonnet" }, false)).toBeNull();
   });
+  it("warns about an effort change only where the cache is not kept", () => {
+    const change = (
+      model: string,
+      driver: string | undefined,
+      next: unknown = [{ id: "effort", value: "low" }],
+    ) => {
+      const from = { instanceId: "a", model, options: [{ id: "effort", value: "high" }] };
+      return cacheActionImpact(from, { ...from, options: next }, true, driver)?.message ?? null;
+    };
+    const lost = /starts a new cache/;
+    const unsure = /may start a new cache/;
+    for (const model of [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
+      "claude-haiku-5-5",
+      "claude-fable-5-1",
+      "claude-opus-6",
+    ])
+      expect(change(model, "claudeAgent"), model).toBeNull();
+    for (const model of [
+      "claude-opus-5",
+      "claude-sonnet-4-6",
+      "claude-opus-4-5-20251101",
+      "claude-sonnet-4-20250514",
+      "claude-fable-5",
+    ])
+      expect(change(model, "claudeAgent"), model).toMatch(lost);
+    expect(change("gpt-6.1-sol", "codex", [{ id: "effort", value: "low" }])).toBeNull();
+    expect(change("gpt-6-luna", "codex")).toMatch(unsure);
+    expect(change("claude-opus-5-6", "openrouter")).toMatch(unsure);
+    expect(change("claude-opus-5-6", undefined)).toMatch(unsure);
+    expect(change("opus", "claudeAgent")).toMatch(unsure);
+    expect(
+      change("claude-opus-5-6", "claudeAgent", [{ id: "effort", value: "ultracode" }]),
+    ).toMatch(unsure);
+    expect(
+      change("claude-opus-5-6", "claudeAgent", [
+        { id: "effort", value: "low" },
+        { id: "fastMode", value: true },
+      ]),
+    ).toMatch(/Changed options/);
+  });
+  it("ignores option order", () => {
+    const a = { id: "effort", value: "high" };
+    const b = { id: "fastMode", value: false };
+    const from = { instanceId: "a", model: "claude-opus-5", options: [a, b] };
+    expect(cacheActionImpact(from, { ...from, options: [b, a] }, true, "claudeAgent")).toBeNull();
+  });
   it("groups recent chats once per cycle, respects snooze, and ignores stale chats", () => {
     const records = [
       { key: "chat α", observation, lastViewedAt: now - 1, notifiedCycle: null },

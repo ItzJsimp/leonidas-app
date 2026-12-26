@@ -319,14 +319,16 @@ export function CacheConfigurationNotice({
   from,
   to,
   hasReusableContext,
+  driver,
 }: {
   from: ModelSelection | null | undefined;
   to: ModelSelection;
   hasReusableContext: boolean;
+  driver: string;
 }) {
   const muted = useClientSettings((s) => s.cacheMutedWarnings);
   const update = useUpdateClientSettings();
-  const impact = cacheActionImpact(from, to, hasReusableContext);
+  const impact = cacheActionImpact(from, to, hasReusableContext, driver);
   if (!impact || impact.confirmed || muted.includes(impact.category)) return null;
   return (
     <div
