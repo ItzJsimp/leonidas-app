@@ -1,7 +1,7 @@
 import type { AiosWorkspaceSummary, AiosWorkspaceType } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, FolderCogIcon, ImageUpIcon, PlusIcon, SettingsIcon } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { needsYouLine } from "~/components/twoState/railItems";
 import { Tip } from "~/components/twoState/Tip";
@@ -28,7 +28,7 @@ import { useActiveAiosWorkspace } from "./useActiveAiosWorkspace";
 import { useWorkspacePictureUpload } from "./WorkspacePictureEditor";
 import { useWorkspacePictures, WorkspacePicture, WorkspaceTypeChip } from "./WorkspacePicture";
 
-const ROW =
+export const WORKSPACE_MENU_ROW =
   "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /**
@@ -40,6 +40,8 @@ export function WorkspaceMenu(props: {
   /** What needs you in the open workspace. The feed counts only the open one. */
   readonly needsYou: number | null;
   readonly onDone: () => void;
+  /** Profile menu: these rows replace Workspace settings, and a workspace shows only its name. */
+  readonly links?: ReactNode;
 }) {
   const { environmentId, workspaces, active, choose, refresh } = useActiveAiosWorkspace();
   const { pictures } = useWorkspacePictures();
@@ -51,7 +53,9 @@ export function WorkspaceMenu(props: {
 
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">Workspaces</p>
+      {props.links ? null : (
+        <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">Workspaces</p>
+      )}
       {ready.map((workspace) => {
         const id = workspace.id!;
         const name = workspace.name ?? id;
@@ -85,7 +89,7 @@ export function WorkspaceMenu(props: {
             <button
               type="button"
               aria-current={current ? "true" : undefined}
-              className={cn(ROW, current && "bg-accent/60")}
+              className={cn(WORKSPACE_MENU_ROW, current && "bg-accent/60")}
               onClick={() => {
                 if (!current) choose(id);
                 props.onDone();
@@ -102,7 +106,7 @@ export function WorkspaceMenu(props: {
                   </span>
                 ) : null}
               </span>
-              <WorkspaceTypeChip type={workspace.type ?? "personal"} />
+              {props.links ? null : <WorkspaceTypeChip type={workspace.type ?? "personal"} />}
               <CheckIcon
                 aria-hidden
                 className={cn("size-4 shrink-0", current ? "text-foreground" : "invisible")}
@@ -115,7 +119,7 @@ export function WorkspaceMenu(props: {
         <button
           key={workspace.root}
           type="button"
-          className={cn(ROW, "text-muted-foreground")}
+          className={cn(WORKSPACE_MENU_ROW, "text-muted-foreground")}
           onClick={() => setSetupRoot(workspace.root)}
         >
           <FolderCogIcon aria-hidden className="size-4 shrink-0" />
@@ -128,10 +132,10 @@ export function WorkspaceMenu(props: {
         </p>
       ) : null}
       {upload.input}
-      <span aria-hidden className="my-1 h-px bg-border" />
+      {props.links ? null : <span aria-hidden className="my-1 h-px bg-border" />}
       <button
         type="button"
-        className={ROW}
+        className={WORKSPACE_MENU_ROW}
         onClick={() => {
           props.onDone();
           openNewWorkspace();
@@ -140,10 +144,17 @@ export function WorkspaceMenu(props: {
         <PlusIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         Add a workspace
       </button>
-      <Link to="/settings/general" className={ROW} onClick={props.onDone}>
-        <SettingsIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        Workspace settings
-      </Link>
+      {props.links ? (
+        <>
+          <span aria-hidden className="my-1 h-px bg-border" />
+          {props.links}
+        </>
+      ) : (
+        <Link to="/settings/general" className={WORKSPACE_MENU_ROW} onClick={props.onDone}>
+          <SettingsIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          Workspace settings
+        </Link>
+      )}
       <Dialog
         open={setupTarget !== null}
         onOpenChange={(open) => {

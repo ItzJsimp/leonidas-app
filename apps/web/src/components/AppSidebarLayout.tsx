@@ -29,7 +29,9 @@ import {
   usePanelNavigationSuppression,
 } from "../panelAnimations";
 import { useThreadVisitedMigration } from "../hooks/useThreadVisitedMigration";
+import { useProjectsFirst } from "./projectChat/useProjectChat";
 import { AppRail } from "./twoState/AppRail";
+import { MainColumn } from "./twoState/MainColumn";
 import { PhoneTabBar } from "./twoState/PhoneTabBar";
 import { RailDrawer } from "./twoState/RailDrawer";
 import { ShellCornerFallback } from "./shellCorner/ShellCornerControls";
@@ -175,7 +177,10 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
   // The keyboard takes the tab bar's place, so the composer gets the room.
   const keyboardOpen = useSoftwareKeyboardOpen();
   const railVisible = viewportWidth >= DRAWER_BELOW_WIDTH && !isShortTouchScreen;
-  const railWidth = useTwoStateStore((state) => state.railWidth);
+  const projectsFirst = useProjectsFirst();
+  const railWidth = useTwoStateStore((state) =>
+    projectsFirst ? state.columnWidth : state.railWidth,
+  );
   // A phone held upright gets a bottom tab bar. A short (landscape) screen keeps its height.
   const tabBarVisible =
     viewportWidth < DRAWER_BELOW_WIDTH && !isShortTouchScreen && pathname !== "/welcome";
@@ -228,7 +233,7 @@ export function AppSidebarLayout({ children }: { children: ReactNode }) {
         <ProjectProjectionRetention />
         {railVisible ? <MenuBar /> : null}
         <div className="flex min-h-0 w-full flex-1">
-          {railVisible ? <AppRail /> : <RailDrawer />}
+          {railVisible ? projectsFirst ? <MainColumn /> : <AppRail /> : <RailDrawer />}
           {children}
         </div>
         {/* The tab bar replaces the status bar on a phone: the menu drawer shows the version. */}
