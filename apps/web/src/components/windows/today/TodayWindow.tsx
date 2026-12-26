@@ -7,7 +7,7 @@ import {
   FileTextIcon,
   FlagIcon,
   FolderSearchIcon,
-  SparklesIcon,
+  MessageSquareIcon,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, type SVGProps, useMemo } from "react";
 
@@ -149,7 +149,7 @@ function PrioritiesCard({ today }: { readonly today: string }) {
   }, [cards, root]);
   const plan = (
     <Button size="xs" variant="outline" onClick={() => void place(planTodayPrompt(today))}>
-      <SparklesIcon aria-hidden />
+      <MessageSquareIcon aria-hidden />
       Plan today with Leonidas
     </Button>
   );
@@ -363,7 +363,7 @@ function GoalsCard() {
           line="Goals keep each day pointed somewhere. Set them in a 10-minute chat."
           action={
             <Button size="xs" variant="outline" onClick={() => void place(FIRST_PLAN_PROMPT)}>
-              <SparklesIcon aria-hidden />
+              <MessageSquareIcon aria-hidden />
               Set your direction
             </Button>
           }
@@ -528,7 +528,7 @@ function Briefing() {
         }
         action={
           <Button size="xs" variant="outline" onClick={() => void place(planTodayPrompt(today))}>
-            <SparklesIcon aria-hidden />
+            <MessageSquareIcon aria-hidden />
             Plan today with Leonidas
           </Button>
         }

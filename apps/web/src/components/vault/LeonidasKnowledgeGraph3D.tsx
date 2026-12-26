@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { RotateCcw, ZoomIn, ZoomOut, Play, Pause, Search, Sparkles, Layers } from "lucide-react";
+import {
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  Play,
+  Pause,
+  Search,
+  Layers,
+  Rotate3dIcon,
+} from "lucide-react";
 import { cn } from "~/lib/utils";
 import {
   type GraphData3D,
@@ -482,7 +491,7 @@ export function LeonidasKnowledgeGraph3D({
             )}
             aria-label={autoRotate ? "Stop turning the map" : "Turn the map by itself"}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Rotate3dIcon className="w-3.5 h-3.5" />
           </button>
 
           <button

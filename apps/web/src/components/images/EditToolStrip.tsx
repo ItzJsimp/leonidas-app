@@ -1,4 +1,4 @@
-import { MaximizeIcon, PaintbrushIcon, ScanIcon, SparklesIcon } from "lucide-react";
+import { MaximizeIcon, PaintbrushIcon, ScanIcon, MessageSquareTextIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { cn } from "~/lib/utils";
@@ -14,7 +14,7 @@ type StripTool = {
 
 const TOOLS: readonly StripTool[] = [
   { id: "brush", label: "Brush", Icon: PaintbrushIcon },
-  { id: "instruct", label: "Instruct", Icon: SparklesIcon },
+  { id: "instruct", label: "Instruct", Icon: MessageSquareTextIcon },
   { id: "upscale", label: "Upscale", Icon: MaximizeIcon },
   { id: "expand", label: "Expand", Icon: ScanIcon },
 ];

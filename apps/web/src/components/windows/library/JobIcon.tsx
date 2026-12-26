@@ -5,9 +5,9 @@ import {
   HeartIcon,
   MapIcon,
   PencilLineIcon,
-  SparklesIcon,
   WrenchIcon,
   type LucideIcon,
+  BotIcon,
 } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -19,7 +19,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   ask: GraduationCapIcon,
   life: HeartIcon,
   business: BriefcaseIcon,
-  leonidas: SparklesIcon,
+  leonidas: BotIcon,
 };
 
 /** Tile tints: a token at 15% over the page, with the token's own text color. */

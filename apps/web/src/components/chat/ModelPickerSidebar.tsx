@@ -7,7 +7,7 @@ import {
 import { READINESS_DOT } from "./ProviderReadinessControl";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { memo, useLayoutEffect, useRef, useState } from "react";
-import { SparklesIcon, StarIcon } from "lucide-react";
+import { StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { AccountLoadBadge, accountLoadLabel } from "./AccountLoadBadge";
 import { useAccountLoad } from "../../hooks/useAccountLoad";
@@ -229,7 +229,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                 />
                 {showNewBadge ? (
                   <span className={NEW_BADGE_CLASS} aria-hidden>
-                    <SparklesIcon className="size-2" />
+                    <span className="size-1.5 rounded-full bg-current" />
                   </span>
                 ) : null}
                 <span

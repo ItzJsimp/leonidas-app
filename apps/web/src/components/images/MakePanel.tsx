@@ -1,4 +1,4 @@
-import { ChevronDownIcon, CloudIcon, MonitorIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, CloudIcon, MonitorIcon, PenLineIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -104,7 +104,7 @@ function PromptField(props: { api: ImagesApi; form: MakeForm; memory: CreateMemo
               disabled={!memory.prompt.trim() || improving}
               onClick={() => setAiConsent(true)}
             >
-              <SparklesIcon />
+              <PenLineIcon />
               {improving ? "Improving" : "Enhance"}
             </Button>
           ) : (

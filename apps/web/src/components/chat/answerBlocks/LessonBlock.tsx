@@ -10,12 +10,6 @@ type LessonBlockData = Extract<AnswerBlock, { type: "lesson" }>;
 
 const KIND_LABEL = { key: "Key idea", example: "Example", warn: "Watch out" } as const;
 
-const CARD_KIND_CLASS = {
-  key: "border-l-2 border-l-state",
-  example: "",
-  warn: "border-transparent border-l-2 border-l-warning bg-warning-surface",
-} as const;
-
 const CHIP_CLASS =
   "rounded-full border border-input px-2.5 py-0.5 text-xs font-medium transition-colors enabled:hover:bg-muted/40 disabled:cursor-default";
 
@@ -59,13 +53,13 @@ export function LessonBlock({ block }: { block: LessonBlockData }) {
               data-kind={card.kind}
               className={cn(
                 "flex flex-col gap-1.5 rounded-lg border border-border bg-background px-3 py-2.5",
-                card.kind ? CARD_KIND_CLASS[card.kind] : "",
+                card.kind === "warn" && "border-transparent bg-warning-surface",
               )}
             >
               {card.kind ? (
                 <div
                   className={cn(
-                    "text-2xs font-semibold tracking-wide uppercase",
+                    "text-xs font-medium",
                     card.kind === "warn" ? "text-warning-foreground" : "text-muted-foreground",
                   )}
                 >

@@ -9,7 +9,7 @@ import {
   ChevronRightIcon,
   PlusIcon,
   Trash2Icon,
-  WandSparklesIcon,
+  PenLineIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -247,7 +247,7 @@ export function ScribeRewriteTab({ environmentId, live }: ScribeTabProps) {
           <Empty size="compact">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <WandSparklesIcon />
+                <PenLineIcon />
               </EmptyMedia>
               <EmptyTitle>No presets</EmptyTitle>
               <EmptyDescription>
@@ -508,9 +508,7 @@ function PresetSample(props: { readonly name: string; readonly instruction: stri
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-xs font-medium text-muted-foreground">{name} gives</p>
-        <p className="rounded-md border-s-2 border-state bg-background px-3 py-2 text-sm text-pretty">
-          {sample.after}
-        </p>
+        <p className="rounded-md bg-background px-3 py-2 text-sm text-pretty">{sample.after}</p>
       </div>
     </figure>
   );
