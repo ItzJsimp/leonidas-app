@@ -1476,6 +1476,7 @@ export default function ChatView(props: ChatViewProps) {
     return scopeThreadRef(parentSubagentEnvironmentId, parentSubagentThreadId);
   }, [parentSubagentEnvironmentId, parentSubagentThreadId]);
   const parentSubagentThread = useThreadShell(parentSubagentThreadRef);
+  const projectsFirst = useProjectsFirst();
   const isProjectHelper =
     useIsProjectChat(parentSubagentThreadRef ?? routeThreadRef) && parentSubagentThreadRef !== null;
   const parentThreadLink = useMemo(
@@ -3804,7 +3805,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const projectsFirst = useProjectsFirst();
   const [composerOptionsOpen, setComposerOptionsOpen] = useLocalStorage(
     COMPOSER_OPTIONS_OPEN_KEY,
     false,
@@ -11282,7 +11282,7 @@ export default function ChatView(props: ChatViewProps) {
             isProjectChat={inProjectChat}
             hasGoal={appGoal !== null}
             {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
-            hostsShellCorner={reserveTitleBarControlInset}
+            hostsShellCorner={reserveTitleBarControlInset && !projectsFirst}
             activeProject={activeProject ?? null}
             parentThreadLink={parentThreadLink}
             copyThreadLink={copyThreadLink}
