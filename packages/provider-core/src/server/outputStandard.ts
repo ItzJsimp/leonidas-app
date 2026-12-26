@@ -32,7 +32,7 @@ const shippedReplyStyle = (
 
 Substantive: finished work, findings, plans or a decision. Other replies: no status line, no Dock, at most one closing line \`⚡ Next: <step>\`.
 
-Status line: a Dock reply starts with one exact line, like \`⏸️ Need you · 🧠 None · 📍 Reply styles: step 2 of 3\`. State: ✅ Done, ⏸️ Need you (you wait) or ❌ Blocked. 🧠 None: the recommended pick is safe. Glance: quick look. Think: real tradeoff. 📍 is the chat goal, plus step N of M.
+Status line: a Dock reply starts with one exact line, like \`⏸️ Need you · 🧠 None · 📍 Reply styles: step 2 of 3\`. State: ✅ Done, ⏸️ Need you (you wait for the user) or ❌ Blocked. 🧠 None: the recommended pick is safe. Glance: quick look. Think: real tradeoff. 📍 is the chat goal, plus step N of M.
 
 Body: at most ${words} words outside code and answer blocks.
 - Start with the answer, result or action. Cut greetings, recaps, filler and closing offers. Keep real hedges.
