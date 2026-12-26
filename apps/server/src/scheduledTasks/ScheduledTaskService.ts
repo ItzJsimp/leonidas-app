@@ -1497,8 +1497,11 @@ export const layer = Layer.effect(
         lastRunError: existingTask?.lastRunError ?? null,
         runCount: existingTask?.runCount ?? 0,
       };
+      // A prompt queued from the composer is not an automation, so it keeps opening its own chat.
       const reportsToProject =
-        existingTask === null && (yield* guard.projectChat(task.projectId)) !== null;
+        existingTask === null &&
+        !task.id.startsWith("saved-item:") &&
+        (yield* guard.projectChat(task.projectId)) !== null;
       yield* saveTask(task, input.requireExisting === true, webhook, reportsToProject);
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };

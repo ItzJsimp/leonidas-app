@@ -229,6 +229,17 @@ it.effect("an automation saved before this change keeps its behavior after an ed
   ),
 );
 
+it.effect("a prompt the user queued for later opens its own chat", () =>
+  harness(({ service, world }) =>
+    Effect.gen(function* () {
+      const task = yield* create(service, { id: "saved-item:later" });
+      yield* service.runNow({ id: task.id });
+      assert.lengthOf(world.helpers, 0);
+      assert.lengthOf(world.launches, 1);
+    }),
+  ),
+);
+
 it.effect("continues another chat, and replaces a message into the Project chat", () =>
   harness(({ service, world }) =>
     Effect.gen(function* () {
