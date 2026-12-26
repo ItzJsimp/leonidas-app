@@ -4,7 +4,6 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { backgroundCommandText } from "@t3tools/shared/describeCommand";
-import { TASK_COMMAND_HOLD_ENABLED } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { DateTime } from "effect";
 import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -102,10 +101,8 @@ export function updateWaitCount(input: {
   readonly updateDownloaded: boolean;
   readonly autoInstall: boolean;
   readonly tasks: ReadonlyArray<CommandTask>;
-  readonly holdEnabled?: boolean;
 }): number {
   if (!input.updateDownloaded || !input.autoInstall) return 0;
-  if (!(input.holdEnabled ?? TASK_COMMAND_HOLD_ENABLED)) return 0;
   return input.tasks.filter((task) => task.service !== true).length;
 }
 
@@ -276,7 +273,9 @@ export function BackgroundCommandRows(props: {
   const updateState = useDesktopUpdateState();
   const holding = updateWaitCount({
     updateDownloaded:
-      updateState?.status === "downloaded" || updateState?.localUpdateSha !== undefined,
+      updateState?.status === "downloaded" ||
+      // A local build of the interface alone reloads the window and stops no command.
+      (updateState?.localUpdateSha !== undefined && updateState.localUpdateWebOnly !== true),
     autoInstall: useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe),
     tasks: props.tasks,
   });
@@ -284,7 +283,7 @@ export function BackgroundCommandRows(props: {
     <>
       {holding > 0 ? (
         <span className="mt-1 inline-flex rounded-sm bg-warning px-1.5 text-xs font-medium text-background">
-          Update waits for {holding} {holding === 1 ? "task" : "tasks"}
+          Update waits for {holding} {holding === 1 ? "command" : "commands"}
         </span>
       ) : null}
       <ul className="m-0 flex max-h-[40dvh] list-none flex-col overflow-y-auto overscroll-contain p-0">

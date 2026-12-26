@@ -1,10 +1,13 @@
 import {
   CommandId,
   MessageId,
+  type OrchestrationV2ThreadShell,
   type RunId,
   type ServerRestartPauseStatus,
   type ThreadId,
 } from "@t3tools/contracts";
+import { backgroundCommandText } from "@t3tools/shared/describeCommand";
+import { hasHoldingTaskCommand } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -83,16 +86,56 @@ const make = Effect.gen(function* () {
         Effect.forkDetach,
       );
 
+  /**
+   * Background commands that a restart would stop. A chat with an active run hides its commands
+   * from the shell, so its provider's own list is read. A foreground command is not in that list:
+   * its agent lets it finish before the safe point.
+   */
+  const liveCommands = (
+    threads: ReadonlyArray<
+      Pick<OrchestrationV2ThreadShell, "id" | "title" | "activeRunId" | "pendingBackgroundTasks">
+    >,
+  ) =>
+    Effect.forEach(threads, (thread) =>
+      (thread.activeRunId === null
+        ? Effect.succeed(thread.pendingBackgroundTasks ?? [])
+        : projections.getThreadRecords(thread.id, ["providerThreads"]).pipe(
+            Effect.map(
+              (records) =>
+                records.providerThreads.find(
+                  (candidate) => candidate.id === records.thread.activeProviderThreadId,
+                )?.pendingBackgroundTasks ?? [],
+            ),
+            Effect.orElseSucceed(() => []),
+          )
+      ).pipe(
+        Effect.map((tasks) =>
+          tasks.flatMap((task) =>
+            task.kind === "command" && hasHoldingTaskCommand([task])
+              ? [
+                  {
+                    threadId: thread.id,
+                    title: thread.title,
+                    label: backgroundCommandText(task).label,
+                  },
+                ]
+              : [],
+          ),
+        ),
+      ),
+    ).pipe(Effect.map((commands) => commands.flat()));
+
   const status = Effect.gen(function* () {
-    const pause = yield* Ref.get(current);
-    if (pause === null) return { active: false, readyCount: 0, waiting: [] };
-    if ((yield* Clock.currentTimeMillis) - pause.startedAtMs > ABANDONED_MS) {
-      yield* release;
-      return { active: false, readyCount: 0, waiting: [] };
-    }
     const shell = yield* projections
       .getShellSnapshot()
       .pipe(Effect.orElseSucceed(() => ({ threads: [] })));
+    const commands = yield* liveCommands(shell.threads);
+    const pause = yield* Ref.get(current);
+    if (pause === null) return { active: false, readyCount: 0, waiting: [], commands };
+    if ((yield* Clock.currentTimeMillis) - pause.startedAtMs > ABANDONED_MS) {
+      yield* release;
+      return { active: false, readyCount: 0, waiting: [], commands };
+    }
     // A thread that only waits for background work has no turn to pause. Its agent gets the restart note.
     const running = shell.threads.flatMap((thread) =>
       thread.activeRunId !== null &&
@@ -116,6 +159,7 @@ const make = Effect.gen(function* () {
       active: true,
       readyCount: running.length - waiting.length,
       waiting: waiting.map(({ threadId, title }) => ({ threadId, title })),
+      commands,
     };
   }).pipe(Effect.withSpan("RestartPauseService.status"));
 

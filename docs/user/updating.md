@@ -52,6 +52,9 @@ interrupted, and threads without saved provider resume state need a new message.
 A thread that finished its turn to wait on a monitor, subagent, or background task
 is woken and told that this work stopped. A background shell, such as a dev server,
 does not wake it; the thread learns about it with your next message.
+Automatic updates wait for a background command that ends on its own, such as a
+test run or a build, for up to 4 hours. They do not wait for a dev server.
+**Restart now** never waits, and shows the commands that it stops.
 A thread is not resumed while it waits for your approval, answer, or secret, or
 while it is archived, snoozed, or settled. After three automatic resumes in a row,
 the thread waits for your next message.

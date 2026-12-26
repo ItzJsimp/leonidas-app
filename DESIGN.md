@@ -161,6 +161,7 @@ Doop frames: `Z-LrgZ-zmn` (above the message box) and `hlBLAvetlT` (chat list).
 - **Plain words first:** a command shows as what it does, such as "Run tests". The agent's own description wins. Without one, `describeCommand` names it from the shell text. The raw command shows on hover, or on a click with its output. A permission request always shows the raw command.
 - **One row for each command:** label, how far it is, elapsed time and Stop. A count in the output ("40 of 200") draws the bar. After 3 minutes with no change the row says "No new output for 3m". A service says "Stays on until you stop it".
 - **Chat state:** a chat with a live command shows Waiting, its time and what it waits for, and it sits in the Working group. A service command does not hold a chat.
+- **Updates:** an automatic restart waits for live commands. The update button says "Update waits" and lists them, with "Restart now" beside the list.
 
 ## Chat details panel
 
