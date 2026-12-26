@@ -64,8 +64,9 @@ const write = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`);
 // Scripted turns, so a test can watch real helpers ask. The Project chat's message
 // "Start helpers: run ls; ask color" starts one helper for each part through the app's own MCP
 // tool. A helper told `Goal: run <command>` asks for permission, and one told `Goal: ask <topic>`
-// asks a question. Each then reports the answer that reached it.
-const session = { thread: NodeCrypto.randomUUID(), mcp: null };
+// asks a question. Each then reports the answer that reached it. `Goal: interview <topic>` asks
+// three questions with full reasoning, and reports every answer it got.
+const session = { thread: NodeCrypto.randomUUID(), mcp: null, steer: null };
 const waiting = new Map();
 let requests = 0;
 
@@ -113,8 +114,42 @@ async function delegate(part) {
   await started.text();
 }
 
+const INTERVIEW = [
+  {
+    id: "layout",
+    header: "Layout",
+    question: "Which layout should the chat options use?",
+    options: [
+      {
+        label: "A: Row under the box (Recommended)",
+        description:
+          "Why: all four settings show at once. Wins when: you change these settings often.",
+      },
+      {
+        label: "B: In the plus menu",
+        description:
+          "Why: one button fewer, beside the attachments. Wins when: you rarely change them.",
+      },
+      {
+        label: "C: Choose in place",
+        description:
+          "Why: one tap changes a setting, with no menu. Wins when: you mostly change access.",
+      },
+    ],
+  },
+  ...["Icons", "Motion"].map((header) => ({
+    id: header.toLowerCase(),
+    header,
+    question: `How should ${header.toLowerCase()} look?`,
+    options: ["Quiet", "Bold"].map((label) => ({
+      label,
+      description: `Why: ${label.toLowerCase()} fits. Wins when: you like ${label.toLowerCase()}.`,
+    })),
+  })),
+];
+
 async function scriptedReply(prompt, threadId, turnId) {
-  const goal = /^Goal: (run|ask) (.+)$/m.exec(prompt);
+  const goal = /^Goal: (run|ask|interview) (.+)$/m.exec(prompt);
   const at = {
     threadId,
     turnId,
@@ -128,6 +163,18 @@ async function scriptedReply(prompt, threadId, turnId) {
       reason: "The task needs it",
     });
     return `Helper heard ${decision} for ${goal[2]}`;
+  }
+  if (goal?.[1] === "interview") {
+    const steered = new Promise((resolve) => (session.steer = resolve));
+    const { answers } = await ask("item/tool/requestUserInput", {
+      ...at,
+      isBlocking: true,
+      questions: INTERVIEW,
+    });
+    const all = Object.values(answers).flatMap((entry) => entry.answers);
+    // A message that skips the card arrives right after the answer.
+    const message = all[0]?.startsWith("Skipped:") ? await steered : null;
+    return `Interview ${goal[2]} heard ${all.join(" | ")}${message === null ? "" : ` then ${message}`}`;
   }
   if (goal?.[1] === "ask") {
     const question = `Which ${goal[2]}?`;
@@ -174,6 +221,11 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
   const prompt = (params?.input ?? []).map((part) => part.text ?? "").join("\n");
   if (method === "turn/start" && /^(Start helpers|Goal): /m.test(prompt)) {
     void scriptedTurn(id, params, prompt);
+    return;
+  }
+  if (method === "turn/steer" && session.steer !== null) {
+    write({ id, result: { turnId: params.expectedTurnId } });
+    session.steer(prompt);
     return;
   }
   const recorded = repliesByMethod.get(method);

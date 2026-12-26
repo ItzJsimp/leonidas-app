@@ -806,7 +806,8 @@ const OrchestratorMcpAskUserOption = Schema.Struct({
       "Short option title (5 words max). Put the recommended option first and end its label with ' (Recommended)'.",
   }),
   description: TrimmedNonEmptyString.annotate({
-    description: "One sentence explaining this option (20 words max).",
+    description:
+      "Use the same form for every option, 20 words max: 'Why: <reason>. Wins when: <condition>.'",
   }),
 });
 

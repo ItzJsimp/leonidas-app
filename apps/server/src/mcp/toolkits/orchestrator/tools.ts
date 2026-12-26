@@ -298,7 +298,7 @@ const RequestSecretTool = Tool.make("leo_request_secret", {
 
 const AskUserTool = Tool.make("leo_ask_user", {
   description:
-    "Ask the user 1 to 4 structured questions in Leonidas's native question card and wait for their answers. Use this instead of writing questions in chat when your harness lacks a bridged native question tool (including Antigravity; never call Antigravity's built-in ask_question). Antigravity: `timed_out` means the card is still open. Call again at once with the same arguments to keep waiting.",
+    "Ask the user 1 to 4 structured questions in Leonidas's native question card and wait for their answers. The user cannot see your thoughts, tool calls or files: first show what they need to decide in a normal chat message. Use this instead of writing questions in chat when your harness lacks a bridged native question tool (including Antigravity; never call Antigravity's built-in ask_question). Antigravity: `timed_out` means the card is still open. Call again at once with the same arguments to keep waiting.",
   parameters: OrchestratorMcpAskUserInput,
   success: OrchestratorMcpAskUserResult,
   failure: OrchestratorMcpFailure,

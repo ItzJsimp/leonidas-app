@@ -76,9 +76,10 @@ function normalizeSelectedOptionValues(value: string[] | undefined): string[] {
   return Array.from(new Set(value.filter((entry) => typeof entry === "string")));
 }
 
-const NOTE_PREFIX = "Note: ";
 export const SKIPPED_ANSWER =
   "Skipped: the user chose not to answer. Use your best judgment and continue.";
+export const MESSAGE_INSTEAD_ANSWER =
+  "Skipped: the user sent a message instead of an answer. Read that message next and follow it.";
 
 export function isPendingUserInputDraftSkipped(
   draft: PendingUserInputDraftAnswer | undefined,
@@ -114,29 +115,52 @@ export function resolvePendingUserInputAnswer(
   if (question.initialAnswer !== undefined && customAnswer !== null) {
     return customAnswer;
   }
-  // A typed note travels with the chosen options instead of replacing them.
-  const note = customAnswer !== null && customAnswer.length > 0 ? customAnswer : null;
-  if (note !== null && selectedOptionValues.length > 0) {
-    const noteLine = `${NOTE_PREFIX}${note}`;
-    return question.multiSelect
-      ? [...selectedOptionValues, noteLine]
-      : `${selectedOptionValues[0]}\n\n${noteLine}`;
-  }
-  if (note !== null) {
-    return note;
-  }
-  if (question.multiSelect) {
-    return selectedOptionValues.length > 0
-      ? selectedOptionValues
-      : (customAnswer ??
-          (question.allowCustomAnswer !== false && (draft?.attachmentCount ?? 0) > 0 ? "" : null));
-  }
-
+  // Options go out exactly as the provider named them. Text typed beside them is context.
+  if (question.multiSelect && selectedOptionValues.length > 0) return selectedOptionValues;
   return (
     selectedOptionValues[0] ??
     customAnswer ??
     (question.allowCustomAnswer !== false && (draft?.attachmentCount ?? 0) > 0 ? "" : null)
   );
+}
+
+function joinTypedText(
+  questions: ReadonlyArray<UserInputQuestion>,
+  textFor: (question: UserInputQuestion) => string | null,
+): string {
+  return questions
+    .flatMap((question) => {
+      const text = textFor(question);
+      if (text === null) return [];
+      return [questions.length > 1 ? `${question.header}: ${text}` : text];
+    })
+    .join("\n");
+}
+
+/** Text typed beside a picked option. It travels with the answers and never replaces them. */
+export function buildPendingUserInputContext(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): string {
+  return joinTypedText(questions, (question) => {
+    const draft = draftAnswers[question.id];
+    if (question.initialAnswer !== undefined || draft?.skipped) return null;
+    const answersWithOption =
+      question.allowCustomAnswer === false ||
+      normalizeSelectedOptionValues(draft?.selectedOptionValues).length > 0;
+    return answersWithOption ? normalizeDraftAnswer(draft?.customAnswer) : null;
+  });
+}
+
+/** Everything the user typed on a question card, kept when a message skips the card. */
+export function collectPendingUserInputTypedText(
+  questions: ReadonlyArray<UserInputQuestion>,
+  draftAnswers: Record<string, PendingUserInputDraftAnswer>,
+): string {
+  return joinTypedText(questions, (question) => {
+    const text = draftAnswers[question.id]?.customAnswer;
+    return text === question.initialAnswer ? null : normalizeDraftAnswer(text);
+  });
 }
 
 export function setPendingUserInputCustomAnswer(
@@ -186,8 +210,9 @@ export function togglePendingUserInputOptionSelection(
 /** Answers every question with a skip notice, so the agent continues on its own judgment. */
 export function buildSkippedPendingUserInputAnswers(
   questions: ReadonlyArray<UserInputQuestion>,
+  notice: string = SKIPPED_ANSWER,
 ): Record<string, string> {
-  return Object.fromEntries(questions.map((question) => [question.id, SKIPPED_ANSWER]));
+  return Object.fromEntries(questions.map((question) => [question.id, notice]));
 }
 
 export function buildPendingUserInputAnswers(
@@ -334,25 +359,6 @@ export function pruneResolvedUserInputDrafts<T>(
   return retained.length === Object.keys(draftsByRequestKey).length
     ? draftsByRequestKey
     : Object.fromEntries(retained);
-}
-
-export function setPendingUserInputInlineCustomAnswer(
-  question: Pick<UserInputQuestion, "initialAnswer" | "multiSelect">,
-  draft: PendingUserInputDraftAnswer | undefined,
-  customAnswer: string,
-): PendingUserInputDraftAnswer {
-  if (question.multiSelect) {
-    return setPendingUserInputCustomAnswer(draft, customAnswer, question);
-  }
-  const hasCustomText = question.initialAnswer !== undefined || customAnswer.trim().length > 0;
-  if (hasCustomText) {
-    return { customAnswer };
-  }
-  const selectedOptionValues = normalizeSelectedOptionValues(draft?.selectedOptionValues);
-  return {
-    customAnswer,
-    ...(selectedOptionValues.length > 0 ? { selectedOptionValues } : {}),
-  };
 }
 
 /** Identifies an explicitly recommended option value without falling back to option 0. */

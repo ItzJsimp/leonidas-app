@@ -137,12 +137,23 @@ describe("user question instructions", () => {
     expect(instructions).toContain("whole frontier in one call");
   });
 
-  it("keeps option descriptions to one short sentence, with the win and flip cues", () => {
+  it("tells every AI level to show the background in chat before it asks", () => {
+    for (const aiLevel of ["new", "beginner", "comfortable", "builder"] as const) {
+      const block =
+        buildRuntimeInstructions({ harness: "Codex", aiLevel }).match(
+          /<asking_the_user>[\s\S]*?<\/asking_the_user>/,
+        )?.[0] ?? "";
+      expect(block).toContain("never your thoughts, tool calls or files");
+      expect(block).toContain("normal");
+    }
+  });
+
+  it("keeps option descriptions short, with the same reasoning on every option", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex", aiLevel: "builder" });
     expect(instructions).toContain("at most 20 words");
     expect(instructions).toContain("Wins when:");
-    expect(instructions).toContain("Why:");
-    expect(instructions).toContain("Flips if:");
+    expect(instructions).toContain('EVERY option uses the same form: "Why:');
+    expect(instructions).not.toContain("Flips if:");
     // The old rule asked for a "full explanation", which produced 40-word blocks.
     expect(instructions).not.toContain("full explanation");
   });

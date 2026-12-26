@@ -1,11 +1,19 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
-import { act } from "react";
+import { act, cloneElement, type ReactElement, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 
-it("cancels an earlier step's pending auto-advance on revocation and resumes after a new grant", async () => {
+// The real tooltip needs a browser DOM.
+vi.mock("../ui/tooltip", () => ({
+  Tooltip: ({ children }: { children: ReactNode }) => children,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children: ReactNode }) =>
+    cloneElement(render, {}, children),
+  TooltipPopup: () => null,
+}));
+
+it("ignores picks while permission is revoked and takes them again after a new grant", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const document = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
@@ -70,25 +78,18 @@ it("cancels an earlier step's pending auto-advance on revocation and resumes aft
     });
     await act(async () => chooseOption());
     expect(onToggleOption).toHaveBeenCalledWith("approach", "Incremental");
-    expect(onSelectQuestionIndex).not.toHaveBeenCalled();
 
-    // Revoke permission before the 150ms auto-advance fires.
     await act(async () => renderer!.update(panel(true)));
     await act(async () => {
       chooseOption();
-      vi.advanceTimersByTime(500);
     });
     expect(onToggleOption).toHaveBeenCalledTimes(1);
-    expect(onSelectQuestionIndex).not.toHaveBeenCalled();
 
-    // Re-grant permission and select again; auto-advance now fires cleanly.
     await act(async () => renderer!.update(panel(false)));
     await act(async () => {
       chooseOption();
-      vi.advanceTimersByTime(200);
     });
     expect(onToggleOption).toHaveBeenCalledTimes(2);
-    expect(onSelectQuestionIndex).toHaveBeenCalledWith(1);
   } finally {
     await act(async () => renderer?.unmount());
     vi.unstubAllGlobals();
