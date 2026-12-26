@@ -19,7 +19,7 @@ Glossary terms: **Setting** and **Advanced setting** in [CONTEXT.md](../../../CO
 
 1. A row stays a setting only when it is a real personal preference with no single best answer for most users.
 2. When one value is good for almost everyone, hardcode it. Delete the row and the key.
-3. A setting for rare tuning is an Advanced setting. One app-wide "Show advanced settings" switch shows or hides all of them.
+3. A setting for rare tuning is an Advanced setting. It sits in a folded "Advanced settings" part at the end of its section. There is no app-wide switch.
 4. Power-user and quality-of-life features ship on when they are safe for a new user with one provider.
 5. Actions (buttons) and status displays are not settings. They can stay on a page, but they do not count against the bar.
 
@@ -35,15 +35,15 @@ Decided on 2026-12-21 (grill rounds 1 to 4). Phases 1 and 2 are built. Build in 
 
 ## Tab map (decided)
 
-12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. The "Show advanced settings" switch sits in the Settings sidebar footer, so it is visible from every tab. It ships off.
+12 tabs, grouped by the object the user changes. "(Adv)" marks an Advanced setting. Each section ends with one folded "Advanced settings" part that holds its Advanced rows. It starts folded each time.
 
-The switch value is saved per server (server setting `showAdvancedSettings`), not per device. Every device that uses the server sees the same rows. Jake decided this on 2026-12-21.
+Jake chose the folds on 2026-12-26. They replace the app-wide "Show advanced settings" switch from 2026-12-21.
 
 How it works in code (Phase 2, built 2026-12-23):
 
 - **Tabs:** `SETTINGS_NAV_GROUPS` in `settingsSearch.ts` has 4 groups: App, AI, Work, Device. `SettingsTabPanels.tsx` builds a tab from panels. A `SettingsPageContainer` inside another one adds only its rows.
-- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. `SettingsRow` and `SettingsSection` hide that id when the switch is off. Wrap other content in `AdvancedOnly`. An advanced item must not have a `targetId`.
-- **Search and links:** a result or link that points at a hidden row turns the switch on.
+- **Advanced rows:** set `advanced: true` on the row in `settingsSearch.ts`. Put the row in `<AdvancedSettings ids={[...]}>` as the last child of its section, and list its id. `settingsSearch.anchors.test.ts` fails when an id is missing. An advanced item must not have a `targetId`.
+- **Search and links:** a result or link that points at a folded row opens its fold.
 - **Old links:** `legacySettingsRoutes.ts` maps each old page to its tab and section.
 
 Rows the first map did not name:
@@ -102,7 +102,6 @@ Rows the first map did not name:
 - Keep this computer awake while agents work (new): on.
 - Show tool calls (new): All. Open chats at my last message (new): on. Shared panel width (new): on.
 - Update AI tools automatically (new): on.
-- Show advanced settings: off.
 
 Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 
@@ -110,9 +109,9 @@ Second pass, decided on 2026-12-24: see [defaults.md](./defaults.md).
 
 All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-implement each with the upstream pull request as the spec.
 
-- **Settings shell:** hide tabs that do not apply (#45136), explain disabled controls (#31688), search by section heading (#53332), Labs graduation and first-visit warning (#33131, #54902).
-- **Agent power:** fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152).
-- **Chat and sidebar:** open at last message (#54974), Ctrl+Tab recent chats (#36480), sidebar rows (#42576), shared panel width (#53406), show tool calls (#30000).
+- **Settings shell (built 2026-12-26):** hide tabs with nothing to show (`hiddenSettingsPaths()`), explain disabled controls (#31688), search by section heading (#53332). Upstream #45136 hides links in the app sidebar instead, and "Show in sidebar" already does that here. Still open: Labs graduation and first-visit warning (#33131, #54902).
+- **Agent power (built 2026-12-26):** Ollama turns on when it has models. Fallback model when out of usage (#26164), keep the computer awake (#34128), idle compaction defaults (#23037), automatic CLI updates (#55152). Not ported: idle compaction defaults, and the fallback for generated titles and commit text.
+- **Chat and sidebar (built 2026-12-26, except the sidebar rows):** open at last message (#54974), Ctrl+Tab recent chats (#36480), shared panel width (#53406), show tool calls (#30000). Jake gave Ctrl+Tab to recent chats, so the pane swap keeps only Ctrl+Shift+Period. The sidebar row editor (#42576) gets its own pull request. Not ported: the Zen level of #30000, and the server part of #54974 that loads your message for a turn over 500 rows.
 - **Privacy and safety:** broadcast mode (#57681), terminal close confirmation (#35305, as behavior only), usage history retention (#28111).
 - **New from the inventory:** browser search engine row (keys `browserSearchEngine` and `browserCustomSearchUrl` exist with no row), dictation shortcut recorder on macOS (the hook has Mac defaults, the UI is Windows only).
 
@@ -130,4 +129,4 @@ All 4 bundles from [upstream-t3code.md](./upstream-t3code.md) are approved. Re-i
 1. Pass the bar above. When in doubt, ship the behavior with no row.
 2. Put the row on the tab that names its object. Never add a tab for one row.
 3. Mark rare tuning as Advanced.
-4. Add the row to `settingsSearch.ts` and to the inventory file for its tab, in the same commit.
+4. Add the row to `settingsSearch.ts`, with its section heading in `searchTerms`, and to the inventory file for its tab, in the same commit.

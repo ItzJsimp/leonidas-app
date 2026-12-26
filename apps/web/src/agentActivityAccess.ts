@@ -1,3 +1,4 @@
+import { describeCommand } from "@t3tools/shared/describeCommand";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -159,7 +160,7 @@ const LABELS: Record<ActivityKind, readonly [running: string, done: string]> = {
   read: ["Reading", "Read"],
   write: ["Editing", "Edited"],
   search: ["Searching", "Searched"],
-  command: ["Running", "Ran"],
+  command: ["Running", "Done"],
   web: ["Browsing", "Browsed"],
   skill: ["Loading skill", "Loaded skill"],
   memory: ["Checking memory", "Checked memory"],
@@ -279,7 +280,12 @@ export function classifyActivityItem(item: OrchestrationV2TurnItem): ClassifiedI
                 reads[0]!,
                 failed,
               )
-            : make("command", clip(command, 70), null, failed),
+            : make(
+                "command",
+                clip(item.description?.trim() || describeCommand(command), 70),
+                null,
+                failed,
+              ),
         access: reads.map((path) => ({ path, access: "read" as const })),
         skills,
         tool: null,

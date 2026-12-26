@@ -68,7 +68,7 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.updates.install")(function* () {
     const updates = yield* DesktopUpdates.DesktopUpdates;
     const state = yield* updates.getState;
-    if (state.localUpdateSha !== undefined && state.status !== "downloaded") {
+    if (state.localUpdateSha !== undefined && state.downloadedVersion === null) {
       // Web-only: copy the web files into the running slot. The window reloads, the server and agents keep running.
       if (state.localUpdateWebOnly && state.runningLocalSha !== undefined) {
         const environment = yield* DesktopEnvironment.DesktopEnvironment;

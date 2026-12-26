@@ -398,7 +398,6 @@
   "apps/web/src/components/subagents/useComposerSubagents.ts\tt3code(no-manual-memo)": 2,
   "apps/web/src/components/subagents/useSubagentMention.ts\tt3code(no-manual-memo)": 1,
   "apps/web/src/components/systemCare/LogsPanel.tsx\tt3code(no-manual-memo)": 1,
-  "apps/web/src/components/systemCare/PcInsights.tsx\tshadcn(no-arbitrary-values)": 1,
   "apps/web/src/components/systemCare/PcInsights.tsx\tt3code(no-native-title-tooltip)": 2,
   "apps/web/src/components/systemCare/PcInsights.tsx\tt3code(require-suppression-reason)": 1,
   "apps/web/src/components/systemCare/PcStatusCards.tsx\tshadcn(no-arbitrary-values)": 1,

@@ -1,6 +1,11 @@
 import { cacheStatus } from "@t3tools/client-runtime/cache-awareness";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
+import * as DateTime from "effect/DateTime";
+import {
+  backgroundTaskHoldsCompletion,
+  backgroundWorkHoldsCompletion,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import * as React from "react";
 import {
@@ -1178,14 +1183,20 @@ export function formatWorkingDurationLabel(elapsedMs: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** "Waiting on 2 commands" when task commands hold the thread, else plain "Waiting". */
-export function waitingLabel(
+/** What a waiting chat waits for, and since when. Services are left out: nothing waits on them. */
+export function sidebarWaitingWork(
   tasks: SidebarThreadSummary["pendingBackgroundTasks"] | undefined,
-): string {
-  const commands = (tasks ?? []).filter((task) => task.kind === "command" && task.service !== true);
-  return commands.length === 0
-    ? "Waiting"
-    : `Waiting on ${commands.length} command${commands.length === 1 ? "" : "s"}`;
+): { readonly text: string | null; readonly startedAt: string | null } {
+  const held = (tasks ?? []).filter(backgroundTaskHoldsCompletion);
+  const starts = held.flatMap((task) =>
+    task.kind === "command" && task.startedAt !== undefined
+      ? [DateTime.toEpochMillis(task.startedAt)]
+      : [],
+  );
+  return {
+    text: presentPendingBackgroundWork(held)?.title ?? null,
+    startedAt: starts.length === 0 ? null : new Date(Math.min(...starts)).toISOString(),
+  };
 }
 
 export function resolveThreadStatusPill(input: {

@@ -15,6 +15,7 @@ import {
   scribeSuggestionsQuery,
 } from "~/state/scribe";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { Tip } from "../twoState/Tip";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
@@ -225,7 +226,7 @@ export function ScribeDictionaryTab({ environmentId, live }: ScribeTabProps) {
   );
 }
 
-/** Three cards that switch the section and say what each count means. */
+/** Three cards that switch the section. A tooltip says what each count means. */
 function SectionTiles(props: {
   readonly pane: Pane;
   readonly onPane: (pane: Pane) => void;
@@ -243,10 +244,9 @@ function SectionTiles(props: {
         onPress={() => props.onPane("fixes")}
         label="Word fixes"
         value={plural(words, "word", "words")}
+        tip={`Scribe fixes ${plural(spellings, "misheard spelling", "misheard spellings")}, after it hears you.`}
       >
-        {words === 0
-          ? "Add a word Scribe gets wrong. Scribe then fixes it every time, after it hears you."
-          : `Scribe fixes ${plural(spellings, "misheard spelling", "misheard spellings")} of ${words === 1 ? "it" : "them"}, after it hears you.`}
+        {words === 0 ? "Add a word Scribe gets wrong. Scribe then fixes it every time." : null}
       </Tile>
       <Tile
         pressed={props.pane === "words"}
@@ -254,10 +254,11 @@ function SectionTiles(props: {
         label="Words to know"
         value={plural(vocabulary, "word", "words")}
         meter={percentOf(hint.used, HINT_CHARS)}
+        tip={`Scribe listens for these words first. The list uses ${formatCount(hint.used)} of ${formatCount(HINT_CHARS)} characters.`}
       >
         {hint.skipped > 0
-          ? `The hint is full: Scribe skips your last ${plural(hint.skipped, "word", "words")}.`
-          : `Hints the speech model reads first: ${formatCount(hint.used)} of ${formatCount(HINT_CHARS)} characters.`}
+          ? `The list is full: Scribe skips your last ${plural(hint.skipped, "word", "words")}.`
+          : null}
       </Tile>
       <Tile
         pressed={props.pane === "suggestions"}
@@ -270,9 +271,8 @@ function SectionTiles(props: {
               ? "None"
               : `${formatCount(props.suggestions)} to review`
         }
-      >
-        Spellings the clean up changed the same way 2 or more times.
-      </Tile>
+        tip="Spellings the clean up changed the same way 2 or more times."
+      />
     </div>
   );
 }
@@ -283,31 +283,39 @@ function Tile(props: {
   readonly label: string;
   readonly value: string;
   readonly meter?: number;
-  readonly children: ReactNode;
+  /** What the count means. */
+  readonly tip: string;
+  /** A line on the tile, only when the user must act. */
+  readonly children?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={props.pressed}
-      onClick={props.onPress}
-      className={cn(
-        "flex flex-col items-start rounded-lg border bg-card px-4 py-3 text-left outline-none transition-[background-color,border-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-        props.pressed
-          ? "border-state bg-state/8 ring-1 ring-state"
-          : "border-border hover:bg-accent/40",
-      )}
-    >
-      <span className="text-xs text-muted-foreground">{props.label}</span>
-      <span className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">
-        {props.value}
-      </span>
-      {props.meter === undefined ? null : (
-        <span className="mt-2 mb-1 w-full">
-          <Meter percent={props.meter} />
+    <Tip text={props.tip}>
+      <button
+        type="button"
+        aria-pressed={props.pressed}
+        aria-description={props.tip}
+        onClick={props.onPress}
+        className={cn(
+          "flex flex-col items-start rounded-lg border bg-card px-4 py-3 text-left outline-none transition-[background-color,border-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          props.pressed
+            ? "border-state bg-state/8 ring-1 ring-state"
+            : "border-border hover:bg-accent/40",
+        )}
+      >
+        <span className="text-xs text-muted-foreground">{props.label}</span>
+        <span className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">
+          {props.value}
         </span>
-      )}
-      <span className="mt-1 text-xs text-pretty text-muted-foreground">{props.children}</span>
-    </button>
+        {props.meter === undefined ? null : (
+          <span className="mt-2 mb-1 w-full">
+            <Meter percent={props.meter} />
+          </span>
+        )}
+        {props.children ? (
+          <span className="mt-1 text-xs text-pretty text-muted-foreground">{props.children}</span>
+        ) : null}
+      </button>
+    </Tip>
   );
 }
 

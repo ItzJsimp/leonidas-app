@@ -71,6 +71,8 @@ export type TasksPrefs = {
   flag: TaskFlag | null;
   /** Each view's open mode. A view that is missing opens in the side peek. */
   openIn: Partial<Record<TasksView, OpenMode>>;
+  /** The manual row order: task id to rank. Stays on this device, never in a saved view. */
+  ranks: Record<string, number>;
 };
 
 export const openModeFor = (prefs: TasksPrefs, view: TasksView): OpenMode =>
@@ -114,6 +116,7 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   groupBy: "state",
   flag: null,
   openIn: {},
+  ranks: {},
 };
 
 const VIEWS: ReadonlyArray<TasksView> = [
@@ -140,7 +143,7 @@ const GROUP_BYS: ReadonlyArray<TaskListGroupBy> = [
   "due",
   "none",
 ];
-const SORTS: ReadonlyArray<TaskSort> = ["priority", "updated", "due", "title"];
+const SORTS: ReadonlyArray<TaskSort> = ["priority", "updated", "due", "title", "manual"];
 const STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
   "todo",
   "in_progress",
@@ -184,6 +187,13 @@ function parseOpenIn(value: unknown): TasksPrefs["openIn"] {
   return openIn;
 }
 
+function parseRanks(value: unknown): TasksPrefs["ranks"] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, number] => Number.isFinite(entry[1])),
+  );
+}
+
 /** Reads saved preferences, ignoring anything missing, malformed or from an older shape. */
 export function parseTasksPrefs(raw: string | null): TasksPrefs {
   if (!raw) return DEFAULT_TASKS_PREFS;
@@ -212,6 +222,7 @@ export function parseTasksPrefs(raw: string | null): TasksPrefs {
     groupBy: pick(GROUP_BYS, record.groupBy, DEFAULT_TASKS_PREFS.groupBy),
     flag: record.flag === "stale" || record.flag === "noGates" ? record.flag : null,
     openIn: parseOpenIn(record.openIn),
+    ranks: parseRanks(record.ranks),
   };
 }
 

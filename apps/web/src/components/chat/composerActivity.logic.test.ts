@@ -6,7 +6,7 @@ import { activityBarView, activityStepLabel } from "./composerActivity.logic";
 const now = (overrides: Partial<ActivityNow>): ActivityNow => ({
   text: "",
   label: "Running",
-  target: "vp test run a.test.ts",
+  target: "Run tests",
   kind: "command",
   running: true,
   failed: false,
@@ -20,13 +20,15 @@ const now = (overrides: Partial<ActivityNow>): ActivityNow => ({
 describe("activityBarView", () => {
   it("keeps a running command neutral until it runs long", () => {
     expect(activityBarView(now({}), false)).toMatchObject({
-      verb: "Running",
+      verb: "Run tests",
+      target: null,
       tone: "neutral",
       icon: "running",
-      mono: true,
+      mono: false,
     });
     expect(activityBarView(now({}), true)).toMatchObject({
       verb: "Still running",
+      target: "Run tests",
       tone: "warning",
       icon: "long",
     });

@@ -44,15 +44,9 @@ function setup(
 ) {
   const actions = {
     activeThreadKey: "env:main",
-    onOpenChat: vi.fn(),
-    onChatMenu: vi.fn(),
     onOpenProject: vi.fn(),
     onProjectMenu: vi.fn(),
     onRenameProject: vi.fn(),
-    onNewChat: vi.fn(),
-    renamingKey: null,
-    onRename: vi.fn(),
-    onCancelRename: vi.fn(),
   };
   const list = buildProjectList({
     groups: threads.length === 0 ? [] : [group],
@@ -64,8 +58,8 @@ function setup(
   return {
     actions,
     ui: (
-      <div style={{ width: 272 }}>
-        <ProjectList {...list} openByKey={{}} onOpenChange={() => {}} actions={actions} {...over} />
+      <div style={{ width: 248 }}>
+        <ProjectList {...list} loading={false} actions={actions} {...over} />
       </div>
     ),
   };
@@ -79,41 +73,25 @@ const THREADS = [
 ];
 
 describe("ProjectList", () => {
-  it("shows what waits, opens a helper by click and by key, and opens the project", async () => {
+  it("shows a project as its name and a needs-you mark, and opens it", async () => {
     const { actions, ui } = setup(THREADS);
     await using _screen = await render(ui);
-    await expect.element(page.getByText("1 waiting on you")).toBeVisible();
-    const row = page.getByRole("button", { name: "Fix the pickup total, waiting on you" });
+    const row = page.getByRole("button", { name: "Corner Bakery site Needs you" });
+    await expect.element(row).toHaveAttribute("aria-current", "page");
+    // What runs inside the project shows in the project, not here.
+    expect(page.getByText("Fix the pickup total").query()).toBeNull();
+    expect(page.getByText("Try a warmer color set").query()).toBeNull();
     await row.click();
-    (row.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-    expect(actions.onOpenChat).toHaveBeenCalledTimes(2);
-    await page.getByRole("button", { name: /^Corner Bakery site/ }).click();
     expect(actions.onOpenProject).toHaveBeenCalledOnce();
   });
 
-  it("keeps my chats folded beside a Project chat, with their own new chat button", async () => {
-    const { actions, ui } = setup(THREADS);
+  it("lists projects only, because the full chat list sits under it", async () => {
+    const { ui } = setup(THREADS);
     await using _screen = await render(ui);
-    await expect.element(page.getByText("Plan a weekend trip")).toBeVisible();
-    expect(page.getByText("Try a warmer color set").query()).toBeNull();
-    await page.getByRole("button", { name: "My chats 1" }).click();
-    await expect.element(page.getByText("Try a warmer color set")).toBeVisible();
-    await page.getByRole("button", { name: "New chat in Corner Bakery site" }).click();
-    expect(actions.onNewChat).toHaveBeenCalledOnce();
-  });
-
-  it("saves a rename once, although Enter also takes the field away", async () => {
-    const { actions, ui } = setup(THREADS);
-    await using screen = await render(ui);
-    await screen.rerender(setup(THREADS, { actions: { ...actions, renamingKey: "env:trip" } }).ui);
-    await page.getByRole("textbox", { name: "Chat title" }).fill("Trip to the coast");
-    await userEvent.keyboard("{Enter}");
-    expect(actions.onRename).toHaveBeenCalledOnce();
-    expect(actions.onRename.mock.calls[0]!.slice(1)).toEqual([
-      "Trip to the coast",
-      "Plan a weekend trip",
-    ]);
+    await expect.element(page.getByRole("region", { name: "Projects" })).toBeVisible();
+    expect(page.getByRole("region", { name: "Chats" }).query()).toBeNull();
+    expect(page.getByText("Plan a weekend trip").query()).toBeNull();
+    expect(page.getByRole("button", { name: "Show more" }).query()).toBeNull();
   });
 
   it("opens the project menu on a right click and renames the project in its row", async () => {
@@ -140,8 +118,12 @@ describe("ProjectList", () => {
     expect(actions.onRenameProject).toHaveBeenCalledExactlyOnceWith(group, "Bakery website");
   });
 
-  it("says when there are no projects", async () => {
-    await using _screen = await render(setup([]).ui);
-    await expect.element(page.getByText("No projects yet")).toBeVisible();
+  it("shows no empty headings, and a skeleton only while nothing has arrived", async () => {
+    await using screen = await render(setup([]).ui);
+    expect(page.getByRole("heading").elements()).toHaveLength(0);
+    await screen.rerender(setup([], { loading: true }).ui);
+    await expect.element(page.getByRole("status")).toBeVisible();
+    await screen.rerender(setup(THREADS, { loading: true }).ui);
+    await expect.element(page.getByText("Corner Bakery site")).toBeVisible();
   });
 });

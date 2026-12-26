@@ -21,6 +21,8 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 import { DataRow, type RowAction } from "./TaskDataRow";
 import { useElementWidth } from "./useElementWidth";
+import { RowDropLine } from "./TaskRowMove";
+import { useRowReorder, type RowMove } from "./useRowReorder";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { type TaskSectionGroup, type TaskSort, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
@@ -395,6 +397,7 @@ export function TaskDataGrid(props: {
   onLayoutChange: LayoutChange;
   sort: TaskSort;
   onSort: (sort: TaskSort) => void;
+  onMoveRow: RowMove;
   context: TaskContext;
   actions: TaskActions;
   selectedId: string | null;
@@ -425,7 +428,14 @@ export function TaskDataGrid(props: {
     groupBy,
     team: context.team,
     now: context.now,
+    manual: props.sort === "manual",
   });
+  const { touch, lineRef, step, ...reorder } = useRowReorder({
+    groups,
+    onMove: props.onMoveRow,
+    scroller: () => virtualRef.current?.getScrollableNode() ?? null,
+  });
+  const stepping = touch && props.sort === "manual";
   const projectNames = projectNameIndex(context.projects);
   const visibleIds = visibleTaskIds(groups, overrides);
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
@@ -457,6 +467,7 @@ export function TaskDataGrid(props: {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (reorder.onKeyDown(event)) return;
     if (!NAV_KEYS.has(event.key) || !(event.target instanceof HTMLElement)) return;
     const currentId = event.target.closest("[data-row-id]")?.getAttribute("data-row-id");
     if (currentId === undefined || currentId === null) return;
@@ -485,6 +496,9 @@ export function TaskDataGrid(props: {
     );
   }
 
+  // The first and last row of a group cannot move past it.
+  const firsts = new Set(groups.map((group) => group.tasks[0]?.id));
+  const lasts = new Set(groups.map((group) => group.tasks.at(-1)?.id));
   const renderItem = ({ item }: { item: ListItem }) =>
     item.kind === "header" ? (
       <GroupRow
@@ -507,6 +521,9 @@ export function TaskDataGrid(props: {
         now={context.now}
         onAction={runAction}
         onSelect={select}
+        onStep={stepping ? step : undefined}
+        canUp={!firsts.has(item.task.id)}
+        canDown={!lasts.has(item.task.id)}
         checked={props.checked.has(item.task.id)}
         selecting={selecting}
         onCheck={props.onCheck}
@@ -519,8 +536,9 @@ export function TaskDataGrid(props: {
   return (
     <div ref={sizeRef} className="h-full min-h-0">
       <div
-        className="flex h-full min-h-0 flex-col"
+        className={cn("relative flex h-full min-h-0 flex-col", !touch && "select-none")}
         onKeyDown={onKeyDown}
+        onPointerDown={reorder.onPointerDown}
         ref={listRef}
         role="table"
         aria-label="Tasks"
@@ -559,6 +577,7 @@ export function TaskDataGrid(props: {
             stickyHeaderIndices={stickyHeaderIndices}
           />
         </div>
+        <RowDropLine ref={lineRef} />
       </div>
     </div>
   );

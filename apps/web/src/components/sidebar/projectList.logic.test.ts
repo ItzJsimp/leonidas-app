@@ -62,7 +62,7 @@ describe("buildProjectList", () => {
   });
 
   it("keeps the user's chats apart from helpers, and a helper of a manual chat out", () => {
-    const { projects, loose } = build(
+    const { projects } = build(
       [
         shell("main", { projectChat: true }),
         shell("fix", helperOf("main")),
@@ -77,10 +77,9 @@ describe("buildProjectList", () => {
     const bakery = projects.find((p) => p.group.id === "bakery")!;
     expect(ids(bakery.helpers)).toEqual(["fix"]);
     expect(ids(bakery.chats)).toEqual(["mine"]);
-    expect(ids(loose)).toEqual(["trip"]);
   });
 
-  it("shows an open pull request as ready and folds old finished helpers", () => {
+  it("shows an open pull request as ready, and puts finished helpers last", () => {
     const done = Array.from({ length: 5 }, (_, n) =>
       shell(`done-${n}`, { ...helperOf("main"), lastActivityAt: `2026-12-24T0${n}:00:00.000Z` }),
     );
@@ -92,8 +91,14 @@ describe("buildProjectList", () => {
     ]);
     const bakery = projects.find((p) => p.group.id === "bakery")!;
     expect(bakery.line).toBe("1 ready for review");
-    expect(ids(bakery.helpers)).toEqual(["filter", "done-4", "done-3", "done-2"]);
-    expect(ids(bakery.olderHelpers)).toEqual(["done-1", "done-0"]);
+    expect(ids(bakery.helpers)).toEqual([
+      "filter",
+      "done-4",
+      "done-3",
+      "done-2",
+      "done-1",
+      "done-0",
+    ]);
   });
 
   it("lets an old failure go, and ignores the Project chat where the switch is off", () => {

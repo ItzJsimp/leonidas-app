@@ -154,6 +154,16 @@ describe("parseTasksPrefs", () => {
   });
 });
 
+describe("saved row order", () => {
+  it("keeps number ranks and drops bad values", () => {
+    const raw = JSON.stringify({ sort: "manual", ranks: { a: 1, b: "2", c: null, d: 0.5 } });
+    expect(parseTasksPrefs(raw)).toMatchObject({ sort: "manual", ranks: { a: 1, d: 0.5 } });
+    for (const ranks of [undefined, null, 3, "x", [1, 2]]) {
+      expect(parseTasksPrefs(JSON.stringify({ ranks })).ranks).toEqual({});
+    }
+  });
+});
+
 describe("toTaskFilters", () => {
   it("never hides closed work on the board", () => {
     expect(toTaskFilters({ ...DEFAULT_TASKS_PREFS, view: "board" }, "", 0).includeClosed).toBe(

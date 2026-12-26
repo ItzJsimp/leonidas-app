@@ -18,8 +18,8 @@ export function WorkspacePageHeader({
         "flex h-[var(--workspace-topbar-height)]! min-h-[var(--workspace-topbar-height)]! max-h-[var(--workspace-topbar-height)]! shrink-0 items-center gap-3 pl-(--workspace-gutter-start) pr-(--workspace-gutter-end) [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left,padding-right] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
         electron && "drag-region",
         reserveNativeControls && "wco:pr-(--workspace-native-controls-inset)",
-        // Clears the bell and split toggle the app shell pins to the window corner.
-        "[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+4.5rem)]!",
+        // Clears what the app shell pins to the window corner.
+        "[[data-shell-corner]_&]:pr-[calc(var(--workspace-controls-right)+var(--shell-corner-width))]!",
         COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         className,
       )}

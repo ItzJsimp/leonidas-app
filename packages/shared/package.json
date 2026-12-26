@@ -507,6 +507,10 @@
       "types": "./src/Array.ts",
       "import": "./src/Array.ts"
     },
+    "./describeCommand": {
+      "types": "./src/describeCommand.ts",
+      "import": "./src/describeCommand.ts"
+    },
     "./orchestrationV2PendingBackgroundWork": {
       "types": "./src/orchestrationV2PendingBackgroundWork.ts",
       "import": "./src/orchestrationV2PendingBackgroundWork.ts"

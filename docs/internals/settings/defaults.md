@@ -14,9 +14,11 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 - Quiet hours: off (22:00 to 07:00 when turned on). Work hours differ too much to guess.
 - Quit key: hold. It stops an accidental quit that ends running agents.
 - Time format: the system format.
+- Keep this computer awake while agents work: on (**New**, 2026-12-26). A computer that sleeps stops a long run. The screen can still turn off.
 
 ## Appearance
 
+- Same side panel width in every chat: on (**New**, 2026-12-26). One resize is enough.
 - Color scheme: dark. Chat width: comfortable. Contrast: 100. Glass: 80.
 - Fonts: interface 16 px, messages 14 px, code 13 px, terminal 13 px (**Changed** from 12, so the one Monospace font row sets one size).
 - Motion: full. **Existing installs move from Reduced.** Always animate: on, but a saved Off stays, because it follows the system reduced-motion setting.
@@ -27,10 +29,18 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 - When a chat hits a usage limit: pause until the reset. **Changed, Owner** (was Wait for me). It sends nothing by itself.
 - Hand off full chats automatically: on. **Changed, Owner.** A chat at 55 percent context continues in a fresh session. It uses tokens for the brief.
 - Write a retro before archiving: on. **Changed, Owner.** It runs only for a Claude chat over 200,000 tokens with a warm cache.
+- Fallback model: none (**New**, 2026-12-26). The app cannot guess which second plan the user wants to use.
 - Reasoning effort: the model's own default. A fixed level is wrong for half of the models.
 - Message prediction, Rich text, Shrink when you scroll: on. Prediction uses local history, not a paid model.
+- Show tool calls: All (**New**, 2026-12-26). Agent activity already folds the live steps.
+- Open chats at my last message: on (**New**, 2026-12-26). The user reads a reply from its start.
 - Mark chats as done: after a merge, or after 3 days with no activity.
 - Permissions: Auto on a new install.
+
+## AI accounts
+
+- Update AI tools automatically: on (**New**, 2026-12-26). It waits one day after a release and installs only when no agent works.
+- Ollama account: on when Ollama has models and the Claude tool is installed. A saved Off stays.
 
 ## Agents
 
@@ -44,7 +54,7 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 
 - Automatically pull: on. It skips folders with local changes.
 - Start from the latest remote branch: on. Branch names: from the task.
-- Cleanup: merged copies (**Changed, Owner**), copies with 14 inactive days, browser captures after 14 days, logs after 30 days. A copy with uncommitted changes stays. Files that git ignores, such as `.env` and build output, do not protect a copy.
+- Cleanup: merged copies (**Changed, Owner**), copies with 14 inactive days, browser captures after 14 days, logs after 30 days. A copy with any local file stays, also one that git ignores, such as `.env` or build output (**Changed, Owner**, 2026-12-26). Only `node_modules` does not count. A lost key costs more than disk space.
 - Hide whitespace-only changes, Changed files start collapsed, Wrap long lines: on.
 - Open panels when the AI changes files: on. **Existing installs move from Off.**
 - Remove AI co-author lines: off. Credit is a choice for each team.

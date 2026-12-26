@@ -7,6 +7,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
+import type * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
@@ -51,6 +52,9 @@ const SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES = new Set<OrchestrationV2Run["sta
 
 void TERMINAL_RUN_STATUSES;
 
+/** The chat list carries this text for each live command, so a long script is cut. */
+export const BACKGROUND_COMMAND_MAX_CHARS = 1_000;
+
 export type PendingBackgroundWorkTask = OrchestrationV2PendingBackgroundTask;
 
 export function turnItemUpdateCanEndBackgroundWork(
@@ -93,8 +97,9 @@ export function deriveBlockedOnThreadWait(input: {
 }
 
 /**
- * Off switch for decision 0103 (task commands hold a thread in Waiting and delay updates).
- * It stays false until time limits and cleanup ship, so a stuck command cannot hold forever.
+ * Off switch for the parts of decision 0103 that act on a command: the app's own time limit,
+ * the stop on close and the update delay. It stays false until every provider can stop a
+ * command. What a chat shows does not depend on it: a live task command always holds the chat.
  */
 export const TASK_COMMAND_HOLD_ENABLED: boolean = false;
 
@@ -106,6 +111,11 @@ const SERVICE_COMMAND_PATTERNS: ReadonlyArray<RegExp> = [
   /(?:^|[;&|]\s*)tail\s+(?:-\S+\s+)*-[a-zA-Z]*[fF](?![\w-])/u,
   /(?:^|[;&|]\s*)docker(?:\s+|-)compose\s+up(?!.*\s(?:-d|--detach)(?![\w-]))/u,
   /(?:^|[;&|]\s*)(?:python3?|py)\s+-m\s+http\.server/u,
+  // Servers and tunnels with a name of their own.
+  /(?:^|[;&|]\s*)(?:uvicorn|gunicorn|flask\s+run|rails\s+s(?:erver)?|php\s+-S|caddy\s+run|redis-server|ngrok|cloudflared\s+tunnel|tailscale\s+(?:serve|funnel))(?![\w:-])/u,
+  /\smanage\.py\s+runserver(?![\w-])/u,
+  // A script file named for a server: `node server.js`, `pwsh scripts/dev-isolated.ps1`.
+  /(?:^|[;&|]\s*)(?:node|deno|tsx|bun|python3?|py|pwsh|powershell|bash|sh)\s(?:[^;&|]*[\s/\\])?(?:dev|serve|server|dev-[\w-]+|[\w-]+-server)\.(?:[cm]?[jt]s|py|ps1|sh)(?![\w.])/u,
 ];
 
 /** True for a command that runs until someone stops it. */
@@ -118,11 +128,14 @@ type HoldCandidate = {
   readonly service?: boolean | undefined;
 };
 
-export function backgroundWorkHoldsCompletion(
-  tasks: ReadonlyArray<HoldCandidate>,
-  holdTaskCommands: boolean = TASK_COMMAND_HOLD_ENABLED,
-): boolean {
-  return tasks.some((task) => backgroundTaskHoldsCompletion(task, holdTaskCommands));
+/** Work the agent waits for. Only a service command, such as a dev server, does not count. */
+export function backgroundTaskHoldsCompletion(task: HoldCandidate): boolean {
+  return task.kind !== "command" || task.service !== true;
+}
+
+/** True while the chat is not done: work still runs that the agent waits for. */
+export function backgroundWorkHoldsCompletion(tasks: ReadonlyArray<HoldCandidate>): boolean {
+  return tasks.some(backgroundTaskHoldsCompletion);
 }
 
 /** A live command that ends on its own, so a restart now would lose its work. */
@@ -130,20 +143,10 @@ export function hasHoldingTaskCommand(
   tasks: ReadonlyArray<HoldCandidate>,
   holdTaskCommands: boolean = TASK_COMMAND_HOLD_ENABLED,
 ): boolean {
-  return tasks.some(
-    (task) => task.kind === "command" && backgroundTaskHoldsCompletion(task, holdTaskCommands),
+  return (
+    holdTaskCommands &&
+    tasks.some((task) => task.kind === "command" && backgroundTaskHoldsCompletion(task))
   );
-}
-
-function backgroundTaskHoldsCompletion(task: HoldCandidate, holdTaskCommands: boolean): boolean {
-  switch (task.kind) {
-    case "command":
-      return holdTaskCommands && task.service !== true;
-    case "subagent":
-    case "monitor":
-    case "background_task":
-      return true;
-  }
 }
 
 type PendingBackgroundWorkRun = Pick<OrchestrationV2Run, "id" | "ordinal" | "status">;
@@ -170,6 +173,8 @@ type PendingBackgroundWorkTurnItem = {
     readonly nativeId: string | null;
   } | null;
   readonly input?: unknown;
+  readonly description?: string | undefined;
+  readonly startedAt?: DateTime.Utc | null;
   readonly prompt?: string | undefined;
   readonly childThreadId?: ThreadId | null;
 };
@@ -193,6 +198,9 @@ function isPersistentDynamicToolInput(input: unknown): boolean {
 function descriptionFromTurnItem(item: PendingBackgroundWorkTurnItem): string | undefined {
   if (typeof item.title === "string" && item.title.trim().length > 0) {
     return item.title.trim();
+  }
+  if (item.type === "command_execution" && item.description?.trim()) {
+    return item.description.trim();
   }
   if (item.type === "command_execution" && typeof item.input === "string") {
     const command = item.input.trim();
@@ -231,9 +239,13 @@ function pendingTaskFromTurnItem(
       return {
         ...named,
         kind: "command",
+        ...(typeof item.input === "string"
+          ? { command: item.input.slice(0, BACKGROUND_COMMAND_MAX_CHARS) }
+          : {}),
         ...(typeof item.input === "string" && isServiceCommand(item.input)
           ? { service: true }
           : {}),
+        ...(item.startedAt == null ? {} : { startedAt: item.startedAt }),
       };
     default:
       return { ...named, kind: "background_task" };
@@ -358,6 +370,7 @@ export interface FinishedBackgroundWork {
   readonly taskId: string;
   readonly kind: PendingBackgroundWorkTask["kind"];
   readonly description?: string;
+  readonly command?: string;
   readonly failed: boolean;
   readonly completedAtMs: number;
 }
@@ -394,6 +407,7 @@ export function deriveFinishedBackgroundWork(input: {
       taskId: task.taskId,
       kind: task.kind,
       ...(task.description === undefined ? {} : { description: task.description }),
+      ...(task.kind === "command" && task.command !== undefined ? { command: task.command } : {}),
       failed: item.status === "failed",
       completedAtMs: doneAt,
     });

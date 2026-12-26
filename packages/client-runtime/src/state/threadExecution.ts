@@ -22,6 +22,7 @@ import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { backgroundCommandText } from "@t3tools/shared/describeCommand";
 import { getProviderOptionCurrentLabel, getProviderOptionStatedValue } from "@t3tools/shared/model";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import * as DateTime from "effect/DateTime";
@@ -326,7 +327,9 @@ export function presentPendingBackgroundWork(
       const label =
         task.kind === "subagent" && description !== undefined
           ? formatSubagentDisplayTitle(description).trim()
-          : description;
+          : task.kind === "command" && (description || task.command)
+            ? backgroundCommandText(task).label
+            : description;
       return {
         taskId: task.taskId,
         kind: task.kind,
@@ -348,7 +351,11 @@ export function presentPendingBackgroundWork(
     const named = only.label !== noun;
     const title = waiting
       ? named
-        ? `${only.kind === "monitor" ? "" : `Waiting on ${noun} `}${only.label}`
+        ? only.kind === "monitor"
+          ? only.label
+          : only.kind === "command"
+            ? `Waiting for: ${only.label}`
+            : `Waiting on ${noun} ${only.label}`
         : `Waiting on a ${noun}`
       : named
         ? `Running: ${only.label}`

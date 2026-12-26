@@ -28,6 +28,10 @@ One stretch of a chat between handoffs. A chat can hold several sessions.
 **Turn**:
 One message from the user and all the work the agent does to answer it.
 
+**What's next**:
+The section after TL;DR in a reply's card: the one next event in the chat and who does it, or that nothing is left.
+_Avoid_: Next line, next steps, next actions
+
 **Thread search**:
 The search across all chats, from the command palette or the sidebar.
 _Avoid_: thread find
@@ -263,13 +267,17 @@ The speech-to-text app that works with Leonidas. It types what you say and recor
 The muted text that Scribe shows in the composer while you still speak.
 _Avoid_: ghost text, live transcript
 
+**Snip**:
+A screenshot that the user takes with Leonidas, of a screen, an area or a window.
+_Avoid_: capture, SnapShot
+
 **Composer capture**:
 The state in which a Scribe dictation goes into the Leonidas composer and not into another app.
 
 ### Settings and help
 
 **Setting**:
-A saved user choice that has no single best answer for most users. An advanced setting stays hidden until the user turns on "Show advanced settings".
+A saved user choice that has no single best answer for most users. An advanced setting sits in the folded "Advanced settings" part at the end of its section.
 
 **Game Mode**:
 The switch that tells agents the user is playing a game. Agents work as normal unless the strict level is on, which stops heavy work.
@@ -346,4 +354,7 @@ One mention of a context record in the message text. Several mentions can share 
 The connection from a context record to its uploaded file on the server.
 
 **Pending background work**:
-Commands or subagents that still run and will report back to the thread.
+Commands or subagents that still run and will report back to the thread. The chat shows Waiting and sits with the working chats until the work ends.
+
+**Service command**:
+A command that runs until someone stops it, such as a dev server. A chat never waits for it. The other kind is a task command.

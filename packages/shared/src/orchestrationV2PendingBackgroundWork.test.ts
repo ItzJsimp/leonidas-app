@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import {
   type OrchestrationV2PendingBackgroundTask,
@@ -33,8 +34,8 @@ describe("backgroundWorkHoldsCompletion", () => {
 
   it.each([
     ["nothing pending", false, []],
-    ["a dev server", false, [task("dev", "command")]],
-    ["two long-lived shells", false, [task("web", "command"), task("api", "command")]],
+    ["a dev server", false, [{ ...task("dev", "command"), service: true }]],
+    ["a command that ends on its own", true, [task("tests", "command")]],
     ["a subagent", true, [task("review", "subagent")]],
     ["a monitor", true, [task("watch", "monitor")]],
     ["a command and a monitor", true, [task("dev", "command"), task("watch", "monitor")]],
@@ -56,6 +57,11 @@ describe("isServiceCommand", () => {
     "docker compose up",
     "python -m http.server 8000",
     "next dev",
+    "node server.js",
+    "pwsh -NoProfile -File scripts/dev-isolated.ps1 -Mode web",
+    "python manage.py runserver",
+    "uvicorn app:main --reload",
+    "cloudflared tunnel run home",
   ])("runs until stopped: %s", (command) => {
     expect(isServiceCommand(command)).toBe(true);
   });
@@ -69,6 +75,10 @@ describe("isServiceCommand", () => {
     "git push origin main",
     "gh run watch 123",
     "rg dev apps",
+    "node scripts/render-all.mjs",
+    "python scripts/observer.py",
+    "vp test run src/server.test.ts",
+    "cat server.js",
   ])("ends on its own: %s", (command) => {
     expect(isServiceCommand(command)).toBe(false);
   });
@@ -79,14 +89,13 @@ describe("task command hold", () => {
   const server = { taskId: "dev", kind: "command", service: true } as const;
 
   it("holds completion for a task command, not a service command", () => {
-    expect(backgroundWorkHoldsCompletion([tests], true)).toBe(true);
-    expect(backgroundWorkHoldsCompletion([server], true)).toBe(false);
+    expect(backgroundWorkHoldsCompletion([tests])).toBe(true);
+    expect(backgroundWorkHoldsCompletion([server])).toBe(false);
     expect(hasHoldingTaskCommand([server, tests], true)).toBe(true);
     expect(hasHoldingTaskCommand([server, { kind: "monitor" }], true)).toBe(false);
   });
 
-  it("holds nothing for commands while the switch is off", () => {
-    expect(backgroundWorkHoldsCompletion([tests])).toBe(false);
+  it("delays no restart while the switch is off", () => {
     expect(hasHoldingTaskCommand([tests])).toBe(false);
   });
 
@@ -100,13 +109,34 @@ describe("task command hold", () => {
       ],
     });
     expect(tasks).toEqual([
-      { taskId: "a", kind: "command", description: "pnpm dev", service: true },
-      { taskId: "b", kind: "command", description: "pnpm build" },
+      { taskId: "a", kind: "command", description: "pnpm dev", command: "pnpm dev", service: true },
+      { taskId: "b", kind: "command", description: "pnpm build", command: "pnpm build" },
     ]);
   });
 });
 
 describe("derivePendingBackgroundWork", () => {
+  it("keeps the agent's words, the shell text and the start of a command item", () => {
+    const startedAt = DateTime.makeUnsafe("2026-12-26T10:00:00.000Z");
+    const tasks = derivePendingBackgroundWork({
+      latestRun: { id: "run-1" as never, ordinal: 1, status: "completed" },
+      providerThreads: [],
+      turnItems: [
+        {
+          id: "a",
+          type: "command_execution",
+          status: "running",
+          title: null,
+          description: "Build the site",
+          input: `pnpm build ${"x".repeat(5_000)}`,
+          startedAt,
+        },
+      ],
+    });
+    expect(tasks).toMatchObject([{ description: "Build the site", startedAt }]);
+    expect(tasks[0]?.kind === "command" ? tasks[0].command?.length : 0).toBe(1_000);
+  });
+
   it("takes each subagent item's instance from its joined owner", () => {
     const owner = ProviderInstanceId.make("claude-owner");
     const tasks = derivePendingBackgroundWork({
@@ -199,7 +229,9 @@ describe("derivePendingBackgroundWork", () => {
         },
       ],
     });
-    expect(tasks).toEqual([{ taskId: "cmd-1", description: "npm test", kind: "command" }]);
+    expect(tasks).toEqual([
+      { taskId: "cmd-1", description: "npm test", command: "npm test", kind: "command" },
+    ]);
   });
 
   it("still returns empty when the latest run is running even with background items", () => {
@@ -258,6 +290,7 @@ describe("derivePendingBackgroundWork", () => {
       {
         taskId: "cmd-new",
         description: "still pending",
+        command: "npm test",
         kind: "command",
       },
     ]);
@@ -303,7 +336,9 @@ describe("derivePendingBackgroundWork", () => {
         },
       ],
     });
-    expect(tasks).toEqual([{ taskId: "cmd-1", description: "npm test", kind: "command" }]);
+    expect(tasks).toEqual([
+      { taskId: "cmd-1", description: "npm test", command: "npm test", kind: "command" },
+    ]);
   });
 
   it("trims normalized background-work descriptions", () => {
@@ -520,6 +555,7 @@ describe("derivePendingBackgroundWork", () => {
       {
         taskId: "cmd-new",
         description: "still pending",
+        command: "npm test",
         kind: "command",
       },
     ]);
@@ -575,6 +611,7 @@ describe("derivePendingBackgroundWork", () => {
       {
         taskId: "cmd-null",
         description: "orphan item",
+        command: "echo orphan",
         kind: "command",
       },
     ]);
@@ -624,7 +661,7 @@ describe("derivePendingBackgroundWork kinds", () => {
         kind: "subagent",
         childThreadId: "thread:child",
       },
-      { taskId: "cmd", description: "npm test", kind: "command" },
+      { taskId: "cmd", description: "npm test", command: "npm test", kind: "command" },
     ]);
   });
 

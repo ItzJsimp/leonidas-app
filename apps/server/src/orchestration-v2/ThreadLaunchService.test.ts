@@ -59,6 +59,7 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ScheduledTaskGuard from "../scheduledTasks/ScheduledTaskGuard.ts";
 import * as ScheduledTasks from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -91,6 +92,7 @@ it.effect(
       harness.layer,
       NodeCrypto.layer,
       Scheduler.layer,
+      ScheduledTaskGuard.openTestLayer,
       Layer.mock(SecretRequests.SecretRequests)({}),
       Layer.mock(TaskBoard.TaskBoardService)({}),
     );
@@ -422,6 +424,7 @@ it.effect.each(
           harness.layer,
           NodeCrypto.layer,
           Scheduler.layer,
+          ScheduledTaskGuard.openTestLayer,
           Layer.mock(SecretRequests.SecretRequests)({}),
         ),
       ),
@@ -487,6 +490,7 @@ it.effect(
           harness.layer,
           NodeCrypto.layer,
           Scheduler.layer,
+          ScheduledTaskGuard.openTestLayer,
           Layer.mock(SecretRequests.SecretRequests)({}),
         ),
       ),
@@ -524,6 +528,7 @@ it.effect("runs a thread-bound automation on the provider the thread uses now", 
         harness.layer,
         NodeCrypto.layer,
         Scheduler.layer,
+        ScheduledTaskGuard.openTestLayer,
         Layer.mock(SecretRequests.SecretRequests)({}),
       ),
     ),
@@ -1386,6 +1391,7 @@ function scratchHarness() {
         harness.layer,
         NodeCrypto.layer,
         Scheduler.layer,
+        ScheduledTaskGuard.openTestLayer,
         Layer.mock(SecretRequests.SecretRequests)({}),
       ),
     ),
@@ -3504,6 +3510,7 @@ const delegateFromProjectChat = (harness: ReturnType<typeof makeHarness>) =>
           harness.layer,
           NodeServices.layer,
           spawnGateServices,
+          ScheduledTaskGuard.openTestLayer,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(TaskBoard.TaskBoardService)({}),
           Layer.mock(ScheduledTasks.ScheduledTaskService)({}),

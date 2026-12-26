@@ -51,6 +51,27 @@ describe("openFeedEvent", () => {
     expect(state.toastAdd).toHaveBeenCalledTimes(1);
   });
 
+  it("opens the automation a notice names", () => {
+    const navigate = vi.fn();
+    const event = completeFeedEvent(
+      {
+        level: "needs_you",
+        type: "automation.stopped",
+        title: "Automation turned off",
+        actor: { kind: "app", name: "Leonidas" },
+        target: { automation: "scheduled-task:1" },
+      },
+      Date.UTC(2026, 9, 21, 12, 0, 0),
+    );
+    openFeedEvent(event, ENVIRONMENT_ID, navigate as never);
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/automations",
+        search: { id: expect.stringContaining("scheduled-task:1") },
+      }),
+    );
+  });
+
   it("opens a live chat without a notice", () => {
     state.shells.set("thr_live", { deletedAt: null });
     const navigate = vi.fn();

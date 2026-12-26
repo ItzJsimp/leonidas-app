@@ -171,10 +171,18 @@ export function buildListGroups(input: {
   team?: ReadonlyArray<TaskBoardTeamMember>;
   /** Needed to group by state or due week: due dates compare against this time. */
   now?: number;
+  /** The tasks arrive in the user's own order, which the state groups must keep. */
+  manual?: boolean;
 }): ListGroup[] {
   const { tasks, sections, groupBy } = input;
   if (groupBy === "state") {
     const state = groupByState(tasks, input.now ?? Date.now());
+    if (input.manual) {
+      const position = new Map(tasks.map((task, index) => [task.id, index]));
+      for (const group of Object.values(state)) {
+        group.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
+      }
+    }
     return STATE_GROUPS.filter((group) => state[group.key].length > 0).map((group) => ({
       key: `state:${group.key}`,
       label: group.label,

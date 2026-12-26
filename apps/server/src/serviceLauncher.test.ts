@@ -237,7 +237,7 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
   );
 
   it.effect.skipIf(windows)(
-    "stays idle instead of exiting when another server owns the T3 home",
+    "stays idle instead of exiting when another server owns the Leonidas data folder",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -260,7 +260,7 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
         yield* Effect.acquireRelease(
           Effect.sync(() =>
             vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-              if (String(chunk).includes("owns this T3 home")) refused.resolve();
+              if (String(chunk).includes("owns this Leonidas data folder")) refused.resolve();
               return true;
             }),
           ),

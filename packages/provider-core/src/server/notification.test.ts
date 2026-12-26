@@ -39,7 +39,7 @@ describe("backgroundWorkNotification", () => {
       backgroundWorkNotification([
         { kind: "command", label: "npm test\nnpm run lint", outcome: "failed", exitCode: 1 },
       ]).summary,
-      'Command "npm test" failed (exit 1)',
+      'Command "Run tests" failed (exit 1)',
     );
     assert.equal(
       backgroundWorkNotification([{ kind: "monitor", label: "Three ticks", outcome: "updated" }])

@@ -60,7 +60,8 @@ import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { openStuck, STUCK_ENABLED } from "./community/stuckStore";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
-import { usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { modelFallbackBannerItem, usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { newChatFallbackOf } from "./chat/newChatFallback";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 import * as Schema from "effect/Schema";
 import {
@@ -457,7 +458,7 @@ import { isProjectChat } from "./projectChat/projectChat.logic";
 import { HelperAsks } from "./projectChat/HelperAsks";
 import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { CloseHelperPane } from "./projectChat/CloseHelperPane";
-import { useIsProjectChat } from "./projectChat/useProjectChat";
+import { useIsProjectChat, useProjectsFirst } from "./projectChat/useProjectChat";
 import { helperReviewBannerItem } from "./projectChat/HelperReview";
 import { useHelperAnswerStore } from "./projectChat/helperAnswerStore";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
@@ -518,7 +519,11 @@ import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
-import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
+import {
+  formatRelativeTimeLabel,
+  formatRelativeTimeUntilLabel,
+  formatUpcomingTimestamp,
+} from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
 import {
@@ -1468,6 +1473,7 @@ export default function ChatView(props: ChatViewProps) {
     return scopeThreadRef(parentSubagentEnvironmentId, parentSubagentThreadId);
   }, [parentSubagentEnvironmentId, parentSubagentThreadId]);
   const parentSubagentThread = useThreadShell(parentSubagentThreadRef);
+  const projectsFirst = useProjectsFirst();
   const isProjectHelper =
     useIsProjectChat(parentSubagentThreadRef ?? routeThreadRef) && parentSubagentThreadRef !== null;
   const parentThreadLink = useMemo(
@@ -1567,7 +1573,7 @@ export default function ChatView(props: ChatViewProps) {
     // The row only caps an open panel. A closed one must not re-render the chat when the rail resizes.
     container: activeRightPanelKind === null ? null : workspaceLayoutElement,
     // The Work panel is a list, so a Project chat starts with a narrow one.
-    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width:${activeThreadKey}`,
+    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width${settings.sharedPanelWidth ? "" : `:${activeThreadKey}`}`,
     defaultWidth: inProjectChat ? 360 : undefined,
   });
   const relationshipShells = useThreadRelationshipShells(isServerThread ? activeThreadRef : null);
@@ -4894,10 +4900,10 @@ export default function ChatView(props: ChatViewProps) {
     handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   }, [handleInteractionModeChange, interactionMode, interactionModeEnabled]);
   const openProviderSetup = useCallback(
-    (instanceId: ProviderInstanceId) => {
+    (instanceId?: ProviderInstanceId) => {
       void navigate({
         to: "/settings/providers",
-        search: { environmentId, instanceId },
+        search: instanceId ? { environmentId, instanceId } : { environmentId },
       });
     },
     [environmentId, navigate],
@@ -7374,6 +7380,8 @@ export default function ChatView(props: ChatViewProps) {
       return null;
     }
     const commandRows = commandTasks(activeBackgroundTasks);
+    const otherItems = presentation.items.filter((item) => item.kind !== "command");
+    const onlyCommands = commandRows.length > 0 && otherItems.length === 0;
     // The Project chat lists each helper in the chat and in Work, so this line only counts them.
     const helpersOnly =
       inProjectChat && presentation.items.every((item) => item.childThreadId !== undefined);
@@ -7392,15 +7400,14 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      // The rows below name each command in full, so the title only counts them.
-      title:
-        commandRows.length > 0 && commandRows.length === presentation.items.length
-          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
-          : helpersOnly
-            ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
-            : presentation.title,
-      // A single named item is already in the title.
-      // Commands show in full in the rows below, so the one-line list stays out.
+      // The rows below name each command, so the title says what the chat does.
+      title: onlyCommands
+        ? presentation.waiting
+          ? "Still working in the background"
+          : "Running in the background"
+        : helpersOnly
+          ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
+          : presentation.title,
       children:
         commandRows.length > 0 ? (
           <BackgroundCommandRows
@@ -7409,12 +7416,15 @@ export default function ChatView(props: ChatViewProps) {
             threadId={activeThread.id}
           />
         ) : undefined,
-      description:
-        helpersOnly ||
-        commandRows.length > 0 ||
-        (presentation.items.length === 1 && presentation.items[0]?.childThreadId === undefined)
+      // A single named item is already in the title, and the rows name each command.
+      description: onlyCommands
+        ? presentation.waiting
+          ? "Continues when this is done"
+          : undefined
+        : helpersOnly ||
+            (presentation.items.length === 1 && otherItems[0]?.childThreadId === undefined)
           ? undefined
-          : presentation.items.map((item, index) => {
+          : otherItems.map((item, index) => {
               const childThreadId = item.childThreadId;
               return (
                 <Fragment key={item.taskId}>
@@ -7445,7 +7455,11 @@ export default function ChatView(props: ChatViewProps) {
             disabled={!canOperateThread || isStoppingBackgroundWork}
             onClick={() => void handleStopBackgroundWork()}
           >
-            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+            {isStoppingBackgroundWork
+              ? "Stopping..."
+              : presentation.items.length > 1
+                ? "Stop all"
+                : "Stop"}
           </Button>
         ),
     };
@@ -7880,12 +7894,57 @@ export default function ChatView(props: ChatViewProps) {
         : null,
     [reviewablePullRequests, routeThreadRef],
   );
+  const [dismissedFallbackDraftId, setDismissedFallbackDraftId] = useState<DraftId | null>(null);
+  const draftModelSelection = useComposerDraftStore((store) => {
+    const draft = draftId === null ? null : store.getComposerDraft(draftId);
+    return draft?.activeProvider
+      ? (draft.modelSelectionByProvider[draft.activeProvider] ?? null)
+      : null;
+  });
+  const modelFallbackBanner = useMemo(() => {
+    const limited = isServerThread ? null : newChatFallbackOf(draftId);
+    if (
+      limited === null ||
+      draftId === null ||
+      draftId === dismissedFallbackDraftId ||
+      draftModelSelection?.instanceId !== limited.fallback.instanceId ||
+      draftModelSelection.model !== limited.fallback.model
+    )
+      return null;
+    const nameOf = (selection: ModelSelection) =>
+      providerStatuses
+        .find((provider) => provider.instanceId === selection.instanceId)
+        ?.models.find((model) => model.slug === selection.model)?.name ?? selection.model;
+    return modelFallbackBannerItem({
+      fallbackModelName: nameOf(limited.fallback),
+      usualModelName: nameOf(limited.usual),
+      resetsAtLabel: limited.resetsAt && formatUpcomingTimestamp(limited.resetsAt, timestampFormat),
+      onUseUsual: () =>
+        setComposerDraftModelSelection(draftId, limited.usual, {
+          explicit: true,
+          replaceOptions: true,
+        }),
+      onDismiss: () => setDismissedFallbackDraftId(draftId),
+    });
+  }, [
+    dismissedFallbackDraftId,
+    draftId,
+    draftModelSelection,
+    isServerThread,
+    providerStatuses,
+    setComposerDraftModelSelection,
+    timestampFormat,
+  ]);
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
     // A stopped turn outranks a warning about the next one, so the pre-flight only fills an empty slot.
     const limitRecoveryItems = [
-      limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
+      limitRecoveryBanner ??
+        modelFallbackBanner ??
+        quotaPreflightBanner ??
+        usageWarningBanner ??
+        uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
       archiveRetroBannerItem,
@@ -7969,6 +8028,7 @@ export default function ChatView(props: ChatViewProps) {
     canWriteSourceControl,
     feedbackBannerItems,
     limitRecoveryBanner,
+    modelFallbackBanner,
     quotaPreflightBanner,
     usageWarningBanner,
     uiVerificationBanner,
@@ -11245,7 +11305,7 @@ export default function ChatView(props: ChatViewProps) {
             isProjectChat={inProjectChat}
             hasGoal={appGoal !== null}
             {...(isServerThread ? { onOpenGoal: openGoalDialog } : {})}
-            hostsShellCorner={reserveTitleBarControlInset}
+            hostsShellCorner={reserveTitleBarControlInset && !projectsFirst}
             activeProject={activeProject ?? null}
             parentThreadLink={parentThreadLink}
             copyThreadLink={copyThreadLink}

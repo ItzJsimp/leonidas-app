@@ -66,7 +66,6 @@ export interface AutomationsData {
   /** A connected computer has not sent its agent jobs yet, so "no jobs" is not known. */
   readonly jobsLoading: boolean;
   readonly error: string | null;
-  readonly registerBuiltAt: string | null;
   readonly refresh: () => void;
 }
 
@@ -127,7 +126,6 @@ export function useAutomations(): AutomationsData {
     loading: list.data === null && list.error === null,
     jobsLoading: jobs.some(([, , initial]) => initial),
     error: list.error,
-    registerBuiltAt: list.data?.registerBuiltAt ?? null,
     refresh: list.refresh,
   };
 }

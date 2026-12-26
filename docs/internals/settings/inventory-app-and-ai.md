@@ -96,6 +96,22 @@ Route `/settings/general`. Everyday app behavior: menu bar, sidebar lists, confi
 - Verdict: MOVE to Message box or Chats (it is about how replies look, not app behavior).
 - Unclear: no.
 
+### Show tool calls
+
+- Label and helper: "Show tool calls". "Commands, file edits and searches. Questions and errors from the AI always show."
+- Control: select (All, Only failed, None).
+- Default: All.
+- Storage: Client. Key `toolCallVisibility`. Added 2026-12-26, from upstream #30000 without its Zen level.
+- Does: filters tool entries before the chat rows are built. Proof: `apps/web/src/components/chat/MessagesTimeline.logic.ts`.
+
+### Open chats at my last message
+
+- Label and helper: "Open chats at my last message". "You read each reply from its start. Off opens a chat at its end."
+- Control: switch.
+- Default: on.
+- Storage: Client. Key `openThreadsAtLastUserMessage`. Added 2026-12-26, from upstream #54974 without its server change for turns over 500 rows.
+- Does: uses the last user message as the opening position. Proof: `apps/web/src/components/chat/MessagesTimeline.tsx`.
+
 ### Archive confirmation
 
 - Label and helper: "Archive confirmation". "Ask for a second click on the archive button before Leonidas archives a chat."
@@ -458,6 +474,12 @@ Route `/settings/appearance`. How the app looks: color mode, themes, wallpaper, 
 - Verdict: KEEP.
 - Unclear: no.
 
+### Same side panel width in every chat
+
+- Label and helper: "Same side panel width in every chat". No helper.
+- Control: switch. Default: on. Storage: Client. Key `sharedPanelWidth`. Added 2026-12-26, from upstream #53406.
+- Does: one saved width for all chats, and one for Project chats. Off returns the saved width of each chat. Proof: `apps/web/src/components/ChatView.tsx`.
+
 ### Render math
 
 - Label and helper: "Render math". "Typeset LaTeX math, such as $x^2$ or \[x^2\], in messages and Markdown previews. The composer keeps TeX source editable."
@@ -815,7 +837,7 @@ Route `/settings/keybindings`. A searchable list of every shortcut with a key re
 | tasks.open                                | mod+alt+t                     |
 | notifications.open                        | mod+alt+i                     |
 | chatPanes.toggle                          | mod+alt+l                     |
-| layout.swap                               | ctrl+tab and ctrl+shift+.     |
+| layout.swap                               | ctrl+shift+.                  |
 | theme.select                              | mod+alt+a                     |
 | appearance.cycle                          | mod+alt+shift+a               |
 | themeEditor.toggle                        | mod+alt+shift+t               |
@@ -845,6 +867,8 @@ Route `/settings/keybindings`. A searchable list of every shortcut with a key re
 | editor.openFavorite                       | mod+o                         |
 | thread.previous                           | mod+shift+[                   |
 | thread.next                               | mod+shift+]                   |
+| thread.recent.next                        | ctrl+tab (desktop app)        |
+| thread.recent.previous                    | ctrl+shift+tab (desktop app)  |
 | thread.copyReference                      | mod+shift+c                   |
 | thread.settle                             | mod+shift+s                   |
 | thread.pin                                | mod+shift+p                   |

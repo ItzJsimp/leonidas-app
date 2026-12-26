@@ -121,7 +121,7 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 | Group         | Tab                             | Its one job                                            |
 | ------------- | ------------------------------- | ------------------------------------------------------ |
 | Main          | Chat                            | Talk with Leonidas and run agents                      |
-| Main          | Home (was Command Center)       | See everything at a glance, jump anywhere              |
+| Main          | Command Center                  | See everything at a glance, jump anywhere              |
 | Work          | Today                           | Plan and run the day                                   |
 | Work          | Notifications                   | What changed or needs action, plus toasts              |
 | Work          | Tasks                           | What to do                                             |
@@ -139,11 +139,19 @@ The rail groups tabs by job. Each tab has one job. [`railItems.ts`](./apps/web/s
 | Builder only  | Developer                       | Git, pull requests, terminals                          |
 | Bottom        | Usage, Settings                 |                                                        |
 
-Labels are one plain word. Business tabs follow the workspace template flag; Developer follows the builder flag.
+Labels are one plain word. Command Center and Leonidas Chat are the exceptions. Business tabs follow the workspace template flag; Developer follows the builder flag.
 
-- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Home always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
+- **Wide rail with headings (Doop `pyoMQvsNmv`):** each tab is an icon with its name beside it. It is 200 px wide by default. Drag its right edge to set the width from 176 to 360 px. Double click the edge to reset it, or focus it and press the arrow keys (8 px a step). The app remembers the width. The workspace picker is on top. Chat and Command Center always show. Every other group has a heading that opens and closes it. Work and Create start open. Brain, Business and Builder start closed. The app remembers each choice. A closed group still shows the current page and Notifications with a count.
 - **Chat panel pins:** the Chat page shows New chat, then the pinned tabs. Defaults: Tasks, Projects, Agents. A pin adds a tab to this list and never removes it from the rail. Pin or unpin by right-click on a rail tab, by the checkboxes in Edit tabs (in the More menu), or by the unpin button on a row. Chat cannot be pinned.
-- **Projects first (Doop `88a6Hb5FS0`, only while the Project chat switch in Labs is on):** the panel shows New project, New chat, then two views, Projects and All chats. Projects lists each project with its state, its helpers and My chats, then chats with no project. A project that waits on the user comes first. All chats is the full list, unchanged. The pinned tabs stay out of this panel, because the wide rail shows the same tabs.
+- **Main column (Doop `QiHL6OYY48`, only while the Project chat switch in Labs is on):** one column, 264 px wide by default, takes the place of the rail and of the chat list on every page. Order: New chat, New project, the pinned tabs, More, Projects, Chats, profile menu. Drag its right edge to set the width.
+  - **Top (Doop `AsUrPerv9Q`):** the menu button, Back and Forward, search, and the button that hides the column. Back and Forward turn off when there is no page to go to. The menu button opens File, Edit, View and the other menus. The menu bar starts hidden: Alt, View and Settings show it. While the column is hidden, one button at the top left brings it back, and page headers make room for it. `Ctrl+B` does the same.
+  - **One count:** Notifications holds it, in the column or in the phone tab bar. No bell at the top right, no "need you" in the bottom bar.
+  - **Pins:** Command Center, Notifications and Tasks at first. The computer keeps the choice (`pinnedTabs`), so a phone shows the same pins. More (Doop `ksI8885hpq`) lists every other tab in its group and ends with Change pinned tabs. Usage and Settings are in the profile menu.
+  - **Projects:** icon, name and an amber dot when the project waits on the user. Five show first. A right click opens New chat, Settings, Rename and Delete.
+  - **Chats:** the full chat list sits under Projects, with search, filters, date groups and the archive. It uses the same rows as the classic sidebar: title, project, branch, pull request, state, time and account. Never cap it or cut a row to its title.
+  - **Window drag:** only the top bar moves the window. A drag area over the column takes the clicks of the chat rows.
+  - **Profile menu (Doop `233XSijUPv`):** workspaces, Settings, Usage, Help and feedback. The round Help button does not show with this column.
+  - **Phone menu (Doop `dXYD4qluGG`):** the same column in the drawer, without the tabs that the bottom bar holds.
 - **Projects page (Doop `2X2qxa0qKa`, same switch):** one flat row for each project: icon, name, what waits or runs, and the last activity. The row opens the Project chat. A project that waits on the user comes first, then the newest activity. More than 20 projects get a search field and "Show more".
 - **New project window (Doop `9vHSLbfqNj`, same switch):** what the user wants to make, and a name that follows the text until the user types one. The folder shows in a tooltip. "Open a folder" and "Use a Git link" go to their step in the palette and take the text along. The text waits in the message box of the new chat.
 - **Project settings window (Doop `hucH5eCMkV`, same switch):** Name with the icon, Folder, Start in and Delete project, in one short window. It opens from a right click on the project, the gear in the Project chat, and the Projects page. On a phone it opens from the chat title menu and the Projects page. Delete asks inside the window. The folder stays on disk.
@@ -153,6 +161,14 @@ Labels are one plain word. Business tabs follow the workspace template flag; Dev
 - **Bottom:** Usage and Settings stay fixed, with their names.
 - **Narrow window (under 728 px):** the rail becomes a drawer with names beside the icons and group names. The drawer is not a user setting.
 - A long rail scrolls. The list fades at each edge that has more rows out of view (3 rem deep). The workspace picker and Usage and Settings stay fixed.
+
+## Commands and background work
+
+Doop frames: `Z-LrgZ-zmn` (above the message box) and `hlBLAvetlT` (chat list).
+
+- **Plain words first:** a command shows as what it does, such as "Run tests". The agent's own description wins. Without one, `describeCommand` names it from the shell text. The raw command shows on hover, or on a click with its output. A permission request always shows the raw command.
+- **One row for each command:** label, how far it is, elapsed time and Stop. A count in the output ("40 of 200") draws the bar. After 3 minutes with no change the row says "No new output for 3m". A service says "Stays on until you stop it".
+- **Chat state:** a chat with a live command shows Waiting, its time and what it waits for, and it sits in the Working group. A service command does not hold a chat.
 
 ## Chat details panel
 

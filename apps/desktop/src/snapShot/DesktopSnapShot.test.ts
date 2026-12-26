@@ -1,7 +1,7 @@
 import * as MacPermissions from "../permissions/MacPermissions.ts";
 import { assert, it } from "@effect/vitest";
 import {
-  DEFAULT_CLIENT_SETTINGS,
+  DEFAULT_CLIENT_SETTINGS as SHIPPED_SETTINGS,
   DesktopPendingSnapShot,
   type ClientSettings,
   type DesktopSnapShotEvent,
@@ -21,6 +21,9 @@ import * as TestClock from "effect/testing/TestClock";
 import type * as Electron from "electron";
 import type { PortalShortcutState } from "./PortalCaptureShortcut.ts";
 import { beforeEach, vi } from "vite-plus/test";
+
+// The snip hotkey has its own test. Off here, so each test sees only the SnapShot shortcut.
+const DEFAULT_CLIENT_SETTINGS = { ...SHIPPED_SETTINGS, snipShortcutEnabled: false };
 
 beforeEach(() => {
   portalShortcutInstances.length = 0;
@@ -398,7 +401,11 @@ vi.mock("electron", () => {
     app: { getFileIcon: getFileIconMock },
     desktopCapturer: { getSources: getSourcesMock },
     nativeImage: { createThumbnailFromPath: thumbnailFromPathMock },
-    globalShortcut: { register: registerShortcutMock, unregister: unregisterShortcutMock },
+    globalShortcut: {
+      register: registerShortcutMock,
+      unregister: unregisterShortcutMock,
+      isRegistered: () => false,
+    },
     screen: {
       getDisplayMatching: (bounds: Electron.Rectangle) =>
         bounds.x < 0
@@ -1252,6 +1259,24 @@ it.effect(
     );
   },
 );
+
+it.effect("holds the snip hotkey while SnapShots are off", () => {
+  const fixture = concurrentCaptureFixture("win32", false);
+  fixture.releaseAll();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const service = yield* DesktopSnapShot.make;
+      yield* service.configure({ ...SHIPPED_SETTINGS, snapShotEnabled: false });
+      yield* Effect.promise(fixture.trigger);
+      assert.deepEqual(fixture.snipRequests, ["snip-requested"]);
+      assert.equal(fixture.state.snapshots, 0);
+    }),
+  ).pipe(
+    Effect.provideService(HostProcess.Platform, "win32"),
+    Effect.provide(fixture.layer),
+    Effect.ensuring(Effect.sync(fixture.reset)),
+  );
+});
 
 it.effect("captures the window when the shortcut action is window", () => {
   const fixture = concurrentCaptureFixture("win32", false);

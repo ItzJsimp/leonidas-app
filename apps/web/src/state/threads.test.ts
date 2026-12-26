@@ -208,7 +208,7 @@ describe("liveTaskCommandsOf", () => {
 
   it("lists task commands with their chat, and skips services and other work", () => {
     expect(liveTaskCommandsOf(LOCAL, thread, true)).toEqual([
-      { key: "local:t1:a", threadTitle: "Run the tests", command: "pnpm vp test run" },
+      { key: "local:t1:a", threadTitle: "Run the tests", command: "Run tests" },
     ]);
   });
 

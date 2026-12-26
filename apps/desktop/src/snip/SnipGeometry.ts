@@ -15,6 +15,32 @@ export type SnipDisplay = {
   readonly scaleFactor: number;
 };
 
+/**
+ * macOS has no system-wide pixel space, so build one. Origins scale by the largest factor and
+ * sizes by each display's own, so two displays never overlap.
+ * shortcut: a drag across displays of different scale leaves a black strip, resample if reported.
+ */
+export function macSnipDisplays(
+  displays: ReadonlyArray<{
+    readonly id: number;
+    readonly bounds: SnipRect;
+    readonly scaleFactor: number;
+  }>,
+): ReadonlyArray<SnipDisplay> {
+  const largest = Math.max(1, ...displays.map((display) => display.scaleFactor));
+  return displays.map(({ id, bounds, scaleFactor }) => ({
+    id,
+    dipBounds: bounds,
+    physicalBounds: {
+      x: Math.round(bounds.x * largest),
+      y: Math.round(bounds.y * largest),
+      width: Math.round(bounds.width * scaleFactor),
+      height: Math.round(bounds.height * scaleFactor),
+    },
+    scaleFactor,
+  }));
+}
+
 /** A top-level window. The list is ordered from the top of the z-order down. */
 export type SnipWindow = {
   readonly id: number;

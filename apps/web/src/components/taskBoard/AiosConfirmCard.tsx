@@ -103,7 +103,12 @@ export function AiosConfirmCard(props: {
           )}
         </p>
         {best ? (
-          <Button size="sm" disabled={busy || !canConfirm} onClick={() => void confirm(best.root)}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !canConfirm}
+            onClick={() => void confirm(best.root)}
+          >
             Use this folder
           </Button>
         ) : null}
@@ -127,7 +132,12 @@ export function AiosConfirmCard(props: {
               onChange={(event) => setPath(event.target.value)}
             />
           </div>
-          <Button type="submit" size="sm" disabled={busy || !canConfirm || !path.trim()}>
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
+            disabled={busy || !canConfirm || !path.trim()}
+          >
             Use folder
           </Button>
         </form>

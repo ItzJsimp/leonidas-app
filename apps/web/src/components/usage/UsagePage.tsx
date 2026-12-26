@@ -509,20 +509,21 @@ export function UsagePage() {
           </Toggle>
         ))}
       </ToggleGroup>
-      {/* Limits has no period, so the presets stay in place but disabled;
-          unmounting them would shift the metric tabs. */}
-      {/* Focusable so a keyboard can scroll it while its presets are disabled. */}
+      {/* Limits has no period, so it hides the presets. They follow the metric tabs, which stay put. */}
+      {/* Focusable so a keyboard can scroll it. */}
       <div
         tabIndex={0}
         role="region"
         aria-label="Time periods"
-        className="min-w-0 max-w-full overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+        className={cn(
+          "min-w-0 max-w-full overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-ring",
+          showingLimits && "hidden",
+        )}
       >
         <ToggleGroup
           aria-label="Time period"
           variant="segmented"
           value={[showingQuota ? quotaRangeFor(rangeId).id : rangeId]}
-          disabled={showingLimits}
           onValueChange={(next) => {
             const value = next[0];
             if (value && isUsageRangeId(value)) selectWindow(value);

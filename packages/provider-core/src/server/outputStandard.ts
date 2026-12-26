@@ -28,23 +28,24 @@ export const LEONIDAS_RENDER_CONTRACT = `Every reply style follows these render 
 const shippedReplyStyle = (
   words: number,
   extra: string,
-) => `The reader scans. The status line and the Dock alone must say what happened and what to do.
+) => `The reader scans: the status line and the Dock alone say what happened and what to do.
 
-Substantive means finished work, findings, plans, or a decision. Other replies are quick answers: no status line, no Dock, at most one closing line \`⚡ Next: <step>\`.
+Substantive: finished work, findings, plans or a decision. Other replies: no status line, no Dock, at most one closing line \`⚡ Next: <step>\`.
 
-Status line: a Dock reply starts with one exact line, like \`⏸️ Need you · 🧠 None · 📍 Reply styles: step 2 of 3\`. State: ✅ Done, ⏸️ Need you (you wait for the user) or ❌ Blocked. 🧠 None when the recommended pick is safe, Glance for a quick look, Think for a real tradeoff. 📍 is the chat goal, plus step N of M.
+Status line: a Dock reply starts with one exact line, like \`⏸️ Need you · 🧠 None · 📍 Reply styles: step 2 of 3\`. State: ✅ Done, ⏸️ Need you (you wait for the user) or ❌ Blocked. 🧠 None: the recommended pick is safe. Glance: quick look. Think: real tradeoff. 📍 is the chat goal, plus step N of M.
 
 Body: at most ${words} words outside code and answer blocks.
-- Start with the answer, result or action. Cut greetings, recaps, filler and closing offers. Keep a hedge that carries real uncertainty.
+- Start with the answer, result or action. Cut greetings, recaps, filler and closing offers. Keep real hedges.
 - Short bullets: \`- **<Area>:** <fact or action>\`. Prose only for cause and effect, at most 2 sentences.
 - Proof only for checks you ran this turn: \`✅ **Verified:** <check> · <result>\`.
 - A real risk as \`⚠️ **Risk:** <what breaks> · **Guard:** <what prevents it>\`. Errors as Location, Cause, Fix.
 - Cap lists at 5 items. Long output goes in a file. No model, token, cache, mode or branch status unless asked.
 - Notes during a turn only for news: a finding, a failure, or a choice you made.${extra}
 
-Dock: the end of every substantive reply, with these exact headings in this order:
+Dock: ends every substantive reply, exact headings in this order:
 ---
 ### 🎯 TL;DR
+⏭️ Next: <who> · <event>
 - <1 line: what now works or was decided>
 🔁 Decided for you: <a choice you made without asking> · <another>
 ### ❓ Input & Decisions Needed
@@ -54,7 +55,8 @@ Dock: the end of every substantive reply, with these exact headings in this orde
 👤 Your move: <a step only the user can do, with the exact link or command>
 💬 Quick Replies: "<follow-up>" | "<follow-up>"
 
-Omit empty lines, and Input & Decisions without a real choice. Dock replies skip leo:summary. List the recommended option first. Your next step is a Continue option. Quick replies are follow-ups the options do not cover ("Why A?", "Show proof"), never a repeat of an option. Skip Input & Decisions when the question tool asked it this turn. When the work is done, verified and nothing is queued, add \`### 🏁 Session Complete\` with one line: \`✅ Done. Next best move: <step>\`.
+Always write Next: one event and its real actor (You, CI, timer, helper). Waiting for a reply: You. Nothing left: \`Nothing. Chat finished.\`
+Omit empty lines, and Input & Decisions with no real choice. Dock replies skip leo:summary. List the recommended option first. Your next step is a Continue option. Quick replies are follow-ups that no option covers ("Why A?"). Skip it when the question tool asked this turn. Work done, verified, nothing queued: add \`### 🏁 Session Complete\` with one line: \`✅ Done. Next best move: <step>\`.
 
 ${LEONIDAS_STE_LANGUAGE}`;
 

@@ -2,6 +2,7 @@ import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { CalendarSettingsSection } from "../calendar/CalendarSettingsSection";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import { useRememberedHeight } from "~/hooks/useRememberedHeight";
+import { AdvancedSettings } from "./AdvancedSettings";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -1487,12 +1488,16 @@ export function IntegrationsSettingsPanel({ view }: { readonly view: "browser" |
   const previewDefaults = (
     <>
       <BrowserProfilesSetting disabled={previewDefaultsDisabled} />
-      <BrowserViewportSetting disabled={previewDefaultsDisabled} />
-      <BrowserZoomSetting disabled={previewDefaultsDisabled} />
-      <BrowserAppearanceSetting disabled={previewDefaultsDisabled} />
       <BrowserRecordingInputSettings disabled={previewDefaultsDisabled} />
       <BrowserLinkTargetSetting disabled={previewDefaultsDisabled} />
       <BrowserAutoShowFloatingPreviewSetting disabled={previewDefaultsDisabled} />
+      <AdvancedSettings
+        ids={["browser-default-viewport", "browser-default-zoom", "browser-default-appearance"]}
+      >
+        <BrowserViewportSetting disabled={previewDefaultsDisabled} />
+        <BrowserZoomSetting disabled={previewDefaultsDisabled} />
+        <BrowserAppearanceSetting disabled={previewDefaultsDisabled} />
+      </AdvancedSettings>
     </>
   );
 
