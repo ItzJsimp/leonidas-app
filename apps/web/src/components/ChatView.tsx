@@ -449,6 +449,7 @@ import { createPageScrollController, type PageScrollKey } from "./chat/pageScrol
 import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
 import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftStarters } from "./chat/DraftStarters";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
@@ -4893,6 +4894,9 @@ export default function ChatView(props: ChatViewProps) {
     if (!interactionModeEnabled) return;
     handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   }, [handleInteractionModeChange, interactionMode, interactionModeEnabled]);
+  const insertStarterPrompt = (prompt: string) => {
+    composerRef.current?.insertTextAtEnd(prompt);
+  };
   const openProviderSetup = useCallback(
     (instanceId: ProviderInstanceId) => {
       void navigate({
@@ -11546,6 +11550,9 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectRef={activeProjectRef}
                           activeProjectTitle={activeProject?.title ?? null}
                         />
+                        {draftId ? (
+                          <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
+                        ) : null}
                       </div>
                     </div>
                   ) : null}
