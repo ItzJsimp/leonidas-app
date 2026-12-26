@@ -191,8 +191,6 @@ export function SidebarSectionHeader(props: {
   label: string;
   /** A muted trailing count, shown open or closed. */
   count: number;
-  /** The main column: the label lines up with the rows and draws no rule. */
-  calm?: boolean;
   className?: string;
   // While dragging, the settled header reads at full strength and takes the
   // accent while the lifted row is over it.
@@ -212,10 +210,9 @@ export function SidebarSectionHeader(props: {
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("mt-1.5 h-8 first:mt-0", !props.calm && "mx-0.5", props.className)}
+      className={cn("mx-0.5 mt-1.5 h-8 first:mt-0", props.className)}
     >
       <CollapsibleSectionHeader
-        variant={props.calm ? "panel" : "default"}
         onClick={props.toggle.onToggle}
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
@@ -273,8 +270,6 @@ export function SidebarGroupHeading(props: {
   id?: string;
   label: string;
   count: number;
-  /** The main column: the label lines up with the rows and draws no rule or count. */
-  calm?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
   tone?: "muted" | "emphasized" | "accent";
@@ -283,16 +278,13 @@ export function SidebarGroupHeading(props: {
 }) {
   const header = (
     <CollapsibleSectionHeader
-      variant={props.calm ? "panel" : "default"}
       expanded={props.expanded ?? true}
       onClick={props.onToggle}
       tone={props.tone ?? "muted"}
       accessory={
         <span className="inline-flex items-center gap-1.5">
           {props.status ? <HeadingStatus status={props.status} /> : null}
-          {props.calm ? null : (
-            <span className="text-2xs font-normal tabular-nums">{props.count}</span>
-          )}
+          <span className="text-2xs font-normal tabular-nums">{props.count}</span>
         </span>
       }
       data-testid={props.id ? `sidebar-group-toggle-${props.id}` : undefined}
@@ -303,17 +295,14 @@ export function SidebarGroupHeading(props: {
 
   if (props.sortable && props.id) {
     return (
-      <SortableSidebarGroupItem
-        id={props.id}
-        className={cn("pt-1.5 first:pt-0", !props.calm && "mx-0.5")}
-      >
+      <SortableSidebarGroupItem id={props.id} className="mx-0.5 pt-1.5 first:pt-0">
         {header}
       </SortableSidebarGroupItem>
     );
   }
 
   return (
-    <li role="presentation" className={cn("mt-1.5 list-none first:mt-0", !props.calm && "mx-0.5")}>
+    <li role="presentation" className="mx-0.5 mt-1.5 list-none first:mt-0">
       {header}
     </li>
   );
