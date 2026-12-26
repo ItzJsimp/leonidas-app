@@ -1,7 +1,9 @@
 // Pointer state machine for one snip. All points and rectangles are physical pixels.
 import {
+  contains,
   hitTestWindow,
   interpretGesture,
+  smallestElement,
   type SnipDisplay,
   type SnipPoint,
   type SnipRect,
@@ -19,7 +21,7 @@ export type SnipShape = {
 
 export type SnipView = {
   readonly tool: SnipTool;
-  /** Screen or window that a click takes now. */
+  /** Control, window or screen that a click takes now. */
   readonly highlight?: SnipRect;
   readonly label?: string;
   /** Region being dragged. */
@@ -35,7 +37,7 @@ export type SnipOutcome =
     }
   | { readonly kind: "cancelled" };
 
-export type SnipCommand = SnipTool | "screen" | "undo" | "toggle-window";
+export type SnipCommand = SnipTool | "screen" | "undo";
 
 export interface SnipSession {
   readonly move: (point: SnipPoint) => SnipView;
@@ -45,6 +47,10 @@ export interface SnipSession {
   /** A toolbar button or key. "screen" takes the display under the point at once. */
   readonly command: (command: SnipCommand, point: SnipPoint) => SnipOutcome | undefined;
   readonly cancel: () => SnipOutcome;
+  /** The window that needs its controls looked up, or undefined when a control cannot be taken. */
+  readonly lookupWindow: (point: SnipPoint) => SnipWindow | undefined;
+  /** Adds controls found after the overlay opened. */
+  readonly addElements: (windowId: number, rects: ReadonlyArray<SnipRect>) => void;
 }
 
 function unionBounds(displays: ReadonlyArray<SnipDisplay>): SnipRect {
@@ -69,6 +75,8 @@ function clampRect(rect: SnipRect, bounds: SnipRect): SnipRect | undefined {
     : undefined;
 }
 
+const rectKey = ({ x, y, width, height }: SnipRect) => [x, y, width, height].join();
+
 export function createSnipSession(input: {
   readonly displays: ReadonlyArray<SnipDisplay>;
   readonly windows: ReadonlyArray<SnipWindow>;
@@ -79,16 +87,16 @@ export function createSnipSession(input: {
   let shapes: ReadonlyArray<SnipShape> = [];
   let pressedAt: SnipPoint | undefined;
   let finished = false;
+  /** Keyed by the edges, because each lookup reports the same outer panels again. */
+  const elements = new Map(
+    windows.map((window) => [
+      window.id,
+      new Map((window.children ?? []).map((rect) => [rectKey(rect), rect])),
+    ]),
+  );
 
   const displayRect = (point: SnipPoint): SnipRect | undefined =>
-    displays.find(({ physicalBounds: rect }) => {
-      return (
-        point.x >= rect.x &&
-        point.y >= rect.y &&
-        point.x < rect.x + rect.width &&
-        point.y < rect.y + rect.height
-      );
-    })?.physicalBounds;
+    displays.find((display) => contains(display.physicalBounds, point))?.physicalBounds;
 
   const dragSelection = (point: SnipPoint): SnipRect | undefined => {
     if (!pressedAt || !bounds) return undefined;
@@ -96,14 +104,18 @@ export function createSnipSession(input: {
     return gesture.kind === "drag" ? clampRect(gesture.rect, bounds) : undefined;
   };
 
-  /** What a click takes in the current tool. */
+  /** What a click takes now: the smallest control, else the window, else the whole screen. */
   const target = (point: SnipPoint) => {
-    if (tool === "window") {
-      const hit = hitTestWindow(windows, displays, point);
-      return hit ? { highlight: hit.bounds, label: hit.title } : undefined;
+    const hit = hitTestWindow(windows, displays, point);
+    if (!hit) {
+      const rect = displayRect(point);
+      return rect ? { highlight: rect } : undefined;
     }
-    const rect = tool === "area" ? displayRect(point) : undefined;
-    return rect ? { highlight: rect } : undefined;
+    const element =
+      tool === "area"
+        ? smallestElement(elements.get(hit.id)?.values() ?? [], hit.bounds, point)
+        : undefined;
+    return element ? { highlight: element } : { highlight: hit.bounds, label: hit.title };
   };
 
   const draft = (point: SnipPoint): SnipShape | undefined => {
@@ -155,7 +167,6 @@ export function createSnipSession(input: {
         return rect ? select(rect) : undefined;
       }
       if (command === "undo") shapes = shapes.slice(0, -1);
-      else if (command === "toggle-window") tool = tool === "window" ? "area" : "window";
       else tool = command;
       return undefined;
     },
@@ -163,6 +174,14 @@ export function createSnipSession(input: {
       finished = true;
       pressedAt = undefined;
       return { kind: "cancelled" };
+    },
+    lookupWindow: (point) =>
+      finished || pressedAt || tool !== "area"
+        ? undefined
+        : hitTestWindow(windows, displays, point),
+    addElements: (windowId, rects) => {
+      const known = elements.get(windowId);
+      for (const rect of rects) known?.set(rectKey(rect), rect);
     },
   };
 }

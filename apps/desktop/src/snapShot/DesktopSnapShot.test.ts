@@ -433,6 +433,7 @@ vi.mock("electron", () => {
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import * as DesktopSnip from "../snip/DesktopSnip.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 import * as DesktopSnapShot from "./DesktopSnapShot.ts";
 import * as SnapShotAccessibility from "./SnapShotAccessibility.ts";
@@ -490,6 +491,8 @@ import {
   snapShotAnimationDisplayBounds,
   snapShotAnimationOverlayBounds,
 } from "./SnapShotTransition.ts";
+const snipPressMock = vi.fn((): string | null => "abc-1");
+
 const layerTest = (
   platform: NodeJS.Platform,
   fileSystemOverrides: Parameters<typeof FileSystem.layerNoop>[0] = {},
@@ -528,6 +531,13 @@ const layerTest = (
             dispatchMenuAction: () => Effect.void,
             dispatchSnapShotEvent: () => Effect.void,
           } as unknown as DesktopWindow.DesktopWindow["Service"]),
+        ),
+        Layer.succeed(
+          DesktopSnip.DesktopSnip,
+          DesktopSnip.DesktopSnip.of({
+            press: snipPressMock,
+            setWarm: () => undefined,
+          } as unknown as DesktopSnip.DesktopSnip["Service"]),
         ),
         FileSystem.layerNoop(fileSystemOverrides),
         Path.layer,
@@ -1275,6 +1285,33 @@ it.effect("holds the snip hotkey while SnapShots are off", () => {
     Effect.provideService(HostProcess.Platform, "win32"),
     Effect.provide(fixture.layer),
     Effect.ensuring(Effect.sync(fixture.reset)),
+  );
+});
+
+it.effect("says so and tries again when another app holds the snip hotkey", () => {
+  vi.useFakeTimers();
+  const fixture = concurrentCaptureFixture("win32", false);
+  registerShortcutMock.mockReturnValue(false);
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const service = yield* DesktopSnapShot.make;
+      yield* service.configure({ ...SHIPPED_SETTINGS, snapShotEnabled: false });
+      assert.include((yield* service.state).snipShortcutMessage ?? "", "Another app");
+      registerShortcutMock.mockReturnValue(true);
+      vi.advanceTimersByTime(15_000);
+      assert.isNull((yield* service.state).snipShortcutMessage);
+      yield* Effect.promise(fixture.trigger);
+      assert.deepEqual(fixture.snipRequests, ["snip-requested"]);
+    }),
+  ).pipe(
+    Effect.provideService(HostProcess.Platform, "win32"),
+    Effect.provide(fixture.layer),
+    Effect.ensuring(
+      Effect.sync(() => {
+        vi.useRealTimers();
+        fixture.reset();
+      }),
+    ),
   );
 });
 

@@ -264,7 +264,7 @@ The muted text that Scribe shows in the composer while you still speak.
 _Avoid_: ghost text, live transcript
 
 **Snip**:
-A screenshot that the user takes with Leonidas, of a screen, an area or a window.
+A screenshot that the user takes with Leonidas, of a screen, an area, a window or one control in it.
 _Avoid_: capture, SnapShot
 
 **Composer capture**:

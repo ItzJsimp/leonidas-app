@@ -149,7 +149,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   dismissSnapShotAnimation: (id) =>
     ipcRenderer.invoke(IpcChannels.DISMISS_SNAP_SHOT_ANIMATION_CHANNEL, id),
   acknowledgeSnapShot: (id) => ipcRenderer.invoke(IpcChannels.ACKNOWLEDGE_SNAP_SHOT_CHANNEL, id),
-  startSnip: () => ipcRenderer.invoke(IpcChannels.START_SNIP_CHANNEL),
+  startSnip: (id) => ipcRenderer.invoke(IpcChannels.START_SNIP_CHANNEL, id ?? null),
   listRecentSnips: () => ipcRenderer.invoke(IpcChannels.LIST_RECENT_SNIPS_CHANNEL),
   readSnip: (path) => ipcRenderer.invoke(IpcChannels.READ_SNIP_CHANNEL, path),
   openSnipsFolder: () => ipcRenderer.invoke(IpcChannels.OPEN_SNIPS_FOLDER_CHANNEL),

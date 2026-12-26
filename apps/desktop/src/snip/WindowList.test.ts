@@ -9,6 +9,8 @@ type FakeWindow = {
   readonly visible?: boolean;
   readonly minimized?: boolean;
   readonly cloaked?: boolean;
+  readonly clickThrough?: boolean;
+  readonly parent?: bigint;
   readonly rect?: { x: number; y: number; width: number; height: number } | undefined;
 };
 
@@ -16,12 +18,16 @@ function fakeApi(windows: ReadonlyArray<FakeWindow>): WindowListApi {
   const byHandle = new Map(windows.map((window) => [window.handle, window]));
   return {
     getTopWindow: () => windows[0]?.handle ?? 0n,
+    getFirstChild: (handle) => windows.find((window) => window.parent === handle)?.handle ?? 0n,
     getNextWindow: (handle) => {
       const index = windows.findIndex((window) => window.handle === handle);
-      return windows[index + 1]?.handle ?? 0n;
+      const { parent } = windows[index]!;
+      return windows.slice(index + 1).find((window) => window.parent === parent)?.handle ?? 0n;
     },
     isVisible: (handle) => byHandle.get(handle)?.visible ?? true,
     isMinimized: (handle) => byHandle.get(handle)?.minimized ?? false,
+    isClickThrough: (handle) => byHandle.get(handle)?.clickThrough ?? false,
+    getProcessId: () => 1,
     isCloaked: (handle) => byHandle.get(handle)?.cloaked ?? false,
     getRect: (handle) => {
       const window = byHandle.get(handle);
@@ -117,4 +123,32 @@ it("returns what it has when the native call throws midway", () => {
     listVisibleWindows(api).map((window) => window.id),
     [1],
   );
+});
+
+it("skips overlays that would hide every window under them", () => {
+  const list = listVisibleWindows(
+    fakeApi([
+      { handle: 1n, clickThrough: true },
+      { handle: 2n, className: "CEF-OSC-WIDGET" },
+      { handle: 3n },
+    ]),
+  );
+  assert.deepStrictEqual(
+    list.map((window) => window.id),
+    [3],
+  );
+});
+
+it("lists visible child panels at any depth", () => {
+  const panel = { x: 10, y: 10, width: 50, height: 50 };
+  const button = { x: 20, y: 20, width: 16, height: 16 };
+  const list = listVisibleWindows(
+    fakeApi([
+      { handle: 1n },
+      { handle: 2n, parent: 1n, rect: panel },
+      { handle: 3n, parent: 2n, rect: button },
+      { handle: 4n, parent: 1n, visible: false },
+    ]),
+  );
+  assert.deepStrictEqual(list[0]?.children, [panel, button]);
 });
