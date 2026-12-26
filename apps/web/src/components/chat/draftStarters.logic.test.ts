@@ -29,7 +29,7 @@ describe("buildDraftStarters", () => {
           { title: "Pricing page", status: "todo", priority: "high", updatedAt: 1 },
         ] as TaskBoardTask[],
       }),
-    ).toEqual(["Reply: Invoice 42", "Prepare: Pricing call", "Work on: Pricing page"]);
+    ).toEqual(["Reply to Dana", "Prep: Pricing call", "Pricing page"]);
   });
 
   it("fills only the empty places with examples", () => {
@@ -39,6 +39,6 @@ describe("buildDraftStarters", () => {
           { title: "Pricing page", status: "todo", priority: "high", updatedAt: 1 },
         ] as TaskBoardTask[],
       }),
-    ).toEqual(["Work on: Pricing page", "Plan my week", "Write a hard email"]);
+    ).toEqual(["Pricing page", "Plan my week", "Write a hard email"]);
   });
 });
