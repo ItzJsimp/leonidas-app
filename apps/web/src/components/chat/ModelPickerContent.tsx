@@ -14,6 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { memo, useMemo, useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronRightIcon } from "lucide-react";
+import { HiddenModelsNotice } from "./HiddenModelsNotice";
 import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { ProviderReadinessControl } from "./ProviderReadinessControl";
@@ -1114,6 +1115,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 />
               </ComboboxListVirtualized>
             </div>
+            {selectedEntry && !isSearching && filteredModels.length === 0 ? (
+              <HiddenModelsNotice environmentId={props.environmentId} entry={selectedEntry} />
+            ) : null}
             {readinessEntries.length > 0 ? (
               <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2 has-data-[provider-readiness=green]:border-t-0 has-data-[provider-readiness=green]:p-0 has-data-[provider-readiness=green]:pb-1">
                 {readinessEntries.map((entry) => (
