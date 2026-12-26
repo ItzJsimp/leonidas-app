@@ -43,7 +43,7 @@ export interface SettingsSearchItem {
   readonly searchTerms?: ReadonlyArray<string>;
   /** `null` marks a device row on a page whose other rows have a scope. */
   readonly scope?: SettingsSearchScope | null;
-  /** Hidden until "Show advanced settings" is on. */
+  /** Sits in the folded "Advanced settings" part of its section. */
   readonly advanced?: boolean;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
@@ -1328,7 +1328,7 @@ const ADVANCED_SETTING_IDS: ReadonlySet<string> = new Set(
   SETTINGS_SEARCH_ITEMS.flatMap((item) => ("advanced" in item ? [item.id] : [])),
 );
 
-/** True for a row or section that shows only with "Show advanced settings" on. */
+/** True for a row or section that sits in a folded "Advanced settings" part. */
 export function isAdvancedSetting(id: string | null | undefined): boolean {
   return id != null && ADVANCED_SETTING_IDS.has(id);
 }
