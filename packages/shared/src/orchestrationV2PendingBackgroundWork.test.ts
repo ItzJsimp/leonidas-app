@@ -91,12 +91,8 @@ describe("task command hold", () => {
   it("holds completion for a task command, not a service command", () => {
     expect(backgroundWorkHoldsCompletion([tests])).toBe(true);
     expect(backgroundWorkHoldsCompletion([server])).toBe(false);
-    expect(hasHoldingTaskCommand([server, tests], true)).toBe(true);
-    expect(hasHoldingTaskCommand([server, { kind: "monitor" }], true)).toBe(false);
-  });
-
-  it("delays no restart while the switch is off", () => {
-    expect(hasHoldingTaskCommand([tests])).toBe(false);
+    expect(hasHoldingTaskCommand([server, tests])).toBe(true);
+    expect(hasHoldingTaskCommand([server, { kind: "monitor" }])).toBe(false);
   });
 
   it("marks a running dev server item as a service command", () => {

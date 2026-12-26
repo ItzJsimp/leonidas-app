@@ -19,7 +19,17 @@ const setup = () => {
   const threads = [
     { id: one, title: "One", activeRunId: RunId.make("r1"), activityRunStatus: "running" },
     { id: two, title: "Two", activeRunId: RunId.make("r2"), activityRunStatus: "running" },
-    { id: "idle", title: "Idle", activeRunId: null, activityRunStatus: null },
+    {
+      id: "idle",
+      title: "Idle",
+      activeRunId: null,
+      activityRunStatus: null,
+      pendingBackgroundTasks: [
+        { taskId: "tests", kind: "command", command: "vp test run" },
+        { taskId: "dev", kind: "command", command: "vp run dev", service: true },
+        { taskId: "watch", kind: "monitor" },
+      ],
+    },
     { id: "bg", title: "Bg", activeRunId: RunId.make("r3"), activityRunStatus: "waiting" },
   ];
   const layer = RestartPauseService.layer.pipe(
@@ -36,6 +46,24 @@ const setup = () => {
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getShellSnapshot: () => Effect.succeed({ threads } as never),
+          // Chat one also runs a command in the background of its active run.
+          getThreadRecords: (threadId) =>
+            Effect.succeed({
+              thread: { activeProviderThreadId: "now" },
+              providerThreads: [
+                {
+                  id: "earlier",
+                  pendingBackgroundTasks: [{ taskId: "old", kind: "command", command: "old" }],
+                },
+                {
+                  id: "now",
+                  pendingBackgroundTasks:
+                    threadId === one
+                      ? [{ taskId: "build", kind: "command", command: "pnpm build" }]
+                      : [],
+                },
+              ],
+            } as never),
         }),
       ),
     ),
@@ -73,6 +101,24 @@ it.effect("asks each running agent once and counts it when it waits at a safe po
     yield* pause.cancel;
     assert.equal(yield* Fiber.join(held), "The restart was cancelled. Continue your work.");
     assert.isFalse((yield* pause.status).active);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("lists each background command a restart would stop, before and during a pause", () => {
+  const { layer } = setup();
+  const commands = [
+    { threadId: one, title: "One", label: "Build the app" },
+    { threadId: "idle", title: "Idle", label: "Run tests" },
+  ];
+  return Effect.gen(function* () {
+    const pause = yield* RestartPauseService.RestartPauseService;
+    assert.deepEqual(yield* pause.status, {
+      active: false,
+      readyCount: 0,
+      waiting: [],
+      commands,
+    } as never);
+    assert.deepEqual((yield* pause.start).commands, commands as never);
   }).pipe(Effect.provide(layer));
 });
 

@@ -1,19 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef } from "react";
 
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { sendUsageEvent } from "../../lib/usageAnalytics/sendUsageEvent";
 import {
   useDesktopUpdateState,
   useUpdateDetailsStore,
   useUpdatePreferencesStore,
 } from "../../state/desktopUpdate";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { serverEnvironment } from "../../state/server";
 import { runningThreadCountAtom } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { installDesktopUpdate } from "../desktopUpdate.actions";
 import {
   getDesktopUpdateDownloadedVersion,
   shouldInstallAutomatically,
 } from "../desktopUpdate.logic";
 import { LocalBuildCoordinator } from "./LocalBuildCoordinator";
+import { noteRestartCommands, restartHoldStep } from "./restartHold";
 import { UpdateDetailsDialogHost } from "./UpdateDetailsDialog";
 import { UpdatedNoticeBar } from "./UpdatedNoticeBar";
 import { fetchLatestReleaseWhatsNew, onWhatsNewPreviewRequested } from "./whatsNewPreview";
@@ -21,8 +26,8 @@ import { fetchLatestReleaseWhatsNew, onWhatsNewPreviewRequested } from "./whatsN
 const AUTO_INSTALL_CHECK_MS = 30_000;
 
 /**
- * Desktop only. Updates download and install on their own: when no AI work runs and the person
- * has been away a while, or when the app quits (the main process does that). This component shows
+ * Desktop only. Updates download and install on their own: when no AI work and no
+ * background command runs and the person has been away a while, or when the app quits (the main process does that). This component shows
  * nothing by itself. The rail pill, the details window and the "Updated" bar do the talking.
  */
 export function DesktopUpdateCoordinator() {
@@ -74,27 +79,41 @@ export function DesktopUpdateCoordinator() {
     };
   }, []);
 
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const restartPause = useAtomCommand(serverEnvironment.restartPause, { reportFailure: false });
+  /** True while a background command runs that the install would stop. */
+  const isHeldByCommand = useStableCallback(async () => {
+    if (environmentId === null) return false;
+    const result = await restartPause({ environmentId, input: { action: "status" } });
+    const commands = result._tag === "Success" ? (result.value.commands ?? []) : [];
+    const hold = noteRestartCommands(commands, Date.now());
+    return restartHoldStep({ ...hold, approved: false }) !== "go";
+  });
   const installedVersionRef = useRef<string | null>(null);
   useEffect(() => {
     if (!readyKey || !autoUpdateWhenSafe) return;
-    const timer = window.setInterval(() => {
-      if (installedVersionRef.current === readyKey) return;
-      if (
-        !shouldInstallAutomatically({
-          enabled: true,
-          hasDownloadedUpdate: true,
-          runningCount: runningCountRef.current,
-          idleMs: Date.now() - lastInputAtRef.current,
-        })
-      ) {
-        return;
-      }
+    let live = true;
+    const canInstall = () =>
+      installedVersionRef.current !== readyKey &&
+      shouldInstallAutomatically({
+        enabled: true,
+        hasDownloadedUpdate: true,
+        runningCount: runningCountRef.current,
+        idleMs: Date.now() - lastInputAtRef.current,
+      });
+    const check = async () => {
+      // Checked again after the server answers: the person may be back by then.
+      if (!canInstall() || (await isHeldByCommand()) || !live || !canInstall()) return;
       // One try per version. A failure turns the pill amber, and a click tries again.
       installedVersionRef.current = readyKey;
       void installDesktopUpdate();
-    }, AUTO_INSTALL_CHECK_MS);
-    return () => window.clearInterval(timer);
-  }, [readyKey, autoUpdateWhenSafe]);
+    };
+    const timer = window.setInterval(() => void check(), AUTO_INSTALL_CHECK_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [readyKey, autoUpdateWhenSafe, isHeldByCommand]);
 
   return (
     <>

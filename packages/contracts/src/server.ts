@@ -1004,6 +1004,10 @@ export const ServerRestartPauseStatus = Schema.Struct({
   readyCount: Schema.Number,
   /** Running agents that are not at a safe point yet. */
   waiting: Schema.Array(Schema.Struct({ threadId: ThreadId, title: Schema.String })),
+  /** Background commands that a restart would stop. A server without this field reports none. */
+  commands: Schema.optional(
+    Schema.Array(Schema.Struct({ threadId: ThreadId, title: Schema.String, label: Schema.String })),
+  ),
 });
 export type ServerRestartPauseStatus = typeof ServerRestartPauseStatus.Type;
 
