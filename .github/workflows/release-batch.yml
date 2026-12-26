@@ -34,11 +34,12 @@ jobs:
           set -euo pipefail
           if [ "${PAUSED:-}" = "true" ]; then echo "Paused: RELEASE_PAUSED is true."; exit 0; fi
           TIP=$(git rev-parse HEAD)
-          LAST=$(gh release list --exclude-drafts --limit 1 --json publishedAt --jq '.[0].publishedAt // "1970-01-01T00:00:00Z"')
-          # Docs-only commits do not need a release.
-          CHANGED=$(git log --since="$LAST" --name-only --pretty=format: | grep -v '^$' | grep -vE '\.md$' | head -1 || true)
-          if [ -z "$CHANGED" ]; then echo "Nothing to release since $LAST."; exit 0; fi
-          URGENT=$(git log --since="$LAST" --pretty=%B | grep -ciE '^Release-Urgent:' || true)
+          LAST=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')
+          # Compare trees, not commit dates: a merge brings in commits dated before the last release.
+          # Docs-only changes do not need a release. With no release yet, everything counts.
+          CHANGED=$(git diff --name-only "${LAST:-$(git hash-object -t tree /dev/null)}" HEAD | grep -vE '\.md$' | head -1 || true)
+          if [ -z "$CHANGED" ]; then echo "Nothing to release since ${LAST}."; exit 0; fi
+          URGENT=$(git log "${LAST:+$LAST..}HEAD" --pretty=%B | grep -ciE '^Release-Urgent:' || true)
           AGE=$(( $(date +%s) - $(git log -1 --format=%ct) ))
           if [ "$URGENT" = "0" ] && [ "$AGE" -lt "$QUIET_SECONDS" ]; then echo "Main changed ${AGE}s ago; waiting for ${QUIET_SECONDS}s of quiet."; exit 0; fi
           CI=$(gh run list --workflow ci.yml --commit "$TIP" --json conclusion --jq '.[0].conclusion // "none"')
