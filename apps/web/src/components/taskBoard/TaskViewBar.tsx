@@ -57,7 +57,8 @@ function ViewTab(props: {
       )}
     >
       {props.label}
-      {props.count === null ? null : (
+      {/* A zero says nothing the user can act on. */}
+      {!props.count ? null : (
         <span className="text-2xs text-muted-foreground tabular-nums">{props.count}</span>
       )}
     </button>
