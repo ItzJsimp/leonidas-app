@@ -4,10 +4,9 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { chatHelper } from "../projectChat/workTab.logic";
+import { hasUnseenCompletion, resolveSidebarThreadStatus } from "../Sidebar.logic";
 
 const DAY_MS = 86_400_000;
-/** Finished helpers that stay in view; the rest wait behind "Older helpers". */
-const FINISHED_SHOWN = 3;
 
 export type ListedState = "waiting" | "failed" | "working" | "review" | "idle";
 
@@ -26,7 +25,6 @@ export interface ListedProject<Group> {
   /** The project's one Project chat, once the user has started it. */
   readonly projectChat: EnvironmentThreadShell | null;
   readonly helpers: ReadonlyArray<ListedChat>;
-  readonly olderHelpers: ReadonlyArray<ListedChat>;
   readonly chats: ReadonlyArray<ListedChat>;
 }
 
@@ -47,6 +45,28 @@ function listedChat(thread: EnvironmentThreadShell, now: number): ListedChat {
   return open
     ? { thread, state: "review", pullRequest: open.number }
     : { thread, state: "idle", pullRequest: null };
+}
+
+export type ChatRowState =
+  | "needsYou"
+  | "failed"
+  | "limited"
+  | "working"
+  | "waiting"
+  | "done"
+  | "seen"
+  | "none";
+
+/** What a chat row says. A finished chat says Done until the user opens it, then shows a check. */
+export function chatRowState(
+  thread: EnvironmentThreadShell,
+  lastVisitedAt: string | undefined,
+): ChatRowState {
+  const status = resolveSidebarThreadStatus(thread);
+  if (status === "approval" || status === "input") return "needsYou";
+  if (status !== "ready") return status;
+  if (thread.latestRun?.status !== "completed" || !thread.latestRun.completedAt) return "none";
+  return hasUnseenCompletion({ ...thread, lastVisitedAt }) ? "done" : "seen";
 }
 
 const ORDER: Record<ListedState, number> = {
@@ -124,8 +144,6 @@ export function buildProjectList<
       }
     }
     helpers.sort(byState);
-    const finished = helpers.findIndex((helper) => helper.state === "idle");
-    const cut = finished === -1 ? helpers.length : finished + FINISHED_SHOWN;
     return {
       group,
       ...projectState([
@@ -134,8 +152,7 @@ export function buildProjectList<
         ...chats,
       ]),
       projectChat,
-      helpers: helpers.slice(0, cut),
-      olderHelpers: helpers.slice(cut),
+      helpers,
       chats: chats.sort(byActivity),
     };
   });

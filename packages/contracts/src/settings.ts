@@ -1459,6 +1459,10 @@ export const ServerSettings = Schema.Struct({
   projectListView: Schema.NullOr(ProjectListView).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Tab ids pinned in the main window's column. Null until the user changes them. */
+  pinnedTabs: Schema.NullOr(Schema.Array(TrimmedNonEmptyString)).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means no client has migrated this preference yet; an empty value is
   // authoritative so another device cannot resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1855,6 +1859,7 @@ const ModelSelectionPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   projectListView: Schema.optionalKey(Schema.NullOr(ProjectListView)),
+  pinnedTabs: Schema.optionalKey(Schema.NullOr(Schema.Array(TrimmedNonEmptyString))),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

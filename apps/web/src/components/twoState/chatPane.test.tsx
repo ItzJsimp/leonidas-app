@@ -23,11 +23,13 @@ vi.mock("~/components/ui/sidebar", () => ({
 }));
 vi.mock("~/hooks/useHandleNewThread", () => ({ useHandleNewThread: () => ({}) }));
 vi.mock("~/lib/chatThreadActions", () => ({ startNewThreadFromContext: vi.fn() }));
+const server = vi.hoisted(() => ({ projectChatEnabled: false }));
 vi.mock("~/state/entities", () => ({
   useThreadShell: () => null,
   useThreadShells: () => [],
   useProjects: () => [],
   useAllEnvironmentShellsBootstrapped: () => true,
+  useServerConfigs: () => new Map([["env", { settings: server }]]),
 }));
 // The real chat view draws the header; this stand-in draws the same slot the real header does.
 vi.mock("~/components/ThreadRouteView", async () => {
@@ -98,6 +100,19 @@ describe("chat pane", () => {
       expect(empty.querySelector("[aria-label='Show the chat list']")).toBeNull();
     } finally {
       viewport.width = 1440;
+    }
+  });
+
+  it("drops the chat list and its toggle while the main column holds the chats", () => {
+    server.projectChatEnabled = true;
+    try {
+      for (const urlTarget of [target, null]) {
+        const pane = host(renderToStaticMarkup(<ChatPane urlTarget={urlTarget} />));
+        expect(pane.querySelector("[aria-controls]")).toBeNull();
+        expect(pane.querySelector("[data-stub='chat-list']")).toBeNull();
+      }
+    } finally {
+      server.projectChatEnabled = false;
     }
   });
 

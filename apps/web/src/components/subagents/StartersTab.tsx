@@ -95,7 +95,7 @@ export function StartersTab() {
       </p>
       {hasAios || catalog.data === null ? null : (
         <p role="status" className="rounded-md bg-warning/10 px-3 py-2 text-sm">
-          Connect your AIOS folder on Home to import a starter.
+          Connect your AIOS folder in Command Center to import a starter.
         </p>
       )}
       <div className="w-72 max-w-full">
