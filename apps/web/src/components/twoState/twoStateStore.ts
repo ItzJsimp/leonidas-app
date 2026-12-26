@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "~/lib/storage";
 import type { ThreadRouteTarget } from "~/threadRoutes";
 
-import { clampRailWidth, RAIL_DEFAULT_WIDTH } from "./shellLayout";
+import { clampRailWidth, COLUMN_DEFAULT_WIDTH, RAIL_DEFAULT_WIDTH } from "./shellLayout";
 import type { ThreadPlace } from "./swapKeys";
 
 export const SHELL_LAYOUT_STORAGE_KEY = "leonidas:shell-layout:v1";
@@ -40,6 +40,12 @@ interface TwoStateState {
   /** The sidebar width in px, held between the limits in shellLayout. */
   readonly railWidth: number;
   readonly setRailWidth: (width: number) => void;
+  /** The width in px of the one-column window's column, held between the same limits. */
+  readonly columnWidth: number;
+  readonly setColumnWidth: (width: number) => void;
+  /** The person hid the column. The phone drawer ignores it. */
+  readonly columnHidden: boolean;
+  readonly setColumnHidden: (hidden: boolean) => void;
 }
 
 /** The router builds a new target object on every update, so compare the chat it names. */
@@ -64,6 +70,10 @@ export const useTwoStateStore = create<TwoStateState>()(
       railGroups: {},
       railWidth: RAIL_DEFAULT_WIDTH,
       setRailWidth: (width) => set({ railWidth: clampRailWidth(width) }),
+      columnWidth: COLUMN_DEFAULT_WIDTH,
+      setColumnWidth: (width) => set({ columnWidth: clampRailWidth(width) }),
+      columnHidden: false,
+      setColumnHidden: (columnHidden) => set({ columnHidden }),
       setRailGroup: (group, open) =>
         set((state) => ({ railGroups: { ...state.railGroups, [group]: open } })),
       setSplit: (split) => set({ split }),
@@ -102,6 +112,8 @@ export const useTwoStateStore = create<TwoStateState>()(
         leftPage,
         railGroups,
         railWidth,
+        columnWidth,
+        columnHidden,
       }) => ({
         split,
         ratio,
@@ -110,6 +122,8 @@ export const useTwoStateStore = create<TwoStateState>()(
         leftPage,
         railGroups,
         railWidth,
+        columnWidth,
+        columnHidden,
       }),
     },
   ),

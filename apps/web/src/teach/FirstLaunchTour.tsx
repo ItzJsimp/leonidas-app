@@ -33,11 +33,14 @@ function useStopRect(stop: TourStop | undefined): DOMRect | null {
   const group = stop?.item.group;
   useEffect(() => {
     if (!id) return;
-    const target = `[data-rail-item="${id}"]`;
+    // In the one-column window a tab that is not pinned sits behind More.
+    const findNode = () =>
+      document.querySelector(`[data-rail-item="${id}"]`) ??
+      document.querySelector('[data-rail-item="more"]');
     let frame = 0;
     let tries = 0;
     const find = () => {
-      const node = document.querySelector(target);
+      const node = findNode();
       node?.scrollIntoView({ block: "nearest" });
       const box = node?.getBoundingClientRect();
       if (box && box.width > 0) return setFound({ id, rect: box });
@@ -50,7 +53,7 @@ function useStopRect(stop: TourStop | undefined): DOMRect | null {
     // One frame later, so the tab has been laid out.
     frame = requestAnimationFrame(find);
     const follow = () => {
-      const box = document.querySelector(target)?.getBoundingClientRect();
+      const box = findNode()?.getBoundingClientRect();
       if (box && box.width > 0) setFound({ id, rect: box });
     };
     window.addEventListener("resize", follow);

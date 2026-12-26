@@ -83,9 +83,7 @@ export function projectPageRows<Group extends { readonly displayName: string }>(
   return projects
     .filter((project) => project.group.displayName.toLowerCase().includes(wanted))
     .map((project) => {
-      const threads = [...project.helpers, ...project.olderHelpers, ...project.chats].map(
-        (chat) => chat.thread,
-      );
+      const threads = [...project.helpers, ...project.chats].map((chat) => chat.thread);
       if (project.projectChat !== null) threads.push(project.projectChat);
       const at = Math.max(...threads.map(chatActivityAt));
       return { project, at: Number.isFinite(at) ? at : null };

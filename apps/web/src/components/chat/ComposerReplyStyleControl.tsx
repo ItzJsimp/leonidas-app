@@ -9,7 +9,14 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { CheckIcon, EyeIcon, MessageSquareTextIcon, PencilIcon, PlusIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  EyeIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react";
 import { memo, useEffect, useState } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
@@ -92,6 +99,8 @@ export const ComposerReplyStyleControl = memo(function ComposerReplyStyleControl
   size?: "sm" | "xs";
   /** The trigger is a row of the phone chat settings sheet. */
   row?: boolean;
+  /** The trigger is in the row under the message box, and looks like its neighbors. */
+  inOptionsRow?: boolean;
 }) {
   const size = props.size ?? "sm";
   const { environmentId, projectId, cwd } = props;
@@ -233,11 +242,12 @@ export const ComposerReplyStyleControl = memo(function ComposerReplyStyleControl
                 {chip.problem ? null : (
                   <span
                     data-composer-toolbar-label
-                    className="max-w-28 truncate text-foreground/80"
+                    className={cn("max-w-28 truncate", !props.inOptionsRow && "text-foreground/80")}
                   >
                     {chip.label}
                   </span>
                 )}
+                {props.inOptionsRow ? <ChevronDownIcon aria-hidden className="size-3" /> : null}
               </>
             )}
           </TooltipTrigger>

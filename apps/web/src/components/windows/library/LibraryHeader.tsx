@@ -23,7 +23,7 @@ export function LibraryHeader(props: {
   };
   return (
     <header className="flex flex-col gap-4">
-      <div className="flex items-center gap-4 max-[727px]:pl-12">
+      <div className="flex items-center gap-4 max-[727px]:pl-12 [[data-column-hidden]_&]:pl-12">
         <span
           aria-hidden
           className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"

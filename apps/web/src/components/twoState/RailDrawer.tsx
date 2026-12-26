@@ -3,10 +3,13 @@ import { MenuIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Dialog } from "@base-ui/react/dialog";
+import { useProjectsFirst } from "~/components/projectChat/useProjectChat";
 import { Sheet, SheetPopup, SheetTitle, SheetDescription } from "~/components/ui/sheet";
+import { useIsShortTouchScreen } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 
 import { AppRail, badgeText } from "./AppRail";
+import { MainColumn } from "./MainColumn";
 import { PhoneChatList, PhoneNewChatButton } from "./PhoneDrawerExtras";
 import { railLinkLabel } from "./railItems";
 import { Tip } from "./Tip";
@@ -41,10 +44,14 @@ function ownsHorizontalSwipe(target: EventTarget | null): boolean {
  */
 export function RailDrawer() {
   const [open, setOpen] = useState(false);
+  const projectsFirst = useProjectsFirst();
   const popupRef = useRef<HTMLDivElement>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  // The menu is the only way to Notifications on a phone, so a waiting agent shows here.
-  const needsYou = useTwoStateCounts().needsYou ?? 0;
+  // The tab bar holds the one count while projects come first. A phone on its side has no tab bar.
+  const shortTouchScreen = useIsShortTouchScreen();
+  const tabBarCount = projectsFirst && !shortTouchScreen;
+  const waiting = useTwoStateCounts().needsYou ?? 0;
+  const needsYou = tabBarCount ? 0 : waiting;
   // Choosing an icon opens another page: the drawer has done its job.
   useEffect(() => setOpen(false), [pathname]);
   // A swipe right from anywhere opens the drawer, like the menu button. Fields, sliders and areas
@@ -129,7 +136,11 @@ export function RailDrawer() {
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Open a page or switch workspace.</SheetDescription>
-        <AppRail drawer drawerChats={<PhoneChatList />} drawerAction={<PhoneNewChatButton />} />
+        {projectsFirst ? (
+          <MainColumn onLeave={() => setOpen(false)} />
+        ) : (
+          <AppRail drawer drawerChats={<PhoneChatList />} drawerAction={<PhoneNewChatButton />} />
+        )}
       </SheetPopup>
     </Sheet>
   );
