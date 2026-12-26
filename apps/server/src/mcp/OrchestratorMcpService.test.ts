@@ -3044,29 +3044,27 @@ describe("OrchestratorMcpService provider resolution", () => {
       }),
     );
 
-    for (const [access, saved] of [
+    it.effect.each([
       ["full-access", "auto"],
       ["auto-accept-edits", "auto-accept-edits"],
       ["approval-required", "approval-required"],
-    ] as const) {
-      it.effect(`saves a new task from a ${access} caller as ${saved}`, () =>
-        Effect.gen(function* () {
-          const inputs: Array<ScheduledTaskUpsertInput> = [];
-          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
-            Effect.provide(service([task({})], null, yield* Ref.make(0), inputs)),
-          );
-          yield* mcp.scheduleTask(
-            { ...supervisedClient, client: { ...supervisedClient.client!, access } },
-            {
-              projectId,
-              prompt: "Check the build",
-              schedule: { type: "interval", everyMs: 60_000 },
-            },
-          );
-          assert.equal(inputs[0]?.runtimeMode, saved);
-        }),
-      );
-    }
+    ] as const)("saves a new task from a %s caller as %s", ([access, saved]) =>
+      Effect.gen(function* () {
+        const inputs: Array<ScheduledTaskUpsertInput> = [];
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(service([task({})], null, yield* Ref.make(0), inputs)),
+        );
+        yield* mcp.scheduleTask(
+          { ...supervisedClient, client: { ...supervisedClient.client!, access } },
+          {
+            projectId,
+            prompt: "Check the build",
+            schedule: { type: "interval", everyMs: 60_000 },
+          },
+        );
+        assert.equal(inputs[0]?.runtimeMode, saved);
+      }),
+    );
 
     it.effect("keeps full access when only the title of an old task changes", () =>
       Effect.gen(function* () {

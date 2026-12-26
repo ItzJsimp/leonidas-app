@@ -349,7 +349,7 @@ it.effect("a webhook run never launches with full access", () =>
   ),
 );
 
-it.effect("a webhook run bound to a chat with full access starts in a new chat that asks", () => {
+it.effect("applies the same access rule to every automation that another app starts", () => {
   const sends: Array<SendInput> = [];
   return withService(
     ({ service, launches }) =>
@@ -366,7 +366,7 @@ it.effect("a webhook run bound to a chat with full access starts in a new chat t
   );
 });
 
-it.effect("a webhook run stays in a bound chat without full access", () => {
+it.effect("keeps the bound chat when its mode already follows the access rule", () => {
   const sends: Array<SendInput> = [];
   const workers = new Map<string, Effect.Effect<void>>();
   return withService(
@@ -386,7 +386,7 @@ it.effect("a webhook run stays in a bound chat without full access", () => {
   );
 });
 
-it.effect("a run its user starts stays in a bound chat with full access", () => {
+it.effect("keeps the bound chat for a run its user starts", () => {
   const sends: Array<SendInput> = [];
   return withService(
     ({ service, launches }) =>
