@@ -58,8 +58,8 @@ export function makeReleaseControl(gh: Gh = runGh) {
     const message = {
       status: "Release batch status.",
       pause: "Paused: no release starts until resume.",
-      resume: "Resumed: the next quiet window releases.",
-      ship_now: "Started a team release now. It skips the quiet window and the pause.",
+      resume: "Resumed: the next release goes out at 8 AM or 8 PM Arizona time.",
+      ship_now: "Started a team release now. It skips the schedule and the pause.",
     }[action];
     return { paused: await readPaused(), waiting: await readWaiting(), message };
   };

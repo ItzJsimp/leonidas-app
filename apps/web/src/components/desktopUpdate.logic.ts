@@ -170,30 +170,32 @@ export function shouldInstallAutomatically(input: {
   readonly hasDownloadedUpdate: boolean;
   readonly runningCount: number;
   readonly idleMs: number;
-  /** A web-only local build reloads the window and leaves agents running, so running chats do not block it. */
-  readonly webOnly?: boolean;
 }): boolean {
   return (
     input.enabled &&
     input.hasDownloadedUpdate &&
-    (input.webOnly === true || input.runningCount === 0) &&
+    input.runningCount === 0 &&
     input.idleMs >= AUTO_INSTALL_IDLE_MS
   );
 }
 
-/** Label for the pill of a staged local build, which has no version number. */
-export const localBuildLabel = (sha: string) => `Local build ${sha.slice(0, 7)}`;
-
-export type UpdatePillKind = "ready" | "paused" | "downloading";
+export type UpdatePillKind = "ready" | "paused" | "downloading" | "local";
 
 /** What the rail pill shows. Every update shows a mark by default. "Notable only" hides small fixes. */
 export function resolveUpdatePill(
   state: DesktopUpdateState | null,
   level: UpdateNoticeLevel,
 ): UpdatePillKind | null {
-  if (!state || level === "never") return null;
-  // A staged local build has no release notes, so it skips the "notable only" filter.
-  if (state.localUpdateSha !== undefined && state.status !== "downloaded") return "ready";
+  if (!state) return null;
+  // The owner turned local builds on, so the notice level of team releases does not hide them.
+  if (
+    state.localBuild !== undefined &&
+    state.status !== "downloaded" &&
+    (state.localUpdateSha !== undefined || state.localBuild.state !== "idle")
+  ) {
+    return "local";
+  }
+  if (level === "never") return null;
   if (level === "notable" && !state.releaseNotes.some((note) => note.notable === true)) return null;
   const failed = state.errorContext === "download" || state.errorContext === "install";
   if (failed && state.canRetry) return "paused";

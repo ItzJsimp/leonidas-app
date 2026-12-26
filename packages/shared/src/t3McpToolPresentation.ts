@@ -442,6 +442,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Steer", "Steering", "Steered", "the release batch"],
     "release-control",
   ),
+  leo_restart_ready: tool(["Wait", "Waiting", "Waited", "for the app restart"], "release-control"),
   leo_hardware_status: tool(["Check", "Checking", "Checked", "computer health"], "hardware-status"),
   leo_review_diff_get: tool(["Read", "Reading", "Read", "code changes"], "review-diff"),
   leo_calendar_events: tool(["Read", "Reading", "Read", "your calendar"], "calendar-events"),

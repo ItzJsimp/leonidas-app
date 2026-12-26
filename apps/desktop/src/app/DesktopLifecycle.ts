@@ -13,6 +13,7 @@ import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import { resolveLaunchExe } from "./DesktopLocalRuntimeSlot.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 
@@ -181,7 +182,11 @@ export const make = DesktopLifecycle.of({
         return;
       }
       yield* electronApp.relaunch({
-        execPath: process.execPath,
+        // A ready local app starts in place of the running one. A dropped one goes back to the installed app.
+        execPath:
+          environment.isPackaged && environment.platform === "win32"
+            ? resolveLaunchExe(environment.stateDir, environment.appVersion)
+            : process.execPath,
         args: process.argv.slice(1),
       });
       yield* electronApp.exit(0);

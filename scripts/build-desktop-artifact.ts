@@ -4267,9 +4267,15 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   for (const entry of stageEntries) {
     const from = path.join(stageDistDir, entry);
     const stat = yield* fs.stat(from).pipe(Effect.orElseSucceed(() => null));
+    const to = path.join(options.outputDir, entry);
+    // `--target dir` makes no installer: the unpacked app is the artifact (local builds run it).
+    if (options.target === "dir" && stat?.type === "Directory") {
+      yield* fs.rename(from, to).pipe(Effect.catch(() => fs.copy(from, to)));
+      copiedArtifacts.push(to);
+      continue;
+    }
     if (!stat || stat.type !== "File") continue;
 
-    const to = path.join(options.outputDir, entry);
     yield* fs.copyFile(from, to);
     copiedArtifacts.push(to);
   }

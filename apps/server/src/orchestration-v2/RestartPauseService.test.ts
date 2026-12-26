@@ -1,0 +1,90 @@
+import { assert, it } from "@effect/vitest";
+import { RunId, ThreadId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import { TestClock } from "effect/testing";
+
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as RestartPauseService from "./RestartPauseService.ts";
+
+const one = ThreadId.make("one");
+const two = ThreadId.make("two");
+
+const setup = () => {
+  const sent: Array<{ readonly threadId: string; readonly createdBy: string }> = [];
+  const threads = [
+    { id: one, title: "One", activeRunId: RunId.make("r1"), activityRunStatus: "running" },
+    { id: two, title: "Two", activeRunId: RunId.make("r2"), activityRunStatus: "running" },
+    { id: "idle", title: "Idle", activeRunId: null, activityRunStatus: null },
+    { id: "bg", title: "Bg", activeRunId: RunId.make("r3"), activityRunStatus: "waiting" },
+  ];
+  const layer = RestartPauseService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(Orchestrator.OrchestratorV2)({
+          dispatch: (command) => Effect.sync(() => sent.push(command as never)) as never,
+        }),
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          getShellSnapshot: () => Effect.succeed({ threads } as never),
+        }),
+      ),
+    ),
+  );
+  return { sent, threads, layer };
+};
+
+it.effect("asks each running agent once and counts it when it waits at a safe point", () => {
+  const { sent, layer } = setup();
+  return Effect.gen(function* () {
+    const pause = yield* RestartPauseService.RestartPauseService;
+    assert.equal(yield* pause.hold(one), "No restart is planned. Continue your work.");
+    assert.deepEqual(
+      (yield* pause.start).waiting.map((thread) => thread.threadId),
+      [one, two],
+    );
+    yield* Effect.yieldNow;
+    yield* pause.start;
+    yield* Effect.yieldNow;
+    assert.deepEqual(
+      sent.map(({ threadId, createdBy }) => [threadId, createdBy]),
+      [
+        [one, "system"],
+        [two, "system"],
+      ],
+    );
+    const held = yield* Effect.forkChild(pause.hold(one));
+    yield* Effect.yieldNow;
+    const status = yield* pause.status;
+    assert.equal(status.readyCount, 1);
+    assert.deepEqual(
+      status.waiting.map((thread) => thread.title),
+      ["Two"],
+    );
+    yield* pause.cancel;
+    assert.equal(yield* Fiber.join(held), "The restart was cancelled. Continue your work.");
+    assert.isFalse((yield* pause.status).active);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("forgets a stopped agent, keeps a long wait ready, and ends an abandoned pause", () => {
+  const { layer } = setup();
+  return Effect.gen(function* () {
+    const pause = yield* RestartPauseService.RestartPauseService;
+    yield* pause.start;
+    const stopped = yield* Effect.forkChild(pause.hold(one));
+    yield* Effect.yieldNow;
+    yield* Fiber.interrupt(stopped);
+    assert.equal((yield* pause.status).readyCount, 0);
+
+    const long = yield* Effect.forkChild(pause.hold(two));
+    yield* Effect.yieldNow;
+    yield* TestClock.adjust("151 seconds");
+    assert.include(yield* Fiber.join(long), "again now");
+    assert.equal((yield* pause.status).readyCount, 1);
+
+    yield* TestClock.adjust("20 minutes");
+    assert.isFalse((yield* pause.status).active);
+  }).pipe(Effect.provide(layer));
+});

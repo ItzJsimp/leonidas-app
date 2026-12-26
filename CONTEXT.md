@@ -207,10 +207,27 @@ _Avoid_: reviewer, dispatcher, lead, board keeper
 ### Shipping
 
 **Land**:
-To get finished work into `main`. Each landing ships a release.
+To add a change to `main` after its checks pass. A landing is not a release: a team release publishes it later.
+_Avoid_: ship, release
 
 **Merge queue**:
 The line of finished branches that are checked and added to `main` one at a time. See [Invoke-MergeQueue.ps1](./scripts/Invoke-MergeQueue.ps1).
+
+**Local build**:
+A version of the app made on the owner's computer and run in the installed app. It is `main` plus every approved change that has not landed.
+_Avoid_: hot apply, live build, dev build
+
+**Approved change**:
+A change that the owner accepted after an agent showed it. It joins the local build at once and lands later.
+
+**Test period**:
+The 2 hours between approval and landing, when the owner can still remove a change.
+
+**Team release**:
+A version published to all users at 8 AM or 8 PM Arizona time, from the newest commit on `main` that passed its checks.
+
+**Safe point**:
+A moment between two commands when an agent can stop and later continue with no lost work.
 
 ### Automations and saved items
 

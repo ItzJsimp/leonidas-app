@@ -45,6 +45,7 @@ import * as PreviewBrowser from "#server/preview/PreviewBrowser.ts";
 import * as Calendar from "#server/calendar/Calendar.ts";
 import * as HardwareWatch from "#server/hardwareWatch/HardwareWatch.ts";
 import * as LocalModelsService from "#server/localModels/LocalModelsService.ts";
+import * as RestartPauseService from "#server/orchestration-v2/RestartPauseService.ts";
 import * as ScribeEngine from "#server/scribe/ScribeEngine.ts";
 import * as ReviewService from "#server/review/ReviewService.ts";
 import * as ImageService from "#server/images/ImageService.ts";
@@ -77,6 +78,7 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(HardwareWatch.HardwareWatch)({}),
   Layer.mock(Calendar.Calendar)({}),
   Layer.mock(LocalModelsService.LocalModelsService)({}),
+  Layer.mock(RestartPauseService.RestartPauseService)({}),
   Layer.mock(ScribeEngine.ScribeEngine)({}),
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),

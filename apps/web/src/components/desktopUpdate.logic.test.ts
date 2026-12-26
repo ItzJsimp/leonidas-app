@@ -14,7 +14,6 @@ import {
   resolveDesktopUpdateButtonAction,
   AUTO_INSTALL_IDLE_MS,
   groupReleaseNotes,
-  localBuildLabel,
   resolveUpdatePill,
   shouldInstallAutomatically,
   summarizeUpdate,
@@ -284,12 +283,6 @@ describe("shouldInstallAutomatically", () => {
   it("installs once no AI work runs and the person has been away long enough", () => {
     expect(shouldInstallAutomatically(ready)).toBe(true);
   });
-  it("applies a web-only build while chats run, but still waits for the person to be away", () => {
-    expect(shouldInstallAutomatically({ ...ready, runningCount: 3, webOnly: true })).toBe(true);
-    expect(
-      shouldInstallAutomatically({ ...ready, runningCount: 3, webOnly: true, idleMs: 0 }),
-    ).toBe(false);
-  });
   it.each([
     ["the person was active a moment ago", { idleMs: AUTO_INSTALL_IDLE_MS - 1 }],
     ["a chat is still running", { runningCount: 1 }],
@@ -310,11 +303,24 @@ describe("resolveUpdatePill", () => {
     availableVersion: "1.1.0",
   };
 
-  it("shows Ready for a staged local build, even under notable only", () => {
-    const local = { ...baseState, localUpdateSha: "abc1234def" };
-    expect(resolveUpdatePill(local, "notable")).toBe("ready");
-    expect(resolveUpdatePill(local, "never")).toBeNull();
-    expect(localBuildLabel("abc1234def")).toBe("Local build abc1234");
+  it("shows the local build at each notice level, and only while it has news", () => {
+    const localBuild = {
+      state: "ready" as const,
+      message: "",
+      applies: "restart" as const,
+      notes: [],
+      changes: [],
+    };
+    const ready = { ...baseState, localUpdateSha: "abc1234def", localBuild };
+    expect(resolveUpdatePill(ready, "notable")).toBe("local");
+    expect(resolveUpdatePill(ready, "never")).toBe("local");
+    const without = (state: "idle" | "failed") => ({
+      ...baseState,
+      localBuild: { ...localBuild, state },
+    });
+    expect(resolveUpdatePill(without("failed"), "all")).toBe("local");
+    expect(resolveUpdatePill(without("idle"), "all")).toBeNull();
+    expect(resolveUpdatePill({ ...downloaded, localBuild }, "all")).toBe("ready");
   });
   it("shows Ready for a notable downloaded update", () => {
     expect(resolveUpdatePill({ ...downloaded, releaseNotes: notable }, "notable")).toBe("ready");
