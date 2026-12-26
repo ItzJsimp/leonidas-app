@@ -32,6 +32,12 @@ import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { claimProviderCheck } from "./providerCheckThrottle";
 
+/** A model hidden in settings has no option, but its account still knows the name. */
+function modelNameWithoutOption(entry: ProviderInstanceEntry | null | undefined, slug: string) {
+  const model = entry?.models.find((candidate) => candidate.slug === slug);
+  return model ? getTriggerDisplayModelName(model) : slug;
+}
+
 /** Stops the page behind the open picker from scrolling. */
 function holdPageStill(view: Window): () => void {
   const { documentElement, body } = view.document;
@@ -177,7 +183,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     ? getTriggerDisplayModelName(selectedModel)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? "Choose model"
-      : props.model || "Choose model";
+      : modelNameWithoutOption(activeEntry, props.model) || "Choose model";
   const triggerLabel = selectedModel
     ? `${getTriggerDisplayModelLabel(selectedModel)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
     : triggerTitle;
@@ -223,7 +229,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       entry,
       label: model
         ? `${getTriggerDisplayModelName(model)}${model.isUnavailable ? " (Unavailable)" : ""}`
-        : selection.model,
+        : modelNameWithoutOption(entry, selection.model),
     };
   });
   const multipleLabel = selectedEntries
