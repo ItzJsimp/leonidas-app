@@ -27,7 +27,7 @@ The value each setting ships with, and why. Decided on 2026-12-24. **Changed** m
 
 - Sending during a reply: send right now. **Existing installs move from Wait.**
 - When a chat hits a usage limit: pause until the reset. **Changed, Owner** (was Wait for me). It sends nothing by itself.
-- Hand off full chats automatically: on. **Changed, Owner.** A chat at 55 percent context continues in a fresh session. It uses tokens for the brief.
+- Offer a handoff when a chat is full: on. **Changed, Owner.** At 55 percent context, the app asks to continue in a new chat. It uses no tokens until the user accepts.
 - Write a retro before archiving: on. **Changed, Owner.** It runs only for a Claude chat over 200,000 tokens with a warm cache.
 - Fallback model: none (**New**, 2026-12-26). The app cannot guess which second plan the user wants to use.
 - Reasoning effort: the model's own default. A fixed level is wrong for half of the models.

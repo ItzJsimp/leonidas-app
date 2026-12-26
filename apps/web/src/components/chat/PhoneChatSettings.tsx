@@ -1,6 +1,7 @@
 import { ArrowRightLeftIcon, ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Sheet, SheetDescription, SheetPopup, SheetTitle } from "../ui/sheet";
 
@@ -11,6 +12,8 @@ import { Sheet, SheetDescription, SheetPopup, SheetTitle } from "../ui/sheet";
 export function PhoneChatSettings(props: {
   readonly model: string;
   readonly effort: string | null;
+  /** The effort goes under the model, so a bar with more controls still shows the whole name. */
+  readonly stacked?: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onHandoff: () => void;
@@ -29,8 +32,19 @@ export function PhoneChatSettings(props: {
         onClick={() => props.onOpenChange(true)}
         className="flex h-11 min-w-0 items-center gap-1 rounded-lg px-0.5 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="truncate font-medium text-foreground">{props.model}</span>
-        {props.effort ? <span className="text-muted-foreground">{props.effort}</span> : null}
+        <span
+          className={cn(
+            "flex min-w-0",
+            props.stacked ? "flex-col items-start leading-tight" : "items-center gap-1",
+          )}
+        >
+          <span className="max-w-full truncate font-medium text-foreground">{props.model}</span>
+          {props.effort ? (
+            <span className={cn("text-muted-foreground", props.stacked && "text-xs")}>
+              {props.effort}
+            </span>
+          ) : null}
+        </span>
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       </button>
       <Sheet open={props.open} onOpenChange={props.onOpenChange}>
@@ -48,7 +62,7 @@ export function PhoneChatSettings(props: {
             ) : null}
             <Button
               variant="outline"
-              className="h-12 shrink-0"
+              className="mb-3 h-12 shrink-0"
               disabled={props.handoffDisabled}
               onClick={() => {
                 props.onOpenChange(false);

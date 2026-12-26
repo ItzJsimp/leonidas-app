@@ -18,6 +18,7 @@ const base = {
   onLightCopy: () => {},
   handoffUnavailable: false,
   onHandoff: () => {},
+  onHandoffInPlace: () => {},
 };
 
 async function mount() {

@@ -449,7 +449,13 @@ import type { ComposerLayoutSlice } from "./chat/composerLayout";
 import { createPageScrollController, type PageScrollKey } from "./chat/pageScrollController";
 import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
-import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import {
+  CalmHeroHeadline,
+  DRAFT_HERO_GREETING_GAP,
+  DraftHeroHeadline,
+  DraftProjectPicker,
+} from "./chat/DraftHeroHeadline";
+import { DraftStarters } from "./chat/DraftStarters";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
@@ -517,6 +523,11 @@ import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
+import {
+  buildHandoffRequest,
+  continuedFromThreadId,
+  usePendingHandoffStore,
+} from "../lib/handoffToNewChat";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
 import {
@@ -650,6 +661,8 @@ const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 // (unread flips on run completions, which bypass the throttle), so one
 // watermark per interval is plenty.
 const VISIT_DISPATCH_THROTTLE_MS = 10_000;
+/** The row under the message box stays open or closed as the user left it, in every chat. */
+const COMPOSER_OPTIONS_OPEN_KEY = "t3code:composer-options-open";
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 
@@ -1485,6 +1498,20 @@ export default function ChatView(props: ChatViewProps) {
             title: parentSubagentThread?.title ?? "Parent chat",
           },
     [parentSubagentThread?.title, parentSubagentThreadRef],
+  );
+  const continuedFromId = useMemo(() => {
+    const first = serverVisibleTurnItems.find(({ item }) => item.type === "user_message")?.item;
+    return first?.type === "user_message" ? continuedFromThreadId(first.text) : null;
+  }, [serverVisibleTurnItems]);
+  const continuedFromTitle = useThreadShell(
+    continuedFromId === null ? null : scopeThreadRef(environmentId, continuedFromId),
+  )?.title;
+  const continuedFromLink = useMemo(
+    () =>
+      continuedFromId === null
+        ? null
+        : { threadId: continuedFromId, title: continuedFromTitle ?? "Earlier chat" },
+    [continuedFromId, continuedFromTitle],
   );
   const threadError = isServerThread
     ? (localServerError ?? serverRuntime?.lastError ?? null)
@@ -3802,24 +3829,37 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const mountComposerContextStrip = shouldShowComposerContextStrip({
-    isDraftHeroState,
-    persistInActiveThreads: true,
-    hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-    isGitRepo,
-    showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    hostsRestingComposerControls: routeKind === "server",
-  });
-  const showComposerContextStrip = shouldShowComposerContextStrip({
-    isDraftHeroState,
-    persistInActiveThreads: true,
-    hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-    isGitRepo,
-    showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
-  });
+  const [composerOptionsOpen, setComposerOptionsOpen] = useLocalStorage(
+    COMPOSER_OPTIONS_OPEN_KEY,
+    false,
+    Schema.Boolean,
+  );
+  const canShowComposerOptions = activeProject !== null && !showProviderSubagentBar;
+  const mountComposerContextStrip = projectsFirst
+    ? canShowComposerOptions
+    : shouldShowComposerContextStrip({
+        isDraftHeroState,
+        persistInActiveThreads: true,
+        hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+        isGitRepo,
+        showEnvironmentIndicator: showComposerEnvironmentIndicator,
+        hostsRestingComposerControls: routeKind === "server",
+      });
+  const showComposerContextStrip = projectsFirst
+    ? canShowComposerOptions && composerOptionsOpen
+    : shouldShowComposerContextStrip({
+        isDraftHeroState,
+        persistInActiveThreads: true,
+        hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+        isGitRepo,
+        showEnvironmentIndicator: showComposerEnvironmentIndicator,
+        hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
+      });
   const mountComposerModelStrip =
-    routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
+    !projectsFirst &&
+    routeKind === "server" &&
+    !mountComposerContextStrip &&
+    !showProviderSubagentBar;
   const showComposerModelStrip = mountComposerModelStrip && restingComposerControlsVisible;
   const terminalShortcutLabelOptions = useMemo(
     () => ({
@@ -4899,6 +4939,9 @@ export default function ChatView(props: ChatViewProps) {
     if (!interactionModeEnabled) return;
     handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   }, [handleInteractionModeChange, interactionMode, interactionModeEnabled]);
+  const insertStarterPrompt = (prompt: string) => {
+    composerRef.current?.insertTextAtEnd(prompt);
+  };
   const openProviderSetup = useCallback(
     (instanceId?: ProviderInstanceId) => {
       void navigate({
@@ -7166,13 +7209,12 @@ export default function ChatView(props: ChatViewProps) {
   // Commands such as /compact and /goal clear run as their own turn. The draft
   // and its attachments stay local.
   const sendStandaloneCommand = useCallback(
-    async (text: string, failureMessage: string) => {
+    async (text: string, failureMessage: string, messageId = newMessageId()) => {
       if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return false;
       const context = readComposerSendSnapshot();
       if (!context.providerAvailable) return false;
 
       const threadId = activeThread.id;
-      const messageId = newMessageId();
       const createdAt = new Date().toISOString();
       sendInFlightRef.current = true;
       beginLocalDispatch();
@@ -7842,18 +7884,24 @@ export default function ChatView(props: ChatViewProps) {
     () => countHandoffTurns(serverProjection?.runs ?? []),
     [serverProjection?.runs],
   );
-  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffPending = usePendingHandoffStore((store) => routeThreadKey in store.pending);
+  // A handoff is a turn of its own, so it waits while a reply runs.
   const handoffUnavailable =
-    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
-  const onHandoff = () => {
+    phase === "running" ||
+    !isServerThread ||
+    !activeThread ||
+    activeEnvironmentUnavailable ||
+    handoffPending;
+  const noteHandoffBusy = () => {
+    // A plain notice: the thread error banner would show this as an unknown error.
+    if (phase === "running")
+      toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
+  };
+  // Starts a fresh session from a short brief and stays in this chat (/compact).
+  const onHandoffInPlace = () => {
     if (!activeThread) return;
     const threadId = activeThread.id;
-    if (handoffUnavailable) {
-      // A plain notice: the thread error banner would show this as an unknown error.
-      if (phase === "running")
-        toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
-      return;
-    }
+    if (handoffUnavailable) return noteHandoffBusy();
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
@@ -7861,6 +7909,26 @@ export default function ChatView(props: ChatViewProps) {
         threadId,
         error instanceof Error ? error.message : "Could not hand off the chat.",
       );
+    });
+  };
+  const timelineSkills = activeProviderStatus
+    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
+    : EMPTY_PROVIDER_SKILLS;
+  // The agent writes the handoff in this chat. HandoffCoordinator then opens the new chat, unsent.
+  const onHandoff = () => {
+    if (!activeThreadRef) return;
+    if (handoffUnavailable) return noteHandoffBusy();
+    // A project has one Project chat, so its handoff cannot move to another chat.
+    if (inProjectChat) return onHandoffInPlace();
+    const messageId = newMessageId();
+    const { start, remove } = usePendingHandoffStore.getState();
+    start(activeThreadRef, messageId);
+    void sendStandaloneCommand(
+      buildHandoffRequest(timelineSkills.map((skill) => skill.name)),
+      "Could not start the handoff.",
+      messageId,
+    ).then((sent) => {
+      if (!sent) remove(activeThreadRef);
     });
   };
   const handleTurnHandoff = useCallback(
@@ -8139,9 +8207,6 @@ export default function ChatView(props: ChatViewProps) {
     }),
     [composerRef, previewPanelOpen, terminalUiState.terminalOpen, routeKind, phase, view],
   );
-  const timelineSkills = activeProviderStatus
-    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
-    : EMPTY_PROVIDER_SKILLS;
   const threadFindControlsRef = useRef<ThreadFindControls | null>(null);
   const [isThreadFindActive, setIsThreadFindActive] = useState(false);
   const openThreadFind = useCallback(() => threadFindControlsRef.current?.open(), []);
@@ -8393,7 +8458,10 @@ export default function ChatView(props: ChatViewProps) {
       if (command === "composer.branch") {
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) branchToolbarRef.current?.openBranchPicker();
+        if (event.repeat) return;
+        // The branch menu hangs from the row under the box.
+        if (projectsFirst) flushSync(() => setComposerOptionsOpen(true));
+        branchToolbarRef.current?.openBranchPicker();
         return;
       }
 
@@ -8890,10 +8958,17 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
   };
-  const settingsInStrip = shouldHostSettingsInStrip({
-    isDraftHeroState,
-    contextStripVisible: showComposerContextStrip,
-  });
+  const settingsInStrip =
+    projectsFirst ||
+    shouldHostSettingsInStrip({
+      isDraftHeroState,
+      contextStripVisible: showComposerContextStrip,
+    });
+  const composerOptionsRow = useMemo(
+    () =>
+      projectsFirst ? { open: composerOptionsOpen, onOpenChange: setComposerOptionsOpen } : null,
+    [projectsFirst, composerOptionsOpen, setComposerOptionsOpen],
+  );
   const composerLayoutLeadingContext =
     mountComposerContextStrip && (isGitRepo || showComposerEnvironmentIndicator);
   const composerLayout: ComposerLayoutSlice = useMemo(
@@ -8901,6 +8976,7 @@ export default function ChatView(props: ChatViewProps) {
       restingControlsHost: restingComposerControlsHost,
       restingControlsHaveLeadingContext: composerLayoutLeadingContext,
       settingsControlsHost: settingsInStrip ? settingsControlsHost : null,
+      optionsRow: composerOptionsRow,
       onRestingControlsVisibilityChange: setRestingComposerControlsVisible,
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
@@ -8916,6 +8992,7 @@ export default function ChatView(props: ChatViewProps) {
       composerLayoutLeadingContext,
       settingsInStrip,
       settingsControlsHost,
+      composerOptionsRow,
       setRestingComposerControlsVisible,
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
@@ -8937,6 +9014,7 @@ export default function ChatView(props: ChatViewProps) {
     onLightCopy,
     handoffUnavailable,
     onHandoff,
+    onHandoffInPlace,
   });
 
   const onResume = async () => {
@@ -11265,6 +11343,13 @@ export default function ChatView(props: ChatViewProps) {
           ) : null}
           <ChatHeader
             sessionCount={handoffSessionCount}
+            {...(isServerThread && canOperateThread
+              ? {
+                  onHandoff: composerContext.onHandoff,
+                  handoffDisabled: handoffUnavailable,
+                  handoffPending,
+                }
+              : {})}
             keepWarmControls={
               isServerThread ? (
                 <KeepWarmControl
@@ -11332,11 +11417,13 @@ export default function ChatView(props: ChatViewProps) {
             key={routeThreadKey}
             chatKey={routeThreadKey}
             session={handoffSessionCount}
+            offerWhenFull={settings.autoHandoff && !inProjectChat}
+            pending={handoffPending}
             contextWindow={usageSinceHandoff(
               activeContextWindow,
               briefHandoffs.at(-1)?.createdAt ?? null,
             )}
-            {...(handoffUnavailable ? {} : { onHandoff })}
+            {...(handoffUnavailable ? {} : { onHandoff: composerContext.onHandoff })}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -11484,6 +11571,7 @@ export default function ChatView(props: ChatViewProps) {
                       }
                       onOpenThread={onOpenRelatedThread}
                       parentThreadLink={paintOnlyDisplayedTimeline ? null : parentThreadLink}
+                      continuedFromLink={paintOnlyDisplayedTimeline ? null : continuedFromLink}
                       onForkFromRun={paintOnlyDisplayedTimeline ? async () => {} : onForkFromRun}
                       onRollbackCheckpoint={onTimelineRollbackCheckpoint}
                       supportsConversationRollback={
@@ -11601,11 +11689,18 @@ export default function ChatView(props: ChatViewProps) {
                             : { paddingBottom: DRAFT_HERO_GREETING_GAP }
                         }
                       >
-                        <DraftHeroHeadline
-                          draftId={draftId}
-                          activeProjectRef={activeProjectRef}
-                          activeProjectTitle={activeProject?.title ?? null}
-                        />
+                        {projectsFirst ? (
+                          <CalmHeroHeadline />
+                        ) : (
+                          <DraftHeroHeadline
+                            draftId={draftId}
+                            activeProjectRef={activeProjectRef}
+                            activeProjectTitle={activeProject?.title ?? null}
+                          />
+                        )}
+                        {draftId ? (
+                          <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
+                        ) : null}
                       </div>
                     </div>
                   ) : null}
@@ -11620,7 +11715,14 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ComposerSurface.Shell
                       contextStrip={
-                        !isMobileViewport && (showComposerContextStrip || showComposerModelStrip)
+                        projectsFirst
+                          ? showComposerContextStrip
+                          : !isMobileViewport &&
+                            (showComposerContextStrip || showComposerModelStrip)
+                      }
+                      // A phone gives the two lines of options the full width.
+                      className={
+                        projectsFirst ? "max-sm:[--chat-composer-drawer-inset:0px]" : undefined
                       }
                     >
                       <ComposerSurface.Host
@@ -11675,8 +11777,23 @@ export default function ChatView(props: ChatViewProps) {
                           />
                           {!composerMounted ? null : (
                             <ChatComposer
+                              projectPicker={
+                                projectsFirst && isDraftHeroState ? (
+                                  <DraftProjectPicker
+                                    draftId={draftId}
+                                    activeProjectRef={activeProjectRef}
+                                    activeProjectTitle={activeProject?.title ?? null}
+                                  />
+                                ) : null
+                              }
                               idlePlaceholder={
-                                inProjectChat ? "Ask for anything in this project" : undefined
+                                projectsFirst
+                                  ? inProjectChat && activeProject
+                                    ? `Message ${activeProject.title}`
+                                    : "Ask anything"
+                                  : inProjectChat
+                                    ? "Ask for anything in this project"
+                                    : undefined
                               }
                               session={composerSession}
                               attachments={composerAttachments}
@@ -11813,7 +11930,10 @@ export default function ChatView(props: ChatViewProps) {
                               onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}
                               phoneWorkspaceRows={
-                                isMobileViewport && mountComposerContextStrip && activeThread ? (
+                                !projectsFirst &&
+                                isMobileViewport &&
+                                mountComposerContextStrip &&
+                                activeThread ? (
                                   <div className="flex flex-col">
                                     {(["workspace", "branch"] as const).map((section) => (
                                       <div
@@ -11885,7 +12005,7 @@ export default function ChatView(props: ChatViewProps) {
                           )}
                         </div>
                       </ComposerSurface.Host>
-                      <div className="min-h-0 max-sm:hidden">
+                      <div className={cn("min-h-0", !projectsFirst && "max-sm:hidden")}>
                         <div
                           data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                           className="relative z-0"
@@ -11943,9 +12063,11 @@ export default function ChatView(props: ChatViewProps) {
                                     : undefined
                                 }
                                 availableEnvironments={logicalProjectEnvironments}
-                                composerControlsHostRef={setRestingComposerControlsHost}
-                                // A phone keeps the settings in its sheet, not under the card.
-                                {...(isMobileViewport
+                                {...(projectsFirst
+                                  ? { optionsRow: isMobileViewport ? "grid" : "line" }
+                                  : { composerControlsHostRef: setRestingComposerControlsHost })}
+                                // Without the options row, a phone keeps the settings in its sheet.
+                                {...(isMobileViewport && !projectsFirst
                                   ? {}
                                   : { settingsControlsHostRef: setSettingsControlsHost })}
                                 contextStripVisible={showComposerContextStrip}

@@ -398,7 +398,7 @@ export function ContextWindowMeter(props: {
                     description={
                       handoffDisabled
                         ? "Available after the reply finishes."
-                        : "Continue in a fresh session that starts from a short brief."
+                        : "The agent writes a handoff, then a new chat opens. You send it."
                     }
                     disabled={handoffDisabled}
                     onClick={startHandoff}

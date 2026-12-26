@@ -1022,9 +1022,9 @@ Route `/settings/threads`. Defaults for new chats, how chats finish, helper agen
 - Verdict: MERGE (see above). Also remove the duplicate in the inbox window.
 - Unclear: yes. "Above" breaks when rows move.
 
-### Hand off full chats automatically
+### Offer a handoff when a chat is full
 
-- Label and helper: "Hand off full chats automatically". "When a reply ends with the context 55% full, hand the chat off to a fresh session with a short brief. Off unless you turn it on."
+- Label and helper: "Offer a handoff when a chat is full". "At 55% full, the app asks to continue in a new chat."
 - Control: switch. Default: off. Server (per computer). Key `autoHandoff`.
 - Does: Proof: `apps/server/src/orchestration-v2/IdleCompactionService.ts:234`.
 - Verdict: KEEP off. It changes the session under the user. Related keys `compactIdleThreads` and `retroIdleThreads` have no UI row (see the dead-keys list).

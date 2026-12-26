@@ -6,7 +6,7 @@ import {
   type ScopedThreadRef,
   type ServerProviderModel,
 } from "@t3tools/contracts";
-import { GaugeIcon } from "lucide-react";
+import { ChevronDownIcon, GaugeIcon } from "lucide-react";
 import { memo } from "react";
 import { cn } from "~/lib/utils";
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
@@ -264,8 +264,6 @@ export const TraitsPicker = memo(function TraitsPicker({
   disabled = false,
   ...persistence
 }: TraitsPickerProps & TraitsPersistence) {
-  const composerFloatingLayerProps = useComposerMenuProps();
-  const [isMenuOpen, setIsMenuOpen] = useComposerMenuState(hidden || disabled);
   // Settings pickers edit saved explicit defaults, so global defaultReasoningEffort does not apply.
   const traits = resolveModelTraits({
     provider,
@@ -280,12 +278,57 @@ export const TraitsPicker = memo(function TraitsPicker({
     planModeEnabled,
   });
 
+  return (
+    <TraitsMenu
+      traits={traits}
+      {...(instanceId ? { instanceId } : {})}
+      model={model}
+      onPromptChange={onPromptChange}
+      triggerClassName={triggerClassName}
+      isComposerOwned={isComposerOwned}
+      size={size}
+      hidden={hidden}
+      disabled={disabled}
+      {...persistence}
+    />
+  );
+});
+
+/** The effort menu for traits that the caller already resolved, such as the message box. */
+export const TraitsMenu = memo(function TraitsMenu({
+  traits,
+  instanceId,
+  model,
+  onPromptChange,
+  triggerClassName,
+  isComposerOwned,
+  size = "sm",
+  hidden = false,
+  disabled = false,
+  ...persistence
+}: {
+  traits: ModelTraits;
+  instanceId?: ProviderInstanceId;
+  model: string | null | undefined;
+  onPromptChange: (prompt: string) => void;
+  triggerClassName?: string | undefined;
+  isComposerOwned?: boolean | undefined;
+  size?: ComposerControlSize;
+  hidden?: boolean;
+  disabled?: boolean;
+} & TraitsPersistence) {
+  const composerFloatingLayerProps = useComposerMenuProps();
+  const [isMenuOpen, setIsMenuOpen] = useComposerMenuState(hidden || disabled);
+
   if (!traits.hasAnyControls) {
     return null;
   }
 
-  const triggerLabel = traits.triggerLabel;
-  const isCodexStyle = provider === "codex";
+  // The message box names the speed on its model button already.
+  const triggerLabel = isComposerOwned
+    ? (traits.effortLabel ?? traits.triggerLabel)
+    : traits.triggerLabel;
+  const isCodexStyle = traits.provider === "codex";
 
   return (
     <Menu
@@ -341,6 +384,7 @@ export const TraitsPicker = memo(function TraitsPicker({
               <span data-composer-control-label>{triggerLabel}</span>
             </>
           )}
+          {isComposerOwned ? <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" /> : null}
         </TooltipTrigger>
         <TooltipPopup side="top">{triggerLabel}</TooltipPopup>
       </Tooltip>

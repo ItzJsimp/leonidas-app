@@ -71,7 +71,7 @@ _Avoid_: banner, toast
 ### Handoffs and prompt cache
 
 **Handoff**:
-A transfer of work to a fresh AI, with a short summary of the goal, state and next steps. The app does it inside one chat, and a file in `handoff-docs/` does it between chats.
+A transfer of work to a new chat. The agent writes a handoff document and a resume prompt, and the app opens a new chat with that prompt, unsent. `/compact` and a Project chat stay in one chat and start a new session instead.
 _Avoid_: compaction
 
 **Handoff brief**:
