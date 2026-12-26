@@ -28,6 +28,10 @@ One stretch of a chat between handoffs. A chat can hold several sessions.
 **Turn**:
 One message from the user and all the work the agent does to answer it.
 
+**What's next**:
+The section after TL;DR in a reply's card: the one next event in the chat and who does it, or that nothing is left.
+_Avoid_: Next line, next steps, next actions
+
 **Thread search**:
 The search across all chats, from the command palette or the sidebar.
 _Avoid_: thread find
