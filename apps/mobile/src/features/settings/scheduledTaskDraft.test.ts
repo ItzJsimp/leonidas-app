@@ -310,6 +310,11 @@ describe("editing scheduled task branch settings", () => {
   });
 });
 
+it("starts a new task on Auto and keeps the saved mode of an old one", () => {
+  expect(createDraft(null, null).runtimeMode).toBe("auto");
+  expect(editDraft(legacyTask).runtimeMode).toBe("full-access");
+});
+
 it("continues to default newly created tasks to origin", () => {
   expect(createDraft(null, null).startFromOrigin).toBe(true);
 });

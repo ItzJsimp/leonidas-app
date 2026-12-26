@@ -859,55 +859,67 @@ export const layer = Layer.effect(
               // A webhook prompt was rendered from the row when the request arrived.
               const prompt = webhook?.prompt ?? active.prompt;
 
+              const launchInNewThread = (runtimeMode: ScheduledTask["runtimeMode"]) =>
+                threadLaunch
+                  .launch({
+                    commandId,
+                    projectId: active.projectId,
+                    title: seedTitle(active.title),
+                    modelSelection: active.modelSelection,
+                    // Whoever can reach a webhook sender writes part of its prompt, so a
+                    // webhook run never gets full access; it waits for approval instead.
+                    runtimeMode:
+                      webhook !== undefined && runtimeMode === "full-access"
+                        ? "approval-required"
+                        : runtimeMode,
+                    interactionMode: active.interactionMode,
+                    workspaceStrategy: active.workspaceStrategy,
+                    initialMessage: {
+                      messageId,
+                      scheduledTaskId: active.id,
+                      text: prompt,
+                      attachments: [],
+                    },
+                    createdBy: active.createdBy,
+                    creationSource: active.creationSource,
+                  })
+                  .pipe(Effect.map((launched) => launched.threadId));
+              // The stored selection only seeds fresh threads. A bound run
+              // follows the thread's current provider, so it passes none.
+              const sendToBoundThread = (threadId: ThreadId) =>
+                threadManagement
+                  .sendToThread({
+                    projectId: active.projectId,
+                    commandId,
+                    threadId,
+                    messageId,
+                    scheduledTaskId: active.id,
+                    text: prompt,
+                    attachments: [],
+                    mode: "queue",
+                    createdBy: active.createdBy,
+                    creationSource: active.creationSource,
+                  })
+                  .pipe(Effect.as(threadId));
+              const boundThreadId =
+                active.threadId === null ? null : ThreadId.make(active.threadId);
               // Effect.exit (not Effect.result) so defects and interruptions in the
               // dispatch are also captured and recorded as a failed run instead of
               // aborting before markCompleted.
-              const result =
-                active.threadId === null
-                  ? yield* Effect.exit(
-                      threadLaunch
-                        .launch({
-                          commandId,
-                          projectId: active.projectId,
-                          title: seedTitle(active.title),
-                          modelSelection: active.modelSelection,
-                          // Whoever can reach a webhook sender writes part of its prompt, so a
-                          // webhook run never gets full access; it waits for approval instead.
-                          runtimeMode:
-                            webhook !== undefined && active.runtimeMode === "full-access"
-                              ? "approval-required"
-                              : active.runtimeMode,
-                          interactionMode: active.interactionMode,
-                          workspaceStrategy: active.workspaceStrategy,
-                          initialMessage: {
-                            messageId,
-                            scheduledTaskId: active.id,
-                            text: prompt,
-                            attachments: [],
-                          },
-                          createdBy: active.createdBy,
-                          creationSource: active.creationSource,
-                        })
-                        .pipe(Effect.map((launched) => launched.threadId)),
-                    )
-                  : yield* Effect.exit(
-                      // The stored selection only seeds fresh threads. A bound run
-                      // follows the thread's current provider, so it passes none.
-                      threadManagement
-                        .sendToThread({
-                          projectId: active.projectId,
-                          commandId,
-                          threadId: ThreadId.make(active.threadId),
-                          messageId,
-                          scheduledTaskId: active.id,
-                          text: prompt,
-                          attachments: [],
-                          mode: "queue",
-                          createdBy: active.createdBy,
-                          creationSource: active.creationSource,
-                        })
-                        .pipe(Effect.as(ThreadId.make(active.threadId))),
-                    );
+              const result = yield* Effect.exit(
+                Effect.gen(function* () {
+                  if (boundThreadId === null) return yield* launchInNewThread(active.runtimeMode);
+                  if (webhook !== undefined) {
+                    // Apply the same access rule to every automation that another app starts.
+                    // The chat keeps the mode its user chose.
+                    const bound = yield* threadManagement.getThreadShell(boundThreadId);
+                    if (bound?.runtimeMode === "full-access") {
+                      return yield* launchInNewThread(bound.runtimeMode);
+                    }
+                  }
+                  return yield* sendToBoundThread(boundThreadId);
+                }),
+              );
 
               const runSucceeded = result._tag === "Success";
               if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);

@@ -117,7 +117,7 @@ export function webAddress(text: string): string | null {
   }
 }
 
-/** The scheduled task a job saves. */
+/** The scheduled task a job saves. It never starts with full access. */
 export function scheduledJobInput(options: {
   readonly title: string;
   readonly prompt: string;
@@ -128,6 +128,7 @@ export function scheduledJobInput(options: {
 }): ScheduledTaskUpsertInput {
   return {
     ...options,
+    runtimeMode: options.runtimeMode === "full-access" ? "auto" : options.runtimeMode,
     enabled: true,
     threadId: null,
     workspaceStrategy: { type: "root" },

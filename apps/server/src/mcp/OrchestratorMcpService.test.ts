@@ -13,6 +13,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ScheduledTask,
   ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
   type TaskBoardCardCreateInput,
   type TaskBoardCardUpdateInput,
   TaskBoardOperationError,
@@ -2912,6 +2913,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       tasks: ReadonlyArray<ScheduledTask>,
       boundThread: OrchestrationV2ThreadShell | null,
       upserted: Ref.Ref<number>,
+      inputs: Array<ScheduledTaskUpsertInput> = [],
     ) =>
       layerOrchestratorService.pipe(
         Layer.provide(
@@ -2927,13 +2929,22 @@ describe("OrchestratorMcpService provider resolution", () => {
             Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
               list: () => Effect.succeed([]),
             }),
-            noProjects,
+            Layer.mock(ProjectService.ProjectService)({
+              getById: () =>
+                Effect.succeedSome({
+                  id: projectId,
+                  defaultModelSelection: tasks[0]!.modelSelection,
+                } as never),
+            }),
             Layer.mock(TaskBoardService.TaskBoardService)({}),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(ScheduledTaskService.ScheduledTaskService)({
               list: () => Effect.succeed({ tasks }),
-              upsert: () =>
-                Ref.update(upserted, (count) => count + 1).pipe(Effect.as({ task: tasks[0]! })),
+              upsert: (input) =>
+                Ref.update(upserted, (count) => count + 1).pipe(
+                  Effect.tap(() => Effect.sync(() => inputs.push(input))),
+                  Effect.as({ task: tasks[0]! }),
+                ),
             }),
           ),
         ),
@@ -3030,6 +3041,47 @@ describe("OrchestratorMcpService provider resolution", () => {
           Effect.provide(service([task({})], null, upserted)),
         );
         assert.equal(listed.tasks[0]?.webhookUrl, undefined);
+      }),
+    );
+
+    it.effect.each([
+      ["full-access", "auto"],
+      ["auto-accept-edits", "auto-accept-edits"],
+      ["approval-required", "approval-required"],
+    ] as const)("saves a new task from a %s caller as %s", ([access, saved]) =>
+      Effect.gen(function* () {
+        const inputs: Array<ScheduledTaskUpsertInput> = [];
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(service([task({})], null, yield* Ref.make(0), inputs)),
+        );
+        yield* mcp.scheduleTask(
+          { ...supervisedClient, client: { ...supervisedClient.client!, access } },
+          {
+            projectId,
+            prompt: "Check the build",
+            schedule: { type: "interval", everyMs: 60_000 },
+          },
+        );
+        assert.equal(inputs[0]?.runtimeMode, saved);
+      }),
+    );
+
+    it.effect("keeps full access when only the title of an old task changes", () =>
+      Effect.gen(function* () {
+        const inputs: Array<ScheduledTaskUpsertInput> = [];
+        const old = task({ runtimeMode: "full-access" });
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(service([old], null, yield* Ref.make(0), inputs)),
+        );
+        yield* mcp.updateScheduledTask(
+          {
+            ...supervisedClient,
+            client: { ...supervisedClient.client!, access: "full-access" },
+          },
+          { scheduledTaskId: old.id, title: "Renamed" },
+        );
+        assert.equal(inputs[0]?.title, "Renamed");
+        assert.equal(inputs[0]?.runtimeMode, "full-access");
       }),
     );
 
