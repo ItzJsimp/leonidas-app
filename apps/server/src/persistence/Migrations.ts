@@ -77,6 +77,7 @@ import Migration0071 from "./Migrations/071_WebhookDedupe.ts";
 import Migration0072 from "./Migrations/072_ThreadSearchIndex.ts";
 import Migration0073 from "./Migrations/073_ThreadDigests.ts";
 import Migration0074 from "./Migrations/074_ThreadDeepNotes.ts";
+import Migration0075 from "./Migrations/075_ProjectionProjectsSharedFolder.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -157,6 +158,7 @@ export const migrationEntries = [
   [72, "ThreadSearchIndex", Migration0072],
   [73, "ThreadDigests", Migration0073],
   [74, "ThreadDeepNotes", Migration0074],
+  [75, "ProjectionProjectsSharedFolder", Migration0075],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

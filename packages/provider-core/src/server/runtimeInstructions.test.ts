@@ -218,6 +218,9 @@ describe("buildRuntimeInstructions home agent block", () => {
   it("adds the Home block last, and nothing for a plain chat", () => {
     const block = "<home_agent>\nYou are the Home chat.\n</home_agent>";
     const home = buildRuntimeInstructions({ harness: "Claude Code", homeAgent: block });
+    expect(
+      buildRuntimeInstructions({ harness: "Claude Code", projectContext: "<project_folder>x" }),
+    ).toContain("\n\n<project_folder>x");
     expect(home.endsWith(block)).toBe(true);
     expect(buildRuntimeInstructions({ harness: "Claude Code" })).not.toContain("<home_agent>");
   });

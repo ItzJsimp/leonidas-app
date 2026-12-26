@@ -821,6 +821,7 @@ export function buildCodexTurnStartParams(input: {
               ...(effort == null ? {} : { reasoningEffort: effort }),
               replyStyle: input.runtimePolicy.replyStyle,
               homeAgent: input.runtimePolicy.homeAgent,
+              projectContext: input.runtimePolicy.projectContext,
             },
             {
               browser: input.browserToolsAvailable ?? true,

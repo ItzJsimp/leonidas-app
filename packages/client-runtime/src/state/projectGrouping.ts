@@ -68,33 +68,35 @@ function deriveRepositoryRelativeProjectPath(
   return normalizedProjectPath.slice(rootPrefix.length).replaceAll("\\", "/");
 }
 
+type PhysicalProject = Pick<
+  EnvironmentProject,
+  "environmentId" | "id" | "workspaceRoot" | "sharesFolder"
+>;
+
 export function derivePhysicalProjectKeyFromPath(environmentId: string, cwd: string): string {
   return `${environmentId}:${normalizeProjectPathForComparison(cwd)}`;
 }
 
-export function derivePhysicalProjectKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
-  return derivePhysicalProjectKeyFromPath(project.environmentId, project.workspaceRoot);
+export function derivePhysicalProjectKey(project: PhysicalProject): string {
+  const key = derivePhysicalProjectKeyFromPath(project.environmentId, project.workspaceRoot);
+  // The folder's first project keeps the plain key, so saved order and overrides still match.
+  return project.sharesFolder === true ? `${key}\0${project.id}` : key;
 }
 
 /** @public Re-exported by the web logical project module. */
-export function deriveProjectGroupingOverrideKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
+export function deriveProjectGroupingOverrideKey(project: PhysicalProject): string {
   return derivePhysicalProjectKey(project);
 }
 
-export function getProjectOrderKey(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-): string {
+export function getProjectOrderKey(project: PhysicalProject): string {
   return derivePhysicalProjectKey(project);
 }
 
 export function resolveProjectGroupingMode(
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
+  project: PhysicalProject,
   settings: ProjectGroupingSettings,
 ): SidebarProjectGroupingMode {
+  if (project.sharesFolder === true) return "separate";
   return (
     settings.sidebarProjectGroupingOverrides?.[deriveProjectGroupingOverrideKey(project)] ??
     settings.sidebarProjectGroupingMode
@@ -130,7 +132,7 @@ function deriveRepositoryScopedKey(
 export function deriveLogicalProjectKey(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    "environmentId" | "id" | "workspaceRoot" | "sharesFolder" | "repositoryIdentity" | "isScratch"
   >,
   options?: {
     readonly groupingMode?: SidebarProjectGroupingMode;
@@ -139,7 +141,7 @@ export function deriveLogicalProjectKey(
 ): string {
   if (options?.groupScratchProjects && project.isScratch) return SCRATCH_PROJECT_SCOPE_KEY;
   const groupingMode = options?.groupingMode ?? "repository";
-  if (groupingMode === "separate") {
+  if (groupingMode === "separate" || project.sharesFolder === true) {
     return derivePhysicalProjectKey(project);
   }
 
@@ -153,7 +155,7 @@ export function deriveLogicalProjectKey(
 export function deriveLogicalProjectKeyFromSettings(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    "environmentId" | "id" | "workspaceRoot" | "sharesFolder" | "repositoryIdentity" | "isScratch"
   >,
   settings: ProjectGroupingSettings,
   options?: { readonly groupScratchProjects?: boolean },
@@ -169,7 +171,7 @@ export function resolveScratchProjectScopeKey(
   projects: ReadonlyArray<
     Pick<
       EnvironmentProject,
-      "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+      "environmentId" | "id" | "workspaceRoot" | "sharesFolder" | "repositoryIdentity" | "isScratch"
     >
   >,
   settings: ProjectGroupingSettings = {

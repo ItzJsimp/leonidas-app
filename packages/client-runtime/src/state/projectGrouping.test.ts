@@ -338,6 +338,23 @@ describe("buildProjectGroups", () => {
     expect(groups.map((group) => group.label)).toEqual(["t3code", "t3code-2", "t3code-3"]);
   });
 
+  it.each(["repository", "repository_path", "separate"] as const)(
+    "gives each project in a shared folder its own row in %s mode",
+    (mode) => {
+      const first = makeProject("aios", "/work/aios");
+      const second = makeProject("finances", "/work/aios", {
+        sharesFolder: true,
+        updatedAt: "2027-01-01T00:00:00.000Z",
+      });
+      const groups = buildProjectGroups({ projects: [first, second], settings: settings(mode) });
+      expect(groups.map((group) => group.representative.id)).toEqual(["aios", "finances"]);
+      expect(groups.map((group) => group.memberProjectRefs.length)).toEqual([1, 1]);
+      expect(groups[0]!.key).toBe(deriveLogicalProjectKeyFromSettings(first, settings(mode)));
+      expect(groups[1]!.key).toBe(deriveLogicalProjectKeyFromSettings(second, settings(mode)));
+      expect(derivePhysicalProjectKey(first)).toBe("environment:/work/aios");
+    },
+  );
+
   it("applies a physical-project override without dropping its siblings", () => {
     const first = makeProject("t3code", "/work/t3code");
     const second = makeProject("t3code-2", "/work/t3code-2");
