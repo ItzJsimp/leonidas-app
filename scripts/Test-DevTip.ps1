@@ -43,6 +43,11 @@ $vp = Join-Path $Worktree 'node_modules/.bin/vp.cmd'
 # process tree by the PID we started, then report no result. 2026-12-01: one hung run blocked every entry.
 $TestRunMinutes = 40
 function Invoke-VitestLimited([string]$report, [string[]]$files) {
+    # Every web test run claims the e2e ports, so a run in another worktree would stop this one at startup.
+    $ports = foreach ($i in 1, 2) { [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0) }
+    $ports | ForEach-Object Start
+    $env:LEONIDAS_E2E_BROWSER_PORT, $env:LEONIDAS_E2E_SERVER_PORT = $ports | ForEach-Object { $_.LocalEndpoint.Port }
+    $ports | ForEach-Object Stop
     $log = [System.IO.Path]::GetTempFileName()
     try {
         $run = Start-Process -FilePath $vp -ArgumentList (@('test', 'run', '--reporter=json', "--outputFile=$report") + $files) `
