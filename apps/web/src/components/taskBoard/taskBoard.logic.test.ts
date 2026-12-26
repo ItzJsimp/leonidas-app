@@ -218,6 +218,12 @@ describe("sortTasks", () => {
     expect(ids("title")).toEqual(["b", "a", "c"]);
     expect(tasks.map((t) => t.id)).toEqual(["a", "b", "c"]);
   });
+
+  it("puts ranked rows first under Manual, then the rest by priority", () => {
+    expect(sortTasks(tasks, "manual", { a: 1 }).map((t) => t.id)).toEqual(["a", "c", "b"]);
+    expect(sortTasks(tasks, "manual", { b: 2, a: 3 }).map((t) => t.id)).toEqual(["b", "a", "c"]);
+    expect(ids("manual")).toEqual(ids("priority"));
+  });
 });
 
 describe("groupBySection", () => {

@@ -62,6 +62,8 @@ import { TaskRoadmapView } from "./TaskRoadmap";
 import leonidasRoadmap from "../../../../../project-roadmap.json";
 import type { TaskContext } from "./taskBoard.types";
 import type { TaskSort, TaskView } from "./taskBoard.logic";
+import { movedOrder, moveRank, rerank } from "./taskRank.logic";
+import type { RowMove } from "./useRowReorder";
 import {
   DEFAULT_TASKS_PREFS,
   openModeFor,
@@ -267,11 +269,12 @@ export function TasksPage() {
         sort: "due",
         groupBy: "none",
         openIn: prefs.openIn,
+        ranks: prefs.ranks,
       });
       setQuery("");
       setSelectedId(null);
     },
-    [patchPrefs, prefs.openIn],
+    [patchPrefs, prefs.openIn, prefs.ranks],
   );
   const openList = useCallback(
     (list: FocusList) => {
@@ -424,6 +427,23 @@ export function TasksPage() {
     inbox: prefs.focus === "inbox" ? { open: allOpen, onShowAll: () => selectFocus("all") } : null,
   };
 
+  // A row move switches to the Manual sort and is one undo step. From another sort, the whole
+  // group keeps the order on screen; from Manual, only the rows that need a rank get one.
+  const moveRow: RowMove = (orderedIds, id, index) => {
+    const before = { sort: prefs.sort, ranks: prefs.ranks };
+    const next = {
+      sort: "manual" as const,
+      ranks:
+        prefs.sort === "manual"
+          ? moveRank(prefs.ranks, orderedIds, id, index)
+          : rerank(prefs.ranks, movedOrder(orderedIds, id, index)),
+    };
+    patchPrefs(next);
+    undo.record("Moved row", {
+      undo: async () => (patchPrefs(before), true),
+      redo: async () => (patchPrefs(next), true),
+    });
+  };
   // A width or order change is one undo step, so Ctrl+Z and the toast revert it.
   const changeLayout = (label: string, next: ColumnLayout) => {
     const view = prefs.view;
@@ -534,6 +554,8 @@ export function TasksPage() {
       <TaskListView
         tasks={board.visibleTasks}
         sections={board.sections}
+        manual={prefs.sort === "manual"}
+        onMoveRow={moveRow}
         // Search hits show as one flat list so none hide inside a folded group.
         groupBy={prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy}
         overrides={groupFold}
@@ -560,6 +582,7 @@ export function TasksPage() {
         onLayoutChange={changeLayout}
         sort={prefs.sort}
         onSort={sortBy}
+        onMoveRow={moveRow}
         context={context}
         actions={actions}
         selectedId={selectedId}
@@ -603,6 +626,7 @@ export function TasksPage() {
           groupBy: prefs.groupBy === "state" && query.trim() ? "none" : prefs.groupBy,
           team: context.team,
           now: context.now,
+          manual: prefs.sort === "manual",
         }),
         groupFold,
       )
@@ -723,7 +747,7 @@ export function TasksPage() {
                   activeId={savedActive?.id ?? null}
                   onPick={(view) => {
                     setQuery("");
-                    setPrefs(savedViewPrefs(view));
+                    setPrefs({ ...savedViewPrefs(view), ranks: prefs.ranks });
                     setSelectedId(null);
                   }}
                   onRemove={(view) => saved.remove(view.id)}

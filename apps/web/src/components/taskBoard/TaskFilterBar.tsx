@@ -68,6 +68,7 @@ const SORT_LABELS: Record<TaskSort, string> = {
   updated: "Recently updated",
   due: "Due date",
   title: "Title",
+  manual: "Manual",
 };
 const GROUP_LABELS: Record<TaskListGroupBy, string> = {
   state: "State",
@@ -360,11 +361,14 @@ export const TaskControls = memo(function TaskControls(props: {
                 <MenuRadioGroup
                   value={prefs.sort}
                   onValueChange={(value) => {
-                    // A sort ends the do-next grouping, which has its own order (as a column-header sort does).
+                    // A sort ends the do-next grouping, which has its own order (as a column-header sort
+                    // does). Manual keeps it: rows move inside each group.
                     if (value in SORT_LABELS)
                       onPrefsChange({
                         sort: value as TaskSort,
-                        ...(prefs.groupBy === "state" ? { groupBy: "none" as const } : {}),
+                        ...(prefs.groupBy === "state" && value !== "manual"
+                          ? { groupBy: "none" as const }
+                          : {}),
                       });
                   }}
                 >
