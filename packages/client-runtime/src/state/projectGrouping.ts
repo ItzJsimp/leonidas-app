@@ -80,7 +80,8 @@ export function derivePhysicalProjectKeyFromPath(environmentId: string, cwd: str
 export function derivePhysicalProjectKey(project: PhysicalProject): string {
   const key = derivePhysicalProjectKeyFromPath(project.environmentId, project.workspaceRoot);
   // The folder's first project keeps the plain key, so saved order and overrides still match.
-  return project.sharesFolder === true ? `${key}\0${project.id}` : key;
+  // The key goes in addresses, and the router drops control characters from those.
+  return project.sharesFolder === true ? `${key}#${project.id}` : key;
 }
 
 /** @public Re-exported by the web logical project module. */

@@ -315,6 +315,7 @@ import {
   CheckCircle2Icon,
   MessageCircleIcon,
   PaperclipIcon,
+  SettingsIcon,
   ChevronDownIcon,
   DownloadIcon,
   GitBranchIcon,
@@ -1943,17 +1944,16 @@ export default function ChatView(props: ChatViewProps) {
     [activeProjectRef, handleNewThread],
   );
   const projectGroupingSettings = selectProjectGroupingSettings(settings);
-  const activeDraftLogicalProjectKey =
-    !isServerThread && activeProject
-      ? deriveLogicalProjectKeyFromSettings(activeProject, projectGroupingSettings)
-      : undefined;
-  const handleOpenDraftProjectSettings = useCallback(() => {
-    if (!activeDraftLogicalProjectKey) return;
+  const activeLogicalProjectKey = activeProject
+    ? deriveLogicalProjectKeyFromSettings(activeProject, projectGroupingSettings)
+    : undefined;
+  const openProjectSettings = useCallback(() => {
+    if (!activeLogicalProjectKey) return;
     void navigate({
       to: "/projects/$projectKey",
-      params: { projectKey: activeDraftLogicalProjectKey },
+      params: { projectKey: activeLogicalProjectKey },
     });
-  }, [activeDraftLogicalProjectKey, navigate]);
+  }, [activeLogicalProjectKey, navigate]);
   const activeEnvironmentShell = useEnvironmentQuery(
     activeThread ? environmentShell.stateAtom(activeThread.environmentId) : null,
   );
@@ -11071,6 +11071,24 @@ export default function ChatView(props: ChatViewProps) {
   } satisfies PanelLayoutControlsProps;
   const panelToggleControls = (
     <div className="flex h-full shrink-0 items-center gap-1">
+      {/* On a phone, the menu of the chat title has this instead. */}
+      {inProjectChat && activeLogicalProjectKey && !isMobileViewport && !inOwnWindow ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Project settings"
+                onClick={openProjectSettings}
+              />
+            }
+          >
+            <SettingsIcon />
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">Project settings</TooltipPopup>
+        </Tooltip>
+      ) : null}
       <PanelLayoutControls
         {...panelToggleControlProps}
         // A phone has no room for two panes or a terminal, and the chip under the header already
@@ -11239,8 +11257,8 @@ export default function ChatView(props: ChatViewProps) {
               isElectron && reserveTitleBarControlInset && !inlineRightPanelOwnsTitleBar
             }
             onNewThreadInProject={handleNewThreadInActiveProject}
-            {...(activeDraftLogicalProjectKey
-              ? { onOpenProjectSettings: handleOpenDraftProjectSettings }
+            {...(!isServerThread && activeLogicalProjectKey
+              ? { onOpenProjectSettings: openProjectSettings }
               : {})}
           />
           {/* Positioned out of flow, so they follow the header in DOM order: Tab reaches the
