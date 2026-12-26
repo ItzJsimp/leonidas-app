@@ -340,12 +340,8 @@ export const DataRow = memo(function DataRow(props: RowProps) {
             <ProjectFace name={props.projectName} />
             <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
             {gates}
+            {move}
           </div>
-          {move ? (
-            <div role="cell" className="flex justify-end">
-              {move}
-            </div>
-          ) : null}
         </div>
       </div>
     );
