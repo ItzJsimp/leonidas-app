@@ -16,7 +16,7 @@ const TOOLBAR = [
   ["arrow", "Arrow", "Drag to draw an arrow"],
   ["box", "Box", "Drag to draw a box"],
   ["blur", "Blur", "Drag to hide private details"],
-  ["undo", "Undo", "Remove the last mark (Ctrl+Z)"],
+  ["undo", "Undo", "Remove the last mark (Ctrl+Z or Cmd+Z)"],
 ]
   .map(
     ([id, label, title]) =>
