@@ -37,41 +37,69 @@ export function useRecordBlockCopy(): (text: string) => void {
   };
 }
 
-/** The lasting "✓ 2" beside a copy button. Renders nothing for a block nobody copied. */
-export function BlockCopyCount({ text }: { text: string }) {
+type CopyButtonProps = {
+  text: string;
+  label: string;
+  /** True for the short moment after a click. */
+  flashing: boolean;
+  onClick: () => void;
+};
+
+/** A block's copy button. A copied block keeps a check, and the hover card says how often. */
+export function BlockCopyButton(props: CopyButtonProps) {
   const threadRef = use(BlockCopyScope);
-  return threadRef === null ? null : <ThreadBlockCopyCount threadRef={threadRef} text={text} />;
+  return threadRef === null ? (
+    <CopyButtonView {...props} />
+  ) : (
+    <CountedCopyButton {...props} threadRef={threadRef} />
+  );
 }
 
-function ThreadBlockCopyCount({ threadRef, text }: { threadRef: ScopedThreadRef; text: string }) {
+function CountedCopyButton({
+  threadRef,
+  ...props
+}: CopyButtonProps & { threadRef: ScopedThreadRef }) {
   const copies = useEnvironmentQuery(
     threadBlockCopiesLive({
       environmentId: threadRef.environmentId,
       input: { threadId: threadRef.threadId },
     }),
   ).data;
-  const hash = blockCopyHash(text);
+  const hash = blockCopyHash(props.text);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const copy = copies?.find((entry) => entry.hash === hash);
-  if (!copy) return null;
+  if (!copy) return <CopyButtonView {...props} />;
   const times = copy.count === 1 ? "once" : `${copy.count} times`;
-  const label = `Copied ${times}. Last: ${formatDayAwareTimestamp(copy.lastCopiedAt, timestampFormat)}`;
+  const history = `Copied ${times}. Last: ${formatDayAwareTimestamp(copy.lastCopiedAt, timestampFormat)}`;
+  return <CopyButtonView {...props} history={history} />;
+}
+
+function CopyButtonView({
+  label,
+  flashing,
+  onClick,
+  history,
+}: CopyButtonProps & { history?: string }) {
+  const action = flashing ? "Copied" : label;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <span
-            role="img"
-            aria-label={label}
-            data-thread-find-ignore=""
-            className="inline-flex select-none items-center gap-0.5 px-1 text-muted-foreground text-xs tabular-nums"
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={history ? `${action}. ${history}` : action}
+            onClick={onClick}
           />
         }
       >
-        <MorphIcon className="size-3" icon={Check} />
-        {copy.count}
+        <MorphIcon className="size-3" icon={flashing || history ? Check : Copy} />
       </TooltipTrigger>
-      <TooltipPopup side="top">{label}</TooltipPopup>
+      <TooltipPopup side="top">
+        {action}
+        {history ? <span className="block text-muted-foreground">{history}</span> : null}
+      </TooltipPopup>
     </Tooltip>
   );
 }
@@ -83,29 +111,14 @@ export function QuoteCopyActions({ source }: { source: string }) {
     timeout: 1200,
     onCopy: () => record(source),
   });
-  const label = isCopied ? "Copied" : "Copy quote";
   return (
-    <span
-      data-thread-find-ignore=""
-      className="absolute top-0 right-0 flex select-none items-center gap-0.5"
-    >
-      <BlockCopyCount text={source} />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost-muted"
-              size="icon-xs"
-              aria-label={label}
-              onClick={() => copyToClipboard(source, undefined)}
-            />
-          }
-        >
-          <MorphIcon className="size-3" icon={isCopied ? Check : Copy} />
-        </TooltipTrigger>
-        <TooltipPopup side="top">{label}</TooltipPopup>
-      </Tooltip>
+    <span data-thread-find-ignore="" className="absolute top-0 right-0 flex select-none">
+      <BlockCopyButton
+        text={source}
+        label="Copy quote"
+        flashing={isCopied}
+        onClick={() => copyToClipboard(source, undefined)}
+      />
     </span>
   );
 }

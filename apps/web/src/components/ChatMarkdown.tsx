@@ -134,7 +134,7 @@ import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { MarkdownCodeBlockFrame } from "./MarkdownCodeBlockFrame";
 import {
-  BlockCopyCount,
+  BlockCopyButton,
   BlockCopyScope,
   QuoteCopyActions,
   quoteSource,
@@ -800,7 +800,6 @@ function MarkdownCodeBlock({
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordCopy = useRecordBlockCopy();
   const wrapLabel = wrapped ? "Disable line wrap" : "Wrap lines";
-  const copyLabel = copied ? "Copied" : "Copy code";
   const command = code.trim();
   const canRun =
     onRunShellCommand !== undefined &&
@@ -851,25 +850,7 @@ function MarkdownCodeBlock({
   );
 
   const copyButton = (
-    <span className="flex items-center gap-0.5">
-      <BlockCopyCount text={code} />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost-muted"
-              size="icon-xs"
-              onClick={handleCopy}
-              aria-label={copyLabel}
-            />
-          }
-        >
-          <MorphIcon className="size-3" icon={copied ? Check : Copy} />
-        </TooltipTrigger>
-        <TooltipPopup side="top">{copyLabel}</TooltipPopup>
-      </Tooltip>
-    </span>
+    <BlockCopyButton text={code} label="Copy code" flashing={copied} onClick={handleCopy} />
   );
 
   if (diagram) {
@@ -2856,7 +2837,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         return <blockquote {...props}>{children}</blockquote>;
       }
       return (
-        <blockquote {...props} className={cn(props.className, "relative pr-16")}>
+        <blockquote {...props} className={cn(props.className, "relative pr-9")}>
           {children}
           <QuoteCopyActions source={quoteSource(text.slice(start, end))} />
         </blockquote>

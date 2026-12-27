@@ -37,8 +37,9 @@ describe("ChatMarkdown block copies", () => {
       </BlockCopyScope>,
     );
     expect(count(html, 'aria-label="Copy code"')).toBe(1);
-    expect(count(html, 'aria-label="Copy quote"')).toBe(1);
-    expect(count(html, 'aria-label="Copied 2 times. Last:')).toBe(1);
+    expect(count(html, 'aria-label="Copy quote. Copied 2 times. Last:')).toBe(1);
+    // The number lives in the hover card, not on the page.
+    expect(html).not.toContain(">2<");
   });
 
   it("adds no quote button or count outside an agent reply", () => {
