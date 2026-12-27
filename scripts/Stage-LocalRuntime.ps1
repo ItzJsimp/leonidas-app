@@ -130,6 +130,15 @@ if (-not (Test-Path $vp)) { $vp = 'vp' }
 # Only this stage uses the build checkout, so a packaging lock there is from a build the watchdog killed.
 # 2026-12-27: one such lock failed each build after it.
 Remove-Item -LiteralPath (Join-Path $root 'build/.desktop-build.lock') -Recurse -Force -ErrorAction SilentlyContinue
+# The scheduled task starts this at low CPU and disk priority. On a busy disk, two app builds then ran into the
+# watchdog. At normal priority the same build took 3 minutes. The programs it starts inherit both.
+if ($IsWindows) {
+    $self = Get-Process -Id $PID
+    $self.PriorityClass = 'Normal'
+    $native = Add-Type -PassThru -Namespace Leonidas -Name DiskPriority -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSetInformationProcess(IntPtr process, int kind, ref int value, int size);'
+    $normal = 2
+    [void]$native::NtSetInformationProcess($self.Handle, 33, [ref]$normal, 4)
+}
 try {
     # One reusable checkout, so a stage after the first only installs the difference.
     $build = Join-Path $root 'build'
