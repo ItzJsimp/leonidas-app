@@ -69,6 +69,8 @@ function ghWithoutRepo(command) {
   return false;
 }
 
+const START_TEAM_RELEASE = /\bgh\b[^\n;&|]*\bworkflow\s+run\b[^\n;&|]*\bteam-release\b/;
+
 /** Return a block reason for a shell command, or null when it may run. */
 export function checkBash(command, { mainCheckout = false, devLive = false } = {}) {
   if (typeof command !== "string" || !command) return null;
@@ -77,6 +79,11 @@ export function checkBash(command, { mainCheckout = false, devLive = false } = {
   }
   if (ghWithoutRepo(command)) {
     return "Blocked: in this fork `gh` defaults to upstream pingdotgg/t3code. Add -R <owner>/<repo> (or --repo) to gh pr, issue, release, run and workflow commands.";
+  }
+  if (
+    START_TEAM_RELEASE.test(stripHeredocs(command).replace(/"[^"]*\s[^"]*"|'[^']*\s[^']*'/g, '""'))
+  ) {
+    return 'Blocked: users get one release a day, at 8 AM Pacific. For a crash, data loss or an app that does not start, put "Release-Urgent: <reason>" in the fix commit, then run pwsh scripts/Set-ReleaseControl.ps1 -Action ShipNow.';
   }
   if (devLive && DEV_LIVE_GIT.test(command)) {
     return "Blocked: dev-live must stay detached. Sync-DevLive.ps1 runs reset --hard here and drags any branch tip along. Check the branch out in its own worktree.";

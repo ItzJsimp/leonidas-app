@@ -58,7 +58,7 @@ const ReleaseControlTool = Tool.make("leo_release_control", {
     ThreadManagementService.ThreadManagementService,
   ],
   description:
-    "Steer the Leonidas Code release batch. `status` reads the pause flag and the commits waiting. `pause` and `resume` set the flag. `ship_now` starts a release at once. The repo is fixed.",
+    "Steer the Leonidas Code release batch. `status` reads the pause flag and the commits waiting. `pause` and `resume` set the flag. `ship_now` ships urgent fixes early. The repo is fixed.",
   parameters: Schema.Struct({
     action: Schema.Literals(["status", "pause", "resume", "ship_now"]),
   }),

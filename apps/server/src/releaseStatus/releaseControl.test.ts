@@ -26,13 +26,15 @@ describe("makeReleaseControl", () => {
     ]);
   });
 
-  it("starts the team release only on ship_now", async () => {
+  it("asks the release batch to decide only on ship_now", async () => {
     const { gh, calls } = fakeGh("false");
     const control = makeReleaseControl(gh);
     await control("status");
     expect(calls.some((c) => c.startsWith("workflow run"))).toBe(false);
     await control("ship_now");
-    expect(calls.some((c) => c.startsWith("workflow run team-release.yml"))).toBe(true);
+    expect(calls.filter((c) => c.startsWith("workflow run"))).toEqual([
+      expect.stringContaining("release-batch.yml"),
+    ]);
   });
 
   it("reports the flag and the commits waiting", async () => {
