@@ -18,7 +18,7 @@ if ($Install) {
     # conhost --headless runs pwsh with no window flash every 2 minutes.
     $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless pwsh -NoProfile -File `"$PSCommandPath`""
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 2)
-    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes ($StageLimitMinutes + 5))
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
     "installed: $taskName"; exit 0
 }
@@ -80,7 +80,7 @@ foreach ($round in 1..5) {
     # shortcut: a failed build is tried once, not retried until main or a change moves again.
     if ((Test-Path -LiteralPath $last) -and ((Get-Content -LiteralPath $last -Raw).Trim() -eq $key)) { exit 0 }
     # A running stage would refuse this one. Its own watcher picks the new key up when it ends.
-    if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 26) { exit 0 }
+    if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt ($StageLimitMinutes + 1)) { exit 0 }
     if ($DryRun) { "would stage $key"; exit 0 }
     Set-Content -LiteralPath $last -Value $key
     & (Join-Path $PSScriptRoot 'Stage-LocalRuntime.ps1') -Sha $sha

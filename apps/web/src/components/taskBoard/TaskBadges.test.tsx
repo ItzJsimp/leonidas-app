@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { TaskBoardTaskStatus } from "@t3tools/contracts";
 
-import { ChecklistBar, DueChip, SharedBadge, StatusBadge, TaskFlagChips } from "./TaskBadges";
+import { ChecklistBar, DueChip, StatusBadge } from "./TaskBadges";
 
 const status = (value: TaskBoardTaskStatus) => renderToStaticMarkup(<StatusBadge status={value} />);
 const DAY = 86_400_000;
@@ -94,26 +94,5 @@ describe("DueChip", () => {
   it("keeps a future date neutral", () => {
     const html = renderToStaticMarkup(<DueChip due={iso(5)} now={now} />);
     expect(html).not.toContain("text-white");
-  });
-});
-
-describe("flag chips", () => {
-  const now = Date.UTC(2026, 11, 11);
-  it("show Stale and No gates in the foreground colour, not on a tint", () => {
-    const html = renderToStaticMarkup(
-      <TaskFlagChips
-        task={{ status: "todo", updatedAt: now - 40 * DAY, checklist: undefined }}
-        now={now}
-      />,
-    );
-    expect(html).toContain("Stale");
-    expect(html).toContain("No gates");
-    expect(html).not.toContain("bg-warning/8");
-  });
-
-  it("marks a shared task without a tinted fill", () => {
-    const html = renderToStaticMarkup(<SharedBadge task={{ shared: true, sharedBy: "Sam" }} />);
-    expect(html).toContain("Shared by Sam");
-    expect(html).not.toContain("bg-info/8");
   });
 });

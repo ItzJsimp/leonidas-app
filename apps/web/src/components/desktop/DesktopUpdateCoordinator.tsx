@@ -18,6 +18,7 @@ import {
   shouldInstallAutomatically,
 } from "../desktopUpdate.logic";
 import { LocalBuildCoordinator } from "./LocalBuildCoordinator";
+import { LocalUpdatedBar } from "./LocalUpdatedBar";
 import { noteRestartCommands, restartHoldStep } from "./restartHold";
 import { UpdateDetailsDialogHost } from "./UpdateDetailsDialog";
 import { UpdatedNoticeBar } from "./UpdatedNoticeBar";
@@ -120,6 +121,7 @@ export function DesktopUpdateCoordinator() {
       <UpdateDetailsDialogHost />
       <UpdatedNoticeBar />
       <LocalBuildCoordinator />
+      <LocalUpdatedBar />
     </>
   );
 }
