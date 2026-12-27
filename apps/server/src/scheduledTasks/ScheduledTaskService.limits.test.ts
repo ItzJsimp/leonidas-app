@@ -15,6 +15,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import { writeDutyState, dutyStateFile, readDutyState } from "../duties/dutyLoop.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -112,6 +113,7 @@ const harness = <A, E>(
             snapshot: Effect.succeed({ projects: [] } as never),
           }),
           Layer.mock(TaskBoardService)({ aiosRoot: () => Effect.succeed(aiosRoot) }),
+          Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
         ),
       ),
     );

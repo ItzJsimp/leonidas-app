@@ -260,7 +260,10 @@ export function V2LifecycleRow(props: {
           (provider) => provider.instanceId === item.providerInstanceId,
         )}
         providers={props.providerStatuses}
-        title={formatSubagentDisplayTitle(item.title ?? "Helper")}
+        // A failed automation run is one line, so the line itself says it failed.
+        title={`${formatSubagentDisplayTitle(item.title ?? "Helper")}${
+          item.scheduledTaskId !== undefined && item.status === "failed" ? " failed" : ""
+        }`}
         result={item.result}
         progress={item.progress}
         startedAt={item.startedAt}

@@ -154,6 +154,8 @@ const make = Effect.gen(function* () {
       );
       if (
         task === undefined ||
+        // An automation run starts no turn in the Project chat, not even to ask.
+        task.scheduledTaskId !== undefined ||
         parent.thread.archivedAt !== null ||
         parent.thread.deletedAt !== null
       ) {
