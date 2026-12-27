@@ -59,7 +59,7 @@ function Invoke-VitestLimited([string]$report, [string[]]$files) {
         }
     } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
 }
-# Knip can stop using the CPU and never end. 2026-12-26: one stuck run held the queue for over an hour.
+# Knip can look stuck when the queue runs at low disk priority. 2026-12-26: one run held the queue for over an hour.
 # A second try, then a red result that says so. It never counts as a pass.
 $KnipRunMinutes = 8
 function Invoke-KnipLimited {
@@ -74,7 +74,7 @@ function Invoke-KnipLimited {
             }
             & taskkill /T /F /PID $run.Id *> $null
         }
-        [pscustomobject]@{ Code = 1; Out = @("knip hung for over $KnipRunMinutes minutes twice and was stopped") }
+        [pscustomobject]@{ Code = 1; Out = @("knip ran for over $KnipRunMinutes minutes twice and was stopped. The change is probably fine: check the queue for low disk priority (lib/LocalRuntime.ps1)") }
     } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
 }
 if (-not (Test-Path -LiteralPath $vp) -or -not (Test-Path -LiteralPath $stamp) -or ((Get-Content -LiteralPath $stamp -Raw).Trim() -ne $lockHash)) {

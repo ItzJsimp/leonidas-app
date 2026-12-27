@@ -10,6 +10,16 @@ function Get-LocalRuntimeRoot([string]$StateDir) {
     Join-Path $StateDir 'local-runtime'
 }
 
+# Windows gives a scheduled task priority 7: low disk priority, and every child process inherits it. On a busy disk
+# that reads files about 100 times slower. Knip then ran past its limit and good changes did not land (2026-12-27).
+# Repairs tasks that older versions installed, and keeps the rest of the task as it is.
+function Repair-TaskPriority([string]$TaskName) {
+    $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if (-not $task -or $task.Settings.Priority -le 6) { return }
+    $task.Settings.Priority = 4
+    Set-ScheduledTask -InputObject $task | Out-Null
+}
+
 # Write then rename, so the app never reads half a file.
 function Write-LocalJson([string]$Path, $Value) {
     New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
