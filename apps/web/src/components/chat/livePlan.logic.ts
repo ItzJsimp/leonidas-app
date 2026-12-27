@@ -1,5 +1,3 @@
-import { firstOpenGate, groupSubSteps, type PlanGate } from "@t3tools/shared/livePlan";
-
 export interface LiveStep {
   readonly id: string;
   readonly text: string;
@@ -17,15 +15,20 @@ export interface LivePlan {
 
 export type PlanState = "active" | "waiting" | "stopped" | "done";
 
-/** The newest non-superseded to-do list with steps. Older ones follow, newest first. */
-export function selectPlans<T extends LivePlan>(
-  plans: ReadonlyArray<T>,
-): { readonly current: T; readonly older: ReadonlyArray<T> } | null {
-  const live = plans.filter(
-    (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps.length > 0,
+/** The newest non-superseded to-do list with steps. */
+export function selectPlan<T extends LivePlan>(plans: ReadonlyArray<T>): T | null {
+  return (
+    plans.findLast(
+      (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps.length > 0,
+    ) ?? null
   );
-  const current = live.at(-1);
-  return current === undefined ? null : { current, older: live.slice(0, -1).toReversed() };
+}
+
+/** The step the counter names: the running one, else the first open one, else the last. */
+export function currentStep(steps: ReadonlyArray<Pick<LiveStep, "status">>): number {
+  const running = steps.findIndex((step) => step.status === "running");
+  const open = running >= 0 ? running : steps.findIndex((step) => step.status !== "completed");
+  return open >= 0 ? open + 1 : steps.length;
 }
 
 /** Maps the latest run status to what the running step shows. Approvals and questions are "waiting". */
@@ -35,87 +38,96 @@ export function planState(
 ): PlanState {
   if (steps.every((step) => step.status === "completed")) return "done";
   if (runStatus === "waiting") return "waiting";
-  if (runStatus === "interrupted" || runStatus === "failed" || runStatus === "cancelled") {
+  // A finished run with open steps has stopped: nothing is working on them.
+  if (["completed", "interrupted", "failed", "cancelled"].includes(runStatus ?? "")) {
     return "stopped";
   }
   return "active";
 }
 
-const STATE_LABEL: Record<PlanState, string | null> = {
-  active: null,
-  waiting: "Waiting",
-  stopped: "Stopped",
-  done: null,
-};
-
-/** The step the line talks about: the running one, else the first pending one. */
-function currentStepIndex(steps: ReadonlyArray<Pick<LiveStep, "status">>): number {
-  const running = steps.findIndex((step) => step.status === "running");
-  return running >= 0 ? running : steps.findIndex((step) => step.status === "pending");
+interface CardRun<R extends string> {
+  readonly id: R;
+  readonly ordinal: number;
+  readonly status: string;
+  readonly startedAt: unknown;
 }
 
-/** "Step 2 of 5: wire the button", with " · Waiting" or " · Stopped" when it applies. */
-export function stepLine(steps: ReadonlyArray<LiveStep>, state: PlanState): string {
-  if (state === "done") return `Plan done, ${steps.length} steps`;
-  const index = currentStepIndex(steps);
-  if (index < 0) return `Plan done, ${steps.length} steps`;
-  const label = STATE_LABEL[state];
-  return `Step ${index + 1} of ${steps.length}: ${steps[index]!.text}${label ? ` · ${label}` : ""}`;
+/** The newest turn that has output. A queued message has none yet. */
+export function latestStartedRun<T extends CardRun<string>>(runs: ReadonlyArray<T>): T | null {
+  let latest: T | null = null;
+  for (const run of runs) {
+    if (run.startedAt === null || run.status === "rolled_back") continue;
+    if (latest === null || run.ordinal > latest.ordinal) latest = run;
+  }
+  return latest;
 }
 
 /**
- * Files each item under the step that was running when it started. A step runs from its own
- * start to the start of the next started step. Items before the first start belong to no step.
+ * Which run shows which plan card. A finished plan stays in its turn. An unfinished plan has one
+ * card only, and it moves to the newest turn.
  */
-export function attributeToSteps<T extends { readonly at: string }>(
-  steps: ReadonlyArray<LiveStep>,
-  items: ReadonlyArray<T>,
-): ReadonlyMap<string, ReadonlyArray<T>> {
-  const starts = steps
-    .flatMap((step) =>
-      step.durationAnchorAt === undefined
-        ? []
-        : [{ id: step.id, at: Date.parse(step.durationAnchorAt) }],
-    )
-    .filter((start) => Number.isFinite(start.at))
-    .toSorted((a, b) => a.at - b.at);
-  const result = new Map<string, T[]>();
-  for (const item of items) {
-    const at = Date.parse(item.at);
-    const owner = starts.findLast((start) => start.at <= at);
-    if (owner !== undefined) result.set(owner.id, [...(result.get(owner.id) ?? []), item]);
+export function planCardRuns<R extends string>(
+  plans: ReadonlyArray<{
+    readonly id: string;
+    readonly kind: string;
+    readonly status: string;
+    readonly runId: R | null;
+    readonly steps?: ReadonlyArray<Pick<LiveStep, "status">>;
+  }>,
+  runs: ReadonlyArray<CardRun<R>>,
+): ReadonlyMap<R, string> {
+  const last = new Map<R, (typeof plans)[number]>();
+  for (const plan of plans) {
+    if (plan.kind === "todo_list" && plan.steps?.length && plan.runId !== null) {
+      last.set(plan.runId, plan);
+    }
   }
-  return result;
+  const current = plans.findLast(
+    (plan) => plan.kind === "todo_list" && plan.status !== "superseded" && plan.steps?.length,
+  );
+  const open = (plan: (typeof plans)[number]) =>
+    plan.steps!.some((step) => step.status !== "completed");
+  const cards = new Map<R, string>();
+  for (const [runId, plan] of last) {
+    if (!open(plan)) cards.set(runId, plan.id);
+  }
+  if (current && open(current)) {
+    const host = latestStartedRun(runs)?.id ?? current.runId;
+    if (host !== null) cards.set(host, current.id);
+  }
+  return cards;
 }
 
-/** Card gates on top, agent steps nested under them. Without gates the steps stand alone. */
-export function gateTree(
-  gates: ReadonlyArray<PlanGate>,
-  steps: ReadonlyArray<LiveStep>,
-): ReadonlyArray<{ readonly gate: PlanGate; readonly steps: ReadonlyArray<LiveStep> }> {
-  const open = firstOpenGate(gates)?.item ?? gates.at(-1)?.item ?? 1;
-  const groups = groupSubSteps(steps, gates.length, open);
-  return gates.map((gate) => ({ gate, steps: groups.get(gate.item) ?? [] }));
+/**
+ * Puts one plan card in each run's output. A running run keeps its card at the end of the stream,
+ * so the card follows the work. A finished run keeps it above the final answer.
+ */
+export function placePlanCards<R, C>(
+  rows: ReadonlyArray<R>,
+  cards: ReadonlyMap<string, C>,
+  runningRunId: string | null,
+  at: (row: R) => { readonly runId: string | null; readonly answer: boolean },
+): ReadonlyArray<R | C> {
+  if (cards.size === 0) return rows;
+  const spot = new Map<string, number>();
+  const answers = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const { runId, answer } = at(row);
+    if (runId === null || !cards.has(runId) || answers.has(runId)) continue;
+    spot.set(runId, answer ? index : index + 1);
+    if (answer) answers.add(runId);
+  }
+  if (runningRunId !== null && cards.has(runningRunId)) spot.set(runningRunId, rows.length);
+  if (spot.size === 0) return rows;
+  const out: Array<R | C> = [];
+  for (let index = 0; index <= rows.length; index++) {
+    for (const [runId, where] of spot) if (where === index) out.push(cards.get(runId)!);
+    if (index < rows.length) out.push(rows[index]!);
+  }
+  return out;
 }
-
-export const SAVE_AS_TASK_MIN_STEPS = 8;
 
 /** The steering message for a step menu action. The agent changes its own plan. */
 export function steerText(action: "skip" | "next", index: number, text: string): string {
   return `${action === "skip" ? "Skip" : "Do next"} step ${index + 1}: ${text}`;
-}
-
-/** Card body for "Save as task": the steps become Done when lines. */
-export function planCardBody(steps: ReadonlyArray<Pick<LiveStep, "text" | "status">>): string {
-  const lines = steps.map((step) => `- [${step.status === "completed" ? "x" : " "}] ${step.text}`);
-  return ["## Done when", "", ...lines].join("\n");
-}
-
-export function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60
-    ? `${minutes}m ${seconds % 60}s`
-    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }

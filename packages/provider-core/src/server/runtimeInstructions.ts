@@ -38,7 +38,7 @@ A background wake (a task, subagent or monitor that finished) continues the same
 </waiting_handoff>`;
 
 const STEP_PLAN_INSTRUCTIONS = `<step_plan>
-Make a step plan for work with 3 or more steps or a long run. Check again at each new user prompt. Use your native to-do tool (TodoWrite, update_plan, ACP plan), else leo_plan_update. Keep one step running. Mark steps completed. Rewrite the steps after a detour.
+Make a step plan for work with 3 or more steps or a long run. Check again at each new user prompt. Use your native to-do tool (TodoWrite, update_plan, ACP plan), else leo_plan_update. Keep one step running. Mark each step completed, all of them before your final reply. Rewrite the steps after a detour. Name each step in 2 to 6 plain words that start with a verb, like "Add the login button". No file paths, commands, IDs or jargon.
 </step_plan>`;
 
 // shortcut: one level per server process (the install's setting); per-user levels need a session field.

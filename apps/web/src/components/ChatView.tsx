@@ -475,7 +475,7 @@ import {
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { PlanBar } from "./chat/LivePlan";
+import { planCardRuns } from "./chat/livePlan.logic";
 import { TaskBar, TaskNotice } from "./chat/TaskBar";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
@@ -993,6 +993,10 @@ export default function ChatView(props: ChatViewProps) {
     [serverProjection?.providerTurns],
   );
   const serverVisibleTurnItems = useThreadVisibleTurnItems(routeThreadDetailRef);
+  const planCards = useMemo(
+    () => planCardRuns(serverProjection?.plans ?? [], serverProjection?.runs ?? []),
+    [serverProjection?.plans, serverProjection?.runs],
+  );
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const threadHistoryControls = useMemo<MessagesTimelineHistoryControls | undefined>(() => {
     if (routeThreadDetailRef === null || !shouldShowLoadEarlierControl(serverThreadHistory)) {
@@ -10840,10 +10844,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const composerTaskBar =
     isServerThread && activeThread ? (
-      <>
-        <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
-        <PlanBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
-      </>
+      <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
     ) : null;
   const composerQueuedRunsControl = useMemo(() => {
     if (!isServerThread || !activeThread) return null;
@@ -11471,6 +11472,7 @@ export default function ChatView(props: ChatViewProps) {
                     fallback={<div className="h-full min-h-0" data-timeline-loading="true" />}
                   >
                     <MessagesTimeline
+                      planCards={paintOnlyDisplayedTimeline ? undefined : planCards}
                       revealRequest={timelineReveal}
                       citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
                       citationHistoryLoading={threadDetailLoading}
