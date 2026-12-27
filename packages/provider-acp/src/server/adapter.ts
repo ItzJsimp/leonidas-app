@@ -8082,6 +8082,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 }),
               }
             : {}),
+          // One ACP session serves one thread, so its background tasks are this thread's.
+          ...(flavor.extractBackgroundTaskId === undefined
+            ? {}
+            : {
+                hasPendingBackgroundWorkForThread: () =>
+                  Effect.map(Ref.get(runningBackgroundTaskIds), (tasks) => tasks.size > 0),
+              }),
           ensureThread: Effect.fn("AcpAdapterV2.ensureThread")(
             function* (threadInput: ProviderAdapter.ProviderAdapterV2EnsureThreadInput) {
               const now = yield* DateTime.now;

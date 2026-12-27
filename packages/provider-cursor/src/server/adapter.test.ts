@@ -244,8 +244,7 @@ describe("CursorAdapterV2", () => {
                 : "failed",
         );
         assert.isNotNull(rows.at(-1)?.subagent.completedAt);
-        const unfinished =
-          status === "finished" ? "interrupted" : status === "error" ? "failed" : "cancelled";
+        const unfinished = status === "cancelled" ? "cancelled" : "interrupted";
         const finalReads = new Map<string, { status: string; output: unknown; done: boolean }>();
         for (const event of events) {
           if (
