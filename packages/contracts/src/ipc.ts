@@ -206,6 +206,8 @@ export const DesktopSnapShotState = Schema.Struct({
     Schema.Struct({ screenRecording: Schema.Boolean, accessibility: Schema.Boolean }),
   ),
   shortcutVerified: Schema.optional(Schema.Boolean),
+  /** Why the snip hotkey does not work now. Null when it works or is off. */
+  snipShortcutMessage: Schema.optional(Schema.NullOr(Schema.String)),
   message: Schema.NullOr(Schema.String),
 });
 export type DesktopSnapShotState = typeof DesktopSnapShotState.Type;
@@ -229,8 +231,8 @@ export const DesktopSnapShotEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("ready"), id: DesktopSnapShotId }),
   Schema.Struct({ type: Schema.Literal("failed"), id: Schema.optional(DesktopSnapShotId) }),
   Schema.Struct({ type: Schema.Literal("shortcut-changed") }),
-  /** The capture shortcut is set to open the snip overlay. The renderer runs the snip. */
-  Schema.Struct({ type: Schema.Literal("snip-requested") }),
+  /** The hotkey started a snip. The renderer claims the image with `startSnip(id)`. */
+  Schema.Struct({ type: Schema.Literal("snip-requested"), id: DesktopSnapShotId }),
 ]);
 export type DesktopSnapShotEvent = typeof DesktopSnapShotEvent.Type;
 
@@ -1217,7 +1219,8 @@ export interface DesktopBridge {
   ) => Promise<void>;
   dismissSnapShotAnimation?: (id: DesktopSnapShotId) => Promise<void>;
   acknowledgeSnapShot?: (id: string) => Promise<void>;
-  startSnip?: () => Promise<DesktopSnipResult>;
+  /** With an id, waits for the snip that the hotkey started. Without one, starts a snip. */
+  startSnip?: (id?: string) => Promise<DesktopSnipResult>;
   listRecentSnips?: () => Promise<readonly DesktopRecentSnip[]>;
   readSnip?: (path: string) => Promise<DesktopSnipResult>;
   openSnipsFolder?: () => Promise<void>;
