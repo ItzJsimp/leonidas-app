@@ -28,6 +28,7 @@ import {
   warmSnipCapture,
   watchSnipDisplays,
 } from "./SnipElectron.ts";
+import { withSnipDeadline } from "./SnipDeadline.ts";
 import { listSnipFiles, resolveSnipPath } from "./SnipLibrary.ts";
 import { encodeSnipPng } from "./SnipPng.ts";
 import { runSnip } from "./SnipRunner.ts";
@@ -98,17 +99,6 @@ const WARM_DELAY_MS = 5_000;
 /** Full images wait here while the app window is busy. The files are on disk in any case. */
 const UNCLAIMED_LIMIT = 3;
 
-function withDeadline<T>(work: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("The screen capture did not finish.")),
-      CAPTURE_TIMEOUT_MS,
-    );
-  });
-  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
-}
-
 export const layer = Layer.effect(
   DesktopSnip,
   Effect.gen(function* () {
@@ -141,7 +131,8 @@ export const layer = Layer.effect(
         picking = true;
         return await runSnip({
           displays,
-          captureFrames: (wanted) => withDeadline(captureSnipFrames(wanted, platform)),
+          captureFrames: (wanted) =>
+            withSnipDeadline(captureSnipFrames(wanted, platform), CAPTURE_TIMEOUT_MS),
           // Both lists leave out the overlay: it is not open yet.
           listWindows: async () => {
             if (mac) return await listMacWindows(displays);
@@ -178,7 +169,10 @@ export const layer = Layer.effect(
         },
         catch: (cause) =>
           isDesktopSnipError(cause) ? cause : new DesktopSnipError({ operation: "capture", cause }),
-      });
+      }).pipe(
+        // The message the user sees does not say why, so the log keeps the cause.
+        Effect.tapError((error) => Effect.logWarning("The snip failed", error.cause)),
+      );
 
     const press = () => {
       if (picking) {

@@ -11,6 +11,7 @@ import {
   SNIP_OVERLAY_VIEW_CHANNEL,
 } from "../ipc/channels.ts";
 import type { SnipCapture } from "./SnipCompose.ts";
+import { startSnipDeadline } from "./SnipDeadline.ts";
 import { startSnipElementFinder } from "./SnipElements.ts";
 import { contains, dipToPhysicalPoint, type SnipDisplay, type SnipPoint } from "./SnipGeometry.ts";
 import { renderSnipOverlayPage } from "./SnipOverlayPage.ts";
@@ -260,7 +261,7 @@ export function makeSnipOverlay(input: {
         Electron.screen.getCursorScreenPoint(),
       ).id;
       const show = ({ display, window }: (typeof opened)[number]) => {
-        clearTimeout(openTimeout);
+        stopOpenDeadline();
         const focused = display.id === cursorDisplayId;
         if (awake) window.setOpacity(1);
         else if (focused) window.show();
@@ -306,13 +307,13 @@ export function makeSnipOverlay(input: {
       };
       const onClosed = () => resolve({ kind: "cancelled" });
 
-      const openTimeout = setTimeout(() => {
+      const stopOpenDeadline = startSnipDeadline(SNIP_OVERLAY_OPEN_TIMEOUT_MS, () => {
         reject(new Error("The snip overlay did not open."));
         dispose();
-      }, SNIP_OVERLAY_OPEN_TIMEOUT_MS);
+      });
       const timeout = setTimeout(() => resolve(session.cancel()), SNIP_OVERLAY_TIMEOUT_MS);
       cleanup = () => {
-        clearTimeout(openTimeout);
+        stopOpenDeadline();
         clearTimeout(timeout);
         elements?.close();
         Electron.ipcMain.removeListener(SNIP_OVERLAY_EVENT_CHANNEL, onEvent);
