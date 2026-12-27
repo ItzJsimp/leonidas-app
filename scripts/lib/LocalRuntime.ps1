@@ -2,6 +2,9 @@
 # local-runtime/changes/<id>.json holds one approved change that is not on main yet:
 #   id, branch, sha, task, threadId, notes[], approvedAt, status (approved | landing | not_landed | conflict), error
 
+# The watchdog stops a build after this time. A full app build needs more than 25 minutes on a busy computer.
+$StageLimitMinutes = 45
+
 function Get-LocalRuntimeRoot([string]$StateDir) {
     if (-not $StateDir) { $StateDir = Join-Path $(if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }) 'userdata' }
     Join-Path $StateDir 'local-runtime'
