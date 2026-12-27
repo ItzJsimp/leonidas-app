@@ -112,16 +112,16 @@ function Publish-Slot {
 # An agent starts this from Git Bash, whose link.exe hides the Microsoft linker that Rust needs.
 $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\(usr|mingw64)\\bin' }) -join ';'
 
-# One build checkout, so one stage at a time. A lock older than 26 minutes is from a stage the watchdog killed.
+# One build checkout, so one stage at a time. A lock older than the limit is from a stage the watchdog killed.
 $lock = Join-Path $root 'stage.lock'
-if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt 26) {
+if ((Test-Path -LiteralPath $lock) -and ((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes -lt ($StageLimitMinutes + 1)) {
     # shortcut: a landing during a stage is skipped, the next landing stages the newer main.
     Log "skip $Sha`: another stage is running"; exit 0
 }
 Set-Content -LiteralPath $lock -Value $Sha
 Write-LocalStatus $root 'building'
 # Watchdog: a hung build must not hold the lock. It ends this stage and its children.
-$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep 1500; taskkill /PID $PID /T /F"
+$dog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-Command', "Start-Sleep $($StageLimitMinutes * 60); taskkill /PID $PID /T /F"
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $phases = [ordered]@{}
 function Step([string]$name) { $phases[$name] = [int]$clock.Elapsed.TotalSeconds }
