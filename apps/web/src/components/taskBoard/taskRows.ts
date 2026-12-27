@@ -20,9 +20,11 @@ import {
 import type { TaskListGroupBy } from "./tasksPage.logic";
 
 /** The Done column renders this many cards until the user asks for more. */
-export const DONE_COLUMN_PAGE = 10;
+const DONE_COLUMN_PAGE = 10;
 /** Cards an open board column shows before "Show more"; keeps a 700-card board calm and light. */
 export const COLUMN_PAGE = 20;
+/** Cards one cell shows when the Board is grouped into rows. */
+export const CELL_PAGE = 5;
 
 /** Statuses a card can be moved to from the board (the five columns). */
 const BOARD_STATUSES: ReadonlyArray<TaskBoardTaskStatus> = [
@@ -39,6 +41,29 @@ export function statusChangeForDrop(
   target: TaskBoardTaskStatus,
 ): TaskBoardTaskStatus | null {
   return task.status === target ? null : target;
+}
+
+/**
+ * Where a dropped card lands in the column's full order, or null when a sort decides the place.
+ * Done lists its newest cards first, and a card from another column keeps its sorted place unless
+ * the order is manual. `over` is the shown card next to the pointer, null for an empty column.
+ */
+export function boardDropIndex(input: {
+  readonly task: Pick<TaskView, "id" | "status">;
+  readonly target: TaskBoardTaskStatus;
+  readonly orderedIds: ReadonlyArray<string>;
+  readonly over: { readonly id: string; readonly edge: "before" | "after" } | null;
+  readonly manual: boolean;
+}): number | null {
+  const { task, target, orderedIds, over } = input;
+  const stays = task.status === target;
+  if (target === "done" || (!stays && !input.manual)) return null;
+  if (over === null) return stays ? null : 0;
+  if (over.id === task.id) return null;
+  const at = orderedIds.filter((id) => id !== task.id).indexOf(over.id);
+  if (at < 0) return null;
+  const index = at + (over.edge === "after" ? 1 : 0);
+  return stays && index === orderedIds.indexOf(task.id) ? null : index;
 }
 
 /** Columns offered by the "Move to" menu for a card in `current`. */
@@ -63,14 +88,15 @@ export function pageColumn<T extends { updatedAt: number }>(
   status: string,
   tasks: ReadonlyArray<T>,
   extra: number,
+  /** Cards before "Show more"; a grouped Board shows fewer per cell. */
+  size = status === "done" ? DONE_COLUMN_PAGE : COLUMN_PAGE,
 ): { visible: T[]; hidden: number; page: number } {
-  if (status === "done")
-    return { ...capByRecency(tasks, DONE_COLUMN_PAGE + extra), page: DONE_COLUMN_PAGE };
-  const limit = COLUMN_PAGE + extra;
+  const limit = size + extra;
+  if (status === "done") return { ...capByRecency(tasks, limit), page: size };
   return {
     visible: tasks.slice(0, limit),
     hidden: Math.max(0, tasks.length - limit),
-    page: COLUMN_PAGE,
+    page: size,
   };
 }
 

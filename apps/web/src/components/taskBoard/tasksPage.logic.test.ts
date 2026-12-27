@@ -400,3 +400,20 @@ describe("open mode per view", () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });
+
+describe("Board settings", () => {
+  it("start with Done folded and no rows, also for older saves", () => {
+    const old = parseTasksPrefs(JSON.stringify({ view: "board", groupBy: "status" }));
+    expect(old.boardFolded).toEqual(["done"]);
+    expect(old.boardGroupBy).toBe("none");
+  });
+
+  it("keep an all-open Board and drop unknown values", () => {
+    const raw = { boardFolded: [], boardGroupBy: "status" };
+    expect(parseTasksPrefs(JSON.stringify(raw)).boardFolded).toEqual([]);
+    expect(parseTasksPrefs(JSON.stringify(raw)).boardGroupBy).toBe("none");
+    expect(parseTasksPrefs(JSON.stringify({ boardFolded: ["x", "todo"] })).boardFolded).toEqual([
+      "todo",
+    ]);
+  });
+});

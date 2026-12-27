@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { TaskProperty } from "@t3tools/contracts";
+
 import type { TaskView } from "./taskBoard.logic";
 import {
   customColumns,
   propertiesOf,
+  propertyText,
   shownProperties,
   typedProblem,
   webLink,
@@ -57,5 +60,25 @@ describe("typed values", () => {
   it("never opens a link that is not a web link", () => {
     expect(webLink("javascript:alert(1)")).toBeNull();
     expect(webLink("https://a.b")).toBe("https://a.b");
+  });
+});
+
+describe("propertyText", () => {
+  const text = (type: TaskProperty["type"], value: string | string[] | undefined) =>
+    propertyText({ key: "x_p", label: "Effort", type } as TaskProperty, value, [
+      { name: "Ann Lee", slug: "ann" } as never,
+    ]);
+
+  it("names the property and its value, and hides an empty one", () => {
+    expect(text("select", "M")).toBe("Effort M");
+    expect(text("multi_select", ["A", "B"])).toBe("Effort A, B");
+    expect(text("person", "ann")).toBe("Effort Ann Lee");
+    expect(text("url", "https://www.example.com/a")).toBe("example.com/a");
+    expect(text("text", undefined)).toBeNull();
+  });
+
+  it("shows a checkbox by its name only when it is ticked", () => {
+    expect(text("checkbox", "true")).toBe("Effort");
+    expect(text("checkbox", "false")).toBeNull();
   });
 });
