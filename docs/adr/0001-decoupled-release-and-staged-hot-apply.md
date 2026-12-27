@@ -16,6 +16,14 @@ The first version built only `main`, refused every build when one desktop file c
 
 We rejected landing first with a faster build, because the merge checks would still come before every test in the app. We rejected ending an agent's turn at the pause, because a parent agent would read that as a finished helper.
 
+## Amendment 2026-12-26: one release a day, and nothing approved gets lost
+
+This replaces the "Team releases" point above.
+
+- **Release:** one a day at 8 AM Pacific time, so users get one update. GitHub ran the 20 minute schedule only every few hours and often missed the hour. The owner's computer now also asks at 8:00, 8:20 and 8:40 AM. A run later that day still releases.
+- **Early release:** agents run the process, but an early release needs a `Release-Urgent` commit that passed CI. Between December 21 and 26, 10 of 15 completed releases were started by hand. The owner's Ship now button in Settings has no such check.
+- **Landing:** on December 26 the merge queue deleted a landed worktree for 5 hours at low disk priority, and every approved change waited behind it. Changes that waited over 60 minutes were marked "not landed" and never tried again. The delete now runs in its own process, and a wait is retried. Only a conflict or a failed check returns to its chat.
+
 ## Context
 
 Every push to `main` previously started a full Windows and macOS release build. Bursts of agent landings queued 20 runs in 20 hours, cancelled in-flight builds, and failed 14 of 20 runs because GitHub hosted `macos-latest` arm64 runners timed out after 15 minutes without acquiring a host. Meanwhile, `ci.yml` drifted red (`knip:check`, mobile dependency graph, web and server tests) because the local landing gate (`scripts/Test-DevTip.ps1`) skipped those checks. Finally, testing a server change locally required either a separate dev profile or a full GitHub release cycle, even though `apps/server` already supported UI hot-reload (`LEONIDAS_WEB_DIST`) and safe restart continuation.

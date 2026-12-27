@@ -6,7 +6,9 @@
   -Action Approve  Record the branch tip and build main plus all approved changes.
   -Action Update   Same change, new commits: a fix after a conflict or a failed landing. Keeps the landing time.
   -Action Remove   Take the change out of the local build. It never lands. The branch stays.
-  -Action Land     Land now. Watch-LocalRuntime.ps1 calls this 2 hours after approval.
+  -Action Land     Land now. Watch-LocalRuntime.ps1 calls this 2 hours after approval. A busy queue or a
+                   failed push keeps the change approved, so the watcher tries again. Only a conflict or a
+                   failed check sends it back to its chat.
   -Action Status   Print the build state and each change.
 .EXAMPLE
   pwsh -NoProfile -File scripts/Set-LocalChange.ps1 -Action Approve -Branch task/fix-sidebar -Task fix-sidebar -ThreadId <id>
@@ -89,11 +91,17 @@ switch ($Action) {
         Set-Location -LiteralPath $repo
         $out = try { & (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1') @queueArgs 2>&1 | Out-String } catch { "$_" }
         if ($out -match '(?m)^result: (landed|empty)') { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue; Start-Build; "landed: $Id"; exit 0 }
+        # Still in line is not a failure. The entry stays in the queue, and the next try waits for the same one.
+        if ($out -match '(?m)^timeout:') { Update-LocalChange $root $Id @{ status = 'approved'; error = '' }; "waiting: $Id is still in the queue"; exit 3 }
         $common = (git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
         $result = Get-ChildItem -LiteralPath (Join-Path $common 'leonidas-queue/done') -Filter '*.json' -ErrorAction SilentlyContinue |
             Sort-Object Name -Descending | Select-Object -First 20 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json } |
             Where-Object branch -EQ $landBranch | Select-Object -First 1
         $why = if ($result) { "$($result.status): $(@($result.detail) -join '; ')" } else { $out.Trim() }
+        # A conflict or a red check needs its agent. Anything else is the queue's own problem: 3 tries.
+        $tries = 1 + [int]$change.tries
+        $needsAgent = $result -and $result.status -in 'conflict', 'red' -and "$($result.detail)" -notmatch '^gate unavailable'
+        if (-not $needsAgent -and $tries -lt 3) { Update-LocalChange $root $Id @{ status = 'approved'; error = ''; tries = $tries }; "try $tries failed, trying again: $Id. $why"; exit 3 }
         Update-LocalChange $root $Id @{ status = 'not_landed'; error = $why.Substring(0, [Math]::Min(600, $why.Length)) }
         "not landed: $Id. $why"
         exit 4

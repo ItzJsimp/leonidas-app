@@ -1,4 +1,4 @@
-import { LiveCommandList } from "../desktop/LiveCommandList";
+import { CommandList, LiveCommandList } from "../desktop/LiveCommandList";
 import type { DesktopLocalBuild, DesktopUpdateState } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { AlertTriangleIcon, ChevronRightIcon, DownloadIcon } from "lucide-react";
@@ -10,12 +10,13 @@ import {
   useUpdateDetailsStore,
   useUpdatePreferencesStore,
 } from "../../state/desktopUpdate";
-import { runningThreadCountAtom } from "../../state/threads";
+import { interruptedThreadCountAtom, runningThreadCountAtom } from "../../state/threads";
 import { installDesktopUpdate, retryDesktopUpdateDownload } from "../desktopUpdate.actions";
 import { resolveUpdatePill, summarizeUpdate } from "../desktopUpdate.logic";
 import { Button } from "../ui/button";
 import { localChangeStatus, orderedLocalNotes, readyLocalBuild } from "../desktop/localBuild.logic";
 import { applyLocalBuild, useLocalRestartStore } from "../desktop/LocalBuildCoordinator";
+import { useRestartHoldStore } from "../desktop/restartHold";
 import { openReleaseHistoryDialog } from "../desktop/ReleaseHistoryDialog";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuItem } from "../ui/sidebar";
@@ -79,7 +80,7 @@ function ReadyPill({
 }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const runningCount = useAtomValue(runningThreadCountAtom);
+  const runningCount = useAtomValue(interruptedThreadCountAtom);
   const autoInstall = useUpdatePreferencesStore((store) => store.autoUpdateWhenSafe);
   const showDetails = useUpdateDetailsStore((store) => store.show);
   const summary = summarizeUpdate(state);
@@ -179,7 +180,7 @@ function ReadyPill({
               <div className="mt-2 flex items-center gap-3 border-t border-border pt-3">
                 <p className="flex-1 text-xs text-muted-foreground">
                   {autoInstall
-                    ? "Installs by itself when your AI is done, or when you quit."
+                    ? "Installs by itself when your AI and its commands are done, or when you quit."
                     : "Automatic install is off. Restart when you are ready."}
                 </p>
                 <Button size="sm" variant="outline" onClick={restart}>
@@ -213,28 +214,39 @@ function LocalBuildPill({
   const showDetails = useUpdateDetailsStore((store) => store.show);
   const phase = useLocalRestartStore((store) => store.phase);
   const waiting = useLocalRestartStore((store) => store.waiting);
+  const byHand = useLocalRestartStore((store) => store.byHand);
+  const heldBy = useRestartHoldStore((store) => store.commands);
   const ready = readyLocalBuild(state);
   const failed = build.state === "failed";
   const pausing = phase !== "idle";
+  // An interface change reloads the window and stops no command.
+  const commands = ready && ready.applies !== "reload" && !byHand ? heldBy : [];
+  const commandCount = commands.length === 1 ? "1 command" : `${commands.length} commands`;
   const label = pausing
     ? "Restarting soon"
     : failed
       ? "Local build failed"
       : build.state === "building"
         ? "Building local build"
-        : "Local build ready";
+        : commands.length > 0
+          ? "Update waits"
+          : "Local build ready";
   const Icon = failed ? AlertTriangleIcon : DownloadIcon;
   const notes = orderedLocalNotes(build).filter((entry) => entry.isNew);
   const problems = build.changes.filter((change) => localChangeStatus(change).problem);
   const hint = pausing
-    ? waiting.length === 0
-      ? "Your AI is at a safe point."
-      : `Waiting for ${waiting.length === 1 ? "1 chat" : `${waiting.length} chats`} to reach a safe point.`
-    : build.applies === "reload"
-      ? "Reloads this window. Your AI keeps working."
-      : build.applies === "app"
-        ? "Restarts the whole app. Your AI pauses, then continues."
-        : "Restarts the app. Your AI pauses, then continues.";
+    ? waiting.length > 0
+      ? `Waiting for ${waiting.length === 1 ? "1 chat" : `${waiting.length} chats`} to reach a safe point.`
+      : commands.length > 0
+        ? `Waiting for ${commandCount} to finish.`
+        : "Your AI is at a safe point."
+    : commands.length > 0
+      ? `Restarts when ${commands.length === 1 ? "this command is" : `these ${commandCount} are`} done. A restart now stops ${commands.length === 1 ? "it" : "them"}.`
+      : build.applies === "reload"
+        ? "Reloads this window. Your AI keeps working."
+        : build.applies === "app"
+          ? "Restarts the whole app. Your AI pauses, then continues."
+          : "Restarts the app. Your AI pauses, then continues.";
   return (
     <SidebarMenuItem className={cn("shrink-0", className)}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -295,6 +307,13 @@ function LocalBuildPill({
               </span>
               <ChevronRightIcon aria-hidden className="size-3.5 text-muted-foreground" />
             </button>
+            <CommandList
+              commands={commands.map((command, index) => ({
+                key: `${command.threadId}:${index}`,
+                threadTitle: command.title,
+                command: command.label,
+              }))}
+            />
             {ready ? (
               <div className="mt-2 flex items-center gap-3 border-t border-border pt-3">
                 <p className="flex-1 text-xs text-muted-foreground">{hint}</p>

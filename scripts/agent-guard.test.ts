@@ -126,6 +126,16 @@ describe("checkBash gh repo guard", () => {
 });
 
 describe("checkBash, dev-live and release workflow", () => {
+  it("keeps agents from starting an extra team release", () => {
+    expect(checkBash("gh workflow run team-release.yml -R o/r")).toContain("Release-Urgent");
+    expect(checkBash('gh -R o/r workflow run "team-release.yml" --ref main')).toContain(
+      "Release-Urgent",
+    );
+    expect(checkBash("gh workflow run release-batch.yml -R o/r")).toBeNull();
+    expect(checkBash("gh run list -R o/r --workflow team-release.yml")).toBeNull();
+    expect(checkBash("git commit -m 'no more gh workflow run team-release.yml'")).toBeNull();
+  });
+
   it("keeps dev-live detached", () => {
     expect(checkBash("git checkout fix/x", { devLive: true })).toContain("dev-live");
     expect(checkBash("git switch main", { devLive: true })).toContain("dev-live");

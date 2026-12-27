@@ -97,9 +97,9 @@ export function deriveBlockedOnThreadWait(input: {
 }
 
 /**
- * Off switch for the parts of decision 0103 that act on a command: the app's own time limit,
- * the stop on close and the update delay. It stays false until every provider can stop a
- * command. What a chat shows does not depend on it: a live task command always holds the chat.
+ * Off switch for the parts of decision 0103 that act on a command: the app's own time limit
+ * and the stop on close. It stays false until every provider can stop a command. A live task
+ * command always holds its chat and delays an automatic update.
  */
 export const TASK_COMMAND_HOLD_ENABLED: boolean = false;
 
@@ -139,14 +139,8 @@ export function backgroundWorkHoldsCompletion(tasks: ReadonlyArray<HoldCandidate
 }
 
 /** A live command that ends on its own, so a restart now would lose its work. */
-export function hasHoldingTaskCommand(
-  tasks: ReadonlyArray<HoldCandidate>,
-  holdTaskCommands: boolean = TASK_COMMAND_HOLD_ENABLED,
-): boolean {
-  return (
-    holdTaskCommands &&
-    tasks.some((task) => task.kind === "command" && backgroundTaskHoldsCompletion(task))
-  );
+export function hasHoldingTaskCommand(tasks: ReadonlyArray<HoldCandidate>): boolean {
+  return tasks.some((task) => task.kind === "command" && backgroundTaskHoldsCompletion(task));
 }
 
 type PendingBackgroundWorkRun = Pick<OrchestrationV2Run, "id" | "ordinal" | "status">;

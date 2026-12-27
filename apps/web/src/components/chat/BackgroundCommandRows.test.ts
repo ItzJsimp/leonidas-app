@@ -18,16 +18,15 @@ describe("updateWaitCount", () => {
     { taskId: "a", kind: "command" },
     { taskId: "c", kind: "command", service: true },
   ]);
-  const base = { updateDownloaded: true, autoInstall: true, tasks, holdEnabled: true };
+  const base = { updateDownloaded: true, autoInstall: true, tasks };
 
   it("counts task commands, not services", () => {
     expect(updateWaitCount(base)).toBe(1);
   });
 
-  it("is 0 without a downloaded update, automatic install, or the switch", () => {
+  it("is 0 without a downloaded update or automatic install", () => {
     expect(updateWaitCount({ ...base, updateDownloaded: false })).toBe(0);
     expect(updateWaitCount({ ...base, autoInstall: false })).toBe(0);
-    expect(updateWaitCount({ ...base, holdEnabled: false })).toBe(0);
   });
 });
 

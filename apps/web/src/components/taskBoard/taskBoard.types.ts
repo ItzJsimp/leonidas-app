@@ -1,13 +1,16 @@
 import type {
   TaskBoardGateEdit,
+  TaskBoardProperties,
   TaskBoardRequestAnswer,
   TaskBoardTaskPriority,
   TaskBoardTaskStatus,
   TaskBoardTeamMember,
   TaskBoardWorkspaceProject,
+  TaskPropertyValue,
 } from "@t3tools/contracts";
 
 import type { TaskConflict } from "./taskConflict.logic";
+import type { PropertyChange } from "./useTaskProperties";
 import type { AreaOption } from "./privateArea.logic";
 import type { TaskView, TriageSuggestion } from "./taskBoard.logic";
 
@@ -22,6 +25,15 @@ export type TaskContext = {
   readonly projects: ReadonlyArray<TaskBoardWorkspaceProject>;
   /** The Areas a task can be private in. Empty outside a business workspace. */
   readonly areas: ReadonlyArray<AreaOption>;
+  /** The custom properties of every project, and the save for adding, changing or deleting one. */
+  readonly properties: {
+    readonly byProject: TaskBoardProperties;
+    readonly canEdit: boolean;
+    /** Resolves null when saved, else the text to show in the form. */
+    readonly save: (change: PropertyChange) => Promise<string | null>;
+    /** How many tasks hold a value for the property. */
+    readonly countValues: (slug: string, key: string) => number;
+  };
 };
 
 /** Mutations the views can trigger. Every call is fire-and-forget; the page reports failures and refreshes. */
@@ -37,6 +49,8 @@ export type TaskActions = {
   readonly setTitle: (task: TaskView, title: string) => void;
   readonly setPriority: (task: TaskView, priority: TaskBoardTaskPriority) => void;
   readonly setDue: (task: TaskView, due: string | null) => void;
+  /** Sets one custom property value; `null` clears it. */
+  readonly setProperty: (task: TaskView, key: string, value: TaskPropertyValue | null) => void;
   readonly setMilestone: (task: TaskView, milestone: string | null) => void;
   /** Claims the task for the current member and moves it to in progress. */
   readonly claim: (task: TaskView) => void;

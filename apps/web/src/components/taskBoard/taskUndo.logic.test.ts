@@ -142,3 +142,10 @@ describe("editLabel", () => {
     expect(editLabel({ due: null, assignee: "me" })).toBe("Task changed");
   });
 });
+
+it("puts back a custom value, or clears one that was empty", () => {
+  const before = { props: { x_a: "1" } } as unknown as TaskView;
+  const patch = { props: { x_a: "2", x_b: ["C"] } };
+  expect(inversePatch(before, patch)).toEqual({ props: { x_a: "1", x_b: null } });
+  expect(editLabel(patch)).toBe("Property changed");
+});

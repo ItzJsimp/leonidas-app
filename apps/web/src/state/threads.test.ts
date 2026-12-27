@@ -185,12 +185,8 @@ describe("isInterruptedByRestart", () => {
   });
 
   it("counts a stopped thread with a live task command, not a service command", () => {
-    expect(isInterruptedByRestart(stopped(false), true)).toBe(true);
-    expect(isInterruptedByRestart(stopped(true), true)).toBe(false);
-  });
-
-  it("counts only active runs while the switch is off", () => {
-    expect(isInterruptedByRestart(stopped(false))).toBe(false);
+    expect(isInterruptedByRestart(stopped(false))).toBe(true);
+    expect(isInterruptedByRestart(stopped(true))).toBe(false);
     expect(isInterruptedByRestart({ status: "running", pendingBackgroundTasks: [] })).toBe(true);
   });
 });
@@ -207,12 +203,8 @@ describe("liveTaskCommandsOf", () => {
   };
 
   it("lists task commands with their chat, and skips services and other work", () => {
-    expect(liveTaskCommandsOf(LOCAL, thread, true)).toEqual([
+    expect(liveTaskCommandsOf(LOCAL, thread)).toEqual([
       { key: "local:t1:a", threadTitle: "Run the tests", command: "Run tests" },
     ]);
-  });
-
-  it("lists nothing while the switch is off", () => {
-    expect(liveTaskCommandsOf(LOCAL, thread, false)).toEqual([]);
   });
 });

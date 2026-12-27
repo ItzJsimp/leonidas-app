@@ -33,10 +33,10 @@ const NO_PROJECT = "__no-project__";
 const ANYONE = "__anyone__";
 
 /** A cell's trigger: the value as it reads, a quiet chevron on hover, a visible focus ring. */
-const TRIGGER_CLASS =
+export const CELL_TRIGGER_CLASS =
   "group/cell -mx-1 inline-flex max-w-full min-w-0 [&>[data-slot=badge]]:shrink cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:opacity-64 disabled:hover:bg-transparent";
 
-function Chevron() {
+export function CellChevron() {
   return (
     <ChevronDownIcon
       aria-hidden
@@ -59,12 +59,12 @@ function EditableMenu(props: {
             type="button"
             aria-label={props.label}
             disabled={props.disabled}
-            className={TRIGGER_CLASS}
+            className={CELL_TRIGGER_CLASS}
           />
         }
       >
         {props.trigger}
-        <Chevron />
+        <CellChevron />
       </MenuTrigger>
       <MenuPopup align="start">{props.children}</MenuPopup>
     </Menu>
@@ -263,12 +263,12 @@ export function DueEditCell(props: {
             type="button"
             aria-label={`Due: ${text ?? "none"}. Change`}
             disabled={props.busy || !actions.canEdit}
-            className={TRIGGER_CLASS}
+            className={CELL_TRIGGER_CLASS}
           />
         }
       >
         <DueFace task={task} now={props.now} />
-        <Chevron />
+        <CellChevron />
       </PopoverTrigger>
       <PopoverPopup align="start" width="sm">
         <div className="flex items-center gap-2">

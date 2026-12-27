@@ -16,7 +16,7 @@ import { cn } from "~/lib/utils";
 export const PROPERTY_ROWS_CLASS =
   "grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1";
 
-function Empty() {
+export function Empty() {
   return <span className="text-muted-foreground">Empty</span>;
 }
 
@@ -35,7 +35,7 @@ export function OwnerValue(props: { readonly name: string }) {
   );
 }
 
-function Row(props: { readonly label: string; readonly children: ReactNode }) {
+export function PropertyRow(props: { readonly label: ReactNode; readonly children: ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground text-xs max-sm:min-h-11 max-sm:content-center">
@@ -60,7 +60,7 @@ export function SelectRow(props: {
 }) {
   const label = props.items.find((item) => item.value === props.value)?.label;
   return (
-    <Row label={props.label}>
+    <PropertyRow label={props.label}>
       <Select
         value={props.value}
         items={props.items}
@@ -79,7 +79,7 @@ export function SelectRow(props: {
           ))}
         </SelectPopup>
       </Select>
-    </Row>
+    </PropertyRow>
   );
 }
 
@@ -101,7 +101,7 @@ export function DateRow(props: {
     setOpen(false);
   };
   return (
-    <Row label={props.label}>
+    <PropertyRow label={props.label}>
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -157,6 +157,6 @@ export function DateRow(props: {
           </div>
         </PopoverPopup>
       </Popover>
-    </Row>
+    </PropertyRow>
   );
 }

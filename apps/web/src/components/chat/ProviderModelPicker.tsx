@@ -32,6 +32,12 @@ import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { claimProviderCheck } from "./providerCheckThrottle";
 
+/** A model hidden in settings has no option, but its account still knows the name. */
+function modelNameWithoutOption(entry: ProviderInstanceEntry | null | undefined, slug: string) {
+  const model = entry?.models.find((candidate) => candidate.slug === slug);
+  return model ? getTriggerDisplayModelName(model) : slug;
+}
+
 /** Stops the page behind the open picker from scrolling. */
 function holdPageStill(view: Window): () => void {
   const { documentElement, body } = view.document;
@@ -102,8 +108,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerClassName?: string;
   /** The trigger is a row of the phone chat settings sheet. */
   row?: boolean;
-  /** Ends the trigger with an arrow, like the other choices beside it. */
-  chevron?: boolean;
   /** Composer-only: a column shown right of the model list, such as the effort levels. */
   reasoningColumn?: ReactNode;
   /** Aggregate settings can show a neutral value without claiming one provider is selected. */
@@ -112,6 +116,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   speedIcon?: "fast" | "ultrafast" | undefined;
   /** The chosen effort level, shown after a divider that follows the model name. */
   effortLabel?: string | undefined;
+  /** Ends the trigger with an arrow. */
+  chevron?: boolean;
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
@@ -179,7 +185,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     ? getTriggerDisplayModelName(selectedModel)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? "Choose model"
-      : props.model || "Choose model";
+      : modelNameWithoutOption(activeEntry, props.model) || "Choose model";
   const triggerLabel = selectedModel
     ? `${getTriggerDisplayModelLabel(selectedModel)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
     : triggerTitle;
@@ -225,7 +231,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       entry,
       label: model
         ? `${getTriggerDisplayModelName(model)}${model.isUnavailable ? " (Unavailable)" : ""}`
-        : selection.model,
+        : modelNameWithoutOption(entry, selection.model),
     };
   });
   const multipleLabel = selectedEntries

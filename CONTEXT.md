@@ -228,7 +228,7 @@ A change that the owner accepted after an agent showed it. It joins the local bu
 The 2 hours between approval and landing, when the owner can still remove a change.
 
 **Team release**:
-A version published to all users at 8 AM or 8 PM Arizona time, from the newest commit on `main` that passed its checks.
+A version published to all users once a day at 8 AM Pacific time, from the newest commit on `main` that passed its checks.
 
 **Safe point**:
 A moment between two commands when an agent can stop and later continue with no lost work.

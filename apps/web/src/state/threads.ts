@@ -69,10 +69,7 @@ const isRunning = (status: string) =>
 
 export const isInterruptedByRestart = (
   thread: Pick<OrchestrationV2ThreadShell, "status" | "pendingBackgroundTasks">,
-  holdTaskCommands?: boolean,
-) =>
-  isRunning(thread.status) ||
-  hasHoldingTaskCommand(thread.pendingBackgroundTasks ?? [], holdTaskCommands);
+) => isRunning(thread.status) || hasHoldingTaskCommand(thread.pendingBackgroundTasks ?? []);
 
 type KeptThreads = ReadonlyMap<EnvironmentId, ReadonlySet<ThreadId>>;
 
@@ -157,10 +154,6 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   stateAtom: environmentThreads.stateAtom,
 });
 
-/**
- * Threads an app restart would interrupt, across every enabled environment: preparing, starting
- * or running, plus stopped threads whose task command is still live.
- */
 export interface LiveTaskCommand {
   readonly key: string;
   readonly threadTitle: string;
@@ -170,10 +163,9 @@ export interface LiveTaskCommand {
 export function liveTaskCommandsOf(
   environmentId: EnvironmentId,
   thread: Pick<OrchestrationV2ThreadShell, "id" | "title" | "pendingBackgroundTasks">,
-  holdTaskCommands?: boolean,
 ): ReadonlyArray<LiveTaskCommand> {
   return (thread.pendingBackgroundTasks ?? []).flatMap((task) =>
-    task.kind === "command" && hasHoldingTaskCommand([task], holdTaskCommands)
+    task.kind === "command" && hasHoldingTaskCommand([task])
       ? [
           {
             key: `${environmentId}:${thread.id}:${task.taskId}`,
@@ -194,13 +186,23 @@ export const liveTaskCommandsAtom = Atom.make((get) =>
   ),
 ).pipe(Atom.withLabel("web-live-task-commands"));
 
-export const runningThreadCountAtom = Atom.make((get) =>
-  get(enabledEnvironmentIdsAtom).reduce(
-    (count, environmentId) =>
-      count +
-      get(environmentThreadShells.environmentThreadsAtom(environmentId)).filter((thread) =>
-        isInterruptedByRestart(thread),
-      ).length,
-    0,
-  ),
-).pipe(Atom.withLabel("web-running-thread-count"));
+const countThreads = (counts: Parameters<ReadonlyArray<CountedThread>["filter"]>[0]) =>
+  Atom.make((get) =>
+    get(enabledEnvironmentIdsAtom).reduce(
+      (count, environmentId) =>
+        count +
+        get(environmentThreadShells.environmentThreadsAtom(environmentId)).filter(counts).length,
+      0,
+    ),
+  );
+type CountedThread = Pick<OrchestrationV2ThreadShell, "status" | "pendingBackgroundTasks">;
+
+/** Chats whose agent works now, across every enabled environment. */
+export const runningThreadCountAtom = countThreads((thread) => isRunning(thread.status)).pipe(
+  Atom.withLabel("web-running-thread-count"),
+);
+
+/** Those chats plus waiting chats with a live task command: what a restart by hand would stop. */
+export const interruptedThreadCountAtom = countThreads((thread) =>
+  isInterruptedByRestart(thread),
+).pipe(Atom.withLabel("web-interrupted-thread-count"));

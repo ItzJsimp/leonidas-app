@@ -13,7 +13,7 @@
     3. git push origin HEAD:main. When origin moved, start again at step 1 (3 tries).
     4. Release the task claim (scripts/Start-AgentTask.ps1) and remove the clean branch worktree.
   Each result goes to leonidas-queue/done/<id>.json: landed (with sha), conflict, red or push-failed.
-  A push to main ships a release, so only green work lands.
+  The daily release takes what is on main, so only green work lands.
 .EXAMPLE
   pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Branch task/fix-sidebar-scroll -Task fix-sidebar-scroll -Wait
   pwsh -NoProfile -File scripts/Invoke-MergeQueue.ps1 -Status
@@ -25,6 +25,8 @@ param(
     [switch]$Wait,
     [int]$WaitMinutes = 60,
     [switch]$Status,
+    # Internal: delete one renamed worktree folder. The lander starts this in its own process.
+    [string]$RemoveFolder,
     [string]$LandWorktree = $(if ($env:LEONIDAS_LAND_WORKTREE) { $env:LEONIDAS_LAND_WORKTREE } else { 'C:/lcw/land' })
 )
 $ErrorActionPreference = 'Stop'
@@ -171,15 +173,26 @@ function Remove-BranchWorktree([string]$branch) {
         Set-Content -LiteralPath (Join-Path $pool "$(Split-Path $p -Leaf).json") $p
         return "worktree $p parked for reuse"
     }
-    # git worktree remove deletes through junctions (2026-11-07: 49 AIOS skill files): cut all links first.
-    try { Remove-TreeLinks $gone } catch {
-        Rename-Item -LiteralPath $gone -NewName (Split-Path $p -Leaf)
-        return "worktree $p kept (could not cut a link: $($_.Exception.Message))"
-    }
-    try { [System.IO.Directory]::Delete((Resolve-Path -LiteralPath $gone).ProviderPath, $true) } catch { return "worktree $p partly removed, rest at $gone ($($_.Exception.Message))" }
     git worktree prune
     git branch -q -d $branch 2>$null
-    "worktree $p removed"
+    # 2026-12-26: this delete took 5 hours on a busy disk, and every approved change waited behind it.
+    # It runs in its own process, so the lander goes on with the next entry at once.
+    # A script inside the renamed folder has moved: use the copy in the landing worktree.
+    $self = if (Test-Path -LiteralPath $PSCommandPath) { $PSCommandPath } else { Join-Path $LandWorktree 'scripts/Invoke-MergeQueue.ps1' }
+    Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "`"$self`"", '-RemoveFolder', "`"$gone`""
+    "worktree $p removed (its files are deleted in the background)"
+}
+
+# Delete a folder that Remove-BranchWorktree renamed. Problems go to leonidas-queue/cleanup.log.
+function Remove-LandedFolder([string]$gone) {
+    if ($gone -notmatch '\.landed-\d+$') { throw "Not a landed worktree folder: $gone" }
+    $note = try {
+        # A delete goes through junctions (2026-11-07: 49 AIOS skill files): cut all links first.
+        Remove-TreeLinks $gone
+        [System.IO.Directory]::Delete((Resolve-Path -LiteralPath $gone).ProviderPath, $true)
+        "deleted $gone"
+    } catch { "kept the rest of $gone ($($_.Exception.Message))" }
+    @($note) + @(Restore-AiosSkills) | ForEach-Object { "$((Get-Date).ToString('s')) $_" } | Add-Content -LiteralPath (Join-Path $queue 'cleanup.log')
 }
 
 # A worktree removed through a skill junction empties the AIOS skill folders it links. The AIOS above the main
@@ -261,6 +274,7 @@ function Invoke-Drain {
         finally { $lock.Dispose() }
     }
 }
+if ($RemoveFolder) { Remove-LandedFolder $RemoveFolder; exit 0 }
 Invoke-Drain
 
 if ($Wait -and $id) {

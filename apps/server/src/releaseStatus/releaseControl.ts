@@ -5,8 +5,9 @@ import { type Gh, REPO, runGh } from "./releaseStatus.ts";
 export type ReleaseControlAction = "status" | "pause" | "resume" | "ship_now";
 
 /**
- * Steers the release batch through `gh`: the pause flag release-batch.yml reads, and a release now.
- * Same effects as scripts/Set-ReleaseControl.ps1.
+ * Steers the release batch through `gh`: the pause flag release-batch.yml reads, and an early release.
+ * Agents use this, so ship_now asks release-batch.yml, which starts early only for a Release-Urgent
+ * commit. Same effects as scripts/Set-ReleaseControl.ps1.
  */
 export function makeReleaseControl(gh: Gh = runGh) {
   const readPaused = async () => {
@@ -54,12 +55,13 @@ export function makeReleaseControl(gh: Gh = runGh) {
         REPO,
       ]);
     }
-    if (action === "ship_now") await gh(["workflow", "run", "team-release.yml", "-R", REPO]);
+    if (action === "ship_now") await gh(["workflow", "run", "release-batch.yml", "-R", REPO]);
     const message = {
       status: "Release batch status.",
       pause: "Paused: no release starts until resume.",
-      resume: "Resumed: the next release goes out at 8 AM or 8 PM Arizona time.",
-      ship_now: "Started a team release now. It skips the schedule and the pause.",
+      resume: "Resumed: the next release goes out at 8 AM Pacific time.",
+      ship_now:
+        "Asked for a release. It starts early only for a Release-Urgent commit that passed CI.",
     }[action];
     return { paused: await readPaused(), waiting: await readWaiting(), message };
   };

@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 
-import { liveTaskCommandsAtom } from "../../state/threads";
+import { liveTaskCommandsAtom, type LiveTaskCommand } from "../../state/threads";
 
 const SHOWN = 5;
 
 /** The task commands that stop on restart, one line each with the chat that runs it. */
 export function LiveCommandList() {
-  const commands = useAtomValue(liveTaskCommandsAtom);
+  return <CommandList commands={useAtomValue(liveTaskCommandsAtom)} />;
+}
+
+export function CommandList({ commands }: { readonly commands: ReadonlyArray<LiveTaskCommand> }) {
   if (commands.length === 0) return null;
   return (
     <ul className="mt-2 flex flex-col gap-1" aria-label="Commands that stop">
