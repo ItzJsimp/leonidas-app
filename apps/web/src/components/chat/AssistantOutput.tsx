@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ComponentProps } from "react";
 import { parseOutputDock, type DockSection, type DockStatus } from "@t3tools/shared/outputDock";
 import { TabBadge, UnderlineTabs } from "../ui/underlineTabs";
 import ChatMarkdown from "../ChatMarkdown";
+import { BlockCopyScope } from "./blockCopies";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
@@ -217,7 +218,15 @@ export function ReplyBody({
   );
 }
 
-export function AssistantOutput({
+export function AssistantOutput(props: ComponentProps<typeof AssistantReply>) {
+  return (
+    <BlockCopyScope value={props.threadRef ?? null}>
+      <AssistantReply {...props} />
+    </BlockCopyScope>
+  );
+}
+
+function AssistantReply({
   onReply,
   simple,
   ...props

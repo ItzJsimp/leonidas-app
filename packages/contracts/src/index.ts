@@ -87,6 +87,7 @@ export * from "./help.ts";
 export * from "./marketing.ts";
 export * from "./content.ts";
 export * from "./savedItem.ts";
+export * from "./threadBlockCopy.ts";
 export * from "./devPreview.ts";
 export * from "./images.ts";
 export * from "./localModels.ts";

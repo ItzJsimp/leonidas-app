@@ -221,6 +221,7 @@ import * as BackgroundCommandLimitService from "./orchestration-v2/BackgroundCom
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as KeepWarmService from "./orchestration-v2/KeepWarmService.ts";
 import * as DigestService from "./orchestration-v2/DigestService.ts";
+import * as ThreadBlockCopies from "./persistence/ThreadBlockCopies.ts";
 import * as ThreadDigests from "./persistence/ThreadDigests.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -764,6 +765,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       ProjectionStoreV2.layer,
       ThreadSearch.layer,
       ThreadDigests.layer,
+      ThreadBlockCopies.layer,
     ),
   ),
   Layer.provideMerge(layerServerSettings),

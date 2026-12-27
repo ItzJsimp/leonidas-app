@@ -75,6 +75,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.taskBoardSubscribeCompletions
   | typeof WS_METHODS.scribeSubscribeEvents
   | typeof WS_METHODS.subagentsSubscribeSpawnApprovals
+  | typeof WS_METHODS.threadsSubscribeBlockCopies
   | typeof WS_METHODS.focusSubscribe
   | typeof WS_METHODS.eventsSubscribe
   | typeof WS_METHODS.subscribeVcsStatus
