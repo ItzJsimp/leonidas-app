@@ -454,6 +454,18 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   return roots;
 });
 
+/**
+ * A typed `/auto-retro` must reach the core skill that Claude lists as `leonidas:auto-retro`, as it
+ * does on Codex. A user or project skill of the bare name keeps it.
+ */
+export function withBareCoreSkillNames(bodies: Map<string, string>): Map<string, string> {
+  for (const [name, body] of [...bodies]) {
+    const bare = /^leonidas:(.+)$/.exec(name)?.[1];
+    if (bare !== undefined && !bodies.has(bare)) bodies.set(bare, body);
+  }
+  return bodies;
+}
+
 // The core skills ship as a local plugin (ADR-0102). Claude lists them as `<plugin>:<skill>`.
 const readCorePlugin = Effect.fn("readCorePlugin")(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
