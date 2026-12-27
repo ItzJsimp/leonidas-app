@@ -10,6 +10,7 @@ import {
   discoverClaudeSkills,
   resolveCorePluginDirectory,
   skillOverrideSettingsPaths,
+  withBareCoreSkillNames,
 } from "./ClaudeSkills.ts";
 import { planClaudeSkillDispatch } from "./ClaudeSkillDispatch.ts";
 
@@ -1282,4 +1283,16 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       assert.deepEqual(skills, []);
     }),
   );
+});
+
+it("adds the bare name of a core skill and keeps a user skill of that name", () => {
+  const bodies = withBareCoreSkillNames(
+    new Map([
+      ["leonidas:auto-retro", "core retro"],
+      ["leonidas:ship", "core ship"],
+      ["ship", "my ship"],
+    ]),
+  );
+  assert.equal(bodies.get("auto-retro"), "core retro");
+  assert.equal(bodies.get("ship"), "my ship");
 });
