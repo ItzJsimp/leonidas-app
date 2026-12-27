@@ -77,7 +77,7 @@ export interface ActivityNow {
 }
 
 /**
- * What the agent is doing in the current run, for the composer's activity bar:
+ * What the agent is doing in the current run, for the activity panel:
  * one sentence for now, a short feed of recent actions, and the skills, AIOS files
  * and project files it has used. Tool calls hang off the run's nodes beside the root,
  * so every item of the run counts, not just the root node's.

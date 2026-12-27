@@ -17,7 +17,7 @@ const runGh: Gh = (args) =>
     );
   });
 
-/** Same effects as apps/server releaseControl.ts: the pause flag release-batch.yml reads, and a release now. */
+/** The owner's buttons: the pause flag release-batch.yml reads, and a release now with no urgent check. */
 export async function runReleaseControl(
   action: ReleaseControlAction,
   gh: Gh = runGh,
@@ -67,7 +67,7 @@ export async function runReleaseControl(
   const message = {
     status: "Release batch status.",
     pause: "Paused: no release starts until resume.",
-    resume: "Resumed: the next release goes out at 8 AM or 8 PM Arizona time.",
+    resume: "Resumed: the next release goes out at 8 AM Pacific time.",
     ship_now: "Started a team release now. It skips the schedule and the pause.",
   }[action];
   return { paused, waiting, message };

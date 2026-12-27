@@ -108,7 +108,7 @@ export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);
 
 export const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(null!);
 
-/** A tool call the activity bar asked to show; its row opens and briefly highlights. */
+/** A tool call the activity panel asked to show; its row opens and briefly highlights. */
 export interface TimelineReveal {
   readonly entryId: string;
   readonly nonce: number;
