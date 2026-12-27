@@ -15,7 +15,7 @@ import {
   ComposerSelectControl,
 } from "./ComposerControl";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import { PencilRulerIcon, BotIcon, ChevronDownIcon } from "lucide-react";
+import { PencilRulerIcon, BotIcon } from "lucide-react";
 import { Select, SelectValue, SelectPopup, SelectItem } from "../ui/select";
 import { type VelocitySummary } from "./AgentVelocityMeter.logic";
 import { type ContextWindowSnapshot } from "../../lib/contextWindow";
@@ -41,13 +41,10 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   size?: "sm" | "xs";
   hidden?: boolean;
-  /** In the row under the box: no lines between the controls, and an arrow like its neighbors. */
-  inOptionsRow?: boolean;
   onToggleInteractionMode: () => void;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   const size = props.size ?? "sm";
-  const separator = props.inOptionsRow ? null : <ComposerControlSeparator size={size} />;
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState(props.hidden);
   const runtimeModeOption =
@@ -61,7 +58,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
 
   const interactionModeToggle = props.showInteractionModeToggle ? (
     <>
-      {separator}
+      <ComposerControlSeparator size={size} />
       <Tooltip>
         <TooltipTrigger
           render={
@@ -99,7 +96,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
 
   return (
     <>
-      {separator}
+      <ComposerControlSeparator size={size} />
 
       <Tooltip>
         <Select
@@ -121,7 +118,6 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
             <SelectValue data-composer-control-label className="flex-none">
               {runtimeModeOption.label}
             </SelectValue>
-            {props.inOptionsRow ? <ChevronDownIcon aria-hidden className="size-3" /> : null}
           </TooltipTrigger>
           <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
             {props.runtimeModeOptions.map((option) => {
