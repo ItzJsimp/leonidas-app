@@ -76,6 +76,16 @@ export const TaskBoardHistoryEntry = Schema.Struct({
 });
 export type TaskBoardHistoryEntry = typeof TaskBoardHistoryEntry.Type;
 
+// The key of a custom property (ADR-0112). The prefix keeps it apart from every built-in card field.
+export const TaskPropertyKey = Schema.String.check(Schema.isPattern(/^x_[a-z0-9_]{1,60}$/));
+
+// One custom property value: a list only for `multi_select`.
+export const TaskPropertyValue = Schema.Union([
+  Schema.String.check(Schema.isMaxLength(2_000)),
+  Schema.Array(Schema.String.check(Schema.isMaxLength(80))).check(Schema.isMaxLength(50)),
+]);
+export type TaskPropertyValue = typeof TaskPropertyValue.Type;
+
 export const TaskBoardTask = Schema.Struct({
   id: TrimmedNonEmptyString,
   project: TrimmedNonEmptyString,
@@ -135,6 +145,10 @@ export const TaskBoardTask = Schema.Struct({
   domain: Schema.optional(TrimmedNonEmptyString),
   // The create-check errors, when an agent card was saved after its third failed try.
   checkFailed: Schema.optional(TrimmedNonEmptyString),
+  // Custom property values from the card's `x_` frontmatter keys. Missing when the card has none.
+  props: Schema.optional(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+  ),
   sourceId: Schema.NullOr(TrimmedNonEmptyString),
   sourceFile: Schema.NullOr(TrimmedNonEmptyString),
   sourceRoot: Schema.optional(TrimmedNonEmptyString),
@@ -430,6 +444,8 @@ export const TaskBoardCardUpdateInput = Schema.Struct({
   // Replace the card's `start_files` and `blocked_by` lists.
   startFiles: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50))),
   blockedBy: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50))),
+  // Sets custom property values; `null` clears one. The server checks each against its definition.
+  props: Schema.optional(Schema.Record(TaskPropertyKey, Schema.NullOr(TaskPropertyValue))),
 });
 export type TaskBoardCardUpdateInput = typeof TaskBoardCardUpdateInput.Type;
 
@@ -676,6 +692,49 @@ export const TaskBoardViewsSetInput = Schema.Struct({
   views: Schema.Array(TaskBoardSavedView).check(Schema.isMaxLength(30)),
 });
 export type TaskBoardViewsSetInput = typeof TaskBoardViewsSetInput.Type;
+
+export const TASK_PROPERTY_TYPES = [
+  "text",
+  "number",
+  "select",
+  "multi_select",
+  "date",
+  "checkbox",
+  "url",
+  "person",
+] as const;
+
+// One custom property a project adds to its tasks. A rename changes `label`, never `key`.
+export const TaskProperty = Schema.Struct({
+  key: TaskPropertyKey,
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+  type: Schema.Literals(TASK_PROPERTY_TYPES),
+  options: Schema.optional(Schema.Array(Schema.String)),
+});
+export type TaskProperty = typeof TaskProperty.Type;
+
+// The definitions of every project in the workspace, by project slug.
+export const TaskBoardProperties = Schema.Record(Schema.String, Schema.Array(TaskProperty));
+export type TaskBoardProperties = typeof TaskBoardProperties.Type;
+
+// Adds a property (`key` null), changes one, or deletes one (`property` null). A delete also
+// removes the value from the project's cards.
+export const TaskBoardPropertySetInput = Schema.Struct({
+  ...workspaceScope,
+  projectSlug: TrimmedNonEmptyString,
+  actor: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+  key: Schema.NullOr(TaskPropertyKey),
+  property: Schema.NullOr(
+    Schema.Struct({
+      label: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+      type: Schema.Literals(TASK_PROPERTY_TYPES),
+      options: Schema.optional(
+        Schema.Array(Schema.String.check(Schema.isMaxLength(80))).check(Schema.isMaxLength(100)),
+      ),
+    }),
+  ),
+});
+export type TaskBoardPropertySetInput = typeof TaskBoardPropertySetInput.Type;
 
 export const AiosLimit = Schema.Struct({
   id: Schema.String,

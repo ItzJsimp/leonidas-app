@@ -70,6 +70,19 @@ export const taskBoardViewsSet = createEnvironmentRpcCommand(connectionAtomRunti
   tag: WS_METHODS.taskBoardViewsSet,
 });
 
+/** Every project's custom property definitions, by project slug. */
+export const taskBoardPropertiesQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:task-board:properties",
+  tag: WS_METHODS.taskBoardProperties,
+  staleTimeMs: 3_000,
+  idleTtlMs: 30_000,
+});
+
+export const taskBoardPropertySet = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:task-board:property-set",
+  tag: WS_METHODS.taskBoardPropertySet,
+});
+
 export const aiosLimitsQuery = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:aios-limits",
   tag: WS_METHODS.aiosLimits,

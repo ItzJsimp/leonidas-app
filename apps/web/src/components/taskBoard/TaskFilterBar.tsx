@@ -38,6 +38,7 @@ import { cn } from "~/lib/utils";
 import { type OwnerLens, type OwnerLensOption } from "./owner.logic";
 import { priorityLabel, statusLabel, type TaskFlag, type TaskSort } from "./taskBoard.logic";
 import { TASK_COLUMNS, toggleColumn, type TaskColumn } from "./taskColumns.logic";
+import type { CustomColumnInfo } from "./taskProperties.logic";
 import { activeFacets, NO_FILTERS, type FacetId } from "./taskFilters.logic";
 import {
   DEFAULT_TASKS_PREFS,
@@ -260,6 +261,11 @@ export const TaskControls = memo(function TaskControls(props: {
   readonly owners: ReadonlyArray<OwnerLensOption>;
   readonly columns: ReadonlyArray<TaskColumn> | null;
   readonly onColumnsChange: (columns: ReadonlyArray<TaskColumn>) => void;
+  /** The custom property columns in scope, shown and hidden. */
+  readonly customColumns: ReadonlyArray<CustomColumnInfo & { readonly shown: boolean }>;
+  readonly onCustomColumn: (key: string, show: boolean) => void;
+  /** Null when the user cannot add a property here. */
+  readonly onAddProperty: (() => void) | null;
   readonly view: TasksView;
   readonly onViewChange: (view: TasksView) => void;
   readonly onRefresh: () => void;
@@ -287,7 +293,11 @@ export const TaskControls = memo(function TaskControls(props: {
       ))}
     </MenuRadioGroup>
   );
-  const hiddenColumns = props.columns ? TASK_COLUMNS.length - props.columns.length : 0;
+  const shownColumns =
+    (props.columns?.length ?? 0) + props.customColumns.filter((column) => column.shown).length;
+  const hiddenColumns = props.columns
+    ? TASK_COLUMNS.length + props.customColumns.length - shownColumns
+    : 0;
   const columnItems = (
     <>
       {TASK_COLUMNS.map(({ id, label }) => (
@@ -301,6 +311,24 @@ export const TaskControls = memo(function TaskControls(props: {
           {label}
         </MenuCheckboxItem>
       ))}
+      {props.customColumns.map(({ id, label, shown }) => (
+        <MenuCheckboxItem
+          key={id}
+          checked={shown}
+          onCheckedChange={(show) => props.onCustomColumn(id, show)}
+        >
+          <span className="truncate">{label}</span>
+        </MenuCheckboxItem>
+      ))}
+      {props.onAddProperty ? (
+        <>
+          <MenuSeparator />
+          <MenuItem onClick={props.onAddProperty}>
+            <PlusIcon aria-hidden />
+            Add property
+          </MenuItem>
+        </>
+      ) : null}
     </>
   );
   return (
@@ -410,7 +438,7 @@ export const TaskControls = memo(function TaskControls(props: {
                 label="Properties"
                 aria="Properties"
                 active={hiddenColumns > 0}
-                count={hiddenColumns > 0 ? props.columns.length : 0}
+                count={hiddenColumns > 0 ? shownColumns : 0}
               />
               <MenuPopup align="end" className="min-w-44">
                 <MenuGroup>
