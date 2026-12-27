@@ -12,6 +12,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { groupReleaseNotes } from "../desktopUpdate.logic";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { useLocalUpdatedStore } from "./LocalUpdatedBar";
 import { localChangeLanding, localChangeStatus, orderedLocalNotes } from "./localBuild.logic";
 
 const LABEL_CLASS = "text-3xs font-medium tracking-wider text-muted-foreground uppercase";
@@ -94,7 +95,10 @@ export function LocalBuildSection({
 }) {
   // An approved change has its own row above the notes.
   const listed = new Set(build.changes.map((change) => `${change.id}:${change.sha}`));
-  const notes = orderedLocalNotes(build).filter((entry) => !listed.has(entry.id));
+  const applied = useLocalUpdatedStore((store) => store.unread);
+  const notes = orderedLocalNotes(build).filter(
+    (entry) => !listed.has(entry.id) && !applied.includes(entry.note),
+  );
   const fresh = notes.filter((entry) => entry.isNew);
   const groups = groupReleaseNotes((fresh.length > 0 ? fresh : notes).map((entry) => entry.note));
   const badge = { idle: null, building: "Building", ready: "Ready", failed: "Failed" }[build.state];
@@ -119,6 +123,18 @@ export function LocalBuildSection({
           The last build failed. {build.message}
         </p>
       ) : null}
+      {applied.length > 0 ? (
+        <>
+          <h4 className={`mt-3 mb-1.5 ${LABEL_CLASS}`}>In this update</h4>
+          <ul className="list-disc space-y-1.5 ps-4 text-sm leading-relaxed marker:text-muted-foreground/60">
+            {applied.map((note) => (
+              <li key={note} className="ps-1 break-words">
+                {note}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {build.changes.length > 0 ? (
         <>
           <h4 className={`mt-3 ${LABEL_CLASS}`}>Approved changes</h4>
@@ -129,7 +145,7 @@ export function LocalBuildSection({
           </ul>
         </>
       ) : null}
-      {groups.length === 0 && build.changes.length === 0 ? (
+      {groups.length === 0 && build.changes.length === 0 && applied.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Same as the installed release.</p>
       ) : (
         groups.map((group) => (
