@@ -278,15 +278,17 @@ export function TasksPage() {
     };
     requestAnimationFrame(() => focusField(5));
   };
-  const openCreate = () => {
+  const openDraft = (preset: Partial<TaskDraft>) => {
     setSelectedId(null);
     setDiscarding(false);
-    setDraft(
-      newDraft(
+    setDraft({
+      ...newDraft(
         board.projects.some((project) => project.slug === prefs.section) ? prefs.section : null,
       ),
-    );
+      ...preset,
+    });
   };
+  const openCreate = () => openDraft({});
   const openShortcutMap = () => setShortcutMapOpen(true);
   useTaskShortcuts({
     enabled: shortcutsOn,
@@ -582,6 +584,16 @@ export function TasksPage() {
     body = (
       <TaskKanbanView
         tasks={board.visibleTasks}
+        sections={board.sections}
+        groupBy={prefs.boardGroupBy}
+        overrides={groupFold}
+        onOverridesChange={setGroupFold}
+        folded={prefs.boardFolded}
+        onFoldedChange={(boardFolded) => patchPrefs({ boardFolded })}
+        columns={tableColumns}
+        manual={prefs.sort === "manual"}
+        onMoveRow={moveRow}
+        onAdd={board.environmentId && canCreate && !inPractice ? openDraft : null}
         context={context}
         actions={actions}
         selectedId={selectedId}
@@ -831,12 +843,12 @@ export function TasksPage() {
               query={query}
               onPrefsChange={patchPrefs}
               showTools={showTools}
-              showGroupBy={tableLike}
+              showGroupBy={tableLike || prefs.view === "board"}
               onFoldAll={(open) => setGroupFold({ [ALL_GROUPS]: open })}
               showClosedToggle={tableLike}
               projects={filterProjects}
               owners={ownerOptions}
-              columns={prefs.view === "table" ? columns : null}
+              columns={prefs.view === "table" || prefs.view === "board" ? columns : null}
               onColumnsChange={setColumns}
               customColumns={custom.map((column) => ({
                 ...column,

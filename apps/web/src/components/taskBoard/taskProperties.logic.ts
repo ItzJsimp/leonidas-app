@@ -1,4 +1,9 @@
-import type { TaskBoardProperties, TaskProperty, TaskPropertyValue } from "@t3tools/contracts";
+import type {
+  TaskBoardProperties,
+  TaskBoardTeamMember,
+  TaskProperty,
+  TaskPropertyValue,
+} from "@t3tools/contracts";
 
 import type { TaskView } from "./taskBoard.logic";
 import { isCustomColumn, type CustomColumn } from "./taskColumns.logic";
@@ -80,6 +85,24 @@ export function customColumns(
 /** The value as a list, for chips and check marks. */
 export const valueList = (value: TaskPropertyValue | undefined): ReadonlyArray<string> =>
   value === undefined || value === "" ? [] : typeof value === "string" ? [value] : value;
+
+/** One property as plain card text, such as "Effort M"; null when there is nothing to show. */
+export function propertyText(
+  property: TaskProperty,
+  value: TaskPropertyValue | undefined,
+  team: ReadonlyArray<TaskBoardTeamMember>,
+): string | null {
+  const items = valueList(value);
+  if (items.length === 0) return null;
+  if (property.type === "checkbox") return items[0] === "true" ? property.label : null;
+  const text = items.join(", ");
+  if (property.type === "url") return text.replace(/^https?:\/\/(www\.)?/i, "");
+  const shown =
+    property.type === "person"
+      ? (team.find((member) => (member.slug ?? member.name) === text)?.name ?? text)
+      : text;
+  return `${property.label} ${shown}`;
+}
 
 /** Only a web link opens. A shared board can hold any text. */
 export const webLink = (value: string): string | null =>

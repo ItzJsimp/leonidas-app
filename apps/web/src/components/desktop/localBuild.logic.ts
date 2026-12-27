@@ -99,3 +99,51 @@ export function localChangeRepair(
     ].join("\n\n"),
   };
 }
+
+/** What the person already heard about, and the notes of the builds since they last closed the bar. */
+export interface AppliedNotes {
+  /** Null until the first local build was read, so an old build is not announced as new. */
+  readonly seenIds: ReadonlyArray<string> | null;
+  readonly seenNotes: ReadonlyArray<string>;
+  readonly unread: ReadonlyArray<string>;
+}
+
+const SEEN_LIMIT = 400;
+const changeIdOf = (id: string) => (id.includes(":") ? id.slice(0, id.indexOf(":")) : null);
+
+/**
+ * Adds the notes that started to run since the last look to `unread`. A change that lands on main
+ * keeps its words but gets a new id, so known words are not new. A new version of a known change is.
+ */
+export function noteAppliedChanges(known: AppliedNotes, build: DesktopLocalBuild): AppliedNotes {
+  const running = build.notes.filter((entry) => !entry.isNew);
+  const ids = new Set(known.seenIds);
+  const texts = new Set(known.seenNotes);
+  if (known.seenIds !== null && running.every((entry) => ids.has(entry.id))) return known;
+  const changeIds = new Set([...ids].map(changeIdOf));
+  const fresh =
+    known.seenIds === null
+      ? []
+      : running.filter(({ id, note }) => {
+          const changeId = changeIdOf(id);
+          const newVersion = changeId !== null && changeIds.has(changeId);
+          return !ids.has(id) && (newVersion || !texts.has(note));
+        });
+  const add = (old: Iterable<string>, more: ReadonlyArray<string>) => [
+    ...new Set([...old, ...more]),
+  ];
+  return {
+    seenIds: add(
+      ids,
+      running.map((entry) => entry.id),
+    ).slice(-SEEN_LIMIT),
+    seenNotes: add(
+      texts,
+      running.map((entry) => entry.note),
+    ).slice(-SEEN_LIMIT),
+    unread: add(
+      fresh.map((entry) => entry.note),
+      known.unread,
+    ),
+  };
+}

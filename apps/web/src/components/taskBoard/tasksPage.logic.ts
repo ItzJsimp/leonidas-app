@@ -38,6 +38,10 @@ export type TaskListGroupBy =
   | "due"
   | "none";
 
+/** The Board's columns are the statuses, so its rows group by something else. */
+export const BOARD_GROUP_BYS = ["project", "owner", "priority", "due", "none"] as const;
+export type BoardGroupBy = (typeof BOARD_GROUP_BYS)[number];
+
 /** Where an open task shows: beside the list, in a card over it, or in place of it. */
 export type OpenMode = "side" | "center" | "full";
 export const OPEN_MODES: ReadonlyArray<OpenMode> = ["side", "center", "full"];
@@ -67,6 +71,10 @@ export type TasksPrefs = {
   includeClosed: boolean;
   sort: TaskSort;
   groupBy: TaskListGroupBy;
+  /** The Board's own rows, so grouping the Board leaves the Table alone. */
+  boardGroupBy: BoardGroupBy;
+  /** Board columns shown as a narrow rail. */
+  boardFolded: TaskBoardTaskStatus[];
   /** Keep only stale, or only gateless, open cards. */
   flag: TaskFlag | null;
   /** Each view's open mode. A view that is missing opens in the side peek. */
@@ -114,6 +122,8 @@ export const DEFAULT_TASKS_PREFS: TasksPrefs = {
   includeClosed: false,
   sort: "priority",
   groupBy: "state",
+  boardGroupBy: "none",
+  boardFolded: ["done"],
   flag: null,
   openIn: {},
   ranks: {},
@@ -220,6 +230,10 @@ export function parseTasksPrefs(raw: string | null): TasksPrefs {
     includeClosed: record.includeClosed === true,
     sort: pick(SORTS, record.sort, DEFAULT_TASKS_PREFS.sort),
     groupBy: pick(GROUP_BYS, record.groupBy, DEFAULT_TASKS_PREFS.groupBy),
+    boardGroupBy: pick(BOARD_GROUP_BYS, record.boardGroupBy, DEFAULT_TASKS_PREFS.boardGroupBy),
+    boardFolded: Array.isArray(record.boardFolded)
+      ? STATUSES.filter((status) => (record.boardFolded as unknown[]).includes(status))
+      : DEFAULT_TASKS_PREFS.boardFolded,
     flag: record.flag === "stale" || record.flag === "noGates" ? record.flag : null,
     openIn: parseOpenIn(record.openIn),
     ranks: parseRanks(record.ranks),

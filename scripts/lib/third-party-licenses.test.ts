@@ -788,4 +788,48 @@ describe("third-party license generation", () => {
       }),
     ).rejects.toThrow("duplicate custom notice for duplicate-asset");
   });
+
+  it("reuses a cached manifest only while its config, notices, lockfile and packages stay the same", async () => {
+    const { appManifest, configFile, dependencyRoot, root } = await createFixture();
+    const lockfile = NodePath.join(root, "pnpm-lock.yaml");
+    const workspace = NodePath.join(root, "packages/one/package.json");
+    await NodeFSP.mkdir(NodePath.join(root, "apps"));
+    await writeJson(workspace, { name: "one" });
+    await NodeFSP.writeFile(lockfile, "one");
+    const plugin = thirdPartyLicensesPlugin({
+      bundleName: "web",
+      cacheFile: NodePath.join(root, "cache/licenses.txt"),
+      configFile,
+      packageManifests: [{ bundle: "web", path: appManifest }],
+    });
+    const generate = async (modules: string[] = []) => {
+      let source = "";
+      const chunk = { type: "chunk", modules: Object.fromEntries(modules.map((id) => [id, {}])) };
+      await (plugin.generateBundle as unknown as (...args: unknown[]) => Promise<void>).call(
+        { emitFile: (file: { source: string }) => (source = file.source) },
+        {},
+        { chunk },
+      );
+      return source;
+    };
+
+    const installedLicense = NodePath.join(dependencyRoot, "LICENSE");
+    // The lockfile stands for the installed packages, so an edit in node_modules shows which runs used the cache.
+    let edits = 0;
+    const isCached = async (change: () => Promise<unknown>, modules?: string[]) => {
+      await change();
+      await NodeFSP.writeFile(installedLicense, `edit ${++edits}`);
+      return !(await generate(modules)).includes(`edit ${edits}`);
+    };
+    await generate();
+    expect(await isCached(async () => {})).toBe(true);
+    expect(await isCached(() => NodeFSP.writeFile(lockfile, "two"))).toBe(false);
+    expect(await isCached(() => writeJson(workspace, { name: "two" }))).toBe(false);
+    const notice = NodePath.join(root, "asset-notice.txt");
+    expect(await isCached(() => NodeFSP.writeFile(notice, "New asset notice"))).toBe(false);
+    expect(await generate()).toContain("New asset notice");
+    const module = NodePath.join(dependencyRoot, "index.js");
+    expect(await isCached(async () => {}, [module])).toBe(false);
+    expect(await isCached(async () => {}, [module])).toBe(true);
+  });
 });

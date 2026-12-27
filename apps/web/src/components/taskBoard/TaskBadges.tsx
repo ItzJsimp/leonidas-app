@@ -7,19 +7,15 @@ import {
   ChevronUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
-  CircleDashedIcon,
   CircleDotIcon,
   CircleIcon,
-  ClockAlertIcon,
   EyeIcon,
   PauseIcon,
-  UsersIcon,
 } from "lucide-react";
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 
-import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
-import { formatDue, priorityLabel, statusLabel, taskFlags } from "./taskBoard.logic";
+import { formatDue, priorityLabel, statusLabel } from "./taskBoard.logic";
 
 // White text on a solid, darkened mix of one token (DESIGN.md: never coloured text on a tint).
 // Each hue has one job: state blue is work in progress, violet waits on a human, rose is stuck,
@@ -133,21 +129,6 @@ export function DueChip({
   );
 }
 
-/** Marks a task that collaborators can see on the project's shared board. */
-export function SharedBadge({
-  task,
-}: {
-  readonly task: Pick<TaskBoardTask, "shared" | "sharedBy">;
-}) {
-  if (!task.shared) return null;
-  return (
-    <Badge variant="outline">
-      <UsersIcon className="text-info-foreground" />
-      {task.sharedBy ? `Shared by ${task.sharedBy}` : "Shared"}
-    </Badge>
-  );
-}
-
 /**
  * Done-when progress as a thin bar with a count. It follows the progress rule in DESIGN.md: the
  * state colour, green only when every item is done. Renders nothing for cards without a checklist.
@@ -174,32 +155,5 @@ export function ChecklistBar({ checklist }: { readonly checklist: TaskBoardTask[
         {checklist.done}/{checklist.total}
       </span>
     </div>
-  );
-}
-
-/** Stale (no change for 21 days) and No gates (no "Done when" list) flags, each an icon and a word. */
-export function TaskFlagChips({
-  task,
-  now,
-}: {
-  readonly task: Pick<TaskBoardTask, "status" | "updatedAt" | "checklist">;
-  readonly now: number;
-}) {
-  const flags = taskFlags(task, now);
-  return (
-    <>
-      {flags.stale ? (
-        <Badge variant="outline">
-          <ClockAlertIcon className="text-warning-foreground" />
-          Stale
-        </Badge>
-      ) : null}
-      {flags.noGates ? (
-        <Badge variant="outline">
-          <CircleDashedIcon />
-          No gates
-        </Badge>
-      ) : null}
-    </>
   );
 }

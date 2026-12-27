@@ -2,6 +2,9 @@
 # local-runtime/changes/<id>.json holds one approved change that is not on main yet:
 #   id, branch, sha, task, threadId, notes[], approvedAt, status (approved | landing | not_landed | conflict), error
 
+# The watchdog stops a build after this time. A full app build needs more than 25 minutes on a busy computer.
+$StageLimitMinutes = 45
+
 function Get-LocalRuntimeRoot([string]$StateDir) {
     if (-not $StateDir) { $StateDir = Join-Path $(if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME '.t3' }) 'userdata' }
     Join-Path $StateDir 'local-runtime'
@@ -65,4 +68,21 @@ function Get-ReleaseNotes([string]$Repo, [string]$Range) {
             if ($text -notmatch '^none\b') { [pscustomobject]@{ sha = $sha; note = $text } }
         }
     }
+}
+
+# Merges one change into $Head in the git store, without a checkout. Returns the new commit, 'landed' when $Main
+# holds the change, or 'conflict' plus one conflicting file per line.
+function Join-LocalChange([string]$Repo, [string]$Head, [string]$Main, $Change) {
+    git -C $Repo merge-base --is-ancestor $Change.sha $Main 2>$null
+    if ($LASTEXITCODE -eq 0) { return 'landed' }
+    $out = @(git -C $Repo merge-tree --write-tree --name-only --no-messages $Head $Change.sha 2>&1)
+    if ($LASTEXITCODE -eq 1) { return (@('conflict') + @($out | Select-Object -Skip 1 -Unique)) -join "`n" }
+    if ($LASTEXITCODE) { throw "merge of $($Change.id) failed: $out" }
+    $names = 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'GIT_AUTHOR_DATE', 'GIT_COMMITTER_DATE'
+    $values = 'Leonidas local build', 'local-build@invalid', 'Leonidas local build', 'local-build@invalid', $Change.approvedAt, $Change.approvedAt
+    foreach ($i in 0..5) { Set-Item "Env:$($names[$i])" $values[$i] }
+    try { $commit = git -C $Repo commit-tree $out[0] -p $Head -p $Change.sha -m "Local build: $($Change.id)" }
+    finally { $names | ForEach-Object { Remove-Item "Env:$_" } }
+    if ($LASTEXITCODE) { throw "commit of $($Change.id) failed" }
+    return "$commit".Trim()
 }
