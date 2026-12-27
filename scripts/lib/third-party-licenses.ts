@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off - Vite's build plugin runs before an Effect runtime exists.
 
+import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
@@ -37,6 +38,8 @@ export interface ThirdPartyLicensesPluginOptions {
   readonly configFile?: string | URL;
   readonly packageManifests: ReadonlyArray<ThirdPartyLicensePackageManifest>;
   readonly bundleName: string;
+  /** Local builds only: reuse the last manifest while everything it is made from stays the same. */
+  readonly cacheFile?: string | URL;
 }
 
 interface GeneratedNoticeConfigEntry {
@@ -1073,6 +1076,70 @@ function serializeManifest(manifest: ThirdPartyLicenseManifest): string {
   return `${JSON.stringify(manifest)}\n`;
 }
 
+/**
+ * Everything a manifest is made from: the lockfile for the installed packages, each workspace
+ * manifest, the config with its notice files, the bundled package files, and this generator.
+ */
+async function manifestCacheKey(
+  options: ThirdPartyLicensesPluginOptions,
+  moduleIds: ReadonlyArray<string>,
+): Promise<string> {
+  const { config, directory } = await readConfig(options.configFile);
+  const workspaceManifests = (
+    await Promise.all(
+      ["apps", "packages"].map(async (group) =>
+        (await NodeFSP.readdir(NodePath.join(directory, group))).map((name) =>
+          NodePath.join(directory, group, name, "package.json"),
+        ),
+      ),
+    )
+  )
+    .flat()
+    .sort();
+  const noticeFiles = [
+    ...config.customNotices.flatMap((notice) => notice.noticeFiles ?? []),
+    ...config.packageOverrides.flatMap((entry) => entry.noticeFile ?? []),
+  ].map((file) => NodePath.resolve(directory, file));
+  const files = [
+    NodePath.join(directory, "pnpm-lock.yaml"),
+    ...(options.configFile ? [asPath(options.configFile)] : []),
+    ...options.packageManifests.map((manifest) => asPath(manifest.path)),
+    NodeURL.fileURLToPath(
+      new URL("../../apps/server/src/device/deviceToolVersions.json", import.meta.url),
+    ),
+    NodeURL.fileURLToPath(import.meta.url),
+    ...workspaceManifests,
+    ...noticeFiles,
+  ];
+  const contents = await Promise.all(
+    // A folder without a manifest is not a workspace package. The empty text still changes the key later.
+    files.map((file) => NodeFSP.readFile(file, "utf8").catch(() => "")),
+  );
+  const parts = [
+    process.version,
+    options.bundleName,
+    options.packageManifests.map(({ bundle }) => bundle),
+    moduleIds.filter((id) => moduleFilePath(id) !== null).sort(),
+    files,
+    contents,
+  ];
+  return NodeCrypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+}
+
+async function cachedManifest(
+  cacheFile: string,
+  key: string,
+  generate: () => Promise<string>,
+): Promise<string> {
+  const cached = await NodeFSP.readFile(cacheFile, "utf8").catch(() => "");
+  if (cached.startsWith(`${key}\n`)) return cached.slice(key.length + 1);
+  const source = await generate();
+  await NodeFSP.mkdir(NodePath.dirname(cacheFile), { recursive: true });
+  await NodeFSP.writeFile(`${cacheFile}.tmp`, `${key}\n${source}`);
+  await NodeFSP.rename(`${cacheFile}.tmp`, cacheFile);
+  return source;
+}
+
 export function thirdPartyLicensesPlugin(options: ThirdPartyLicensesPluginOptions): Plugin {
   return {
     name: "t3code:third-party-licenses",
@@ -1106,16 +1173,26 @@ export function thirdPartyLicensesPlugin(options: ThirdPartyLicensesPluginOption
       });
     },
     async generateBundle(_outputOptions, bundle) {
-      const manifest = await generateThirdPartyLicenseManifest({
-        packageManifests: options.packageManifests,
-        bundledModuleIds: moduleIdsFromBundle(bundle),
-        bundleName: options.bundleName,
-        ...(options.configFile !== undefined ? { configFile: options.configFile } : {}),
-      });
+      const moduleIds = moduleIdsFromBundle(bundle);
+      const generate = async () =>
+        serializeManifest(
+          await generateThirdPartyLicenseManifest({
+            packageManifests: options.packageManifests,
+            bundledModuleIds: moduleIds,
+            bundleName: options.bundleName,
+            ...(options.configFile !== undefined ? { configFile: options.configFile } : {}),
+          }),
+        );
       this.emitFile({
         type: "asset",
         fileName: THIRD_PARTY_LICENSES_FILE_NAME,
-        source: serializeManifest(manifest),
+        source: options.cacheFile
+          ? await cachedManifest(
+              asPath(options.cacheFile),
+              await manifestCacheKey(options, moduleIds),
+              generate,
+            )
+          : await generate(),
       });
     },
   };

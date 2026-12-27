@@ -73,6 +73,20 @@ function stopServer() {
   }
 }
 
+/** Stops the server and waits until Windows released its files. */
+async function serverGone() {
+  stopServer();
+  if (server.exitCode !== null || server.signalCode !== null) return;
+  await new Promise((res) => {
+    // Cleared on exit: a pending timer kept this script alive for 7 seconds after its PASS line.
+    const giveUp = setTimeout(res, 10_000);
+    server.once("exit", () => {
+      clearTimeout(giveUp);
+      res();
+    });
+  });
+}
+
 function cleanup() {
   stopServer();
   try {
@@ -119,7 +133,7 @@ async function waitReady(origin, since = started) {
       // connection but never answered.
       last = error?.name === "TimeoutError" ? "request hung (port open, no answer)" : "refused";
     }
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 50));
   }
   fail(`readiness endpoint never returned 200 in ${BOOT_DEADLINE_MS} ms: ${last}`);
 }
@@ -175,18 +189,13 @@ step(
 // Second boot on the same home. The first boot saved a project, so this boot has to read saved
 // data back. A build that can save data it cannot read leaves the app unable to open for every
 // user who updates: the server exits at startup and the window never appears.
-stopServer();
-if (server.exitCode === null) {
-  await new Promise((res) => {
-    server.once("exit", res);
-    setTimeout(res, 10_000);
-  });
-}
+await serverGone();
 serverLog = "";
 const restartStart = Date.now();
 startServer();
 await waitReady(origin, restartStart);
 step("server restarted on the saved data and ready", Date.now() - restartStart);
 
+await serverGone();
 cleanup();
 console.log(`[smoke] PASS (${Date.now() - started} ms total)`);

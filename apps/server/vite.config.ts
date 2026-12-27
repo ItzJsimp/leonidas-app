@@ -1,8 +1,11 @@
+import * as NodeURL from "node:url";
+
 import "vite-plus/test/config";
 import { defineConfig, mergeConfig } from "vite-plus";
 
 import baseConfig from "../../vite.config.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { recordInputsPlugin } from "../../scripts/lib/local-build-cache.ts";
 import packageJson from "./package.json" with { type: "json" };
 import { FileProgressReporter } from "./src/testUtils/fileProgressReporter.ts";
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
@@ -15,6 +18,8 @@ import {
 
 export { shouldBundleCliDependency };
 
+// Stage-LocalRuntime.ps1 sets this. A release build never does.
+const isLocalBuild = process.env.LEONIDAS_LOCAL_BUILD === "1";
 const repoEnv = loadRepoEnv();
 const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(packageJson.version)
   ? "nightly"
@@ -76,8 +81,14 @@ export default mergeConfig(
       // subcommand there instead of a sibling script.
       entry: packExecutable ? ["src/bin.ts"] : ["src/bin.ts", "src/claude-history-worker.ts"],
       outDir: packExecutable ? "dist-exe" : "dist",
-      sourcemap: !packExecutable,
+      // Nothing in the app reads the server maps, and a local build copies and hashes every output file.
+      sourcemap: !packExecutable && !isLocalBuild,
       clean: true,
+      ...(isLocalBuild
+        ? {
+            plugins: [recordInputsPlugin(NodeURL.fileURLToPath(new URL("../..", import.meta.url)))],
+          }
+        : {}),
       ...(packExecutable
         ? {
             exe: {
