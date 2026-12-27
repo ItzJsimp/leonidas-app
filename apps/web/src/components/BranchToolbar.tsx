@@ -104,8 +104,6 @@ interface BranchToolbarProps {
   /** Right end of the strip, after the branch picker. The composer portals reply style and permission here. */
   settingsControlsHostRef?: (element: HTMLDivElement | null) => void;
   contextStripVisible?: boolean;
-  /** The row that the options button of the message box opens. "grid" is the phone, two in a line. */
-  optionsRow?: "line" | "grid" | undefined;
 }
 
 function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string) {
@@ -631,7 +629,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   composerControlsHostRef,
   settingsControlsHostRef,
   contextStripVisible = true,
-  optionsRow,
 }: BranchToolbarProps) {
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
   const threadRef = useMemo(
@@ -720,7 +717,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     canPickEnvironment: showEnvironmentPicker,
   });
   const [stripElement, setStripElement] = useState<HTMLDivElement | null>(null);
-  const labelsOverflow = useLabelsOverflow(optionsRow === "grid" ? null : stripElement);
+  const labelsOverflow = useLabelsOverflow(stripElement);
 
   if (!hasActiveThread || !activeProject) return null;
 
@@ -776,8 +773,6 @@ export const BranchToolbar = memo(function BranchToolbar({
       data-compact={labelsOverflow ? "" : undefined}
       className={cn(
         "gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground",
-        optionsRow === "grid" &&
-          "grid grid-cols-2 gap-x-2 gap-y-0 [&_button]:h-11 [&_button]:w-full [&_button]:max-w-full [&_button]:justify-start [&_[data-composer-context-control]]:h-11 [&_[data-composer-context-control]]:max-w-full",
         // Hide empty non-Git strips while retaining host width so controls can reappear as the chat grows.
         !contextStripVisible && "pointer-events-none invisible absolute inset-x-0 top-full",
       )}
@@ -862,11 +857,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         <BranchToolbarBranchSelector
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}
-          className={
-            optionsRow
-              ? "min-w-0 flex-initial justify-start"
-              : "min-w-0 flex-initial justify-end @3xl/composer-surface:ml-auto"
-          }
+          className="min-w-0 flex-initial justify-end @3xl/composer-surface:ml-auto"
           environmentId={environmentId}
           threadId={threadId}
           {...(draftId ? { draftId } : {})}
@@ -885,13 +876,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           ref={settingsControlsHostRef}
           data-composer-context-control
           data-chat-settings-controls-host="true"
-          className={cn(
-            "flex shrink-0 items-center gap-1 empty:hidden",
-            // A very narrow chat keeps the icons, so the folder and branch keep their place.
-            optionsRow === "line" &&
-              "ml-auto @max-[400px]/composer-surface:[&_[data-composer-control-label]]:hidden @max-[400px]/composer-surface:[&_[data-composer-toolbar-label]]:hidden",
-            optionsRow === "grid" && "contents",
-          )}
+          className="flex shrink-0 items-center gap-1 empty:hidden"
         />
       ) : null}
     </ComposerSurface.ContextStrip>
