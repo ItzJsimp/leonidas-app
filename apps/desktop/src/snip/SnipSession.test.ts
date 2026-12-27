@@ -21,7 +21,7 @@ const windowSession = () => {
 };
 
 it("outlines the smallest control, else the window, else the screen, without a click", () => {
-  const button = { x: 120, y: 120, width: 40, height: 20 };
+  const button = { x: 120, y: 120, width: 40, height: 32 };
   const panel = { x: 110, y: 110, width: 200, height: 100 };
   const session = createSnipSession({
     displays: [display],
@@ -39,10 +39,13 @@ it("uses controls that arrive later, cut to their window, only for that window",
   const session = createSnipSession({ displays: [display], windows });
   const point = { x: 150, y: 150 };
   assert.deepStrictEqual(session.lookupWindow(point)?.id, 1);
-  session.addElements(2, [{ x: 140, y: 140, width: 20, height: 20 }]);
+  session.addElements(2, [{ x: 140, y: 140, width: 40, height: 40 }]);
   assert.deepStrictEqual(session.move(point).highlight, windows[0]!.bounds);
-  session.addElements(1, [{ x: 50, y: 140, width: 200, height: 20 }]);
-  assert.deepStrictEqual(session.move(point).highlight, { x: 100, y: 140, width: 150, height: 20 });
+  session.addElements(1, [{ x: 50, y: 140, width: 200, height: 40 }]);
+  assert.deepStrictEqual(session.move(point).highlight, { x: 100, y: 140, width: 150, height: 40 });
+  // A text run is too fine to aim at, so the panel around it stays the target.
+  session.addElements(1, [{ x: 140, y: 145, width: 60, height: 18 }]);
+  assert.strictEqual(session.move(point).highlight?.height, 40);
   // A panel that fills the window is the window, and a sliver is not a target.
   session.addElements(1, [
     { x: 102, y: 102, width: 296, height: 196 },

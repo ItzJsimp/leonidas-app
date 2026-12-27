@@ -67,8 +67,8 @@ export const SNIP_DRAG_THRESHOLD_PX = 4;
 const SNIP_RECENT_LIMIT = 12;
 /** A maximized window reports a border this far past its display. */
 const MAXIMIZED_OVERFLOW_PX = 16;
-/** Smaller rectangles are separators and hidden helpers, not things to capture. */
-const MIN_ELEMENT_PX = 8;
+/** About a toolbar button. Smaller parts, such as text runs and glyphs, are too fine to aim at. */
+const MIN_ELEMENT_DIP = 32;
 /** A panel this close to every window edge is the window itself without its border. */
 const FULL_PANEL_MARGIN_PX = 8;
 
@@ -154,12 +154,14 @@ export function smallestElement(
   rects: Iterable<SnipRect>,
   window: SnipRect,
   point: SnipPoint,
+  scale: number,
 ): SnipRect | undefined {
+  const minimum = MIN_ELEMENT_DIP * scale;
   let best: SnipRect | undefined;
   for (const rect of rects) {
     if (!contains(rect, point)) continue;
     const visible = intersect(rect, window);
-    if (!visible || visible.width < MIN_ELEMENT_PX || visible.height < MIN_ELEMENT_PX) continue;
+    if (!visible || visible.width < minimum || visible.height < minimum) continue;
     if (
       window.width - visible.width <= FULL_PANEL_MARGIN_PX * 2 &&
       window.height - visible.height <= FULL_PANEL_MARGIN_PX * 2

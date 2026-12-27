@@ -111,9 +111,10 @@ export function createSnipSession(input: {
       const rect = displayRect(point);
       return rect ? { highlight: rect } : undefined;
     }
+    const scale = displays.find((display) => contains(display.physicalBounds, point))?.scaleFactor;
     const element =
       tool === "area"
-        ? smallestElement(elements.get(hit.id)?.values() ?? [], hit.bounds, point)
+        ? smallestElement(elements.get(hit.id)?.values() ?? [], hit.bounds, point, scale ?? 1)
         : undefined;
     return element ? { highlight: element } : { highlight: hit.bounds, label: hit.title };
   };
