@@ -1,1 +1,2 @@
 node scripts/guard-commit-message.ts "$1"
+node scripts/local-build-step.ts
