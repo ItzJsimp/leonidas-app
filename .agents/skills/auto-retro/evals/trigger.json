@@ -1,0 +1,85 @@
+{
+  "description_sha256": "5abbcffc9ca80a8439eaa4f9a910520b73816f3278ea8c097ea26cb7a39ec66c",
+  "queries": [
+    {
+      "query": "auto retro",
+      "should_trigger": true
+    },
+    {
+      "query": "/auto-retro",
+      "should_trigger": true
+    },
+    {
+      "query": "run the auto retro on this chat",
+      "should_trigger": true
+    },
+    {
+      "query": "do a retro and apply the fixes",
+      "should_trigger": true
+    },
+    {
+      "query": "retro this chat and commit the safe fixes",
+      "should_trigger": true
+    },
+    {
+      "query": "auto-retro before i archive this",
+      "should_trigger": true
+    },
+    {
+      "query": "run a retro and fix what you find",
+      "should_trigger": true
+    },
+    {
+      "query": "ok auto retro and close this out",
+      "should_trigger": true
+    },
+    {
+      "query": "retro, then apply the lessons",
+      "should_trigger": true
+    },
+    {
+      "query": "learn from this chat and fix the instructions yourself",
+      "should_trigger": true
+    },
+    {
+      "query": "run a retro on this session",
+      "should_trigger": false
+    },
+    {
+      "query": "what worked and what failed here",
+      "should_trigger": false
+    },
+    {
+      "query": "review the diff on this branch",
+      "should_trigger": false
+    },
+    {
+      "query": "catch me up",
+      "should_trigger": false
+    },
+    {
+      "query": "write a handoff for a fresh agent",
+      "should_trigger": false
+    },
+    {
+      "query": "commit my changes",
+      "should_trigger": false
+    },
+    {
+      "query": "archive this chat",
+      "should_trigger": false
+    },
+    {
+      "query": "summarize this article",
+      "should_trigger": false
+    },
+    {
+      "query": "plan my week",
+      "should_trigger": false
+    },
+    {
+      "query": "fix the failing test",
+      "should_trigger": false
+    }
+  ]
+}

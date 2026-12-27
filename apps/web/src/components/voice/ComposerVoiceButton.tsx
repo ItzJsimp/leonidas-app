@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { VoiceError, type EnvironmentId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { MicIcon, SquareIcon } from "lucide-react";
+import { MicIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironmentQuery } from "../../state/query";
@@ -304,7 +304,7 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
         >
           <Button
             type="button"
-            variant={shown === "listening" ? "destructive" : "ghost"}
+            variant={shown === "listening" ? "recording" : "ghost"}
             size="icon"
             disabled={
               shown === "starting" ||
@@ -328,11 +328,7 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
                   : void start()
             }
           >
-            {shown === "listening" ? (
-              <SquareIcon aria-hidden className="size-4" />
-            ) : (
-              <MicIcon aria-hidden className="size-4" />
-            )}
+            <MicIcon aria-hidden className="size-4" />
           </Button>
         </Tip>
         {shown === "starting" && (

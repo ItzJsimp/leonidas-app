@@ -20,6 +20,7 @@ import { makeWorkspaceVersioner } from "./taskBoard/workspaceVersion.ts";
 import * as AreaSyncService from "./areaSync/AreaSyncService.ts";
 import { syncTeachStatus } from "./teachStatus/teachStatus.ts";
 import { SpawnApprovals } from "./subagents/SpawnApprovals.ts";
+import { ThreadBlockCopyRepository } from "./persistence/ThreadBlockCopies.ts";
 import { wakeThreadAfterLateSpawnApproval } from "./subagents/wakeAfterSpawnApproval.ts";
 import { readAiosModelTiersNear } from "./subagents/spawnTiers.ts";
 import { listSubagents, subagentSources } from "./subagents/subagentCatalog.ts";
@@ -1528,6 +1529,7 @@ export const layerWsRpc = (
       const taskBoard = yield* TaskBoardService.TaskBoardService;
       const areaSync = yield* AreaSyncService.AreaSyncService;
       const spawnApprovals = yield* SpawnApprovals;
+      const blockCopies = yield* ThreadBlockCopyRepository;
       yield* spawnApprovals.keepStatsIn(`${config.stateDir}/subagent-stats.json`);
       const hardwareWatch = yield* HardwareWatch.HardwareWatch;
       const systemCare = yield* SystemCare.SystemCare;
@@ -3267,6 +3269,9 @@ export const layerWsRpc = (
           withTaskBoardProject(input.projectId, (project) => taskBoard.update(project, input)),
         [WS_METHODS.taskBoardSubscribeCompletions]: () => taskBoard.completions,
         [WS_METHODS.subagentsSubscribeSpawnApprovals]: () => spawnApprovals.pending,
+        [WS_METHODS.threadsSubscribeBlockCopies]: (input) => blockCopies.subscribe(input.threadId),
+        [WS_METHODS.threadsRecordBlockCopy]: (input) =>
+          blockCopies.record(input).pipe(Effect.as({})),
         [WS_METHODS.subagentsRespondSpawnApproval]: (input) =>
           spawnApprovals.respond(input).pipe(
             Effect.tap(({ approval, hadWaiter }) =>

@@ -40,6 +40,20 @@ function Write-LocalStatus([string]$Root, [string]$State, [string]$Message = '')
     Write-LocalJson (Join-Path $Root 'status.json') @{ state = $State; message = $Message; at = [DateTime]::UtcNow.ToString('o') }
 }
 
+# Names the current 20 minute part of the 8 AM hour, Pacific time. Empty outside that hour.
+function Get-ReleaseSlot([DateTime]$Utc) {
+    $now = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId($Utc, 'UTC', 'Pacific Standard Time')
+    if ($now.Hour -eq 8) { '{0:yyyy-MM-dd} 8:{1:D2}' -f $now, ([Math]::Floor($now.Minute / 20) * 20 -as [int]) }
+}
+
+# Forgets each change whose approved commit is on main, however it landed.
+function Remove-LandedChanges([string]$Root, [string]$Repo) {
+    foreach ($change in Get-LocalChanges $Root | Where-Object status -NE 'landing') {
+        git -C $Repo merge-base --is-ancestor $change.sha origin/main 2>$null
+        if ($LASTEXITCODE -eq 0) { Remove-Item -LiteralPath (Join-Path $Root "changes/$($change.id).json") -Force; "on main: $($change.id)" }
+    }
+}
+
 # Release-Note lines of a commit range, newest first. "none" is not a note.
 # The whole message is read: git counts a trailer only in the last paragraph, and many commits put a blank line after it.
 function Get-ReleaseNotes([string]$Repo, [string]$Range) {

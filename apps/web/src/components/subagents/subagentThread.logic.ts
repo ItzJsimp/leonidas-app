@@ -107,18 +107,3 @@ export function resolveAttachedSubagent(
 ): string | null {
   return serverValue ?? localValue;
 }
-
-/**
- * The wait line for a running subagent start: "@name on Claude Opus 5.5" when
- * the catalog knows the model, else the detail as it is.
- */
-export function subagentWaitDetail(
-  detail: string | null,
-  options: ReadonlyArray<ComposerSubagentOption>,
-  modelLabel: (model: string) => string,
-): string | null {
-  const name = detail?.startsWith("@") ? detail.slice(1) : null;
-  if (name === null) return detail;
-  const model = options.find((option) => option.name === name)?.model ?? null;
-  return model === null ? detail : `${detail} on ${modelLabel(model)}`;
-}

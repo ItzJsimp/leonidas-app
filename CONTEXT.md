@@ -170,7 +170,7 @@ The note on a task that says where work stopped and what comes next.
 _Avoid_: handoff
 
 **Live plan**:
-The agent's current step list for a chat, shown under the gates of its card.
+The agent's main steps for a chat, shown as a checklist in the reply and the details panel.
 
 **Proof close**:
 The automatic close of a task when every gate is ticked, its check passed and its code is on `main`.
@@ -228,7 +228,7 @@ A change that the owner accepted after an agent showed it. It joins the local bu
 The 2 hours between approval and landing, when the owner can still remove a change.
 
 **Team release**:
-A version published to all users at 8 AM or 8 PM Arizona time, from the newest commit on `main` that passed its checks.
+A version published to all users once a day at 8 AM Pacific time, from the newest commit on `main` that passed its checks.
 
 **Safe point**:
 A moment between two commands when an agent can stop and later continue with no lost work.
@@ -268,11 +268,15 @@ The muted text that Scribe shows in the composer while you still speak.
 _Avoid_: ghost text, live transcript
 
 **Snip**:
-A screenshot that the user takes with Leonidas, of a screen, an area or a window.
+A screenshot that the user takes with Leonidas, of a screen, an area, a window or one control in it.
 _Avoid_: capture, SnapShot
 
 **Composer capture**:
 The state in which a Scribe dictation goes into the Leonidas composer and not into another app.
+
+**Copy count**:
+The number of times the copy button of a code block or quote block in an agent reply was used in one thread. Blocks with the same text share it. Nobody can reset it.
+_Avoid_: copy tracker, used mark
 
 ### Settings and help
 

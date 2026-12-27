@@ -1,6 +1,8 @@
+import { XIcon } from "lucide-react";
 import { answerArchiveRetro, useArchiveRetroOfferOpen } from "~/lib/archiveRetroOffer";
 import {
   AlertDialog,
+  AlertDialogClose,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
@@ -18,6 +20,13 @@ export function ArchiveRetroOffer() {
       onOpenChange={(next) => (next ? undefined : answerArchiveRetro("cancel"))}
     >
       <AlertDialogPopup>
+        <AlertDialogClose
+          aria-label="Close"
+          className="absolute end-2 top-2"
+          render={<Button size="icon" variant="ghost" />}
+        >
+          <XIcon />
+        </AlertDialogClose>
         <AlertDialogHeader>
           <AlertDialogTitle>Run a retro first?</AlertDialogTitle>
           <AlertDialogDescription>

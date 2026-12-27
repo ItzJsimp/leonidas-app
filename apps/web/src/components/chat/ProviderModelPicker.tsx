@@ -108,8 +108,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerClassName?: string;
   /** The trigger is a row of the phone chat settings sheet. */
   row?: boolean;
-  /** Ends the trigger with an arrow, like the other choices beside it. */
-  chevron?: boolean;
   /** Composer-only: a column shown right of the model list, such as the effort levels. */
   reasoningColumn?: ReactNode;
   /** Aggregate settings can show a neutral value without claiming one provider is selected. */
@@ -118,6 +116,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   speedIcon?: "fast" | "ultrafast" | undefined;
   /** The chosen effort level, shown after a divider that follows the model name. */
   effortLabel?: string | undefined;
+  /** Ends the trigger with an arrow. */
+  chevron?: boolean;
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;

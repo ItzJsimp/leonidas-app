@@ -7,7 +7,6 @@ import {
   findSubagentMention,
   resolveAttachedSubagent,
   splitSubagentMentions,
-  subagentWaitDetail,
   searchSubagentOptions,
   withAttachedSubagent,
 } from "./subagentThread.logic";
@@ -132,20 +131,5 @@ describe("resolveAttachedSubagent", () => {
     expect(resolveAttachedSubagent(undefined, "reviewer")).toBe("reviewer");
     expect(resolveAttachedSubagent(null, "reviewer")).toBe("reviewer");
     expect(resolveAttachedSubagent(null, null)).toBeNull();
-  });
-});
-
-describe("subagentWaitDetail", () => {
-  const options = [{ name: "designer", description: null, model: "claude-opus-5-5" }];
-  const label = (model: string) => `<${model}>`;
-
-  it("adds the model to a named subagent", () => {
-    expect(subagentWaitDetail("@designer", options, label)).toBe("@designer on <claude-opus-5-5>");
-  });
-
-  it("leaves other text and unknown names as they are", () => {
-    expect(subagentWaitDetail("@other", options, label)).toBe("@other");
-    expect(subagentWaitDetail("a helper", options, label)).toBe("a helper");
-    expect(subagentWaitDetail(null, options, label)).toBeNull();
   });
 });

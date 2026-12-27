@@ -43,6 +43,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scribeClearGroqKey]: AuthSettingsWriteScope,
   [WS_METHODS.savedItemsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsRespondSpawnApproval]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadsRecordBlockCopy]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.subagentsDelete]: AuthOrchestrationOperateScope,

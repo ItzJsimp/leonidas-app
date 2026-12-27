@@ -1,4 +1,10 @@
 import { GameModeActionInput, GameModeStatus } from "./gameMode.ts";
+import {
+  ThreadBlockCopies,
+  ThreadBlockCopiesInput,
+  ThreadBlockCopyError,
+  ThreadBlockCopyRecordInput,
+} from "./threadBlockCopy.ts";
 import { ReleaseStatus } from "./releaseStatus.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -856,6 +862,8 @@ export const WS_METHODS = {
   taskBoardSubscribeCompletions: "taskBoard.subscribeCompletions",
   subagentsSubscribeSpawnApprovals: "subagents.subscribeSpawnApprovals",
   subagentsRespondSpawnApproval: "subagents.respondSpawnApproval",
+  threadsSubscribeBlockCopies: "threads.subscribeBlockCopies",
+  threadsRecordBlockCopy: "threads.recordBlockCopy",
   subagentsList: "subagents.list",
   subagentsUpdate: "subagents.update",
   subagentsCreate: "subagents.create",
@@ -2266,6 +2274,23 @@ const WsSubagentsRespondSpawnApprovalRpc = defineWsRpc(WS_METHODS.subagentsRespo
   payload: SubagentSpawnRespondInput,
   success: Schema.Struct({}),
   error: Schema.Union([SubagentSpawnApprovalError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadsSubscribeBlockCopiesRpc = defineWsRpc(WS_METHODS.threadsSubscribeBlockCopies, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: ThreadBlockCopiesInput,
+  success: ThreadBlockCopies,
+  error: Schema.Union([ThreadBlockCopyError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsThreadsRecordBlockCopyRpc = defineWsRpc(WS_METHODS.threadsRecordBlockCopy, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: ThreadBlockCopyRecordInput,
+  success: Schema.Struct({}),
+  error: Schema.Union([ThreadBlockCopyError, EnvironmentAuthorizationError]),
 });
 
 const WsSubagentsListRpc = defineWsRpc(WS_METHODS.subagentsList, {
@@ -5295,6 +5320,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsTaskBoardSubscribeCompletionsRpc,
   WsSubagentsSubscribeSpawnApprovalsRpc,
   WsSubagentsRespondSpawnApprovalRpc,
+  WsThreadsSubscribeBlockCopiesRpc,
+  WsThreadsRecordBlockCopyRpc,
   WsSubagentsListRpc,
   WsSubagentsUpdateRpc,
   WsSubagentsCreateRpc,

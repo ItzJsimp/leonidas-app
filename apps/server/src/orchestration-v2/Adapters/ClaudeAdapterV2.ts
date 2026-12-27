@@ -148,6 +148,7 @@ import {
   claudeLaunchArgDirectories,
   discoverClaudeSkills,
   resolveCorePluginDirectory,
+  withBareCoreSkillNames,
 } from "../../provider/Drivers/ClaudeSkills.ts";
 import {
   compileClaudeModelSelection,
@@ -4352,7 +4353,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         .pipe(Effect.orElseSucceed(() => undefined));
       if (body !== undefined) bodies.set(skill.name, body);
     }
-    return bodies as ReadonlyMap<string, string>;
+    return withBareCoreSkillNames(bodies) as ReadonlyMap<string, string>;
   });
 
   return ProviderAdapter.ProviderAdapterV2.of({

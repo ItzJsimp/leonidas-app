@@ -32,10 +32,11 @@ export function buildDraftStarters(input: {
   const mail = input.mail.find((message) => message.unread && message.subject.trim() !== "");
   if (mail) {
     const subject = oneLine(mail.subject);
+    const sender = oneLine(mail.fromName || mail.fromAddress);
     starters.push({
       kind: "mail",
-      label: `Reply: ${subject}`,
-      prompt: `Draft a reply to the email "${subject}" from ${oneLine(mail.fromName || mail.fromAddress)}.`,
+      label: `Reply to ${sender.split(" ")[0]}`,
+      prompt: `Draft a reply to the email "${subject}" from ${sender}.`,
     });
   }
 
@@ -46,7 +47,7 @@ export function buildDraftStarters(input: {
     const title = oneLine(event.title);
     starters.push({
       kind: "calendar",
-      label: `Prepare: ${title}`,
+      label: `Prep: ${title}`,
       prompt: `Help me get ready for "${title}".`,
     });
   }
@@ -63,7 +64,7 @@ export function buildDraftStarters(input: {
     const title = oneLine(task.title);
     starters.push({
       kind: "task",
-      label: `Work on: ${title}`,
+      label: title,
       prompt: `Help me with my task "${title}".`,
     });
   }

@@ -449,12 +449,7 @@ import type { ComposerLayoutSlice } from "./chat/composerLayout";
 import { createPageScrollController, type PageScrollKey } from "./chat/pageScrollController";
 import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
-import {
-  CalmHeroHeadline,
-  DRAFT_HERO_GREETING_GAP,
-  DraftHeroHeadline,
-  DraftProjectPicker,
-} from "./chat/DraftHeroHeadline";
+import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { DraftStarters } from "./chat/DraftStarters";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
@@ -475,7 +470,7 @@ import {
   resolveScrollToEndClearance,
 } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
-import { PlanBar } from "./chat/LivePlan";
+import { planCardRuns } from "./chat/livePlan.logic";
 import { TaskBar, TaskNotice } from "./chat/TaskBar";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
@@ -661,8 +656,6 @@ const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 // (unread flips on run completions, which bypass the throttle), so one
 // watermark per interval is plenty.
 const VISIT_DISPATCH_THROTTLE_MS = 10_000;
-/** The row under the message box stays open or closed as the user left it, in every chat. */
-const COMPOSER_OPTIONS_OPEN_KEY = "t3code:composer-options-open";
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 
@@ -993,6 +986,10 @@ export default function ChatView(props: ChatViewProps) {
     [serverProjection?.providerTurns],
   );
   const serverVisibleTurnItems = useThreadVisibleTurnItems(routeThreadDetailRef);
+  const planCards = useMemo(
+    () => planCardRuns(serverProjection?.plans ?? [], serverProjection?.runs ?? []),
+    [serverProjection?.plans, serverProjection?.runs],
+  );
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const threadHistoryControls = useMemo<MessagesTimelineHistoryControls | undefined>(() => {
     if (routeThreadDetailRef === null || !shouldShowLoadEarlierControl(serverThreadHistory)) {
@@ -1835,7 +1832,6 @@ export default function ChatView(props: ChatViewProps) {
       startPhase,
     });
   }, [activityLive, activityRun, serverProjection]);
-  const activeComposerActivity = activityLive ? runActivity : null;
   const activeProjectRef = useMemo(
     () =>
       activeThread ? scopeProjectRef(activeThread.environmentId, activeThread.projectId) : null,
@@ -3829,37 +3825,25 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const [composerOptionsOpen, setComposerOptionsOpen] = useLocalStorage(
-    COMPOSER_OPTIONS_OPEN_KEY,
-    false,
-    Schema.Boolean,
-  );
-  const canShowComposerOptions = activeProject !== null && !showProviderSubagentBar;
-  const mountComposerContextStrip = projectsFirst
-    ? canShowComposerOptions
-    : shouldShowComposerContextStrip({
-        isDraftHeroState,
-        persistInActiveThreads: true,
-        hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-        isGitRepo,
-        showEnvironmentIndicator: showComposerEnvironmentIndicator,
-        hostsRestingComposerControls: routeKind === "server",
-      });
-  const showComposerContextStrip = projectsFirst
-    ? canShowComposerOptions && composerOptionsOpen
-    : shouldShowComposerContextStrip({
-        isDraftHeroState,
-        persistInActiveThreads: true,
-        hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-        isGitRepo,
-        showEnvironmentIndicator: showComposerEnvironmentIndicator,
-        hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
-      });
+  const mountComposerContextStrip = shouldShowComposerContextStrip({
+    isDraftHeroState,
+    persistInActiveThreads: true,
+    hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+    isGitRepo,
+    showEnvironmentIndicator: showComposerEnvironmentIndicator,
+    hostsRestingComposerControls: projectsFirst || routeKind === "server",
+  });
+  const showComposerContextStrip = shouldShowComposerContextStrip({
+    isDraftHeroState,
+    persistInActiveThreads: true,
+    hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+    isGitRepo,
+    showEnvironmentIndicator: showComposerEnvironmentIndicator,
+    hostsRestingComposerControls:
+      projectsFirst || (routeKind === "server" && restingComposerControlsVisible),
+  });
   const mountComposerModelStrip =
-    !projectsFirst &&
-    routeKind === "server" &&
-    !mountComposerContextStrip &&
-    !showProviderSubagentBar;
+    routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
   const showComposerModelStrip = mountComposerModelStrip && restingComposerControlsVisible;
   const terminalShortcutLabelOptions = useMemo(
     () => ({
@@ -5199,48 +5183,6 @@ export default function ChatView(props: ChatViewProps) {
       }
     },
     [activeThreadRef, activityPanelOpen, shouldUsePlanSidebarSheet],
-  );
-  const backgroundCommand = useAtomCommand(orchestrationEnvironment.backgroundCommand);
-  const sendToBackground = useCallback(async () => {
-    if (!activeThread) return;
-    const result = await backgroundCommand({
-      environmentId,
-      input: { threadId: activeThread.id },
-    });
-    if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: "Could not send the command to the background." });
-    }
-  }, [activeThread, backgroundCommand, environmentId]);
-  const toggleActivityPanel = useCallback(() => {
-    if (activeThreadRef) useRightPanelStore.getState().toggle(activeThreadRef, "activity");
-  }, [activeThreadRef]);
-  const activeComposerTasksProgress = useMemo(
-    () =>
-      activeComposerActivity
-        ? {
-            step: activeComposerActivity.step,
-            completedSteps: activeComposerActivity.completedSteps,
-            totalSteps: activeComposerActivity.totalSteps,
-            activity: {
-              ...activeComposerActivity,
-              startedAt: activeWorkStartedAt,
-              onOpenFile: openFileSurface,
-              onShowItem: showActivityItem,
-              onTogglePanel: toggleActivityPanel,
-              onBackground: sendToBackground,
-              panelOpen: activityPanelOpen,
-            },
-          }
-        : null,
-    [
-      activeComposerActivity,
-      activeWorkStartedAt,
-      openFileSurface,
-      showActivityItem,
-      toggleActivityPanel,
-      sendToBackground,
-      activityPanelOpen,
-    ],
   );
   // The thread's own change request, placed against the project it belongs to. Without a
   // project there is nothing to resolve it against, so the caller falls back to the browser.
@@ -8458,10 +8400,7 @@ export default function ChatView(props: ChatViewProps) {
       if (command === "composer.branch") {
         event.preventDefault();
         event.stopPropagation();
-        if (event.repeat) return;
-        // The branch menu hangs from the row under the box.
-        if (projectsFirst) flushSync(() => setComposerOptionsOpen(true));
-        branchToolbarRef.current?.openBranchPicker();
+        if (!event.repeat) branchToolbarRef.current?.openBranchPicker();
         return;
       }
 
@@ -8958,17 +8897,10 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", "Could not compact context.");
   };
-  const settingsInStrip =
-    projectsFirst ||
-    shouldHostSettingsInStrip({
-      isDraftHeroState,
-      contextStripVisible: showComposerContextStrip,
-    });
-  const composerOptionsRow = useMemo(
-    () =>
-      projectsFirst ? { open: composerOptionsOpen, onOpenChange: setComposerOptionsOpen } : null,
-    [projectsFirst, composerOptionsOpen, setComposerOptionsOpen],
-  );
+  const settingsInStrip = shouldHostSettingsInStrip({
+    isDraftHeroState: projectsFirst || isDraftHeroState,
+    contextStripVisible: showComposerContextStrip,
+  });
   const composerLayoutLeadingContext =
     mountComposerContextStrip && (isGitRepo || showComposerEnvironmentIndicator);
   const composerLayout: ComposerLayoutSlice = useMemo(
@@ -8976,7 +8908,6 @@ export default function ChatView(props: ChatViewProps) {
       restingControlsHost: restingComposerControlsHost,
       restingControlsHaveLeadingContext: composerLayoutLeadingContext,
       settingsControlsHost: settingsInStrip ? settingsControlsHost : null,
-      optionsRow: composerOptionsRow,
       onRestingControlsVisibilityChange: setRestingComposerControlsVisible,
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
@@ -8992,7 +8923,6 @@ export default function ChatView(props: ChatViewProps) {
       composerLayoutLeadingContext,
       settingsInStrip,
       settingsControlsHost,
-      composerOptionsRow,
       setRestingComposerControlsVisible,
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
@@ -10883,10 +10813,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const composerTaskBar =
     isServerThread && activeThread ? (
-      <>
-        <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
-        <PlanBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
-      </>
+      <TaskBar environmentId={activeThread.environmentId} threadId={activeThread.id} />
     ) : null;
   const composerQueuedRunsControl = useMemo(() => {
     if (!isServerThread || !activeThread) return null;
@@ -11514,6 +11441,7 @@ export default function ChatView(props: ChatViewProps) {
                     fallback={<div className="h-full min-h-0" data-timeline-loading="true" />}
                   >
                     <MessagesTimeline
+                      planCards={paintOnlyDisplayedTimeline ? undefined : planCards}
                       revealRequest={timelineReveal}
                       citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
                       citationHistoryLoading={threadDetailLoading}
@@ -11689,18 +11617,11 @@ export default function ChatView(props: ChatViewProps) {
                             : { paddingBottom: DRAFT_HERO_GREETING_GAP }
                         }
                       >
-                        {projectsFirst ? (
-                          <CalmHeroHeadline />
-                        ) : (
-                          <DraftHeroHeadline
-                            draftId={draftId}
-                            activeProjectRef={activeProjectRef}
-                            activeProjectTitle={activeProject?.title ?? null}
-                          />
-                        )}
-                        {draftId ? (
-                          <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
-                        ) : null}
+                        <DraftHeroHeadline
+                          draftId={draftId}
+                          activeProjectRef={activeProjectRef}
+                          activeProjectTitle={activeProject?.title ?? null}
+                        />
                       </div>
                     </div>
                   ) : null}
@@ -11713,16 +11634,15 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {/* A phone has its box at the bottom, so the starts go above it there. */}
+                    {isDraftHeroState && draftId && !softwareKeyboardOpen ? (
+                      <div className={isMobileViewport ? "mb-2" : "absolute inset-x-0 top-full"}>
+                        <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
+                      </div>
+                    ) : null}
                     <ComposerSurface.Shell
                       contextStrip={
-                        projectsFirst
-                          ? showComposerContextStrip
-                          : !isMobileViewport &&
-                            (showComposerContextStrip || showComposerModelStrip)
-                      }
-                      // A phone gives the two lines of options the full width.
-                      className={
-                        projectsFirst ? "max-sm:[--chat-composer-drawer-inset:0px]" : undefined
+                        !isMobileViewport && (showComposerContextStrip || showComposerModelStrip)
                       }
                     >
                       <ComposerSurface.Host
@@ -11777,20 +11697,9 @@ export default function ChatView(props: ChatViewProps) {
                           />
                           {!composerMounted ? null : (
                             <ChatComposer
-                              projectPicker={
-                                projectsFirst && isDraftHeroState ? (
-                                  <DraftProjectPicker
-                                    draftId={draftId}
-                                    activeProjectRef={activeProjectRef}
-                                    activeProjectTitle={activeProject?.title ?? null}
-                                  />
-                                ) : null
-                              }
                               idlePlaceholder={
                                 projectsFirst
-                                  ? inProjectChat && activeProject
-                                    ? `Message ${activeProject.title}`
-                                    : "Ask anything"
+                                  ? "Ask anything"
                                   : inProjectChat
                                     ? "Ask for anything in this project"
                                     : undefined
@@ -11889,7 +11798,6 @@ export default function ChatView(props: ChatViewProps) {
                               threadSyncPhase={
                                 activeEnvironmentUnavailable ? null : threadSyncPhase
                               }
-                              activeTasksProgress={activeComposerTasksProgress}
                               resolvedTheme={resolvedTheme}
                               settings={settings}
                               keybindings={keybindings}
@@ -11930,10 +11838,7 @@ export default function ChatView(props: ChatViewProps) {
                               onSubmitActivePendingUserInput={onSubmitActivePendingUserInput}
                               onProviderModelSelect={onProviderModelSelect}
                               phoneWorkspaceRows={
-                                !projectsFirst &&
-                                isMobileViewport &&
-                                mountComposerContextStrip &&
-                                activeThread ? (
+                                isMobileViewport && mountComposerContextStrip && activeThread ? (
                                   <div className="flex flex-col">
                                     {(["workspace", "branch"] as const).map((section) => (
                                       <div
@@ -12005,7 +11910,7 @@ export default function ChatView(props: ChatViewProps) {
                           )}
                         </div>
                       </ComposerSurface.Host>
-                      <div className={cn("min-h-0", !projectsFirst && "max-sm:hidden")}>
+                      <div className="min-h-0 max-sm:hidden">
                         <div
                           data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                           className="relative z-0"
@@ -12063,11 +11968,9 @@ export default function ChatView(props: ChatViewProps) {
                                     : undefined
                                 }
                                 availableEnvironments={logicalProjectEnvironments}
-                                {...(projectsFirst
-                                  ? { optionsRow: isMobileViewport ? "grid" : "line" }
-                                  : { composerControlsHostRef: setRestingComposerControlsHost })}
-                                // Without the options row, a phone keeps the settings in its sheet.
-                                {...(isMobileViewport && !projectsFirst
+                                composerControlsHostRef={setRestingComposerControlsHost}
+                                // A phone keeps the settings in its sheet, not under the card.
+                                {...(isMobileViewport
                                   ? {}
                                   : { settingsControlsHostRef: setSettingsControlsHost })}
                                 contextStripVisible={showComposerContextStrip}

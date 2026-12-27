@@ -28,6 +28,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import * as PlanNudgeReactor from "./orchestration-v2/PlanNudgeReactor.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeHttp from "node:http";
@@ -220,6 +221,7 @@ import * as BackgroundCommandLimitService from "./orchestration-v2/BackgroundCom
 import * as IdleCompactionService from "./orchestration-v2/IdleCompactionService.ts";
 import * as KeepWarmService from "./orchestration-v2/KeepWarmService.ts";
 import * as DigestService from "./orchestration-v2/DigestService.ts";
+import * as ThreadBlockCopies from "./persistence/ThreadBlockCopies.ts";
 import * as ThreadDigests from "./persistence/ThreadDigests.ts";
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
@@ -741,6 +743,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const service = yield* PlanNudgeReactor.PlanNudgeReactor;
+      yield* service.start();
+    }),
+  ).pipe(Layer.provide(PlanNudgeReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   ReplayMarkers.layer,
@@ -757,6 +765,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       ProjectionStoreV2.layer,
       ThreadSearch.layer,
       ThreadDigests.layer,
+      ThreadBlockCopies.layer,
     ),
   ),
   Layer.provideMerge(layerServerSettings),

@@ -1,4 +1,5 @@
 // @effect-diagnostics globalDate:off -- The file name needs local calendar fields, read once at the Electron boundary.
+// @effect-diagnostics globalTimers:off -- Display changes arrive at an Electron callback boundary outside Effect fibers.
 // @effect-diagnostics nodeBuiltinImport:off -- This desktop-only module writes snips to disk.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -6,13 +7,19 @@ import * as NodePath from "node:path";
 import * as Electron from "electron";
 
 import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
-import type { SnipFrame } from "./SnipCompose.ts";
+import type { SnipCapture } from "./SnipCompose.ts";
 import { macSnipDisplays, type SnipDisplay } from "./SnipGeometry.ts";
+import { captureWindowsFrames, loadGrabber } from "./WindowsScreenCapture.ts";
 
 export function readSnipDisplays(platform: NodeJS.Platform): ReadonlyArray<SnipDisplay> {
   // `dipToScreenRect` does not exist on macOS.
   if (platform === "darwin") return macSnipDisplays(Electron.screen.getAllDisplays());
-  return Electron.screen.getAllDisplays().map((display) => ({
+  // The display under the pointer comes first, because its overlay opens first.
+  const { id } = Electron.screen.getDisplayNearestPoint(Electron.screen.getCursorScreenPoint());
+  const displays = Electron.screen
+    .getAllDisplays()
+    .toSorted((a, b) => Number(b.id === id) - Number(a.id === id));
+  return displays.map((display) => ({
     id: display.id,
     dipBounds: display.bounds,
     physicalBounds: Electron.screen.dipToScreenRect(null, display.bounds),
@@ -20,10 +27,19 @@ export function readSnipDisplays(platform: NodeJS.Platform): ReadonlyArray<SnipD
   }));
 }
 
-/** Captures each display at its true physical size, one call per distinct size, in parallel. */
+/** Freezes every display. Windows copies the screen itself, which is much faster than Electron. */
 export async function captureSnipFrames(
   displays: ReadonlyArray<SnipDisplay>,
-): Promise<ReadonlyMap<number, SnipFrame>> {
+  platform: NodeJS.Platform,
+): Promise<ReadonlyMap<number, SnipCapture>> {
+  if (platform !== "win32") return captureWithElectron(displays);
+  return captureWindowsFrames(displays).catch(() => captureWithElectron(displays));
+}
+
+/** Captures each display at its true physical size, one call per distinct size, in parallel. */
+async function captureWithElectron(
+  displays: ReadonlyArray<SnipDisplay>,
+): Promise<ReadonlyMap<number, SnipCapture>> {
   const bySize = new Map<string, SnipDisplay[]>();
   for (const display of displays) {
     const key = `${String(display.physicalBounds.width)}x${String(display.physicalBounds.height)}`;
@@ -37,26 +53,18 @@ export async function captureSnipFrames(
         types: ["screen"],
         thumbnailSize: { width: first.physicalBounds.width, height: first.physicalBounds.height },
       });
-      const captured: Array<readonly [number, SnipFrame]> = [];
+      const captured: Array<readonly [number, SnipCapture]> = [];
       for (const display of group) {
         const source = sources.find((candidate) => candidate.display_id === String(display.id));
         if (!source || source.thumbnail.isEmpty()) continue;
         const size = source.thumbnail.getSize();
-        captured.push([
-          display.id,
-          { width: size.width, height: size.height, bgra: source.thumbnail.toBitmap() },
-        ]);
+        const frame = { ...size, bgra: source.thumbnail.toBitmap() };
+        captured.push([display.id, { ...size, frame: Promise.resolve(frame) }]);
       }
       return captured;
     }),
   );
   return new Map(groups.flat());
-}
-
-export function encodeSnipPng(frame: SnipFrame): Buffer {
-  return Electron.nativeImage
-    .createFromBitmap(frame.bgra, { width: frame.width, height: frame.height })
-    .toPNG();
 }
 
 export async function copySnipPng(png: Buffer): Promise<void> {
@@ -130,4 +138,30 @@ export function isMacScreenRecordingBlocked(): boolean {
 /** Opens System Settings at Screen Recording. Best effort: the error message tells the same path. */
 export function openMacScreenRecordingSettings(): Promise<void> {
   return Electron.shell.openExternal(MAC_PERMISSION_SETTINGS_URLS["screen-recording"]);
+}
+
+/** Tells the user about a failed hotkey snip. The app shows its own message when it is in front. */
+export function notifySnipFailure(message: string): void {
+  if (Electron.BrowserWindow.getFocusedWindow() || !Electron.Notification.isSupported()) return;
+  new Electron.Notification({ title: "Could not take the snip", body: message }).show();
+}
+
+/** Loads the native capture early, so the first snip does not wait for it. */
+export function warmSnipCapture(): void {
+  void loadGrabber().catch(() => undefined);
+}
+
+/** Calls back once after the displays settle. Returns the function that stops it. */
+export function watchSnipDisplays(onChange: () => void): () => void {
+  const events = ["display-added", "display-removed", "display-metrics-changed"] as const;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(onChange, 1_000);
+  };
+  for (const event of events) Electron.screen.on(event as "display-added", schedule);
+  return () => {
+    clearTimeout(timer);
+    for (const event of events) Electron.screen.removeListener(event as "display-added", schedule);
+  };
 }
