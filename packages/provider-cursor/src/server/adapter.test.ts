@@ -304,7 +304,32 @@ describe("CursorAdapterV2", () => {
       },
     },
     {
+      reason: "the usage limit Cursor's run ended with",
+      wait: Effect.succeed({
+        id: "native-cursor-run",
+        requestId: "native-request",
+        status: "error" as const,
+        error: { message: "You've hit your usage limit.", code: "PRO_USER_USAGE_LIMIT" },
+        model: { id: "claude-fable-5" },
+        durationMs: 1,
+      }),
+      failure: { class: "usage_limit", message: "You've hit your usage limit." },
+    },
+    {
       reason: "the SDK error that broke the run",
+      wait: Effect.fail(
+        new CursorAgentSdk.CursorAgentSdkRunnerError({
+          method: "run.wait",
+          cause: new Error("Connection closed"),
+        }),
+      ),
+      failure: {
+        class: "transport_error",
+        message: "Cursor Agent SDK run.wait failed: Connection closed",
+      },
+    },
+    {
+      reason: "the SDK's rate limit error",
       wait: Effect.fail(
         new CursorAgentSdk.CursorAgentSdkRunnerError({
           method: "run.wait",
@@ -315,7 +340,7 @@ describe("CursorAdapterV2", () => {
         }),
       ),
       failure: {
-        class: "transport_error",
+        class: "usage_limit",
         message:
           "Cursor Agent SDK run.wait failed: Too many requests (resource_exhausted, HTTP 429)",
       },
