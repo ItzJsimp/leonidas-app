@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it, vi } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import {
   CheckpointScopeId,
   ChatAttachmentId,
@@ -4971,6 +4971,7 @@ function runBackgroundItemScenario(
     >;
     readonly onSubscribe?: Effect.Effect<void>;
     readonly onEventsConsumed?: Effect.Effect<void>;
+    readonly confirmsBackgroundWork?: Effect.Effect<boolean>;
     readonly onFinalized?: (
       events: ReadonlyArray<OrchestrationV2DomainEvent>,
     ) => Effect.Effect<void>;
@@ -5052,6 +5053,9 @@ function runBackgroundItemScenario(
             };
           }),
           startTurn: () => Effect.void,
+          ...(options?.confirmsBackgroundWork === undefined
+            ? {}
+            : { hasPendingBackgroundWorkForThread: () => options.confirmsBackgroundWork }),
         } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
         run: {
           id: ids.runId,
@@ -5176,3 +5180,108 @@ it.effect("releases ingestion after idle subagent rows and items settle", () =>
     ]);
   }),
 );
+
+describe("open tool calls when the root turn ends", () => {
+  const toolItem = (
+    ids: BackgroundScenarioIds,
+    type: "command_execution" | "dynamic_tool" | "file_change" | "file_search" | "web_search",
+    status: "running" | "completed",
+  ) =>
+    ({
+      type: "turn_item.updated",
+      driver,
+      turnItem: {
+        id: TurnItemId.make(`${ids.itemId}:${type}`),
+        threadId: ids.threadId,
+        runId: ids.runId,
+        providerTurnId: ids.rootProviderTurnId,
+        ordinal: 1,
+        type,
+        status,
+      },
+    }) as ProviderAdapter.ProviderAdapterV2Event;
+  const closedBy = (
+    key: string,
+    terminal: (ids: BackgroundScenarioIds) => ProviderAdapter.ProviderAdapterV2Event,
+    confirmsBackgroundWork?: Effect.Effect<boolean>,
+  ) =>
+    Effect.gen(function* () {
+      const finalized = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
+      yield* runBackgroundItemScenario(
+        key,
+        (ids) => [
+          toolItem(ids, "command_execution", "running"),
+          toolItem(ids, "dynamic_tool", "running"),
+          toolItem(ids, "file_change", "running"),
+          toolItem(ids, "file_search", "running"),
+          toolItem(ids, "web_search", "running"),
+          toolItem(ids, "web_search", "completed"),
+          terminal(ids),
+        ],
+        {
+          onFinalized: (events) => Ref.set(finalized, events),
+          ...(confirmsBackgroundWork === undefined ? {} : { confirmsBackgroundWork }),
+        },
+      );
+      return Object.fromEntries(
+        (yield* Ref.get(finalized)).flatMap((event) =>
+          event.type === "turn-item.updated" && event.payload.type !== "run_interrupt_result"
+            ? [[event.payload.type, event.payload.status]]
+            : [],
+        ),
+      );
+    });
+  const allClosed = {
+    command_execution: "interrupted",
+    dynamic_tool: "interrupted",
+    file_change: "interrupted",
+    file_search: "interrupted",
+  } as const;
+
+  it.effect.each(["failed", "interrupted", "cancelled"] as const)(
+    "closes them as interrupted when the turn is %s",
+    (status) =>
+      Effect.gen(function* () {
+        const closed = yield* closedBy(`open-tools-${status}`, (ids) =>
+          rootTerminalEvent(ids, status),
+        );
+        assert.deepEqual(closed, allClosed);
+      }),
+  );
+
+  it.effect("leaves them alone when the turn completes", () =>
+    Effect.gen(function* () {
+      const closed = yield* closedBy("open-tools-completed", (ids) =>
+        rootTerminalEvent(ids, "completed"),
+      );
+      assert.deepEqual(closed, {});
+    }),
+  );
+
+  it.effect("keeps commands and tools that the provider confirms still run", () =>
+    Effect.gen(function* () {
+      const closed = yield* closedBy(
+        "open-tools-confirmed",
+        (ids) => rootTerminalEvent(ids, "failed"),
+        Effect.succeed(true),
+      );
+      assert.deepEqual(closed, { file_change: "interrupted", file_search: "interrupted" });
+    }),
+  );
+
+  it.effect("does not take a failed check or a broken thread as confirmation", () =>
+    Effect.gen(function* () {
+      const failedCheck = yield* closedBy(
+        "open-tools-failed-check",
+        (ids) => rootTerminalEvent(ids, "failed"),
+        Effect.die("check failed"),
+      );
+      const broken = yield* closedBy(
+        "open-tools-broken",
+        (ids) => ({ ...rootTerminalEvent(ids, "failed"), threadDisposition: "broken" as const }),
+        Effect.succeed(true),
+      );
+      assert.deepEqual([failedCheck, broken], [allClosed, allClosed]);
+    }),
+  );
+});

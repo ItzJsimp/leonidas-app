@@ -93,8 +93,10 @@ produce catches them.
   settled, or resume during a later run. Route its updates by the subagent, not by whichever run
   is currently active.
 - **A failed or stopped turn leaves nothing open.** Settle the turn's tool calls, subagents, and
-  pending approvals and questions. Each terminal path needs its own replay: completion, Stop,
-  provider failure, and process exit.
+  pending approvals and questions. The server closes the tool calls that an adapter leaves open and
+  marks them interrupted. A command or tool stays open only when `hasPendingBackgroundWorkForThread`
+  or the thread's `pendingBackgroundTasks` confirms background work, so report that work there. Each
+  terminal path needs its own replay: completion, Stop, provider failure, and process exit.
 - **Usage limits are not generic failures.** Classify quota and rate-limit errors as `usage_limit`
   with a reset time when the provider gives one, so the thread shows Limited and can resume.
 - **Paths and environment.** Test a symlinked workspace, such as macOS `/tmp`; an agent that

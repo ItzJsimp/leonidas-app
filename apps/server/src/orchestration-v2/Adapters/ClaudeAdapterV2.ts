@@ -7160,7 +7160,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           yield* endToolCalls({
             context: input.context,
             toolCalls: [...input.context.toolCalls.values(), ...endingSubagentCalls],
-            status: input.status === "completed" ? "failed" : input.status,
+            // A failed turn does not say that its unfinished tools failed.
+            status:
+              input.status === "completed"
+                ? "failed"
+                : input.status === "failed"
+                  ? "interrupted"
+                  : input.status,
             completedAt: input.completedAt,
           });
           input.context.toolCalls.clear();

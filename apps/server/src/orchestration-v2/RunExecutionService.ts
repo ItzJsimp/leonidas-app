@@ -110,6 +110,15 @@ const backgroundCapableTurnItemTypes: ReadonlySet<OrchestrationV2TurnItem["type"
   "subagent",
 ]);
 
+// Subagents are not here: a run that does not complete settles them with their own threads.
+const toolCallTurnItemTypes: ReadonlySet<OrchestrationV2TurnItem["type"]> = new Set([
+  "command_execution",
+  "dynamic_tool",
+  "file_change",
+  "file_search",
+  "web_search",
+]);
+
 function isSettledTurnItemStatus(status: OrchestrationV2TurnItem["status"]): boolean {
   return !isOrchestrationV2WorkActive(status);
 }
@@ -645,6 +654,9 @@ export const layer: Layer.Layer<
         readonly shouldFinalizeRun?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
         readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
         readonly openRunOwnedSubagents?: OpenRunOwnedSubagentProjection;
+        readonly unfinishedToolCalls?: (
+          terminal: ProviderTerminalEvent,
+        ) => Effect.Effect<ReadonlyArray<OrchestrationV2TurnItem>>;
         readonly terminal: ProviderTerminalEvent;
         readonly completedAt?: DateTime.Utc;
         readonly failureItemPersisted: boolean;
@@ -724,6 +736,26 @@ export const layer: Layer.Layer<
                 allocateEventId,
               })
             : [];
+        const closedToolCallEvents = yield* Effect.forEach(
+          yield* input.unfinishedToolCalls?.(input.terminal) ?? Effect.succeed([]),
+          (turnItem) =>
+            Effect.map(allocateEventId(), (id) => ({
+              id,
+              type: "turn-item.updated" as const,
+              threadId: turnItem.threadId,
+              runId: input.run.id,
+              ...(turnItem.nodeId === null ? {} : { nodeId: turnItem.nodeId }),
+              providerInstanceId: input.run.providerInstanceId,
+              occurredAt: completedAt,
+              payload: {
+                ...turnItem,
+                // No result arrived, so the outcome is unknown, even when the turn failed.
+                status: "interrupted" as const,
+                completedAt,
+                updatedAt: completedAt,
+              },
+            })),
+        );
         const persistedStatus =
           input.terminal.status === "completed" ? "waiting" : input.terminal.status;
         // Completion cohorts are advanced by Orchestrator while a provider
@@ -776,6 +808,7 @@ export const layer: Layer.Layer<
               : [],
           events: [
             ...cascadedSubagentEvents,
+            ...closedToolCallEvents,
             ...(finalizedAttempt === null
               ? []
               : [
@@ -1044,6 +1077,38 @@ export const layer: Layer.Layer<
           ReadonlySet<OrchestrationV2TurnItem["id"]>
         >(new Set(inheritedBackgroundTurnItemsById.keys()));
         const openRunOwnedSubagents = yield* Ref.make(emptyOpenRunOwnedSubagentProjection());
+        const openToolCalls = yield* Ref.make<ReadonlyMap<TurnItemId, OrchestrationV2TurnItem>>(
+          new Map(),
+        );
+        // Use only the thread-scoped probe: session-wide pending work (siblings, wake
+        // buffers, session subagents) says nothing about this thread.
+        const providerReportsBackgroundWork = Effect.gen(function* () {
+          if (input.session.hasPendingBackgroundWorkForThread === undefined) return false;
+          return yield* input.session
+            .hasPendingBackgroundWorkForThread(yield* Ref.get(latestProviderThread))
+            .pipe(Effect.catchCause(() => Effect.succeed(false)));
+        });
+        /**
+         * The tool calls to close with a run that did not complete. An adapter can leave a call
+         * open when its turn dies. Only work the provider confirms still runs may stay open.
+         */
+        const unfinishedToolCalls = Effect.fn("RunExecutionService.unfinishedToolCalls")(function* (
+          terminal: ProviderTerminalEvent,
+        ) {
+          if (terminal.status === "completed" || childTurnsContinue(terminal)) return [];
+          const open = [...(yield* Ref.get(openToolCalls)).values()];
+          if (
+            terminal.threadDisposition === "broken" ||
+            !open.some((item) => backgroundCapableTurnItemTypes.has(item.type))
+          )
+            return open;
+          const confirmed =
+            ((yield* Ref.get(latestProviderThread)).pendingBackgroundTasks?.length ?? 0) > 0 ||
+            (yield* providerReportsBackgroundWork);
+          return confirmed
+            ? open.filter((item) => !backgroundCapableTurnItemTypes.has(item.type))
+            : open;
+        });
         const finalizeRootRun = Effect.fn("RunExecutionService.finalizeRootRun")(function* (
           terminal: ProviderTerminalEvent,
         ) {
@@ -1075,6 +1140,7 @@ export const layer: Layer.Layer<
                   hasUnpairedRunInterruptRequest: input.hasUnpairedRunInterruptRequest,
                 }),
             openRunOwnedSubagents: openSubagents,
+            unfinishedToolCalls,
             terminal,
             failureItemPersisted: terminal.status === "failed",
             refreshAfterTurn,
@@ -1216,6 +1282,21 @@ export const layer: Layer.Layer<
                 return { ...current, childTurnItems };
               });
             }
+            if (
+              belongsToRootRun &&
+              event.turnItem.threadId === input.run.threadId &&
+              toolCallTurnItemTypes.has(event.turnItem.type)
+            ) {
+              yield* Ref.update(openToolCalls, (current) => {
+                const next = new Map(current);
+                if (isSettledTurnItemStatus(event.turnItem.status)) {
+                  next.delete(event.turnItem.id);
+                } else {
+                  next.set(event.turnItem.id, event.turnItem);
+                }
+                return next;
+              });
+            }
             if (belongsToRootRun && event.turnItem.type === "subagent") {
               const subagentItem = event.turnItem;
               yield* Ref.update(openRunOwnedSubagents, (current) => {
@@ -1262,19 +1343,8 @@ export const layer: Layer.Layer<
           if (yield* Ref.get(providerThreadOwnerLost)) {
             return true;
           }
-          // Claude background Bash has no turn-item projection. Use only the
-          // thread-scoped probe: session-wide pending work (siblings, wake
-          // buffers, session subagents) must not pin this root subscription.
-          const latestProviderThreadSnapshot = yield* Ref.get(latestProviderThread);
-          if (input.session.hasPendingBackgroundWorkForThread !== undefined) {
-            const hasPendingWork = yield* input.session
-              .hasPendingBackgroundWorkForThread(latestProviderThreadSnapshot)
-              .pipe(Effect.catchCause(() => Effect.succeed(false)));
-            if (hasPendingWork) {
-              return false;
-            }
-          }
-          return true;
+          // Claude background Bash has no turn-item projection, so ask the provider too.
+          return !(yield* providerReportsBackgroundWork);
         });
         const filterAssistantEvent = makeAssistantStreamingFilter(responseStreamingMode);
         // Held text writes nothing, so its item would take a position only
@@ -1521,6 +1591,7 @@ export const layer: Layer.Layer<
                     expectedStatus: "running",
                   },
                   openRunOwnedSubagents: openSubagents,
+                  unfinishedToolCalls,
                   completedAt,
                   terminal: makeFailedTerminalEvent(
                     makeProviderFailure({
@@ -1675,6 +1746,7 @@ export const layer: Layer.Layer<
                             expectedStatus: "running",
                           },
                           openRunOwnedSubagents: openSubagents,
+                          unfinishedToolCalls,
                           terminal: makeFailedTerminalEvent(
                             makeProviderFailure({
                               cause: Cause.squash(cause),

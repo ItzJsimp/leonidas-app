@@ -11429,6 +11429,10 @@ describe("AcpAdapterV2", () => {
           0,
           "finalize must not offer while B is still running",
         );
+        assert.isTrue(
+          yield* runtime.hasPendingBackgroundWorkForThread!(providerThread),
+          "the thread confirms its background work while B is still running",
+        );
 
         const bEndNotice = {
           sessionId: "mock-session-1",
@@ -11457,6 +11461,7 @@ describe("AcpAdapterV2", () => {
           1,
           "exactly one continuation when the last running task ends post-finalize with kept midTurn marks",
         );
+        assert.isFalse(yield* runtime.hasPendingBackgroundWorkForThread!(providerThread));
       }).pipe(Effect.provide(layerTest), Effect.scoped),
   );
 

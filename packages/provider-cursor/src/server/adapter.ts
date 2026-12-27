@@ -2118,7 +2118,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               active: tool,
               completed: true,
               // No completion event means the tool outcome is unknown.
-              unfinishedStatus: input.status === "completed" ? "interrupted" : input.status,
+              unfinishedStatus: input.status === "cancelled" ? "cancelled" : "interrupted",
             });
           }
           input.context.tools.clear();
