@@ -18,7 +18,7 @@ export type TaskView = TaskBoardTask & {
 };
 
 export type TaskTone = "neutral" | "info" | "warning" | "danger" | "success" | "muted";
-export type TaskSort = "priority" | "updated" | "due" | "title";
+export type TaskSort = "priority" | "updated" | "due" | "title" | "manual";
 
 const GENERAL_SECTION = "general";
 const DAY_MS = 86_400_000;
@@ -255,7 +255,11 @@ export function filterTasks<T extends TaskView>(
   });
 }
 
-export function sortTasks<T extends TaskBoardTask>(tasks: ReadonlyArray<T>, sort: TaskSort): T[] {
+export function sortTasks<T extends TaskBoardTask>(
+  tasks: ReadonlyArray<T>,
+  sort: TaskSort,
+  ranks: Readonly<Record<string, number>> = {},
+): T[] {
   const byPriority = (a: T, b: T) => priorityRank(a.priority) - priorityRank(b.priority);
   const byUpdated = (a: T, b: T) => b.updatedAt - a.updatedAt;
   const copy = [...tasks];
@@ -264,6 +268,11 @@ export function sortTasks<T extends TaskBoardTask>(tasks: ReadonlyArray<T>, sort
       return copy.sort((a, b) => byPriority(a, b) || byUpdated(a, b));
     case "updated":
       return copy.sort(byUpdated);
+    case "manual": {
+      // Ranked rows first, in rank order. The rest follow in priority order.
+      const rank = (task: T) => ranks[task.id] ?? Number.MAX_SAFE_INTEGER;
+      return copy.sort((a, b) => rank(a) - rank(b) || byPriority(a, b) || byUpdated(a, b));
+    }
     case "due":
       return copy.sort((a, b) => {
         const left = dueSortKey(a.due);

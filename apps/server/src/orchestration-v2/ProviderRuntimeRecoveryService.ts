@@ -228,16 +228,38 @@ export const make = Effect.gen(function* () {
         }
         runs.push(run);
       }
+      // The process that waits for the answer is gone, but the question is not: it stays on screen,
+      // and its answer arrives as a message that wakes the agent.
+      const keptQuestions = projection.runtimeRequests.flatMap((request) => {
+        if (
+          request.kind !== "user_input" ||
+          request.status !== "pending" ||
+          (request.responseCapability.type !== "live" && request.responseCapability.type !== "mcp")
+        )
+          return [];
+        const item = projection.turnItems.find(
+          (candidate) =>
+            candidate.type === "user_input_request" &&
+            candidate.requestId === request.id &&
+            isNonterminalTurnItemStatus(candidate.status),
+        );
+        return item?.type === "user_input_request" ? [{ request, item }] : [];
+      });
+      const keptQuestionIds = new Set(keptQuestions.map(({ request }) => request.id));
       const messageRequestNodeIds = new Set(
         projection.runtimeRequests
           .filter(
             (request) =>
-              request.status === "pending" && request.responseCapability.type === "message",
+              keptQuestionIds.has(request.id) ||
+              (request.status === "pending" && request.responseCapability.type === "message"),
           )
           .map((request) => request.nodeId),
       );
       const requests = projection.runtimeRequests.filter(
-        (request) => request.status === "pending" && request.responseCapability.type !== "message",
+        (request) =>
+          request.status === "pending" &&
+          request.responseCapability.type !== "message" &&
+          !keptQuestionIds.has(request.id),
       );
       // Delegated task rows, items and nodes stay open: the child settles them.
       const delegatedTaskNodeIds = new Set<string>([
@@ -333,6 +355,27 @@ export const make = Effect.gen(function* () {
           occurredAt: now,
           payload: { ...run, queueHeld: true },
         });
+      }
+      for (const { request, item } of keptQuestions) {
+        events.push(
+          {
+            id: yield* allocateEventId(),
+            type: "runtime-request.updated",
+            threadId: projection.thread.id,
+            nodeId: request.nodeId,
+            occurredAt: now,
+            payload: { ...request, responseCapability: { type: "message" } },
+          },
+          {
+            id: yield* allocateEventId(),
+            type: "turn-item.updated",
+            threadId: projection.thread.id,
+            ...(item.runId === null ? {} : { runId: item.runId }),
+            ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+            occurredAt: now,
+            payload: { ...item, responseMode: "message", updatedAt: now },
+          },
+        );
       }
       for (const request of requests) {
         events.push({

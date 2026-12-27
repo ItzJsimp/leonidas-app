@@ -36,6 +36,7 @@ import {
   useEnvironmentSettings,
   usePersistEnvironmentProviderInstanceMutation,
   useUpdateEnvironmentModelPreferences,
+  useUpdateEnvironmentSettings,
   useToggleEnvironmentModelFavorite,
 } from "../../hooks/useSettings";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -82,6 +83,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { ScrollArea } from "../ui/scroll-area";
+import { Switch } from "../ui/switch";
 import { Sheet, SheetDescription, SheetHeader, SheetPopup, SheetTitle } from "../ui/sheet";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -553,6 +555,8 @@ export function EnvironmentProviderSettings({
 }) {
   const settings = useEnvironmentSettings(environmentId);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const canRefreshProviders = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const updateModelPreferences = useUpdateEnvironmentModelPreferences(environmentId);
   const toggleModelFavorite = useToggleEnvironmentModelFavorite(environmentId);
@@ -1223,6 +1227,23 @@ export function EnvironmentProviderSettings({
             </p>
           )}
         </div>
+      </SettingsSection>
+
+      <SettingsSection title="AI tools">
+        <SettingsRow
+          {...searchableSetting("provider-auto-update")}
+          description="Installs a new version of Claude, Codex and other tools one day after its release, while no agent works."
+          control={
+            <Switch
+              checked={settings.autoUpdateProviders}
+              disabled={readOnly || !canManageProviders}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoUpdateProviders: Boolean(checked) })
+              }
+              aria-label="Update AI tools automatically"
+            />
+          }
+        />
       </SettingsSection>
 
       <UsageProviderSettings

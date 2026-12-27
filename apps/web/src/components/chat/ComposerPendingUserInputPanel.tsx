@@ -34,6 +34,7 @@ import {
 import type { PendingUserInput } from "../../session-logic";
 import { cn } from "~/lib/utils";
 import { PendingOptionRow } from "./PendingOptionRow";
+import { Tip } from "~/components/twoState/Tip";
 
 const AUTO_ADVANCE_DELAY_MS = 150;
 const STEP_CHANGE_GUARD_MS = 300;
@@ -800,35 +801,41 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
           {isMultiQuestion ? (
             <>
-              <button
-                type="button"
-                data-pending-user-input-back
-                aria-label="Previous question"
-                disabled={disabled || isResponding || progress.questionIndex === 0}
-                onClick={(event) => {
-                  if (event.detail > 1) return;
-                  navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0), true);
-                }}
-                className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:size-9"
-              >
-                <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                data-pending-user-input-forward
-                aria-label="Next question"
-                disabled={disabled || isResponding || progress.questionIndex >= totalQuestions - 1}
-                onClick={(event) => {
-                  if (event.detail > 1) return;
-                  navigateToQuestionIndex(
-                    Math.min(progress.questionIndex + 1, totalQuestions - 1),
-                    true,
-                  );
-                }}
-                className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:size-9"
-              >
-                <ChevronRightIcon className="size-3.5" aria-hidden="true" />
-              </button>
+              <Tip text="Previous question">
+                <button
+                  type="button"
+                  data-pending-user-input-back
+                  aria-label="Previous question"
+                  disabled={disabled || isResponding || progress.questionIndex === 0}
+                  onClick={(event) => {
+                    if (event.detail > 1) return;
+                    navigateToQuestionIndex(Math.max(progress.questionIndex - 1, 0), true);
+                  }}
+                  className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:size-9"
+                >
+                  <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </Tip>
+              <Tip text="Next question">
+                <button
+                  type="button"
+                  data-pending-user-input-forward
+                  aria-label="Next question"
+                  disabled={
+                    disabled || isResponding || progress.questionIndex >= totalQuestions - 1
+                  }
+                  onClick={(event) => {
+                    if (event.detail > 1) return;
+                    navigateToQuestionIndex(
+                      Math.min(progress.questionIndex + 1, totalQuestions - 1),
+                      true,
+                    );
+                  }}
+                  className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35 max-sm:size-9"
+                >
+                  <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </Tip>
               <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
             </>
           ) : null}
@@ -847,15 +854,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           ) : null}
 
           {embedded ? null : (
-            <button
-              type="button"
-              data-pending-user-input-collapse
-              aria-label="Collapse question card"
-              onClick={() => setCollapsed(true)}
-              className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:size-9"
-            >
-              <ChevronDownIcon className="size-3.5" aria-hidden="true" />
-            </button>
+            <Tip text="Collapse question card">
+              <button
+                type="button"
+                data-pending-user-input-collapse
+                aria-label="Collapse question card"
+                onClick={() => setCollapsed(true)}
+                className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:size-9"
+              >
+                <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </Tip>
           )}
         </div>
       </div>

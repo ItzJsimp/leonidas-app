@@ -23,11 +23,13 @@ vi.mock("~/components/ui/sidebar", () => ({
 }));
 vi.mock("~/hooks/useHandleNewThread", () => ({ useHandleNewThread: () => ({}) }));
 vi.mock("~/lib/chatThreadActions", () => ({ startNewThreadFromContext: vi.fn() }));
+const server = vi.hoisted(() => ({ projectChatEnabled: false }));
 vi.mock("~/state/entities", () => ({
   useThreadShell: () => null,
   useThreadShells: () => [],
   useProjects: () => [],
   useAllEnvironmentShellsBootstrapped: () => true,
+  useServerConfigs: () => new Map([["env", { settings: server }]]),
 }));
 // The real chat view draws the header; this stand-in draws the same slot the real header does.
 vi.mock("~/components/ThreadRouteView", async () => {
@@ -101,6 +103,19 @@ describe("chat pane", () => {
     }
   });
 
+  it("drops the chat list and its toggle while the main column holds the chats", () => {
+    server.projectChatEnabled = true;
+    try {
+      for (const urlTarget of [target, null]) {
+        const pane = host(renderToStaticMarkup(<ChatPane urlTarget={urlTarget} />));
+        expect(pane.querySelector("[aria-controls]")).toBeNull();
+        expect(pane.querySelector("[data-stub='chat-list']")).toBeNull();
+      }
+    } finally {
+      server.projectChatEnabled = false;
+    }
+  });
+
   it("shows no usage meter or account icons in the chat header", () => {
     const header = host(renderToStaticMarkup(<ChatPane urlTarget={target} />)).querySelector(
       "[data-chat-header]",
@@ -109,7 +124,7 @@ describe("chat pane", () => {
     expect(header?.querySelector("[data-usage-meter]")).toBeNull();
   });
 
-  it("marks both panes, so Ctrl+Tab and Ctrl+Shift+. can move focus between them", async () => {
+  it("marks both panes, so Ctrl+Shift+. can move focus between them", async () => {
     // The split is off by default. A client render sees the store change; static markup does not.
     useTwoStateStore.setState({ split: true });
     const container = document.createElement("div");

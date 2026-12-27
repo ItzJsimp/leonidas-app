@@ -25,7 +25,7 @@ function CommandCenterPage() {
 
   return (
     <SidebarInset className="h-full min-h-0 overflow-hidden overscroll-y-none">
-      <WindowHeader title="Home" />
+      <WindowHeader title="Command Center" />
       <WorstCaseToggle />
       <main className="min-h-0 flex-1 overflow-y-auto">
         <WorkspacePageContainer width="expanded" className="max-w-[96rem] px-4 min-[1440px]:px-8">

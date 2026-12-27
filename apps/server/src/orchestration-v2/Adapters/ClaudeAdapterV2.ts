@@ -1,6 +1,7 @@
 import { blockedSkillsFrom, isSkillBlocked } from "@t3tools/shared/skillBlocks";
 import { MCP_SERVER_NAME, toCurrentMcpToolRule } from "@t3tools/shared/mcpServerName";
 import {
+  BACKGROUND_COMMAND_MAX_CHARS,
   isServiceCommand,
   TASK_COMMAND_HOLD_ENABLED,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -2680,6 +2681,9 @@ function claudePendingBackgroundTask(input: {
   return {
     taskId: input.taskId,
     kind,
+    ...(kind === "command" && input.command !== undefined
+      ? { command: input.command.slice(0, BACKGROUND_COMMAND_MAX_CHARS) }
+      : {}),
     ...(kind === "command" && input.command !== undefined && isServiceCommand(input.command)
       ? { service: true }
       : {}),
@@ -7813,6 +7817,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   ...(task.description === undefined && known?.description !== undefined
                     ? { description: known.description }
                     : {}),
+                  ...(known?.kind === "command" && known.command !== undefined
+                    ? { command: known.command }
+                    : {}),
                   ...(known?.kind === "command" && known.service === true ? { service: true } : {}),
                   ...(known?.kind === "command" && known.timeoutMs !== undefined
                     ? { timeoutMs: known.timeoutMs }
@@ -10366,7 +10373,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 }
                 const nativeItemId = `bypass-policy-downgrade:${context.providerTurnId}`;
                 const notice =
-                  "T3 could not confirm Claude bypass permissions here, so Full access is running with approval checks.";
+                  "Leonidas could not confirm Claude bypass permissions here, so Full access is running with approval checks.";
                 yield* emitProviderEvent({
                   type: "turn_item.updated",
                   driver: CLAUDE_PROVIDER,

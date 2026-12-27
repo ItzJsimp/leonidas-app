@@ -1,9 +1,13 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+
+vi.mock("~/components/twoState/Tip", () => ({
+  Tip: (props: { children: ReactElement }) => props.children,
+}));
 
 it("cancels an earlier step's pending auto-advance on revocation and resumes after a new grant", async () => {
   vi.useFakeTimers();

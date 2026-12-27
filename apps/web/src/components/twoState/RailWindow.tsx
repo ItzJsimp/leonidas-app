@@ -10,6 +10,7 @@ import {
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
+import { isElectron } from "~/env";
 
 import { useDetachedTab } from "./detachedTab";
 import { WindowHeader, type WindowTab } from "./WindowHeader";
@@ -68,7 +69,13 @@ export function RailWindow({
       aria-label={title}
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground"
     >
-      {bare ? null : (
+      {bare ? (
+        isElectron ? (
+          // While no menu bar shows, this strip moves the window and keeps the page off the native
+          // window buttons.
+          <div className="drag-region hidden h-[var(--workspace-topbar-height)] shrink-0 [:root[data-shell-corner=empty]:not([data-menu-bar])_&]:block" />
+        ) : null
+      ) : (
         <WindowHeader
           title={title}
           actions={actions}

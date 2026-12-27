@@ -45,3 +45,7 @@ Total 34/40. The pass line is 28.
 ## Not covered
 
 The Project tab, the desktop-only rows (updates, quit key, WSL, capture) and connected AI accounts do not show in a first-run web build. They use the same row components.
+
+## Follow-up on 2026-12-26: folds
+
+The sidebar switch is gone. Each section ends with a folded "Advanced settings" part. Checked by eye on Chats and Agents at 1280 px and on Agents at 390 px: no sideways scroll, 44 px fold button, and a link to a folded row opens its fold. Captures: `evidence/2026-12-26-agents-fold-1280.png` and `evidence/2026-12-26-agents-fold-390.png`. A script opened every fold on 10 tabs. No full rubric score was run.

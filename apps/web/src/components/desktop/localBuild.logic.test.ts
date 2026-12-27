@@ -1,4 +1,4 @@
-import type { DesktopLocalBuild } from "@t3tools/contracts";
+import type { DesktopLocalBuild, DesktopUpdateState } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,6 +6,7 @@ import {
   localChangeRepair,
   localChangeStatus,
   orderedLocalNotes,
+  readyLocalBuild,
   resolveLocalApply,
 } from "./localBuild.logic";
 
@@ -29,6 +30,24 @@ const build = (patch: Partial<DesktopLocalBuild> = {}): DesktopLocalBuild => ({
   ...patch,
 });
 const now = { enabled: true, runningCount: 0, idleMs: 4_000 };
+
+describe("readyLocalBuild", () => {
+  const state = (patch: Partial<DesktopUpdateState>) =>
+    ({
+      status: "up-to-date",
+      downloadedVersion: null,
+      localUpdateSha: "s2",
+      localBuild: build(),
+      ...patch,
+    }) as DesktopUpdateState;
+
+  it("waits behind a downloaded release, also while a routine check hides its status", () => {
+    expect(readyLocalBuild(state({}))).not.toBeNull();
+    for (const status of ["downloaded", "checking", "error"] as const) {
+      expect(readyLocalBuild(state({ status, downloadedVersion: "0.124.332" }))).toBeNull();
+    }
+  });
+});
 
 describe("resolveLocalApply", () => {
   it("reloads interface changes at once, but not while the owner types", () => {

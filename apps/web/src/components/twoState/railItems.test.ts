@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   activeRailId,
   badgeAnnouncement,
+  columnTabs,
+  DEFAULT_COLUMN_PINS,
   DEFAULT_PINS,
   pinnableItems,
   railItems,
@@ -293,5 +295,33 @@ describe("chat panel pins", () => {
       "Chat",
       undefined,
     ]);
+  });
+});
+
+describe("columnTabs", () => {
+  const all = { business: true, builder: true, scribe: true };
+
+  it("pins Command Center, Notifications and Tasks at first", () => {
+    const { pinned } = columnTabs(railItems(all).main, DEFAULT_COLUMN_PINS);
+    expect(pinned.map((item) => item.label)).toEqual(["Command Center", "Notifications", "Tasks"]);
+  });
+
+  it.each([
+    ["personal", { business: false, builder: false, scribe: true }],
+    ["business and builder", all],
+    ["trading", { ...all, trading: true }],
+  ])("lists every tab that is not pinned in More, in a %s workspace", (_name, input) => {
+    const { main } = railItems(input);
+    const tabs = ids(main).filter((id) => id !== "chat");
+    for (const pins of [DEFAULT_COLUMN_PINS, [], ["projects", "trading-risk"], tabs]) {
+      const { pinned, more } = columnTabs(main, pins);
+      expect(ids(more)).toEqual(tabs.filter((id) => !pins.includes(id)));
+      expect([...ids(pinned), ...ids(more)].toSorted()).toEqual(tabs.toSorted());
+    }
+  });
+
+  it("ignores a pin whose tab this workspace does not have", () => {
+    const { main } = railItems({ business: false, builder: false, scribe: false });
+    expect(ids(columnTabs(main, ["scribe", "developer", "tasks"]).pinned)).toEqual(["tasks"]);
   });
 });

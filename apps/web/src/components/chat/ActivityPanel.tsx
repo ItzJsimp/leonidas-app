@@ -62,7 +62,7 @@ export function ActivityKindIcon({
   return <Icon aria-hidden className={cn("text-muted-foreground", className)} />;
 }
 
-const isCode = (kind: IconKind) => kind === "command" || kind === "search";
+const isCode = (kind: IconKind) => kind === "search";
 
 function Section({
   title,

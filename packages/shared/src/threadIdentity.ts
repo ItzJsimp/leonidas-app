@@ -19,13 +19,15 @@ export function projectIdentityGlyph(title: string): string {
 export function threadActivityLine(input: {
   status: string;
   summary?: OrchestrationV2ActivitySummary | null | undefined;
+  /** The background work a waiting chat waits for, in plain words. */
+  waitingFor?: string | null | undefined;
 }): { text: string; progress: string | null } | null {
   const attention: Record<string, string> = {
     approval: "Needs your approval",
     input: "Waiting for your answer",
     limited: "Paused at the account usage limit",
     failed: "Stopped after an error",
-    waiting: "Waiting for background work",
+    waiting: input.waitingFor || "Waiting for background work",
   };
   const text = attention[input.status];
   if (text) return { text, progress: null };

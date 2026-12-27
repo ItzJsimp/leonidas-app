@@ -5,7 +5,7 @@ commands, tool inputs, status, and exit codes. Expand a tool call to see its out
 command's output updates live, and long output shows only its most recent part. Use **Open diff** on
 a file change to review its contents.
 
-T3 Orchestrator summaries describe the actions taken, such as **Ran 2 commands and sent messages
+Leonidas Orchestrator summaries describe the actions taken, such as **Ran 2 commands and sent messages
 to 3 threads**. Repeated messages to the same destinations show both counts: **Sent 5 messages to
 2 threads**. Thread creation counts the threads returned by the tool, including batches.
 
@@ -17,3 +17,10 @@ Failed calls do not count as successful messages or creations. Waiting on a thre
 it finished, and an interrupt or cancellation request does not mean the thread stopped. When tool
 details are unavailable, summaries use a broader description instead of guessing how many threads
 were affected.
+
+## Choose which tool calls show
+
+**Settings → Chats → Show tool calls** sets which commands, file edits, searches and other tool
+calls stay in the chat. **All** is the default. **Only failed** shows a call while it runs and keeps
+it only when it fails. **None** hides every call. Questions, errors from the AI and visuals always
+show. Search in the chat shows every call while it is open.

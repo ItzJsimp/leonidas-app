@@ -33,7 +33,7 @@ In an AIOS, also read [references/aios-layer.md](references/aios-layer.md): wher
 2. **Only the transient frontier.** Record what a zero-context agent cannot find by reading the repo: uncommitted diffs, active spikes, dead ends, the next 2 to 3 tasks, and open blocker questions. Do not copy content that a spec, plan, ADR, issue, commit or diff already holds. Name it by path or URL.
 3. **Goal-slanted.** If the user passes a focus argument (for example `/session-handoff fix frame pacing`), tailor the whole document around it.
 4. **Redact.** Write no secret, API key, password, token or personal data. Refer to it by name (`the API key in .env`).
-5. **Inside Leonidas, hand off natively.** Run `/handoff` instead of writing a file by hand. It saves the brief, deep notes and a new session. Keep the file mode for other harnesses.
+5. **Inside Leonidas, the Handoff button sends this skill.** Write the document and end with the `text` fence. The app puts that fence in a new, unsent chat. Never start the next task, and never tell the user to run `/handoff`.
 6. **One resume prompt.** The document opens with a `## 0. Resume Prompt` block. The last chat message prints only that block, never the whole document.
 
 ## Steps

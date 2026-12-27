@@ -1,4 +1,9 @@
-import type { HardwareInventory, HardwareLimit, HardwareSample } from "@t3tools/contracts";
+import type {
+  HardwareAlert,
+  HardwareInventory,
+  HardwareLimit,
+  HardwareSample,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -79,6 +84,29 @@ describe("healthScore", () => {
     const result = healthScore(sample(), limits, []);
     expect(result.score).toBe(72);
     expect(result.reasons[0]).toBe("Drive C: space is past its safe limit");
+  });
+
+  it("leaves a reading with an open alert to the alert, and keeps its points", () => {
+    const limits = new Map([
+      ["memory.load", limit("memory.load", 20, 90)],
+      ["volume.C:.used", limit("volume.C:.used", 40, 45)],
+    ]);
+    const alert = {
+      metric: "volume.C:.used",
+      severity: "warning",
+      message: "Drive C: is filling up",
+      acknowledged: false,
+      resolvedAt: null,
+    } as HardwareAlert;
+    const result = healthScore(sample(), limits, [alert]);
+    expect(result.score).toBe(67);
+    expect(result.reasons).toEqual(["Memory use is close to its limit"]);
+
+    const full = sample({
+      volumes: [{ mount: "C:", label: null, mediaType: "ssd", usedBytes: 95, totalBytes: 100 }],
+    });
+    expect(quickWins(null, full, NOW).map((win) => win.id)).toEqual(["space-C:"]);
+    expect(quickWins(null, full, NOW, null, [alert])).toEqual([]);
   });
 });
 

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 const ENV_ID = "env-local" as EnvironmentId;
 const mockToggle = vi.fn();
 const mockScope = vi.hoisted(() => ({ gameMode: false }));
+const mockProjects = vi.hoisted(() => ({ first: false }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
@@ -12,6 +13,9 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
+}));
+vi.mock("~/components/projectChat/useProjectChat", () => ({
+  useProjectsFirst: () => mockProjects.first,
 }));
 vi.mock("~/branding", () => ({ APP_VERSION_LABEL: "0.124.142" }));
 const mockEnv = vi.hoisted(() => ({ isElectron: true }));
@@ -145,6 +149,14 @@ describe("BottomStatusRail", () => {
     for (const hidden of ["Scribe", "This PC", "Providers:", "Game Mode"]) {
       expect(html).not.toContain(hidden);
     }
+  });
+
+  it("leaves the count to Notifications while the main column is on screen", () => {
+    mockProjects.first = true;
+    const html = renderToStaticMarkup(<BottomStatusRail />);
+    mockProjects.first = false;
+    expect(html).not.toContain("need you");
+    expect(html).toContain("1 running");
   });
 
   it("includes Game Mode indicator when environment scope allows it", () => {

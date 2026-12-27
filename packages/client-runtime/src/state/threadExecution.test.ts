@@ -624,20 +624,27 @@ describe("presentPendingBackgroundWork", () => {
     expect(presentPendingBackgroundWork([])).toBeNull();
   });
 
-  it("says only commands are running, not waited on", () => {
+  it("says services are running, not waited on", () => {
     expect(
       presentPendingBackgroundWork([
-        { taskId: "dev", kind: "command", description: "Start the shared dev server" },
+        {
+          taskId: "dev",
+          kind: "command",
+          service: true,
+          description: "Start the shared dev server",
+        },
       ]),
     ).toMatchObject({ title: "Running: Start the shared dev server", waiting: false });
-    expect(presentPendingBackgroundWork([{ taskId: "a", kind: "command" }])).toMatchObject({
+    expect(
+      presentPendingBackgroundWork([{ taskId: "a", kind: "command", service: true }]),
+    ).toMatchObject({
       title: "Running a command",
       waiting: false,
     });
     expect(
       presentPendingBackgroundWork([
-        { taskId: "a", kind: "command", description: "vp run dev" },
-        { taskId: "b", kind: "command", description: "tailscale serve" },
+        { taskId: "a", kind: "command", service: true, description: "vp run dev" },
+        { taskId: "b", kind: "command", service: true, description: "tailscale serve" },
       ]),
     ).toMatchObject({ title: "Running 2 commands", waiting: false });
     expect(
@@ -646,6 +653,14 @@ describe("presentPendingBackgroundWork", () => {
         { taskId: "b", kind: "monitor", description: "Watch PR checks" },
       ]),
     ).toMatchObject({ title: "Waiting on 1 command and 1 monitor", waiting: true });
+  });
+
+  it("waits for a command that ends on its own, and names it in plain words", () => {
+    expect(
+      presentPendingBackgroundWork([
+        { taskId: "a", kind: "command", command: "python scripts/triage-queue.py | cut -c1-9" },
+      ]),
+    ).toMatchObject({ title: "Waiting for: Run the triage queue script", waiting: true });
   });
 
   it("groups work by kind, subagents first, and keeps each name", () => {
@@ -663,7 +678,7 @@ describe("presentPendingBackgroundWork", () => {
     expect(presentation?.items.map((item) => [item.kind, item.label, item.childThreadId])).toEqual([
       ["subagent", "Write tests", "thread:b"],
       ["subagent", "Review src/math.ts", undefined],
-      ["command", "npm test", undefined],
+      ["command", "Run tests", undefined],
     ]);
   });
 

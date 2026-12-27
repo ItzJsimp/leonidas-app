@@ -17,6 +17,7 @@ import { cn } from "~/lib/utils";
 
 import { MAIL_FOLDERS } from "./mail.logic";
 import { MailSettings } from "./MailSettings";
+import { Tip } from "~/components/twoState/Tip";
 
 const FOLDER_ICON = {
   INBOX: InboxIcon,
@@ -92,18 +93,20 @@ export function MailSidebar(props: {
         })}
         <div className="mt-4 flex items-center justify-between pl-2.5">
           <p className="text-xs text-muted-foreground">Labels</p>
-          <Button
-            variant="ghost-muted"
-            size="icon-xs"
-            aria-label="Create label"
-            className="max-md:size-11"
-            onClick={() => {
-              setLabelError("");
-              setNewLabel("");
-            }}
-          >
-            <PlusIcon aria-hidden />
-          </Button>
+          <Tip text="Create label">
+            <Button
+              variant="ghost-muted"
+              size="icon-xs"
+              aria-label="Create label"
+              className="max-md:size-11"
+              onClick={() => {
+                setLabelError("");
+                setNewLabel("");
+              }}
+            >
+              <PlusIcon aria-hidden />
+            </Button>
+          </Tip>
         </div>
         {newLabel !== null ? (
           <>

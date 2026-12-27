@@ -29,6 +29,3 @@ export function swapAction(
   if (input.show === "chat") return { kind: "cc" };
   return input.lastThread ? { kind: "thread", ...input.lastThread } : { kind: "start" };
 }
-
-/** The desktop app gets Ctrl+Tab. A browser keeps Ctrl+Tab for its own tabs. */
-export const swapKeyLabel = (desktop: boolean) => (desktop ? "Ctrl Tab" : "Ctrl Shift .");

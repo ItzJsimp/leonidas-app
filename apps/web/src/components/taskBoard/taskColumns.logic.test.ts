@@ -16,6 +16,8 @@ import {
   resizeColumn,
   rowLayoutFor,
   toggleColumn,
+  widthOf,
+  withColumns,
 } from "./taskColumns.logic";
 
 describe("task columns", () => {
@@ -117,5 +119,18 @@ describe("column layout", () => {
     expect(table.widths).toEqual({ status: COLUMN_MAX });
     expect(parseLayouts("{oops")).toEqual({});
     expect(parseLayouts(null)).toEqual({});
+  });
+});
+
+describe("custom columns", () => {
+  it("go last, keep a saved place and width, and give way after the built-in columns", () => {
+    const shown = [...ALL_COLUMNS, "x_a", "x_b"] as const;
+    const layout = withColumns(DEFAULT_LAYOUT, shown);
+    expect(layout.order).toEqual(shown);
+    const moved = resizeColumn(moveColumn(layout, "x_b", "status"), "x_b", 200);
+    const read = parseLayouts(JSON.stringify({ table: moved })).table!;
+    expect(read.order[0]).toBe("x_b");
+    expect(widthOf(read, "x_b")).toBe(200);
+    expect(fitColumns(900, shown, layout).shown).toEqual(["status", "priority", "due", "x_a"]);
   });
 });

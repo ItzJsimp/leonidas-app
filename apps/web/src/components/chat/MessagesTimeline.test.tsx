@@ -31,6 +31,19 @@ const activityTestState = vi.hoisted(() => ({
   subagentTooltips: false,
 }));
 
+// These tests cover a chat that opens at its end. The default opens at the last message, and
+// MessagesTimeline.opening.browser.test.tsx covers it.
+vi.mock("../../hooks/useSettings", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../hooks/useSettings")>();
+  const { DEFAULT_CLIENT_SETTINGS } = await import("@t3tools/contracts/settings");
+  const settings = { ...DEFAULT_CLIENT_SETTINGS, openThreadsAtLastUserMessage: false };
+  return {
+    ...original,
+    useClientSettings: (selector?: (value: typeof settings) => unknown) =>
+      selector ? selector(settings) : settings,
+  };
+});
+
 // The real action reads server atoms; the timeline test only checks when and for whom it shows.
 vi.mock("./ClaudeSignInAction", () => ({
   ClaudeSignInAction: ({ provider }: { provider: { instanceId: string } }) => (

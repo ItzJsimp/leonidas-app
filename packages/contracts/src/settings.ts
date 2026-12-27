@@ -430,6 +430,9 @@ export type WordHelpLevel = typeof WordHelpLevel.Type;
 export const AgentActivity = Schema.Literals(["simple", "detailed"]);
 export type AgentActivity = typeof AgentActivity.Type;
 
+export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll"]);
+export type ToolCallVisibility = typeof ToolCallVisibility.Type;
+
 /** Raise this and add a step to `updateClientDefaults` to move saved old defaults once. */
 const CLIENT_DEFAULTS_REVISION = 1;
 
@@ -526,6 +529,15 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   /** How a running turn shows in the chat: one live line, or every step. */
   agentActivity: AgentActivity.pipe(Schema.withDecodingDefault(Effect.succeed("simple" as const))),
+  toolCallVisibility: ToolCallVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
+  ),
+  /** A chat opens with the user's last message at the top, not at the end of the reply. */
+  openThreadsAtLastUserMessage: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
+  /** One side panel width for every chat. When off, each chat keeps its own. */
+  sharedPanelWidth: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   dismissedProviderUpdateNotificationKeys: Schema.Array(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -1256,7 +1268,7 @@ export type WorktreeKeepWhen = typeof WorktreeKeepWhen.Type;
 
 export const WorktreeCleanupRules = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
-    Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
+    Schema.withDecodingDefault(Effect.succeed("any-local-files")),
   ),
   worktreeAfterDays: StorageRetentionDays,
   worktreeOnMerge: Schema.Boolean,
@@ -1423,7 +1435,7 @@ export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
 export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
-    Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
+    Schema.withDecodingDefault(Effect.succeed("any-local-files")),
   ),
   worktreeAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1461,6 +1473,10 @@ export const ServerSettings = Schema.Struct({
   projectListView: Schema.NullOr(ProjectListView).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Tab ids pinned in the main window's column. Null until the user changes them. */
+  pinnedTabs: Schema.NullOr(Schema.Array(TrimmedNonEmptyString)).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means no client has migrated this preference yet; an empty value is
   // authoritative so another device cannot resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1491,6 +1507,10 @@ export const ServerSettings = Schema.Struct({
   replyStyle: TrimmedNonEmptyString.pipe(
     Schema.withDecodingDefault(Effect.succeed(LEONIDAS_REPLY_STYLE_SLUG)),
   ),
+  /** Installs a new AI tool version after a day, when no agent on this computer works. */
+  autoUpdateProviders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Stops the computer from going to sleep while an agent works. The screen can still turn off. */
+  keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -1513,6 +1533,10 @@ export const ServerSettings = Schema.Struct({
   ),
   projectAutoPullOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  /** A new chat uses this model while its usual model has no usage left. Null keeps the usual one. */
+  fallbackModelSelection: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   defaultModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1548,14 +1572,12 @@ export const ServerSettings = Schema.Struct({
   retroIdleThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: archiving a Claude chat over 200K tokens with a warm prompt cache runs a retro first, then archives. */
   retroBeforeArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Shows the Advanced settings on every Settings tab, for every device that uses this server. */
-  showAdvancedSettings: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Background digest of long threads: off, a plain extract, or a free chat engine with extract fallback. */
   threadDigestMode: Schema.Literals(["off", "extract", "free"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("extract" as const)),
   ),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Hand a chat off to a fresh session when a run ends with its context 55% full. */
+  /** Offer a handoff when a chat is 55% full. A Project chat cannot move, so it starts a fresh session. */
   autoHandoff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Set once the server has turned `autoResumeLimitedThreads` off for an older settings file. */
@@ -1857,6 +1879,7 @@ const ModelSelectionPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   projectListView: Schema.optionalKey(Schema.NullOr(ProjectListView)),
+  pinnedTabs: Schema.optionalKey(Schema.NullOr(Schema.Array(TrimmedNonEmptyString))),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
@@ -1908,6 +1931,8 @@ export const ServerSettingsPatch = Schema.Struct({
   skillsOff: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   replyStyle: Schema.optionalKey(TrimmedNonEmptyString),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
+  autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
+  keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enableSharedBrowser: Schema.optionalKey(Schema.Boolean),
@@ -1923,6 +1948,7 @@ export const ServerSettingsPatch = Schema.Struct({
   projectAutoPullOverrides: Schema.optionalKey(
     Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
   ),
+  fallbackModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
   /**
@@ -1954,7 +1980,6 @@ export const ServerSettingsPatch = Schema.Struct({
   compactIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroIdleThreads: Schema.optionalKey(Schema.Boolean),
   retroBeforeArchive: Schema.optionalKey(Schema.Boolean),
-  showAdvancedSettings: Schema.optionalKey(Schema.Boolean),
   threadDigestMode: Schema.optionalKey(Schema.Literals(["off", "extract", "free"])),
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
@@ -2060,7 +2085,12 @@ export function requiredScopesForServerSettingsPatch(
   let changesSettings = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (key === "providers" || key === "providerInstances" || key === "usageLimitSources") {
+    if (
+      key === "providers" ||
+      key === "providerInstances" ||
+      key === "usageLimitSources" ||
+      key === "autoUpdateProviders"
+    ) {
       changesProviders = true;
     } else {
       changesSettings = true;
@@ -2121,6 +2151,9 @@ export const ClientSettingsPatch = Schema.Struct({
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
   agentActivity: Schema.optionalKey(AgentActivity),
+  toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
+  openThreadsAtLastUserMessage: Schema.optionalKey(Schema.Boolean),
+  sharedPanelWidth: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
   diffIgnoreWhitespace: Schema.optionalKey(Schema.Boolean),
   diffLayout: Schema.optionalKey(DiffLayout),

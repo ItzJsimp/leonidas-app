@@ -35,6 +35,16 @@ function Start-Agent([string]$script, [string[]]$argv) {
     }
 }
 
+# The lander deletes a landed worktree in a background process, which writes one line per folder.
+function Wait-Cleanup([string]$pattern) {
+    foreach ($i in 1..60) {
+        $log = Get-Content (Join-Path $repo '.git/leonidas-queue/cleanup.log') -Raw -ErrorAction SilentlyContinue
+        if ($log -match $pattern) { return $log }
+        Start-Sleep -Milliseconds 500
+    }
+    Fail "no cleanup line matches $pattern in: $log"
+}
+
 try {
     # 1. Three agents claim at once, two of them the same task.
     $jobs = @(
@@ -132,6 +142,8 @@ try {
     Assert ($exit -eq 0 -and $out -match 'result: landed') 'a detached worktree lands'
     Assert (-not (Test-Path $wtE)) 'the detached worktree is removed'
     Assert ($out -match 'epsilon removed') 'the queue says it removed the detached worktree'
+    $log = Wait-Cleanup 'deleted .*epsilon\.landed-'
+    Assert (-not (Get-ChildItem (Split-Path $wtE) -Directory -Filter 'epsilon.landed-*')) 'the background process deletes the folder'
     Assert ((Test-Path (Join-Path $outside 'SKILL.md')) -and (Test-Path (Join-Path $outside 'sub/a.txt'))) 'links in the worktree never cost the target a file'
     # 7. A landed worktree with a pnpm install is parked, and the next claim reuses it.
     Push-Location $repo
@@ -173,7 +185,8 @@ try {
     Assert ($exit -eq 0 -and $result.status -eq 'landed') 'directory removal failure keeps the successful outcome'
     Assert ($result.sha -eq $expectedSha) 'directory removal failure preserves the landed SHA'
     Assert ((git -C $repo ls-remote origin refs/heads/main) -match $expectedSha) 'the recorded SHA reached origin'
-    Assert ($out -match 'injected directory removal failure') 'the cleanup failure remains visible'
+    $log = Wait-Cleanup 'injected directory removal failure'
+    Assert ($log -match 'zeta\.landed-') 'the cleanup failure remains visible'
     Assert (@(Get-ChildItem (Split-Path $wtZ) -Directory -Filter 'zeta.landed-*').Count -eq 1) 'failed cleanup retains the directory'
     # 8. Status names the lander, a repeat branch is not queued twice, and a waiting caller takes over a dead lander.
     Copy-Item (Join-Path $PSScriptRoot 'Invoke-MergeQueue.ps1') $queueScript -Force
