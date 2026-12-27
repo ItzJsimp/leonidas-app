@@ -617,7 +617,7 @@ Components: `settings/SettingsPanels.tsx` (page `worktrees`) and `settings/Stora
 
 - Label and text: "Keep separate copies that have changes". Select list: "Any local files", "Uncommitted changes", "Edited tracked files". Helper changes with the choice: "Includes ignored files, except node_modules." / "Deletes untracked and ignored files, including .env." / "Keeps edits and untracked files. Deletes ignored files, including .env." (`settings/StorageSettings.tsx:573` to `:615`).
 - Control: select.
-- Default: "Uncommitted changes" (`settings.ts:1259`).
+- Default: "Any local files" (`WorktreeKeepWhen` in `settings.ts`). It was "Uncommitted changes" until 2026-12-26.
 - Storage and scope: `storageCleanup.worktreeKeepWhen` (computer) or project rules.
 - What it does: defines what counts as "has changes", and so what cleanup may delete. Proof: `apps/server/src/storageCleanup.ts:346`.
 - Verdict: RENAME "What protects a separate copy from cleanup". Also fix a label mismatch: the closed select says "Any files on this computer" (`StorageSettings.tsx:170`) while the list says "Any local files".

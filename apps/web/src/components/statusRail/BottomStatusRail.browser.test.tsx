@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   refreshGameMode: vi.fn(),
 }));
 
+vi.mock("~/components/projectChat/useProjectChat", () => ({ useProjectsFirst: () => false }));
 vi.mock("~/branding", () => ({ APP_VERSION_LABEL: "0.124.142" }));
 vi.mock("~/env", () => ({ isElectron: true }));
 vi.mock("~/components/desktop/ReleaseHistoryDialog", () => ({

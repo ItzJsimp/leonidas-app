@@ -1549,3 +1549,86 @@ it.effect("keeps a card file-only, with no error, when gh has no login", () =>
     expect(files[0]).toContain("issue: new");
   }),
 );
+
+const withState = <A, E>(
+  use: (stateDir: string) => Effect.Effect<A, E, TaskBoardService.TaskBoardService>,
+) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "native-props-"))),
+    (stateDir) =>
+      use(stateDir).pipe(
+        Effect.provide(
+          boardLayer(noGithub).pipe(
+            Layer.provide(Layer.succeed(ServerConfig, { stateDir } as ServerConfig["Service"])),
+          ),
+        ),
+      ),
+    (stateDir) => Effect.sync(() => NodeFS.rmSync(stateDir, { recursive: true, force: true })),
+  );
+
+it.effect("a user with no AIOS adds, sets, retypes and deletes a custom property", () =>
+  withState((stateDir) =>
+    Effect.gen(function* () {
+      const board = yield* TaskBoardService.TaskBoardService;
+      const base = { projectSlug: "home", actor: "Ann" };
+      const card = yield* board.cardCreate({ title: "Paint", ...base }, []);
+      const [size] = yield* board.propertySet([], {
+        ...base,
+        key: null,
+        property: { label: "Size", type: "multi_select", options: ["Big", "Small"] },
+      });
+      expect(size?.key).toBe("x_size");
+      expect(yield* board.propertiesList([])).toEqual({ home: [size] });
+
+      const edit = { taskId: card.id, actor: "Ann" };
+      const updated = yield* board.cardUpdate({ ...edit, props: { x_size: ["Big", "Small"] } }, []);
+      expect(updated.props).toEqual({ x_size: ["Big", "Small"] });
+      const refused = yield* Effect.exit(
+        board.cardUpdate({ ...edit, props: { x_size: ["Huge"] } }, []),
+      );
+      expect(reasonOf(refused)).toContain("does not fit Size");
+
+      const retyped = yield* Effect.exit(
+        board.propertySet([], {
+          ...base,
+          key: "x_size",
+          property: { label: "Size", type: "number" },
+        }),
+      );
+      expect(reasonOf(retyped)).toContain("1 task has a value");
+
+      expect(yield* board.propertySet([], { ...base, key: "x_size", property: null })).toEqual([]);
+      const [after] = (yield* board.workspace([])).tasks;
+      expect(after?.props).toBeUndefined();
+      const dir = NodePath.join(stateDir, "task-board", "tasks");
+      const text = NodeFS.readFileSync(NodePath.join(dir, NodeFS.readdirSync(dir)[0]!), "utf8");
+      expect(text).not.toMatch(/^x_size/m);
+    }),
+  ),
+);
+
+it.effect("keeps each project's properties apart and guards a private task", () =>
+  withAios(
+    {
+      "a.md": cardFile("task-a", "A"),
+      "b.md": cardFile("task-b", "B", "private: true\narea: legal\n"),
+    },
+    (_root, project) =>
+      Effect.gen(function* () {
+        const board = yield* TaskBoardService.TaskBoardService;
+        yield* board.propertySet([project], {
+          projectSlug: "leonidas-code",
+          actor: "Jake",
+          key: null,
+          property: { label: "Cost", type: "number" },
+        });
+        const set = (taskId: string, extra: object = {}) =>
+          board.cardUpdate({ taskId, actor: "Jake", props: { x_cost: "4" }, ...extra }, [project]);
+        expect((yield* set("task-a")).props).toEqual({ x_cost: "4" });
+        expect(reasonOf(yield* Effect.exit(set("task-b")))).toContain("public");
+        expect(reasonOf(yield* Effect.exit(set("task-a", { projectSlug: "other" })))).toContain(
+          "no property",
+        );
+      }).pipe(Effect.provide(boardLayer(noGithub))),
+  ),
+);

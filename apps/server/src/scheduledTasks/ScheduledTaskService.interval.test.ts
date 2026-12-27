@@ -14,6 +14,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import { ServerActivation } from "../serverActivation.ts";
+import * as ScheduledTaskGuard from "./ScheduledTaskGuard.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -29,6 +30,7 @@ const dependencies = Layer.mergeAll(
     isScratchProject: () => Effect.succeed(false),
   }),
   Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+  ScheduledTaskGuard.openTestLayer,
   Layer.mock(SecretRequests.SecretRequests)({}),
 );
 const serviceLayer = ScheduledTaskService.layer.pipe(Layer.provide(dependencies));

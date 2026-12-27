@@ -1,5 +1,8 @@
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { useEffect } from "react";
 
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
@@ -12,9 +15,22 @@ import { environmentServerConfigsAtom } from "~/state/server";
 
 import { isProjectChat } from "./projectChat.logic";
 
+const PROJECTS_FIRST_KEY = "t3code:projects-first";
+
 /** Projects come first while a connected machine has the Project chat switch (Settings, Labs) on. */
 export function useProjectsFirst(): boolean {
-  return [...useServerConfigs().values()].some((config) => config.settings.projectChatEnabled);
+  const configs = useServerConfigs();
+  // The configs arrive after the first paint. Until then the answer of the last visit holds, so the
+  // whole left side does not change shape at each start.
+  const [last, setLast] = useLocalStorage(PROJECTS_FIRST_KEY, false, Schema.Boolean);
+  const loaded = configs.size > 0;
+  const on = loaded
+    ? [...configs.values()].some((config) => config.settings.projectChatEnabled)
+    : last;
+  useEffect(() => {
+    if (loaded && on !== last) setLast(on);
+  }, [loaded, on, last, setLast]);
+  return on;
 }
 
 /** Whether this chat is its project's Project chat, with the feature switched on. */

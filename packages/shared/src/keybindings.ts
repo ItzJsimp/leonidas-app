@@ -176,8 +176,6 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+alt+t", command: "tasks.open", when: "!terminalFocus" },
   { key: "mod+alt+i", command: "notifications.open", when: "!terminalFocus" },
   { key: "mod+alt+l", command: "chatPanes.toggle", when: "!terminalFocus" },
-  // Literal ctrl: Cmd+Tab is the macOS app switcher. Browsers keep Ctrl+Tab, so the web uses Ctrl+Shift+.
-  { key: "ctrl+tab", command: "layout.swap" },
   { key: "ctrl+shift+.", command: "layout.swap" },
   // Terminals use Ctrl+Backslash to quit a program.
   { key: "mod+alt+a", command: "theme.select", when: "!terminalFocus" },
@@ -214,7 +212,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+h", command: "composer.host", when: "!terminalFocus" },
   { key: "mod+shift+e", command: "composer.effort", when: "!terminalFocus" },
   { key: "mod+shift+a", command: "composer.mode", when: "!terminalFocus" },
-  { key: "mod+shift+x", command: "composer.workspace", when: "!terminalFocus" },
+  { key: "mod+alt+x", command: "composer.workspace", when: "!terminalFocus" },
   { key: "mod+shift+g", command: "composer.branch", when: "!terminalFocus" },
   { key: "mod+shift+l", command: "composer.previousWorktree", when: "!terminalFocus" },
   { key: "mod+shift+k", command: "pullRequest.copyNumber", when: "!terminalFocus" },
@@ -223,6 +221,9 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+o", command: "editor.openFavorite" },
   { key: "mod+shift+[", command: "thread.previous" },
   { key: "mod+shift+]", command: "thread.next" },
+  // Literal ctrl: Cmd+Tab is the macOS app switcher. Browsers keep Ctrl+Tab for their own tabs.
+  { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+  { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
   { key: "mod+shift+c", command: "thread.copyReference", when: "!terminalFocus" },
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },

@@ -148,6 +148,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-tabs-reserve: 13rem;
   --workspace-controls-left: calc(env(safe-area-inset-left) + 0.75rem);
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
+  /* The room for the bell in the window corner. */
+  --shell-corner-width: 4.5rem;
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-control-size: 1.75rem;
   --workspace-titlebar-control-gap: 0.75rem;
@@ -193,6 +195,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 :root[data-menu-bar] {
   --workspace-controls-height: var(--menu-bar-height);
   --workspace-tabs-reserve: 0.75rem;
+}
+
+/* No bell in the corner: headers clear only the native window buttons. */
+:root[data-shell-corner="empty"] {
+  --shell-corner-width: 0.25rem;
 }
 
 /* Categorical colors for kinds in timelines and charts. They never mean state or action,

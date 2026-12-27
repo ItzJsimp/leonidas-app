@@ -5,6 +5,7 @@ import { useLayoutEffect } from "react";
 
 import { shortcutLabelForCommand } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { useProjectsFirst } from "../projectChat/useProjectChat";
 import { badgeText } from "../twoState/AppRail";
 import { railLinkLabel } from "../twoState/railItems";
 import { PhoneNewChatButton } from "../twoState/PhoneDrawerExtras";
@@ -15,6 +16,9 @@ import { useViewportWidth } from "../twoState/useViewportWidth";
 import { Button } from "../ui/button";
 import { useClaimShellCorner, useShellCornerClaimed } from "./shellCornerHost";
 
+/** The bell, unless the main column is on screen: its Notifications row holds the one count. */
+const useCornerBell = () => !useProjectsFirst();
+
 /**
  * The right end of the layout cluster on every page: the notifications bell. A page cluster that renders it with `claim` owns the corner.
  */
@@ -22,6 +26,8 @@ export function ShellCornerControls({ claim = false }: { readonly claim?: boolea
   useClaimShellCorner(claim);
   // The phone's menu button carries the needs-you badge, so the bell makes room for New chat.
   const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
+  const bell = useCornerBell();
+  if (!phone && !bell) return null;
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
       {phone ? <PhoneNewChatButton /> : <NotificationsBell />}
@@ -35,15 +41,17 @@ export function ShellCornerControls({ claim = false }: { readonly claim?: boolea
  */
 export function ShellCornerFallback() {
   const claimed = useShellCornerClaimed();
+  const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
+  const empty = !useCornerBell() && !phone;
   useLayoutEffect(() => {
     if (claimed) return;
     const root = document.documentElement;
-    root.dataset.shellCorner = "";
+    root.dataset.shellCorner = empty ? "empty" : "";
     return () => {
       delete root.dataset.shellCorner;
     };
-  }, [claimed]);
-  if (claimed) return null;
+  }, [claimed, empty]);
+  if (claimed || empty) return null;
   return (
     <div
       className="fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-[45] mr-px flex h-[var(--workspace-controls-height)] items-center [-webkit-app-region:no-drag]"

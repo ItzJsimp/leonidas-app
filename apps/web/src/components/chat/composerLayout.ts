@@ -1,3 +1,8 @@
+export interface ComposerOptionsRow {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}
+
 /** How the composer sits against the timeline: resting controls, scroll hand-off, overlay height. */
 export interface ComposerLayoutSlice {
   readonly restingControlsHost: HTMLDivElement | null;
@@ -7,6 +12,8 @@ export interface ComposerLayoutSlice {
    * there; when null they stay in the composer bar.
    */
   readonly settingsControlsHost: HTMLElement | null;
+  /** Set while projects come first: the short bar, with the other choices in a row under the card. */
+  readonly optionsRow: ComposerOptionsRow | null;
   readonly onRestingControlsVisibilityChange: (visible: boolean) => void;
   readonly getTimelineScrollableNode: () => HTMLElement | null;
   readonly isTimelineAtLogicalEnd: () => boolean;

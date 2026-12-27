@@ -24,6 +24,10 @@ vi.mock("../ui/tooltip", () => ({
   TooltipPopup: () => null,
 }));
 
+vi.mock("~/components/twoState/Tip", () => ({
+  Tip: (props: { children: ReactElement }) => props.children,
+}));
+
 function createPrompt(count: number): PendingUserInput {
   return {
     requestId: RuntimeRequestId.make(`nav-${count}`),

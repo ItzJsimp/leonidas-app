@@ -1,11 +1,10 @@
 import type { HardwareHistoryRange } from "@t3tools/contracts";
-import { isDiscreteGpu, metricInfo, sampleMetrics } from "@t3tools/shared/hardwareWatch";
+import { metricInfo, sampleMetrics } from "@t3tools/shared/hardwareWatch";
 import * as DateTime from "effect/DateTime";
 import { ClipboardCopyIcon } from "lucide-react";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { SidebarInset } from "../ui/sidebar";
@@ -33,7 +32,7 @@ import {
   SystemFactsCard,
   TopAppsCard,
 } from "./PcStatusCards";
-import { chartMax, GaugeCard, LimitRow, readings, SummaryCard } from "./MachineCards";
+import { chartMax, GaugeCard, LimitRow, readings } from "./MachineCards";
 import { MachineTimeline, type TimelineLane, type TimelineMark } from "./MachineTimeline";
 import { AreaChart, Card, worstLevel, type Level } from "./SystemCareCharts";
 import {
@@ -116,14 +115,17 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
   const score = healthScore(sample, limits, live.alerts);
   const now = sample?.at ?? 0;
   const uptime = uptimeText(inv?.os.bootedAt ?? null, now);
-  const wins = useMemo(() => quickWins(inv, sample, now, pcStatus), [inv, sample, now, pcStatus]);
+  const alerts = useMemo(() => openAlerts(live.alerts), [live.alerts]);
+  const wins = useMemo(
+    () => quickWins(inv, sample, now, pcStatus, alerts),
+    [inv, sample, now, pcStatus, alerts],
+  );
   const speed = useMemo(() => {
     const dayPoints = day.data?.points ?? [];
     const peak = (key: string) => seriesStats(historySeries(dayPoints, key, "max")).max;
     return speedReached(inv, pcStatus?.expected ?? null, peak("cpu.clock"), peak("gpu.0.clock"));
   }, [day.data, inv, pcStatus]);
   const tune = () => void actions.preparePrompt("tune");
-  const alerts = openAlerts(live.alerts);
   const supported = live.status?.supported ?? true;
   const gpu = sample?.gpus[0];
   const level = (key: string, value: number | null | undefined): Level =>
@@ -195,27 +197,20 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
     ],
     [live.alerts, pcStatus, trace.data],
   );
-  const failures = trace.data?.failureCount ?? null;
 
   const editable = [...limits.values()].filter(isEditableLimit);
   const limitGroups = METRIC_GROUPS.map((group) => ({
     group,
     rows: editable.filter((limit) => metricGroup(limit.metric) === group),
   })).filter((entry) => entry.rows.length > 0);
-  const partBadges = inv
-    ? [
-        inv.cpu.name,
-        ...inv.gpus
-          .filter(isDiscreteGpu)
-          .slice(0, 1)
-          .map((card) => card.name),
-        `${formatBytes(inv.memory.totalBytes, 0)} memory`,
-        ...(uptime ? [`On for ${uptime}`] : []),
-      ]
-    : [];
-
   // The summary grows when the readings arrive. Until then it keeps last visit's height.
   const summary = useRememberedHeight<HTMLElement>("system-care-summary", !inv);
+  // The fixes arrive after the readings, so they keep their last height too.
+  const fixesLoading = !inv || statusQuery.isPending;
+  const { ref: fixesRef, minHeight: fixesMinHeight } = useRememberedHeight<HTMLDivElement>(
+    "system-care-fixes",
+    fixesLoading,
+  );
   return (
     <PageFrame embedded={embedded}>
       <div className="scrollbar-gutter-both flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background">
@@ -230,59 +225,50 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
             <ScoreRing health={score} />
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold">{score.headline}</p>
-              <p className="text-sm text-muted-foreground">
-                {score.reasons.length > 0
-                  ? score.reasons.slice(0, 2).join(" · ")
-                  : sample
-                    ? "Every reading is inside its safe range."
-                    : HEALTH_LABEL.unknown}
-                {alerts.length > 0 ? ` · ${alerts.length} open alerts` : ""}
-              </p>
-              {partBadges.length > 0 ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {partBadges.map((text) => (
-                    <Badge key={text} variant="outline">
-                      {text}
-                    </Badge>
+              {score.reasons.length > 0 ? (
+                <ul className="text-sm text-muted-foreground">
+                  {score.reasons.slice(0, 3).map((reason) => (
+                    <li key={reason}>{reason}</li>
                   ))}
-                </div>
+                </ul>
+              ) : alerts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {sample ? "Every reading is inside its safe range." : HEALTH_LABEL.unknown}
+                </p>
               ) : null}
             </div>
-            <div className="flex flex-col items-start gap-1.5 sm:items-end">
-              <div className="flex flex-wrap gap-2 sm:justify-end">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button disabled={actions.busy || !supported} onClick={tune}>
-                        {actions.busy ? <Spinner /> : <ClipboardCopyIcon />}
-                        Tune my PC
-                      </Button>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    Measures speed, researches your parts and asks before each change.
-                  </TooltipPopup>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="outline"
-                        disabled={actions.busy || !supported}
-                        onClick={() => void actions.preparePrompt("checkup")}
-                      >
-                        Get a checkup
-                      </Button>
-                    }
-                  />
-                  <TooltipPopup side="top">
-                    Runs a speed test and a health check. It changes nothing.
-                  </TooltipPopup>
-                </Tooltip>
-              </div>
-              <p className="text-xs text-muted-foreground sm:text-right">
-                Fills a new chat. Nothing is sent until you press send.
-              </p>
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button disabled={actions.busy || !supported} onClick={tune}>
+                      {actions.busy ? <Spinner /> : <ClipboardCopyIcon />}
+                      Tune my PC
+                    </Button>
+                  }
+                />
+                <TooltipPopup side="top">
+                  Measures speed, researches your parts and asks before each change. Fills a new
+                  chat. Nothing is sent until you press send.
+                </TooltipPopup>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      disabled={actions.busy || !supported}
+                      onClick={() => void actions.preparePrompt("checkup")}
+                    >
+                      Get a checkup
+                    </Button>
+                  }
+                />
+                <TooltipPopup side="top">
+                  Runs a speed test and a health check. It changes nothing. Fills a new chat.
+                  Nothing is sent until you press send.
+                </TooltipPopup>
+              </Tooltip>
             </div>
           </section>
 
@@ -300,41 +286,73 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
               aria-labelledby="pc-tab-overview"
               className="flex flex-col gap-4"
             >
-              <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <SummaryCard
-                  label="Needs a look"
-                  value={String(wins.length)}
-                  detail={
-                    wins.length > 0 ? wins.map((win) => win.title).join(", ") : "Nothing to fix"
-                  }
-                />
-                <SummaryCard
-                  label="Alerts"
-                  value={String(alerts.length)}
-                  detail={
-                    alerts.length > 0
-                      ? alerts.map((alert) => alert.label).join(", ")
-                      : "All readings inside their limits"
-                  }
-                />
-                <SummaryCard
-                  label="Speed reached"
-                  value={speed.overall === null ? "-" : `${Math.round(speed.overall)}%`}
-                  detail="Of the rated speed of your parts"
-                />
-                <SummaryCard
-                  label="Leonidas errors"
-                  value={failures === null ? "-" : String(failures)}
-                  detail={
-                    trace.data
-                      ? `Failures in ${trace.data.recordCount} spans`
-                      : trace.canReadDiagnostics
-                        ? "Reading traces..."
-                        : "Not available here"
-                  }
-                  error={failures !== null && failures > 0}
-                />
-              </div>
+              {fixesLoading || alerts.length > 0 || wins.length > 0 ? (
+                <div
+                  ref={fixesRef}
+                  style={fixesMinHeight === undefined ? undefined : { minHeight: fixesMinHeight }}
+                  className="grid auto-cols-fr items-start gap-4 lg:grid-flow-col"
+                >
+                  {alerts.length > 0 ? (
+                    <Card title="Alerts">
+                      <ul className="divide-y">
+                        {alerts.map((alert) => (
+                          <li
+                            key={alert.id}
+                            className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                          >
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "size-2 shrink-0 rounded-full",
+                                alert.severity === "critical" ? "bg-error" : "bg-warning",
+                              )}
+                            />
+                            <div className="min-w-48 flex-1">
+                              <span className="sr-only">
+                                {alert.severity === "critical" ? "Critical: " : "Warning: "}
+                              </span>
+                              <div className="text-sm font-medium">{alert.message}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {alert.acknowledged ? "Dismissed, started" : "Started"}{" "}
+                                {relativeTime(alert.startedAt, Date.now())}
+                              </div>
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={actions.busy}
+                                    onClick={() =>
+                                      void actions.preparePrompt("investigate", alert.id)
+                                    }
+                                  >
+                                    Investigate
+                                  </Button>
+                                }
+                              />
+                              <TooltipPopup side="top">
+                                Fills a new chat. Nothing is sent until you press send.
+                              </TooltipPopup>
+                            </Tooltip>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                void actions.setAcknowledged(alert.id, !alert.acknowledged)
+                              }
+                            >
+                              {alert.acknowledged ? "Unmute" : "Dismiss"}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  ) : null}
+                  {wins.length > 0 ? <QuickWinsCard wins={wins} /> : null}
+                </div>
+              ) : null}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <GaugeCard
@@ -354,7 +372,6 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
                       : ["Waiting for data"]
                   }
                   trend={live.samples.map((s) => s.cpu.loadPct)}
-                  extra={<CoreGrid loads={sample?.cpu.coreLoadPct ?? []} />}
                 />
                 <GaugeCard
                   title="Graphics"
@@ -487,74 +504,10 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
                 ) : null}
               </MachineTimeline>
 
-              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <QuickWinsCard wins={wins} busy={actions.busy || !supported} onTune={tune} />
-                <SpeedReachedCard
-                  rows={speed.rows}
-                  overall={speed.overall}
-                  hasExpected={pcStatus?.expected != null}
-                  busy={actions.busy || !supported}
-                  onTune={tune}
-                />
-                <Card
-                  title="Alerts"
-                  hint="Investigate fills a new chat with a message. Nothing is sent until you press send."
-                >
-                  {alerts.length === 0 ? (
-                    <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-4 py-6 text-sm text-muted-foreground">
-                      <span className="size-2.5 rounded-full bg-state" />
-                      All clear. Nothing needs your attention.
-                    </div>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {alerts.map((alert) => (
-                        <li
-                          key={alert.id}
-                          className="flex flex-wrap items-center gap-3 rounded-xl border bg-background/60 p-3"
-                        >
-                          <span
-                            className={cn(
-                              "h-9 w-1 shrink-0 rounded-full",
-                              alert.severity === "critical" ? "bg-error" : "bg-warning",
-                            )}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium">{alert.message}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {alert.label} · started {relativeTime(alert.startedAt, Date.now())}
-                              {alert.acknowledged ? " · dismissed" : ""}
-                            </div>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={actions.busy}
-                            onClick={() => void actions.preparePrompt("investigate", alert.id)}
-                          >
-                            Investigate
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              void actions.setAcknowledged(alert.id, !alert.acknowledged)
-                            }
-                          >
-                            {alert.acknowledged ? "Unmute" : "Dismiss"}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Card>
-              </div>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                <TopAppsCard apps={pcStatus?.topApps ?? []} measuring={supported} />
-                <div className="flex flex-col gap-4">
-                  <BottleneckCard findings={pcStatus?.bottlenecks ?? []} />
-                  <SpeedTestsCard runs={pcStatus?.benchmarks ?? []} />
-                </div>
-              </div>
+              <TopAppsCard apps={pcStatus?.topApps ?? []} measuring={supported} />
+              {pcStatus && pcStatus.bottlenecks.length > 0 ? (
+                <BottleneckCard findings={pcStatus.bottlenecks} />
+              ) : null}
             </div>
           ) : null}
           {tab === "parts" ? (
@@ -565,6 +518,21 @@ export function SystemCarePage({ embedded = false }: { readonly embedded?: boole
               className="flex flex-col gap-4"
             >
               <PartsCard inventory={inv} sample={sample} uptime={uptime} />
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+                <SpeedReachedCard
+                  rows={speed.rows}
+                  overall={speed.overall}
+                  hasExpected={pcStatus?.expected != null}
+                  busy={actions.busy || !supported}
+                  onTune={tune}
+                />
+                <SpeedTestsCard runs={pcStatus?.benchmarks ?? []} />
+              </div>
+              {sample && sample.cpu.coreLoadPct.length > 0 ? (
+                <Card title="Processor threads" hint="Brighter means busier.">
+                  <CoreGrid loads={sample.cpu.coreLoadPct} />
+                </Card>
+              ) : null}
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                 <Card title="Storage">
                   <ul className="flex flex-col gap-4">

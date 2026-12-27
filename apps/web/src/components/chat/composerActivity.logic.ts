@@ -8,13 +8,13 @@ export interface ActivityBarView {
   readonly target: string | null;
   readonly tone: "neutral" | "warning" | "error";
   readonly icon: "running" | "thinking" | "long" | "failed" | "kind";
-  /** Commands and search patterns read best in the code font. */
+  /** Search patterns read best in the code font. A command shows in plain words. */
   readonly mono: boolean;
 }
 
 /** What the composer's live bar says and how it colors it. */
 export function activityBarView(now: ActivityNow, longRunning: boolean): ActivityBarView {
-  const mono = now.kind === "command" || now.kind === "search";
+  const mono = now.kind === "search";
   if (now.failed && !now.running) {
     return { verb: "Failed", target: now.target, tone: "error", icon: "failed", mono };
   }
@@ -23,6 +23,10 @@ export function activityBarView(now: ActivityNow, longRunning: boolean): Activit
   }
   if (now.running && longRunning && now.kind !== "idle") {
     return { verb: "Still running", target: now.target, tone: "warning", icon: "long", mono };
+  }
+  // "Run tests" already says what happens, so it needs no "Running" before it.
+  if (now.kind === "command" && now.running && now.target) {
+    return { verb: now.target, target: null, tone: "neutral", icon: "running", mono };
   }
   return {
     verb: now.label,

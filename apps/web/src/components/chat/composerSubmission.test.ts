@@ -11,7 +11,48 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { submitComposerDraft } from "./composerSubmission";
+import { getBlockedSendNotice, submitComposerDraft } from "./composerSubmission";
+
+describe("getBlockedSendNotice", () => {
+  const ready = {
+    noProviderAvailable: false,
+    showProviderUnavailable: false,
+    sendDisabledReason: null,
+    providerSendBlockReason: null,
+  };
+
+  it("lets a ready message through", () => {
+    expect(getBlockedSendNotice(ready)).toBeNull();
+  });
+
+  it("offers the account settings when no AI is connected", () => {
+    expect(
+      getBlockedSendNotice({ ...ready, noProviderAvailable: true, showProviderUnavailable: true }),
+    ).toMatchObject({ title: "No AI account is ready", offerAccountSettings: true });
+  });
+
+  it("asks the user to wait while the accounts load", () => {
+    expect(getBlockedSendNotice({ ...ready, noProviderAvailable: true })).toMatchObject({
+      offerAccountSettings: false,
+    });
+  });
+
+  it("gives the reason, and offers settings only for an account problem", () => {
+    expect(
+      getBlockedSendNotice({ ...ready, sendDisabledReason: "Select at least one model." }),
+    ).toMatchObject({
+      description: "Select at least one model.",
+      offerAccountSettings: false,
+    });
+    expect(
+      getBlockedSendNotice({
+        ...ready,
+        sendDisabledReason: "Claude is not signed in.",
+        providerSendBlockReason: "Claude is not signed in.",
+      }),
+    ).toMatchObject({ offerAccountSettings: true });
+  });
+});
 
 const assistantCitation = {
   version: 1 as const,

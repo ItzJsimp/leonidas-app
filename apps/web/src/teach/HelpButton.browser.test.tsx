@@ -16,10 +16,14 @@ vi.mock(import("./helpActions"), () => ({
   useHelpActions: () => app,
   useHelpLocation: () => ({ pathname: "/automations", onChat: false }),
 }));
+const projects = vi.hoisted(() => ({ first: false }));
+vi.mock("~/components/projectChat/useProjectChat", () => ({
+  useProjectsFirst: () => projects.first,
+}));
 vi.mock(import("./useAiName"), () => ({ useAiName: () => null }));
 
 import { render } from "../../test/render";
-import { HelpButton } from "./HelpButton";
+import { HelpButton, openHelp } from "./HelpButton";
 
 const text = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
 
@@ -99,5 +103,28 @@ describe("Help button", () => {
     const target = screen.getByRole("button", { name: "New" }).element() as HTMLElement;
     expect(target.dataset.guideRing).toBe("true");
     expect(document.activeElement).toBe(target);
+  });
+
+  it("has no ? while projects come first, and opens from the profile menu", async () => {
+    projects.first = true;
+    try {
+      await using screen = await renderOnDesktop(
+        <>
+          <button type="button" data-profile-menu="">
+            Sam
+          </button>
+          <HelpButton />
+        </>,
+      );
+      expect(screen.container.querySelector('[aria-label="Help"]')).toBeNull();
+      openHelp();
+      await vi.waitFor(() => expect(text()).toContain("Help"));
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() =>
+        expect(document.activeElement?.hasAttribute("data-profile-menu")).toBe(true),
+      );
+    } finally {
+      projects.first = false;
+    }
   });
 });

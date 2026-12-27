@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { firstOpenGate, groupSubSteps, planLine, type PlanGate } from "./livePlan.ts";
+import { firstOpenGate, groupSubSteps, planLine, stepProgress, type PlanGate } from "./livePlan.ts";
 
 const gates = (done: number, total = 5): PlanGate[] =>
   Array.from({ length: total }, (_, index) => ({
@@ -55,5 +55,26 @@ describe("planLine", () => {
   });
   it("is null when every gate is ticked", () => {
     expect(planLine(gates(5))).toBeNull();
+  });
+});
+
+describe("stepProgress", () => {
+  const run = (...statuses: Array<"pending" | "inProgress" | "completed">) =>
+    stepProgress(statuses.map((status) => ({ status })));
+
+  it("is null with no steps", () => {
+    expect(run()).toBeNull();
+  });
+  it("is null when every step is completed", () => {
+    expect(run("completed", "completed")).toBeNull();
+  });
+  it("names the step in progress", () => {
+    expect(run("completed", "inProgress", "pending")).toEqual({ current: 2, total: 3 });
+  });
+  it("names the first pending step with none in progress", () => {
+    expect(run("pending", "pending")).toEqual({ current: 1, total: 2 });
+  });
+  it("prefers a later step in progress over an earlier pending step", () => {
+    expect(run("completed", "pending", "inProgress")).toEqual({ current: 3, total: 3 });
   });
 });

@@ -24,7 +24,7 @@ from the machine menu to move it there. To move a draft into a project, pick the
 project in the heading.
 
 Each thread without a project works in its own folder under `~/.t3/scratch` (the
-`scratch` folder of your T3 data directory), named after its date, the first words
+`scratch` folder of your Leonidas data directory), named after its date, the first words
 of its first message, and a short id, like
 `2026-09-25-convert-these-pngs-to-webp-a1b2c3d4`. Deleting a thread keeps its
 folder, so the files the agent wrote stay until you delete them. Branch, worktree, and diff controls stay hidden because
@@ -63,6 +63,12 @@ or hide it. Scribe must run with status support on the environment's server mach
 including for remote connections. An unavailable or stale response shows Offline;
 an environment connection failure shows Disconnected. This card provides status only.
 Recording controls and transcripts remain in Scribe. Mobile has no Command Center card.
+
+## Where a chat opens
+
+A chat opens with your last message at the top, so you read the reply from its start. A short reply
+stays at the end and follows new text. To open each chat at its end, turn off **Settings → Chats →
+Open chats at my last message**.
 
 ## Open a chat in its own window
 
@@ -150,8 +156,8 @@ To generate a fresh title from the conversation, open a thread's menu and choose
 **Regenerate title**. The action is unavailable while title generation is in progress
 or when the connected environment needs a server update.
 
-To change how titles are written, turn on **Show advanced settings** and add **Chat title
-instructions** in **Settings → Chats**, such as a length limit or an identifier to put first. They apply to new and
+To change how titles are written, open **Settings → Chats → Chat behavior → Advanced settings** and add
+**Chat title instructions**, such as a length limit or an identifier to put first. They apply to new and
 regenerated titles. Select a project to give it its own instructions.
 
 Agents connected through Leonidas can use the same server-owned metadata workflow to
@@ -264,6 +270,9 @@ usage limit**: **Wait for me**, **Continue automatically**, or **Pause until the
 On mobile, choose **Continue 2 minutes
 after reset** on the chat.
 
+To start new chats on another model while your usual one has no usage left, set **Settings → Chats →
+New chats → Fallback model**. A notice above the message box says so and lets you go back.
+
 Choose **Snooze this chat until the reset** to hide it until then. Snooze alone wakes
 the chat without a message. Providers without a reset time offer a manual retry.
 
@@ -287,7 +296,7 @@ access to the environment and is not available on Windows.
 
 ## Snooze until later
 
-To change the choices in the snooze menu, turn on **Show advanced settings**, then open **Settings → Chats → Snooze options**.
+To change the choices in the snooze menu, open **Settings → Chats → Chat behavior → Advanced settings → Snooze options**.
 Each option is a duration, such as 3 hours, or a time on a day, such as 9:00 PM
 tomorrow. A weekday means the next one after today. Menus list the options soonest
 first and hide a today option after its time passes. Saved with **All environments**

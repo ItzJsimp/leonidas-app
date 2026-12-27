@@ -91,6 +91,11 @@ export function inversePatch(task: TaskView, patch: CardPatch): CardPatch | null
   for (const key of UNDOABLE) {
     if (patch[key] !== undefined) before[key] = task[key] ?? (key === "labels" ? [] : null);
   }
+  if (patch.props) {
+    before.props = Object.fromEntries(
+      Object.keys(patch.props).map((key) => [key, task.props?.[key] ?? null]),
+    );
+  }
   if (patch.check) {
     before.check = patch.check.map(({ item, done }) => ({
       item,
@@ -120,5 +125,6 @@ export function editLabel(patch: CardPatch): string {
   if (patch.projectSlug !== undefined) return "Project changed";
   if (patch.check) return `Done when item ${patch.check[0]?.done ? "ticked" : "cleared"}`;
   if (patch.gates) return "Done when list changed";
+  if (patch.props) return "Property changed";
   return "Task changed";
 }

@@ -13,6 +13,10 @@ vi.mock("../ui/tooltip", () => ({
   TooltipPopup: () => null,
 }));
 
+vi.mock("~/components/twoState/Tip", () => ({
+  Tip: (props: { children: ReactElement }) => props.children,
+}));
+
 it("ignores picks while permission is revoked and takes them again after a new grant", async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

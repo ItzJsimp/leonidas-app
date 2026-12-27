@@ -63,6 +63,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { useParams, useRouter } from "@tanstack/react-router";
 
 import {
@@ -113,6 +114,8 @@ import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { useClientSettings, useUpdateClientSettings } from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { useScratchProject } from "../hooks/useScratchProject";
+import { allReachableShellsLiveAtom } from "../state/shell";
 import { useNowMinute } from "../hooks/useNowMinute";
 import {
   useEnvironmentIdentities,
@@ -141,6 +144,7 @@ import type { SidebarThreadSummary } from "../types";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 
 import { cn } from "~/lib/utils";
+import { useTwoStateStore } from "~/components/twoState/twoStateStore";
 
 import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
 import {
@@ -232,10 +236,10 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebar } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
-import { usePlaceHelperBeside } from "./projectChat/helperPane";
 import { openNewAiosProject } from "./workspace/newAiosProjectStore";
 import { deleteProjectQuestion } from "./projectSettings/projectSettings.logic";
 import { useProjectCommands } from "./projectSettings/useProjectCommands";
+import { ColumnNav } from "./sidebar/ColumnNav";
 import { ProjectList } from "./sidebar/ProjectList";
 import { buildProjectList, projectHome } from "./sidebar/projectList.logic";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -285,8 +289,6 @@ const SUBAGENTS_SHELF_EXPANDED_KEY = "t3code:sidebar:subagents-expanded";
 const NEEDS_ATTENTION_ONLY_KEY = "t3code:sidebar:needs-attention-only";
 const STARRED_ONLY_KEY = "t3code:sidebar:starred-only";
 const RECENT_SEARCHES_KEY = "t3code:sidebar:recent-searches";
-const LIST_VIEW_KEY = "t3code:sidebar:list-view";
-const OPEN_PROJECTS_KEY = "t3code:sidebar:open-projects";
 const DRAFTS_SHELF_EXPANDED_KEY = "t3code:sidebar:drafts-expanded";
 const COLLAPSED_GROUP_IDS_KEY = "t3code:sidebar:collapsed-groups";
 
@@ -327,8 +329,20 @@ function checkThreadOperations(
   return false;
 }
 
-/** With `embedded` the chat pane hosts the list, so the brand header and workspace switcher stay out. */
-export default function Sidebar({ embedded = false }: { readonly embedded?: boolean } = {}) {
+/**
+ * With `embedded` the chat pane hosts the list, so the brand header and workspace switcher stay out.
+ * With `column` it is the window's one left column: tabs, projects and chats, on every page.
+ */
+export default function Sidebar({
+  embedded = false,
+  column,
+  onLeave,
+}: {
+  readonly embedded?: boolean;
+  readonly column?: "window" | "phone";
+  /** Closes the phone menu before something else opens. */
+  readonly onLeave?: (() => void) | undefined;
+} = {}) {
   const allProjects = useProjects();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const allThreads = useThreadShells();
@@ -568,11 +582,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     Schema.Boolean,
   );
   const [starredOnly, setStarredOnly] = useLocalStorage(STARRED_ONLY_KEY, false, Schema.Boolean);
-  const [listView, setListView] = useLocalStorage(
-    LIST_VIEW_KEY,
-    "projects",
-    Schema.Literals(["projects", "chats"]),
-  );
   const [draftsShelfExpanded, setDraftsShelfExpanded] = useLocalStorage(
     DRAFTS_SHELF_EXPANDED_KEY,
     true,
@@ -1449,7 +1458,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
   // Settled threads are live shells, so opening one is plain navigation:
   // history stays readable without un-settling, and sending a message or
   // starting a session un-settles server-side.
-  const placeHelperBeside = usePlaceHelperBeside();
   const navigateToThread = useCallback(
     (threadRef: ScopedThreadRef) => {
       if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
@@ -3106,8 +3114,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
             else popOutThread(threadRef);
             return;
           case "filter-by-project":
-            // The filter works on the full list, so show that list.
-            setListView("chats");
             // This item is the only scope control here, so picking the
             // already-scoped project again is the way back to all projects.
             if (threadProjectGroup) {
@@ -3313,7 +3319,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       projectScopeKeys,
       projectByKey,
       serverConfigs,
-      setListView,
       setProjectScopeKeys,
       setThreadAutoSettle,
       startThreadRename,
@@ -3354,7 +3359,10 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
           !isTerminalFocused() &&
           !target?.closest('[role="menu"], [role="listbox"], [role="dialog"]')
         ) {
+          // The column is there on every page, and some pages have a search field of their own.
+          if (column && document.querySelector('[data-pane="chat"]') === null) return;
           event.preventDefault();
+          if (column) flushSync(() => useTwoStateStore.getState().setColumnHidden(false));
           threadSearchInputRef.current?.focus();
           threadSearchInputRef.current?.select();
           return;
@@ -3397,6 +3405,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     window.addEventListener("keydown", onWindowKeyDown);
     return () => window.removeEventListener("keydown", onWindowKeyDown);
   }, [
+    column,
     keybindings,
     navigateToThread,
     orderedThreadKeys,
@@ -3428,16 +3437,8 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     updateThreadJumpHintsVisibility(shouldShowJumpHintsNow);
   }, [shouldShowJumpHintsNow, updateThreadJumpHintsVisibility]);
 
-  // Projects first: on while a connected machine has the Project chat switch (Settings, Labs) on.
-  const projectsFirst = [...serverConfigs.values()].some(
-    (config) => config.settings.projectChatEnabled,
-  );
-  const [openProjects, setOpenProjects] = useLocalStorage(
-    OPEN_PROJECTS_KEY,
-    {},
-    Schema.Record(Schema.String, Schema.Boolean),
-  );
-  const showProjects = projectsFirst && listView === "projects";
+  const showProjects = column !== undefined;
+  const shellsLive = useAtomValue(allReachableShellsLiveAtom);
   const projectList = useMemo(
     () =>
       showProjects
@@ -3484,6 +3485,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
+          { id: "new-chat", label: "New chat" },
           { id: "settings", label: "Settings" },
           { id: "rename", label: "Rename", disabled },
           { id: "delete", label: "Delete", destructive: true, disabled },
@@ -3492,6 +3494,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
       ),
     );
     if (clicked._tag === "Failure") return;
+    if (clicked.value === "new-chat") startChatIn(group);
     if (clicked.value === "settings") openProjectSettings(group);
     if (clicked.value === "rename") startRename();
     if (clicked.value !== "delete") return;
@@ -3509,6 +3512,12 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     void newThreadContext.handleNewThread(scopeProjectRef(home.environmentId, home.id));
   };
 
+  const { scratchEnvironmentId, startScratchThread } = useScratchProject();
+  // A user with no project can still chat from the main column.
+  const scratchTarget =
+    column !== undefined && projects.length === 0
+      ? scratchEnvironmentId(primaryEnvironmentId)
+      : null;
   // New thread defaults to the project you're in (active thread's project,
   // falling back to the top project) — same resolution the command palette
   // uses. The command palette already offers a "New thread in..." submenu
@@ -3550,11 +3559,210 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (projectGroups.length <= 1 ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const threadHeader = (
+    <SidebarThreadHeader
+      searchFieldRef={headerSearchRef}
+      hasProjects={projectGroups.length > 0}
+      sweep={{
+        environmentId: primaryEnvironmentId,
+        cwd: projects[0]?.workspaceRoot ?? null,
+      }}
+      sortOrder={threadSortOrder}
+      onSortOrderChange={(sidebarThreadSortOrder) =>
+        void updateClientSettings({ sidebarThreadSortOrder })
+      }
+      isProjectScoped={projectScopeKeys.length > 0}
+      needsAttentionOnly={needsAttentionOnly}
+      onNeedsAttentionOnlyChange={(on) => {
+        setNeedsAttentionOnly(on);
+      }}
+      starredOnly={starredOnly}
+      onStarredOnlyChange={(on) => {
+        setStarredOnly(on);
+      }}
+      hasThreads={allThreads.length > 0}
+      unreadCount={unreadCount}
+      onMarkAllRead={handleMarkAllRead}
+      anySectionExpanded={anySectionExpanded}
+      onToggleCollapseAllSections={handleToggleCollapseAllSections}
+      projectScopeLabel={
+        scopedProjectGroups.length === 0
+          ? "All projects"
+          : scopedProjectGroups.length === 1
+            ? scopedProjectGroups[0]!.displayName
+            : `${scopedProjectGroups.length} projects`
+      }
+      onOpenProjectScope={() => {
+        suppressNextScopeChangeRef.current = false;
+        dispatchProjectScopeMenu({ type: "open-changed", open: true });
+      }}
+      projectScope={
+        <Combobox
+          items={projectScopeItems}
+          filteredItems={filteredProjectScopeItems}
+          autoHighlight
+          itemToStringLabel={(item) => item.label}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+          open={projectScopeMenuState.open}
+          onOpenChange={(open, eventDetails) => {
+            if (eventDetails.isCanceled) return;
+            if (open) suppressNextScopeChangeRef.current = false;
+            dispatchProjectScopeMenu({ type: "open-changed", open });
+          }}
+          onItemHighlighted={(item) => {
+            highlightedProjectScopeKeyRef.current = item?.value ?? null;
+          }}
+          value={selectedProjectScopeItem}
+          onValueChange={(item, eventDetails) => {
+            if (suppressNextScopeChangeRef.current) {
+              suppressNextScopeChangeRef.current = false;
+              return;
+            }
+            if (!item) return;
+            if (item.value === "all") {
+              setProjectScopeKeys([]);
+            } else if (eventDetails.event instanceof MouseEvent && eventDetails.event.shiftKey) {
+              // Canceling skips Base UI's commit, which would freeze the search query, and its close.
+              eventDetails.cancel();
+              toggleProjectScopeKey(item.value);
+            } else {
+              setProjectScopeKeys([item.value]);
+            }
+          }}
+        >
+          <ComboboxPopup
+            align="start"
+            // Anchored to the search field, not the 28px trigger: the
+            // popup opens under the field, is at least as wide as it,
+            // and grows to fit project names up to a cap, past which
+            // the rows truncate.
+            anchor={headerSearchRef}
+            className="max-w-[min(18rem,var(--available-width))] overflow-hidden"
+          >
+            <ComboboxSearchInput
+              aria-label="Search projects"
+              placeholder="Search projects..."
+              value={projectScopeMenuState.query}
+              onKeyDown={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229 ||
+                  event.ctrlKey ||
+                  event.altKey ||
+                  event.metaKey
+                ) {
+                  return;
+                }
+                // Combobox items use virtual focus: keyboard events
+                // stay on this input, not on the highlighted option.
+                const scopeKey = highlightedProjectScopeKeyRef.current;
+                const project = scopeKey ? projectGroupByScopeKey.get(scopeKey) : null;
+                if (event.shiftKey && event.key === "Enter") {
+                  if (!project) return;
+                  event.preventDefault();
+                  toggleProjectScopeKey(project.projectKey);
+                  return;
+                }
+                if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
+                  return;
+                }
+                if (project) handleProjectSettings(event, project);
+              }}
+              onChange={(event) =>
+                dispatchProjectScopeMenu({
+                  type: "query-changed",
+                  query: event.target.value,
+                })
+              }
+            />
+            <ComboboxEmpty>No matching projects.</ComboboxEmpty>
+            <ComboboxList aria-multiselectable>
+              {(item: (typeof projectScopeItems)[number]) => {
+                const project = projectGroupByScopeKey.get(item.value) ?? null;
+                const isSelected = project
+                  ? projectScopeKeys.includes(item.value)
+                  : projectScopeKeys.length === 0;
+                return (
+                  <ComboboxItem
+                    key={item.value}
+                    hideIndicator
+                    value={item}
+                    aria-selected={isSelected}
+                    // The icon badge marks selection; Base UI's single value would shade one row.
+                    data-selected={undefined}
+                    onContextMenu={(event) => {
+                      if (project) handleProjectSettings(event, project);
+                    }}
+                  >
+                    <ProjectScopeRowIcon isSelected={isSelected}>
+                      {project ? (
+                        <ProjectFavicon project={project} className="size-4 shrink-0" />
+                      ) : (
+                        <FolderIcon className="size-4 shrink-0" />
+                      )}
+                    </ProjectScopeRowIcon>
+                    <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                    {project && showProjectEnvironments ? (
+                      <ProjectEnvironmentBadge
+                        group={project}
+                        primaryEnvironmentId={primaryEnvironmentId}
+                        machineByEnvironmentId={environmentMachineById}
+                      />
+                    ) : null}
+                    {project ? (
+                      <Button
+                        size="icon-xs"
+                        variant="ghost-muted"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        title={`Project settings for ${project.displayName}`}
+                        className="ml-auto"
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          void handleProjectSettings(event, project);
+                        }}
+                      >
+                        <SettingsIcon className="size-3.5" />
+                      </Button>
+                    ) : null}
+                  </ComboboxItem>
+                );
+              }}
+            </ComboboxList>
+          </ComboboxPopup>
+        </Combobox>
+      }
+      onNewProject={column ? openNewAiosProject : openAddProjectCommandPalette}
+      inColumn={column !== undefined}
+      onNewThread={handleNewThreadClick}
+      newThreadDisabled={projects.length === 0}
+      newThreadShortcutLabel={newThreadShortcutLabel}
+      newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
+      showNewThreadInProjectHint={projectGroups.length > 1}
+      searchInputRef={threadSearchInputRef}
+      searchQuery={threadSearchQuery}
+      onSearchQueryChange={(value) => {
+        setThreadSearchQuery(value);
+        setActiveSearchResultIndex(0);
+      }}
+      onSearchKeyDown={handleThreadSearchKeyDown}
+      isSearching={isSearchingThreads}
+      searchResultCount={threadSearchResults.length}
+      activeSearchResultIndex={activeSearchResultIndex}
+      onClearSearch={clearThreadSearch}
+      recentSearches={recentSearches}
+      onPickRecentSearch={(value) => {
+        setThreadSearchQuery(value);
+        setActiveSearchResultIndex(0);
+      }}
+    />
+  );
   return (
     <>
       <ThreadContextDragGhost />
       <WorstCaseToggle />
-      {embedded ? null : (
+      {embedded || column ? null : (
         <>
           <SidebarChromeHeader isElectron={isElectron} />
         </>
@@ -3568,221 +3776,50 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
               // Lifted above the stage backdrop, whose fade bleeds below the
               // header and would otherwise paint across the search row's outline.
               <SidebarGroup className="z-[1]">
-                <SidebarThreadHeader
-                  searchFieldRef={headerSearchRef}
-                  hasProjects={projectGroups.length > 0}
-                  sweep={{
-                    environmentId: primaryEnvironmentId,
-                    cwd: projects[0]?.workspaceRoot ?? null,
-                  }}
-                  sortOrder={threadSortOrder}
-                  onSortOrderChange={(sidebarThreadSortOrder) =>
-                    void updateClientSettings({ sidebarThreadSortOrder })
-                  }
-                  isProjectScoped={projectScopeKeys.length > 0}
-                  needsAttentionOnly={needsAttentionOnly}
-                  onNeedsAttentionOnlyChange={(on) => {
-                    setNeedsAttentionOnly(on);
-                    // The filter works on the full list, so show that list.
-                    if (on) setListView("chats");
-                  }}
-                  starredOnly={starredOnly}
-                  onStarredOnlyChange={(on) => {
-                    setStarredOnly(on);
-                    if (on) setListView("chats");
-                  }}
-                  hasThreads={allThreads.length > 0}
-                  unreadCount={unreadCount}
-                  onMarkAllRead={handleMarkAllRead}
-                  anySectionExpanded={anySectionExpanded}
-                  onToggleCollapseAllSections={handleToggleCollapseAllSections}
-                  projectScopeLabel={
-                    scopedProjectGroups.length === 0
-                      ? "All projects"
-                      : scopedProjectGroups.length === 1
-                        ? scopedProjectGroups[0]!.displayName
-                        : `${scopedProjectGroups.length} projects`
-                  }
-                  onOpenProjectScope={() => {
-                    setListView("chats");
-                    suppressNextScopeChangeRef.current = false;
-                    dispatchProjectScopeMenu({ type: "open-changed", open: true });
-                  }}
-                  projectScope={
-                    <Combobox
-                      items={projectScopeItems}
-                      filteredItems={filteredProjectScopeItems}
-                      autoHighlight
-                      itemToStringLabel={(item) => item.label}
-                      isItemEqualToValue={(a, b) => a.value === b.value}
-                      open={projectScopeMenuState.open}
-                      onOpenChange={(open, eventDetails) => {
-                        if (eventDetails.isCanceled) return;
-                        if (open) suppressNextScopeChangeRef.current = false;
-                        dispatchProjectScopeMenu({ type: "open-changed", open });
-                      }}
-                      onItemHighlighted={(item) => {
-                        highlightedProjectScopeKeyRef.current = item?.value ?? null;
-                      }}
-                      value={selectedProjectScopeItem}
-                      onValueChange={(item, eventDetails) => {
-                        if (suppressNextScopeChangeRef.current) {
-                          suppressNextScopeChangeRef.current = false;
-                          return;
-                        }
-                        if (!item) return;
-                        if (item.value === "all") {
-                          setProjectScopeKeys([]);
-                        } else if (
-                          eventDetails.event instanceof MouseEvent &&
-                          eventDetails.event.shiftKey
-                        ) {
-                          // Canceling skips Base UI's commit, which would freeze the search query, and its close.
-                          eventDetails.cancel();
-                          toggleProjectScopeKey(item.value);
-                        } else {
-                          setProjectScopeKeys([item.value]);
-                        }
-                      }}
-                    >
-                      <ComboboxPopup
-                        align="start"
-                        // Anchored to the search field, not the 28px trigger: the
-                        // popup opens under the field, is at least as wide as it,
-                        // and grows to fit project names up to a cap, past which
-                        // the rows truncate.
-                        anchor={headerSearchRef}
-                        className="max-w-[min(18rem,var(--available-width))] overflow-hidden"
-                      >
-                        <ComboboxSearchInput
-                          aria-label="Search projects"
-                          placeholder="Search projects..."
-                          value={projectScopeMenuState.query}
-                          onKeyDown={(event) => {
-                            if (
-                              event.defaultPrevented ||
-                              event.nativeEvent.isComposing ||
-                              event.keyCode === 229 ||
-                              event.ctrlKey ||
-                              event.altKey ||
-                              event.metaKey
-                            ) {
-                              return;
-                            }
-                            // Combobox items use virtual focus: keyboard events
-                            // stay on this input, not on the highlighted option.
-                            const scopeKey = highlightedProjectScopeKeyRef.current;
-                            const project = scopeKey ? projectGroupByScopeKey.get(scopeKey) : null;
-                            if (event.shiftKey && event.key === "Enter") {
-                              if (!project) return;
-                              event.preventDefault();
-                              toggleProjectScopeKey(project.projectKey);
-                              return;
-                            }
-                            if (
-                              event.key !== "ContextMenu" &&
-                              !(event.shiftKey && event.key === "F10")
-                            ) {
-                              return;
-                            }
-                            if (project) handleProjectSettings(event, project);
-                          }}
-                          onChange={(event) =>
-                            dispatchProjectScopeMenu({
-                              type: "query-changed",
-                              query: event.target.value,
-                            })
-                          }
-                        />
-                        <ComboboxEmpty>No matching projects.</ComboboxEmpty>
-                        <ComboboxList aria-multiselectable>
-                          {(item: (typeof projectScopeItems)[number]) => {
-                            const project = projectGroupByScopeKey.get(item.value) ?? null;
-                            const isSelected = project
-                              ? projectScopeKeys.includes(item.value)
-                              : projectScopeKeys.length === 0;
-                            return (
-                              <ComboboxItem
-                                key={item.value}
-                                hideIndicator
-                                value={item}
-                                aria-selected={isSelected}
-                                // The icon badge marks selection; Base UI's single value would shade one row.
-                                data-selected={undefined}
-                                onContextMenu={(event) => {
-                                  if (project) handleProjectSettings(event, project);
-                                }}
-                              >
-                                <ProjectScopeRowIcon isSelected={isSelected}>
-                                  {project ? (
-                                    <ProjectFavicon project={project} className="size-4 shrink-0" />
-                                  ) : (
-                                    <FolderIcon className="size-4 shrink-0" />
-                                  )}
-                                </ProjectScopeRowIcon>
-                                <span className="min-w-0 flex-1 truncate text-sm">
-                                  {item.label}
-                                </span>
-                                {project && showProjectEnvironments ? (
-                                  <ProjectEnvironmentBadge
-                                    group={project}
-                                    primaryEnvironmentId={primaryEnvironmentId}
-                                    machineByEnvironmentId={environmentMachineById}
-                                  />
-                                ) : null}
-                                {project ? (
-                                  <Button
-                                    size="icon-xs"
-                                    variant="ghost-muted"
-                                    tabIndex={-1}
-                                    aria-hidden="true"
-                                    title={`Project settings for ${project.displayName}`}
-                                    className="ml-auto"
-                                    onPointerDown={(event) => event.stopPropagation()}
-                                    onClick={(event) => {
-                                      void handleProjectSettings(event, project);
-                                    }}
-                                  >
-                                    <SettingsIcon className="size-3.5" />
-                                  </Button>
-                                ) : null}
-                              </ComboboxItem>
-                            );
-                          }}
-                        </ComboboxList>
-                      </ComboboxPopup>
-                    </Combobox>
-                  }
-                  onNewProject={projectsFirst ? openNewAiosProject : openAddProjectCommandPalette}
-                  {...(projectsFirst
-                    ? { listView: { value: listView, onChange: setListView } }
-                    : {})}
-                  onNewThread={handleNewThreadClick}
-                  newThreadDisabled={projects.length === 0}
-                  newThreadShortcutLabel={newThreadShortcutLabel}
-                  newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
-                  showNewThreadInProjectHint={projectGroups.length > 1}
-                  searchInputRef={threadSearchInputRef}
-                  searchQuery={threadSearchQuery}
-                  onSearchQueryChange={(value) => {
-                    setThreadSearchQuery(value);
-                    setActiveSearchResultIndex(0);
-                  }}
-                  onSearchKeyDown={handleThreadSearchKeyDown}
-                  isSearching={isSearchingThreads}
-                  searchResultCount={threadSearchResults.length}
-                  activeSearchResultIndex={activeSearchResultIndex}
-                  onClearSearch={clearThreadSearch}
-                  recentSearches={recentSearches}
-                  onPickRecentSearch={(value) => {
-                    setThreadSearchQuery(value);
-                    setActiveSearchResultIndex(0);
-                  }}
-                />
+                {column ? (
+                  <ColumnNav
+                    phone={column === "phone"}
+                    newChatLabel={
+                      newThreadShortcutLabel ? `New chat (${newThreadShortcutLabel})` : "New chat"
+                    }
+                    newChatDisabled={projects.length === 0 && scratchTarget === null}
+                    onNewChat={(event) =>
+                      scratchTarget === null
+                        ? handleNewThreadClick(event)
+                        : void startScratchThread(scratchTarget)
+                    }
+                    onNewProject={openNewAiosProject}
+                    onLeave={onLeave}
+                  />
+                ) : null}
+                {column ? null : threadHeader}
               </SidebarGroup>
             }
           >
             <SidebarGroup className="flex-1" role="presentation">
+              {!isSearchingThreads && projectList ? (
+                <ProjectList
+                  projects={projectList.projects}
+                  loading={!shellsLive}
+                  actions={{
+                    activeThreadKey: routeThreadKey,
+                    onOpenProject: ({ group, projectChat }) => {
+                      onLeave?.();
+                      if (projectChat) {
+                        navigateToThread(scopeThreadRef(projectChat.environmentId, projectChat.id));
+                      } else {
+                        // The first message in this new chat makes it the Project chat.
+                        startChatIn(group);
+                      }
+                    },
+                    onProjectMenu: (group, position, startRename) =>
+                      void showProjectMenu(group, position, startRename),
+                    onRenameProject: (group, title) =>
+                      void projectCommands.rename(group.memberProjects, title),
+                  }}
+                />
+              ) : null}
+              {column ? <div className="px-0 pt-2">{threadHeader}</div> : null}
               {isSearchingThreads ? (
                 <SidebarSearchFilters
                   range={searchRange}
@@ -3882,43 +3919,7 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                   </p>
                 )
               ) : null}
-              {!isSearchingThreads && projectList ? (
-                <ProjectList
-                  projects={projectList.projects}
-                  loose={projectList.loose}
-                  openByKey={openProjects}
-                  onOpenChange={(key, open) =>
-                    setOpenProjects((current) => ({ ...current, [key]: open }))
-                  }
-                  actions={{
-                    activeThreadKey: routeThreadKey,
-                    onOpenChat: (ref) => {
-                      placeHelperBeside(ref);
-                      void navigateToThread(ref);
-                    },
-                    onChatMenu: handleThreadContextMenu,
-                    onOpenProject: ({ group, projectChat }) => {
-                      if (projectChat) {
-                        void navigateToThread(
-                          scopeThreadRef(projectChat.environmentId, projectChat.id),
-                        );
-                      } else {
-                        // The first message in this new chat makes it the Project chat.
-                        startChatIn(group);
-                      }
-                    },
-                    onProjectMenu: (group, position, startRename) =>
-                      void showProjectMenu(group, position, startRename),
-                    onRenameProject: (group, title) =>
-                      void projectCommands.rename(group.memberProjects, title),
-                    onNewChat: ({ group }) => startChatIn(group),
-                    renamingKey: renamingThreadKey,
-                    onRename: commitThreadRename,
-                    onCancelRename: cancelThreadRename,
-                  }}
-                />
-              ) : null}
-              {!isSearchingThreads && !projectList ? (
+              {!isSearchingThreads ? (
                 <TooltipProvider
                   key="sidebar-thread-tooltips-150"
                   delay={150}
@@ -4339,7 +4340,6 @@ export default function Sidebar({ embedded = false }: { readonly embedded?: bool
                 </TooltipProvider>
               ) : null}
               {!isSearchingThreads &&
-              !projectList &&
               pinnedThreads.length +
                 activeThreads.length +
                 workingThreads.length +

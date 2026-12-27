@@ -205,26 +205,24 @@ describe("resolveThreadListV2Status", () => {
   });
 
   it.each([
-    { kind: "command", status: "ready" },
-    { kind: "monitor", status: "waiting" },
-  ] as const)(
-    "presents an unseen completion with a $kind roster as $status",
-    ({ kind, status }) => {
-      const thread = presentThreadShell(
-        environmentId,
-        makeRawThreadShell({
-          latestRunId: RunId.make("run-background-completion"),
-          status: "completed",
-          latestRunCompletedAt: DateTime.makeUnsafe(NOW),
-          lastVisitedAt: DateTime.makeUnsafe("2026-06-01T23:59:00.000Z"),
-          pendingBackgroundTasks: [{ taskId: "background-work", kind }],
-        }),
-      );
+    { task: { kind: "command", service: true }, status: "ready" },
+    { task: { kind: "command" }, status: "waiting" },
+    { task: { kind: "monitor" }, status: "waiting" },
+  ] as const)("presents an unseen completion with $task pending as $status", ({ task, status }) => {
+    const thread = presentThreadShell(
+      environmentId,
+      makeRawThreadShell({
+        latestRunId: RunId.make("run-background-completion"),
+        status: "completed",
+        latestRunCompletedAt: DateTime.makeUnsafe(NOW),
+        lastVisitedAt: DateTime.makeUnsafe("2026-06-01T23:59:00.000Z"),
+        pendingBackgroundTasks: [{ taskId: "background-work", ...task }],
+      }),
+    );
 
-      expect(resolveThreadListV2Status(thread)).toBe(status);
-      expect(threadHasUnseenCompletion(thread)).toBe(true);
-    },
-  );
+    expect(resolveThreadListV2Status(thread)).toBe(status);
+    expect(threadHasUnseenCompletion(thread)).toBe(true);
+  });
 
   it("resolves ready for quiescent threads", () => {
     expect(resolveThreadListV2Status(makeThread({ id: ThreadId.make("t"), title: "t" }))).toBe(

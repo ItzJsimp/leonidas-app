@@ -10,6 +10,7 @@ import { Input } from "~/components/ui/input";
 import type { TaskView } from "./taskBoard.logic";
 import type { TaskActions } from "./taskBoard.types";
 import { useLiveSubSteps } from "./useLiveSubSteps";
+import { Tip } from "~/components/twoState/Tip";
 
 /**
  * The Done when list of an AIOS card: tick, rewrite, reorder, remove and add. Reorder uses buttons,
@@ -94,36 +95,42 @@ export function TaskGates(props: {
               </button>
             )}
             <span className="flex shrink-0 items-center opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-              <Button
-                size="icon-xs"
-                className="max-sm:size-11"
-                variant="ghost"
-                disabled={disabled || index === 0}
-                aria-label={`Move item ${gate.item} up`}
-                onClick={() => edit([{ op: "move", item: gate.item, to: gate.item - 1 }])}
-              >
-                <ArrowUpIcon />
-              </Button>
-              <Button
-                size="icon-xs"
-                className="max-sm:size-11"
-                variant="ghost"
-                disabled={disabled || index === gates.length - 1}
-                aria-label={`Move item ${gate.item} down`}
-                onClick={() => edit([{ op: "move", item: gate.item, to: gate.item + 1 }])}
-              >
-                <ArrowDownIcon />
-              </Button>
-              <Button
-                size="icon-xs"
-                className="max-sm:size-11"
-                variant="ghost"
-                disabled={disabled}
-                aria-label={`Remove item ${gate.item}`}
-                onClick={() => edit([{ op: "remove", item: gate.item }])}
-              >
-                <XIcon />
-              </Button>
+              <Tip text="Move up">
+                <Button
+                  size="icon-xs"
+                  className="max-sm:size-11"
+                  variant="ghost"
+                  disabled={disabled || index === 0}
+                  aria-label={`Move item ${gate.item} up`}
+                  onClick={() => edit([{ op: "move", item: gate.item, to: gate.item - 1 }])}
+                >
+                  <ArrowUpIcon />
+                </Button>
+              </Tip>
+              <Tip text="Move down">
+                <Button
+                  size="icon-xs"
+                  className="max-sm:size-11"
+                  variant="ghost"
+                  disabled={disabled || index === gates.length - 1}
+                  aria-label={`Move item ${gate.item} down`}
+                  onClick={() => edit([{ op: "move", item: gate.item, to: gate.item + 1 }])}
+                >
+                  <ArrowDownIcon />
+                </Button>
+              </Tip>
+              <Tip text="Remove item">
+                <Button
+                  size="icon-xs"
+                  className="max-sm:size-11"
+                  variant="ghost"
+                  disabled={disabled}
+                  aria-label={`Remove item ${gate.item}`}
+                  onClick={() => edit([{ op: "remove", item: gate.item }])}
+                >
+                  <XIcon />
+                </Button>
+              </Tip>
             </span>
             {subSteps?.get(gate.item)?.length ? (
               <ul
@@ -157,16 +164,18 @@ export function TaskGates(props: {
               if (event.key === "Enter") add();
             }}
           />
-          <Button
-            size="icon-xs"
-            className="max-sm:size-11"
-            variant="outline"
-            disabled={disabled || draft.trim() === ""}
-            aria-label="Add item"
-            onClick={add}
-          >
-            <PlusIcon />
-          </Button>
+          <Tip text="Add item">
+            <Button
+              size="icon-xs"
+              className="max-sm:size-11"
+              variant="outline"
+              disabled={disabled || draft.trim() === ""}
+              aria-label="Add item"
+              onClick={add}
+            >
+              <PlusIcon />
+            </Button>
+          </Tip>
         </div>
       ) : null}
     </div>

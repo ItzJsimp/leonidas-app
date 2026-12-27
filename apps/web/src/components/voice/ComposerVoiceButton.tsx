@@ -34,6 +34,7 @@ import { recordVoice, voiceAudioBase64 } from "./recordVoice";
 import { ScribePill } from "./ScribePill";
 import { describeVoiceFailure } from "./voiceErrors";
 import { voiceTake, type VoiceTake } from "./voiceTake";
+import { Tip } from "~/components/twoState/Tip";
 
 const isVoiceError = Schema.is(VoiceError);
 
@@ -292,45 +293,48 @@ export const ComposerVoiceButton = memo(function ComposerVoiceButton({
   return (
     <>
       <div className="relative flex items-center gap-1">
-        <Button
-          type="button"
-          variant={shown === "listening" ? "destructive" : "ghost"}
-          size="icon"
-          disabled={
-            shown === "starting" ||
-            shown === "writing" ||
-            ((shown === "idle" || shown === "done") &&
-              (disabled || !(viaEngine ? canEngine : allowed)))
-          }
-          aria-label={
-            shown === "listening"
-              ? "Stop dictation"
-              : shown === "writing"
-                ? "Writing dictation"
-                : "Dictate a prompt"
-          }
-          title={
+        <Tip
+          text={
             shown === "listening"
               ? viaEngine
                 ? "Stop dictation"
                 : `Stop dictation (${seconds}s)`
               : "Dictate a prompt"
           }
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() =>
-            viaEngine
-              ? void pressEngine()
-              : shown === "listening"
-                ? recording.current?.stop()
-                : void start()
-          }
         >
-          {shown === "listening" ? (
-            <SquareIcon aria-hidden className="size-4" />
-          ) : (
-            <MicIcon aria-hidden className="size-4" />
-          )}
-        </Button>
+          <Button
+            type="button"
+            variant={shown === "listening" ? "destructive" : "ghost"}
+            size="icon"
+            disabled={
+              shown === "starting" ||
+              shown === "writing" ||
+              ((shown === "idle" || shown === "done") &&
+                (disabled || !(viaEngine ? canEngine : allowed)))
+            }
+            aria-label={
+              shown === "listening"
+                ? "Stop dictation"
+                : shown === "writing"
+                  ? "Writing dictation"
+                  : "Dictate a prompt"
+            }
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() =>
+              viaEngine
+                ? void pressEngine()
+                : shown === "listening"
+                  ? recording.current?.stop()
+                  : void start()
+            }
+          >
+            {shown === "listening" ? (
+              <SquareIcon aria-hidden className="size-4" />
+            ) : (
+              <MicIcon aria-hidden className="size-4" />
+            )}
+          </Button>
+        </Tip>
         {shown === "starting" && (
           <span role="status" className="text-xs text-muted-foreground">
             Opening mic...

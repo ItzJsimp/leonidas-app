@@ -37,6 +37,7 @@ import {
 } from "./leoComposerFocusRedirect";
 import { PendingOptionRow, pendingOptionBadgeClass } from "./PendingOptionRow";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Tip } from "~/components/twoState/Tip";
 
 const STEP_CHANGE_GUARD_MS = 300;
 const FOCUS_HANDOVER_MS = 100;
@@ -702,32 +703,39 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 {progress.questionIndex + 1} of {totalQuestions}
               </span>
               {/* A phone or a narrow chat uses the progress bar instead. */}
-              <button
-                type="button"
-                data-pending-user-input-back
-                aria-label="Previous question"
-                disabled={disabled || isResponding || progress.questionIndex === 0}
-                onClick={(event) => {
-                  if (event.detail > 1) return;
-                  navigateToQuestionIndex(progress.questionIndex - 1, true);
-                }}
-                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
-              >
-                <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                data-pending-user-input-forward
-                aria-label="Next question"
-                disabled={disabled || isResponding || progress.questionIndex >= totalQuestions - 1}
-                onClick={(event) => {
-                  if (event.detail > 1) return;
-                  navigateToQuestionIndex(progress.questionIndex + 1, true);
-                }}
-                className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
-              >
-                <ChevronRightIcon className="size-3.5" aria-hidden="true" />
-              </button>
+              <Tip text="Previous question">
+                <button
+                  type="button"
+                  data-pending-user-input-back
+                  aria-label="Previous question"
+                  disabled={disabled || isResponding || progress.questionIndex === 0}
+                  onClick={(event) => {
+                    if (event.detail > 1) return;
+                    navigateToQuestionIndex(progress.questionIndex - 1, true);
+                  }}
+                  className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
+                >
+                  <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </Tip>
+              <Tip text="Next question">
+                <button
+                  type="button"
+                  data-pending-user-input-forward
+                  aria-label="Next question"
+                  disabled={
+                    disabled || isResponding || progress.questionIndex >= totalQuestions - 1
+                  }
+                  onClick={(event) => {
+                    if (event.detail > 1) return;
+                    navigateToQuestionIndex(progress.questionIndex + 1, true);
+                  }}
+                  className={cn(HEADER_ICON_BUTTON, "max-sm:hidden @max-md:hidden")}
+                >
+                  <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+                </button>
+              </Tip>
+              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
             </>
           ) : null}
           {prompt.dismissible || canRespond ? (
@@ -743,15 +751,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </button>
           ) : null}
           {embedded ? null : (
-            <button
-              type="button"
-              data-pending-user-input-collapse
-              aria-label="Collapse question card"
-              onClick={() => setCollapsed(true)}
-              className={HEADER_ICON_BUTTON}
-            >
-              <ChevronDownIcon className="size-3.5" aria-hidden="true" />
-            </button>
+            <Tip text="Collapse question card">
+              <button
+                type="button"
+                data-pending-user-input-collapse
+                aria-label="Collapse question card"
+                onClick={() => setCollapsed(true)}
+                className={HEADER_ICON_BUTTON}
+              >
+                <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </Tip>
           )}
         </div>
       </div>

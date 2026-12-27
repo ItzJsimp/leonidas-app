@@ -6,6 +6,7 @@ import type {
   OrchestrationV2TurnItem,
   ThreadId,
 } from "@t3tools/contracts";
+import { backgroundCommandText } from "@t3tools/shared/describeCommand";
 
 type NotificationOutcome = OrchestrationV2Notification["outcome"];
 
@@ -21,6 +22,14 @@ export type BackgroundWork = {
 export type BackgroundWorkReport = BackgroundWork & { readonly outcome: NotificationOutcome };
 
 const LABEL_MAX_LENGTH = 80;
+
+/** A command report names what the command does; its shell text stays in the command's row. */
+function workLabel(work: BackgroundWork): string | undefined {
+  const label = reportLabel(work.label);
+  return work.kind === "command" && label !== undefined
+    ? reportLabel(backgroundCommandText({ description: work.label }).label)
+    : label;
+}
 
 export function reportLabel(label: string | undefined): string | undefined {
   const firstLine = label?.trim().split("\n")[0]?.trim();
@@ -68,7 +77,7 @@ function exitSuffix(report: BackgroundWorkReport): string {
 
 function namedReport(report: BackgroundWorkReport, capitalize: boolean): string {
   const noun = KIND_NOUN[report.kind][0];
-  const label = reportLabel(report.label);
+  const label = workLabel(report);
   const named = `${capitalize ? noun : noun.toLowerCase()}${label === undefined ? "" : ` "${label}"`}`;
   return `${named}${exitSuffix(report)}`;
 }
@@ -84,7 +93,7 @@ function reportsSummary(
 ): string {
   const [first] = reports;
   if (reports.length === 1) {
-    const label = reportLabel(first.label);
+    const label = workLabel(first);
     const noun = KIND_NOUN[first.kind][0];
     return `${noun}${label === undefined ? "" : ` "${label}"`} ${outcomeVerb(first.kind, first.outcome)}${exitSuffix(first)}`;
   }

@@ -8,24 +8,17 @@ import { greetingFor } from "./copy";
 import { Tip } from "./Tip";
 import { useAiosHome } from "./useTwoStateData";
 
-/** State 1: the greeting with the date and the last read. The Ask box sits under the cards. */
+/** State 1: the greeting with the last read. The Ask box sits under the cards. */
 export function CommandCenterForward() {
   const home = useAiosHome();
   const updatedAt = useUpdatedAt();
   const now = useNowMs();
-  const date = new Date(now);
   return (
     <div className="min-w-0">
       <h1 className="font-display text-3xl leading-tight font-bold tracking-tight">
-        {greetingFor(date)}
+        {greetingFor(new Date(now))}
       </h1>
       <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-        <span>
-          {date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-          {" · "}
-          {date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-        </span>
-        <span aria-hidden>·</span>
         <Tip text="Reads your AIOS folder again. This is when the newest data on this page was read.">
           <button
             type="button"

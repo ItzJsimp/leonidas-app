@@ -3,6 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   resolveProjectProviderInstanceEnabled,
+  SCHEDULED_TASK_STOPPED_REASON,
 } from "@t3tools/contracts";
 import { readEnvironmentScope } from "../../state/session";
 import type {
@@ -1354,7 +1355,11 @@ function EnvironmentTasks({
               </Text>
               {task.lastRunError ? (
                 <Text className="text-sm text-danger-foreground" numberOfLines={2}>
-                  Last run failed: {task.lastRunError}
+                  {task.lastRunStatus === "failed" &&
+                  task.lastRunError !== SCHEDULED_TASK_STOPPED_REASON
+                    ? "Last run failed: "
+                    : ""}
+                  {task.lastRunError}
                 </Text>
               ) : null}
             </Pressable>

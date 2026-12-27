@@ -13,7 +13,8 @@ function isTeamCard(card: TaskBoardTask): boolean {
 /**
  * The copy of a card that may go on a shared board. Shared boards can live in a public repository
  * and local cards hold private notes, paths and chat history, so only planning fields travel: title,
- * status, priority, dates, owner, claim and checklist progress. The description and activity of an
+ * status, priority, dates, owner, claim, checklist progress and custom property values (the owner
+ * chose to share those, ADR-0112). The description and activity of an
  * existing copy (reviewed by a person) are kept; a new copy starts with neither. Agent and thread
  * data and source paths never travel.
  */
@@ -49,6 +50,7 @@ export function publicCopy(
     startFiles: [],
     blockedBy: card.blockedBy ?? [],
     ...(card.checklist ? { checklist: card.checklist } : {}),
+    ...(card.props ? { props: card.props } : {}),
     shared: true,
     sharedBy: copy?.sharedBy ?? card.sharedBy ?? defaults.actor,
     assignee: card.assignee ?? copy?.assignee ?? null,
@@ -70,6 +72,7 @@ function fingerprint(task: TaskBoardTask): string {
     task.claimedBy,
     task.checklist ?? null,
     task.blockedBy ?? [],
+    Object.entries(task.props ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1)),
   ]);
 }
 

@@ -161,7 +161,7 @@ export interface RememberedTimelinePosition {
 // Scoped thread keys keep separate environments independent. Bound the session cache.
 const rememberedTimelinePositions = new Map<string, RememberedTimelinePosition>();
 
-// Opening a thread always lands on its latest message. Only the disclosure state
+// A thread opens at the user's last message, or at its end. Only the disclosure state
 // is restored; a remembered mid-list position (often a transient top-of-list
 // scroll captured while the list was still loading) must never win over the end.
 export function readTimelinePosition(threadKey: string): RememberedTimelinePosition | undefined {

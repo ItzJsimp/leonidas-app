@@ -30,6 +30,34 @@ export function getComposerSubmissionValidationMessage(
     : null;
 }
 
+/** What to tell the user when Enter or Send cannot send. Null when nothing blocks the send. */
+export function getBlockedSendNotice(input: {
+  noProviderAvailable: boolean;
+  showProviderUnavailable: boolean;
+  sendDisabledReason: string | null;
+  providerSendBlockReason: string | null;
+}): { title: string; description: string; offerAccountSettings: boolean } | null {
+  if (input.noProviderAvailable) {
+    return input.showProviderUnavailable
+      ? {
+          title: "No AI account is ready",
+          description: "Connect an AI account to send. Your message stays here.",
+          offerAccountSettings: true,
+        }
+      : {
+          title: "Your AI accounts still load",
+          description: "Send the message again in a moment. Your message stays here.",
+          offerAccountSettings: false,
+        };
+  }
+  if (input.sendDisabledReason === null) return null;
+  return {
+    title: "The message was not sent",
+    description: input.sendDisabledReason,
+    offerAccountSettings: input.sendDisabledReason === input.providerSendBlockReason,
+  };
+}
+
 export function submitComposerDraft(
   options: ComposerSubmissionInput & {
     event: ComposerSubmitEvent | undefined;

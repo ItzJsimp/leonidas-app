@@ -6,7 +6,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { E2E_AUTH_TOKEN, E2E_TURN_REPLY } from "../../test/e2e/config";
 import { render } from "../../test/render";
 import { AppRoot } from "../AppRoot";
+import { useUsageAnalyticsStore } from "../lib/usageAnalytics/usageAnalyticsStore";
 import { getRouter } from "../router";
+import { useTourStore } from "../teach/tourStore";
 import "../index.css";
 
 const E2E_TIMEOUT_MS = 90_000;
@@ -25,7 +27,7 @@ async function waitForElement<T extends Element>(
   }
 }
 
-/** Pairs with the test server, mounts the app and opens a new chat. Returns the composer. */
+/** Pairs with the test server and mounts the app, which starts on a new chat. Returns the composer. */
 async function openChat() {
   const pairing = await fetch("/api/auth/browser-session", {
     method: "POST",
@@ -38,10 +40,12 @@ async function openChat() {
     "t3code:client-settings:v1",
     JSON.stringify({ onboardingCompletedAt: "2026-01-01T00:00:00.000Z" }),
   );
+  useTourStore.setState({ status: "done" });
+  // The first run questions would cover the chat.
+  useUsageAnalyticsStore.setState({ consent: "declined", performanceConsent: "declined" });
   await page.viewport(1280, 800);
   const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
   const screen = await render(<AppRoot router={router} />, { router: false });
-  (await waitForElement<HTMLAnchorElement>('a[aria-label="Leonidas Chat"]')).click();
   const editor = await waitForElement<HTMLElement>('[contenteditable="true"]');
   return { screen, editor, composer: page.elementLocator(editor) };
 }

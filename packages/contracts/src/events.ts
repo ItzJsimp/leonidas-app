@@ -29,6 +29,8 @@ export const FeedEventTarget = Schema.Struct({
   thread: Schema.optional(NonBlank),
   task: Schema.optional(NonBlank),
   url: Schema.optional(HttpUrl),
+  /** A scheduled task id; a click opens it on Automations. Older apps ignore it. */
+  automation: Schema.optional(NonBlank),
 });
 export type FeedEventTarget = typeof FeedEventTarget.Type;
 

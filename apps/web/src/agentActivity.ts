@@ -186,7 +186,9 @@ export function deriveAgentActivity(input: {
   const fromEvent = (event: ActivityEvent): ActivityNow => {
     const item = recentItems.find((candidate) => candidate.id === event.id);
     return {
-      text: `${event.label} ${event.target ?? ""}`.trim(),
+      text:
+        (event.kind === "command" ? event.target : null) ??
+        `${event.label} ${event.target ?? ""}`.trim(),
       label: event.label,
       target: event.target,
       kind: event.kind,

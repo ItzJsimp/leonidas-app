@@ -13,10 +13,12 @@ import {
 /** The draggable right edge of the sidebar. Double click resets it. Arrow keys step it. */
 export function RailResizer({
   width,
+  defaultWidth = RAIL_DEFAULT_WIDTH,
   onDrag,
   onChange,
 }: {
   readonly width: number;
+  readonly defaultWidth?: number;
   /** Called on every pointer move, for the live width. Nothing is stored here. */
   readonly onDrag: (width: number) => void;
   /** Called once with the final width: on pointer up, or at once for a key or double click. */
@@ -70,7 +72,7 @@ export function RailResizer({
       onPointerMove={onPointerMove}
       onPointerUp={stopDragging}
       onPointerCancel={stopDragging}
-      onDoubleClick={() => onChange(RAIL_DEFAULT_WIDTH)}
+      onDoubleClick={() => onChange(defaultWidth)}
       onKeyDown={onKeyDown}
     >
       <span
