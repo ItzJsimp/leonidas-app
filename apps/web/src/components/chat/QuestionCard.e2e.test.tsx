@@ -63,6 +63,8 @@ it(
     await userEvent.click(send(), soon);
 
     await question("How should icons look?");
+    // The open card holds no count of other tray rows.
+    expect(page.getByRole("button", { name: /other waiting rows/ }).query()).toBeNull();
     await page.screenshot({ path: "__screenshots__/question-1440-second.png" });
     await userEvent.type(answerBox(), "Something softer");
     await userEvent.keyboard("{Enter}");

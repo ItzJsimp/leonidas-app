@@ -14,16 +14,7 @@ import {
   RotateCwIcon,
   XIcon,
 } from "lucide-react";
-import {
-  memo,
-  type MouseEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { memo, type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   buildPendingUserInputAnswers,
@@ -108,8 +99,6 @@ export interface ComposerPendingUserInputPanelProps {
   /** Drawn inside another card, which owns collapsing. Page-wide shortcuts stay with the composer. */
   embedded?: boolean | undefined;
   attachments?: QuestionAttachmentControls | undefined;
-  /** The count of tray rows that wait behind the card. */
-  waitingRows?: ReactNode;
   /** The answer box took focus, so dictation goes there. */
   onAnswerFocus?: (() => void) | undefined;
   submitError?: string | null | undefined;
@@ -144,7 +133,6 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onCollapsedChange={props.onCollapsedChange}
       embedded={props.embedded ?? false}
       attachments={props.attachments}
-      waitingRows={props.waitingRows}
       onAnswerFocus={props.onAnswerFocus}
       submitError={props.submitError ?? null}
       onClearSubmitError={props.onClearSubmitError}
@@ -170,7 +158,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onCollapsedChange,
   embedded,
   attachments,
-  waitingRows,
   onAnswerFocus,
   submitError,
   onClearSubmitError,
@@ -192,7 +179,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onCollapsedChange: ((collapsed: boolean) => void) | undefined;
   embedded: boolean;
   attachments: QuestionAttachmentControls | undefined;
-  waitingRows: ReactNode;
   onAnswerFocus: (() => void) | undefined;
   submitError: string | null;
   onClearSubmitError: (() => void) | undefined;
@@ -707,7 +693,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               <span className="max-w-28 truncate">{cacheNote}</span>
             </span>
           ) : null}
-          {waitingRows}
           {isMultiQuestion ? (
             <>
               <span

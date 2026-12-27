@@ -162,7 +162,7 @@ import {
   SKILL_CONTEXT_WARNING_THRESHOLD,
 } from "./composerSkillPrefix";
 import { ComposerStashBadge } from "./ComposerStashBadge";
-import { ComposerTrayTakeover, TrayWaitingChip } from "./ComposerTrayTakeover";
+import { ComposerTrayTakeover } from "./ComposerTrayTakeover";
 import { ComposerPromptLibrary } from "./ComposerPromptLibrary";
 import { ComposerSavedItems } from "./ComposerSavedItems";
 import { insertPromptText } from "./promptLibrary";
@@ -4842,10 +4842,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const bannerStackItems = activityStackItem
     ? [activityStackItem, ...composerBannerItems]
     : composerBannerItems;
-  // An approval or a question fills the tray. The other rows wait behind a count.
+  // An approval or a question fills the tray. The other rows wait behind a count,
+  // except under an open question card, which hides them until the answer.
   const [trayRowsOpen, setTrayRowsOpen] = useState(false);
   const trayTakeover = activePendingApproval !== null || pendingUserInputs.length > 0;
-  const showTrayRows = !trayTakeover || trayRowsOpen;
+  const questionCardOpen =
+    activePendingApproval === null &&
+    activePendingUserInput !== null &&
+    !isPendingUserInputCollapsed;
+  const showTrayRows = !trayTakeover || (trayRowsOpen && !questionCardOpen);
   const hiddenTrayRowCount =
     bannerStackItems.length +
     (props.queuedRunsControl ? 1 : 0) +
@@ -4858,11 +4863,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     open: trayRowsOpen,
     onToggle: () => setTrayRowsOpen((open) => !open),
   };
-  // The open question card holds the count itself, so its progress bar is the top edge.
-  const questionCardOpen =
-    activePendingApproval === null &&
-    activePendingUserInput !== null &&
-    !isPendingUserInputCollapsed;
 
   // Close the stash menu whenever the trigger-driven command menu opens so
   // the two popovers never stack in the same layer, and when the user
@@ -6131,7 +6131,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     submitError={activePendingSubmitError ?? null}
                     onClearSubmitError={onClearActivePendingSubmitError}
                     attachments={questionAttachments}
-                    waitingRows={<TrayWaitingChip compact {...waitingRows} />}
                     onAnswerFocus={() => {
                       dictationRequestIdRef.current = activePendingUserInput.requestId;
                     }}

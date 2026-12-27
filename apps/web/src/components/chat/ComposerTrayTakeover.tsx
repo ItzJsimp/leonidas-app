@@ -10,15 +10,7 @@ interface WaitingRows {
 }
 
 /** Says how many tray rows wait behind the open card, and shows them. */
-export function TrayWaitingChip({
-  hiddenCount,
-  open,
-  onToggle,
-  compact = false,
-}: WaitingRows & {
-  /** Only the number on a phone or in a narrow chat. */
-  readonly compact?: boolean;
-}) {
+function TrayWaitingChip({ hiddenCount, open, onToggle }: WaitingRows) {
   if (hiddenCount === 0) return null;
   return (
     <TrayChip
@@ -26,10 +18,7 @@ export function TrayWaitingChip({
       aria-label={open ? "Hide the other rows" : `Show ${hiddenCount} other waiting rows`}
       onClick={onToggle}
     >
-      {open ? "Hide" : hiddenCount}{" "}
-      <span className={compact ? "max-sm:hidden @max-md:hidden" : undefined}>
-        {open ? "others" : "waiting"}
-      </span>
+      {open ? "Hide" : hiddenCount} <span>{open ? "others" : "waiting"}</span>
       <ChevronDownIcon className={open ? "rotate-180" : undefined} />
     </TrayChip>
   );
