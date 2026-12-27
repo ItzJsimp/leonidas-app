@@ -21,7 +21,8 @@ import {
   resolvePendingUserInputAnswer,
   resolveRecommendedPendingUserInputOptionValue,
   setPendingUserInputCustomAnswer,
-  setPendingUserInputInlineCustomAnswer,
+  buildPendingUserInputContext,
+  collectPendingUserInputTypedText,
   threadContextsReferencedByAnswer,
   togglePendingUserInputOptionSelection,
 } from "./pendingUserInput";
@@ -140,19 +141,19 @@ describe("resolvePendingUserInputAnswer", () => {
     });
   });
 
-  it("sends the selected option together with the typed note", () => {
+  it("sends picked options exactly and keeps the typed text as context", () => {
     expect(
       resolvePendingUserInputAnswer(singleSelectQuestion, {
         selectedOptionValues: ["Orchestration-first"],
         customAnswer: "  Keep the existing envelope for one release ",
       }),
-    ).toBe("Orchestration-first\n\nNote: Keep the existing envelope for one release");
+    ).toBe("Orchestration-first");
     expect(
       resolvePendingUserInputAnswer(multiSelectQuestion, {
         selectedOptionValues: ["Server", "Web"],
         customAnswer: "skip mobile",
       }),
-    ).toEqual(["Server", "Web", "Note: skip mobile"]);
+    ).toEqual(["Server", "Web"]);
   });
 
   it("sends typed text alone when no option is selected", () => {
@@ -583,23 +584,45 @@ describe("stepper helpers", () => {
       ),
     ).toBeNull();
   });
+});
 
-  it("clears preset selection on single-select inline custom answer while keeping multi-select picks", () => {
-    expect(
-      setPendingUserInputInlineCustomAnswer(
-        singleSelectQuestion,
-        { selectedOptionValues: ["Orchestration-first"] },
-        "Custom single answer",
-      ),
-    ).toEqual({ customAnswer: "Custom single answer" });
+describe("typed text on a question card", () => {
+  const scope = { ...singleSelectQuestion, id: "q1", header: "Scope" };
+  const area = { ...singleSelectQuestion, id: "q2", header: "Area" };
 
+  it("sends text beside a pick as context, and text alone as the answer", () => {
+    const drafts = {
+      q1: { selectedOptionValues: ["Orchestration-first"], customAnswer: " keep the envelope " },
+      q2: { customAnswer: "Something else" },
+    };
+    expect(buildPendingUserInputAnswers([scope, area], drafts)).toEqual({
+      q1: "Orchestration-first",
+      q2: "Something else",
+    });
+    expect(buildPendingUserInputContext([scope, area], drafts)).toBe("Scope: keep the envelope");
+    expect(buildPendingUserInputContext([scope], drafts)).toBe("keep the envelope");
+  });
+
+  it("treats text as context when the question takes no custom answer", () => {
+    const question = { ...scope, allowCustomAnswer: false };
+    const drafts = { q1: { customAnswer: "note" } };
+    expect(buildPendingUserInputAnswers([question], drafts)).toBeNull();
+    expect(buildPendingUserInputContext([question], drafts)).toBe("note");
+  });
+
+  it("collects all typed text, but not an untouched prefilled answer", () => {
     expect(
-      setPendingUserInputInlineCustomAnswer(
-        multiSelectQuestion,
-        { selectedOptionValues: ["Server"] },
-        "Plus CLI",
-      ),
-    ).toEqual({ selectedOptionValues: ["Server"], customAnswer: "Plus CLI" });
+      collectPendingUserInputTypedText([scope, area], {
+        q1: { selectedOptionValues: ["Orchestration-first"], customAnswer: "one" },
+        q2: { customAnswer: "two" },
+      }),
+    ).toBe("Scope: one\nArea: two");
+    expect(
+      collectPendingUserInputTypedText([{ ...scope, initialAnswer: "Draft" }], {
+        q1: { customAnswer: "Draft" },
+      }),
+    ).toBe("");
+    expect(collectPendingUserInputTypedText([scope], {})).toBe("");
   });
 });
 

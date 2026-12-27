@@ -197,7 +197,7 @@ export function TrayChip({ className, ...props }: React.ComponentProps<"button">
     <button
       type="button"
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-card px-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3 [&_svg]:shrink-0",
+        "relative touch-hit inline-flex h-6 items-center gap-1.5 rounded-full border border-border bg-card px-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3 [&_svg]:shrink-0",
         className,
       )}
       {...props}

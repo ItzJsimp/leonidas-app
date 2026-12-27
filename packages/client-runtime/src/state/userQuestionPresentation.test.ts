@@ -103,3 +103,66 @@ describe("question card presentation", () => {
     ]);
   });
 });
+
+describe("option markers and reasoning", () => {
+  const present = (options: ReadonlyArray<{ label: string; description: string }>) =>
+    deriveUserQuestionPresentation({ question: "Choose", options }).options;
+
+  it.each([
+    ["A: Row (Recommended)", "B: Menu"],
+    ["1. Row (Recommended)", "2. Menu"],
+    ["1) Row (Recommended)", "2) Menu"],
+  ])("removes markers that match the position of every option: %s", (first, second) => {
+    const options = present([
+      { label: first, description: "" },
+      { label: second, description: "" },
+    ]);
+    expect(options.map(({ label, letter }) => [letter, label])).toEqual([
+      ["A", "Row"],
+      ["B", "Menu"],
+    ]);
+  });
+
+  it("keeps a label that only looks like it has a marker", () => {
+    const options = present([
+      { label: "A: drive", description: "" },
+      { label: "Network folder", description: "" },
+      { label: "3.5 inch disk", description: "" },
+    ]);
+    expect(options.map((option) => option.label)).toEqual([
+      "A: drive",
+      "Network folder",
+      "3.5 inch disk",
+    ]);
+  });
+
+  it.each([
+    [
+      "Why: it is fast. Wins when: speed matters.",
+      [
+        { label: "Why", text: "it is fast." },
+        { label: "Wins when", text: "speed matters." },
+      ],
+    ],
+    [
+      "One less step. Wins when: you hurry.",
+      [
+        { label: null, text: "One less step." },
+        { label: "Wins when", text: "you hurry." },
+      ],
+    ],
+    [
+      "Why: it is safe. Flips if: you hurry.",
+      [
+        { label: "Why", text: "it is safe." },
+        { label: "Flips if", text: "you hurry." },
+      ],
+    ],
+    ["This explains why: it works", [{ label: null, text: "This explains why: it works" }]],
+    ["Uses v1.Why: not split", [{ label: null, text: "Uses v1.Why: not split" }]],
+    ["Why:", [{ label: null, text: "Why:" }]],
+    ["", []],
+  ])("splits the reasoning into lines: %s", (description, reasons) => {
+    expect(present([{ label: "One", description }])[0]?.reasons).toEqual(reasons);
+  });
+});

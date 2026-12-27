@@ -18,7 +18,7 @@ import { cn } from "~/lib/utils";
 import {
   buildSkippedPendingUserInputDraftAnswer,
   type PendingUserInputDraftAnswer,
-  setPendingUserInputInlineCustomAnswer,
+  setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
 } from "~/pendingUserInput";
 import { usePendingUserInputDraftStore } from "~/pendingUserInputDraftStore";
@@ -238,12 +238,8 @@ function QuestionAsk({
   const key = JSON.stringify([environmentId, threadId, requestId]);
   const stored = usePendingUserInputDraftStore((store) => store.answersByRequestKey[key]);
   const index = usePendingUserInputDraftStore((store) => store.questionIndexByRequestKey[key] ?? 0);
-  const note = usePendingUserInputDraftStore((store) => store.additionalContextByRequestKey[key]);
   const setAnswers = usePendingUserInputDraftStore((store) => store.setAnswers);
   const setQuestionIndexes = usePendingUserInputDraftStore((store) => store.setQuestionIndexes);
-  const setAdditionalContexts = usePendingUserInputDraftStore(
-    (store) => store.setAdditionalContexts,
-  );
   const setIndex = (next: number) => setQuestionIndexes((all) => ({ ...all, [key]: next }));
 
   const edit = (
@@ -261,13 +257,17 @@ function QuestionAsk({
     });
   };
 
-  const submit = (answers: Record<string, string | string[]>) => {
-    const extra = note?.trim();
+  const submit = (answers: Record<string, string | string[]>, additionalContext: string) => {
     void send(
       () =>
         respond({
           environmentId,
-          input: { threadId, requestId, answers, ...(extra ? { additionalContext: extra } : {}) },
+          input: {
+            threadId,
+            requestId,
+            answers,
+            ...(additionalContext ? { additionalContext } : {}),
+          },
         }),
       () =>
         helper.onAnswered?.(
@@ -286,34 +286,19 @@ function QuestionAsk({
     >
       <ComposerPendingUserInputPanel
         embedded
-        merged
         pendingUserInputs={[input]}
         respondingRequestIds={sending ? [requestId] : []}
         answers={seedUserInputDraftAnswers(questions, stored ?? NO_DRAFTS)}
         questionIndex={index}
-        additionalContext={note ?? ""}
         submitError={error}
         onClearSubmitError={clearError}
         onToggleOption={(id, value) =>
-          edit(id, (question, draft) => {
-            const next = togglePendingUserInputOptionSelection(question, draft, value);
-            // The composer keeps typed text as its own note; here the option replaces it.
-            return !question.multiSelect &&
-              question.initialAnswer === undefined &&
-              (next.selectedOptionValues?.length ?? 0) > 0
-              ? { ...next, customAnswer: "" }
-              : next;
-          })
-        }
-        onChangeCustomAnswer={(id, value) =>
           edit(id, (question, draft) =>
-            question.allowCustomAnswer === false
-              ? (draft ?? {})
-              : setPendingUserInputInlineCustomAnswer(question, draft, value),
+            togglePendingUserInputOptionSelection(question, draft, value),
           )
         }
-        onChangeAdditionalContext={(value) =>
-          setAdditionalContexts((all) => ({ ...all, [key]: value }))
+        onChangeCustomAnswer={(id, value) =>
+          edit(id, (question, draft) => setPendingUserInputCustomAnswer(draft, value, question))
         }
         onSelectQuestionIndex={setIndex}
         onSkipQuestion={(id, value) =>
@@ -323,7 +308,7 @@ function QuestionAsk({
               : { selectedOptionValues: [value], customAnswer: "" },
           )
         }
-        onSubmit={(answers) => answers && submit(answers)}
+        onSubmit={submit}
         onAdvance={() => setIndex(Math.min(index + 1, questions.length - 1))}
         onDismiss={() => {}}
       />

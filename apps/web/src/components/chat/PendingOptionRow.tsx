@@ -3,6 +3,14 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
+export const pendingOptionBadgeClass = (selected: boolean) =>
+  cn(
+    "inline-flex size-5 shrink-0 items-center justify-center rounded-md border font-mono text-2xs font-semibold tabular-nums transition-colors duration-150",
+    selected
+      ? "border-state bg-state text-state-foreground"
+      : "border-border bg-foreground/8 text-foreground/85",
+  );
+
 /** One choice in a question or permission card: a badge, a label, and what it leads to. */
 export function PendingOptionRow({
   badge,
@@ -17,7 +25,7 @@ export function PendingOptionRow({
   readonly badge: ReactNode;
   readonly label: string;
   readonly recommended?: boolean | undefined;
-  readonly description?: string | undefined;
+  readonly description?: ReactNode;
   readonly selected: boolean;
   /** Shows a check mark in the badge while selected. */
   readonly marked?: boolean | undefined;
@@ -35,15 +43,7 @@ export function PendingOptionRow({
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md border font-mono text-2xs font-semibold tabular-nums transition-colors duration-150",
-          selected
-            ? "border-state bg-state text-state-foreground"
-            : "border-border bg-foreground/8 text-foreground/85",
-        )}
-      >
+      <span aria-hidden="true" className={cn(pendingOptionBadgeClass(selected), "mt-0.5")}>
         {marked && selected ? <CheckIcon className="size-3" /> : badge}
       </span>
 

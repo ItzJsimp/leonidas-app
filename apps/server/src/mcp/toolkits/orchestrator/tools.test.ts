@@ -28,6 +28,13 @@ describe("orchestrator MCP tool guidance", () => {
     );
   });
 
+  it("tells the agent to show the background in chat before it asks", () => {
+    assert.include(
+      OrchestratorToolkit.tools.leo_ask_user.description ?? "",
+      "The user cannot see your thoughts, tool calls or files",
+    );
+  });
+
   it("documents wait timeout as a parent budget, not a child failure", () => {
     const schema = Tool.getJsonSchema(DelegateTaskTool) as {
       readonly properties?: Readonly<

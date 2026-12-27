@@ -31,18 +31,19 @@ it(
     // Out of order, so an answer that went to the first helper in the list would show up below.
     await card("run rm").getByRole("button", { name: /^Deny/ }).click(soon);
     await expect.element(card("run rm"), wait).not.toBeInTheDocument();
+    // Helpers that finish together share one line without their texts, so hear each one first.
+    await heard("decline for rm notes.txt").toBeInTheDocument();
     await card("ask color").getByRole("radio", { name: /Green/ }).click(soon);
     await card("ask color")
       .getByRole("button", { name: /^Send answer/ })
       .click(soon);
     await expect.element(card("ask color"), wait).not.toBeInTheDocument();
+    await heard("Green for color").toBeInTheDocument();
     await card("run ls")
       .getByRole("button", { name: /^Allow/ })
       .click(soon);
     await expect.element(card("run ls"), wait).not.toBeInTheDocument();
 
-    await heard("decline for rm notes.txt").toBeInTheDocument();
-    await heard("Green for color").toBeInTheDocument();
     await heard("accept for ls -la").toBeInTheDocument();
 
     // Answered in the helper's own chat: the card in the Project chat goes away by itself.

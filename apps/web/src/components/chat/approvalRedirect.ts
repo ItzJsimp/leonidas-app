@@ -1,7 +1,7 @@
 /**
- * A message sent while approvals are pending redirects the agent. The approvals are declined
- * only after every earlier check accepted the send, so local commands and rejected drafts
- * leave them alone. Part of the turn submission module (slice 3, stage B).
+ * A message sent while approvals or questions are pending redirects the agent. Approvals are
+ * declined and questions are skipped only after every earlier check accepted the send, so local
+ * commands and rejected drafts leave them alone. Part of the turn submission module (slice 3, stage B).
  */
 export interface ApprovalRedirectPorts<Approval extends { readonly requestId: string }> {
   /** True while the chat that sent is still the one on screen. */
@@ -89,11 +89,11 @@ export async function redirectPendingApprovals<Approval extends { readonly reque
     ports.toast(
       draftChanged
         ? declined
-          ? "Approval declined. Your message changed, so it wasn't sent."
+          ? "The request was declined. Your message changed, so it wasn't sent."
           : "Your message changed, so it wasn't sent."
         : approvalResponding
-          ? "An approval is already being answered, so your message wasn't sent."
-          : "Another approval arrived, so your message wasn't sent.",
+          ? "A request is already being answered, so your message wasn't sent."
+          : "Another request arrived, so your message wasn't sent.",
     );
   }
   return "stopped";

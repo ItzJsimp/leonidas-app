@@ -98,7 +98,8 @@ export interface ComposerSessionInput {
 
 export interface ComposerSendContext {
   readonly answeringPendingUserInput: boolean;
-  readonly shownPendingApprovalIds: ReadonlyArray<RuntimeRequestId>;
+  /** Approvals and questions on screen at send time. The message declines or skips them. */
+  readonly shownPendingRequestIds: ReadonlyArray<RuntimeRequestId>;
   readonly prompt: string;
   readonly images: ComposerImageAttachment[];
   readonly files: ComposerFileAttachment[];
@@ -325,8 +326,8 @@ export function readComposerSendSnapshot(
 
   return {
     answeringPendingUserInput: false,
-    shownPendingApprovalIds: input.pendingApprovals
-      .map((approval) => approval.requestId)
+    shownPendingRequestIds: [...input.pendingApprovals, ...input.pendingUserInputs]
+      .map((request) => request.requestId)
       .filter((requestId) => !heldRequestIds.has(requestId)),
     prompt: threadPrompt,
     images: attachmentDraft?.images ?? [],

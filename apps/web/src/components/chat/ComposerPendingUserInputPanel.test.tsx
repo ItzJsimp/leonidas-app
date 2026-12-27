@@ -64,7 +64,6 @@ function renderPanel(
   overrides?: {
     answers?: Record<string, PendingUserInputDraftAnswer>;
     questionIndex?: number;
-    additionalContext?: string;
     collapsed?: boolean;
     submitError?: string | null;
   },
@@ -75,12 +74,10 @@ function renderPanel(
       respondingRequestIds={[]}
       answers={overrides?.answers ?? {}}
       questionIndex={overrides?.questionIndex ?? 0}
-      additionalContext={overrides?.additionalContext}
       collapsed={overrides?.collapsed}
       submitError={overrides?.submitError}
       onToggleOption={vi.fn()}
       onChangeCustomAnswer={vi.fn()}
-      onChangeAdditionalContext={vi.fn()}
       onSelectQuestionIndex={vi.fn()}
       onSkipQuestion={vi.fn()}
       onSubmit={vi.fn()}
@@ -96,20 +93,40 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(renderPanel({ ...prompt, dismissible: true })).toContain("data-pending-user-input-skip");
   });
 
-  it("renders expanded with prompt, unified 1/2 index options, and merged Type your own composer", () => {
+  it("letters the options, ends with Other, and drops the old footer text", () => {
     const markup = renderPanel();
-    expect(markup).toContain("Which migration path should we take?");
-    expect(markup).toContain("Move one module at a time");
-    expect(markup).toContain("data-pending-user-input-merged-composer");
-    expect(markup).toContain("data-pending-user-input-custom-input");
-    expect(markup).toContain("Type your own answer...");
+    const badges = [
+      ...markup.matchAll(/aria-hidden="true" class="[^"]*font-mono[^"]*">([A-Z0-9])</g),
+    ];
+    expect(badges.map((match) => match[1])).toEqual(["A", "B", "C"]);
+    expect(markup).toContain("Other: type your own answer");
+    expect(markup).toContain('aria-label="Send answer"');
     expect(markup).toContain('role="radiogroup"');
-    expect(markup).toContain('role="radio"');
-    // Hides multi-step chrome on 1-of-1 prompts
+    for (const gone of ["Pick an option", "<kbd", "Review", "Ready to send"]) {
+      expect(markup).not.toContain(gone);
+    }
     expect(markup).not.toContain("data-pending-user-input-steps");
     expect(markup).not.toContain("data-pending-user-input-count");
-    expect(markup).not.toContain("data-pending-user-input-back");
-    expect(markup).not.toContain("data-pending-user-input-forward");
+  });
+
+  it("shows Why and Wins when on their own lines, and plain text as it is", () => {
+    const markup = renderPanel({
+      ...prompt,
+      questions: [
+        {
+          ...prompt.questions[0]!,
+          options: [
+            { label: "A: Fast", description: "Why: one step. Wins when: you hurry." },
+            { label: "B: Safe", description: "Two steps" },
+          ],
+        },
+      ],
+    });
+    expect(markup).toMatch(/>Why <\/span>one step\./);
+    expect(markup).toMatch(/>Wins when <\/span>you hurry\./);
+    expect(markup).toContain(">Fast<");
+    expect(markup).not.toContain("A: Fast<");
+    expect(markup).toContain("Two steps");
   });
 
   it("renders the top 4-state segmented bar, compact count pill, and header arrows for multi-question prompts", () => {
@@ -125,15 +142,12 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(markup).toContain('data-pending-user-input-step="1" data-step-state="skipped"');
     expect(markup).toContain('data-pending-user-input-step="2" data-step-state="active"');
     expect(markup).toContain('aria-current="step"');
-    expect(markup).toContain("3/3");
-    expect(markup).toContain("Notifications");
-    expect(markup).toContain("1 of 3 answered · 1 skipped");
-    expect(markup).toContain("data-pending-user-input-review-toggle");
+    expect(markup).toContain("3 of 3");
     expect(markup).toContain("data-pending-user-input-back");
     expect(markup).toContain("data-pending-user-input-forward");
   });
 
-  it("switches the merged composer into Note mode on the final step when an option is selected", () => {
+  it("offers context once an option is picked, with one red send button", () => {
     const markup = renderPanel(multiQuestionPrompt, {
       questionIndex: 2,
       answers: {
@@ -142,10 +156,8 @@ describe("ComposerPendingUserInputPanel", () => {
         "question-3": { selectedOptionValues: ["Direct replies"] },
       },
     });
-    expect(markup).toContain('data-note-mode="true"');
-    expect(markup).toContain("data-pending-user-input-note-badge");
-    expect(markup).toContain("Add a note (optional), or press Enter to send...");
-    expect(markup).toContain("Send 3 answers");
+    expect(markup).toContain("Add context (optional)");
+    expect(markup).toContain('aria-label="Send 3 answers"');
     const filledPrimaryButtons =
       markup.match(/<button[^>]*class="[^"]*(?:^|\s)bg-primary(?:\s|")[^"]*"/g) ?? [];
     expect(filledPrimaryButtons).toHaveLength(1);
@@ -161,14 +173,13 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(markup).not.toContain("data-pending-user-input-use-recommended");
   });
 
-  it("renders Note mode for allowCustomAnswer=false questions so users can still attach context", () => {
-    const choiceOnly: PendingUserInput = {
-      ...prompt,
-      questions: [{ ...prompt.questions[0]!, allowCustomAnswer: false }],
-    };
-    const markup = renderPanel(choiceOnly);
-    expect(markup).toContain('data-note-mode="true"');
-    expect(markup).toContain("Add a note with your choice (optional)...");
+  it("takes context, not an answer, when the question allows only its options", () => {
+    const markup = renderPanel(
+      { ...prompt, questions: [{ ...prompt.questions[0]!, allowCustomAnswer: false }] },
+      { answers: { "question-1": { customAnswer: "a note" } } },
+    );
+    expect(markup).toContain("Add context (optional)");
+    expect(markup).toContain('data-other-is-answer="false"');
   });
 
   it("renders a compact collapsed pill with Resume and a non-destructive retry error banner", () => {
@@ -191,11 +202,10 @@ describe("ComposerPendingUserInputPanel", () => {
     expect(errorMarkup).toContain("data-pending-user-input-retry");
   });
 
-  it("draws a border on each preset option and hides the slash key hint on phones", () => {
-    const markup = renderPanel();
-    const options = markup.match(/<button[^>]*data-pending-user-input-option="[^"]*"[^>]*>/g) ?? [];
+  it("draws a border on each preset option", () => {
+    const options =
+      renderPanel().match(/<button[^>]*data-pending-user-input-option="[^"]*"[^>]*>/g) ?? [];
     expect(options).toHaveLength(2);
     for (const option of options) expect(option).toMatch(/\bborder\b/);
-    expect(markup).toMatch(/<kbd[^>]*max-sm:hidden[^>]*>\/<\/kbd>/);
   });
 });

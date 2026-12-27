@@ -10,7 +10,7 @@ export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   '[role="textbox"]',
 ].join(",");
 
-const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
+export const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
   "button",
   "a[href]",
   "summary",
@@ -65,10 +65,18 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   return true;
 }
 
+/** An open question card takes the numbers of its options. Other keys still go to the composer. */
+function isQuestionCardKey(event: KeyboardEvent): boolean {
+  const card = eventDocument(event).querySelector("[data-question-number-keys]");
+  const count = Number(card?.getAttribute("data-question-number-keys") ?? 0);
+  return /^[1-9]$/.test(event.key) && Number(event.key) <= count;
+}
+
 export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.key.length !== 1) return false;
+  if (isQuestionCardKey(event)) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
 
   return true;
