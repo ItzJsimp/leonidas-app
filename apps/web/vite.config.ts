@@ -22,12 +22,20 @@ import {
   DEV_PROXIED_PATH_PREFIXES,
 } from "@t3tools/shared/devProxy";
 
+import {
+  cacheTransform,
+  contentKey,
+  recordInputsPlugin,
+} from "../../scripts/lib/local-build-cache";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { KNOWN_FAILING_BROWSER_TESTS } from "./browserTestsKnownFailing";
 import { E2E_BROWSER_PORT, E2E_SERVER_PORT } from "./test/e2e/config";
 import { formatDevVersionLabel } from "./src/devVersionLabel";
 import { tailwindPlugins } from "./vite/tailwind";
+
+// Stage-LocalRuntime.ps1 sets this. A release build never does, so it always compiles every file.
+const isLocalBuild = process.env.LEONIDAS_LOCAL_BUILD === "1";
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -101,8 +109,9 @@ const sourcemapEnv = process.env.T3CODE_WEB_SOURCEMAP?.trim().toLowerCase();
 const bundledDevEnv = process.env.T3CODE_BUNDLED_DEV?.trim().toLowerCase();
 const bundledDev = bundledDevEnv === "1" || bundledDevEnv === "true";
 
+// Source maps cost a local build 2 seconds, and only DevTools reads them. T3CODE_WEB_SOURCEMAP=1 adds them.
 const buildSourcemap: boolean | "hidden" =
-  sourcemapEnv === "0" || sourcemapEnv === "false"
+  sourcemapEnv === "0" || sourcemapEnv === "false" || (isLocalBuild && !sourcemapEnv)
     ? false
     : sourcemapEnv === "hidden"
       ? "hidden"
@@ -448,6 +457,31 @@ function createStartupReachabilityChecker(targets: readonly string[]) {
   };
 }
 
+/** React Compiler took 80% of a build. In a local build, a file with the same content reuses its last output. */
+function reactCompilerPlugin() {
+  const plugin = babel({
+    // We need to be explicit about the parser options after moving to @vitejs/plugin-react v6.0.0
+    // This is because the babel plugin only automatically parses typescript and jsx based on relative paths (e.g. "**/*.ts")
+    // whereas the previous version of the plugin parsed all files with a .ts extension.
+    // This is causing our packages/ directory to fail to parse, as they are not relative to the CWD.
+    parserOpts: { plugins: ["typescript", "jsx"] },
+    presets: [reactCompilerPreset()],
+  });
+  if (!isLocalBuild) return plugin;
+  return cacheTransform(plugin, {
+    file: NodeURL.fileURLToPath(
+      new URL("./node_modules/.cache/leonidas/react-compiler.sqlite", import.meta.url),
+    ),
+    // The lockfile holds the version of each tool, and this file holds the plugin options.
+    salt: contentKey([
+      process.version,
+      NodeFS.readFileSync(new URL("../../pnpm-lock.yaml", import.meta.url)),
+      NodeFS.readFileSync(new URL("./vite.config.ts", import.meta.url)),
+      NodeFS.readFileSync(new URL("../../scripts/lib/local-build-cache.ts", import.meta.url)),
+    ]),
+  });
+}
+
 export default defineConfig(() => {
   const usedLucideIconFiles = new Set<string>();
   const isMainStatic = createStartupReachabilityChecker([
@@ -475,11 +509,16 @@ export default defineConfig(() => {
       stripUnusedMicromarkMathHtmlPlugin(),
       devCompressionPlugin(),
       // A local build stays on one computer, and the server compresses a file without a .br copy by itself.
-      ...(process.env.LEONIDAS_LOCAL_BUILD === "1" ? [] : [precompressBrotliPlugin()]),
+      ...(isLocalBuild
+        ? [recordInputsPlugin(NodeURL.fileURLToPath(new URL("../..", import.meta.url)))]
+        : [precompressBrotliPlugin()]),
       devIconPlugin(),
       thirdPartyLicensesPlugin({
         bundleName: "web",
         configFile: new URL("../../third-party-licenses.config.json", import.meta.url),
+        ...(isLocalBuild
+          ? { cacheFile: new URL("./node_modules/.cache/leonidas/licenses.txt", import.meta.url) }
+          : {}),
         packageManifests: [
           { bundle: "web", path: new URL("./package.json", import.meta.url) },
           { bundle: "server", path: new URL("../server/package.json", import.meta.url) },
@@ -494,18 +533,7 @@ export default defineConfig(() => {
       // React Compiler runs through Babel on every module, which blocks Vite's single thread for
       // tens of seconds on a cold start (ChatView alone is 1.5 MB). It is a build-time speedup, so
       // dev skips it. Set LEONIDAS_DEV_REACT_COMPILER=1 to test compiled output in dev.
-      ...(useReactCompiler
-        ? [
-            babel({
-              // We need to be explicit about the parser options after moving to @vitejs/plugin-react v6.0.0
-              // This is because the babel plugin only automatically parses typescript and jsx based on relative paths (e.g. "**/*.ts")
-              // whereas the previous version of the plugin parsed all files with a .ts extension.
-              // This is causing our packages/ directory to fail to parse, as they are not relative to the CWD.
-              parserOpts: { plugins: ["typescript", "jsx"] },
-              presets: [reactCompilerPreset()],
-            }),
-          ]
-        : []),
+      ...(useReactCompiler ? [reactCompilerPlugin()] : []),
       tailwindPlugins(bundledDev),
     ],
     optimizeDeps: {
