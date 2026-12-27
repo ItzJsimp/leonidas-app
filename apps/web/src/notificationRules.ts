@@ -72,6 +72,7 @@ const TYPE_CATALOG: Readonly<Record<string, TypeEntry>> = {
   "agent.failed": ["Chat failed", "Chat stopped with an error before finishing."],
   "agent.finished": ["Chat finished", "Long chat (2+ min) finished while away."],
   "agent.child_finished": ["Delegated task finished", "Background sub-agent finished."],
+  "automation.stopped": ["Automation turned off", "An automation failed 3 times in a row."],
   "watcher.repo-health": ["Repo health", "Hourly check for stale worktrees and Git locks."],
   "watcher.release-health": ["Release health", "6-hour release build and boot smoke test check."],
   "watcher.canon-drift": ["Skill and canon drift", "Daily check for stale links and skills."],

@@ -1,5 +1,5 @@
 import { RuntimeRequestId } from "@t3tools/contracts";
-import { act, useState } from "react";
+import { act, useState, type ReactElement } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
@@ -12,6 +12,10 @@ import {
 } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+
+vi.mock("~/components/twoState/Tip", () => ({
+  Tip: (props: { children: ReactElement }) => props.children,
+}));
 
 function createPrompt(count: number): PendingUserInput {
   return {

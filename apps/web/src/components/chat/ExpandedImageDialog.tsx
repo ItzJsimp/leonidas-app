@@ -25,6 +25,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
+import { Tip } from "~/components/twoState/Tip";
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
@@ -200,16 +201,18 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           <XIcon />
         </Button>
         {preview.images.length > 1 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="media-navigation"
-            className="left-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
-            aria-label="Previous media"
-            onClick={() => navigateImage(-1)}
-          >
-            <ChevronLeftIcon className="size-5" />
-          </Button>
+          <Tip text="Previous">
+            <Button
+              type="button"
+              size="icon"
+              variant="media-navigation"
+              className="left-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+              aria-label="Previous media"
+              onClick={() => navigateImage(-1)}
+            >
+              <ChevronLeftIcon className="size-5" />
+            </Button>
+          </Tip>
         )}
         <MediaActions source={actionsSource}>
           <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
@@ -276,16 +279,18 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           </div>
         </MediaActions>
         {preview.images.length > 1 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="media-navigation"
-            className="right-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
-            aria-label="Next media"
-            onClick={() => navigateImage(1)}
-          >
-            <ChevronRightIcon className="size-5" />
-          </Button>
+          <Tip text="Next">
+            <Button
+              type="button"
+              size="icon"
+              variant="media-navigation"
+              className="right-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
+              aria-label="Next media"
+              onClick={() => navigateImage(1)}
+            >
+              <ChevronRightIcon className="size-5" />
+            </Button>
+          </Tip>
         )}
       </DialogPopup>
     </Dialog>

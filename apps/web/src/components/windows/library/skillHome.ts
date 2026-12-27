@@ -20,9 +20,8 @@ export interface JobTile {
 }
 
 export interface SkillHome {
-  readonly ready: number;
   readonly mine: ReadonlyArray<ServerProviderSkill>;
-  readonly needsSetup: number;
+  readonly needsSetup: ReadonlyArray<ServerProviderSkill>;
   readonly starred: ReadonlyArray<ServerProviderSkill>;
   readonly recent: ReadonlyArray<ServerProviderSkill>;
   readonly jobs: ReadonlyArray<JobTile>;
@@ -65,11 +64,9 @@ export function buildSkillHome(
   missing: MissingNeeds,
 ): SkillHome {
   const skills = searchProviderSkills(allSkills, "");
-  const needsSetup = skills.filter((skill) => (missing[skill.name]?.length ?? 0) > 0).length;
   return {
-    ready: skills.length - needsSetup,
     mine: skills.filter(isMadeByYou),
-    needsSetup,
+    needsSetup: skills.filter((skill) => (missing[skill.name]?.length ?? 0) > 0),
     starred: named(skills, prefs.starred),
     recent: named(skills, prefs.recent).slice(0, RECENT_LIMIT),
     jobs: groupSkillsForMenu(skills, "job").map((group) => ({

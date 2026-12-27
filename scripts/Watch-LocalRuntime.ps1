@@ -3,7 +3,7 @@
   Build a new local build when main or an approved change moved, and land approved changes after 2 hours.
 .DESCRIPTION
   Set-LocalChange.ps1 and the merge queue start this at once. A scheduled task also runs it every
-  2 minutes, for landings from elsewhere and for the 2 hour clock. Does nothing unless local-runtime/enabled exists.
+  2 minutes, for landings from elsewhere, the 2 hour clock and the 8 AM release. Does nothing unless local-runtime/enabled exists.
   -Install registers the task. -Uninstall removes it. -DryRun prints the sha it would stage.
 #>
 [CmdletBinding()]
@@ -45,6 +45,16 @@ if ($repo -ne $runner) {
 # Kept for people who read the main checkout. ff-only never discards local work: it just fails.
 git -C $main merge --ff-only -q origin/main 2>&1 | Out-Null
 
+# GitHub runs the 20 minute schedule of release-batch.yml only every few hours, so this computer asks at 8:00, 8:20
+# and 8:40 AM Pacific. release-batch.sh still decides, so a second ask never makes a second release.
+$slot = Get-ReleaseSlot ([DateTime]::UtcNow)
+$slotFile = Join-Path $root 'release.last'
+if ($slot -and -not $DryRun -and "$(Get-Content -LiteralPath $slotFile -ErrorAction SilentlyContinue)" -ne $slot) {
+    & gh workflow run release-batch.yml -R ItzJsimp/leonidas-app *> $null
+    if ($LASTEXITCODE -eq 0) { Set-Content -LiteralPath $slotFile -Value $slot }
+}
+
+if (-not $DryRun) { Remove-LandedChanges $root $main | Out-Null }
 # One landing per run, in its own process: the merge checks take minutes and must not hold the build.
 $due = Get-LocalChanges $root | Where-Object { $_.status -eq 'approved' -and [DateTime]::UtcNow - [DateTime]::Parse($_.approvedAt).ToUniversalTime() -ge $landAfter } | Select-Object -First 1
 $landing = Get-LocalChanges $root | Where-Object status -EQ 'landing'
@@ -52,9 +62,9 @@ if ($due -and -not $landing) {
     if ($DryRun) { "would land $($due.id)" }
     else { Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "`"$(Join-Path $PSScriptRoot 'Set-LocalChange.ps1')`"", '-Action', 'Land', '-Id', $due.id }
 }
-# A restart can kill a landing. After 90 minutes it counts as not landed, and the agent can send it again.
+# A restart can kill a landing. After 90 minutes the change is due again. A second try is safe.
 $landing | Where-Object { (Get-Item -LiteralPath (Join-Path $root "changes/$($_.id).json")).LastWriteTime -lt (Get-Date).AddMinutes(-90) } |
-    ForEach-Object { if (-not $DryRun) { Update-LocalChange $root $_.id @{ status = 'not_landed'; error = 'The landing stopped before it finished.' } } }
+    ForEach-Object { if (-not $DryRun) { Update-LocalChange $root $_.id @{ status = 'approved'; error = '' } } }
 
 $installedExe = Join-Path $env:LOCALAPPDATA 'Programs/t3code/Leonidas Code.exe'
 $last = Join-Path $root 'watch.last'

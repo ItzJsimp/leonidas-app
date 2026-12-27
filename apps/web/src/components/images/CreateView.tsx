@@ -13,6 +13,7 @@ import { MakeFields, priceLine } from "./MakePanel";
 import { EXAMPLE_PROMPT, useMakeForm, type MakeForm } from "./useMakeForm";
 import type { CreateMemory } from "./useCreateMemory";
 import type { GenerateRequest, ImagesApi } from "./useImagesCatalog";
+import { Hint } from "./Hint";
 
 const PHONE = "(max-width: 727px)";
 
@@ -66,31 +67,37 @@ function ResultTile(props: {
       ) : null}
       {done && !props.phone ? (
         <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
-          <Button
-            size="icon-xs"
-            variant="overlay"
-            aria-label="Edit this image"
-            onClick={() => props.onEdit(item)}
-          >
-            <PenLineIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="overlay"
-            aria-label={item.kept ? "Remove from kept" : "Keep this image"}
-            aria-pressed={item.kept}
-            onClick={() => void props.onKeep(item, !item.kept)}
-          >
-            <StarIcon className={item.kept ? "fill-current" : undefined} />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="overlay"
-            aria-label="Use these settings again"
-            onClick={() => props.onReuse(item)}
-          >
-            <RotateCcwIcon />
-          </Button>
+          <Hint tip="Edit this image">
+            <Button
+              size="icon-xs"
+              variant="overlay"
+              aria-label="Edit this image"
+              onClick={() => props.onEdit(item)}
+            >
+              <PenLineIcon />
+            </Button>
+          </Hint>
+          <Hint tip={item.kept ? "Remove from kept" : "Keep this image"}>
+            <Button
+              size="icon-xs"
+              variant="overlay"
+              aria-label={item.kept ? "Remove from kept" : "Keep this image"}
+              aria-pressed={item.kept}
+              onClick={() => void props.onKeep(item, !item.kept)}
+            >
+              <StarIcon className={item.kept ? "fill-current" : undefined} />
+            </Button>
+          </Hint>
+          <Hint tip="Use these settings again">
+            <Button
+              size="icon-xs"
+              variant="overlay"
+              aria-label="Use these settings again"
+              onClick={() => props.onReuse(item)}
+            >
+              <RotateCcwIcon />
+            </Button>
+          </Hint>
         </div>
       ) : null}
       {done ? (

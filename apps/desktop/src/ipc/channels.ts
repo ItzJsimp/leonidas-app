@@ -68,6 +68,7 @@ export const SET_SNAP_SHOT_ANIMATION_DESTINATION_CHANNEL =
 export const DISMISS_SNAP_SHOT_ANIMATION_CHANNEL = "desktop:dismiss-snap-shot-animation";
 export const ACKNOWLEDGE_SNAP_SHOT_CHANNEL = "desktop:acknowledge-snap-shot";
 export const SNIP_OVERLAY_EVENT_CHANNEL = "desktop:snip-overlay-event";
+export const SNIP_OVERLAY_FRAME_CHANNEL = "desktop:snip-overlay-frame";
 export const SNIP_OVERLAY_VIEW_CHANNEL = "desktop:snip-overlay-view";
 export const START_SNIP_CHANNEL = "desktop:start-snip";
 export const LIST_RECENT_SNIPS_CHANNEL = "desktop:list-recent-snips";

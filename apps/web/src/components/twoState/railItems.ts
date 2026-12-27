@@ -89,9 +89,9 @@ const under = (pathname: string, base: string) =>
 
 /** Business tabs (Marketing, Content, Team) show for a business workspace or one switch each. */
 const MAIN: readonly RailItem[] = [
-  // The first group holds the two main tabs: Chat first, then Home (Jake, 2026-11-18).
+  // The first group holds the two main tabs: Chat first, then Command Center (Jake, 2026-11-18).
   { ...item("home", "chat", "Leonidas Chat", "/"), short: "Chat" },
-  item("home", "command-center", "Home", "/command-center"),
+  item("home", "command-center", "Command Center", "/command-center"),
   item("work", "today", "Today", "/today"),
   item("work", "inbox", "Notifications", "/inbox"),
   item("work", "mail", "Mail", "/mail"),
@@ -194,6 +194,24 @@ export const DEFAULT_PINS: readonly string[] = ["tasks", "projects", "subagents"
 export function pinnableItems(input: Parameters<typeof railItems>[0]): readonly RailItem[] {
   if (input.trading) return [];
   return railItems(input).main.filter((entry) => entry.id !== "chat");
+}
+
+/** Pinned in the main column until the person changes them (Jake, 2026-12-26). */
+export const DEFAULT_COLUMN_PINS: readonly string[] = ["command-center", "inbox", "tasks"];
+
+/**
+ * The tabs of the one-column window: the pinned ones, and every other one for the More card. Chat is
+ * in neither, because New chat and the lists below the tabs are the chat.
+ */
+export function columnTabs(
+  main: readonly RailItem[],
+  pins: readonly string[],
+): { readonly pinned: readonly RailItem[]; readonly more: readonly RailItem[] } {
+  const tabs = main.filter((entry) => entry.id !== "chat");
+  return {
+    pinned: tabs.filter((entry) => pins.includes(entry.id)),
+    more: tabs.filter((entry) => !pins.includes(entry.id)),
+  };
 }
 
 /** The icon that shows as the current page. Every chat page belongs to the Chat icon. */

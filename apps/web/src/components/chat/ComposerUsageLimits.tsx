@@ -73,6 +73,33 @@ export function usageLimitsBannerItem(
   };
 }
 
+/** Says why a new chat starts on another model, and offers the usual one. */
+export function modelFallbackBannerItem(input: {
+  readonly fallbackModelName: string;
+  readonly usualModelName: string;
+  readonly resetsAtLabel: string | null;
+  readonly onUseUsual: () => void;
+  readonly onDismiss: () => void;
+}): ComposerBannerStackItem {
+  return {
+    id: "fallback-model",
+    variant: "info",
+    priority: "notice",
+    icon: <GaugeIcon />,
+    title: `Using ${input.fallbackModelName}`,
+    description: `${input.usualModelName} has no usage left${
+      input.resetsAtLabel ? ` until ${input.resetsAtLabel}` : ""
+    }.`,
+    actions: (
+      <Button size="xs" variant="ghost" onClick={input.onUseUsual}>
+        Use {input.usualModelName}
+      </Button>
+    ),
+    dismissLabel: "Dismiss fallback model notice",
+    onDismiss: input.onDismiss,
+  };
+}
+
 function UsageLimitsBannerBody({
   report,
   environmentId,

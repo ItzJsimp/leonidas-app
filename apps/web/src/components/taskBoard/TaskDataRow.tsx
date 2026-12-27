@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 import { TruncatedText } from "../windows/shared/TruncatedText";
+import { LiveStepChip } from "./LiveStepChip";
 import { ChecklistBar, PriorityBadge, StatusBadge } from "./TaskBadges";
 import {
   DueEditCell,
@@ -27,11 +28,20 @@ import {
   StatusCell,
   TitleEdit,
 } from "./TaskCells";
+import { PropertyCell, PropertyFace } from "./PropertyCell";
+import { shownProperty, valueList } from "./taskProperties.logic";
 import { PresenceChips } from "./TaskPresence";
+import { RowMoveButtons } from "./TaskRowMove";
 import { OwnerCell } from "./TaskRowParts";
+import { hasActiveAgent } from "./owner.logic";
 import { isOpen, statusLabel, taskFlags, type TaskView } from "./taskBoard.logic";
 import type { TaskActions, TaskContext } from "./taskBoard.types";
-import { type RowLayout, type TaskColumn } from "./taskColumns.logic";
+import {
+  isCustomColumn,
+  type CustomColumn,
+  type RowLayout,
+  type TaskColumn,
+} from "./taskColumns.logic";
 
 export type RowAction = "send" | "claim" | "release" | TaskBoardTaskStatus;
 const MOVE_TO: ReadonlyArray<TaskBoardTaskStatus> = ["todo", "in_progress", "review", "blocked"];
@@ -56,6 +66,10 @@ export type RowProps = {
   readonly checked: boolean;
   readonly selecting: boolean;
   readonly onCheck: ((id: string) => void) | undefined;
+  /** Set on a phone under the Manual sort: the row shows move buttons. */
+  readonly onStep?: ((id: string, direction: -1 | 1) => void) | undefined;
+  readonly canUp?: boolean;
+  readonly canDown?: boolean;
 };
 
 function RowMenu(props: {
@@ -208,6 +222,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
           <span className="sr-only">Shared</span>
         </>
       ) : null}
+      {hasActiveAgent(task) ? <LiveStepChip task={task} /> : null}
       <PresenceChips taskId={task.id} />
     </button>
   );
@@ -277,6 +292,44 @@ export const DataRow = memo(function DataRow(props: RowProps) {
     />
   );
 
+  const custom = (key: CustomColumn) => {
+    const shown = shownProperty(context.properties.byProject, task, key);
+    if (!shown) return null;
+    const face = { property: shown.property, value: task.props?.[key], team: props.team };
+    return live && shown.defined ? (
+      <PropertyCell
+        {...face}
+        member={context.member}
+        disabled={busy || !actions.canEdit}
+        onChange={(value) => actions.setProperty(task, key, value)}
+      />
+    ) : (
+      <PropertyFace {...face} />
+    );
+  };
+  // The narrow layouts list only the values a task has, each with its name.
+  const customValues = columns.filter(isCustomColumn).flatMap((key) => {
+    const value = task.props?.[key];
+    const shown = shownProperty(context.properties.byProject, task, key);
+    if (!shown || valueList(value).length === 0) return [];
+    return [
+      <span key={key} className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs">
+        <span className="shrink-0 text-muted-foreground">{shown.property.label}</span>
+        <PropertyFace property={shown.property} value={value} team={props.team} />
+      </span>,
+    ];
+  });
+
+  const move = props.onStep ? (
+    <RowMoveButtons
+      id={task.id}
+      title={task.title}
+      up={props.canUp ?? false}
+      down={props.canDown ?? false}
+      onStep={props.onStep}
+    />
+  ) : null;
+
   const shared = cn(
     "group/row relative border-b",
     "hover:bg-accent/40",
@@ -286,7 +339,14 @@ export const DataRow = memo(function DataRow(props: RowProps) {
 
   if (layout === "card") {
     return (
-      <div ref={rowRef} role="row" aria-busy={busy} onFocus={wake} className="px-3 py-1.5">
+      <div
+        ref={rowRef}
+        role="row"
+        aria-busy={busy}
+        data-drag-row={task.id}
+        onFocus={wake}
+        className="px-3 py-1.5"
+      >
         <div
           className={cn(
             "relative flex flex-col gap-2 rounded-lg border bg-card p-3",
@@ -314,10 +374,17 @@ export const DataRow = memo(function DataRow(props: RowProps) {
             <PriorityBadge priority={task.priority} />
             {task.due ? <DueFace task={task} now={now} /> : null}
           </div>
+          {customValues.length > 0 ? (
+            <div role="cell" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              {customValues}
+            </div>
+          ) : null}
           <div role="cell" className="flex min-w-0 items-center justify-between gap-3 text-xs">
             <ProjectFace name={props.projectName} />
+            {hasActiveAgent(task) ? <LiveStepChip task={task} /> : null}
             <OwnerCell task={task} team={props.team} tooltip={false} hideEmpty />
             {gates}
+            {move}
           </div>
         </div>
       </div>
@@ -330,6 +397,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         ref={rowRef}
         role="row"
         aria-busy={busy}
+        data-drag-row={task.id}
         onFocus={wake}
         onPointerEnter={live ? undefined : () => flushSync(() => setLive(true))}
         className={cn(
@@ -340,6 +408,7 @@ export const DataRow = memo(function DataRow(props: RowProps) {
         <div className="row-span-2 flex justify-center">{check}</div>
         <div role="cell" className="flex min-w-0 items-center">
           {title}
+          {move}
         </div>
         <div role="cell" className="min-w-max whitespace-nowrap">
           {has("due") ? due : null}
@@ -354,6 +423,9 @@ export const DataRow = memo(function DataRow(props: RowProps) {
           {has("owner") && task.claimedBy ? (
             <span className="min-w-0 max-w-28 overflow-hidden">{owner}</span>
           ) : null}
+          {customValues.length > 0 ? (
+            <span className="flex min-w-0 items-center gap-3 overflow-hidden">{customValues}</span>
+          ) : null}
           {/* The gates bar sits at the right end of line two; "No gates" adds nothing here. */}
           {has("gates") && task.checklist?.total ? (
             <span className="ml-auto shrink-0 whitespace-nowrap">{gates}</span>
@@ -363,12 +435,20 @@ export const DataRow = memo(function DataRow(props: RowProps) {
     );
   }
 
-  const cells: Record<TaskColumn, ReactNode> = { status, priority, project, owner, due, gates };
+  const cells: Record<Exclude<TaskColumn, CustomColumn>, ReactNode> = {
+    status,
+    priority,
+    project,
+    owner,
+    due,
+    gates,
+  };
   return (
     <div
       ref={rowRef}
       role="row"
       aria-busy={busy}
+      data-drag-row={task.id}
       onFocus={wake}
       // Swap in the live cells before the press starts: a press on a node that a later render
       // removes fires no click.
@@ -379,10 +459,11 @@ export const DataRow = memo(function DataRow(props: RowProps) {
       {check}
       <div role="cell" className="flex min-w-0 items-center">
         {title}
+        {move}
       </div>
       {columns.map((column) => (
         <div key={column} role="cell" className="min-w-0 overflow-hidden">
-          {cells[column]}
+          {isCustomColumn(column) ? custom(column) : cells[column]}
         </div>
       ))}
       {menu}

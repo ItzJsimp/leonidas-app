@@ -1,5 +1,5 @@
 import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
-import { BoxIcon } from "lucide-react";
+import { BoxIcon, ChevronDownIcon } from "lucide-react";
 import { PHONE_ROW_CLASS, PhoneRowContent } from "./phoneSettingsRow";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -31,6 +31,12 @@ import { TraitsSpeedIcon } from "./TraitsSpeed";
 import { useComposerMenuProps } from "./composerEventScope";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { claimProviderCheck } from "./providerCheckThrottle";
+
+/** A model hidden in settings has no option, but its account still knows the name. */
+function modelNameWithoutOption(entry: ProviderInstanceEntry | null | undefined, slug: string) {
+  const model = entry?.models.find((candidate) => candidate.slug === slug);
+  return model ? getTriggerDisplayModelName(model) : slug;
+}
 
 /** Stops the page behind the open picker from scrolling. */
 function holdPageStill(view: Window): () => void {
@@ -110,6 +116,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   speedIcon?: "fast" | "ultrafast" | undefined;
   /** The chosen effort level, shown after a divider that follows the model name. */
   effortLabel?: string | undefined;
+  /** Ends the trigger with an arrow. */
+  chevron?: boolean;
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
@@ -177,7 +185,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     ? getTriggerDisplayModelName(selectedModel)
     : props.model === ANTIGRAVITY_DEFAULT_MODEL
       ? "Choose model"
-      : props.model || "Choose model";
+      : modelNameWithoutOption(activeEntry, props.model) || "Choose model";
   const triggerLabel = selectedModel
     ? `${getTriggerDisplayModelLabel(selectedModel)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
     : triggerTitle;
@@ -223,7 +231,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       entry,
       label: model
         ? `${getTriggerDisplayModelName(model)}${model.isUnavailable ? " (Unavailable)" : ""}`
-        : selection.model,
+        : modelNameWithoutOption(entry, selection.model),
     };
   });
   const multipleLabel = selectedEntries
@@ -379,6 +387,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 </span>
               </span>
             ) : null}
+            {props.chevron ? <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" /> : null}
           </span>
         )}
       </PopoverTrigger>

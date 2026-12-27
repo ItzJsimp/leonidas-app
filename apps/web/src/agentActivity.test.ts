@@ -217,7 +217,7 @@ describe("agent activity", () => {
     expect(activity.finishing).toBe(true);
     expect(activity.currentStep).toBe(1);
   });
-  it("shows the newest running command, cleaned, with the raw command and a count of the rest", () => {
+  it("shows the newest running command in plain words, with the raw command and a count of the rest", () => {
     const shell: OrchestrationV2TurnItem = {
       ...base,
       id: TurnItemId.make("shell"),
@@ -233,7 +233,8 @@ describe("agent activity", () => {
     } as OrchestrationV2TurnItem;
     expect(derive([app, shell]).now).toMatchObject({
       label: "Running",
-      target: "vp test run a.test.ts",
+      text: "Run tests",
+      target: "Run tests",
       itemId: "shell",
       full: shell.type === "command_execution" ? shell.input : null,
       alsoRunning: 1,
@@ -263,8 +264,8 @@ describe("agent activity", () => {
       running: true,
     });
     expect(derive([failed]).now).toMatchObject({
-      label: "Ran",
-      target: "npm test",
+      label: "Done",
+      target: "Run tests",
       failed: true,
       running: false,
     });

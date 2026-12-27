@@ -157,6 +157,14 @@ terminals so native undo keeps working there.
 
 `navigation.back` (`mod+[` by default) and `navigation.forward` (`mod+]`) move
 through the pages you have visited, like a browser's back and forward buttons.
+The arrows next to the menu button do the same.
+
+`thread.recent.next` (`ctrl+tab` in the desktop app) goes back to the last chat you
+used. Keep Ctrl down to see your recent chats, press Tab or `Shift+Tab` to move, and
+release Ctrl to open the chosen chat. Escape cancels. A browser keeps `ctrl+tab` for
+its own tabs, so bind another key there.
+
+`layout.swap` (`ctrl+shift+.`) moves between the Command Center and the chat.
 
 `chat.new` may ask you to choose a project when there is more than one.
 `chat.newLocal` skips that chooser. Both use your

@@ -85,6 +85,8 @@ export function usePracticeActions(): PracticeState {
       setPriority: (task, priority) => patch([task.id], { priority }),
       setDue: (task, due) =>
         patch([task.id], { due, note: due ? `Due ${due}` : "Due date removed" }),
+      // The practice project has no custom properties.
+      setProperty: () => {},
       setMilestone: (task, milestone) => patch([task.id], { milestone }),
       claim: (task) => patch([task.id], { claimedBy: ACTOR, status: "in_progress", note: "Taken" }),
       release: (task) => patch([task.id], { claimedBy: null, note: "Given back" }),

@@ -9,9 +9,11 @@ const script = NodePath.resolve(import.meta.dirname, "release-batch.sh").replace
 const gitBash = String.raw`C:\Program Files\Git\bin\bash.exe`;
 // On Windows, a plain "bash" can be the WSL one, which cannot see this repository.
 const bash = NodeFS.existsSync(gitBash) ? gitBash : "bash";
-// 2026-12-26 08:05 and 12:05 in Arizona.
-const EIGHT_AM = 1798297500;
-const NOON = 1798311900;
+// 2026-12-26 in Pacific time.
+const at = (time: string) => Date.parse(`2026-12-26T${time}:00-08:00`) / 1000;
+const EIGHT_AM = at("08:05");
+const NOON = at("12:05");
+const EARLY = at("07:55");
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 let repo = "";
 const shas: string[] = [];
@@ -73,14 +75,27 @@ it("releases the newest passing commit when a newer one did not pass", () => {
   expect(out).toContain(`Releasing ${shas[1]!.slice(0, 10)} from release-cut`);
   expect(out).toContain("--ref release-cut");
 });
-it("waits between slots, after a release in this slot, when paused, and when nothing new passed", () => {
+it("releases later that day when the 8 AM run was skipped", () => {
+  expect(run({ now: NOON, passed: [shas[2]!] })).toContain("--ref main");
+});
+it("follows summer time", () => {
   const passed = [shas[2]!];
-  expect(run({ now: NOON, passed })).toContain("Next release is at");
-  expect(run({ now: EIGHT_AM, passed, published: "2026-12-26T15:02:00Z" })).toContain("already");
+  const july = (time: string) => Date.parse(`2027-07-01T${time}:00-07:00`) / 1000;
+  expect(run({ now: july("07:55"), passed })).toContain("Next release is at");
+  expect(run({ now: july("08:05"), passed })).toContain("--ref main");
+});
+it("waits before 8, after a release today, when paused, and when nothing new passed", () => {
+  const passed = [shas[2]!];
+  expect(run({ now: EARLY, passed })).toContain("Next release is at");
+  const published = "2026-12-26T16:02:00Z";
+  expect(run({ now: EIGHT_AM, passed, published })).toContain("already");
+  expect(run({ now: at("20:05"), passed, published })).toContain("already");
   expect(run({ now: EIGHT_AM, passed, paused: true })).toContain("Paused");
   expect(run({ now: EIGHT_AM, passed: [shas[0]!] })).toContain("No commit since");
 });
 it("releases an urgent commit at any time", () => {
   commit("a.ts", "four\n\nRelease-Urgent: crash");
-  expect(run({ now: NOON, passed: [shas[3]!] })).toContain("urgent=1");
+  expect(run({ now: EARLY, passed: [shas[3]!] })).toContain("urgent=1");
+  // The urgent fix has not passed CI yet: older work must not go out early in its place.
+  expect(run({ now: EARLY, passed: [shas[2]!] })).toContain("Next release is at");
 });

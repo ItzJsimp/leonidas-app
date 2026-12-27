@@ -8,6 +8,13 @@ export type SnipFrame = {
   readonly bgra: Buffer;
 };
 
+/** One display's frozen frame. The size is known before the pixels arrive. */
+export type SnipCapture = {
+  readonly width: number;
+  readonly height: number;
+  readonly frame: Promise<SnipFrame>;
+};
+
 export function composeBitmap(
   pieces: ReadonlyArray<SnipCropPiece>,
   frames: ReadonlyMap<number, SnipFrame>,

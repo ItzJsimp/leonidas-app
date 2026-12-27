@@ -67,7 +67,7 @@ describe("serverSettings helpers", () => {
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
-      worktreeKeepWhen: "uncommitted-changes",
+      worktreeKeepWhen: "any-local-files",
       browserArtifactsAfterDays: null,
       logsAfterDays: 30,
     });
@@ -1003,7 +1003,7 @@ describe("team settings defaults", () => {
     expect(seeded.branchNamingMode).toBe("semantic");
     expect(seeded.storageCleanup).toEqual({
       worktreeAfterDays: 14,
-      worktreeKeepWhen: "uncommitted-changes",
+      worktreeKeepWhen: "any-local-files",
       worktreeOnMerge: true,
       worktreeOnDelete: false,
       worktreeUnchanged: false,
@@ -1243,5 +1243,18 @@ describe("synchronized model preferences", () => {
       favorites: [],
       providerModelPreferences: {},
     });
+  });
+});
+
+describe("pinnedTabs", () => {
+  it("replaces the whole list, so an unpinned tab stays unpinned", () => {
+    expect(DEFAULT_SERVER_SETTINGS.pinnedTabs).toBeNull();
+    const two = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      pinnedTabs: ["tasks", "mail"],
+    });
+    expect(two.pinnedTabs).toEqual(["tasks", "mail"]);
+    const none = applyServerSettingsPatch(two, { pinnedTabs: [] });
+    expect(none.pinnedTabs).toEqual([]);
+    expect(applyServerSettingsPatch(two, {}).pinnedTabs).toEqual(["tasks", "mail"]);
   });
 });

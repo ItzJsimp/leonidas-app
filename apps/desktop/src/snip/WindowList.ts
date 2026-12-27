@@ -12,6 +12,11 @@ export interface WindowListApi {
   readonly getRect: (windowHandle: bigint) => SnipRect | undefined;
   readonly getTitle: (windowHandle: bigint) => string;
   readonly getClassName: (windowHandle: bigint) => string;
+  /** True for a window that lets clicks through, such as a recorder or game overlay. */
+  readonly isClickThrough: (windowHandle: bigint) => boolean;
+  readonly getProcessId: (windowHandle: bigint) => number;
+  /** The first child window, or 0. `getNextWindow` gives its siblings. */
+  readonly getFirstChild: (windowHandle: bigint) => bigint;
 }
 
 export type ListVisibleWindowsOptions = {
@@ -21,8 +26,32 @@ export type ListVisibleWindowsOptions = {
 };
 
 const DEFAULT_MAX_WINDOWS = 400;
-/** Untitled windows are mostly helper windows. The taskbar is the useful exception. */
-const UNTITLED_ALLOWED_CLASSES = new Set(["Shell_TrayWnd", "Shell_SecondaryTrayWnd"]);
+const MAX_CHILDREN = 500;
+/** Untitled windows are mostly helper windows. The taskbar and open menus are the useful exceptions. */
+const UNTITLED_ALLOWED_CLASSES = new Set(["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "#32768"]);
+/** The NVIDIA overlay covers a whole screen, stays invisible and does not report click-through. */
+const IGNORED_CLASSES = new Set(["CEF-OSC-WIDGET"]);
+
+/** Every visible child window rectangle, at any depth. */
+function childRects(api: WindowListApi, parent: bigint): ReadonlyArray<SnipRect> {
+  const rects: SnipRect[] = [];
+  const parents = [parent];
+  let visited = 0;
+  for (let next = parents.pop(); next !== undefined; next = parents.pop()) {
+    for (
+      let child = api.getFirstChild(next);
+      child !== 0n && visited < MAX_CHILDREN;
+      child = api.getNextWindow(child)
+    ) {
+      visited += 1;
+      if (!api.isVisible(child)) continue;
+      const rect = api.getRect(child);
+      if (rect) rects.push(rect);
+      parents.push(child);
+    }
+  }
+  return rects;
+}
 
 export function listVisibleWindows(
   api: WindowListApi,
@@ -40,13 +69,24 @@ export function listVisibleWindows(
         !options.excludeIds?.has(id) &&
         api.isVisible(handle) &&
         !api.isMinimized(handle) &&
-        !api.isCloaked(handle)
+        !api.isCloaked(handle) &&
+        !api.isClickThrough(handle)
       ) {
         const bounds = api.getRect(handle);
         if (bounds && bounds.width > 0 && bounds.height > 0) {
           const title = api.getTitle(handle);
-          if (title.length > 0 || UNTITLED_ALLOWED_CLASSES.has(api.getClassName(handle))) {
-            windows.push({ id, title, bounds });
+          const className = api.getClassName(handle);
+          if (
+            !IGNORED_CLASSES.has(className) &&
+            (title.length > 0 || UNTITLED_ALLOWED_CLASSES.has(className))
+          ) {
+            windows.push({
+              id,
+              title,
+              bounds,
+              children: childRects(api, handle),
+              processId: api.getProcessId(handle),
+            });
           }
         }
       }
@@ -61,6 +101,9 @@ export function listVisibleWindows(
 const DWMWA_CLOAKED = 14;
 const DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 const GW_HWNDNEXT = 2;
+const GW_CHILD = 5;
+const GWL_EXSTYLE = -20;
+const WS_EX_TRANSPARENT = 0x20;
 
 let windowListApiPromise: Promise<WindowListApi> | undefined;
 
@@ -113,6 +156,15 @@ export function loadWindowListApi(): Promise<WindowListApi> {
         paramsValue: [windowHandle],
       });
 
+    const relative = (windowHandle: bigint, relation: number): bigint =>
+      load({
+        library: user32,
+        funcName: "GetWindow",
+        retType: DataType.BigInt,
+        paramsType: [DataType.BigInt, DataType.U32],
+        paramsValue: [windowHandle, relation],
+      }) as bigint;
+
     return {
       getTopWindow: () =>
         load({
@@ -122,14 +174,29 @@ export function loadWindowListApi(): Promise<WindowListApi> {
           paramsType: [DataType.BigInt],
           paramsValue: [0n],
         }) as bigint,
-      getNextWindow: (windowHandle) =>
+      getNextWindow: (windowHandle) => relative(windowHandle, GW_HWNDNEXT),
+      getFirstChild: (windowHandle) => relative(windowHandle, GW_CHILD),
+      isClickThrough: (windowHandle) =>
+        (load({
+          library: user32,
+          funcName: "GetWindowLongW",
+          retType: DataType.I32,
+          paramsType: [DataType.BigInt, DataType.I32],
+          paramsValue: [windowHandle, GWL_EXSTYLE],
+        }) &
+          WS_EX_TRANSPARENT) !==
+        0,
+      getProcessId: (windowHandle) => {
+        const out = Buffer.alloc(4);
         load({
           library: user32,
-          funcName: "GetWindow",
-          retType: DataType.BigInt,
-          paramsType: [DataType.BigInt, DataType.U32],
-          paramsValue: [windowHandle, GW_HWNDNEXT],
-        }) as bigint,
+          funcName: "GetWindowThreadProcessId",
+          retType: DataType.U32,
+          paramsType: [DataType.BigInt, DataType.U8Array],
+          paramsValue: [windowHandle, out],
+        });
+        return out.readUInt32LE(0);
+      },
       isVisible: (windowHandle) => flag("IsWindowVisible", windowHandle),
       isMinimized: (windowHandle) => flag("IsIconic", windowHandle),
       isCloaked: (windowHandle) => {

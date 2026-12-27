@@ -920,6 +920,8 @@ export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(
       kind: Schema.Literal("command"),
       /** Runs until someone stops it (a dev server), so it never holds the thread in Waiting. */
       service: Schema.optional(Schema.Boolean),
+      /** The shell text. `description` is the agent's own words, or this text when it wrote none. */
+      command: Schema.optional(Schema.String),
       /** The time limit the agent set when it started the command. */
       timeoutMs: Schema.optional(Schema.Int),
       /**

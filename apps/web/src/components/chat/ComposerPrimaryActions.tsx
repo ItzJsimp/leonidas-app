@@ -38,6 +38,8 @@ interface ComposerPrimaryActionsProps {
   sendDisabledReason: string | null;
   isConnecting: boolean;
   isEnvironmentUnavailable: boolean;
+  /** A blocked send stays tappable, so the tap can say why. */
+  explainsBlockedSend?: boolean;
   isPreparingWorktree: boolean;
   hasSendableContent: boolean;
   canResume?: boolean;
@@ -124,6 +126,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   sendDisabledReason,
   isConnecting,
   isEnvironmentUnavailable,
+  explainsBlockedSend = false,
   isPreparingWorktree,
   hasSendableContent,
   canResume = false,
@@ -310,19 +313,28 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         ? `Click to ${dispatchActionLabel(followUpBehavior)}. Ctrl/⌘-click${alternateShortcutLabel ? ` or ${alternateShortcutLabel}` : ""} to ${dispatchActionLabel(alternateAction)}.`
         : submitLabel);
 
+  const tapExplains =
+    explainsBlockedSend &&
+    canOperateThread &&
+    !isSendBusy &&
+    !isConnecting &&
+    hasSendableContent &&
+    !showResume;
   const sendButton = (
     <button
       type={showResume ? "button" : "submit"}
-      className={COMPOSER_SEND_BUTTON_CLASS}
+      className={cn(COMPOSER_SEND_BUTTON_CLASS, "aria-disabled:opacity-64")}
       {...pointerFocusProps}
       onClick={showResume ? onResume : onSubmitMessage}
       disabled={
-        isSendBusy ||
-        isSendDisabled ||
-        isConnecting ||
-        isEnvironmentUnavailable ||
-        (!hasSendableContent && !showResume)
+        !tapExplains &&
+        (isSendBusy ||
+          isSendDisabled ||
+          isConnecting ||
+          isEnvironmentUnavailable ||
+          (!hasSendableContent && !showResume))
       }
+      aria-disabled={tapExplains || undefined}
       aria-label={submitStatus ?? submitLabel}
     >
       {isConnecting || isSendBusy ? (

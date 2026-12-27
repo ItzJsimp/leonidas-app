@@ -1,6 +1,6 @@
 name: Release batch
 
-# Cuts a release at about 8 AM and 8 PM Arizona time. scripts/release-batch.sh holds the rules.
+# Cuts one release a day at about 8 AM Pacific time. scripts/release-batch.sh holds the rules.
 # Pause: set the repo variable RELEASE_PAUSED to true. Urgent: put "Release-Urgent: <reason>" in a commit message.
 # shortcut: the local soak receipt and the healer-active check are not wired yet (phase 2 follow-up).
 on:

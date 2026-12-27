@@ -8,7 +8,7 @@ import {
   useUpdateDetailsStore,
   type UpdateDetailsRange,
 } from "../../state/desktopUpdate";
-import { runningThreadCountAtom } from "../../state/threads";
+import { interruptedThreadCountAtom, runningThreadCountAtom } from "../../state/threads";
 import { installDesktopUpdate } from "../desktopUpdate.actions";
 import { getDesktopUpdateDownloadedVersion, groupReleaseNotes } from "../desktopUpdate.logic";
 import { Button } from "../ui/button";
@@ -118,6 +118,7 @@ function UpdateDetailsDialog({
 }) {
   const state = useDesktopUpdateState();
   const runningCount = useAtomValue(runningThreadCountAtom);
+  const interruptedCount = useAtomValue(interruptedThreadCountAtom);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [confirming, setConfirming] = useState(false);
 
@@ -147,7 +148,7 @@ function UpdateDetailsDialog({
         } · ${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
 
   const restart = () => {
-    if (runningCount > 0) {
+    if (interruptedCount > 0) {
       setConfirming(true);
       return;
     }
@@ -215,9 +216,9 @@ function UpdateDetailsDialog({
           {confirming ? (
             <div className="flex flex-wrap items-center justify-end gap-2" role="alertdialog">
               <p className="text-xs text-muted-foreground">
-                {runningCount === 1
+                {interruptedCount === 1
                   ? "1 chat is still working. It stops if you restart now."
-                  : `${runningCount} chats are still working. They stop if you restart now.`}
+                  : `${interruptedCount} chats are still working. They stop if you restart now.`}
               </p>
               <LiveCommandList />
               <Button

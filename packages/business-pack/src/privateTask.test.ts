@@ -54,6 +54,20 @@ describe("maskCard and unmaskCard", () => {
     assert.notInclude(restored, "private:");
   });
 
+  it("takes custom property values out of Home and brings them back", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      const card = CARD.replace(
+        "assignee: ada-owner\n",
+        'x_price: "900"\nassignee: ada-owner\nx_tags:\n  - hushed\n  - big\n',
+      ).replaceAll("\n", eol);
+      const masked = maskCard(card, { slug: "deals", name: "Deals" })!;
+      assert.notMatch(masked, /x_|900|hushed|big/);
+      assert.include(masked, "assignee: ada-owner");
+      const restored = unmaskCard(masked, card)!;
+      assert.include(restored, `x_price: "900"${eol}x_tags:${eol}  - hushed${eol}  - big${eol}`);
+    }
+  });
+
   it("keeps Windows line endings and refuses a card with no frontmatter", () => {
     const masked = maskCard(CARD.replaceAll("\n", "\r\n"), { slug: "deals", name: "Deals" })!;
     assert.notInclude(masked.replaceAll("\r\n", ""), "\n");

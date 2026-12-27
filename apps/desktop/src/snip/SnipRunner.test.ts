@@ -1,6 +1,6 @@
 import { assert, it } from "vite-plus/test";
 
-import type { SnipFrame } from "./SnipCompose.ts";
+import type { SnipCapture, SnipFrame } from "./SnipCompose.ts";
 import type { SnipDisplay, SnipWindow } from "./SnipGeometry.ts";
 import { reconcileDisplays, runSnip, type SnipRunnerDeps } from "./SnipRunner.ts";
 
@@ -20,6 +20,12 @@ const windows: ReadonlyArray<SnipWindow> = [
   { id: 7, title: "App", bounds: { x: 10, y: 10, width: 40, height: 30 } },
 ];
 
+const capture = (width: number, height: number, fill: number): SnipCapture => ({
+  width,
+  height,
+  frame: Promise.resolve({ width, height, bgra: Buffer.alloc(width * height * 4, fill) }),
+});
+
 function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pick">) {
   const calls = {
     saved: [] as Buffer[],
@@ -30,12 +36,12 @@ function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pic
   const deps: SnipRunnerDeps = {
     displays: [left, right],
     captureFrames: async () =>
-      new Map<number, SnipFrame>([
-        [1, { width: 100, height: 80, bgra: Buffer.alloc(100 * 80 * 4, 1) }],
-        [2, { width: 200, height: 160, bgra: Buffer.alloc(200 * 160 * 4, 2) }],
+      new Map([
+        [1, capture(100, 80, 1)],
+        [2, capture(200, 160, 2)],
       ]),
-    listWindows: () => windows,
-    encodePng: (frame) => {
+    listWindows: async () => windows,
+    encodePng: async (frame) => {
       calls.encoded.push(frame);
       return Buffer.from("png-bytes");
     },
@@ -57,7 +63,6 @@ function makeDeps(overrides: Partial<SnipRunnerDeps> & Pick<SnipRunnerDeps, "pic
 it("saves the hovered window when the user clicks", async () => {
   const { deps, calls } = makeDeps({
     pick: async ({ session }) => {
-      session.command("toggle-window", { x: 20, y: 20 });
       session.move({ x: 20, y: 20 });
       session.down({ x: 20, y: 20 });
       return session.up({ x: 20, y: 20 }) ?? session.cancel();
@@ -159,9 +164,7 @@ it("trusts the captured frame size when the reported display size is off by roun
     physicalBounds: { x: 0, y: 0, width: 3843, height: 2160 },
     scaleFactor: 3,
   };
-  const frames = new Map<number, SnipFrame>([
-    [3, { width: 3840, height: 2160, bgra: Buffer.alloc(0) }],
-  ]);
+  const frames = new Map([[3, { width: 3840, height: 2160 }]]);
   const [fixed] = reconcileDisplays([odd], frames);
   assert.deepStrictEqual(fixed?.physicalBounds, { x: 0, y: 0, width: 3840, height: 2160 });
 });

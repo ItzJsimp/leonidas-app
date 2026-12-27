@@ -5,6 +5,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group"
 import { cn } from "~/lib/utils";
 import { formatThreadFindCount } from "./threadFind";
 import { THREAD_DETAILS_CARD_GAP } from "./threadDetailsCardLayout";
+import { Tip } from "~/components/twoState/Tip";
 
 interface ThreadFindBarProps {
   readonly open: boolean;
@@ -100,27 +101,33 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
               Retry
             </Button>
           ) : null}
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label="Previous match"
-            disabled={navigationDisabled}
-            onClick={props.onPrevious}
-          >
-            <ChevronUpIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label="Next match"
-            disabled={navigationDisabled}
-            onClick={props.onNext}
-          >
-            <ChevronDownIcon />
-          </Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Close find" onClick={props.onClose}>
-            <XIcon />
-          </Button>
+          <Tip text="Previous match (Shift+Enter)">
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Previous match"
+              disabled={navigationDisabled}
+              onClick={props.onPrevious}
+            >
+              <ChevronUpIcon />
+            </Button>
+          </Tip>
+          <Tip text="Next match (Enter)">
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Next match"
+              disabled={navigationDisabled}
+              onClick={props.onNext}
+            >
+              <ChevronDownIcon />
+            </Button>
+          </Tip>
+          <Tip text="Close find (Esc)">
+            <Button size="icon-xs" variant="ghost" aria-label="Close find" onClick={props.onClose}>
+              <XIcon />
+            </Button>
+          </Tip>
         </InputGroupAddon>
       </InputGroup>
     </div>

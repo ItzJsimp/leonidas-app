@@ -75,7 +75,6 @@ import {
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
 import {
-  AdvancedOnly,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
@@ -3702,7 +3701,6 @@ export function ConnectionsSettings() {
                   ) : null
                 }
               >
-                <LocalEnvironmentSetting />
                 {canManageLocalBackend ? (
                   <SettingsRow
                     title="Version"
@@ -3783,6 +3781,7 @@ export function ConnectionsSettings() {
                     />
                   </details>
                 ) : null}
+                <LocalEnvironmentSetting />
               </SettingsSection>
             </div>
           ) : null}
@@ -4258,9 +4257,7 @@ export function ConnectionsSettings() {
       ) : null}
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
       {renderPrimarySettings("access")}
-      <AdvancedOnly>
-        <GitHubRoutingSettings environments={loadBalancingEnvironments} />
-      </AdvancedOnly>
+      <GitHubRoutingSettings environments={loadBalancingEnvironments} />
     </SettingsPageContainer>
   );
 }

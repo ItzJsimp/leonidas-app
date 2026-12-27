@@ -16,7 +16,22 @@ import { usePortalContainer } from "./portal-container";
 // Base UI's default, restated because a padding object zeroes the sides it omits.
 const COLLISION_PADDING = 5;
 
-const TooltipProvider = TooltipPrimitive.Provider;
+/**
+ * Mounted once at the app root. After one tooltip shows, the next one opens
+ * without a wait, until 400 ms pass with no tooltip open.
+ */
+const TooltipGroup = TooltipPrimitive.Provider;
+
+type TooltipDelays = Pick<TooltipPrimitive.Provider.Props, "delay" | "closeDelay">;
+const TooltipDelayContext = createContext<TooltipDelays>({});
+
+/**
+ * Sets the delays of one area. A nested Base UI provider would split the app group.
+ * `timeout` belongs to the app group, so it has no effect here.
+ */
+function TooltipProvider({ delay, closeDelay, children }: TooltipPrimitive.Provider.Props) {
+  return <TooltipDelayContext value={{ delay, closeDelay }}>{children}</TooltipDelayContext>;
+}
 
 type TooltipActionsRef = RefObject<TooltipPrimitive.Root.Actions | null>;
 
@@ -83,7 +98,13 @@ function Tooltip<Payload>(props: TooltipPrimitive.Root.Props<Payload>) {
   );
 }
 
-function TooltipTrigger(props: TooltipPrimitive.Trigger.Props) {
+function TooltipTrigger(triggerProps: TooltipPrimitive.Trigger.Props) {
+  const area = use(TooltipDelayContext);
+  const props = {
+    ...triggerProps,
+    delay: triggerProps.delay ?? area.delay,
+    closeDelay: triggerProps.closeDelay ?? area.closeDelay,
+  };
   const tracker = use(TooltipScrollContext);
   const actionsRef = use(TooltipHoverContext);
   if (!tracker || !actionsRef) {
@@ -163,4 +184,11 @@ function TooltipPopup({
   );
 }
 
-export { TooltipProvider, Tooltip, TooltipTrigger, TooltipPopup, TooltipScrollDismissArea };
+export {
+  TooltipGroup,
+  TooltipProvider,
+  Tooltip,
+  TooltipTrigger,
+  TooltipPopup,
+  TooltipScrollDismissArea,
+};
