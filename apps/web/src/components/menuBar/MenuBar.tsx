@@ -2,6 +2,8 @@ import { useLayoutEffect, useEffect, useState } from "react";
 
 import { isElectron } from "../../env";
 import { isMacPlatform } from "../../lib/utils";
+import { useProjectsFirst } from "../projectChat/useProjectChat";
+import { HistoryButtons } from "../twoState/HistoryButtons";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { MENUS } from "./menuBar.logic";
@@ -14,6 +16,7 @@ export function MenuBar() {
   const [hidden, setHidden] = useMenuBarHidden();
   const [openId, setOpenId] = useState<string | null>(null);
   const isMac = isMacPlatform(navigator.platform);
+  const projectsFirst = useProjectsFirst();
 
   // A lone Alt press toggles the bar. Alt with another key (Alt+Tab, shortcuts) does not.
   useEffect(() => {
@@ -62,6 +65,8 @@ export function MenuBar() {
         paddingRight: isElectron && !isMac ? "9rem" : "0.5rem",
       }}
     >
+      {/* The main column has its own pair next to its menu button. */}
+      {projectsFirst ? null : <HistoryButtons />}
       {MENUS.map((menu) => (
         <Menu
           key={menu.id}

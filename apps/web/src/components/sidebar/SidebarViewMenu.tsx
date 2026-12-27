@@ -60,8 +60,6 @@ export function SidebarViewMenu(props: {
   anchor: RefObject<HTMLDivElement | null>;
   sortOrder: SidebarThreadSortOrder;
   onSortOrderChange: (order: SidebarThreadSortOrder) => void;
-  /** The main column has one row style, so the row options that change nothing stay out. */
-  calm?: boolean;
 }) {
   const view = useSidebarViewStore((store) => store.view);
   const setView = useSidebarViewStore((store) => store.setView);
@@ -167,31 +165,29 @@ export function SidebarViewMenu(props: {
                 <Toggle value="expired">Expired</Toggle>
               </ToggleGroup>
             </div>
-            {props.calm ? null : (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">Row density</span>
-                <ToggleGroup
-                  aria-label="Row density"
-                  variant="segmented"
-                  size="segmented"
-                  value={[view.density]}
-                  onValueChange={(next) => {
-                    const value = next[0];
-                    if (value === "comfortable" || value === "compact") {
-                      setView({ density: value });
-                    }
-                  }}
-                >
-                  <Toggle value="comfortable">Comfortable</Toggle>
-                  <Toggle value="compact">Compact</Toggle>
-                </ToggleGroup>
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Row density</span>
+              <ToggleGroup
+                aria-label="Row density"
+                variant="segmented"
+                size="segmented"
+                value={[view.density]}
+                onValueChange={(next) => {
+                  const value = next[0];
+                  if (value === "comfortable" || value === "compact") {
+                    setView({ density: value });
+                  }
+                }}
+              >
+                <Toggle value="comfortable">Comfortable</Toggle>
+                <Toggle value="compact">Compact</Toggle>
+              </ToggleGroup>
+            </div>
           </div>
 
           <div className="flex flex-col gap-1 border-t border-border pt-2.5">
             <span className="text-2xs font-medium text-muted-foreground">Show on rows</span>
-            {SHOW_ROWS.filter(([key]) => !props.calm || key === "showTime").map(([key, label]) => (
+            {SHOW_ROWS.map(([key, label]) => (
               <label
                 key={key}
                 className="flex h-7 cursor-pointer items-center justify-between gap-2 rounded-sm px-0.5 text-xs text-foreground"

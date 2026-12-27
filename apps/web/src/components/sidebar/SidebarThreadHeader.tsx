@@ -6,7 +6,6 @@
 import type { EnvironmentId, SidebarThreadSortOrder } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import {
-  ChevronLeftIcon,
   CheckCheckIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
@@ -87,8 +86,8 @@ export interface SidebarThreadHeaderProps {
   /** Where Review old chats may run. Without a project folder the item stays out. */
   sweep: { readonly environmentId: EnvironmentId | null; readonly cwd: string | null };
   onNewProject: () => void;
-  /** Set in the main column, which has its own New chat and tabs above this list: the way back. */
-  onBack?: (() => void) | undefined;
+  /** Set in the main column, which has its own New chat and tabs above this list. */
+  inColumn?: boolean;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -127,7 +126,7 @@ export function SidebarThreadHeader({
   onToggleCollapseAllSections,
   sweep,
   onNewProject,
-  onBack,
+  inColumn = false,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -162,26 +161,8 @@ export function SidebarThreadHeader({
 
   return (
     <div className="flex flex-col gap-3">
-      {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className={cn(
-            PANEL_ROW_CLASS,
-            "mt-3 -mb-1 cursor-pointer text-sidebar-muted-foreground hover:text-sidebar-foreground max-sm:h-11 pointer-coarse:h-11",
-          )}
-        >
-          <ChevronLeftIcon aria-hidden className={PANEL_ROW_ICON_CLASS} />
-          Back to projects
-        </button>
-      ) : null}
       {/* Top utility bar: Search + Filter + More above a hairline divider. */}
-      <div
-        className={cn(
-          "flex items-center gap-1.5",
-          !onBack && "border-b border-sidebar-border/65 pb-3",
-        )}
-      >
+      <div className="flex items-center gap-1.5 border-b border-sidebar-border/65 pb-3">
         <div
           ref={searchFieldRef}
           data-snow-cap="field"
@@ -310,7 +291,7 @@ export function SidebarThreadHeader({
                   <span>Starred</span>
                 </span>
               </MenuCheckboxItem>
-              {onBack === undefined && pinnable.length > 0 ? (
+              {!inColumn && pinnable.length > 0 ? (
                 <MenuSub>
                   <MenuSubTrigger>
                     <PencilIcon />
@@ -380,7 +361,7 @@ export function SidebarThreadHeader({
       </div>
 
       {/* New chat and pinned rail tabs below the top utility divider. */}
-      {onBack ? null : (
+      {inColumn ? null : (
         <div
           data-sidebar-nav-block=""
           className="flex flex-col gap-0.5 border-b border-sidebar-border/70 pb-2.5"
@@ -434,7 +415,6 @@ export function SidebarThreadHeader({
         anchor={searchFieldRef}
         sortOrder={sortOrder}
         onSortOrderChange={onSortOrderChange}
-        calm={onBack !== undefined}
       />
       {sweepOpen && sweep.environmentId && sweep.cwd ? (
         <ThreadSweepDialog

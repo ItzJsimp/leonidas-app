@@ -24,11 +24,18 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { installDesktopUpdate } from "../desktopUpdate.actions";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
+  bringsApprovedChange,
   localChangeRepair,
   readyLocalBuild,
   resolveLocalApply,
   SAFE_POINT_LIMIT_MS,
 } from "./localBuild.logic";
+import {
+  HOLD_CHECK_MS,
+  noteRestartCommands,
+  restartHoldStep,
+  useRestartHoldStore,
+} from "./restartHold";
 
 const TICK_MS = 1_000;
 const PAUSE_POLL_MS = 2_000;
@@ -40,18 +47,21 @@ const REPAIRS_KEY = "leonidas-local-build-repairs";
 export const useLocalRestartStore = create<{
   readonly phase: "idle" | "pausing" | "asking" | "restarting";
   readonly waiting: ServerRestartPauseStatus["waiting"];
+  /** The owner pressed Restart now, so background commands do not delay it. */
+  readonly byHand: boolean;
   readonly set: (
     patch: Partial<{
       phase: "idle" | "pausing" | "asking" | "restarting";
       waiting: ServerRestartPauseStatus["waiting"];
+      byHand: boolean;
     }>,
   ) => void;
-}>()((set) => ({ phase: "idle", waiting: [], set: (patch) => set(patch) }));
+}>()((set) => ({ phase: "idle", waiting: [], byHand: false, set: (patch) => set(patch) }));
 
 /** The owner asked to apply the ready build now. Running agents reach a safe point first. */
 export function applyLocalBuild(applies: DesktopLocalBuild["applies"], runningCount: number): void {
   if (applies !== "reload" && runningCount > 0) {
-    useLocalRestartStore.getState().set({ phase: "pausing", waiting: [] });
+    useLocalRestartStore.getState().set({ phase: "pausing", waiting: [], byHand: true });
     return;
   }
   void installDesktopUpdate();
@@ -86,6 +96,7 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const lastInputAtRef = useRef(0);
   const triedRef = useRef<string | null>(null);
+  const nextHoldCheckRef = useRef(0);
 
   const callPause = useStableCallback(
     async (action: "start" | "status" | "cancel"): Promise<ServerRestartPauseStatus | null> => {
@@ -105,7 +116,7 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
     await installDesktopUpdate();
     window.setTimeout(() => {
       void callPause("cancel");
-      setRestart({ phase: "idle", waiting: [] });
+      setRestart({ phase: "idle", waiting: [], byHand: false });
     }, RESTART_GRACE_MS);
   });
 
@@ -128,25 +139,42 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
     });
   }, [callPause, setRestart]);
 
-  const tick = useStableCallback(() => {
+  const nextStep = useStableCallback(() => {
     const sha = state?.localUpdateSha;
-    if (sha === undefined || triedRef.current === sha) return;
-    if (useLocalRestartStore.getState().phase !== "idle") return;
+    if (sha === undefined || triedRef.current === sha) return null;
+    if (useLocalRestartStore.getState().phase !== "idle") return null;
+    const build = readyLocalBuild(state);
     const step = resolveLocalApply({
-      build: readyLocalBuild(state),
+      build,
       enabled,
       runningCount,
       idleMs: Date.now() - lastInputAtRef.current,
     });
-    if (step === null) return;
+    return build === null || step === null ? null : { sha, build, step };
+  });
+  const tick = useStableCallback(async () => {
+    let next = nextStep();
+    if (next === null) return;
+    if (next.step !== "reload") {
+      if (Date.now() < nextHoldCheckRef.current) return;
+      nextHoldCheckRef.current = Date.now() + HOLD_CHECK_MS;
+      const status = await callPause("status");
+      const hold = noteRestartCommands(status?.commands ?? [], Date.now());
+      const holdStep = restartHoldStep({ ...hold, approved: bringsApprovedChange(next.build) });
+      // The server took a moment: the owner may type again, or a newer build may be ready.
+      next = nextStep();
+      if (holdStep === "wait" || next === null) return;
+      if (holdStep === "pause") next = { ...next, step: "pause-agents" };
+    }
     // One automatic try for each build. The button in the rail tries again.
-    triedRef.current = sha;
-    if (step === "pause-agents") setRestart({ phase: "pausing", waiting: [] });
-    else if (step === "restart") void restart();
+    triedRef.current = next.sha;
+    if (next.step === "pause-agents") {
+      setRestart({ phase: "pausing", waiting: [], byHand: false });
+    } else if (next.step === "restart") void restart();
     else void installDesktopUpdate();
   });
   useEffect(() => {
-    const timer = window.setInterval(tick, TICK_MS);
+    const timer = window.setInterval(() => void tick(), TICK_MS);
     return () => window.clearInterval(timer);
   }, [tick]);
 
@@ -158,7 +186,11 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
     const poll = async () => {
       const status = await callPause("start");
       if (stopped) return;
-      if (status?.active && status.waiting.length === 0) {
+      const hold = noteRestartCommands(status?.commands ?? [], Date.now());
+      const commandsDone =
+        useLocalRestartStore.getState().byHand ||
+        restartHoldStep({ ...hold, approved: true }) === "go";
+      if (status?.active && status.waiting.length === 0 && commandsDone) {
         void restart();
         return;
       }
@@ -181,7 +213,10 @@ function ActiveCoordinator({ environmentId }: { readonly environmentId: Environm
   // Five minutes passed: name the slow agents and let the owner decide.
   useEffect(() => {
     if (phase !== "asking") return;
-    const names = useLocalRestartStore.getState().waiting.map((thread) => thread.title);
+    const names = [
+      ...useLocalRestartStore.getState().waiting.map((thread) => thread.title),
+      ...useRestartHoldStore.getState().commands.map((command) => command.label),
+    ];
     const toastId = toastManager.add(
       stackedThreadToast({
         type: "warning",

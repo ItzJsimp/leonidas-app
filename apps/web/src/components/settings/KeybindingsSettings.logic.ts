@@ -377,6 +377,8 @@ export function commandLabel(command: KeybindingCommand): string {
   if (command === "composer.sendAndNewThread") return "Message box: Send and start a new chat";
   if (command === "thread.steerQueuedMessage") return "Waiting messages: Send the first one now";
   if (command === "thread.editQueuedMessage") return "Waiting messages: Edit the last one";
+  if (command === "thread.recent.next") return "Recent chats: Next";
+  if (command === "thread.recent.previous") return "Recent chats: Previous";
   if (command === "thread.copyReference") return "Pull request: Copy link or chat ID";
   const usageMetric = METRIC_OPTIONS.find((option) => option.command === command);
   if (usageMetric) return `Usage: ${usageMetric.label}`;

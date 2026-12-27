@@ -60,7 +60,8 @@ import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import { openStuck, STUCK_ENABLED } from "./community/stuckStore";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
-import { usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { modelFallbackBannerItem, usageLimitsBannerItem } from "./chat/ComposerUsageLimits";
+import { newChatFallbackOf } from "./chat/newChatFallback";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 import * as Schema from "effect/Schema";
 import {
@@ -449,6 +450,7 @@ import { createPageScrollController, type PageScrollKey } from "./chat/pageScrol
 import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { DraftHeroDots } from "./chat/DraftHeroDots";
 import { DRAFT_HERO_GREETING_GAP, DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftStarters } from "./chat/DraftStarters";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { AnswerBlockActionsContext } from "./chat/answerBlocks/AnswerBlockActions";
@@ -516,9 +518,18 @@ import { useRepeatTipBanner } from "../teach/useRepeatTipBanner";
 import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
+import {
+  buildHandoffRequest,
+  continuedFromThreadId,
+  usePendingHandoffStore,
+} from "../lib/handoffToNewChat";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
 import { countHandoffTurns, useTurnHandoffBanner } from "./chat/turnHandoff";
-import { formatRelativeTimeLabel, formatRelativeTimeUntilLabel } from "../timestampFormat";
+import {
+  formatRelativeTimeLabel,
+  formatRelativeTimeUntilLabel,
+  formatUpcomingTimestamp,
+} from "../timestampFormat";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
 import {
@@ -1481,6 +1492,20 @@ export default function ChatView(props: ChatViewProps) {
           },
     [parentSubagentThread?.title, parentSubagentThreadRef],
   );
+  const continuedFromId = useMemo(() => {
+    const first = serverVisibleTurnItems.find(({ item }) => item.type === "user_message")?.item;
+    return first?.type === "user_message" ? continuedFromThreadId(first.text) : null;
+  }, [serverVisibleTurnItems]);
+  const continuedFromTitle = useThreadShell(
+    continuedFromId === null ? null : scopeThreadRef(environmentId, continuedFromId),
+  )?.title;
+  const continuedFromLink = useMemo(
+    () =>
+      continuedFromId === null
+        ? null
+        : { threadId: continuedFromId, title: continuedFromTitle ?? "Earlier chat" },
+    [continuedFromId, continuedFromTitle],
+  );
   const threadError = isServerThread
     ? (localServerError ?? serverRuntime?.lastError ?? null)
     : localDraftError;
@@ -1568,7 +1593,7 @@ export default function ChatView(props: ChatViewProps) {
     // The row only caps an open panel. A closed one must not re-render the chat when the rail resizes.
     container: activeRightPanelKind === null ? null : workspaceLayoutElement,
     // The Work panel is a list, so a Project chat starts with a narrow one.
-    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width:${activeThreadKey}`,
+    widthStorageKey: `t3code:${inProjectChat ? "project" : "preview"}-panel-width${settings.sharedPanelWidth ? "" : `:${activeThreadKey}`}`,
     defaultWidth: inProjectChat ? 360 : undefined,
   });
   const relationshipShells = useThreadRelationshipShells(isServerThread ? activeThreadRef : null);
@@ -4895,11 +4920,14 @@ export default function ChatView(props: ChatViewProps) {
     if (!interactionModeEnabled) return;
     handleInteractionModeChange(interactionMode === "plan" ? "default" : "plan");
   }, [handleInteractionModeChange, interactionMode, interactionModeEnabled]);
+  const insertStarterPrompt = (prompt: string) => {
+    composerRef.current?.insertTextAtEnd(prompt);
+  };
   const openProviderSetup = useCallback(
-    (instanceId: ProviderInstanceId) => {
+    (instanceId?: ProviderInstanceId) => {
       void navigate({
         to: "/settings/providers",
-        search: { environmentId, instanceId },
+        search: instanceId ? { environmentId, instanceId } : { environmentId },
       });
     },
     [environmentId, navigate],
@@ -7162,13 +7190,12 @@ export default function ChatView(props: ChatViewProps) {
   // Commands such as /compact and /goal clear run as their own turn. The draft
   // and its attachments stay local.
   const sendStandaloneCommand = useCallback(
-    async (text: string, failureMessage: string) => {
+    async (text: string, failureMessage: string, messageId = newMessageId()) => {
       if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return false;
       const context = readComposerSendSnapshot();
       if (!context.providerAvailable) return false;
 
       const threadId = activeThread.id;
-      const messageId = newMessageId();
       const createdAt = new Date().toISOString();
       sendInFlightRef.current = true;
       beginLocalDispatch();
@@ -7376,6 +7403,8 @@ export default function ChatView(props: ChatViewProps) {
       return null;
     }
     const commandRows = commandTasks(activeBackgroundTasks);
+    const otherItems = presentation.items.filter((item) => item.kind !== "command");
+    const onlyCommands = commandRows.length > 0 && otherItems.length === 0;
     // The Project chat lists each helper in the chat and in Work, so this line only counts them.
     const helpersOnly =
       inProjectChat && presentation.items.every((item) => item.childThreadId !== undefined);
@@ -7394,15 +7423,14 @@ export default function ChatView(props: ChatViewProps) {
           aria-hidden="true"
         />
       ),
-      // The rows below name each command in full, so the title only counts them.
-      title:
-        commandRows.length > 0 && commandRows.length === presentation.items.length
-          ? `${presentation.waiting ? "Waiting on" : "Running"} ${commandRows.length} ${commandRows.length === 1 ? "command" : "commands"}`
-          : helpersOnly
-            ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
-            : presentation.title,
-      // A single named item is already in the title.
-      // Commands show in full in the rows below, so the one-line list stays out.
+      // The rows below name each command, so the title says what the chat does.
+      title: onlyCommands
+        ? presentation.waiting
+          ? "Still working in the background"
+          : "Running in the background"
+        : helpersOnly
+          ? `Waiting on ${presentation.items.length} ${presentation.items.length === 1 ? "helper" : "helpers"}`
+          : presentation.title,
       children:
         commandRows.length > 0 ? (
           <BackgroundCommandRows
@@ -7411,12 +7439,15 @@ export default function ChatView(props: ChatViewProps) {
             threadId={activeThread.id}
           />
         ) : undefined,
-      description:
-        helpersOnly ||
-        commandRows.length > 0 ||
-        (presentation.items.length === 1 && presentation.items[0]?.childThreadId === undefined)
+      // A single named item is already in the title, and the rows name each command.
+      description: onlyCommands
+        ? presentation.waiting
+          ? "Continues when this is done"
+          : undefined
+        : helpersOnly ||
+            (presentation.items.length === 1 && otherItems[0]?.childThreadId === undefined)
           ? undefined
-          : presentation.items.map((item, index) => {
+          : otherItems.map((item, index) => {
               const childThreadId = item.childThreadId;
               return (
                 <Fragment key={item.taskId}>
@@ -7447,7 +7478,11 @@ export default function ChatView(props: ChatViewProps) {
             disabled={!canOperateThread || isStoppingBackgroundWork}
             onClick={() => void handleStopBackgroundWork()}
           >
-            {isStoppingBackgroundWork ? "Stopping..." : "Stop"}
+            {isStoppingBackgroundWork
+              ? "Stopping..."
+              : presentation.items.length > 1
+                ? "Stop all"
+                : "Stop"}
           </Button>
         ),
     };
@@ -7830,18 +7865,24 @@ export default function ChatView(props: ChatViewProps) {
     () => countHandoffTurns(serverProjection?.runs ?? []),
     [serverProjection?.runs],
   );
-  // A handoff starts a fresh session from a brief. It waits while a reply runs.
+  const handoffPending = usePendingHandoffStore((store) => routeThreadKey in store.pending);
+  // A handoff is a turn of its own, so it waits while a reply runs.
   const handoffUnavailable =
-    phase === "running" || !isServerThread || !activeThread || activeEnvironmentUnavailable;
-  const onHandoff = () => {
+    phase === "running" ||
+    !isServerThread ||
+    !activeThread ||
+    activeEnvironmentUnavailable ||
+    handoffPending;
+  const noteHandoffBusy = () => {
+    // A plain notice: the thread error banner would show this as an unknown error.
+    if (phase === "running")
+      toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
+  };
+  // Starts a fresh session from a short brief and stays in this chat (/compact).
+  const onHandoffInPlace = () => {
     if (!activeThread) return;
     const threadId = activeThread.id;
-    if (handoffUnavailable) {
-      // A plain notice: the thread error banner would show this as an unknown error.
-      if (phase === "running")
-        toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
-      return;
-    }
+    if (handoffUnavailable) return noteHandoffBusy();
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
@@ -7849,6 +7890,26 @@ export default function ChatView(props: ChatViewProps) {
         threadId,
         error instanceof Error ? error.message : "Could not hand off the chat.",
       );
+    });
+  };
+  const timelineSkills = activeProviderStatus
+    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
+    : EMPTY_PROVIDER_SKILLS;
+  // The agent writes the handoff in this chat. HandoffCoordinator then opens the new chat, unsent.
+  const onHandoff = () => {
+    if (!activeThreadRef) return;
+    if (handoffUnavailable) return noteHandoffBusy();
+    // A project has one Project chat, so its handoff cannot move to another chat.
+    if (inProjectChat) return onHandoffInPlace();
+    const messageId = newMessageId();
+    const { start, remove } = usePendingHandoffStore.getState();
+    start(activeThreadRef, messageId);
+    void sendStandaloneCommand(
+      buildHandoffRequest(timelineSkills.map((skill) => skill.name)),
+      "Could not start the handoff.",
+      messageId,
+    ).then((sent) => {
+      if (!sent) remove(activeThreadRef);
     });
   };
   const handleTurnHandoff = useCallback(
@@ -7882,12 +7943,57 @@ export default function ChatView(props: ChatViewProps) {
         : null,
     [reviewablePullRequests, routeThreadRef],
   );
+  const [dismissedFallbackDraftId, setDismissedFallbackDraftId] = useState<DraftId | null>(null);
+  const draftModelSelection = useComposerDraftStore((store) => {
+    const draft = draftId === null ? null : store.getComposerDraft(draftId);
+    return draft?.activeProvider
+      ? (draft.modelSelectionByProvider[draft.activeProvider] ?? null)
+      : null;
+  });
+  const modelFallbackBanner = useMemo(() => {
+    const limited = isServerThread ? null : newChatFallbackOf(draftId);
+    if (
+      limited === null ||
+      draftId === null ||
+      draftId === dismissedFallbackDraftId ||
+      draftModelSelection?.instanceId !== limited.fallback.instanceId ||
+      draftModelSelection.model !== limited.fallback.model
+    )
+      return null;
+    const nameOf = (selection: ModelSelection) =>
+      providerStatuses
+        .find((provider) => provider.instanceId === selection.instanceId)
+        ?.models.find((model) => model.slug === selection.model)?.name ?? selection.model;
+    return modelFallbackBannerItem({
+      fallbackModelName: nameOf(limited.fallback),
+      usualModelName: nameOf(limited.usual),
+      resetsAtLabel: limited.resetsAt && formatUpcomingTimestamp(limited.resetsAt, timestampFormat),
+      onUseUsual: () =>
+        setComposerDraftModelSelection(draftId, limited.usual, {
+          explicit: true,
+          replaceOptions: true,
+        }),
+      onDismiss: () => setDismissedFallbackDraftId(draftId),
+    });
+  }, [
+    dismissedFallbackDraftId,
+    draftId,
+    draftModelSelection,
+    isServerThread,
+    providerStatuses,
+    setComposerDraftModelSelection,
+    timestampFormat,
+  ]);
   const composerBannerItems = useMemo<
     Array<ComposerBannerStackItem | ComposerBannerStackContent>
   >(() => {
     // A stopped turn outranks a warning about the next one, so the pre-flight only fills an empty slot.
     const limitRecoveryItems = [
-      limitRecoveryBanner ?? quotaPreflightBanner ?? usageWarningBanner ?? uiVerificationBanner,
+      limitRecoveryBanner ??
+        modelFallbackBanner ??
+        quotaPreflightBanner ??
+        usageWarningBanner ??
+        uiVerificationBanner,
     ].filter((item) => item !== null);
     const backgroundWorkItems = [
       archiveRetroBannerItem,
@@ -7971,6 +8077,7 @@ export default function ChatView(props: ChatViewProps) {
     canWriteSourceControl,
     feedbackBannerItems,
     limitRecoveryBanner,
+    modelFallbackBanner,
     quotaPreflightBanner,
     usageWarningBanner,
     uiVerificationBanner,
@@ -8081,9 +8188,6 @@ export default function ChatView(props: ChatViewProps) {
     }),
     [composerRef, previewPanelOpen, terminalUiState.terminalOpen, routeKind, phase, view],
   );
-  const timelineSkills = activeProviderStatus
-    ? resolveProviderSkillsForCwd(activeProviderStatus, gitCwd)
-    : EMPTY_PROVIDER_SKILLS;
   const threadFindControlsRef = useRef<ThreadFindControls | null>(null);
   const [isThreadFindActive, setIsThreadFindActive] = useState(false);
   const openThreadFind = useCallback(() => threadFindControlsRef.current?.open(), []);
@@ -8879,6 +8983,7 @@ export default function ChatView(props: ChatViewProps) {
     onLightCopy,
     handoffUnavailable,
     onHandoff,
+    onHandoffInPlace,
   });
 
   const onResume = async () => {
@@ -11207,6 +11312,13 @@ export default function ChatView(props: ChatViewProps) {
           ) : null}
           <ChatHeader
             sessionCount={handoffSessionCount}
+            {...(isServerThread && canOperateThread
+              ? {
+                  onHandoff: composerContext.onHandoff,
+                  handoffDisabled: handoffUnavailable,
+                  handoffPending,
+                }
+              : {})}
             keepWarmControls={
               isServerThread ? (
                 <KeepWarmControl
@@ -11274,11 +11386,13 @@ export default function ChatView(props: ChatViewProps) {
             key={routeThreadKey}
             chatKey={routeThreadKey}
             session={handoffSessionCount}
+            offerWhenFull={settings.autoHandoff && !inProjectChat}
+            pending={handoffPending}
             contextWindow={usageSinceHandoff(
               activeContextWindow,
               briefHandoffs.at(-1)?.createdAt ?? null,
             )}
-            {...(handoffUnavailable ? {} : { onHandoff })}
+            {...(handoffUnavailable ? {} : { onHandoff: composerContext.onHandoff })}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -11426,6 +11540,7 @@ export default function ChatView(props: ChatViewProps) {
                       }
                       onOpenThread={onOpenRelatedThread}
                       parentThreadLink={paintOnlyDisplayedTimeline ? null : parentThreadLink}
+                      continuedFromLink={paintOnlyDisplayedTimeline ? null : continuedFromLink}
                       onForkFromRun={paintOnlyDisplayedTimeline ? async () => {} : onForkFromRun}
                       onRollbackCheckpoint={onTimelineRollbackCheckpoint}
                       supportsConversationRollback={
@@ -11548,6 +11663,9 @@ export default function ChatView(props: ChatViewProps) {
                           activeProjectRef={activeProjectRef}
                           activeProjectTitle={activeProject?.title ?? null}
                         />
+                        {draftId ? (
+                          <DraftStarters draftId={draftId} onPick={insertStarterPrompt} />
+                        ) : null}
                       </div>
                     </div>
                   ) : null}

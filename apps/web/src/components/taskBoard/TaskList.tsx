@@ -41,6 +41,8 @@ import { ChecklistBar, DueChip, PriorityBadge, StatusBadge } from "./TaskBadges"
 import { TruncatedText } from "../windows/shared/TruncatedText";
 import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
 import { PresenceChips } from "./TaskPresence";
+import { RowDropLine, RowMoveButtons } from "./TaskRowMove";
+import { useRowReorder, type RowMove } from "./useRowReorder";
 import { OwnerCell, ProjectChip, useLatest } from "./TaskRowParts";
 import {
   isOpen,
@@ -92,6 +94,10 @@ type RowProps = {
   /** True while any row is checked, so every checkbox stays visible. */
   readonly selecting: boolean;
   readonly onCheck: ((id: string) => void) | undefined;
+  /** Set on a phone under the Manual sort: the row shows move buttons. */
+  readonly onStep: ((id: string, direction: -1 | 1) => void) | undefined;
+  readonly canUp: boolean;
+  readonly canDown: boolean;
 };
 
 const TaskRow = memo(function TaskRow({
@@ -111,6 +117,9 @@ const TaskRow = memo(function TaskRow({
   checked,
   selecting,
   onCheck,
+  onStep,
+  canUp,
+  canDown,
 }: RowProps) {
   const open = isOpen(task);
   const done = task.status === "done";
@@ -137,6 +146,7 @@ const TaskRow = memo(function TaskRow({
   return (
     <div
       aria-busy={busy}
+      data-drag-row={task.id}
       ref={rowRef}
       onFocus={wake}
       // Swap in the live title before the press starts: a press on a node that a later render
@@ -246,6 +256,9 @@ const TaskRow = memo(function TaskRow({
           {relativeTime(task.updatedAt, now)}
         </span>
       </button>
+      {onStep ? (
+        <RowMoveButtons id={task.id} title={task.title} up={canUp} down={canDown} onStep={onStep} />
+      ) : null}
       <div className="shrink-0 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100">
         {live ? (
           <Menu>
@@ -358,6 +371,9 @@ export function TaskListView(props: {
   /** Folded and opened groups. The page keeps them so "Collapse all" reaches every view. */
   overrides: GroupOverrides;
   onOverridesChange: Dispatch<SetStateAction<GroupOverrides>>;
+  /** The tasks arrive in the Manual sort's order. */
+  manual: boolean;
+  onMoveRow: RowMove;
   context: TaskContext;
   actions: TaskActions;
   selectedId: string | null;
@@ -375,9 +391,23 @@ export function TaskListView(props: {
   const { overrides, onOverridesChange: setOverrides } = props;
 
   const groups = useMemo(
-    () => buildListGroups({ tasks, sections, groupBy, team: context.team, now: context.now }),
-    [tasks, sections, groupBy, context.team, context.now],
+    () =>
+      buildListGroups({
+        tasks,
+        sections,
+        groupBy,
+        team: context.team,
+        now: context.now,
+        manual: props.manual,
+      }),
+    [tasks, sections, groupBy, context.team, context.now, props.manual],
   );
+  const { touch, lineRef, step, ...reorder } = useRowReorder({
+    groups,
+    onMove: props.onMoveRow,
+    scroller: () => virtualRef.current?.getScrollableNode() ?? null,
+  });
+  const stepping = touch && props.manual;
   const projectNames = useMemo(() => projectNameIndex(context.projects), [context.projects]);
   // Inside a single project the chip on every row only repeats the page title.
   const singleProject = useMemo(
@@ -423,6 +453,7 @@ export function TaskListView(props: {
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (reorder.onKeyDown(event)) return;
     if (!NAV_KEYS.has(event.key) || !(event.target instanceof HTMLElement)) return;
     const currentId = event.target.closest("[data-row-id]")?.getAttribute("data-row-id");
     // Only rows take part; group headers and menus keep their own key handling.
@@ -449,6 +480,9 @@ export function TaskListView(props: {
     return <TasksEmpty icon={<ListIcon />} {...props.empty} />;
   }
 
+  // The first and last row of a group cannot move past it.
+  const firsts = new Set(groups.map((group) => group.tasks[0]?.id));
+  const lasts = new Set(groups.map((group) => group.tasks.at(-1)?.id));
   const renderItem = ({ item }: { item: ListItem }) =>
     item.kind === "header" ? (
       <GroupHeader
@@ -465,6 +499,9 @@ export function TaskListView(props: {
         now={context.now}
         onAction={runAction}
         onSelect={select}
+        onStep={stepping ? step : undefined}
+        canUp={!firsts.has(item.task.id)}
+        canDown={!lasts.has(item.task.id)}
         checked={props.checked?.has(item.task.id) ?? false}
         selecting={(props.checked?.size ?? 0) > 0}
         onCheck={props.onCheck}
@@ -481,7 +518,13 @@ export function TaskListView(props: {
 
   // Only the rows in view (plus a margin) are mounted; a 400-task board stays light to switch.
   return (
-    <div className="h-full min-h-0" onKeyDown={onKeyDown} ref={listRef} role="list">
+    <div
+      className={cn("relative h-full min-h-0", !touch && "select-none")}
+      onKeyDown={onKeyDown}
+      onPointerDown={reorder.onPointerDown}
+      ref={listRef}
+      role="list"
+    >
       <LegendList<ListItem>
         ref={virtualRef}
         className="h-full overflow-y-auto"
@@ -494,6 +537,7 @@ export function TaskListView(props: {
         renderItem={renderItem}
         stickyHeaderIndices={stickyHeaderIndices}
       />
+      <RowDropLine ref={lineRef} />
     </div>
   );
 }

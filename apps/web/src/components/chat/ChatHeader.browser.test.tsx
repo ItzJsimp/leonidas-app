@@ -56,3 +56,59 @@ it("keeps one goal dialog, with its text, while the header updates", async () =>
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
 });
+
+it("keeps the Handoff button clear of the title and the window buttons at every width", async () => {
+  await page.viewport(1700, 800);
+  const nativeInset = 138;
+  const layouts = [
+    { name: "side panel open", rightPanelOpen: true, nativeControlsInset: false, reserved: 0 },
+    { name: "browser", rightPanelOpen: false, nativeControlsInset: false, reserved: 224 },
+    {
+      name: "desktop",
+      rightPanelOpen: false,
+      nativeControlsInset: true,
+      reserved: 224 + nativeInset,
+    },
+  ];
+  for (const { name, reserved, ...layout } of layouts) {
+    const container = document.createElement("div");
+    container.style.setProperty("--workspace-native-controls-inset", `${nativeInset}px`);
+    container.style.display = "flex";
+    document.body.append(container);
+    await using screen = await render(
+      <ChatHeader
+        activeThreadEnvironmentId={environmentId}
+        activeThreadId={threadId}
+        activeThreadTitle={"Rework the onboarding flow and the release notes ".repeat(5)}
+        isServerThread
+        activeProject={null}
+        parentThreadLink={null}
+        onOpenThread={noop}
+        onNewThreadInProject={noop}
+        hostsShellCorner
+        onHandoff={noop}
+        {...layout}
+      />,
+      { container },
+    );
+    const header = container.firstElementChild as HTMLElement;
+    const title = header.querySelector("h2")!.closest("button")!;
+    const seen = new Set<string>();
+    for (let width = 160; width <= 1600; width += 40) {
+      container.style.width = `${width}px`;
+      const button = header.querySelector<HTMLElement>('button[aria-label="Handoff"]')!;
+      const box = button.getBoundingClientRect();
+      if (box.width === 0) {
+        seen.add("hidden");
+        continue;
+      }
+      seen.add(button.innerText.trim() === "" ? "icon" : "word");
+      const at = `${name} at ${width} px`;
+      expect(title.getBoundingClientRect().right, at).toBeLessThanOrEqual(box.left);
+      expect(header.querySelector("h2")!.offsetWidth, at).toBeGreaterThan(48);
+      expect(box.right, at).toBeLessThanOrEqual(header.getBoundingClientRect().right - reserved);
+    }
+    expect([...seen], name).toEqual(["hidden", "icon", "word"]);
+    expect(screen.container).toBe(container);
+  }
+});

@@ -228,15 +228,19 @@ export const make = Effect.gen(function* () {
       ),
   );
 
-  /** Auto handoff: a run just ended with a full context, so move the chat to a fresh session. */
+  /**
+   * Auto handoff for a Project chat: a run just ended with a full context, so start a fresh session.
+   * Any other chat gets an offer in the app instead, because its handoff opens a new chat.
+   */
   const handOffWhenFull = Effect.fn("IdleCompactionService.handOffWhenFull")(
     function* (threadId: ThreadId, run: { readonly id: RunId; readonly userMessageId: string }) {
-      if (!(yield* settings.getSettings).autoHandoff) return;
+      const { autoHandoff, projectChatEnabled } = yield* settings.getSettings;
+      if (!autoHandoff || !projectChatEnabled) return;
       // The brief and first turns of a handoff end runs too, and must not start another one.
       if (isHandoffBriefMessageId(run.userMessageId) || isHandoffTurnMessageId(run.userMessageId))
         return;
       const records = yield* projections.getThreadRecords(threadId, ["runs", "providerTurns"]);
-      if (records.thread.lineage.relationshipToParent === "subagent") return;
+      if (records.thread.projectChat !== true) return;
       if (contextUse(records) < AUTO_HANDOFF_MIN_CONTEXT_USE) return;
       yield* orchestrator.dispatch({
         type: "thread.handoff",

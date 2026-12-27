@@ -9,10 +9,11 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { captureMacSnip } from "./MacSnip.ts";
+import { listMacWindows } from "./MacWindowList.ts";
 import { makeSnipOverlay } from "./SnipOverlay.ts";
 import {
   captureSnipFrames,
+  copySnipPng,
   encodeSnipPng,
   isMacScreenRecordingBlocked,
   openMacScreenRecordingSettings,
@@ -20,9 +21,9 @@ import {
   readSnipDisplays,
   readSnipImage,
   saveSnipPng,
-  snipPngSize,
   snipThumbnailDataUrl,
 } from "./SnipElectron.ts";
+import type { SnipWindow } from "./SnipGeometry.ts";
 import { listSnipFiles, resolveSnipPath } from "./SnipLibrary.ts";
 import { runSnip } from "./SnipRunner.ts";
 import { loadWindowListApi, listVisibleWindows } from "./WindowList.ts";
@@ -83,53 +84,40 @@ export const layer = Layer.effect(
     const preloadPath = path.join(environment.dirname, "snip-overlay-preload.cjs");
     const running = yield* Ref.make(false);
 
-    // macOS uses the system selector (drag an area, Space for a window, Esc to cancel).
-    const startMac = Effect.gen(function* () {
-      if (isMacScreenRecordingBlocked()) {
+    const start = Effect.gen(function* () {
+      const platform = yield* HostProcess.Platform;
+      const mac = platform === "darwin";
+      if (!mac && !(yield* HostProcess.isWindows)) {
+        return yield* new DesktopSnipError({ operation: "unsupported" });
+      }
+      if (mac && isMacScreenRecordingBlocked()) {
         yield* Effect.promise(() => openMacScreenRecordingSettings().catch(() => undefined));
         return yield* new DesktopSnipError({ operation: "permission" });
-      }
-      if (yield* Ref.getAndSet(running, true)) return { status: "cancelled" as const };
-      const now = yield* Clock.currentTimeMillis;
-      return yield* Effect.tryPromise({
-        try: async (): Promise<DesktopSnipResult> => {
-          const png = await captureMacSnip();
-          if (png === null) return { status: "cancelled" };
-          const saved = await saveSnipPng(snipsDirectory, png, now).catch(() => ({
-            path: "",
-            name: "snip.png",
-          }));
-          return {
-            status: "saved",
-            path: saved.path,
-            name: saved.name,
-            ...snipPngSize(png),
-            dataUrl: `data:image/png;base64,${png.toString("base64")}`,
-          };
-        },
-        catch: (cause) => new DesktopSnipError({ operation: "capture", cause }),
-      }).pipe(Effect.ensuring(Ref.set(running, false)));
-    });
-
-    const start = Effect.gen(function* () {
-      if ((yield* HostProcess.Platform) === "darwin") return yield* startMac;
-      if (!(yield* HostProcess.isWindows)) {
-        return yield* new DesktopSnipError({ operation: "unsupported" });
       }
       // A second request while the overlay is open would stack overlays.
       if (yield* Ref.getAndSet(running, true)) return { status: "cancelled" as const };
       const now = yield* Clock.currentTimeMillis;
-      const overlay = makeSnipOverlay({ preloadPath });
+      const overlay = makeSnipOverlay({ preloadPath, mac });
       return yield* Effect.tryPromise({
         try: async () => {
-          const windowApi = await loadWindowListApi();
+          const displays = readSnipDisplays(platform);
+          let listWindows: () => ReadonlyArray<SnipWindow>;
+          if (mac) {
+            // Listed before the overlay opens, so it cannot pick itself.
+            const windows = await listMacWindows(displays);
+            listWindows = () => windows;
+          } else {
+            const windowApi = await loadWindowListApi();
+            listWindows = () => listVisibleWindows(windowApi);
+          }
           return await runSnip({
-            displays: readSnipDisplays(),
+            displays,
             captureFrames: captureSnipFrames,
-            listWindows: () => listVisibleWindows(windowApi),
+            listWindows,
             pick: overlay.pick,
             encodePng: encodeSnipPng,
             save: (png) => saveSnipPng(snipsDirectory, png, now),
+            copy: copySnipPng,
             release: overlay.release,
           });
         },

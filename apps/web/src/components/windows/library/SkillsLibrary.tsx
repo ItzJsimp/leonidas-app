@@ -20,7 +20,6 @@ import { SkillPage } from "./SkillPage";
 import {
   buildSkillHome,
   firstSentence,
-  jobLabel,
   skillRoot,
   mergeProviderSkills,
   missingReason,
@@ -103,7 +102,7 @@ function SkillRow(props: {
 
 const MINE_CARDS = 4;
 
-/** A skill as a card: job tile, name, first sentence, and a footer with the job and who made it. */
+/** A skill as a card: job tile, name, first sentence, and what it still needs. */
 function SkillCard(props: {
   readonly skill: ServerProviderSkill;
   readonly line: string;
@@ -127,10 +126,9 @@ function SkillCard(props: {
         {skill.displayName?.trim() || skill.name}
       </span>
       <span className="line-clamp-2 text-xs text-muted-foreground">{props.line}</span>
-      <span className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
-        <span className="truncate">{props.reason ?? jobLabel(skill)}</span>
-        <span>You</span>
-      </span>
+      {props.reason ? (
+        <span className="mt-auto truncate pt-1 text-xs text-muted-foreground">{props.reason}</span>
+      ) : null}
     </button>
   );
 }
@@ -216,7 +214,12 @@ export function SkillsLibrary(props: {
   const job =
     jobId === "mine"
       ? { label: "Made by you", skills: home.mine }
-      : home.jobs.find((tile) => tile.id === jobId);
+      : jobId === "setup"
+        ? {
+            label: "Needs setup",
+            skills: home.needsSetup,
+          }
+        : home.jobs.find((tile) => tile.id === jobId);
   const filtered: ReadonlyArray<ServerProviderSkill> | null =
     trimmed !== ""
       ? skillRows(skills, trimmed).flatMap((row) => byName.get(row.key) ?? [])
@@ -259,19 +262,31 @@ export function SkillsLibrary(props: {
     </ul>
   );
 
-  const counts = (
-    <>
-      {home.ready} ready
-      {home.mine.length > 0 ? ` · ${home.mine.length} made by you` : null}
-      {updateCount > 0 ? ` · ${updateCount} ${updateCount === 1 ? "update" : "updates"}` : null}
-      {home.needsSetup > 0 ? (
-        <>
-          {" · "}
-          <span className="text-warning-foreground">{home.needsSetup} needs setup</span>
-        </>
-      ) : null}
-    </>
-  );
+  const counts =
+    updateCount > 0 || home.needsSetup.length > 0 ? (
+      <span className="flex flex-wrap items-center gap-x-4">
+        {home.needsSetup.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setJobId("setup");
+            }}
+            className={cn(
+              "text-warning-foreground underline underline-offset-4 pointer-coarse:min-h-11",
+              ROW_FOCUS,
+            )}
+          >
+            {home.needsSetup.length} {home.needsSetup.length === 1 ? "needs" : "need"} setup
+          </button>
+        ) : null}
+        {updateCount > 0 ? (
+          <span>
+            {updateCount} {updateCount === 1 ? "update" : "updates"}
+          </span>
+        ) : null}
+      </span>
+    ) : null;
 
   const page = open?.page === true && selected !== undefined;
   return (

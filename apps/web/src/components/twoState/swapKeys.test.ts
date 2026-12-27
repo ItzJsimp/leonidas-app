@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { resolveShortcutCommand, type ShortcutEventLike } from "~/keybindings";
 
-import { swapAction, swapKeyLabel } from "./swapKeys";
+import { swapAction } from "./swapKeys";
 
 const press = (key: string, extra: Partial<ShortcutEventLike> = {}): ShortcutEventLike => ({
   key,
@@ -21,9 +21,7 @@ const resolve = (event: ShortcutEventLike, platform: string, turnRunning = false
   });
 
 describe("swap and split keys", () => {
-  it("swaps with Ctrl+Tab and with the web fallback Ctrl+Shift+.", () => {
-    expect(resolve(press("Tab"), "Win32")).toBe("layout.swap");
-    expect(resolve(press("Tab"), "MacIntel")).toBe("layout.swap");
+  it("swaps with Ctrl+Shift+.", () => {
     expect(resolve(press(">", { shiftKey: true, code: "Period" } as never), "Win32")).toBe(
       "layout.swap",
     );
@@ -73,12 +71,5 @@ describe("swapAction", () => {
     expect(swapAction({ mode: "single", show: "left", focused: null, lastThread: null })).toEqual({
       kind: "start",
     });
-  });
-});
-
-describe("swapKeyLabel", () => {
-  it("names the key the build can use", () => {
-    expect(swapKeyLabel(true)).toBe("Ctrl Tab");
-    expect(swapKeyLabel(false)).toBe("Ctrl Shift .");
   });
 });

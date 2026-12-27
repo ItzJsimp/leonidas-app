@@ -110,6 +110,8 @@ export function ProjectsCard() {
     <HomeCard tab="projects" tip="Projects in this workspace, without the scratch folder." stretch>
       {rows === null ? (
         <WidgetSkeleton />
+      ) : rows.length === 0 ? (
+        <WidgetEmpty>No projects yet.</WidgetEmpty>
       ) : (
         <div className="grid gap-3">
           <BigNumber
@@ -117,10 +119,8 @@ export function ProjectsCard() {
             unit={plural(rows.length, "project", "projects")}
             note={
               newest?.lastActivity
-                ? `Last active: ${newest.name} · ${changedLabel(newest.lastActivity, now)}`
-                : rows.length === 0
-                  ? "Add a project to start"
-                  : undefined
+                ? `Last active: ${changedLabel(newest.lastActivity, now)}`
+                : undefined
             }
           />
           {rows.length > 0 ? (
@@ -157,16 +157,13 @@ export function MemoryCard() {
       <HomeBody>
         {(home) => {
           const { total, bars } = areaBars(home.areas ?? []);
+          if (bars.length === 0) return <WidgetEmpty>No AIOS folder connected yet.</WidgetEmpty>;
           return (
             <div className="grid gap-3">
               <BigNumber
                 value={total}
                 unit={plural(total, "item", "items")}
-                note={
-                  bars.length === 0
-                    ? "No AIOS folder connected yet"
-                    : `Across ${bars.length} ${plural(bars.length, "area", "areas")}`
-                }
+                note={`Across ${bars.length} ${plural(bars.length, "area", "areas")}`}
               />
               {bars.length > 0 ? (
                 <ul className="grid gap-1.5">
@@ -204,6 +201,8 @@ export function AutomationsCard() {
         <WidgetError message="Your automations could not be read." onRetry={refresh} />
       ) : loading ? (
         <WidgetSkeleton />
+      ) : on === 0 && summary.needs.length === 0 ? (
+        <WidgetEmpty>Nothing runs by itself yet.</WidgetEmpty>
       ) : (
         <div className="grid gap-3">
           <BigNumber
@@ -212,7 +211,7 @@ export function AutomationsCard() {
             note={
               summary.next?.nextRunAt
                 ? `Next: ${summary.next.name} at ${timeOf(Date.parse(summary.next.nextRunAt))}`
-                : "Nothing is scheduled next"
+                : undefined
             }
           />
           {summary.needs.length > 0 ? (
@@ -237,11 +236,7 @@ export function AutomationsCard() {
                 <li className="pl-4 text-muted-foreground">+{summary.needs.length - 2} more</li>
               ) : null}
             </ul>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {on === 0 ? "Nothing runs by itself yet." : "Every automation ran fine."}
-            </p>
-          )}
+          ) : null}
         </div>
       )}
     </HomeCard>

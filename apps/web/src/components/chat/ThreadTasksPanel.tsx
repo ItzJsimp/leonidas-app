@@ -3,6 +3,7 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   ThreadId,
 } from "@t3tools/contracts";
+import { backgroundCommandText } from "@t3tools/shared/describeCommand";
 import type { FinishedBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronRightIcon, CircleCheckIcon, CircleXIcon } from "lucide-react";
@@ -120,8 +121,10 @@ export function ThreadTasksPanel(props: {
                         className="size-3 shrink-0 text-muted-foreground"
                       />
                     )}
-                    <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">
-                      {task.description ?? kindLabel(task.kind)}
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {task.kind === "command"
+                        ? backgroundCommandText(task).label
+                        : (task.description ?? kindLabel(task.kind))}
                     </span>
                   </li>
                 ))}

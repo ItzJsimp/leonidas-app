@@ -6,10 +6,13 @@ import type { ReactNode } from "react";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { MenuButton } from "~/components/menuBar/MenuButton";
 import { Button } from "~/components/ui/button";
+import { isElectron } from "~/env";
 import { shortcutLabelForCommand } from "~/keybindings";
+import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { toggleColumn } from "./columnToggle";
+import { HistoryButtons } from "./HistoryButtons";
 import { Tip } from "./Tip";
 
 function ColumnButton({
@@ -42,11 +45,18 @@ function ColumnButton({
   );
 }
 
-/** The top of the main column: the menus, search, and the button that hides the column. */
+/** The top of the main column: the menus, back and forward, search, and the button that hides it. */
 export function ColumnTop() {
   return (
-    <div className="flex h-[var(--workspace-topbar-height)] shrink-0 items-center px-2">
+    // Only this bar moves the window. A drag area over the whole column takes the clicks of chat rows.
+    <div
+      className={cn(
+        "flex h-[var(--workspace-topbar-height)] shrink-0 items-center px-2",
+        isElectron && "drag-region",
+      )}
+    >
       <MenuButton />
+      <HistoryButtons />
       <span className="flex-1" />
       <ColumnButton
         label="Search"

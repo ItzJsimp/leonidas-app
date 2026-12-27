@@ -17,3 +17,10 @@ Failed calls do not count as successful messages or creations. Waiting on a thre
 it finished, and an interrupt or cancellation request does not mean the thread stopped. When tool
 details are unavailable, summaries use a broader description instead of guessing how many threads
 were affected.
+
+## Choose which tool calls show
+
+**Settings → Chats → Show tool calls** sets which commands, file edits, searches and other tool
+calls stay in the chat. **All** is the default. **Only failed** shows a call while it runs and keeps
+it only when it fails. **None** hides every call. Questions, errors from the AI and visuals always
+show. Search in the chat shows every call while it is open.

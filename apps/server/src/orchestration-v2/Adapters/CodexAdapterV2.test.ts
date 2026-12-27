@@ -4793,7 +4793,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           assert.deepEqual(request?.notification, {
             source: { kind: "command" },
             outcome: "completed",
-            summary: `Command "${BG_COMMAND}" finished (exit 0)`,
+            summary: 'Command "Wait" finished (exit 0)',
             detail: BG_COMMAND,
           });
           assert.equal(

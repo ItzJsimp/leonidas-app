@@ -1445,7 +1445,6 @@ describe("composer and pull request shortcuts", () => {
     ["h", "composer.host"],
     ["e", "composer.effort"],
     ["a", "composer.mode"],
-    ["x", "composer.workspace"],
     ["g", "composer.branch"],
     ["l", "composer.previousWorktree"],
     ["c", "thread.copyReference"],

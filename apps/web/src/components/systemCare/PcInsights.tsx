@@ -3,7 +3,6 @@ import { CpuIcon, HardDriveIcon, LayoutGridIcon, MemoryStickIcon, MonitorIcon } 
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { Button } from "../ui/button";
 import { Card } from "./SystemCareCharts";
 import { isDiscreteGpu } from "@t3tools/shared/hardwareWatch";
 
@@ -127,7 +126,6 @@ export function CoreGrid(props: { loads: ReadonlyArray<number> }) {
   return (
     <div>
       <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-        <span>Each thread</span>
         <span className="tabular-nums">{props.loads.length} threads</span>
       </div>
       <div
@@ -396,52 +394,28 @@ const IMPACT_STYLE = {
   low: "bg-muted text-muted-foreground",
 } as const;
 
-/** Gains the readings already prove, each one click from an agent that fixes it. */
-export function QuickWinsCard(props: {
-  wins: ReadonlyArray<QuickWin>;
-  busy: boolean;
-  onTune: () => void;
-}) {
+/** Gains the readings already prove. Tune my PC, at the top of the page, fixes them. */
+export function QuickWinsCard(props: { wins: ReadonlyArray<QuickWin> }) {
   return (
-    <Card
-      title="Quick wins"
-      hint="Found in your readings. Tune my PC fixes them with you, one step at a time."
-      action={
-        props.wins.length > 0 ? (
-          <Button size="sm" disabled={props.busy} onClick={props.onTune}>
-            Fix these with an agent
-          </Button>
-        ) : null
-      }
-    >
-      {props.wins.length === 0 ? (
-        <div className="flex items-center gap-3 rounded-xl bg-muted/50 px-4 py-6 text-sm text-muted-foreground">
-          <span className="size-2.5 rounded-full bg-state" />
-          No easy wins found. Run Tune my PC for a full check with a speed test.
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {props.wins.map((win) => (
-            <li
-              key={win.id}
-              className="flex items-start gap-3 rounded-xl border bg-background/60 p-3"
+    <Card title="Quick wins" hint="Tune my PC fixes these with you, one step at a time.">
+      <ul className="divide-y">
+        {props.wins.map((win) => (
+          <li key={win.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+            <span
+              className={cn(
+                "mt-0.5 shrink-0 rounded-md px-2 py-0.5 text-2xs font-medium capitalize",
+                IMPACT_STYLE[win.impact],
+              )}
             >
-              <span
-                className={cn(
-                  "mt-0.5 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium uppercase",
-                  IMPACT_STYLE[win.impact],
-                )}
-              >
-                {win.impact}
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{win.title}</div>
-                <p className="text-xs text-muted-foreground">{win.detail}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              {win.impact}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{win.title}</div>
+              <p className="text-xs text-muted-foreground">{win.detail}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

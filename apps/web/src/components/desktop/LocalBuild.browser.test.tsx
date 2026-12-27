@@ -7,6 +7,7 @@ import { render } from "../../../test/render";
 import { UpdateReadyPill } from "../sidebar/UpdateReadyPill";
 import { SidebarProvider } from "../ui/sidebar";
 import { useLocalRestartStore } from "./LocalBuildCoordinator";
+import { useRestartHoldStore } from "./restartHold";
 import { UpdateDetailsDialogHost } from "./UpdateDetailsDialog";
 
 const change = {
@@ -104,6 +105,34 @@ describe("local build in the update button and window", () => {
     await page.screenshot({ path: "../../../.vitest/local-build-window.png" });
     await section.getByRole("button", { name: "Remove" }).first().click();
     expect(removeLocalChange).toHaveBeenCalledWith("sidebar");
+  });
+
+  it("names the commands that hold the restart", async () => {
+    useRestartHoldStore.setState({
+      commands: [{ threadId: "t1" as never, title: "Fix the tests", label: "Run tests" }],
+    });
+    await using _screen = await render(
+      <SidebarProvider>
+        <ul className="fixed bottom-4 left-4">
+          <UpdateReadyPill />
+        </ul>
+      </SidebarProvider>,
+    );
+    await page.getByRole("button", { name: /Update waits/ }).click();
+    await expect.element(page.getByText("Run tests")).toBeVisible();
+    await expect.element(page.getByText(/Restarts when this command is done/)).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Restart now" })).toBeVisible();
+    // The popover fades in, so let it settle for the picture.
+    await expect
+      .poll(
+        () =>
+          getComputedStyle(
+            document.querySelector('[aria-label="What changed in this local build"]')!,
+          ).opacity,
+      )
+      .toBe("1");
+    await page.screenshot({ path: "../../../.vitest/local-build-held.png" });
+    useRestartHoldStore.setState({ commands: [], sinceMs: null });
   });
 
   it("says which restart it waits for", async () => {

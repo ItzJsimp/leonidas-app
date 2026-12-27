@@ -348,6 +348,7 @@ import { resizeSnapShotSource } from "../../lib/snapShotSource";
 import { basenameOfPath } from "../../pierre-icons.helpers";
 import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import {
+  getBlockedSendNotice,
   getComposerPromptLengthValidationMessage,
   getComposerSubmissionValidationMessage,
   submitComposerDraft,
@@ -427,6 +428,7 @@ import { serverEnvironment } from "../../state/server";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   ComposerFooterModeControls,
+  ComposerContextActions,
   ComposerFooterPrimaryActions,
   runtimeModeOptions,
 } from "./LeoComposerFooterControls";
@@ -635,7 +637,7 @@ export interface ChatComposerProps {
     model: string,
     options?: { focusComposer?: boolean },
   ) => void;
-  onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+  onOpenProviderSetup: (instanceId?: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   toggleInteractionMode: () => void;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -758,6 +760,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onLightCopy,
     handoffUnavailable,
     onHandoff,
+    onHandoffInPlace,
   } = context;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
@@ -1711,14 +1714,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           type: "slash-command",
           command: "handoff",
           label: "/handoff",
-          description: "Continue in a fresh session that starts from a short brief",
+          description: "Write a handoff and open a new chat with it, ready to send",
         },
         {
           id: "slash:compact",
           type: "slash-command",
           command: "compact",
           label: "/compact",
-          description: "Hand off to a fresh session with a short brief",
+          description: "Shorten the chat memory and stay in this chat",
         },
         ...(planModeUiEnabled
           ? ([
@@ -2099,12 +2102,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const pendingPrimaryAction = null;
   const showResumeAction =
     canResume && !composerDraftHasUserContent(composerDraft) && !isEditingQueuedMessage;
+  const explainsBlockedSend =
+    environmentUnavailable === null &&
+    !projectSelectionRequired &&
+    (noProviderAvailable || sendDisabledReason !== null);
   const collapsedComposerPrimaryActionDisabled =
     phase === "running" ||
     isSendBusy ||
-    isSendDisabled ||
+    ((isSendDisabled || noProviderAvailable) && (!explainsBlockedSend || showResumeAction)) ||
     isConnecting ||
-    noProviderAvailable ||
     projectSelectionRequired ||
     environmentUnavailable !== null ||
     (!composerSendState.hasSendableContent && !showResumeAction);
@@ -3031,7 +3037,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           });
           if (applied) {
             setComposerHighlightedItemId(null);
-            if (!isSendBusy && !isConnecting) onHandoff();
+            if (!isSendBusy && !isConnecting) {
+              if (item.command === "handoff") onHandoff();
+              else onHandoffInPlace();
+            }
           }
           return;
         }
@@ -3176,6 +3185,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isConnecting,
       isSendBusy,
       onHandoff,
+      onHandoffInPlace,
       planModeUiEnabled,
       onUsageLimitsCommand,
       markSkillUsed,
@@ -3254,11 +3264,31 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
     ) => {
-      if (
-        noProviderAvailable ||
-        isSendDisabled ||
-        !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
-      ) {
+      const blocked = getBlockedSendNotice({
+        noProviderAvailable,
+        showProviderUnavailable,
+        sendDisabledReason,
+        providerSendBlockReason,
+      });
+      if (blocked) {
+        event?.preventDefault();
+        toastManager.add({
+          id: "composer-send-blocked",
+          type: "warning",
+          title: blocked.title,
+          description: blocked.description,
+          ...(blocked.offerAccountSettings
+            ? {
+                actionProps: {
+                  children: "Open AI account settings",
+                  onClick: () => onOpenProviderSetup(providerSetupInstanceId),
+                },
+              }
+            : {}),
+        });
+        return;
+      }
+      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
         event?.preventDefault();
         return;
       }
@@ -3323,8 +3353,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       onTypingGuardSend,
       blurMobileComposerAfterSend,
       environmentId,
-      isSendDisabled,
       noProviderAvailable,
+      showProviderUnavailable,
+      sendDisabledReason,
+      providerSendBlockReason,
+      providerSetupInstanceId,
+      onOpenProviderSetup,
       onSend,
       followUpBehavior,
       phase,
@@ -5847,6 +5881,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // Render
   // ------------------------------------------------------------------
+  const contextActions = (
+    <ComposerContextActions
+      activeVelocitySummary={context.velocity}
+      activeThreadTarget={routeKind === "server" ? routeThreadRef : null}
+      activeContextWindow={activeContextWindow}
+      activeThreadModelDisplayName={activeThreadModelDisplayName}
+      compactDisabled={compactDisabled || noProviderAvailable || isSendBusy || isConnecting}
+      compactDisabledReason={resolvedCompactDisabledReason}
+      {...(compactCommandAvailable ? { onCompactContext: compactThreadContext } : {})}
+      onLightCopy={onLightCopy}
+      lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
+      onHandoff={onHandoff}
+      handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
+    />
+  );
   const attachActions = showComposerAttachAction ? (
     <>
       <input
@@ -6242,6 +6291,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       data-chat-composer-transition-actions="true"
                       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-64"
                       disabled={collapsedComposerPrimaryActionDisabled}
+                      aria-disabled={explainsBlockedSend || undefined}
                       aria-label={collapsedComposerPrimaryActionLabel}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={(event) => {
@@ -6990,25 +7040,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         modelBesideSend ? "min-w-0 flex-1" : "shrink-0",
                       )}
                     >
-                      {isMobileViewport || modelBesideSend ? null : attachActions}
-                      {showMobilePendingAnswerActions || modelBesideSend ? null : (
-                        <VoiceSlot host={voiceHost} />
+                      {modelBesideSend ? (
+                        <>
+                          {activeContextWindow ? contextActions : null}
+                          {composerControls}
+                        </>
+                      ) : isMobileViewport ? null : (
+                        attachActions
                       )}
+                      {showMobilePendingAnswerActions ? null : <VoiceSlot host={voiceHost} />}
+                      {modelBesideSend ? null : contextActions}
                       <ComposerFooterPrimaryActions
-                        modelControls={
-                          modelBesideSend ? (
-                            <>
-                              {composerControls}
-                              <VoiceSlot host={voiceHost} />
-                            </>
-                          ) : undefined
-                        }
                         compact={isComposerResting || isComposerPrimaryActionsCompact}
                         canOperateThread={canOperateThread}
-                        activeVelocitySummary={context.velocity}
-                        activeThreadTarget={routeKind === "server" ? routeThreadRef : null}
-                        activeContextWindow={activeContextWindow}
-                        activeThreadModelDisplayName={activeThreadModelDisplayName}
                         pendingAction={pendingPrimaryAction}
                         isRunning={phase === "running"}
                         canInterrupt={canInterrupt}
@@ -7039,6 +7083,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           noProviderAvailable ||
                           projectSelectionRequired
                         }
+                        explainsBlockedSend={explainsBlockedSend}
                         isPreparingWorktree={isPreparingWorktree}
                         hasSendableContent={composerSendState.hasSendableContent}
                         canResume={showResumeAction}
@@ -7052,17 +7097,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         compactBeforeSendTokens={props.resumeCompactionTokens}
                         keepFullHistory={props.keepFullHistory}
                         onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-                        compactDisabled={
-                          compactDisabled || noProviderAvailable || isSendBusy || isConnecting
-                        }
-                        compactDisabledReason={resolvedCompactDisabledReason}
-                        {...(compactCommandAvailable
-                          ? { onCompactContext: compactThreadContext }
-                          : {})}
-                        onLightCopy={onLightCopy}
-                        lightCopyDisabled={lightCopyUnavailable || isSendBusy || isConnecting}
-                        onHandoff={onHandoff}
-                        handoffDisabled={handoffUnavailable || isSendBusy || isConnecting}
                       />
                     </div>
                   </div>

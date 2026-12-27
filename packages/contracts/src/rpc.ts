@@ -100,6 +100,9 @@ import {
   TaskBoardRequestAnswerInput,
   TaskBoardCapSetInput,
   TaskBoardSavedView,
+  TaskBoardProperties,
+  TaskBoardPropertySetInput,
+  TaskProperty,
   TaskBoardViewsInput,
   TaskBoardViewsSetInput,
   AiosLimit,
@@ -870,6 +873,8 @@ export const WS_METHODS = {
   taskBoardProofReopen: "taskBoard.proofReopen",
   taskBoardViews: "taskBoard.views",
   taskBoardViewsSet: "taskBoard.viewsSet",
+  taskBoardProperties: "taskBoard.properties",
+  taskBoardPropertySet: "taskBoard.propertySet",
   aiosLimits: "aiosLimits.list",
   aiosLimitSet: "aiosLimits.set",
   voiceLimitGet: "voiceLimit.get",
@@ -2653,6 +2658,22 @@ const WsTaskBoardViewsSetRpc = defineWsRpc(WS_METHODS.taskBoardViewsSet, {
   category: "workspace",
   payload: TaskBoardViewsSetInput,
   success: Schema.Void,
+  error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsTaskBoardPropertiesRpc = defineWsRpc(WS_METHODS.taskBoardProperties, {
+  scope: AuthOrchestrationReadScope,
+  category: "workspace",
+  payload: AiosWorkspaceScopeInput,
+  success: TaskBoardProperties,
+  error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
+});
+
+const WsTaskBoardPropertySetRpc = defineWsRpc(WS_METHODS.taskBoardPropertySet, {
+  scope: AuthOrchestrationOperateScope,
+  category: "workspace",
+  payload: TaskBoardPropertySetInput,
+  success: Schema.Array(TaskProperty),
   error: Schema.Union([TaskBoardReadError, TaskBoardOperationError, EnvironmentAuthorizationError]),
 });
 
@@ -5319,6 +5340,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsTaskBoardCapSetRpc,
   WsTaskBoardViewsRpc,
   WsTaskBoardViewsSetRpc,
+  WsTaskBoardPropertiesRpc,
+  WsTaskBoardPropertySetRpc,
   WsAiosLimitsRpc,
   WsAiosLimitSetRpc,
   WsVoiceLimitGetRpc,

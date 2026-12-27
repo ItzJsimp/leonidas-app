@@ -30,6 +30,7 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
+import { AdvancedSettings } from "./AdvancedSettings";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { ReasoningEffortSettings } from "./ReasoningEffortSettings";
 import { SharedBrowserSetting } from "./SharedBrowserSetting";
@@ -68,52 +69,54 @@ export function WorktreeSubmodulesRow() {
     : null;
   if (!builder) return null;
   return (
-    <SettingsRow
-      serverScoped
-      settingKeys={["worktreeSubmodules"]}
-      mixed={mixedSubmodules}
-      {...searchableSetting("worktree-submodules")}
-      description={
-        isProjectScope
-          ? "How new separate copies in this project fill in git submodules."
-          : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
-      }
-      resetAction={
-        !isProjectScope && settings.worktreeSubmodules !== null ? (
-          <SettingResetButton
-            label="submodules for separate copies"
-            onClick={() => updateSettings({ worktreeSubmodules: null })}
-          />
-        ) : null
-      }
-      control={
-        <Select
-          value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
-          onValueChange={(value) => {
-            if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
-          }}
-        >
-          <SelectTrigger size="sm" aria-label="Submodules for separate copies">
-            <SelectValue>
-              {(value: string | null) =>
-                isWorktreeSubmodules(value)
-                  ? WORKTREE_SUBMODULES_LABELS[value]
-                  : unavailable
-                    ? "Unavailable"
-                    : "Mixed"
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {WORKTREE_SUBMODULES_LABELS[option]}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      }
-    />
+    <AdvancedSettings ids={["worktree-submodules"]}>
+      <SettingsRow
+        serverScoped
+        settingKeys={["worktreeSubmodules"]}
+        mixed={mixedSubmodules}
+        {...searchableSetting("worktree-submodules")}
+        description={
+          isProjectScope
+            ? "How new separate copies in this project fill in git submodules."
+            : "How new separate copies fill in git submodules. A project or its leonidas.json can use a different one."
+        }
+        resetAction={
+          !isProjectScope && settings.worktreeSubmodules !== null ? (
+            <SettingResetButton
+              label="submodules for separate copies"
+              onClick={() => updateSettings({ worktreeSubmodules: null })}
+            />
+          ) : null
+        }
+        control={
+          <Select
+            value={mixedSubmodules ? null : (effective?.worktreeSubmodules ?? null)}
+            onValueChange={(value) => {
+              if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="Submodules for separate copies">
+              <SelectValue>
+                {(value: string | null) =>
+                  isWorktreeSubmodules(value)
+                    ? WORKTREE_SUBMODULES_LABELS[value]
+                    : unavailable
+                      ? "Unavailable"
+                      : "Mixed"
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {WORKTREE_SUBMODULES_OPTIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {WORKTREE_SUBMODULES_LABELS[option]}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </AdvancedSettings>
   );
 }
 
@@ -154,6 +157,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   );
   const activeEntry = entries.find((entry) => entry.instanceId === selection?.instanceId);
   const mixedModel = useScopedSettingsMixed(["defaultModelSelection"]);
+  const mixedFallback = useScopedSettingsMixed(["fallbackModelSelection"]);
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
@@ -277,6 +281,61 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
     />
   );
+  const fallbackSelection = settings.fallbackModelSelection ?? selection;
+  const fallbackRow = (
+    <SettingsRow
+      serverScoped
+      settingKeys={["fallbackModelSelection"]}
+      mixed={mixedFallback}
+      {...searchableSetting("fallback-model")}
+      description="New chats use this model while the usual one has no usage left."
+      resetAction={
+        settings.fallbackModelSelection !== null ? (
+          <SettingResetButton
+            label="fallback model"
+            onClick={() => updateSettings({ fallbackModelSelection: null })}
+          />
+        ) : null
+      }
+      control={
+        fallbackSelection ? (
+          <ProviderModelPicker
+            environmentId={representative?.environmentId ?? null}
+            activeInstanceId={fallbackSelection.instanceId}
+            model={fallbackSelection.model}
+            lockedProvider={null}
+            instanceEntries={entries}
+            modelOptionsByInstance={getCustomModelOptionsByInstance(
+              settings,
+              providers,
+              fallbackSelection.instanceId,
+              fallbackSelection.model,
+            )}
+            triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+            {...(mixedFallback
+              ? { triggerLabel: "Mixed" }
+              : settings.fallbackModelSelection === null
+                ? { triggerLabel: "None" }
+                : {})}
+            getModelDisabledReason={modelDisabledReason}
+            onInstanceModelChange={(instanceId, model) => {
+              const reason = modelDisabledReason(instanceId, model);
+              if (reason)
+                toastManager.add({
+                  type: "error",
+                  title: "Fallback model not saved",
+                  description: reason,
+                });
+              else
+                updateSettings({ fallbackModelSelection: createModelSelection(instanceId, model) });
+            }}
+          />
+        ) : (
+          <span className="text-sm text-muted-foreground">No AI accounts yet</span>
+        )
+      }
+    />
+  );
   const workspaceRow = (
     <SettingsRow
       serverScoped
@@ -353,6 +412,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       ) : category === "general" ? (
         <>
           {modelRow}
+          {isProjectScope ? null : fallbackRow}
           <ReplyStyleSettingsRow />
           <SettingsRow
             serverScoped

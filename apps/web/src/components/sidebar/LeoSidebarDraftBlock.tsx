@@ -181,8 +181,6 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   expanded?: boolean;
   onToggleExpanded?: () => void;
   showProject?: boolean;
-  /** The main column: the heading lines up with the rows and draws no rule. */
-  calm?: boolean;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (draftId: DraftId, position: { x: number; y: number }) => void;
 }) {
@@ -251,9 +249,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
     : drafts.filter((draft) => draft.draftId === props.routeDraftId);
   return (
     <>
-      <li role="presentation" className={cn("list-none", !props.calm && "mx-0.5")}>
+      <li role="presentation" className="mx-0.5 list-none">
         <CollapsibleSectionHeader
-          variant={props.calm ? "panel" : "default"}
           expanded={expanded}
           onClick={props.onToggleExpanded}
           accessory={<span className="text-2xs font-normal tabular-nums">{drafts.length}</span>}

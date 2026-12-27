@@ -19,7 +19,7 @@ export const readyLocalBuild = (state: DesktopUpdateState | null): DesktopLocalB
     : null;
 
 /** True when the ready build brings a change the owner approved, not only landings from main. */
-const bringsApprovedChange = (build: DesktopLocalBuild) => {
+export const bringsApprovedChange = (build: DesktopLocalBuild) => {
   const ids = new Set(build.changes.map((change) => `${change.id}:${change.sha}`));
   return build.notes.some((note) => note.isNew && ids.has(note.id));
 };

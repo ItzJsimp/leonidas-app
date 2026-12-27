@@ -24,9 +24,11 @@ steer. Change it under **Queue: Send First Queued Message as Steer** in Keybindi
 Use `mod+shift+m` to choose a model and `mod+shift+h` to choose a host.
 To step a new thread to the next machine instead of opening the menu, bind
 **Composer: Cycle Host** in Keybindings. It has no default shortcut.
-Use `mod+shift+e` for effort, `mod+shift+a` for access mode, `mod+shift+x` for the
+Use `mod+shift+e` for effort, `mod+shift+a` for access mode, `mod+alt+x` for the
 workspace, and `mod+shift+g` for the Git branch. The workspace menu includes the
 current checkout, a new worktree, and the previous worktree when available.
+On the Windows and Mac apps, Ctrl+Shift+X (Cmd+Shift+X on Mac) starts a screen snip from any
+app. You can turn it off in Settings, under Screenshots.
 Use `mod+shift+l` to reuse the previous worktree directly.
 
 To change effort one step without opening the picker, bind
@@ -155,6 +157,14 @@ terminals so native undo keeps working there.
 
 `navigation.back` (`mod+[` by default) and `navigation.forward` (`mod+]`) move
 through the pages you have visited, like a browser's back and forward buttons.
+The arrows next to the menu button do the same.
+
+`thread.recent.next` (`ctrl+tab` in the desktop app) goes back to the last chat you
+used. Keep Ctrl down to see your recent chats, press Tab or `Shift+Tab` to move, and
+release Ctrl to open the chosen chat. Escape cancels. A browser keeps `ctrl+tab` for
+its own tabs, so bind another key there.
+
+`layout.swap` (`ctrl+shift+.`) moves between the Command Center and the chat.
 
 `chat.new` may ask you to choose a project when there is more than one.
 `chat.newLocal` skips that chooser. Both use your
