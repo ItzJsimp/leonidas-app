@@ -102,10 +102,12 @@ type TransformHandler = (code: string, id: string, options?: { moduleType?: stri
  * Use it only for a transform that reads nothing except its arguments. The salt must hold the tool
  * versions and the options of the plugin.
  */
-export async function cacheTransform(
-  pluginOrPromise: Plugin | Promise<Plugin>,
+export async function cacheTransform<
+  P extends { name: string; transform?: unknown; closeBundle?: unknown },
+>(
+  pluginOrPromise: P | Promise<P>,
   options: { readonly file: string; readonly salt: string },
-): Promise<Plugin> {
+): Promise<P> {
   const plugin = await pluginOrPromise;
   const transform = plugin.transform as unknown as { handler: TransformHandler };
   const original = transform.handler;
