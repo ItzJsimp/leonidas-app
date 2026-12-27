@@ -35,16 +35,27 @@ Delete `node_modules/.cache/leonidas` and `apps/web/node_modules/.cache/leonidas
 
 Wall seconds of a whole build, after a one-line change that brings one new approved change. Eight other approved changes were merged in. The smoke test passed in each run.
 
+The paired series alternates old and new builds, so both sides see the same load. It is the fair comparison.
+
 | Series                | Kind   | Runs                            | Median |
 | --------------------- | ------ | ------------------------------- | ------ |
+| Paired, old stager    | web    | 115.0, 95.3, 78.6, 90.5, 92.2   | 92.2   |
+| Paired, new           | web    | 11.3, 14.8, 8.9, 11.1, 9.2      | 11.1   |
+| Paired, old stager    | server | 87.2, 92.6, 80.6, 87.2, 84.2    | 87.2   |
+| Paired, new           | server | 9.3, 9.2, 9.5, 10.0, 9.1        | 9.3    |
 | Baseline (old stager) | web    | 104.4, 89.0, 114.8, 82.0, 111.5 | 104.4  |
 | Baseline (old stager) | server | 88.9, 140.6, 83.7, 78.6, 84.1   | 84.1   |
 | Final                 | web    | 18.1, 11.1, 21.1, 11.6, 24.3    | 18.1   |
 | Final                 | server | 14.7, 13.1, 11.3, 9.7, 9.2      | 11.3   |
 
-That is 5.8 times faster for web and 7.4 times for server. **The goal of 10 times is not proven.** The computer was busier in the final series: an old-style build of the owner's app took 181 s in the same minutes. On a quieter computer, three builds of each kind took 8.6 to 11.7 s for web, and 8.5 to 8.6 s for server once its merges were remembered. A comparison that alternates old and new builds is still open.
+**The paired series gives 8.3 times faster for web and 9.4 times for server. The goal of 10 times is not met.** The owner's app built during three of the old runs. The separate baseline and final series give 5.8 and 7.4 times, but the computer was much busier in the final series: an old-style build of the owner's app took 181 s in the same minutes.
 
-The step that blocks more speed is the smoke test. It starts the server twice and takes 5.1 s or more on a quiet computer.
+The step that blocks more speed is the smoke test. It starts the server twice and took 5.6 to 8.5 s in the paired series. A server change waits for it after a 2 s bundle. A web change runs it next to a web build of 6 to 8 s, so both must get shorter.
+
+### Output checks
+
+- **Cached against clean:** 1,083 files in `apps/server/dist` of a cached build and of a build with no cache are identical.
+- **Team release:** a release build of the old and the new code gives 2,490 files each. All match except 6 source maps. Those 6 hold random names that the bundler makes on each run, and they match without the names. The old code gives different maps from run to run too.
 
 ### Kept
 
