@@ -44,8 +44,20 @@ $global:stagerTestNoTag = $true
 if ((Run) -notmatch 'app build .*no commit v1.2.3') { throw 'A missing tag must need an app build.' }
 $global:stagerTestNoTag = $false
 
-# Approved changes: approve, update, order, remove.
+# A task with the Windows default priority gets normal disk priority, and nothing else changes.
 . "$PSScriptRoot/lib/LocalRuntime.ps1"
+$probe = "Leonidas-priority-test-$PID"
+Register-ScheduledTask -TaskName $probe -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit') -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 50)) | Out-Null
+try {
+    if ((Get-ScheduledTask $probe).Settings.Priority -ne 7) { throw 'Windows no longer gives a task priority 7, so this repair may not be needed.' }
+    Repair-TaskPriority $probe
+    $fixed = Get-ScheduledTask $probe
+    if ($fixed.Settings.Priority -ne 4) { throw 'A task with low disk priority must be repaired.' }
+    if ($fixed.Settings.ExecutionTimeLimit -ne 'PT50M' -or $fixed.Actions[0].Arguments -ne '/c exit') { throw 'The repair must keep the rest of the task.' }
+    Repair-TaskPriority "$probe-missing"
+} finally { Unregister-ScheduledTask -TaskName $probe -Confirm:$false }
+
+# Approved changes: approve, update, order, remove.
 $root = Join-Path $state 'local-runtime'
 $global:stagerTestDiff = @()
 $set = "$PSScriptRoot/Set-LocalChange.ps1"

@@ -42,6 +42,9 @@ if ($repo -ne $runner) {
     & $script @PSBoundParameters
     exit $LASTEXITCODE
 }
+if (-not $DryRun) { try { Repair-TaskPriority $taskName } catch { Write-Warning "The task priority did not change: $_" } }
+# Builds and landings give way to the apps in use. This lowers the CPU priority only, not the disk priority.
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 # Kept for people who read the main checkout. ff-only never discards local work: it just fails.
 git -C $main merge --ff-only -q origin/main 2>&1 | Out-Null
 
