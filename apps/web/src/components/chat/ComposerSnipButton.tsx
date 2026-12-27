@@ -2,6 +2,7 @@ import type { DesktopRecentSnip } from "@t3tools/contracts";
 import { ScissorsIcon } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { getDesktopSnipBridge, snipResultToFile } from "~/lib/desktopSnip";
 import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
@@ -85,15 +86,15 @@ export function useDesktopSnips(
 
 export const ComposerSnipButton = memo(function ComposerSnipButton({
   onSnip,
-  shortcutLabel,
 }: {
   readonly onSnip: (file: File) => void;
-  readonly shortcutLabel?: string | null;
 }) {
   const { available, busy, snip } = useDesktopSnips(onSnip);
+  const hotkey = useClientSettings((settings) => settings.snipShortcutEnabled);
   if (!available) return null;
 
-  const label = shortcutLabel ? `Snip the screen (${shortcutLabel})` : "Snip the screen";
+  const keys = /mac/i.test(navigator.platform) ? "Cmd+Shift+X" : "Ctrl+Shift+X";
+  const label = hotkey ? `Snip the screen (${keys})` : "Snip the screen";
   return (
     <Tooltip open={busy ? false : undefined}>
       <TooltipTrigger

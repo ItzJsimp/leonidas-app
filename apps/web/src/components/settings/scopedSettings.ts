@@ -489,3 +489,20 @@ export async function persistScopedSettingsPatch(
     savedEnvironmentCount: savedEnvironments.length,
   };
 }
+
+/**
+ * Why a locked settings control cannot change. A lost connection comes before a missing
+ * permission. Null when the app has no computer at all.
+ */
+export function lockedSettingReason(input: {
+  readonly connected: boolean;
+  readonly hasChosenComputer: boolean;
+  /** Connected computers that refuse the change. */
+  readonly refusedBy: string;
+}): string | null {
+  if (input.connected)
+    return `This connection lacks permission to change settings on ${input.refusedBy}.`;
+  return input.hasChosenComputer
+    ? "Connect the chosen computer again to change this setting."
+    : null;
+}

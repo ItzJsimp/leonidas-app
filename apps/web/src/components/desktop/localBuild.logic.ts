@@ -9,14 +9,17 @@ export const SAFE_POINT_LIMIT_MS = 5 * 60 * 1_000;
 
 type LocalChange = DesktopLocalBuild["changes"][number];
 
-/** The staged local build waiting to apply. A downloaded team release goes first. */
+/**
+ * The staged local build waiting to apply. A downloaded team release goes first. This reads
+ * downloadedVersion and not the status, because each routine check hides the "downloaded" status for a second.
+ */
 export const readyLocalBuild = (state: DesktopUpdateState | null): DesktopLocalBuild | null =>
-  state?.localUpdateSha !== undefined && state.status !== "downloaded"
+  state?.localUpdateSha !== undefined && state.downloadedVersion === null
     ? (state.localBuild ?? null)
     : null;
 
 /** True when the ready build brings a change the owner approved, not only landings from main. */
-const bringsApprovedChange = (build: DesktopLocalBuild) => {
+export const bringsApprovedChange = (build: DesktopLocalBuild) => {
   const ids = new Set(build.changes.map((change) => `${change.id}:${change.sha}`));
   return build.notes.some((note) => note.isNew && ids.has(note.id));
 };

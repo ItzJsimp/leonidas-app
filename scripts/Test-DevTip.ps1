@@ -43,6 +43,11 @@ $vp = Join-Path $Worktree 'node_modules/.bin/vp.cmd'
 # process tree by the PID we started, then report no result. 2026-12-01: one hung run blocked every entry.
 $TestRunMinutes = 40
 function Invoke-VitestLimited([string]$report, [string[]]$files) {
+    # Every web test run claims the e2e ports, so a run in another worktree would stop this one at startup.
+    $ports = foreach ($i in 1, 2) { [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0) }
+    $ports | ForEach-Object Start
+    $env:LEONIDAS_E2E_BROWSER_PORT, $env:LEONIDAS_E2E_SERVER_PORT = $ports | ForEach-Object { $_.LocalEndpoint.Port }
+    $ports | ForEach-Object Stop
     $log = [System.IO.Path]::GetTempFileName()
     try {
         $run = Start-Process -FilePath $vp -ArgumentList (@('test', 'run', '--reporter=json', "--outputFile=$report") + $files) `
@@ -52,6 +57,24 @@ function Invoke-VitestLimited([string]$report, [string[]]$files) {
             Remove-Item -LiteralPath $report -Force -ErrorAction SilentlyContinue
             $script:testRunTimedOut = $true
         }
+    } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
+}
+# Knip can stop using the CPU and never end. 2026-12-26: one stuck run held the queue for over an hour.
+# A second try, then a red result that says so. It never counts as a pass.
+$KnipRunMinutes = 8
+function Invoke-KnipLimited {
+    $log = [System.IO.Path]::GetTempFileName()
+    try {
+        foreach ($try in 1, 2) {
+            $run = Start-Process -FilePath $vp -ArgumentList 'run', 'knip:check' -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+            $null = $run.Handle # Without this, ExitCode stays empty after the process ends.
+            if ($run.WaitForExit([int]($KnipRunMinutes * 60000))) {
+                $out = @(Get-Content -LiteralPath $log, "$log.err" | ForEach-Object { "$_" -replace '\x1b\[[0-9;]*m', '' })
+                return [pscustomobject]@{ Code = $run.ExitCode; Out = $out }
+            }
+            & taskkill /T /F /PID $run.Id *> $null
+        }
+        [pscustomobject]@{ Code = 1; Out = @("knip hung for over $KnipRunMinutes minutes twice and was stopped") }
     } finally { Remove-Item -LiteralPath $log, "$log.err" -Force -ErrorAction SilentlyContinue }
 }
 if (-not (Test-Path -LiteralPath $vp) -or -not (Test-Path -LiteralPath $stamp) -or ((Get-Content -LiteralPath $stamp -Raw).Trim() -ne $lockHash)) {
@@ -257,7 +280,7 @@ if ($plan -contains 'lint|ratchet') {
 }
 if ($plan -contains 'knip|check') {
     Push-Location $Worktree
-    try { $out = @(& $vp run knip:check 2>&1 | ForEach-Object { "$_" -replace '\x1b\[[0-9;]*m', '' }); $code = $LASTEXITCODE }
+    try { $knip = Invoke-KnipLimited; $out = $knip.Out; $code = $knip.Code }
     finally { Pop-Location }
     if ($code -ne 0) {
         $fail.Add('knip|check')

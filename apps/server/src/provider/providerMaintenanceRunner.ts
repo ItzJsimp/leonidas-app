@@ -67,6 +67,13 @@ export interface ProviderMaintenanceRunnerShape {
           readonly provider: ProviderDriverKind;
           readonly instanceId?: ProviderInstanceId | undefined;
           readonly targetVersion?: string | undefined;
+          /**
+           * Read once the update holds its lock, with the version it would install. False drops the
+           * update and puts back the state it replaced.
+           */
+          readonly canStart?:
+            | ((candidateVersion: string | null) => Effect.Effect<boolean>)
+            | undefined;
         },
   ) => Effect.Effect<ServerProviderUpdatedPayload, ServerProviderUpdateError>;
 }
@@ -360,6 +367,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
         ? defaultInstanceIdForDriver(provider)
         : (target.instanceId ?? defaultInstanceIdForDriver(provider));
     const targetVersion = typeof target === "string" ? undefined : target.targetVersion;
+    const canStart = typeof target === "string" ? undefined : target.canStart;
     const targetKey = `instance:${instanceId}`;
     const capabilities = yield* providerRegistry.getProviderMaintenanceCapabilitiesForInstance(
       instanceId,
@@ -373,6 +381,10 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
       });
     }
 
+    const previousUpdateState =
+      (yield* providerRegistry.getProviders).find(
+        (candidate) => candidate.instanceId === instanceId,
+      )?.updateState ?? null;
     const setUpdateState = (state: ServerProviderUpdateState | null) =>
       providerRegistry.setProviderMaintenanceActionState({
         instanceId,
@@ -390,7 +402,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
 
     const runProviderUpdate = Effect.fn("ProviderMaintenanceRunner.runProviderUpdate")(
       function* () {
-        const finish = (state: ServerProviderUpdateState) =>
+        const finish = (state: ServerProviderUpdateState | null) =>
           setUpdateState(state).pipe(Effect.map((providers) => ({ providers })));
         const startedAtRef = yield* Ref.make<string | null>(null);
 
@@ -470,6 +482,9 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 }),
               );
             }
+            // Work can start, or a newer release can land, while this update waits its turn.
+            if (canStart && !(yield* canStart(candidateVersion)))
+              return yield* finish(previousUpdateState);
             yield* setRunningMessage(`Running ${describeCommand(command)}`);
             const result = yield* runMaintenanceCommand(command, setRunningMessage);
             const finishedAt = yield* nowIso;

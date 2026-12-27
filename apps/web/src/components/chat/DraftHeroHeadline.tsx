@@ -3,7 +3,13 @@ import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDr
 import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { FolderPlusIcon, MessageSquareIcon, PlusIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  MessageSquareIcon,
+  PlusIcon,
+} from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { heroGreeting } from "./heroGreeting";
 
@@ -46,6 +52,7 @@ import { useSnowTheme } from "../../hooks/useSnowTheme";
 import { useAiosProjectRoot } from "../workspace/useAiosProjectRoot";
 import { groupPickerEntriesByWorkspace } from "../workspace/projectPickerGroups";
 import { AiosRootTip } from "./AiosRootTip";
+import { ComposerControl } from "./ComposerControl";
 import { DraftProjectName } from "./DraftProjectName";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
@@ -91,18 +98,17 @@ interface DraftHeroHeadlineProps {
   readonly activeProjectTitle: string | null;
 }
 
-export function DraftHeroHeadline({
-  draftId,
-  activeProjectRef,
-  activeProjectTitle,
-}: DraftHeroHeadlineProps) {
+/** The project choice of a new chat: a word in the headline, or a control in the message box. */
+function useDraftProjectSelector(
+  { draftId, activeProjectRef, activeProjectTitle }: DraftHeroHeadlineProps,
+  inMessageBox: boolean,
+) {
   const allProjects = useProjects();
   const threads = useThreadShells();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const projectSortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
-  const greetingName = useClientSettings((settings) => settings.greetingName);
   const setLogicalProjectDraftThreadId = useComposerDraftStore(
     (store) => store.setLogicalProjectDraftThreadId,
   );
@@ -184,7 +190,11 @@ export function DraftHeroHeadline({
   // popup search filters the same collection. The rows are grouped by workspace, so a project of
   // another workspace is listed under its workspace name. "Add project" is an action, not a
   // project, so it only trails the unfiltered list.
+  const scratchItem = { value: SCRATCH_VALUE, label: "No project" };
   const pickerGroups: readonly PickerGroup[] = [
+    ...(inMessageBox && scratchWorkspaceRoot !== null
+      ? [{ key: "scratch", value: "", items: [scratchItem] }]
+      : []),
     ...groupPickerEntriesByWorkspace(menuEntries, {
       workspaces: aiosWorkspaces,
       environmentId: aiosEnvironmentId,
@@ -201,9 +211,7 @@ export function DraftHeroHeadline({
       key: "actions",
       value: "",
       items: [
-        ...(scratchWorkspaceRoot !== null && !isScratchDraft
-          ? [{ value: SCRATCH_VALUE, label: "No project" }]
-          : []),
+        ...(!inMessageBox && scratchWorkspaceRoot !== null && !isScratchDraft ? [scratchItem] : []),
         ...(aiosRoot !== null ? [{ value: NEW_PROJECT_VALUE, label: "New project" }] : []),
         { value: ADD_PROJECT_VALUE, label: "Add project" },
       ],
@@ -229,7 +237,13 @@ export function DraftHeroHeadline({
             ),
           }))
           .filter((group) => group.items.length > 0);
-  const selectedPickerItem = pickerItems.find((item) => item.value === activeProjectKey) ?? null;
+  const selectedPickerItem =
+    pickerItems.find(
+      (item) => item.value === (isScratchDraft ? SCRATCH_VALUE : activeProjectKey),
+    ) ?? null;
+  const triggerLabel = isScratchDraft
+    ? "No project"
+    : (activeProjectDisplayName ?? "Choose a project");
 
   // The picker can change the draft's target while the no-project home is
   // still being opened; a stale continuation must not retarget it again.
@@ -333,19 +347,31 @@ export function DraftHeroHeadline({
         <TooltipTrigger
           render={
             <ComboboxTrigger
-              render={<InlineButton tone="picker" />}
-              aria-label={
-                isScratchDraft ? "No project" : (activeProjectDisplayName ?? "Choose a project")
-              }
+              render={inMessageBox ? <ComposerControl /> : <InlineButton tone="picker" />}
+              aria-label={inMessageBox ? `Project: ${triggerLabel}` : triggerLabel}
               data-draft-project-trigger=""
-              className="pointer-events-auto min-w-0 max-w-full align-baseline"
+              className={
+                inMessageBox
+                  ? "min-w-11 max-w-56 shrink max-sm:h-11"
+                  : "pointer-events-auto min-w-0 max-w-full align-baseline"
+              }
             />
           }
         >
-          <DraftProjectName
-            value={isScratchDraft ? "No project" : (activeProjectDisplayName ?? "Choose a project")}
-            singleLine
-          />
+          {inMessageBox ? (
+            <>
+              {activeProjectGroup && !isScratchDraft ? (
+                <ProjectFavicon project={activeProjectGroup} className="size-4 shrink-0" />
+              ) : (
+                <FolderIcon aria-hidden className="size-4 shrink-0" />
+              )}
+              {/* A phone has room for the icon only; the model keeps its name. */}
+              <span className="min-w-0 truncate max-sm:sr-only">{triggerLabel}</span>
+              <ChevronDownIcon aria-hidden className="size-3.5 shrink-0" />
+            </>
+          ) : (
+            <DraftProjectName value={triggerLabel} singleLine />
+          )}
         </TooltipTrigger>
         {activeProjectDisplayName && !isScratchDraft ? (
           <TooltipPopup side="top">
@@ -354,7 +380,7 @@ export function DraftHeroHeadline({
           </TooltipPopup>
         ) : null}
       </Tooltip>
-      <ComboboxPopup align="center" className="w-72 overflow-hidden">
+      <ComboboxPopup align={inMessageBox ? "start" : "center"} className="w-72 overflow-hidden">
         <ComboboxSearchInput
           aria-label="Search projects"
           placeholder="Search projects..."
@@ -407,6 +433,11 @@ export function DraftHeroHeadline({
         </ComboboxList>
       </ComboboxPopup>
     </Combobox>
+  ) : inMessageBox ? (
+    <ComposerControl className="min-w-0 shrink max-sm:h-11" onClick={openAddProject}>
+      <FolderPlusIcon aria-hidden className="size-4 shrink-0" />
+      <span className="min-w-0 truncate">{activeProjectTitle ?? "Add a project"}</span>
+    </ComposerControl>
   ) : (
     <button
       type="button"
@@ -417,6 +448,47 @@ export function DraftHeroHeadline({
     </button>
   );
 
+  return {
+    projectSelector,
+    isScratchDraft,
+    hasResolvedProject,
+    canChooseProject,
+    activeProjectDisplayName,
+  };
+}
+
+/** The project choice as a control of the message box. */
+export function DraftProjectPicker(props: DraftHeroHeadlineProps) {
+  return useDraftProjectSelector(props, true).projectSelector;
+}
+
+/** The new chat screen while projects come first. The message box holds the project choice. */
+export function CalmHeroHeadline() {
+  return (
+    <div className="flex w-full flex-col items-center gap-4">
+      <img
+        src="/brand/helmet-cutout-red-320.png"
+        alt=""
+        width={72}
+        height={72}
+        className="size-18 object-contain"
+      />
+      <h1 className="text-center text-3xl font-semibold text-foreground">
+        What do you want to do?
+      </h1>
+    </div>
+  );
+}
+
+export function DraftHeroHeadline(props: DraftHeroHeadlineProps) {
+  const {
+    projectSelector,
+    isScratchDraft,
+    hasResolvedProject,
+    canChooseProject,
+    activeProjectDisplayName,
+  } = useDraftProjectSelector(props, false);
+  const greetingName = useClientSettings((settings) => settings.greetingName);
   // The question line holds the project picker, so its accessible name is set
   // as a whole sentence; the picker's widget state must not bleed into it.
   const snow = useSnowTheme();

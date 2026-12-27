@@ -150,12 +150,21 @@ describe("isAutoSettlementCandidate", () => {
     ).toBe(false);
   });
 
-  it("settles a thread whose only background work is a command left running", () => {
+  it("keeps a thread whose command still runs", () => {
+    expect(
+      ThreadSettlementService.isAutoSettlementCandidate(
+        shell({ pendingBackgroundTasks: [{ taskId: "tests", kind: "command" }] }),
+        NOW_MS,
+      ),
+    ).toBe(false);
+  });
+
+  it("settles a thread whose only background work is a dev server", () => {
     expect(
       ThreadSettlementService.isAutoSettlementCandidate(
         shell({
           pendingBackgroundTasks: [
-            { taskId: "dev", kind: "command", description: "vp run dev --share" },
+            { taskId: "dev", kind: "command", service: true, description: "vp run dev --share" },
           ],
         }),
         NOW_MS,

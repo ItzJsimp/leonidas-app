@@ -12,7 +12,9 @@ export function makeSavedView(
   id: string,
 ): TaskBoardSavedView | null {
   const trimmed = name.trim().slice(0, MAX_VIEW_NAME);
-  return trimmed ? { id, name: trimmed, prefs: JSON.stringify(prefs) } : null;
+  // The manual order is this device's, so a view neither saves nor restores it.
+  const { ranks: _ranks, ...kept } = prefs;
+  return trimmed ? { id, name: trimmed, prefs: JSON.stringify(kept) } : null;
 }
 
 /** Adds the view, or replaces the one with the same name so saving twice never duplicates a tab. */
@@ -38,6 +40,6 @@ export function activeSavedView(
   views: ReadonlyArray<TaskBoardSavedView>,
   prefs: TasksPrefs,
 ): TaskBoardSavedView | null {
-  const now = JSON.stringify(prefs);
+  const now = JSON.stringify({ ...prefs, ranks: {} });
   return views.find((view) => JSON.stringify(savedViewPrefs(view)) === now) ?? null;
 }

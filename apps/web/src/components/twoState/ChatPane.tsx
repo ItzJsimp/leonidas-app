@@ -16,6 +16,7 @@ import {
 
 import { ChatHeaderLeadingContext } from "~/components/chat/ChatHeaderLeading";
 import ThreadSidebar from "~/components/Sidebar";
+import { useProjectsFirst } from "~/components/projectChat/useProjectChat";
 import { ThreadRouteView } from "~/components/ThreadRouteView";
 import { Button } from "~/components/ui/button";
 import { Sidebar } from "~/components/ui/sidebar";
@@ -95,28 +96,31 @@ export function ChatPane({
   const isShortTouchScreen = useIsShortTouchScreen();
   // On a phone the menu drawer already lists recent chats, so the header has one menu, not two.
   const phone = useViewportWidth() < DRAWER_BELOW_WIDTH;
+  // While projects come first, the window's one column holds the chats.
+  const projectsFirst = useProjectsFirst();
   const beside = wide && !isShortTouchScreen;
-  const open = beside ? chatListOpen : floatingOpen;
+  const open = !projectsFirst && (beside ? chatListOpen : floatingOpen);
   const toggle = () => (beside ? setChatListOpen(!chatListOpen) : setFloatingOpen(!floatingOpen));
   const ToggleIcon = open ? PanelLeftCloseIcon : PanelLeftOpenIcon;
   const label = open ? "Hide the chat list" : "Show the chat list";
   // Lives at the left end of the chat header, which already clears the pinned menu button.
-  const listToggle = (
-    <span className="flex shrink-0">
-      <Tip text={label}>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={label}
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={toggle}
-        >
-          <ToggleIcon />
-        </Button>
-      </Tip>
-    </span>
-  );
+  const listToggle =
+    phone || projectsFirst ? null : (
+      <span className="flex shrink-0">
+        <Tip text={label}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={label}
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={toggle}
+          >
+            <ToggleIcon />
+          </Button>
+        </Tip>
+      </span>
+    );
 
   return (
     <div
@@ -152,12 +156,12 @@ export function ChatPane({
       <div className="flex min-h-0 min-w-0 flex-1 [&>main]:h-full">
         {target ? (
           <ShownChatContext value={target.kind === "server" ? target.threadRef : null}>
-            <ChatHeaderLeadingContext value={phone ? null : listToggle}>
+            <ChatHeaderLeadingContext value={listToggle}>
               <ThreadRouteView target={target} />
             </ChatHeaderLeadingContext>
           </ShownChatContext>
         ) : (
-          <EmptyChat listToggle={phone ? null : listToggle} reserveTop={reserveTop} />
+          <EmptyChat listToggle={listToggle} reserveTop={reserveTop} />
         )}
       </div>
     </div>

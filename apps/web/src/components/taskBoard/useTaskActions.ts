@@ -436,6 +436,8 @@ export function useTaskActions(input: UseTaskActionsInput): UseTaskActionsResult
       setDue: (task, due) => void patchAction(task, { due }, "Could not change due date"),
       setMilestone: (task, milestone) =>
         void patchAction(task, { milestone }, "Could not change milestone"),
+      setProperty: (task, key, value) =>
+        void patchAction(task, { props: { [key]: value } }, "Could not change the property"),
       setPriority: (task, priority) =>
         void patchAction(task, { priority }, "Could not change priority"),
       claim: (task) =>

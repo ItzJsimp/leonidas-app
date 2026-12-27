@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps } from "react";
+import { Fragment, useMemo, useState, type ComponentProps } from "react";
 import { parseOutputDock, type DockSection, type DockStatus } from "@t3tools/shared/outputDock";
 import { TabBadge, UnderlineTabs } from "../ui/underlineTabs";
 import ChatMarkdown from "../ChatMarkdown";
@@ -12,11 +12,13 @@ export const EXPLAIN_SIMPLER_REPLY =
 
 export function OutputDock({
   sections,
+  next,
   onReply,
   simple = false,
   renderMarkdown,
 }: {
   sections: DockSection[];
+  next?: string | undefined;
   onReply?: ((text: string) => void) | undefined;
   /** Below the builder level: hide Next Actions and show the Explain simpler button. */
   simple?: boolean | undefined;
@@ -29,65 +31,76 @@ export function OutputDock({
       className="mt-3 divide-y divide-border rounded-xl border border-border bg-card/50 px-4"
     >
       {shown.map((section) => (
-        <section key={section.kind} aria-label={section.heading} className="py-3.5">
-          <h3 className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {section.heading}
-          </h3>
-          <div className="space-y-2">
-            {section.items.map((item, index) => {
-              const key = `${item.kind}:${index}:${item.kind === "replies" ? item.replies.join("|") : item.text}`;
-              if (item.kind === "markdown") return <div key={key}>{renderMarkdown(item.text)}</div>;
-              if (item.kind === "replies")
-                return (
-                  <div key={key} className="flex flex-wrap gap-2">
-                    {item.replies.map((reply, i) => (
-                      <Button
-                        key={`${reply}:${i}`}
-                        type="button"
-                        variant="outline"
-                        disabled={!onReply}
-                        onClick={() => onReply?.(reply)}
-                      >
-                        {reply}
-                      </Button>
-                    ))}
-                  </div>
-                );
-              if (item.kind === "option")
-                return (
-                  <div
-                    key={key}
-                    className="flex items-center gap-3 rounded-lg border border-border p-3"
-                  >
-                    <div className="min-w-0 flex-1">{renderMarkdown(item.text)}</div>
-                    <div className="shrink-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!onReply}
-                        onClick={() => onReply?.(item.reply)}
-                      >
-                        Choose {item.letter}
-                      </Button>
+        <Fragment key={section.kind}>
+          <section aria-label={section.heading} className="py-3.5">
+            <h3 className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {section.heading}
+            </h3>
+            <div className="space-y-2">
+              {section.items.map((item, index) => {
+                const key = `${item.kind}:${index}:${item.kind === "replies" ? item.replies.join("|") : item.text}`;
+                if (item.kind === "markdown")
+                  return <div key={key}>{renderMarkdown(item.text)}</div>;
+                if (item.kind === "replies")
+                  return (
+                    <div key={key} className="flex flex-wrap gap-2">
+                      {item.replies.map((reply, i) => (
+                        <Button
+                          key={`${reply}:${i}`}
+                          type="button"
+                          variant="outline"
+                          disabled={!onReply}
+                          onClick={() => onReply?.(reply)}
+                        >
+                          {reply}
+                        </Button>
+                      ))}
                     </div>
+                  );
+                if (item.kind === "option")
+                  return (
+                    <div
+                      key={key}
+                      className="flex items-center gap-3 rounded-lg border border-border p-3"
+                    >
+                      <div className="min-w-0 flex-1">{renderMarkdown(item.text)}</div>
+                      <div className="shrink-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={!onReply}
+                          onClick={() => onReply?.(item.reply)}
+                        >
+                          Choose {item.letter}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                return (
+                  <div key={key} className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1">{renderMarkdown(item.text)}</div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!onReply}
+                      onClick={() => onReply?.(item.reply)}
+                    >
+                      Start
+                    </Button>
                   </div>
                 );
-              return (
-                <div key={key} className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">{renderMarkdown(item.text)}</div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!onReply}
-                    onClick={() => onReply?.(item.reply)}
-                  >
-                    Start
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+              })}
+            </div>
+          </section>
+          {next && section.kind === "summary" ? (
+            <section data-next-line aria-label="What's next" className="py-3.5">
+              <h3 className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                ⏭️ What's next
+              </h3>
+              {renderMarkdown(next)}
+            </section>
+          ) : null}
+        </Fragment>
       ))}
       {simple && onReply ? (
         <Button
@@ -237,6 +250,7 @@ export function AssistantOutput({
       />
       <OutputDock
         sections={dock.sections}
+        next={dock.next}
         onReply={onReply}
         simple={simple}
         renderMarkdown={(text) => <ChatMarkdown {...props} text={text} />}

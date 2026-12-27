@@ -15,7 +15,7 @@ import {
   resolveReplyStatusMark,
   resolveWorkingStartedAt,
   useSidebarCacheWarmth,
-  waitingLabel,
+  sidebarWaitingWork,
 } from "../Sidebar.logic";
 import { formatRelativeTimeLabel, parseTimestampDate } from "../../timestampFormat";
 import { splitForMiddleTruncation } from "../MiddleTruncateText";
@@ -248,6 +248,7 @@ export function SidebarThreadTooltip({
   const activityLine = threadActivityLine({
     status: resolveSidebarThreadStatus(thread),
     summary: thread.activitySummary,
+    waitingFor: sidebarWaitingWork(thread.pendingBackgroundTasks).text,
   });
   const previousProviderNames = thread.providerInstanceHistory
     .filter((instanceId) => instanceId !== modelInstanceId)
@@ -642,7 +643,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
   // switching sidebars must not light up every historical thread as unread.
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveSidebarThreadStatus(thread);
-  const activityLine = threadActivityLine({ status, summary: thread.activitySummary });
+  const waitingWork =
+    status === "waiting" ? sidebarWaitingWork(thread.pendingBackgroundTasks) : null;
+  const activityLine = threadActivityLine({
+    status,
+    summary: thread.activitySummary,
+    waitingFor: waitingWork?.text,
+  });
   // The line can be hidden from view; screen readers still hear it.
   const visibleActivityLine = props.showActivityLine === false ? null : activityLine;
   const warmth = useSidebarCacheWarmth(thread.contextUsage);
@@ -694,8 +701,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
         ? {
             // Waiting is calm background presence (post-settle background
             // roster), not active progress, so the label keeps full strength.
-            label: waitingLabel(thread.pendingBackgroundTasks),
-            icon: null,
+            label: "Waiting",
+            icon: "working" as const,
             className: "text-muted-foreground",
           }
         : status === "approval"
@@ -1581,9 +1588,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(rowProps: {
                           >
                             {topStatus.label}
                           </span>
-                          {status === "working" ? (
+                          {status === "working" || waitingWork ? (
                             <span aria-hidden>
-                              <WorkingDuration startedAt={resolveWorkingStartedAt(thread)} />
+                              <WorkingDuration
+                                startedAt={
+                                  waitingWork
+                                    ? waitingWork.startedAt
+                                    : resolveWorkingStartedAt(thread)
+                                }
+                              />
                             </span>
                           ) : null}
                         </span>

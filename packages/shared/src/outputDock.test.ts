@@ -37,6 +37,14 @@ describe("output Dock", () => {
       replies: ["Keep it", "Extend it"],
     });
   });
+  it("lifts the Next line out of TL;DR, and old replies have none", () => {
+    expect(parseOutputDock(reply)!.next).toBeUndefined();
+    const dock = parseOutputDock(
+      reply.replace("- Ready.", "⏭️ Next: CI · checks finish.\n- Ready."),
+    )!;
+    expect(dock.next).toBe("CI · checks finish.");
+    expect(dock.sections[0]!.items).toEqual([{ kind: "markdown", text: "- Ready." }]);
+  });
   it("makes an option reply a full sentence, not a bare letter", () => {
     const dock = parseOutputDock(
       reply.replace("- **A)** Keep it.", "- **A)** **Vitest:** Jest-like API, fast."),

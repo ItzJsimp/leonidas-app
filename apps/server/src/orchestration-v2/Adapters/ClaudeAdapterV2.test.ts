@@ -7716,6 +7716,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           .pendingBackgroundTasks?.[0];
         assert.equal(latest?.description, "Dev server");
         assert.isTrue(latest?.kind === "command" && latest.service === true);
+        // The snapshot carries no shell text, so the launch's text must stay.
+        assert.equal(latest?.kind === "command" ? latest.command : undefined, "pnpm dev");
       }).pipe(
         Effect.provide(
           Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer, NodeServices.layer),

@@ -64,7 +64,12 @@ export interface AiosCardPatch {
   readonly bumpBounces?: boolean | undefined;
   /** Words for the activity line that say what was done, such as "approved". */
   readonly answered?: string | undefined;
+  /** Custom property values by `x_` key; `null` removes the key. The caller checks the values. */
+  readonly props?: Readonly<Record<string, string | ReadonlyArray<string> | null>> | undefined;
 }
+
+/** Marks a custom property key (ADR-0112). */
+const CUSTOM_KEY = /^x_/;
 
 const ID_PATTERN = /^[A-Za-z0-9._-]{1,120}$/;
 const KEY_LINE = /^([A-Za-z0-9_-]+):[ \t]*(.*)$/;
@@ -367,7 +372,7 @@ const priorityToCard = (priority: TaskBoardTaskPriority) =>
   priority[0]!.toUpperCase() + priority.slice(1);
 
 // Strips `projects/` and `project-` prefixes; `domains/finances` style slugs stay as written.
-function normalizeProjectSlug(value: string | undefined): string | null {
+export function normalizeProjectSlug(value: string | undefined): string | null {
   const slug = (value ?? "")
     .trim()
     .replace(/\\/g, "/")
@@ -657,6 +662,7 @@ export function cardToTask(input: {
           ],
         }
       : {}),
+    ...customValues(fields),
     sourceId: declaredId || stem,
     sourceFile: NodePath.basename(input.fileName),
     issueUrl: null,
@@ -664,6 +670,14 @@ export function cardToTask(input: {
   };
   if (game) gameTasks.add(task);
   return task;
+}
+
+/** The card's custom property values: every `x_` key that holds something. */
+function customValues(fields: FrontmatterFields): Pick<TaskBoardTask, "props"> {
+  const entries = Object.entries(fields).filter(
+    ([key, value]) => CUSTOM_KEY.test(key) && value.length > 0,
+  );
+  return entries.length > 0 ? { props: Object.fromEntries(entries) } : {};
 }
 
 /**
@@ -1220,6 +1234,21 @@ export function applyCardPatch(raw: string, patch: AiosCardPatch, now: number): 
   };
   list("start_files", patch.startFiles, "start files");
   if (!game) list("blocked_by", patch.blockedBy, "blocked by");
+  for (const [key, value] of Object.entries(patch.props ?? {})) {
+    if (!CUSTOM_KEY.test(key)) continue;
+    const words = key.slice(2).replace(/_/g, " ");
+    if (Array.isArray(value)) {
+      list(key, value, words);
+      continue;
+    }
+    const next = oneLine((value as string | null) ?? "");
+    if (next === field(fields, key) && !Array.isArray(fields[key])) continue;
+    // Numbers, dates and true or false stay bare, like the cards that scripts write.
+    const bare = /^(-?\d+(\.\d+)?|true|false|\d{4}-\d{2}-\d{2})$/.test(next);
+    setKey(key, next === "" ? null : bare ? next : quote(next));
+    other.push(next === "" ? `removed ${words}` : `${words} → ${next}`);
+    changed = true;
+  }
 
   let body = text.slice(span.bodyStart);
   if (patch.gates !== undefined && patch.gates.length > 0) {

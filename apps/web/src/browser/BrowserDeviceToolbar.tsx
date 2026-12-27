@@ -27,6 +27,7 @@ import { cn } from "~/lib/utils";
 import { BROWSER_DEVICE_TOOLBAR_HEIGHT, resizeFreeformViewport } from "./browserViewportLayout";
 import { commitViewportAndAspectRatio } from "./browserDeviceToolbarState";
 import { ScreenRotationIcon } from "./ScreenRotationIcon";
+import { Tip } from "~/components/twoState/Tip";
 
 const RESPONSIVE_VALUE = "responsive";
 const SELECT_ITEMS = [
@@ -296,30 +297,34 @@ export function BrowserDeviceToolbar({
           {aspectRatio === null ? "Lock aspect ratio" : "Unlock aspect ratio"}
         </TooltipPopup>
       </Tooltip>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        type="button"
-        aria-label="Rotate page"
-        disabled={pending}
-        onClick={rotate}
-      >
-        <ScreenRotationIcon />
-      </Button>
-      {/* Sticky backing so scrolled controls do not show through the close action. */}
-      <span className="sticky right-0 ml-auto flex bg-background/95">
+      <Tip text="Rotate page">
         <Button
           variant="ghost"
           size="icon-xs"
           type="button"
-          aria-label="Close device size controls"
+          aria-label="Rotate page"
           disabled={pending}
-          onClick={() => {
-            apply({ _tag: "fill" }, null);
-          }}
+          onClick={rotate}
         >
-          <X />
+          <ScreenRotationIcon />
         </Button>
+      </Tip>
+      {/* Sticky backing so scrolled controls do not show through the close action. */}
+      <span className="sticky right-0 ml-auto flex bg-background/95">
+        <Tip text="Close device size controls">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            type="button"
+            aria-label="Close device size controls"
+            disabled={pending}
+            onClick={() => {
+              apply({ _tag: "fill" }, null);
+            }}
+          >
+            <X />
+          </Button>
+        </Tip>
       </span>
     </div>
   );

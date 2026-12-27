@@ -13,6 +13,9 @@ export type DockItem =
   /** The next best move of a finished session; its button fills the composer. */
   | { kind: "start"; text: string; reply: string };
 export type DockSection = { kind: DockKind; heading: string; items: DockItem[] };
+/** The one next event of the chat, written under TL;DR and drawn as its own section after it. */
+const NEXT_LINE = /^⏭️? Next: (.+)$/u;
+
 export type DockStatus = {
   state: "done" | "need-you" | "blocked";
   attention: "none" | "glance" | "think";
@@ -97,6 +100,7 @@ export function parseOutputDock(text: string) {
   const order = { summary: 0, actions: 1, complete: 1, decisions: 2 };
   if (headings.some((h, i) => i > 0 && order[h.kind] <= order[headings[i - 1]!.kind])) return null;
   const sections: DockSection[] = [];
+  let next: string | undefined;
   for (const [i, h] of headings.entries()) {
     const contentLines = lines.slice(h.index + 1, headings[i + 1]?.index);
     const content = contentLines.join("\n").trim();
@@ -117,8 +121,10 @@ export function parseOutputDock(text: string) {
       const action = h.kind === "actions" ? /^- \[[ xX]\] ((?:🤖|👤) .+)$/.exec(line) : null;
       const option = h.kind === "decisions" ? /^- \*\*([A-Z])\)\*\* (.+)$/.exec(line) : null;
       const quick = h.kind === "decisions" ? /^💬 Quick Replies: (.+)$/.exec(line) : null;
+      const nextLine = h.kind === "summary" ? NEXT_LINE.exec(line) : null;
       const move = h.kind === "complete" ? /Next best move:\s*(.+?)\.?\s*$/.exec(line) : null;
-      if (action) block.push(`- ${action[1]}`);
+      if (nextLine) next = nextLine[1]!.trim();
+      else if (action) block.push(`- ${action[1]}`);
       else if (move) {
         flush();
         items.push({ kind: "start", text: line.trim(), reply: `Start: ${move[1]}` });
@@ -152,5 +158,5 @@ export function parseOutputDock(text: string) {
       .replace(/\n---\s*$/, "")
       .trimEnd(),
   );
-  return { body, sections, ...(status ? { status } : {}) };
+  return { body, sections, ...(next ? { next } : {}), ...(status ? { status } : {}) };
 }

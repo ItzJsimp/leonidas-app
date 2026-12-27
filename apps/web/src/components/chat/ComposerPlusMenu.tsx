@@ -5,6 +5,7 @@ import {
   ListTodoIcon,
   PaperclipIcon,
   PlusIcon,
+  ScissorsIcon,
   SparklesIcon,
   WandSparklesIcon,
 } from "lucide-react";
@@ -41,6 +42,8 @@ export const ComposerPlusMenu = memo(function ComposerPlusMenu(props: {
   skills: ReadonlyArray<ServerProviderSkill>;
   onSelectSkill: (skillName: string) => void;
   autoPick: ReturnType<typeof useAutoPickSkills>;
+  /** True when the box has no snip button of its own. */
+  showTakeSnip?: boolean;
   /** The prompt library; the menu shows it in a popover and gives it a way to close. */
   renderLibrary: (close: () => void) => ReactNode;
 }) {
@@ -85,6 +88,12 @@ export const ComposerPlusMenu = memo(function ComposerPlusMenu(props: {
               <MenuShortcut>{props.attachShortcutLabel}</MenuShortcut>
             ) : null}
           </MenuItem>
+          {snips.available && props.showTakeSnip ? (
+            <MenuItem disabled={snips.busy} onClick={() => void snips.snip()}>
+              <ScissorsIcon />
+              Snip the screen
+            </MenuItem>
+          ) : null}
           {snips.available ? (
             <>
               <MenuSeparator />

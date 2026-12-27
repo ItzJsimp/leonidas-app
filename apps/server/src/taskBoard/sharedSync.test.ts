@@ -43,6 +43,16 @@ describe("planSharedSync", () => {
     expect(result?.tasks[0]).toMatchObject({ shared: true, sharedBy: "Jake" });
   });
 
+  it("publishes custom property values, and refreshes the copy when one changes", () => {
+    const first = plan([task("a", { props: { x_cost: "4" } })], []);
+    expect(first?.tasks[0]?.props).toEqual({ x_cost: "4" });
+    const next = plan([task("a", { updatedAt: 20 })], [...(first?.tasks ?? [])]);
+    expect(next?.refreshed).toBe(1);
+    expect(next?.tasks[0]?.props).toBeUndefined();
+    const hidden = task("b", { labels: ["private"], props: { x_cost: "4" } });
+    expect(plan([hidden], [])).toBeNull();
+  });
+
   it("never publishes private text, activity, agent data or paths", () => {
     const result = plan(
       [

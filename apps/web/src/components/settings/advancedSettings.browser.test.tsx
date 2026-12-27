@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 
-const state = vi.hoisted(() => ({ hash: "", showAdvanced: false, setShowAdvanced: vi.fn() }));
+const state = vi.hoisted(() => ({ hash: "" }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => vi.fn(),
@@ -10,16 +11,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     return options?.select ? options.select(location) : location;
   },
 }));
-vi.mock("./useAdvancedSettingsSwitch", () => ({
-  useAdvancedSettingsSwitch: () => ({
-    available: true,
-    showAdvanced: state.showAdvanced,
-    setShowAdvanced: state.setShowAdvanced,
-  }),
-}));
 vi.mock("./SettingsScopeSentence", () => ({ SettingsScopeSentence: () => null }));
 
-import { AdvancedOnly, SettingsPageContainer, SettingsRow } from "./settingsLayout";
+import { AdvancedSettings } from "./AdvancedSettings";
+import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
 
 function Page() {
@@ -28,35 +23,44 @@ function Page() {
       <SettingsRow {...searchableSetting("time-format")} />
       {/* A panel with its own container, as the tabs nest them. */}
       <SettingsPageContainer>
-        <SettingsRow {...searchableSetting("background-activity")} />
-        <AdvancedOnly>
-          <p>Tuning</p>
-        </AdvancedOnly>
+        <AdvancedSettings ids={["background-activity"]}>
+          <SettingsRow {...searchableSetting("background-activity")} />
+        </AdvancedSettings>
+        <AdvancedSettings ids={["voice-throttle"]}>
+          <SettingsRow {...searchableSetting("voice-throttle")} />
+        </AdvancedSettings>
       </SettingsPageContainer>
     </SettingsPageContainer>
   );
 }
 
-function open(next: { hash?: string; showAdvanced?: boolean }) {
-  state.hash = next.hash ?? "";
-  state.showAdvanced = next.showAdvanced ?? false;
-  state.setShowAdvanced.mockClear();
+const open = (hash = "") => {
+  state.hash = hash;
   return render(<Page />);
-}
+};
+const FOLD = '[data-slot="collapsible-trigger"]';
 
-it("hides advanced rows while the switch is off", async () => {
-  await using screen = await open({});
-  expect(screen.container.textContent).toBe("Time format");
-  expect(state.setShowAdvanced).not.toHaveBeenCalled();
-});
-
-it("shows them while the switch is on, in one scrolling page", async () => {
-  await using screen = await open({ showAdvanced: true });
-  expect(screen.container.textContent).toBe("Time formatBackground activityTuning");
+it("keeps advanced rows folded until the user opens their section, in one scrolling page", async () => {
+  await using screen = await open();
+  expect(screen.container.querySelector("#background-activity")).toBeNull();
   expect(screen.container.querySelectorAll("[data-settings-page-scroll]")).toHaveLength(1);
+  await userEvent.click(screen.container.querySelector(FOLD)!);
+  await expect.poll(() => screen.container.querySelector("#background-activity")).not.toBeNull();
+  expect(screen.container.querySelector("#voice-throttle")).toBeNull();
 });
 
-it("turns the switch on when a link points at a hidden row", async () => {
-  await using _screen = await open({ hash: "background-activity" });
-  expect(state.setShowAdvanced).toHaveBeenCalledExactlyOnceWith(true);
+it("opens only the fold that holds the row a link points at", async () => {
+  await using screen = await open("background-activity");
+  await expect.poll(() => document.activeElement?.id).toBe("background-activity");
+  expect(screen.container.querySelector("#voice-throttle")).toBeNull();
+});
+
+it("names a locked control and says why it is locked", async () => {
+  await using screen = await render(
+    <SettingsRow title="Helpers at once" serverScoped control={<button>3</button>} />,
+  );
+  const locked = screen.container.querySelector('[role="group"][aria-disabled="true"]');
+  const labelId = locked?.getAttribute("aria-labelledby");
+  expect(document.getElementById(labelId ?? "")?.textContent).toBe("Helpers at once");
+  expect(locked?.getAttribute("aria-description")).toBeTruthy();
 });

@@ -235,7 +235,7 @@ function CreateFlow(props: CreateProps) {
             </div>
             {props.hasAios ? null : (
               <p role="alert" className="rounded-md bg-warning/10 px-3 py-2">
-                Connect your AIOS folder on Home. New agents are saved there.
+                Connect your AIOS folder in Command Center. New agents are saved there.
               </p>
             )}
             {problem === null || nameText.trim() === "" ? null : (

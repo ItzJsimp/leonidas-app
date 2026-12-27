@@ -192,6 +192,7 @@ export function useTaskBoard(input: {
     const found = sortTasks(
       projects ? filtered.filter((task) => projects.has(task.section)) : filtered,
       prefs.sort,
+      prefs.ranks,
     );
     return query.trim() ? openFirst(found) : found;
   }, [allTasks, now, prefs, query, scopedTasks]);

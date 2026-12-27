@@ -7,9 +7,9 @@ export const PHONE_TABS: ReadonlyArray<{
   readonly to: RailTo;
 }> = [
   { id: "chat", label: "Chat", to: "/" },
-  { id: "command-center", label: "Home", to: "/command-center" },
+  { id: "command-center", label: "Command Center", to: "/command-center" },
   { id: "tasks", label: "Tasks", to: "/tasks" },
-  { id: "inbox", label: "Alerts", to: "/inbox" },
+  { id: "inbox", label: "Notifications", to: "/inbox" },
 ];
 
 /** The tab to light up, or "none" on a page that has no tab of its own. */

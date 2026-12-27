@@ -20,8 +20,10 @@ import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWork
 import { withoutFrontmatter } from "~/components/aiosFile/aiosFile.logic";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { cn } from "~/lib/utils";
 import { userErrorToastFields } from "~/lib/userErrorToast";
 import { primaryServerAvailableEditorsAtom } from "~/state/server";
+import { HIDDEN_COLUMN_INSET_CLASS } from "~/workspaceTitlebar";
 
 import { WindowLoading } from "../../twoState/RailWindow";
 import { JobIcon } from "./JobIcon";
@@ -139,7 +141,12 @@ export function SkillPage(props: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2 max-[727px]:pl-14">
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-1 border-b border-border px-3 py-2 max-[727px]:pl-14",
+          mode === "page" && HIDDEN_COLUMN_INSET_CLASS,
+        )}
+      >
         {mode === "peek" ? (
           <>
             <Button

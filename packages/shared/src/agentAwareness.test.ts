@@ -88,7 +88,8 @@ describe("projectThreadAwarenessV2", () => {
   });
 
   it.each([
-    ["only a dev server", "completed", [{ taskId: "dev", kind: "command" }]],
+    ["only a dev server", "completed", [{ taskId: "dev", kind: "command", service: true }]],
+    ["a command that ends on its own", "running", [{ taskId: "tests", kind: "command" }]],
     ["a monitor", "running", [{ taskId: "watch", kind: "monitor" }]],
     [
       "a dev server and a subagent",
