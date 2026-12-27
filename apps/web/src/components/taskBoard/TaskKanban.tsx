@@ -1,459 +1,472 @@
-import type { DutyRun, TaskBoardTeamMember, TaskBoardTaskStatus } from "@t3tools/contracts";
-import { BotIcon, EllipsisIcon, KanbanIcon } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import type { TaskBoardTaskStatus } from "@t3tools/contracts";
 import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuPopup,
-  MenuTrigger,
-} from "~/components/ui/menu";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  KanbanIcon,
+  PlusIcon,
+} from "lucide-react";
+import {
+  useRef,
+  useState,
+  type Dispatch,
+  type DragEvent,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
+
+import { Button } from "~/components/ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { useActiveAiosWorkspace } from "~/components/workspace/useActiveAiosWorkspace";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { cn } from "~/lib/utils";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { subagentsCatalogQuery } from "~/state/subagents";
-import { observeResize } from "~/lib/observeResize";
-import { cn } from "~/lib/utils";
+import { BoardCard, type CardHandlers } from "./BoardCard";
 import { useDutyRuns } from "./dutyRuns";
-import { LiveRunStrip } from "./LiveRun";
-import { ChecklistBar, DueChip, PriorityBadge, SharedBadge, TaskFlagChips } from "./TaskBadges";
-import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
-import { PresenceChips } from "./TaskPresence";
-import { assignableAgents, type AssignableAgent } from "./owner.logic";
-import { OwnerCell, ProjectChip, useLatest } from "./TaskRowParts";
-import { groupByStatus, statusLabel, type TaskView } from "./taskBoard.logic";
-import type { TaskActions, TaskContext } from "./taskBoard.types";
+import { assignableAgents, ownerOf } from "./owner.logic";
+import { StatusBadge } from "./TaskBadges";
 import {
-  COLUMN_PAGE,
-  DONE_COLUMN_PAGE,
-  moveTargets,
+  groupByStatus,
+  statusLabel,
+  type TaskSectionGroup,
+  type TaskView,
+} from "./taskBoard.logic";
+import type { TaskActions, TaskContext } from "./taskBoard.types";
+import { isCustomColumn, type TaskColumn } from "./taskColumns.logic";
+import type { TaskDraft } from "./taskDraft.logic";
+import { TasksEmpty, type TasksEmptyContext } from "./TaskEmptyStates";
+import { propertyText, shownProperty } from "./taskProperties.logic";
+import {
+  boardDropIndex,
+  buildListGroups,
+  CELL_PAGE,
+  isGroupExpanded,
   pageColumn,
   projectNameFor,
   projectNameIndex,
   statusChangeForDrop,
+  type GroupOverrides,
 } from "./taskRows";
+import type { BoardGroupBy } from "./tasksPage.logic";
+import type { RowMove } from "./useRowReorder";
 
-type KanbanCardProps = {
-  readonly task: TaskView;
-  readonly run: DutyRun | undefined;
-  readonly selected: boolean;
-  readonly busy: boolean;
-  readonly dragging: boolean;
-  readonly now: number;
-  readonly projectName: string | null;
-  readonly team: ReadonlyArray<TaskBoardTeamMember>;
-  readonly agents: ReadonlyArray<AssignableAgent>;
-  readonly canSend: boolean;
-  readonly onSelect: (task: TaskView) => void;
-  readonly onMove: (task: TaskView, status: TaskBoardTaskStatus) => void;
-  readonly onSend: (task: TaskView) => void;
-  readonly onAssign: (task: TaskView, agent: string) => void;
-  readonly onDragStart: (event: DragEvent<HTMLElement>, task: TaskView) => void;
-  readonly onDragEnd: () => void;
-};
-
-const KanbanCard = memo(function KanbanCard({
-  task,
-  run,
-  selected,
-  busy,
-  dragging,
-  now,
-  projectName,
-  team,
-  agents,
-  canSend,
-  onSelect,
-  onMove,
-  onSend,
-  onAssign,
-  onDragStart,
-  onDragEnd,
-}: KanbanCardProps) {
-  const closed = task.status === "done";
-  return (
-    <article
-      aria-busy={busy}
-      aria-current={selected ? "true" : undefined}
-      className={cn(
-        "group/card flex cursor-grab flex-col gap-1.5 rounded-lg border bg-card p-2 text-card-foreground shadow-xs/5 active:cursor-grabbing",
-        selected && "ring-2 ring-ring",
-        (dragging || busy) && "opacity-50",
-      )}
-      data-task-id={task.id}
-      draggable={!busy}
-      onClick={() => onSelect(task)}
-      onDragEnd={onDragEnd}
-      onDragStart={(event) => onDragStart(event, task)}
-    >
-      <div className="flex items-start gap-1.5">
-        <button
-          className="min-w-0 flex-1 cursor-pointer text-left font-medium text-sm leading-snug outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect(task);
-          }}
-          type="button"
-        >
-          <span className="line-clamp-2 wrap-anywhere">{task.title}</span>
-        </button>
-        <div
-          className="-my-0.5 -mr-1 flex shrink-0 items-center opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {canSend ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-label={`Draft an AI chat for ${task.title}`}
-                    disabled={busy}
-                    onClick={() => onSend(task)}
-                    size="icon-xs"
-                    variant="ghost-muted"
-                  />
-                }
-              >
-                <BotIcon />
-              </TooltipTrigger>
-              <TooltipPopup>Draft AI chat</TooltipPopup>
-            </Tooltip>
-          ) : null}
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  aria-label={`Move ${task.title} to another column`}
-                  disabled={busy}
-                  size="icon-xs"
-                  variant="ghost-muted"
-                />
-              }
-            >
-              <EllipsisIcon />
-            </MenuTrigger>
-            <MenuPopup align="end">
-              <MenuGroup>
-                <MenuGroupLabel>Move to</MenuGroupLabel>
-                {moveTargets(task.status).map((status) => (
-                  <MenuItem key={status} onClick={() => onMove(task, status)}>
-                    {statusLabel(status)}
-                  </MenuItem>
-                ))}
-              </MenuGroup>
-              {agents.length > 0 ? (
-                <MenuGroup>
-                  <MenuGroupLabel>Assign to</MenuGroupLabel>
-                  {agents.map((agent) => (
-                    <MenuItem key={agent.name} onClick={() => onAssign(task, agent.value)}>
-                      {agent.name}
-                    </MenuItem>
-                  ))}
-                </MenuGroup>
-              ) : null}
-            </MenuPopup>
-          </Menu>
-        </div>
-      </div>
-      {run ? <LiveRunStrip run={run} /> : null}
-      {/* A done card keeps only its title, so the narrow Done column stays light. */}
-      {closed ? null : (
-        <>
-          <div className="flex flex-wrap items-center gap-1">
-            <PriorityBadge priority={task.priority} />
-            <DueChip due={task.due} now={now} />
-            <TaskFlagChips task={task} now={now} />
-            <SharedBadge task={task} />
-            <ProjectChip name={projectName} />
-          </div>
-          <ChecklistBar checklist={task.checklist} />
-        </>
-      )}
-      <PresenceChips taskId={task.id} />
-      {/* Only a card someone has taken shows an owner; "Anyone" on every card was noise. */}
-      {task.claimedBy ? <OwnerCell task={task} team={team} /> : null}
-    </article>
-  );
-});
-
-type ColumnProps = {
+/** One status of the Board, or of one of its rows. A card can only be dropped inside its own row. */
+type Cell = {
+  readonly key: string;
+  readonly row: string;
   readonly status: TaskBoardTaskStatus;
   readonly tasks: ReadonlyArray<TaskView>;
+  readonly visible: ReadonlyArray<TaskView>;
   readonly hidden: number;
   readonly page: number;
-  readonly isOver: boolean;
-  readonly selectedId: string | null;
-  readonly draggingId: string | null;
-  readonly now: number;
-  readonly projectNames: ReadonlyMap<string, string>;
-  readonly runs: ReadonlyMap<string, DutyRun>;
-  readonly team: ReadonlyArray<TaskBoardTeamMember>;
-  readonly agents: ReadonlyArray<AssignableAgent>;
-  readonly isBusy: (taskId: string) => boolean;
-  readonly canSend: (task: TaskView) => boolean;
-  readonly onShowMore: (status: TaskBoardTaskStatus) => void;
-  readonly onColumnDragOver: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
-  readonly onColumnDragLeave: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
-  readonly onColumnDrop: (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => void;
-  readonly card: Pick<
-    KanbanCardProps,
-    "onSelect" | "onMove" | "onSend" | "onAssign" | "onDragStart" | "onDragEnd"
-  >;
+  /** What a task added here starts with. */
+  readonly preset: Partial<TaskDraft>;
 };
+type DropAt = { readonly id: string; readonly edge: "before" | "after" };
 
-function KanbanColumn({
-  status,
-  tasks,
-  hidden,
-  page,
-  isOver,
-  selectedId,
-  draggingId,
-  now,
-  projectNames,
-  runs,
-  team,
-  agents,
-  isBusy,
-  canSend,
-  onShowMore,
-  onColumnDragOver,
-  onColumnDragLeave,
-  onColumnDrop,
-  card,
-}: ColumnProps) {
-  const label = statusLabel(status);
-  return (
-    <section
-      aria-label={label}
-      className={cn(
-        "flex h-full w-[min(80vw,14rem)] shrink-0 snap-start flex-col rounded-xl border bg-muted/40 sm:w-56",
-        // A wide pane fits every column: open columns share the width; Done and empty ones stay narrow.
-        status === "done" || tasks.length + hidden === 0
-          ? "@4xl/board:flex-[0_0_11rem]"
-          : "@4xl/board:min-w-0 @4xl/board:flex-[1_1_0%]",
-        isOver && "bg-accent/60 ring-2 ring-primary/50",
-      )}
-      onDragLeave={(event) => onColumnDragLeave(event, status)}
-      onDragOver={(event) => onColumnDragOver(event, status)}
-      onDrop={(event) => onColumnDrop(event, status)}
-    >
-      <header className="flex items-center gap-2 px-3 py-2">
-        <h3 className="font-medium text-sm">{label}</h3>
-        <Badge size="sm" variant="secondary">
-          {tasks.length + hidden}
-        </Badge>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2 pt-0">
-        {tasks.length === 0 ? (
-          <p className="rounded-lg border border-dashed px-3 py-6 text-center text-muted-foreground text-xs">
-            {isOver ? "Drop to move here" : "No tasks. Drag a card here to move it."}
-          </p>
-        ) : (
-          tasks.map((task) => (
-            <KanbanCard
-              key={task.id}
-              busy={isBusy(task.id)}
-              canSend={(task.status === "todo" || task.status === "in_progress") && canSend(task)}
-              dragging={draggingId === task.id}
-              now={now}
-              projectName={projectNameFor(task, projectNames)}
-              team={team}
-              agents={agents}
-              selected={selectedId === task.id}
-              task={task}
-              run={runs.get(task.id)}
-              {...card}
-            />
-          ))
-        )}
-        {hidden > 0 ? (
-          <Button onClick={() => onShowMore(status)} size="sm" variant="ghost-muted">
-            Show {Math.min(page, hidden)} more
-            <span className="text-muted-foreground tabular-nums">({hidden} hidden)</span>
-          </Button>
-        ) : null}
-      </div>
-    </section>
-  );
+/** The shown card next to the pointer, read by height so the gaps between cards count too. */
+function cardAt(cell: Element, y: number): DropAt | null {
+  let last: string | null = null;
+  for (const card of cell.querySelectorAll<HTMLElement>("[data-task-id]")) {
+    const rect = card.getBoundingClientRect();
+    const id = card.dataset.taskId ?? "";
+    if (y < rect.top + rect.height / 2) return { id, edge: "before" };
+    last = id;
+  }
+  return last === null ? null : { id: last, edge: "after" };
 }
 
 export function TaskKanbanView(props: {
   tasks: ReadonlyArray<TaskView>;
+  sections: ReadonlyArray<TaskSectionGroup>;
+  groupBy: BoardGroupBy;
+  overrides: GroupOverrides;
+  onOverridesChange: Dispatch<SetStateAction<GroupOverrides>>;
+  folded: ReadonlyArray<TaskBoardTaskStatus>;
+  onFoldedChange: (folded: TaskBoardTaskStatus[]) => void;
+  /** The shown properties. Status is the column, so a card never repeats it. */
+  columns: ReadonlyArray<TaskColumn>;
+  /** True under the Manual sort, where a drop also sets the place. */
+  manual: boolean;
+  onMoveRow: RowMove;
+  /** Null when this Board cannot take new tasks. */
+  onAdd: ((preset: Partial<TaskDraft>) => void) | null;
   context: TaskContext;
   actions: TaskActions;
   selectedId: string | null;
   onSelect: (task: TaskView) => void;
   empty: TasksEmptyContext;
 }) {
-  const { tasks, context, actions, selectedId } = props;
-  const actionsRef = useLatest(actions);
-  const onSelectRef = useLatest(props.onSelect);
-  const dragged = useRef<TaskView | null>(null);
+  const { tasks, sections, groupBy, columns, manual, context, actions, folded, onAdd } = props;
+  const { byProject } = context.properties;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dragged = useRef<{ readonly task: TaskView; readonly row: string } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [overStatus, setOverStatus] = useState<TaskBoardTaskStatus | null>(null);
-  // Extra cards per column the user asked for with "Show more".
-  const [extra, setExtra] = useState<Readonly<Partial<Record<TaskBoardTaskStatus, number>>>>({});
-
-  const columns = useMemo(
-    () =>
-      groupByStatus(tasks).map((column) => {
-        const { visible, hidden, page } = pageColumn(
-          column.status,
-          column.tasks,
-          extra[column.status] ?? 0,
-        );
-        return { status: column.status, tasks: visible, hidden, page };
-      }),
-    [tasks, extra],
+  const [over, setOver] = useState<{ readonly key: string; readonly at: DropAt | null } | null>(
+    null,
   );
+  // Extra cards per cell the user asked for with "Show more".
+  const [extra, setExtra] = useState<Readonly<Record<string, number>>>({});
+
+  const grouped = groupBy !== "none";
+  const rows = buildListGroups({
+    tasks,
+    sections,
+    groupBy,
+    team: context.team,
+    now: context.now,
+    manual,
+  }).map((group) => {
+    const [, value = ""] = group.key.split(/:(.*)/s);
+    const preset: Partial<TaskDraft> =
+      groupBy === "project" && value !== "general"
+        ? { projectSlug: value }
+        : groupBy === "priority"
+          ? { priority: value as TaskDraft["priority"] }
+          : {};
+    const cells = groupByStatus(group.tasks).map(({ status, tasks: all }): Cell => {
+      const key = `${group.key}|${status}`;
+      const size = grouped ? CELL_PAGE : undefined;
+      return {
+        key,
+        row: group.key,
+        status,
+        tasks: all,
+        ...pageColumn(status, all, extra[key] ?? 0, size),
+        preset: { ...preset, status },
+      };
+    });
+    return { group, cells };
+  });
   const environmentId = usePrimaryEnvironmentId();
   const { scope, scopeReady } = useActiveAiosWorkspace();
   const catalog = useEnvironmentQuery(
     environmentId && scopeReady ? subagentsCatalogQuery({ environmentId, input: scope }) : null,
   );
   const agents = assignableAgents(context.team, catalog.data?.entries ?? []);
-  const projectNames = useMemo(() => projectNameIndex(context.projects), [context.projects]);
+  const projectNames = projectNameIndex(context.projects);
   const runs = useDutyRuns();
 
-  const select = useCallback((task: TaskView) => onSelectRef.current(task), [onSelectRef]);
-  const move = useCallback(
-    (task: TaskView, status: TaskBoardTaskStatus) => actionsRef.current.setStatus(task, status),
-    [actionsRef],
-  );
-  const send = useCallback((task: TaskView) => actionsRef.current.sendToAgent(task), [actionsRef]);
-  const isBusy = useCallback((id: string) => actionsRef.current.isBusy(id), [actionsRef]);
-  const canSend = useCallback(
-    (task: TaskView) => actionsRef.current.canSendToAgent(task),
-    [actionsRef],
-  );
-
-  const clearDrag = useCallback(() => {
+  const clearDrag = useStableCallback(() => {
     dragged.current = null;
     setDraggingId(null);
-    setOverStatus(null);
-  }, []);
-  const dragStart = useCallback((event: DragEvent<HTMLElement>, task: TaskView) => {
-    dragged.current = task;
+    setOver(null);
+  });
+  const cellOf = (id: string) =>
+    rows.flatMap((row) => row.cells).find((cell) => cell.tasks.some((task) => task.id === id));
+  const onSelect = useStableCallback((task: TaskView) => props.onSelect(task));
+  const onMove = useStableCallback((task: TaskView, status: TaskBoardTaskStatus) =>
+    actions.setStatus(task, status),
+  );
+  const onSend = useStableCallback((task: TaskView) => actions.sendToAgent(task));
+  const onAssign = useStableCallback((task: TaskView, agent: string) =>
+    actions.setAssignee(task, agent),
+  );
+  const onStep = useStableCallback((task: TaskView, direction: -1 | 1) => {
+    const ids = cellOf(task.id)?.tasks.map((item) => item.id);
+    if (!ids || task.status === "done") return;
+    const index = ids.indexOf(task.id) + direction;
+    if (index < 0 || index >= ids.length) return;
+    props.onMoveRow(ids, task.id, index);
+    // The card renders in its new place first, then it gets the focus back.
+    requestAnimationFrame(() =>
+      rootRef.current
+        ?.querySelector<HTMLElement>(`[data-task-id="${CSS.escape(task.id)}"] [data-card-title]`)
+        ?.focus(),
+    );
+  });
+  const onDragStart = useStableCallback((event: DragEvent<HTMLElement>, task: TaskView) => {
+    dragged.current = { task, row: cellOf(task.id)?.row ?? "" };
     event.dataTransfer.effectAllowed = "move";
     // Firefox only starts a drag when some data is set.
     event.dataTransfer.setData("text/plain", task.id);
     setDraggingId(task.id);
-  }, []);
-  const columnDragOver = useCallback(
-    (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => {
-      if (!dragged.current) return;
+  });
+  const handlers: CardHandlers = {
+    onSelect,
+    onMove,
+    onStep,
+    onSend,
+    onAssign,
+    onDragStart,
+    onDragEnd: clearDrag,
+  };
+
+  const indexFor = (cell: Cell, task: TaskView, at: DropAt | null) =>
+    boardDropIndex({
+      task,
+      target: cell.status,
+      orderedIds: cell.tasks.map((item) => item.id),
+      over: at,
+      manual,
+    });
+  const dropProps = (cell: Cell) => ({
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      const drag = dragged.current;
+      if (!drag || drag.row !== cell.row) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
-      setOverStatus(status);
+      const near = cardAt(event.currentTarget, event.clientY);
+      // The line shows only where the card will really land.
+      const at = indexFor(cell, drag.task, near) === null ? null : near;
+      setOver((current) =>
+        current?.key === cell.key && current.at?.id === at?.id && current.at?.edge === at?.edge
+          ? current
+          : { key: cell.key, at },
+      );
     },
-    [],
-  );
-  const columnDragLeave = useCallback(
-    (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => {
+    onDragLeave: (event: DragEvent<HTMLElement>) => {
       if (
         event.relatedTarget instanceof Node &&
         event.currentTarget.contains(event.relatedTarget)
       ) {
         return;
       }
-      setOverStatus((current) => (current === status ? null : current));
+      setOver((current) => (current?.key === cell.key ? null : current));
     },
-    [],
-  );
-  const columnDrop = useCallback(
-    (event: DragEvent<HTMLElement>, status: TaskBoardTaskStatus) => {
-      const task = dragged.current;
-      if (!task) return;
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      const drag = dragged.current;
+      if (!drag || drag.row !== cell.row) return;
       event.preventDefault();
+      const index = indexFor(cell, drag.task, cardAt(event.currentTarget, event.clientY));
       clearDrag();
-      const next = statusChangeForDrop(task, status);
-      if (next) actionsRef.current.setStatus(task, next);
+      if (index !== null) {
+        props.onMoveRow(
+          cell.tasks.map((item) => item.id),
+          drag.task.id,
+          index,
+        );
+      }
+      const next = statusChangeForDrop(drag.task, cell.status);
+      if (next) actions.setStatus(drag.task, next);
     },
-    [actionsRef, clearDrag],
-  );
-  const showMore = useCallback(
-    (status: TaskBoardTaskStatus) =>
-      setExtra((current) => ({
-        ...current,
-        [status]: (current[status] ?? 0) + (status === "done" ? DONE_COLUMN_PAGE : COLUMN_PAGE),
-      })),
-    [],
-  );
-  const cardHandlers = useMemo(
-    () => ({
-      onSelect: select,
-      onMove: move,
-      onAssign: (task: TaskView, agent: string) => actionsRef.current.setAssignee(task, agent),
-      onSend: send,
-      onDragStart: dragStart,
-      onDragEnd: clearDrag,
-    }),
-    [select, move, send, dragStart, clearDrag, actionsRef],
-  );
+  });
 
-  // Columns cut at an edge fade out there, so a narrow window shows that the Board scrolls.
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: false, end: false });
-  const updateEdges = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const start = el.scrollLeft > 1;
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-    setEdges((current) =>
-      current.start === start && current.end === end ? current : { start, end },
-    );
-  }, []);
-  const empty = tasks.length === 0;
-  useEffect(() => {
-    const el = scrollerRef.current;
-    // shortcut: a column shown or hidden without a resize updates the fade on the next scroll.
-    return el ? observeResize(el, updateEdges) : undefined;
-  }, [updateEdges, empty]);
-
-  if (empty) {
+  if (tasks.length === 0) {
     return <TasksEmpty icon={<KanbanIcon />} {...props.empty} />;
+  }
+
+  const custom = columns.filter(isCustomColumn);
+  const detailOf = (task: TaskView) =>
+    [
+      // The row already names the project.
+      columns.includes("project") && groupBy !== "project"
+        ? projectNameFor(task, projectNames)
+        : null,
+      ...custom.map((key) => {
+        const shown = shownProperty(byProject, task, key);
+        return shown ? propertyText(shown.property, task.props?.[key], context.team) : null;
+      }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const cards = (cell: Cell) => (
+    <>
+      {cell.visible.map((task) => (
+        <BoardCard
+          key={task.id}
+          agents={agents}
+          busy={actions.isBusy(task.id)}
+          canSend={
+            (task.status === "todo" || task.status === "in_progress") &&
+            actions.canSendToAgent(task)
+          }
+          detail={detailOf(task)}
+          dragging={draggingId === task.id}
+          dropEdge={over?.key === cell.key && over.at?.id === task.id ? over.at.edge : null}
+          now={context.now}
+          owner={columns.includes("owner") ? ownerOf(task, context.team) : null}
+          run={runs.get(task.id)}
+          selected={props.selectedId === task.id}
+          showDue={columns.includes("due")}
+          showGates={columns.includes("gates")}
+          showPriority={columns.includes("priority")}
+          task={task}
+          {...handlers}
+        />
+      ))}
+      {cell.hidden > 0 ? (
+        <Button
+          className="shrink-0"
+          onClick={() =>
+            setExtra((current) => ({
+              ...current,
+              [cell.key]: (current[cell.key] ?? 0) + cell.page,
+            }))
+          }
+          size="sm"
+          variant="ghost-muted"
+        >
+          Show {Math.min(cell.page, cell.hidden)} more
+        </Button>
+      ) : null}
+    </>
+  );
+  // A new task cannot start as Done.
+  const canAdd = (cell: Cell) => onAdd !== null && cell.status !== "done";
+  const add = (cell: Cell) =>
+    canAdd(cell) ? (
+      <Button
+        className="w-full justify-start pointer-coarse:h-11"
+        onClick={() => onAdd?.(cell.preset)}
+        size="sm"
+        variant="ghost-muted"
+      >
+        <PlusIcon aria-hidden />
+        Add task
+      </Button>
+    ) : null;
+  const header = (status: TaskBoardTaskStatus, count: number, control: ReactNode) => (
+    <header className="flex h-11 shrink-0 items-center gap-2 ps-2 pe-1.5">
+      <h3 className="flex min-w-0">
+        <StatusBadge status={status} />
+      </h3>
+      <span className="flex-1 text-muted-foreground text-xs tabular-nums">{count}</span>
+      {control}
+    </header>
+  );
+  const cellClass = (cell: Cell) =>
+    cn(
+      "rounded-xl bg-sidebar",
+      over?.key === cell.key && "bg-state/10 ring-1 ring-state/50 ring-inset",
+    );
+
+  if (grouped) {
+    const totals = groupByStatus(tasks);
+    return (
+      <div
+        ref={rootRef}
+        className="@container/board h-full min-h-0 overflow-auto [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:size-1.5"
+      >
+        <div className="min-w-[74.5rem] @max-md/board:min-w-[calc(410cqw+4.5rem)]">
+          <div className="sticky top-0 z-10 grid grid-cols-5 gap-3 bg-background px-3">
+            {totals.map(({ status, tasks: all }) => (
+              <div key={status}>{header(status, all.length, null)}</div>
+            ))}
+          </div>
+          {rows.map(({ group, cells }) => {
+            const open = isGroupExpanded(group, props.overrides);
+            return (
+              <section key={group.key} aria-label={group.label ?? undefined}>
+                <h3 className="border-t">
+                  <button
+                    aria-expanded={open}
+                    className="sticky left-0 flex h-9 items-center gap-2 px-3 font-medium text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11"
+                    onClick={() =>
+                      props.onOverridesChange((current) => ({ ...current, [group.key]: !open }))
+                    }
+                    type="button"
+                  >
+                    <ChevronRightIcon
+                      aria-hidden
+                      className={cn("size-3.5 text-muted-foreground", open && "rotate-90")}
+                    />
+                    {group.label}
+                    <span className="font-normal text-muted-foreground text-xs tabular-nums">
+                      {group.count}
+                    </span>
+                  </button>
+                </h3>
+                {open ? (
+                  <div className="grid grid-cols-5 gap-3 px-3 pb-3">
+                    {cells.map((cell) => (
+                      <section
+                        key={cell.key}
+                        aria-label={statusLabel(cell.status)}
+                        className={cn(
+                          "group/cell flex min-h-14 min-w-0 flex-col gap-2 p-2",
+                          cellClass(cell),
+                        )}
+                        {...dropProps(cell)}
+                      >
+                        {cards(cell)}
+                        <div className="opacity-0 focus-within:opacity-100 group-hover/cell:opacity-100 pointer-coarse:opacity-100">
+                          {add(cell)}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div
-      ref={scrollerRef}
-      onScroll={updateEdges}
-      className={cn(
-        "@container/board flex h-full min-h-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain p-3",
-        edges.start && "mask-l-from-90%",
-        edges.end && "mask-r-from-90%",
-      )}
+      ref={rootRef}
+      className="@container/board flex h-full min-h-0 snap-x snap-proximity scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain p-3 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:size-1.5"
     >
-      {columns.map((column) => (
-        <KanbanColumn
-          key={column.status}
-          canSend={canSend}
-          card={cardHandlers}
-          draggingId={draggingId}
-          hidden={column.hidden}
-          isBusy={isBusy}
-          isOver={overStatus === column.status}
-          now={context.now}
-          onColumnDragLeave={columnDragLeave}
-          onColumnDragOver={columnDragOver}
-          onColumnDrop={columnDrop}
-          onShowMore={showMore}
-          page={column.page}
-          projectNames={projectNames}
-          runs={runs}
-          team={context.team}
-          agents={agents}
-          selectedId={selectedId}
-          status={column.status}
-          tasks={column.tasks}
-        />
-      ))}
+      {rows[0]?.cells.map((cell) => {
+        const label = statusLabel(cell.status);
+        if (folded.includes(cell.status)) {
+          return (
+            <section
+              key={cell.key}
+              aria-label={label}
+              className={cn("w-12 shrink-0 snap-start", cellClass(cell))}
+              {...dropProps(cell)}
+            >
+              <button
+                aria-label={`Open the ${label} column, ${cell.tasks.length} tasks`}
+                className="flex size-full flex-col items-center gap-2.5 rounded-xl py-3 text-muted-foreground text-xs outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() =>
+                  props.onFoldedChange(folded.filter((status) => status !== cell.status))
+                }
+                type="button"
+              >
+                <ChevronLeftIcon aria-hidden className="size-3.5" />
+                <span className="tabular-nums">{cell.tasks.length}</span>
+                <span className="font-medium text-foreground [writing-mode:vertical-rl]">
+                  {label}
+                </span>
+              </button>
+            </section>
+          );
+        }
+        return (
+          <section
+            key={cell.key}
+            aria-label={label}
+            className={cn(
+              "flex min-w-0 shrink-0 grow basis-68 snap-start flex-col @max-md/board:basis-[82cqw]",
+              cellClass(cell),
+            )}
+            {...dropProps(cell)}
+          >
+            {header(
+              cell.status,
+              cell.tasks.length,
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button aria-label={`${label} column`} size="icon-xs" variant="ghost-muted" />
+                  }
+                >
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  {canAdd(cell) ? (
+                    <MenuItem onClick={() => onAdd?.(cell.preset)}>Add task</MenuItem>
+                  ) : null}
+                  <MenuItem onClick={() => props.onFoldedChange([...folded, cell.status])}>
+                    Fold column
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>,
+            )}
+            <div className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2 py-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:size-1.5">
+              {cards(cell)}
+            </div>
+            <div className="shrink-0 px-2 pb-1.5">{add(cell)}</div>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { groupBySection, type TaskView } from "./taskBoard.logic";
 import {
+  boardDropIndex,
   buildListGroups,
   capByRecency,
   ALL_GROUPS,
@@ -57,6 +58,38 @@ describe("moveTargets", () => {
   it("offers every board column except the current one", () => {
     expect(moveTargets("review")).toEqual(["todo", "in_progress", "blocked", "done"]);
     expect(moveTargets("parked")).toHaveLength(5);
+  });
+});
+
+describe("boardDropIndex", () => {
+  const card = { id: "b", status: "todo" } as const;
+  const orderedIds = ["a", "b", "c"];
+  const place = (
+    target: "todo" | "review" | "done",
+    over: { id: string; edge: "before" | "after" } | null,
+    manual = false,
+    ids: ReadonlyArray<string> = orderedIds,
+  ) => boardDropIndex({ task: card, target, orderedIds: ids, over, manual });
+
+  it("reorders inside a column under any sort", () => {
+    expect(place("todo", { id: "a", edge: "before" })).toBe(0);
+    expect(place("todo", { id: "c", edge: "after" })).toBe(2);
+  });
+
+  it("moves nothing when the card lands where it is", () => {
+    expect(place("todo", { id: "b", edge: "before" })).toBeNull();
+    expect(place("todo", { id: "a", edge: "after" })).toBeNull();
+    expect(place("todo", { id: "c", edge: "before" })).toBeNull();
+  });
+
+  it("places a card from another column only under the manual sort", () => {
+    expect(place("review", { id: "y", edge: "before" }, false, ["x", "y"])).toBeNull();
+    expect(place("review", { id: "y", edge: "before" }, true, ["x", "y"])).toBe(1);
+    expect(place("review", null, true, [])).toBe(0);
+  });
+
+  it("never orders Done, which lists its newest cards", () => {
+    expect(place("done", { id: "x", edge: "after" }, true, ["x"])).toBeNull();
   });
 });
 

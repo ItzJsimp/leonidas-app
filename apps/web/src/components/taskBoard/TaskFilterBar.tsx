@@ -41,6 +41,7 @@ import { TASK_COLUMNS, toggleColumn, type TaskColumn } from "./taskColumns.logic
 import type { CustomColumnInfo } from "./taskProperties.logic";
 import { activeFacets, NO_FILTERS, type FacetId } from "./taskFilters.logic";
 import {
+  BOARD_GROUP_BYS,
   DEFAULT_TASKS_PREFS,
   activeFilterCount,
   type TaskListGroupBy,
@@ -48,6 +49,7 @@ import {
   openModeFor,
   type TasksPrefs,
   withOpenMode,
+  type BoardGroupBy,
 } from "./tasksPage.logic";
 import { LayoutItems, TaskLayoutPicker } from "./TaskViewBar";
 import type { TasksView } from "./tasksPage.logic";
@@ -276,31 +278,42 @@ export const TaskControls = memo(function TaskControls(props: {
   const { prefs, onPrefsChange } = props;
   const filterCount = activeFilterCount(prefs, "");
   const sortSet = prefs.sort !== DEFAULT_TASKS_PREFS.sort;
-  const groupSet = prefs.groupBy !== DEFAULT_TASKS_PREFS.groupBy;
+  // The Board keeps its own grouping; its columns are the statuses already.
+  const onBoard = props.view === "board";
+  const group = onBoard ? prefs.boardGroupBy : prefs.groupBy;
+  const groupSet =
+    group !== (onBoard ? DEFAULT_TASKS_PREFS.boardGroupBy : DEFAULT_TASKS_PREFS.groupBy);
+  const groupOptions = onBoard
+    ? BOARD_GROUP_BYS
+    : (Object.keys(GROUP_LABELS) as ReadonlyArray<TaskListGroupBy>);
   const groupItems = (
     <MenuRadioGroup
-      value={prefs.groupBy}
+      value={group}
       onValueChange={(value) => {
-        if (value in GROUP_LABELS) {
-          onPrefsChange({ groupBy: value as TaskListGroupBy });
-        }
+        if (!(value in GROUP_LABELS)) return;
+        onPrefsChange(
+          onBoard ? { boardGroupBy: value as BoardGroupBy } : { groupBy: value as TaskListGroupBy },
+        );
       }}
     >
-      {Object.entries(GROUP_LABELS).map(([value, label]) => (
+      {groupOptions.map((value) => (
         <MenuRadioItem key={value} value={value}>
-          {label}
+          {GROUP_LABELS[value]}
         </MenuRadioItem>
       ))}
     </MenuRadioGroup>
   );
+  const builtIn = onBoard ? TASK_COLUMNS.filter(({ id }) => id !== "status") : TASK_COLUMNS;
   const shownColumns =
-    (props.columns?.length ?? 0) + props.customColumns.filter((column) => column.shown).length;
+    builtIn.filter(({ id }) => props.columns?.includes(id)).length +
+    props.customColumns.filter((column) => column.shown).length;
   const hiddenColumns = props.columns
-    ? TASK_COLUMNS.length + props.customColumns.length - shownColumns
+    ? builtIn.length + props.customColumns.length - shownColumns
     : 0;
+  const columnsLabel = onBoard ? "Show on cards" : "Show in Table";
   const columnItems = (
     <>
-      {TASK_COLUMNS.map(({ id, label }) => (
+      {builtIn.map(({ id, label }) => (
         <MenuCheckboxItem
           key={id}
           checked={props.columns?.includes(id) ?? false}
@@ -415,11 +428,7 @@ export const TaskControls = memo(function TaskControls(props: {
                 narrow={props.narrow}
                 icon={<GroupIcon />}
                 label="Group"
-                aria={
-                  prefs.groupBy === "none"
-                    ? "Group tasks"
-                    : `Group by ${GROUP_LABELS[prefs.groupBy]}`
-                }
+                aria={group === "none" ? "Group tasks" : `Group by ${GROUP_LABELS[group]}`}
                 active={groupSet}
               />
               <MenuPopup align="end">
@@ -442,7 +451,7 @@ export const TaskControls = memo(function TaskControls(props: {
               />
               <MenuPopup align="end" className="min-w-44">
                 <MenuGroup>
-                  <MenuGroupLabel>Show in Table</MenuGroupLabel>
+                  <MenuGroupLabel>{columnsLabel}</MenuGroupLabel>
                   {columnItems}
                 </MenuGroup>
               </MenuPopup>
@@ -479,7 +488,7 @@ export const TaskControls = memo(function TaskControls(props: {
               ) : null}
               {props.showTools && props.columns ? (
                 <MenuGroup>
-                  <MenuGroupLabel>Show in Table</MenuGroupLabel>
+                  <MenuGroupLabel>{columnsLabel}</MenuGroupLabel>
                   {columnItems}
                 </MenuGroup>
               ) : null}
@@ -512,7 +521,7 @@ export const TaskControls = memo(function TaskControls(props: {
               Show closed tasks
             </MenuCheckboxItem>
           ) : null}
-          {props.showGroupBy && prefs.groupBy !== "none" ? (
+          {props.showGroupBy && group !== "none" ? (
             <>
               <MenuItem onClick={() => props.onFoldAll(false)}>Collapse all groups</MenuItem>
               <MenuItem onClick={() => props.onFoldAll(true)}>Expand all groups</MenuItem>
