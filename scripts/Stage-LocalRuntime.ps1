@@ -133,6 +133,9 @@ try {
     if (-not (Test-Path -LiteralPath $build)) { git -C $repo worktree add --detach $build $Sha 2>&1 | Out-Null }
     else { git -C $build checkout -q --detach $Sha }
     if ($LASTEXITCODE) { throw 'checkout failed' }
+    # Only this stage uses the checkout, so a packaging lock here is from a build the watchdog killed.
+    # 2026-12-27: one such lock failed each build after it.
+    Remove-Item -LiteralPath (Join-Path $build '.desktop-build.lock') -Recurse -Force -ErrorAction SilentlyContinue
 
     # Fixed names and dates: the same main and the same changes always give the same commit.
     $included = @()
