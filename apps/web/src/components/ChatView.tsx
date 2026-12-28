@@ -36,6 +36,7 @@ import {
 } from "./ChatView.logic";
 import * as DateTime from "effect/DateTime";
 import { restorePlanFollowUpComposer } from "./ChatView.logic";
+import { HANDOFF_COMMAND_MESSAGE_PREFIX, handoffCommandText } from "@t3tools/shared/handoffCommand";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { recoverQueuedMessageEdit } from "./chat/queuedMessageEdit";
 import {
@@ -86,7 +87,7 @@ import {
   type ChatAttachment as ContractChatAttachment,
   EnvironmentAuthorizationError,
   type EnvironmentId,
-  type MessageId,
+  MessageId,
   type ModelSelection,
   type ProjectScript,
   type ProjectId,
@@ -519,8 +520,8 @@ import { ThreadStatusLine } from "./chat/ThreadStatusLine";
 import { requestConfirmDialog } from "../confirmDialog";
 import { ContextHandoffNudge } from "./chat/ContextHandoffNudge";
 import {
-  buildHandoffRequest,
   continuedFromThreadId,
+  hasUnfinishedRun,
   usePendingHandoffStore,
 } from "../lib/handoffToNewChat";
 import { usageSinceHandoff } from "./chat/handoffSessions.logic";
@@ -7827,23 +7828,18 @@ export default function ChatView(props: ChatViewProps) {
     [serverProjection?.runs],
   );
   const handoffPending = usePendingHandoffStore((store) => routeThreadKey in store.pending);
-  // A handoff is a turn of its own, so it waits while a reply runs.
+  // While a reply runs, Handoff stays on and waits in line.
   const handoffUnavailable =
-    phase === "running" ||
-    !isServerThread ||
-    !activeThread ||
-    activeEnvironmentUnavailable ||
-    handoffPending;
-  const noteHandoffBusy = () => {
-    // A plain notice: the thread error banner would show this as an unknown error.
-    if (phase === "running")
-      toastManager.add({ type: "info", title: "Wait for the reply to finish, then hand off." });
-  };
+    !isServerThread || !activeThread || activeEnvironmentUnavailable || handoffPending;
   // Starts a fresh session from a short brief and stays in this chat (/compact).
   const onHandoffInPlace = () => {
     if (!activeThread) return;
     const threadId = activeThread.id;
-    if (handoffUnavailable) return noteHandoffBusy();
+    if (handoffUnavailable || !activeThreadRef) return;
+    if (hasUnfinishedRun(serverProjection?.runs ?? [])) {
+      usePendingHandoffStore.getState().start(activeThreadRef, newMessageId(), true);
+      return;
+    }
     void handoffThread({ environmentId, input: { threadId, trigger: "manual" } }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
@@ -7859,17 +7855,35 @@ export default function ChatView(props: ChatViewProps) {
   // The agent writes the handoff in this chat. HandoffCoordinator then opens the new chat, unsent.
   const onHandoff = () => {
     if (!activeThreadRef) return;
-    if (handoffUnavailable) return noteHandoffBusy();
+    if (handoffUnavailable) return;
     // A project has one Project chat, so its handoff cannot move to another chat.
     if (inProjectChat) return onHandoffInPlace();
-    const messageId = newMessageId();
+    const messageId = MessageId.make(`${HANDOFF_COMMAND_MESSAGE_PREFIX}${newMessageId()}`);
+    const text = handoffCommandText(timelineSkills.map((skill) => skill.name));
     const { start, remove } = usePendingHandoffStore.getState();
     start(activeThreadRef, messageId);
-    void sendStandaloneCommand(
-      buildHandoffRequest(timelineSkills.map((skill) => skill.name)),
-      "Could not start the handoff.",
-      messageId,
-    ).then((sent) => {
+    const failure = "Could not start the handoff.";
+    // The running reply owns the send state, so a queued command goes straight to the server.
+    const send =
+      phase === "running"
+        ? startThreadTurn({
+            environmentId,
+            input: {
+              threadId: activeThreadRef.threadId,
+              message: { messageId, role: "user", text, attachments: [] },
+              runtimeMode,
+              interactionMode,
+              dispatchMode: "queue",
+            },
+          }).then((result) => {
+            if (result._tag !== "Failure") return true;
+            if (!isAtomCommandInterrupted(result)) {
+              setThreadError(activeThreadRef.threadId, failure);
+            }
+            return false;
+          })
+        : sendStandaloneCommand(text, failure, messageId);
+    void send.then((sent) => {
       if (!sent) remove(activeThreadRef);
     });
   };

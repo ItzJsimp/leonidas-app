@@ -343,6 +343,10 @@
       "types": "./src/hardwareWatch.ts",
       "import": "./src/hardwareWatch.ts"
     },
+    "./handoffCommand": {
+      "types": "./src/handoffCommand.ts",
+      "import": "./src/handoffCommand.ts"
+    },
     "./skillExpansion": {
       "types": "./src/skillExpansion.ts",
       "import": "./src/skillExpansion.ts"

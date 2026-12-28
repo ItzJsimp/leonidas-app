@@ -1,4 +1,8 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -6,12 +10,15 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import {
   createHandoffDraft,
+  hasUnfinishedRun,
   type PendingHandoff,
   readHandoffRun,
   usePendingHandoffStore,
 } from "~/lib/handoffToNewChat";
 import { selectProjectGroupingSettings } from "~/logicalProject";
 import { useThreadProjection, useThreadShell } from "~/state/entities";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
 import { toastManager } from "../ui/toast";
 
@@ -21,9 +28,66 @@ const RESUME_GRACE_MS = 10_000;
 /** Opens the new chat when the agent finishes a handoff, even when the user left the old chat. */
 export function HandoffCoordinator() {
   const pending = usePendingHandoffStore((store) => store.pending);
-  return Object.entries(pending).map(([key, handoff]) => (
-    <HandoffWatcher key={`${key}:${handoff.messageId}`} handoff={handoff} />
-  ));
+  return Object.entries(pending).map(([key, handoff]) => {
+    const Watcher = handoff.inPlace ? QueuedInPlaceHandoff : HandoffWatcher;
+    return <Watcher key={`${key}:${handoff.messageId}`} handoff={handoff} />;
+  });
+}
+
+/** Takes the entry off the shared list. False when another window took it first. */
+function claimHandoff({ threadRef, messageId }: PendingHandoff): boolean {
+  // shortcut: two windows can still race inside one tick; use navigator.locks if that shows up.
+  void usePendingHandoffStore.persist.rehydrate();
+  const store = usePendingHandoffStore.getState();
+  if (store.pending[scopedThreadKey(threadRef)]?.messageId !== messageId) return false;
+  store.remove(threadRef);
+  return true;
+}
+
+/** Starts a queued in-chat handoff when the current reply and the queued messages are done. */
+function QueuedInPlaceHandoff({ handoff }: { readonly handoff: PendingHandoff }) {
+  const { threadRef } = handoff;
+  const projection = useThreadProjection(threadRef)?.projection ?? null;
+  const handoffThread = useAtomCommand(threadEnvironment.handoff, { reportFailure: false });
+  const idle = projection !== null && !hasUnfinishedRun(projection.runs);
+
+  const startNow = useStableCallback(() => {
+    if (!claimHandoff(handoff)) return;
+    void handoffThread({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, trigger: "manual" },
+    }).then((result) => {
+      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: "Could not hand off the chat",
+        description: error instanceof Error ? error.message : String(error),
+      });
+    });
+  });
+
+  useEffect(() => {
+    const toastId = toastManager.add({
+      type: "info",
+      title: "Handoff queued",
+      description: "It starts after the current work.",
+      timeout: 0,
+      actionProps: {
+        children: "Cancel",
+        onClick: () => {
+          claimHandoff(handoff);
+        },
+      },
+    });
+    return () => toastManager.close(toastId);
+  }, [handoff]);
+
+  useEffect(() => {
+    if (idle) startNow();
+  }, [idle, startNow]);
+
+  return null;
 }
 
 function HandoffWatcher({ handoff }: { readonly handoff: PendingHandoff }) {
@@ -37,15 +101,7 @@ function HandoffWatcher({ handoff }: { readonly handoff: PendingHandoff }) {
   const status = result?.status ?? "working";
   const prompt = result?.status === "ready" ? result.prompt : null;
 
-  /** Takes the entry off the shared list. False when another window took it first. */
-  const claim = useStableCallback(() => {
-    // shortcut: two windows can still race inside one tick; use navigator.locks if that shows up.
-    void usePendingHandoffStore.persist.rehydrate();
-    const store = usePendingHandoffStore.getState();
-    if (store.pending[scopedThreadKey(threadRef)]?.messageId !== messageId) return false;
-    store.remove(threadRef);
-    return true;
-  });
+  const claim = useStableCallback(() => claimHandoff(handoff));
 
   const fail = useStableCallback(() => {
     if (!claim()) return;
@@ -88,6 +144,10 @@ function HandoffWatcher({ handoff }: { readonly handoff: PendingHandoff }) {
   useEffect(() => {
     if (prompt !== null && shellReady) openNewChat(prompt);
   }, [prompt, shellReady, openNewChat]);
+
+  useEffect(() => {
+    if (status === "removed") claim();
+  }, [status, claim]);
 
   useEffect(() => {
     if (status !== "failed") return;
