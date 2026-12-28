@@ -12,8 +12,9 @@ export const WATCHER_SCRIPT = String.raw`<#
 .DESCRIPTION
   Shipped by the Leonidas server. Started by Set-GameMode.ps1. One instance (mutex).
   Levels (state\level.txt):
-    soft    agents (node, git, shells, claude, codex) run at BelowNormal and low I/O on every
-            logical CPU outside the game reserve. Background noise runs at Idle with EcoQoS.
+    soft    agents (node, git, shells, claude, codex) run at BelowNormal on every logical CPU with
+            normal I/O. A core limit made them 18 to 25 percent slower and gave no clear FPS gain
+            (PresentMon, 2026-12-27). Background noise runs at Idle with EcoQoS outside the game reserve.
             Package installs that run over 15 s are suspended until the game ends: their mass file writes stutter
             the game at any CPU or I/O priority (PresentMon A/B: 1% low 39 FPS vs 147 paused).
     strict  noise as above, agents and git suspended, AIOS-* and Leonidas-* tasks disabled.
@@ -187,9 +188,9 @@ function Set-Qos($h, [int]$state) {
 
 function Set-Throttle($p, [string]$profile, [int64]$mask) {
   $h = $p.Handle
+  if ($profile -eq 'soft') { $p.PriorityClass = 'BelowNormal'; Set-Io $h 2 5 $false; return }
   if ($mask) { $p.ProcessorAffinity = [IntPtr]$mask }
-  if ($profile -eq 'soft') { $p.PriorityClass = 'BelowNormal'; Set-Io $h 1 5 $false }
-  else { $p.PriorityClass = 'Idle'; Set-Io $h 0 1 $true }
+  $p.PriorityClass = 'Idle'; Set-Io $h 0 1 $true
   if ($profile -eq 'strict') { [void][LGM.Native]::NtSuspendProcess($h) }
 }
 
@@ -222,7 +223,9 @@ function Invoke-Apply($applied, [string]$level, $split) {
     $profile = if ($Noise -contains $p.ProcessName) { 'noise' } elseif ($level -eq 'strict' -or $isInstall) { 'strict' } else { 'soft' }
     $aff = [int64]$p.ProcessorAffinity; $pri = "$($p.PriorityClass)"
     if ($script:Ours.ContainsKey($aff)) { $aff = $split.All; $pri = 'Normal' }
-    $orig = [pscustomobject]@{ Id = $p.Id; Start = $p.StartTime.Ticks; Name = $p.ProcessName; Priority = $pri; Affinity = $aff; Suspended = ($profile -eq 'strict') }
+    # A child of a soft agent inherits BelowNormal: it must not keep that after the game.
+    if ($profile -eq 'soft' -and $pri -eq 'BelowNormal') { $pri = 'Normal' }
+    $orig = [pscustomobject]@{ Id = $p.Id; Start = $p.StartTime.Ticks; Name = $p.ProcessName; Priority = $pri; Affinity = $aff; Suspended = ($profile -eq 'strict'); Soft = ($profile -eq 'soft') }
     $applied[$key] = $orig; Save-Applied $applied   # save before suspend, so a crash can still resume it
     Set-Throttle $p $profile $split.Agent
     $n++
@@ -231,7 +234,7 @@ function Invoke-Apply($applied, [string]$level, $split) {
 }
 
 function Set-AgentMask($applied, [int64]$mask) {
-  foreach ($e in @($applied.Values)) { $p = Get-Process -Id $e.Id; if ($p -and $p.StartTime.Ticks -eq [int64]$e.Start) { $p.ProcessorAffinity = [IntPtr]$mask } }
+  foreach ($e in @($applied.Values)) { if ($e.Soft) { continue }; $p = Get-Process -Id $e.Id; if ($p -and $p.StartTime.Ticks -eq [int64]$e.Start) { $p.ProcessorAffinity = [IntPtr]$mask } }
 }
 
 function Invoke-Restore($applied) {
@@ -350,7 +353,8 @@ if ($SelfTest) {
     $o = [pscustomobject]@{ Id = $d.Id; Start = $d.StartTime.Ticks; Priority = "$($d.PriorityClass)"; Affinity = [int64]$d.ProcessorAffinity; Suspended = ($profile -eq 'strict') }
     Set-Throttle $d $profile $mask; $d.Refresh()
     $want = if ($profile -eq 'soft') { 'BelowNormal' } else { 'Idle' }
-    $r = ("$($d.PriorityClass)" -eq $want) -and ([int64]$d.ProcessorAffinity -eq $mask) -and ((Test-Suspended $d) -eq ($profile -eq 'strict'))
+    $wantMask = if ($profile -eq 'soft') { $o.Affinity } else { $mask }
+    $r = ("$($d.PriorityClass)" -eq $want) -and ([int64]$d.ProcessorAffinity -eq $wantMask) -and ((Test-Suspended $d) -eq ($profile -eq 'strict'))
     Undo-Throttle $d $o; $d.Refresh()
     $r = $r -and ("$($d.PriorityClass)" -eq $o.Priority) -and ([int64]$d.ProcessorAffinity -eq $o.Affinity) -and -not (Test-Suspended $d)
     Stop-Process -Id $d.Id -Force
@@ -417,8 +421,8 @@ while ($true) {
   # Heartbeat every 15 s, and at once when something changes.
   $st = [ordered]@{ mode = $mode; active = $inGame; game = $game.Name; why = $game.Why
     forcedUntil = $(if ($mode -eq 'on') { (Get-Item -LiteralPath $ModeFile).LastWriteTime.AddHours($ForceOnHours).ToString('o') } else { $null })
-    gameThreads = $(if ($inGame -and $split) { $split.GameThreads } else { $null })
-    agentThreads = $(if ($inGame -and $split) { $split.AgentThreads } else { $null })
+    gameThreads = $(if ($inGame -and $split -and $level -eq 'strict') { $split.GameThreads } else { $null })
+    agentThreads = $(if ($inGame -and $split -and $level -eq 'strict') { $split.AgentThreads } else { $null })
     gpu = $gpu }
   $key = $st | ConvertTo-Json -Compress
   if ($key -ne $lastStatus -or ((Get-Date) - $lastWrite).TotalSeconds -ge 15) {

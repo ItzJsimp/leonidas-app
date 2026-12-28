@@ -5,8 +5,8 @@ export const GameModeMode = Schema.Literals(["auto", "on", "off"]);
 export type GameModeMode = typeof GameModeMode.Type;
 
 /**
- * How hard Game Mode holds work back while a game runs. `soft` keeps Leonidas working on every
- * core the game does not need. `strict` pauses agents, git, builds and AIOS tasks until the game closes.
+ * How hard Game Mode holds work back while a game runs. `soft` keeps agents on every core
+ * and gives the game priority. `strict` pauses agents, git, builds and AIOS tasks until the game closes.
  */
 export const GameModeLevel = Schema.Literals(["soft", "strict"]);
 export type GameModeLevel = typeof GameModeLevel.Type;
@@ -46,7 +46,8 @@ export const GameModeStatus = Schema.Struct({
   gameSource: Schema.NullOr(Schema.String),
   /** When a forced `on` ends and Game Mode goes back to `auto`, as an ISO time. */
   forcedUntil: Schema.NullOr(Schema.String),
-  /** CPU threads kept free for the game, and threads left for agents. Null while no game runs.
+  /** CPU threads kept free for the game, and threads left for agents. Null while no game runs,
+   * and in `soft`, where agents may use every thread.
    * Optional: older servers do not send these three fields. */
   gameThreads: Schema.optional(Schema.NullOr(Schema.Number)),
   agentThreads: Schema.optional(Schema.NullOr(Schema.Number)),
