@@ -1118,7 +1118,7 @@ function ExplorerBody({
               <p className="-mt-1 text-2xs text-muted-foreground">
                 Up and to the {xMetric.higherIsBetter ? "right" : "left"} is better. Dotted line:
                 the best score at each {xMetric.label.toLowerCase()}. Solid lines join one model's
-                effort levels. Ringed dots are available to you; click a dot to pin it.
+                effort levels. Ringed dots are available to you. Click a dot to pin it.
               </p>
             </>
           ) : null}

@@ -46,7 +46,7 @@ Code names (`thread`, `providerInstance`, `worktree`, `turn`, `T3CODE_*`, `@t3to
 | task board            | The screen that shows all tasks by status.                                                                            | tasks page, kanban                                 |
 | connection code       | The code you enter or scan to connect a device.                                                                       | pairing code, token                                |
 | message box           | The box where you type a message to the AI.                                                                           | composer, prompt box, input                        |
-| done                  | A chat or task that needs no more action. "Mark as done" sets it; "Bring back" undoes it.                             | settled, settle, wake, resolved                    |
+| done                  | A chat or task that needs no more action. "Mark as done" sets it. "Bring back" undoes it.                             | settled, settle, wake, resolved                    |
 | needs permission      | The AI waits for you to allow an action.                                                                              | pending approval, awaiting approval                |
 | code service          | A website that stores your code, for example GitHub.                                                                  | source-control provider, host, forge               |
 | text used             | How much text the AI read and wrote. Tooltip: "Counted in tokens." Parts: new text and reused text.                   | tokens, cache, input/output tokens                 |

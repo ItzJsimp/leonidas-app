@@ -141,7 +141,7 @@ function FeedbackForm(props: {
       <DialogHeader>
         <DialogTitle>Send feedback</DialogTitle>
         <DialogDescription>
-          Something broken, an idea, or a way to make this better. Just write it.
+          Something broken, an idea, or a way to make this better.
         </DialogDescription>
       </DialogHeader>
       <DialogPanel className="space-y-3">

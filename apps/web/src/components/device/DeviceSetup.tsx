@@ -128,8 +128,8 @@ export function platformSetupStatus(state: DeviceServiceState, platform: DeviceP
       ready: false,
       message:
         platform === "ios"
-          ? "Xcode is installed, but no iOS Simulator is available. Install a runtime in Xcode Settings → Components."
-          : "The Android SDK is installed, but no virtual device exists. Create one in Android Studio → Device Manager.",
+          ? "Xcode is installed, but no iOS Simulator is available. Install a runtime in Xcode Settings > Components."
+          : "The Android SDK is installed, but no virtual device exists. Create one in Android Studio > Device Manager.",
     };
   }
   const remoteHost = supportingHosts.every((host) => host.kind !== "local")

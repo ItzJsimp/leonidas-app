@@ -55,7 +55,7 @@ export function useTaskProperties(environmentId: EnvironmentId | null, member: s
     }
     return isAtomCommandInterrupted(result)
       ? "The save stopped. Try again."
-      : failureText(squashAtomCommandFailure(result), "Please try again.");
+      : failureText(squashAtomCommandFailure(result), "Try again.");
   };
 
   const setHidden = (key: string, hide: boolean) => {

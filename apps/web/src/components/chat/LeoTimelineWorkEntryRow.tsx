@@ -83,7 +83,7 @@ export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: Env
 
 export function threadReadLabel(label: string, target: ReturnType<typeof useThreadReadTarget>) {
   const prefix = target && threadReadLabelPrefix(label);
-  return prefix ? { ...target, prefix, text: `${prefix} “${target.title}”` } : null;
+  return prefix ? { ...target, prefix, text: `${prefix} "${target.title}"` } : null;
 }
 
 /** Only settled rows link the title; the live row is itself a button. */
@@ -98,7 +98,7 @@ export function ThreadReadLabel({
 }) {
   return (
     <span className="flex min-w-0">
-      <span className="shrink-0">{label.prefix} “</span>
+      <span className="shrink-0">{label.prefix} "</span>
       {linked ? (
         <Link
           to="/$environmentId/$threadId"
@@ -112,7 +112,7 @@ export function ThreadReadLabel({
       ) : (
         <span className="min-w-0 truncate">{label.title}</span>
       )}
-      <span className="shrink-0">”</span>
+      <span className="shrink-0">"</span>
     </span>
   );
 }

@@ -216,7 +216,7 @@ function useConfirmDeleteThread(
     (thread: EnvironmentThreadShell) => {
       if (!checkThreadOperationPermission(thread, actionFailureTitle("delete"))) return;
       const title = "Delete chat?";
-      const message = `“${thread.title}” will be permanently deleted, including its terminal history.`;
+      const message = `"${thread.title}" will be permanently deleted, including its terminal history.`;
       if (process.env.EXPO_OS === "ios") {
         Alert.alert(title, message, [
           { text: "Cancel", style: "cancel" },
@@ -467,8 +467,8 @@ export function useThreadListActions(): {
     async (thread: EnvironmentThreadShell, enabled: boolean) => {
       if (!environmentSupportsAutoSettleOptOut(thread.environmentId)) {
         Alert.alert(
-          "Could not change “Mark as done by itself”",
-          "Leonidas on this computer cannot turn off “Mark as done by itself” for one chat yet. Update Leonidas on the computer to use it.",
+          'Could not change "Mark as done by itself"',
+          'Leonidas on this computer cannot turn off "Mark as done by itself" for one chat yet. Update Leonidas on the computer to use it.',
         );
         return false;
       }
@@ -480,10 +480,10 @@ export function useThreadListActions(): {
       if (result._tag === "Failure") {
         const error = Cause.squash(result.cause);
         Alert.alert(
-          "Could not change “Mark as done by itself”",
+          'Could not change "Mark as done by itself"',
           error instanceof Error && error.message.trim().length > 0
             ? error.message
-            : "The setting “Mark as done by itself” could not be changed.",
+            : 'The setting "Mark as done by itself" could not be changed.',
         );
         return false;
       }

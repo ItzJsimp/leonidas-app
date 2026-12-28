@@ -43,8 +43,8 @@ cd leonidas-code && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
-`t3 update` and the background service do not apply to a server run this way;
-update it with `git pull` and a rebuild.
+`t3 update` and the background service do not apply to a server run this way.
+Update it with `git pull` and a rebuild.
 
 ## Desktop app
 
@@ -55,15 +55,15 @@ Package-manager installs (winget, Homebrew, AUR) are not published for Leonidas.
 Development releases use `0.MINOR.PATCH`: new features advance MINOR, and fixes
 advance PATCH. Version `1.0.0` is reserved for the public launch. If you have a
 legacy `1.0.x` installation, run the latest `0.x` installer once to switch to development
-releases. Your projects and conversations stay in the same app data directory;
-subsequent `0.x` updates use the normal updater.
+releases. Your projects and conversations stay in the same app data directory.
+Subsequent `0.x` updates use the normal updater.
 
 From a repository checkout, `pwsh -File scripts/leonidas-update.ps1 -WaitForExit`
 verifies the latest installer and installs it after you close the app normally.
-It preserves your existing projects and conversations. Run it once on each machine;
-the legacy updater cannot accept the lower development version number.
+It preserves your existing projects and conversations. Run it once on each machine.
+The legacy updater cannot accept the lower development version number.
 
-Open **Settings → System → Update history** to browse patch notes for
+Open **Settings > System > Update history** to browse patch notes for
 current and older versions. In the desktop app, enable **Install updates when
 agents finish** to automatically restart after an update downloads and your
 agents stop working. Otherwise, choose when to install each downloaded update.
@@ -75,17 +75,17 @@ update fails. Download the new `.deb` and install it the same way.
 ### The `t3` command
 
 The desktop app includes the `t3` command-line tool. To run it from any
-terminal, open **Settings → System → Command line (advanced)** and choose **Install** next to
+terminal, open **Settings > System > Command line (advanced)** and choose **Install** next to
 **t3 command**. On macOS and Linux it adds a `t3` link to a folder on your
-`PATH`; on Windows it adds the app's command folder to your `PATH`. Open a new
+`PATH`. On Windows it adds the app's command folder to your `PATH`. Open a new
 terminal afterwards. **Remove** takes it off again. If you already have `t3`
 from npm, it stays as it is.
 
 ### Windows Subsystem for Linux
 
-Choose a WSL distro in **Settings → Computers** to run agents and projects
+Choose a WSL distro in **Settings > Computers** to run agents and projects
 there. Install the provider CLIs inside that distro. Leonidas installs its own
-server runtime there automatically; the first launch after an app update can
+server runtime there automatically. The first launch after an app update can
 take longer.
 
 ### Open a project from a terminal
@@ -107,7 +107,7 @@ Leonidas does not publish its own mobile app yet. The upstream T3 Code mobile
 app can connect to a server you run, using a pairing URL (see
 [remote access](./remote-access.md)).
 
-If the app crashes during launch, open Settings → Diagnostics on the next launch
+If the app crashes during launch, open Settings > Diagnostics on the next launch
 that succeeds. It lists startup crashes from the last 7 days with the error and
 component stack that store crash reports leave out. Copy the report and paste it
 into a GitHub issue. Error messages can quote values from the app, so read it over
@@ -115,7 +115,7 @@ before sharing.
 
 ## Providers
 
-Open **Settings → AI accounts** in the web or desktop app, select the environment,
+Open **Settings > AI accounts** in the web or desktop app, select the environment,
 and enable the provider you want. Installation, login, and configuration belong
 to that environment's machine, even when you connect from a phone or another
 computer.
@@ -124,19 +124,19 @@ computer.
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Codex       | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
 | Claude      | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                              |
-| Cursor      | [Sign in with Cursor](./cursor.md#sign-in) in **Settings → AI accounts → Cursor**, or set `CURSOR_API_KEY` (requires secrets). No CLI is required.        |
+| Cursor      | [Sign in with Cursor](./cursor.md#sign-in) in **Settings > AI accounts > Cursor**, or set `CURSOR_API_KEY` (requires secrets). No CLI is required.        |
 | Grok Build  | Install [Grok Build CLI](https://x.ai/cli), then run `grok login`.                                                                                        |
 | OpenCode    | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                  |
 | Antigravity | Install and sign in with Google from Leonidas's provider settings.                                                                                        |
 | Pi          | Install [Pi](https://pi.dev), then run `pi` once to finish its login or API-key setup.                                                                    |
-| Muse Code   | Install [Muse Code](https://dev.meta.ai/docs/muse-code) on the server, run `muse login`, then enable it in Settings → AI accounts.                        |
+| Muse Code   | Install [Muse Code](https://dev.meta.ai/docs/muse-code) on the server, run `muse login`, then enable it in Settings > AI accounts.                        |
 
 Provider CLIs must be on the server's `PATH`. If Leonidas cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
 Codex connected through ChatGPT, Cursor via SDK, and Antigravity use managed runtimes without a `PATH` entry.
 
 Leonidas warns when a provider version has known compatibility problems with your
-release. Check **Settings → AI accounts** on that environment for the recommended
+release. Check **Settings > AI accounts** on that environment for the recommended
 version or range. When its package manager supports installing a specific version,
 you can install the recommendation there. Otherwise use the provider's installer
 on the environment's machine. An unlisted version is unverified.
@@ -151,7 +151,7 @@ a few hours.
 
 Add another provider instance for a separate account or configuration. Each
 instance can have its own environment variables, such as API keys or a custom
-base URL. Mark secret values as sensitive; after saving, Leonidas does not display
+base URL. Mark secret values as sensitive. After saving, Leonidas does not display
 their original values.
 
 For provider-specific setup and accounts, see [Codex](./providers-codex.md),

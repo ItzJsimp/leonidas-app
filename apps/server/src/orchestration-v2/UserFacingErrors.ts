@@ -34,7 +34,7 @@ function databaseErrorMessage(value: unknown): string | undefined {
     cause = cause.cause;
   }
 
-  return "The Leonidas server could not complete this database request. Retry once; if it still fails, check the server logs for the database error.";
+  return "The Leonidas server could not complete this database request. Retry once. If it still fails, check the server logs for the database error.";
 }
 
 const CAPABILITY_REJECTION_MESSAGES: Record<string, (provider: string) => string> = {

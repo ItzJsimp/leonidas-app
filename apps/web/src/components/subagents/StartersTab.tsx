@@ -110,7 +110,7 @@ export function StartersTab() {
       </div>
       {cards.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          No starter matches &ldquo;{query.trim()}&rdquo;. Try other words.
+          No starter matches "{query.trim()}". Try other words.
         </p>
       ) : null}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

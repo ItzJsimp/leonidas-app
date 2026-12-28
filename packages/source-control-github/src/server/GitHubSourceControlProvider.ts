@@ -136,7 +136,7 @@ export function parseGitHubAuth(
         detail:
           chosen.environmentVariable === null
             ? undefined
-            : `Using ${chosen.environmentVariable} from the server environment; it overrides the account chosen in Settings.`,
+            : `Using ${chosen.environmentVariable} from the server environment. It overrides the account chosen in Settings.`,
       }),
       ...accounts,
     };
@@ -147,7 +147,7 @@ export function parseGitHubAuth(
       ...providerAuth({
         status: "unauthenticated",
         host: fallback.host,
-        detail: "Every GitHub host gh is signed in to is turned off in Settings → Code.",
+        detail: "Every GitHub host gh is signed in to is turned off in Settings > Code.",
       }),
       ...accounts,
     };
@@ -259,8 +259,8 @@ export const makeDiscovery = Effect.gen(function* () {
                 account: login,
                 host: "github.com",
                 detail: savedToken
-                  ? "Using the token saved in Settings; it overrides GH_TOKEN and the gh login."
-                  : `Using ${variable} from the server environment; it overrides the account chosen in Settings.`,
+                  ? "Using the token saved in Settings. It overrides GH_TOKEN and the gh login."
+                  : `Using ${variable} from the server environment. It overrides the account chosen in Settings.`,
               })
             : Result.isFailure(viewer) && viewer.failure._tag !== "GitHubApiAuthenticationError"
               ? providerAuth({
@@ -272,7 +272,7 @@ export const makeDiscovery = Effect.gen(function* () {
                   status: "unauthenticated",
                   host: "github.com",
                   detail: savedToken
-                    ? "GitHub refused the token saved in Settings. Replace or remove it in Settings → Code."
+                    ? "GitHub refused the token saved in Settings. Replace or remove it in Settings > Code."
                     : `GitHub refused the token in ${tokenSource}. Replace it, or unset it to use \`gh auth login\`.`,
                 })),
           ...accounts,

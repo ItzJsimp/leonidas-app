@@ -5,7 +5,7 @@ open in Leonidas. When the thread on screen shows its browser panel, the link op
 tab. Otherwise it starts a new thread without a project, with the browser panel maximized on the
 page, so you can ask an agent about it right away.
 
-Choose **Leonidas** under **System Settings → Desktop & Dock → Default web browser**. To go back,
+Choose **Leonidas** under **System Settings > Desktop & Dock > Default web browser**. To go back,
 choose another browser there.
 
 Pull request links for a connected project open in the pull request view when opening pull

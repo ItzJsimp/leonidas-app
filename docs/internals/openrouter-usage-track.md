@@ -1,6 +1,6 @@
-# OpenRouter Usage Tracking — Pay-Per-Token (Stage 3 deferred)
+# OpenRouter usage tracking: pay per token (stage 3 deferred)
 
-Current (`openRouterUsageReader`): transcript-based (`claudeUsageFormat`), scans `~/.claude_openrouter/projects` — subscription-style, wrong for OpenRouter.
+Current (`openRouterUsageReader`): transcript-based (`claudeUsageFormat`), scans `~/.claude_openrouter/projects`. This is subscription-style, which is wrong for OpenRouter.
 
 Needed: API-response-based tracking.
 

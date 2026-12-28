@@ -1,6 +1,6 @@
 # Leonidas
 
-Leonidas is an "agent harness control surface". It controls the coding agents on your machine (Claude Code, Codex, Cursor, Grok Build, OpenCode, and Google Antigravity) from one desktop app, using your own subscriptions. If they are set up on your computer, Leonidas can control them.
+Leonidas is a desktop app that runs the coding agents on your machine: Claude Code, Codex, Cursor, Grok Build, OpenCode and Google Antigravity. It uses your own subscriptions. If an agent is set up on your computer, Leonidas can run it.
 
 Leonidas is a fork of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools (MIT). The original MIT copyright notice is kept in [LICENSE](./LICENSE).
 
@@ -11,7 +11,7 @@ Leonidas is a fork of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools
 >
 > - Codex: install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login` (requires account authentication).
 > - Claude: install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login` (requires account authentication).
-> - Cursor: sign in with Cursor in **Settings > Providers > Cursor**, or set `CURSOR_API_KEY` (requires account authentication or an API secret). No CLI is required.
+> - Cursor: sign in with Cursor in **Settings > AI accounts > Cursor**, or set `CURSOR_API_KEY` (requires account authentication or an API secret). No CLI is required.
 > - Grok Build: install [Grok Build CLI](https://x.ai/cli) and run `grok login` (requires account authentication).
 > - OpenCode: install [OpenCode](https://opencode.ai) and run `opencode auth login` (requires account authentication).
 > - Antigravity: enable it in Settings, then use **Install Antigravity** and **Sign in with Google** (requires account authentication). No CLI is required.
@@ -44,7 +44,7 @@ Building from source? Start at [docs/internals/overview.md](./docs/internals/ove
 
 ### Install `vp`
 
-Leonidas uses Vite+ so you'll need to install the global `vp` command-line tool.
+Leonidas uses Vite+. Install the global `vp` command-line tool.
 
 #### macOS / Linux
 

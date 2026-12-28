@@ -82,7 +82,7 @@ const KINDS: Record<
   carPlay: {
     label: "CarPlay",
     row: "CarPlay",
-    rowDescription: "The car’s microphone",
+    rowDescription: "The car's microphone",
     icon: "car",
   },
 };
@@ -211,7 +211,7 @@ export function SettingsMicrophoneRouteScreen() {
         </SettingsSection>
         <Text className="px-2 text-sm text-foreground-muted">
           Voice input records from the first connected microphone in this list. Wired and Bluetooth
-          devices are added by name after you use voice input with them connected; until then, the
+          devices are added by name after you use voice input with them connected. Until then, the
           Other row ranks them.
         </Text>
       </ScrollView>

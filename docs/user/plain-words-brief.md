@@ -26,7 +26,7 @@ Goal: a non-developer understands every user-visible string the first time.
 ## Tests
 
 - When you change a string that a test asserts, update the test.
-- Run only scoped tests: `node_modules/.bin/vp test run <test files>` from `C:/lcw/plain-words`. If `node_modules/.bin/vp` does not exist yet, the install still runs; wait and retry (it takes about 8 minutes).
+- Run only scoped tests: `node_modules/.bin/vp test run <test files>` from `C:/lcw/plain-words`. If `node_modules/.bin/vp` does not exist yet, the install still runs. Wait and retry (it takes about 8 minutes).
 - Web typecheck: from `apps/web`, `../../node_modules/.bin/vp run typecheck`. Report only errors in files you changed.
 
 ## Git

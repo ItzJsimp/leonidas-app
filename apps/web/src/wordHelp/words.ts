@@ -123,7 +123,7 @@ const CORE_WORDS: readonly WordEntry[] = [
     term: "dependency",
     forms: ["dependencies"],
     level: "new",
-    plain: "Someone else's code that your project needs in order to work.",
+    plain: "Someone else's code that your project needs to work.",
     example: "The app needs one new dependency to read PDF files.",
   },
   {

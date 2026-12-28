@@ -220,7 +220,7 @@ function JourneyCard({ state }: { readonly state: TradingState }) {
   const steps = journeySteps(state);
   const nextId = steps.find((step) => !step.done)?.id;
   return (
-    <Card title="Your journey" aside={`Pass rate ${keyNumbers(state)[1]!.value}`}>
+    <Card title="Your progress" aside={`Pass rate ${keyNumbers(state)[1]!.value}`}>
       <ol className="grid grid-cols-5 gap-x-2">
         {steps.map((step) => (
           <li key={step.id} className="flex min-w-0 flex-col gap-0.5">

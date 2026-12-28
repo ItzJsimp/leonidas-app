@@ -22,7 +22,7 @@ export function useComposerOutputActions(
         toastManager.add({
           type: "error",
           title: "Unable to add to chat",
-          description: "The composer is busy; try again once it is ready.",
+          description: "The message box is busy. Try again when it is ready.",
         });
         return;
       }
@@ -47,7 +47,7 @@ export function useComposerOutputActions(
         toastManager.add({
           type: "error",
           title: "Unable to add reply",
-          description: "The composer is busy; try again once it is ready.",
+          description: "The message box is busy. Try again when it is ready.",
         });
         return;
       }

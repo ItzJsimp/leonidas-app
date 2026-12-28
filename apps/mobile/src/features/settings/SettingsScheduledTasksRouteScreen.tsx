@@ -302,8 +302,8 @@ function WebhookFilterRows(props: {
       ) : null}
       {props.filters.length > 0 ? (
         <Text className="px-4 pb-3 text-sm text-foreground-muted">
-          Runs only when every filter matches. Other requests are logged as filtered. Separate “is
-          one of” values with commas; a value can't contain a comma.
+          Runs only when every filter matches. Other requests are logged as filtered. Separate "is
+          one of" values with commas. A value can't contain a comma.
         </Text>
       ) : null}
     </>
@@ -1098,7 +1098,7 @@ function TaskForm({
                 }
               />
               <FormField
-                label="Coalesce window (seconds, 10–3600)"
+                label="Coalesce window (seconds, 10 to 3600)"
                 value={draft.schedule.coalesceWindowSeconds}
                 placeholder="120"
                 keyboardType="number-pad"

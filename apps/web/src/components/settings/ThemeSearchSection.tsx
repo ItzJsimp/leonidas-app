@@ -461,7 +461,7 @@ export function ThemeSearchSection({
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Update “{pendingUpdate?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>Update "{pendingUpdate?.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
               This replaces its installed variants, including any local edits. Variants no longer in
               the extension will be removed.

@@ -123,7 +123,7 @@ function formatOpenCodeProbeError(input: {
     return {
       installed: true,
       message:
-        "macOS killed the OpenCode process due to an invalid code signature. The binary may be corrupted — try reinstalling OpenCode.",
+        "macOS killed the OpenCode process because its code signature is not valid. The binary may be corrupted. Reinstall OpenCode.",
     };
   }
 

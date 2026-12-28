@@ -15,7 +15,7 @@ export const SHARE_GROUPS: readonly {
   readonly label: string;
   readonly note: string;
 }[] = [
-  { key: "journey", label: "Journey progress", note: "Your stage, Pass rate and account counts." },
+  { key: "journey", label: "Trading progress", note: "Your stage, Pass rate and account counts." },
   { key: "habits", label: "Habit stats", note: "Clean streak and days you traded." },
   {
     key: "payouts",

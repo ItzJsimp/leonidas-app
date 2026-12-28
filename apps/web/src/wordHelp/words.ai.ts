@@ -164,7 +164,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     forms: ["thinking model"],
     level: "learning",
     plain: "An AI that spends extra time working through a problem before it replies.",
-    example: "Use a reasoning model for tricky puzzles; it is slower but more careful.",
+    example: "Use a reasoning model for tricky puzzles. It is slower but more careful.",
   },
   {
     id: "reasoning-effort",
@@ -319,7 +319,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     id: "ai-alignment",
     term: "AI alignment",
     level: "learning",
-    plain: "The work of making AI do what people truly want and value.",
+    plain: "The work of making AI do what people want and value.",
     example: "AI alignment research tries to keep AI helpful and honest.",
   },
   {
@@ -452,7 +452,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     term: "vibe coding",
     level: "learning",
     plain: "Building software by describing what you want to an AI and trusting what it writes.",
-    example: "Vibe coding let me make a to-do app by just chatting.",
+    example: "Vibe coding let me make a to-do app by chatting.",
   },
   {
     id: "one-shot",
@@ -671,13 +671,13 @@ export const AI_WORDS: readonly WordEntry[] = [
     forms: ["batch mode"],
     level: "learning",
     plain: "A cheaper way to send many requests at once and get results later.",
-    example: "Use the batch API for the 10,000 reviews; results arrive tomorrow.",
+    example: "Use the batch API for the 10,000 reviews. Results arrive tomorrow.",
   },
   {
     id: "semantic-search",
     term: "semantic search",
     level: "learning",
-    plain: "Searching by meaning, not just by matching exact words.",
+    plain: "Searching by meaning instead of exact words.",
     example: "Semantic search finds 'car repair' when you type 'fix my vehicle'.",
   },
   {
@@ -745,7 +745,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     term: "refusal",
     level: "learning",
     plain: "When an AI declines to do what was asked.",
-    example: "The refusal was a mistake; your question is safe to answer.",
+    example: "The refusal was a mistake. Your question is safe to answer.",
   },
   {
     id: "sycophancy",
@@ -1028,7 +1028,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     forms: ["over-reliance"],
     level: "learning",
     plain: "Trusting AI too much and not checking its work.",
-    example: "Overreliance is risky, so please verify the dates yourself.",
+    example: "Overreliance is risky, so check the dates yourself.",
   },
   {
     id: "mixture-of-experts",
@@ -1334,7 +1334,7 @@ export const AI_WORDS: readonly WordEntry[] = [
     term: "context rot",
     level: "pro",
     plain: "The drop in quality when a chat gets very long and the AI loses track.",
-    example: "Context rot is why this long chat got worse; try a fresh one.",
+    example: "Context rot is why this long chat got worse. Try a fresh one.",
   },
   {
     id: "lost-in-the-middle",

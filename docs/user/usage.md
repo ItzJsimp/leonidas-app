@@ -2,7 +2,7 @@
 
 Open **Usage** from the sidebar or the command palette, or press `mod+u` on web and
 desktop when the terminal is not focused. Customize `usage.open` in
-**Settings → Shortcuts**.
+**Settings > Shortcuts**.
 
 ## Understand your usage
 
@@ -18,14 +18,14 @@ record are missing from the totals.
 
 OpenCode reads its SQLite database and older JSON history. Antigravity reads local conversation
 databases, including T3-managed profiles. Set `OPENCODE_DATA_DIR` or `ANTIGRAVITY_DATA_DIR` on the
-server to read a different data directory; comma-separated paths read multiple directories.
+server to read a different data directory. Comma-separated paths read multiple directories.
 
 Cursor reads account usage from Cursor's dashboard API using the CLI login saved on the server.
-This includes headless Leonidas sessions and desktop usage across machines; the same account counts
+This includes headless Leonidas sessions and desktop usage across machines. The same account counts
 once across connected environments. Without an accessible CLI login, Leonidas shows a
 notice instead of incomplete local totals. Leonidas does not estimate missing tokens from conversation text.
 On macOS, choose **Enable Cursor usage** on Usage to allow Leonidas to read your existing CLI login
-from Keychain. You can turn it off in **Settings → AI services → Usage providers**. macOS may ask
+from Keychain. You can turn it off in **Settings > AI services > Usage providers**. macOS may ask
 you to allow access on the server Mac.
 
 Usage includes each configured account's history, including disabled accounts. Custom homes follow
@@ -34,7 +34,7 @@ variable. Pi reads `~/.pi/agent/sessions`, or the `sessions` directory under
 `PI_CODING_AGENT_DIR`. Set `PI_CODING_AGENT_SESSION_DIR` to read a different session directory.
 To include sessions saved through `--session-dir` or Pi's `sessionDir` setting, set this environment
 variable to the same directory. Pi includes recorded tool and summary costs under `Tools/summaries`.
-Use absolute paths or `~/` paths in the account's environment settings; relative environment paths
+Use absolute paths or `~/` paths in the account's environment settings. Relative environment paths
 depend on each project's working directory and cannot be reliably discovered by Usage. Accounts
 sharing a history directory count once.
 
@@ -42,8 +42,8 @@ When your app and server support different providers, usage totals may cover onl
 your app understands. Update the app to include newly supported providers.
 
 On web and desktop, use the environment dropdown to filter costs, tokens, and limits. All
-environments are selected by default. The dropdown shows which environments are still scanning;
-results appear as each one responds, and figures still updating are dimmed. Cursor shows its last
+environments are selected by default. The dropdown shows which environments are still scanning.
+Results appear as each one responds, and figures still updating are dimmed. Cursor shows its last
 saved totals first, then updates them when Cursor's API responds.
 
 If recent work is missing or a new model shows no cost, refresh to rescan session history and
@@ -52,8 +52,8 @@ update model pricing.
 ## Set custom model prices
 
 On web or desktop, open the environment dropdown on **Usage**, then choose **Model prices** to add,
-edit, or reset a model's estimated price. **Apply to** starts with your current Usage filter;
-choose all environments or select individual destinations. Enter the exact model ID and USD
+edit, or reset a model's estimated price. **Apply to** starts with your current Usage filter.
+Choose all environments or select individual destinations. Enter the exact model ID and USD
 rates per million input and output tokens. You can enter any model ID, including models
 without public pricing. When a model on **Usage** has no known price, select it under
 **Breakdown** and choose **Set price** to open this table with that model added.
@@ -63,7 +63,7 @@ tokens that are free. Saved prices replace automatic pricing for all of that env
 history and are shared with clients connected to it. When environments have different prices,
 cells show **Mixed**. Edit rates directly in the table, then choose **Save changes** to apply all
 edited rows. Untouched cells keep each environment's rate. Select one environment to inspect its
-prices. **Reset to automatic** marks a model's override for removal when you save; you can undo
+prices. **Reset to automatic** marks a model's override for removal when you save. You can undo
 it before saving.
 
 To count one model as another, such as a preview model under its released name, enter the target
@@ -78,7 +78,7 @@ the dialog.
 
 ## Track subscription limits
 
-**Usage → Limits** pools every subscription account it can see per provider, so with several Codex
+**Usage > Limits** pools every subscription account it can see per provider, so with several Codex
 or Claude accounts across your environments and hubs you read one number per window rather than a
 list. Each window card shows how much of the pool is left and a bar with one segment per account,
 kept in the same column across windows. Accounts are ordered by their next 5-hour refill, soonest
@@ -99,7 +99,7 @@ Filter with the environment dropdown to see what a single machine has.
 When a Claude or Codex account has no overall weekly quota left, its pooled session contribution
 shows 0% left. The next refill depends on both reset times: an exhausted session must also reset,
 and a partly spent session may only regain its unused portion when the week resets. Missing or
-stale reset times have no refill estimate; refresh Limits for a new reading. Claude's
+stale reset times have no refill estimate. Refresh Limits for a new reading. Claude's
 model-specific weekly allowances keep their reported values.
 
 Opening Limits checks the selected connected environments automatically. Each client waits at
@@ -108,8 +108,8 @@ If a window still looks stale, refresh Limits to re-check every provider and hub
 
 Pick `/usage-limits` from the composer's command menu, or send it as a message, to check the
 current model's limits without leaving the conversation. The result opens above the composer and
-closes when you dismiss it or send your next message. It uses the same snapshot as **Usage → Limits**, so it does not run the agent or refresh
-anything. The command is offered only for providers that appear under **Usage → Limits**.
+closes when you dismiss it or send your next message. It uses the same snapshot as **Usage > Limits**, so it does not run the agent or refresh
+anything. The command is offered only for providers that appear under **Usage > Limits**.
 
 OpenCode Go reports its session, weekly, and monthly allowance when OpenCode runs locally in
 the environment. Leonidas cannot report limits for external OpenCode servers because their credentials
@@ -131,20 +131,20 @@ using a proxy through `ANTHROPIC_AUTH_TOKEN`.
 
 ## Connect a CLIProxyAPI hub
 
-To see pooled accounts, open **Settings → AI accounts → Usage providers → Add hub**. Choose the
+To see pooled accounts, open **Settings > AI accounts > Usage providers > Add hub**. Choose the
 environment that will connect to the hub and enter its URL and management key.
 
-The accounts appear under **Usage → Limits**. Codex accounts show banked reset credits; select an
+The accounts appear under **Usage > Limits**. Codex accounts show banked reset credits. Select an
 account and choose **Use reset** to redeem one. No hub plugin is required.
 
-This connection supplies usage information; configure
+This connection supplies usage information. Configure
 the provider separately to send agent requests through the hub. Remove the hub from the same
 settings section when you no longer need it.
 
 ## Subscription usage widget
 
 Add **Subscription usage** from your iOS or Android widget gallery to see remaining Codex and
-Claude quotas. Tap it to open **Usage → Limits**; on Android this works while Leonidas is running in
+Claude quotas. Tap it to open **Usage > Limits**. On Android this works while Leonidas is running in
 the background, otherwise open the app from the launcher. On iOS, use **Edit Widget** to choose
 Session, Weekly, or both for each provider. Reopen Leonidas to refresh expired readings.
 
@@ -155,4 +155,4 @@ press `C`, `T`, or `L` for Cost, Tokens, or Limits while not typing in a field.
 Use `Ctrl+Shift+1/2/3/4` (`Cmd+Shift+1/2/3/4` on macOS) for the past
 24 hours, 7 days, 30 days, or 90 days. Period shortcuts do nothing on Limits.
 Press `Escape` to return to the previous page. Customize these shortcuts in
-**Settings → Shortcuts**.
+**Settings > Shortcuts**.

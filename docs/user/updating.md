@@ -2,7 +2,7 @@
 
 The app you use and the server running your agents can be on different machines.
 When a server is behind your web or desktop app, an update notice appears in the
-conversation and **Settings → Computers**. Update the machine named in that
+conversation and **Settings > Computers**. Update the machine named in that
 notice.
 
 ## Update everything at once
@@ -26,7 +26,7 @@ restarts.
 Server updates appear only after that version is published to npm. Remote
 desktop apps do not wait for npm. The confirmation lists each machine it skips
 and why, such as a machine that is offline or needs a manual update. Use the
-notice or **Settings → Computers** for those.
+notice or **Settings > Computers** for those.
 
 If a desktop app restarts on its old version, Leonidas tells you the update did
 not apply. It does not install that version again on its own, even when another
@@ -38,7 +38,7 @@ below.
 
 ## AI tools update by themselves
 
-**Settings → AI accounts → AI tools → Update AI tools automatically** is on by default. Leonidas
+**Settings > AI accounts > AI tools > Update AI tools automatically** is on by default. Leonidas
 installs a new version of a tool, such as Claude or Codex, when:
 
 - The version has been the latest one for a day.
@@ -53,17 +53,17 @@ terminal. Turn the setting off if you want to choose each update yourself.
 Server updates restart the connection and can interrupt active agents and
 terminal commands. Saved threads, settings, and project files remain.
 
-**Settings → System → Continue chats after restarts** is on by default.
+**Settings > System > Continue chats after restarts** is on by default.
 It resumes supported active threads after an update, crash, or machine
-restart. Changes are saved to connected environments that support this setting;
-update older servers first. If a supported environment was offline or has a
+restart. Changes are saved to connected environments that support this setting.
+Update older servers first. If a supported environment was offline or has a
 different value, use **Apply to all** in Settings after it connects.
-Leonidas must start again on that machine;
-the setting does not enable automatic startup. Terminal commands may still be
+Leonidas must start again on that machine.
+The setting does not enable automatic startup. Terminal commands may still be
 interrupted, and threads without saved provider resume state need a new message.
 A thread that finished its turn to wait on a monitor, subagent, or background task
 is woken and told that this work stopped. A background shell, such as a dev server,
-does not wake it; the thread learns about it with your next message.
+does not wake it. The thread learns about it with your next message.
 Automatic updates wait for a background command that ends on its own, such as a
 test run or a build, for up to 4 hours. They do not wait for a dev server.
 **Restart now** never waits, and shows the commands that it stops.
@@ -104,7 +104,7 @@ t3 update <client-version>
 ```
 
 Replace `<client-version>` with the version shown in the notice. The command
-asks before restarting the background service; if you decline, run
+asks before restarting the background service. If you decline, run
 `t3 service restart` when you are ready. For a server you started by hand,
 stop it and start it again afterwards with your usual options such as `--host`
 or `--tailscale-serve`.
@@ -128,7 +128,7 @@ directory and pair with the running server.
 
 ## Update providers
 
-**Settings → AI accounts** shows provider updates for the selected environment.
+**Settings > AI accounts** shows provider updates for the selected environment.
 **Update all** updates every outdated provider on every connected environment
 at once. Hover it to see which providers it will update. Providers that only
 offer a manual update command are not included.
@@ -144,13 +144,13 @@ status and refresh it again.
 
 ## Update your computer from a phone browser
 
-Open **Settings → Computers** in the web app and tap **Check for updates** next
+Open **Settings > Computers** in the web app and tap **Check for updates** next
 to the version. If a newer version exists, the desktop app on that computer
 installs it, closes and opens again. Running chats may stop.
 
 ## Mobile updates
 
-To update an environment from your phone, open **Settings → Computers** and
+To update an environment from your phone, open **Settings > Computers** and
 select it. **Check for updates** finds the latest release on that environment's
 current release channel. Keep the app open while the environment updates and
 reconnects. Hosts that cannot update remotely show instructions for updating on
@@ -159,7 +159,7 @@ the machine instead.
 The same page lets you refresh provider status and update supported providers.
 These controls require a connected environment and permission to operate it.
 Provider update checks and restart continuation preferences are in
-**Settings → System**. If provider update checks are disabled, enable them
+**Settings > System**. If provider update checks are disabled, enable them
 there before refreshing to find newer versions. The same setting controls whether
 Leonidas downloads model catalog updates, so with it off new models may not appear
 until you enable it and refresh provider status.
@@ -167,5 +167,5 @@ until you enable it and refresh provider status.
 Install App Store or Google Play releases as usual. The mobile app can also
 download updates in the background and apply them when you next leave the app.
 It saves drafts and queued messages before restarting. If you keep the app open
-for a long time, it may ask to install immediately; choosing **Later** leaves the
+for a long time, it may ask to install immediately. Choosing **Later** leaves the
 update queued for the next suitable moment.

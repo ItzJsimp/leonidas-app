@@ -345,7 +345,7 @@ export function ScribeTranscriptsTab({ environmentId, live }: ScribeTabProps) {
               : moreFailed
                 ? "Could not search your older dictations."
                 : searching
-                  ? `No match for “${query.trim()}”. Try other words, or clear the search.`
+                  ? `No match for "${query.trim()}". Try other words, or clear the search.`
                   : "Nothing matches these filters. Pick All or Any app to see more."}
           </p>
           {moreFailed ? (

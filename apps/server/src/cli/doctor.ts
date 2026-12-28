@@ -94,8 +94,8 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
   if (selected.length === 0) {
     yield* Console.log(
       options.fix
-        ? "No recommended repairs; nothing changed."
-        : "No repairs selected; nothing changed.",
+        ? "No recommended repairs. Nothing changed."
+        : "No repairs selected. Nothing changed.",
     );
     return;
   }

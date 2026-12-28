@@ -295,7 +295,7 @@ export function useThreadActionMenu(input: {
           }
           case "auto-settle:enabled":
           case "auto-settle:disabled":
-            await reportFailure("Could not change “Mark as done by itself”", () =>
+            await reportFailure('Could not change "Mark as done by itself"', () =>
               setThreadAutoSettle(threadRef, action === "auto-settle:enabled"),
             );
             return;

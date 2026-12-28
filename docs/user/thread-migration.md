@@ -29,7 +29,7 @@ present.
 The first new message starts a fresh provider session. Leonidas selects intact user and assistant
 messages using the same [handoff budget](./portable-handoffs.md) as a provider switch. Omitted text
 remains in the thread and can be retrieved by the agent. The migration retains its separate
-32,000-character recovery excerpt; neither that excerpt nor the handoff replaces the full imported
+32,000-character recovery excerpt. Neither that excerpt nor the handoff replaces the full imported
 transcript.
 
 Before continuing a long or important thread, read the recent transcript and include any older
@@ -40,7 +40,7 @@ handoff is also a good choice when the old conversation contains conflicting ins
 
 Leonidas does not currently have a whole-thread export command. Before a major server update, stop
 the server and copy its `userdata` directory to a safe location. The default is
-`~/.t3/userdata`; a server started with `--home-dir <path>` uses `<path>/userdata`.
+`~/.t3/userdata`. A server started with `--home-dir <path>` uses `<path>/userdata`.
 
 If a migrated transcript is missing from the app, keep that copy unchanged. You can inspect the
 old transcript without starting a server against it:

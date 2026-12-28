@@ -3,7 +3,7 @@
 The desktop app can import cookies from another browser so you can reuse its signed-in sessions
 in the preview browser.
 
-Open **Settings → Agents → Browser profiles → Add profile**, then choose a browser under
+Open **Settings > Agents > Browser profiles > Add profile**, then choose a browser under
 **Import from**. Close the source browser before importing, and allow an operating-system keyring
 unlock prompt if one appears.
 
@@ -12,7 +12,7 @@ sites may still require you to sign in again.
 
 On macOS, Safari imports need Full Disk Access. Choose **Allow**, drag Leonidas into the
 System Settings permission list, and turn access on. **Continue** becomes available when access
-is detected. macOS may require you to quit and reopen Leonidas before the grant applies; reopen
+is detected. macOS may require you to quit and reopen Leonidas before the grant applies. Reopen
 the import wizard afterward. You can revoke Full Disk Access once the import is done.
 
 On Windows, import supports Firefox and Helium profiles that use standard profile encryption.

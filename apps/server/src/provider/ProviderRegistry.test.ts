@@ -788,7 +788,7 @@ it.layer(
         assert.include(status.message, binaryPath);
         assert.include(
           status.message,
-          "Settings → AI accounts → Codex → Binary path on the server",
+          "Settings > AI accounts > Codex > Binary path on the server",
         );
         assert.strictEqual(
           status.message?.includes("Installing ChatGPT or Codex desktop"),
@@ -3803,7 +3803,7 @@ it.layer(
           );
           assert.strictEqual(codexPersonal?.installed, false);
           assert.include(codexPersonal?.message, missingBinary);
-          assert.include(codexPersonal?.message, "Settings → AI accounts → Codex → Binary path");
+          assert.include(codexPersonal?.message, "Settings > AI accounts > Codex > Binary path");
         }).pipe(Effect.provide(runtimeServices));
       }),
     );
