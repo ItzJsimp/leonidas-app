@@ -40,7 +40,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
   type ChatWidth,
   type EnvironmentIdentificationMode,
@@ -91,12 +90,7 @@ import {
 import { isElectron } from "../../env";
 import { buildHostedChannelSelectionUrl, type HostedAppChannel } from "../../hostedPairing";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
-import {
-  readAppearanceModePreference,
-  readThemeHalves,
-  readThemePreference,
-  useTheme,
-} from "../../hooks/useTheme";
+import { useTheme } from "../../hooks/useTheme";
 import { DEFAULT_LEONIDAS_GLOW_STRENGTH, useLeonidasAtmosphere } from "../../leonidasAtmosphere";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
@@ -181,8 +175,6 @@ import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
   durationToSeconds,
-  getChangedBrowserSettingLabels,
-  getChangedTypographySettingLabels,
   normalizeIntervalSeconds,
   PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,
   hasChangedBackgroundActivitySettings,
@@ -303,6 +295,10 @@ const BACKGROUND_ACTIVITY_BOOLEAN_OVERRIDES: ReadonlyArray<{
 function resetBackgroundActivitySettings() {
   return {
     backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
+    // Older settings files hold these on their own.
+    backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
+    automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
+    providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
   };
 }
 
@@ -680,390 +676,6 @@ function UpdateSettingsSection() {
   return section;
 }
 
-export function useSettingsRestore(onRestored?: () => void) {
-  const {
-    theme,
-    setTheme,
-    followSystem,
-    setFollowSystem,
-    setThemeHalf,
-    clearThemeHalves,
-    themeHalves,
-  } = useTheme();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-
-  const isTextGenerationModelDirty = !Equal.equals(
-    settings.textGenerationModelSelection ?? null,
-    DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
-  );
-  const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
-  const isPromptPredictionDirty =
-    settings.promptPredictionMode !== DEFAULT_UNIFIED_SETTINGS.promptPredictionMode ||
-    settings.promptPredictionLocalModel !== DEFAULT_UNIFIED_SETTINGS.promptPredictionLocalModel ||
-    settings.promptPredictionCloudRequestLimit !==
-      DEFAULT_UNIFIED_SETTINGS.promptPredictionCloudRequestLimit ||
-    !Equal.equals(
-      settings.promptPredictionModelSelection,
-      DEFAULT_UNIFIED_SETTINGS.promptPredictionModelSelection,
-    );
-
-  const changedSettingLabels = useMemo(
-    () => [
-      ...(theme !== "system" ? ["Theme"] : []),
-      ...(!followSystem ? ["Follow system"] : []),
-      ...(themeHalves !== null ? ["Theme mix"] : []),
-      ...(settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast
-        ? ["Interface contrast"]
-        : []),
-      ...(settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? ["Glass opacity"] : []),
-      ...(settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme
-        ? ["Colors for changes"]
-        : []),
-      ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? ["Chat width"] : []),
-      ...(settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? ["Word help"] : []),
-      ...(settings.panelAnimationDurationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs
-        ? ["Panel animations"]
-        : []),
-      ...(settings.calmMotion !== DEFAULT_UNIFIED_SETTINGS.calmMotion ? ["Calm motion"] : []),
-      ...(settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate
-        ? ["Always animate"]
-        : []),
-      ...(settings.environmentIdentificationMode !==
-      DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
-        ? ["Build label"]
-        : []),
-      ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
-        ? ["Time format"]
-        : []),
-      ...(settings.cacheMutedWarnings.length > 0 || settings.cacheNoticesSnoozedUntil > 0
-        ? ["Cache warnings"]
-        : []),
-      ...(settings.notificationMode !== DEFAULT_UNIFIED_SETTINGS.notificationMode
-        ? ["Chat notifications"]
-        : []),
-      ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
-        ? ["In-app notifications"]
-        : []),
-      ...(settings.sidebarThreadPreviewCount !== DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount
-        ? ["Visible chats"]
-        : []),
-      ...(settings.sidebarProjectGroupingMode !==
-      DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
-        ? ["Project grouping"]
-        : []),
-      ...(settings.sidebarProjectSortOrder !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder
-        ? ["Project order"]
-        : []),
-      ...(settings.sidebarWorkingShelfEnabled !==
-      DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
-        ? ["Working section"]
-        : []),
-      ...(settings.sidebarAutoSettleAfterDays !==
-      DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
-        ? ["Mark inactive chats as done"]
-        : []),
-      ...(settings.sidebarAutoSettleOnMerge !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge
-        ? ["Mark merged chats as done"]
-        : []),
-      ...(settings.autoResumeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads
-        ? ["Auto-continue after a usage limit"]
-        : []),
-      ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
-        ? ["Pause chats that reach a usage limit"]
-        : []),
-      ...(settings.autoHandoff !== DEFAULT_UNIFIED_SETTINGS.autoHandoff
-        ? ["Offer a handoff when a chat is full"]
-        : []),
-      ...(!Equal.equals(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
-        ? ["Snooze options"]
-        : []),
-      ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? ["Word wrap"] : []),
-      ...getChangedTypographySettingLabels(settings),
-      ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
-        ? ["Default state of changed files"]
-        : []),
-      ...(settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace
-        ? ["Hide space-only changes"]
-        : []),
-      ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-        ? ["Proactive panels"]
-        : []),
-      ...(settings.composerCollapseOnScroll !== DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll
-        ? ["Shrink the message box when you scroll"]
-        : []),
-      ...(settings.composerPromptPredictionEnabled !==
-      DEFAULT_UNIFIED_SETTINGS.composerPromptPredictionEnabled
-        ? ["Message prediction"]
-        : []),
-      ...(settings.composerRichTextEnabled !== DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled
-        ? ["Rich text message box"]
-        : []),
-      ...(settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? ["Send shortcut"] : []),
-      ...(settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior
-        ? ["Sending a message during a reply"]
-        : []),
-      ...(isBackgroundActivityDirty ? ["Background activity"] : []),
-      ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
-        ? ["Where new chats start"]
-        : []),
-      ...(settings.newWorktreesStartFromOrigin !==
-      DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin
-        ? ["New separate copies start from origin"]
-        : []),
-      ...(settings.addProjectBaseDirectory !== DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory
-        ? ["Start folder for Add project"]
-        : []),
-      ...(settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity
-        ? ["Agent activity"]
-        : []),
-      ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
-        ? ["Show tool calls"]
-        : []),
-      ...(settings.openThreadsAtLastUserMessage !==
-      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage
-        ? ["Open chats at my last message"]
-        : []),
-      ...(settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth
-        ? ["Same side panel width in every chat"]
-        : []),
-      ...(settings.retroBeforeArchive !== DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive
-        ? ["Retro before archive"]
-        : []),
-      ...(settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? ["Quit shortcut"] : []),
-      ...(isTextGenerationModelDirty ? ["Model for writing text"] : []),
-      ...(settings.threadTitleInstructions !== DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions
-        ? ["Chat title instructions"]
-        : []),
-      ...(isPromptPredictionDirty ? ["Prediction source and limit"] : []),
-      ...getChangedBrowserSettingLabels(settings),
-      ...(settings.enableAgentBrowserAccess !== DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess
-        ? ["AI browser access"]
-        : []),
-    ],
-    [
-      isTextGenerationModelDirty,
-      isPromptPredictionDirty,
-      isBackgroundActivityDirty,
-      settings.browserDefaultViewport,
-      settings.browserDefaultZoomFactor,
-      settings.browserDefaultAppearance,
-      settings.browserRecordingShowKeyPresses,
-      settings.browserRecordingShowMousePresses,
-      settings.browserLinkTarget,
-      settings.browserAutoShowFloatingPreview,
-      settings.appearanceContrast,
-      settings.diffColorScheme,
-      settings.chatWidth,
-      settings.wordHelpLevel,
-      settings.enableAgentBrowserAccess,
-      settings.confirmQuit,
-      settings.agentActivity,
-      settings.toolCallVisibility,
-      settings.openThreadsAtLastUserMessage,
-      settings.sharedPanelWidth,
-      settings.retroBeforeArchive,
-      settings.composerCollapseOnScroll,
-      settings.composerPromptPredictionEnabled,
-      settings.composerRichTextEnabled,
-      settings.sendShortcut,
-      settings.followUpBehavior,
-      settings.addProjectBaseDirectory,
-      settings.defaultThreadEnvMode,
-      settings.newWorktreesStartFromOrigin,
-      settings.diffFilesCollapsed,
-      settings.diffIgnoreWhitespace,
-      settings.proactivePanelsEnabled,
-      settings.environmentIdentificationMode,
-      settings.fontFamilyCode,
-      settings.fontFamilyComposer,
-      settings.fontFamilySans,
-      settings.fontFamilyTerminal,
-      settings.fontSizeCode,
-      settings.fontSizeInterface,
-      settings.fontSizePrompt,
-      settings.fontSizeTerminal,
-      settings.glassOpacity,
-      settings.panelAnimationDurationMs,
-      settings.alwaysAnimate,
-      settings.calmMotion,
-      settings.sidebarAutoSettleAfterDays,
-      settings.sidebarAutoSettleOnMerge,
-      settings.autoResumeLimitedThreads,
-      settings.snoozeLimitedThreads,
-      settings.autoHandoff,
-      settings.snoozePresets,
-      settings.threadTitleInstructions,
-      settings.sidebarProjectGroupingMode,
-      settings.sidebarProjectSortOrder,
-      settings.sidebarWorkingShelfEnabled,
-      settings.sidebarThreadPreviewCount,
-      settings.timestampFormat,
-      settings.cacheMutedWarnings,
-      settings.cacheNoticesSnoozedUntil,
-      settings.notificationMode,
-      settings.inAppNotificationsEnabled,
-      settings.wordWrap,
-      followSystem,
-      theme,
-      themeHalves,
-    ],
-  );
-
-  const restoreDefaults = useCallback(async () => {
-    if (changedSettingLabels.length === 0) return;
-    const api = readLocalApi();
-    const confirmed = await (api ?? ensureLocalApi()).dialogs.confirm(
-      ["Restore default settings?", `This will reset: ${changedSettingLabels.join(", ")}.`].join(
-        "\n",
-      ),
-      { variant: "destructive" },
-    );
-    if (!confirmed) return;
-
-    // Only touch the theme keys that are actually dirty, so a theme-storage
-    // failure cannot block restoring unrelated settings. Preferences are
-    // re-read after the confirmation dialog: they may have changed (another
-    // tab, an OS flip) while it was open, and rollback must restore the live
-    // values rather than the ones captured at render time.
-    let previousTheme = theme;
-    try {
-      previousTheme = readThemePreference();
-    } catch {
-      // Storage is unreadable; the render-time value is the best rollback.
-    }
-    // The mix may have changed while the confirmation dialog was open; both
-    // the dirty check and the rollback must see the live value.
-    const liveHalves = readThemeHalves();
-    const needsThemeReset = previousTheme !== "system";
-    const needsMixReset = liveHalves !== null;
-    // Same for the appearance mode: trusting the render-time value would skip
-    // the reset and report success while a non-system mode stayed in storage.
-    const needsFollowSystemReset = readAppearanceModePreference(previousTheme) !== "system";
-    const notifyThemeRestoreFailure = () => {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: "Could not restore the theme settings",
-          description: "Try again.",
-        }),
-      );
-    };
-    // Rollback restores the base preference first (which clears any mix) and
-    // then re-applies the captured mix on top, so no failure path can leave
-    // the pair of keys half-restored.
-    const previousHalves = liveHalves;
-    const rollbackThemeState = () => {
-      if (needsThemeReset) setTheme(previousTheme);
-      if (previousHalves?.light) setThemeHalf("light", previousHalves.light);
-      if (previousHalves?.dark) setThemeHalf("dark", previousHalves.dark);
-    };
-    if (needsThemeReset && !setTheme("system")) {
-      notifyThemeRestoreFailure();
-      return;
-    }
-    if (needsMixReset && !clearThemeHalves()) {
-      rollbackThemeState();
-      notifyThemeRestoreFailure();
-      return;
-    }
-    if (needsFollowSystemReset && !setFollowSystem(true)) {
-      rollbackThemeState();
-      notifyThemeRestoreFailure();
-      return;
-    }
-    updateSettings({
-      appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
-      diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
-      chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
-      wordHelpLevel: DEFAULT_UNIFIED_SETTINGS.wordHelpLevel,
-      timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
-      cacheMutedWarnings: DEFAULT_UNIFIED_SETTINGS.cacheMutedWarnings,
-      cacheNoticesSnoozedUntil: DEFAULT_UNIFIED_SETTINGS.cacheNoticesSnoozedUntil,
-      notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
-      inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
-      wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
-      diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
-      diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
-      proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
-      composerCollapseOnScroll: DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll,
-      composerPromptPredictionEnabled: DEFAULT_UNIFIED_SETTINGS.composerPromptPredictionEnabled,
-      composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
-      sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
-      followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
-      environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
-      glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
-      panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
-      calmMotion: DEFAULT_UNIFIED_SETTINGS.calmMotion,
-      alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate,
-      sidebarThreadPreviewCount: DEFAULT_UNIFIED_SETTINGS.sidebarThreadPreviewCount,
-      sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
-      sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
-      sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-      sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
-      sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
-      autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
-      snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
-      autoHandoff: DEFAULT_UNIFIED_SETTINGS.autoHandoff,
-      snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
-      backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
-      backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
-      automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
-      providerHealthRefreshInterval: DEFAULT_UNIFIED_SETTINGS.providerHealthRefreshInterval,
-      defaultThreadEnvMode: DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode,
-      newWorktreesStartFromOrigin: DEFAULT_UNIFIED_SETTINGS.newWorktreesStartFromOrigin,
-      addProjectBaseDirectory: DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory,
-      agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity,
-      toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
-      openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
-      sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth,
-      retroBeforeArchive: DEFAULT_UNIFIED_SETTINGS.retroBeforeArchive,
-      confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit,
-      textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
-      threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
-      promptPredictionMode: DEFAULT_UNIFIED_SETTINGS.promptPredictionMode,
-      promptPredictionLocalModel: DEFAULT_UNIFIED_SETTINGS.promptPredictionLocalModel,
-      promptPredictionModelSelection: DEFAULT_UNIFIED_SETTINGS.promptPredictionModelSelection,
-      promptPredictionCloudRequestLimit: DEFAULT_UNIFIED_SETTINGS.promptPredictionCloudRequestLimit,
-      fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
-      fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,
-      fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,
-      fontFamilyTerminal: DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal,
-      fontSizeInterface: DEFAULT_UNIFIED_SETTINGS.fontSizeInterface,
-      fontSizePrompt: DEFAULT_UNIFIED_SETTINGS.fontSizePrompt,
-      fontSizeCode: DEFAULT_UNIFIED_SETTINGS.fontSizeCode,
-      fontSizeTerminal: DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal,
-      browserDefaultViewport: DEFAULT_UNIFIED_SETTINGS.browserDefaultViewport,
-      browserDefaultZoomFactor: DEFAULT_UNIFIED_SETTINGS.browserDefaultZoomFactor,
-      browserDefaultAppearance: DEFAULT_UNIFIED_SETTINGS.browserDefaultAppearance,
-      browserRecordingShowKeyPresses: DEFAULT_UNIFIED_SETTINGS.browserRecordingShowKeyPresses,
-      browserRecordingShowMousePresses: DEFAULT_UNIFIED_SETTINGS.browserRecordingShowMousePresses,
-      browserLinkTarget: DEFAULT_UNIFIED_SETTINGS.browserLinkTarget,
-      browserAutoShowFloatingPreview: DEFAULT_UNIFIED_SETTINGS.browserAutoShowFloatingPreview,
-      // Re-granted like any other default. The confirmation dialog lists it by
-      // name, so a user restoring defaults is told the agent regains access
-      // rather than discovering it later.
-      enableAgentBrowserAccess: DEFAULT_UNIFIED_SETTINGS.enableAgentBrowserAccess,
-    });
-    onRestored?.();
-  }, [
-    changedSettingLabels,
-    clearThemeHalves,
-    onRestored,
-    setFollowSystem,
-    setTheme,
-    setThemeHalf,
-    theme,
-    themeHalves,
-    updateSettings,
-  ]);
-
-  return {
-    changedSettingLabels,
-    restoreDefaults,
-  };
-}
-
 function BackgroundActivityAdvancedDialog({
   open,
   onOpenChange,
@@ -1398,18 +1010,6 @@ export function AppearanceSettingsPanel() {
         {showEnvironmentIdentification ? (
           <SettingsRow
             {...searchableSetting("environment-identification")}
-            resetAction={
-              settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
-                <SettingResetButton
-                  label="build label"
-                  onClick={() =>
-                    updateSettings({
-                      environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
-                    })
-                  }
-                />
-              ) : null
-            }
             control={
               <Select
                 value={settings.environmentIdentificationMode}
@@ -1438,14 +1038,6 @@ export function AppearanceSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("chat-width")}
-          resetAction={
-            settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? (
-              <SettingResetButton
-                label="chat width"
-                onClick={() => updateSettings({ chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth })}
-              />
-            ) : null
-          }
           control={
             <div className="flex min-w-0 justify-end">
               <Select
@@ -1469,16 +1061,6 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("shared-panel-width")}
-          resetAction={
-            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
-              <SettingResetButton
-                label="side panel width"
-                onClick={() =>
-                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
-                }
-              />
-            ) : null
-          }
           control={
             <Switch
               checked={settings.sharedPanelWidth}
@@ -1490,11 +1072,6 @@ export function AppearanceSettingsPanel() {
         <SettingsRow
           {...searchableSetting("calm-motion")}
           description="Full also slides panels open and closed. Off stops all animation."
-          resetAction={
-            motionLevel !== "full" ? (
-              <SettingResetButton label="motion" onClick={() => setMotionLevel("full")} />
-            ) : null
-          }
           control={
             <Select
               value={motionLevel}
@@ -1520,16 +1097,6 @@ export function AppearanceSettingsPanel() {
           <SettingsRow
             {...searchableSetting("always-animate")}
             description="Keep animations when your computer turns them off. Restart to apply."
-            resetAction={
-              settings.alwaysAnimate !== DEFAULT_UNIFIED_SETTINGS.alwaysAnimate ? (
-                <SettingResetButton
-                  label="always animate"
-                  onClick={() =>
-                    updateSettings({ alwaysAnimate: DEFAULT_UNIFIED_SETTINGS.alwaysAnimate })
-                  }
-                />
-              ) : null
-            }
             control={
               <Switch
                 checked={settings.alwaysAnimate}
@@ -1542,16 +1109,6 @@ export function AppearanceSettingsPanel() {
         <SettingsRow
           {...searchableSetting("word-help")}
           description="Underlines hard words in AI replies. With no local model, asking about a word sends the reply text to your free online AI."
-          resetAction={
-            settings.wordHelpLevel !== DEFAULT_UNIFIED_SETTINGS.wordHelpLevel ? (
-              <SettingResetButton
-                label="word help"
-                onClick={() =>
-                  updateSettings({ wordHelpLevel: DEFAULT_UNIFIED_SETTINGS.wordHelpLevel })
-                }
-              />
-            ) : null
-          }
           control={
             <Select
               value={settings.wordHelpLevel}
@@ -1588,18 +1145,6 @@ export function AppearanceSettingsPanel() {
           <FontSmoothingRow />
           <SettingsRow
             {...searchableSetting("setting-appearance-contrast")}
-            resetAction={
-              settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
-                <SettingResetButton
-                  label="interface contrast"
-                  onClick={() =>
-                    updateSettings({
-                      appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
-                    })
-                  }
-                />
-              ) : null
-            }
             control={
               <div className="flex w-full items-center gap-3 sm:w-52">
                 <output
@@ -1634,16 +1179,6 @@ export function AppearanceSettingsPanel() {
           />
           <SettingsRow
             {...searchableSetting("setting-glass-opacity")}
-            resetAction={
-              settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
-                <SettingResetButton
-                  label="glass opacity"
-                  onClick={() =>
-                    updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
-                  }
-                />
-              ) : null
-            }
             control={
               <div className="flex w-full items-center gap-3 sm:w-52">
                 <output
@@ -1772,19 +1307,6 @@ export function AppearanceSettingsPanel() {
         <SettingsRow
           {...searchableSetting("project-grouping")}
           description="Puts the same project from different computers in one group."
-          resetAction={
-            settings.sidebarProjectGroupingMode !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode ? (
-              <SettingResetButton
-                label="project grouping"
-                onClick={() =>
-                  updateSettings({
-                    sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
-                  })
-                }
-              />
-            ) : null
-          }
           control={
             <Switch
               checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
@@ -1806,19 +1328,6 @@ export function AppearanceSettingsPanel() {
         />
         <SettingsRow
           {...searchableSetting("project-order")}
-          resetAction={
-            settings.sidebarProjectSortOrder !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder ? (
-              <SettingResetButton
-                label="project order"
-                onClick={() =>
-                  updateSettings({
-                    sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
-                  })
-                }
-              />
-            ) : null
-          }
           control={
             <Select
               value={settings.sidebarProjectSortOrder}
@@ -1846,19 +1355,6 @@ export function AppearanceSettingsPanel() {
         <SettingsRow
           {...searchableSetting("working-shelf")}
           description="Folds chats that are working until they need you."
-          resetAction={
-            settings.sidebarWorkingShelfEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
-              <SettingResetButton
-                label="working section"
-                onClick={() =>
-                  updateSettings({
-                    sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
           control={
             <Switch
               checked={settings.sidebarWorkingShelfEnabled}
@@ -2055,16 +1551,6 @@ function FontSmoothingRow() {
     <SettingsRow
       {...searchableSetting("font-smoothing")}
       description="Use thinner gray text smoothing instead of the macOS default."
-      resetAction={
-        settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing ? (
-          <SettingResetButton
-            label="font smoothing"
-            onClick={() =>
-              updateSettings({ fontSmoothing: DEFAULT_UNIFIED_SETTINGS.fontSmoothing })
-            }
-          />
-        ) : null
-      }
       control={
         <Switch
           checked={settings.fontSmoothing}
@@ -2083,14 +1569,6 @@ function WordWrapRow() {
     <SettingsRow
       {...searchableSetting("word-wrap")}
       description="Wrap long lines in code blocks, tables, changes, and file previews by default."
-      resetAction={
-        settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? (
-          <SettingResetButton
-            label="word wrapping"
-            onClick={() => updateSettings({ wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap })}
-          />
-        ) : null
-      }
       control={
         <Switch
           checked={settings.wordWrap}
@@ -2434,10 +1912,7 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]
         }.`
       : BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile];
-  const canResetBackgroundActivity = !Equal.equals(
-    settings.backgroundActivity,
-    DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
-  );
+  const canResetBackgroundActivity = hasChangedBackgroundActivitySettings(settings);
 
   return (
     <SettingsPageContainer>
@@ -2481,18 +1956,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <MenuBarSettingsRow />
             <SettingsRow
               {...searchableSetting("time-format")}
-              resetAction={
-                settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
-                  <SettingResetButton
-                    label="time format"
-                    onClick={() =>
-                      updateSettings({
-                        timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Select
                   value={settings.timestampFormat}
@@ -2523,16 +1986,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
               <SettingsRow
                 {...searchableSetting("quit-confirmation")}
                 description="Direct quits at once. Hold needs the keys held for a moment. Double press needs two quick presses."
-                resetAction={
-                  settings.confirmQuit !== DEFAULT_UNIFIED_SETTINGS.confirmQuit ? (
-                    <SettingResetButton
-                      label="quit key behavior"
-                      onClick={() =>
-                        updateSettings({ confirmQuit: DEFAULT_UNIFIED_SETTINGS.confirmQuit })
-                      }
-                    />
-                  ) : null
-                }
                 control={
                   <Select
                     value={settings.confirmQuit}
@@ -2611,16 +2064,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           >
             <SettingsRow
               {...searchableSetting("send-shortcut")}
-              resetAction={
-                settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? (
-                  <SettingResetButton
-                    label="send shortcut"
-                    onClick={() =>
-                      updateSettings({ sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Select
                   value={settings.sendShortcut}
@@ -2663,18 +2106,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
                   ? `Press ${modifierLabel} + Enter for single-line messages or ${modifierLabel} + Shift + Enter for multiline messages to do the opposite for one message.`
                   : `Press ${modifierLabel}${settings.sendShortcut === "mod-enter" ? " + Shift" : ""} + Enter to do the opposite for one message.`
               }
-              resetAction={
-                settings.followUpBehavior !== DEFAULT_UNIFIED_SETTINGS.followUpBehavior ? (
-                  <SettingResetButton
-                    label="follow-up behavior"
-                    onClick={() =>
-                      updateSettings({
-                        followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Select
                   value={settings.followUpBehavior}
@@ -2705,19 +2136,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("composer-rich-text")}
               description="Show formatted Markdown as you type."
-              resetAction={
-                settings.composerRichTextEnabled !==
-                DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
-                  <SettingResetButton
-                    label="rich text message box"
-                    onClick={() =>
-                      updateSettings({
-                        composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.composerRichTextEnabled}
@@ -2731,19 +2149,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("composer-collapse")}
               description="Shrinks the message box to one line while you scroll a chat."
-              resetAction={
-                settings.composerCollapseOnScroll !==
-                DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll ? (
-                  <SettingResetButton
-                    label="shrink the message box on scroll"
-                    onClick={() =>
-                      updateSettings({
-                        composerCollapseOnScroll: DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.composerCollapseOnScroll}
@@ -2788,16 +2193,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("agent-activity")}
               description="Simple shows one live line while the agent works. Detailed lists every step."
-              resetAction={
-                settings.agentActivity !== DEFAULT_UNIFIED_SETTINGS.agentActivity ? (
-                  <SettingResetButton
-                    label="agent activity"
-                    onClick={() =>
-                      updateSettings({ agentActivity: DEFAULT_UNIFIED_SETTINGS.agentActivity })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Select
                   value={settings.agentActivity}
@@ -2824,18 +2219,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("tool-call-visibility")}
               description="Commands, file edits and searches. Questions and errors from the AI always show."
-              resetAction={
-                settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility ? (
-                  <SettingResetButton
-                    label="tool calls"
-                    onClick={() =>
-                      updateSettings({
-                        toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Select
                   value={settings.toolCallVisibility}
@@ -2861,20 +2244,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("open-chats-at-last-message")}
               description="You read each reply from its start. Off opens a chat at its end."
-              resetAction={
-                settings.openThreadsAtLastUserMessage !==
-                DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
-                  <SettingResetButton
-                    label="where chats open"
-                    onClick={() =>
-                      updateSettings({
-                        openThreadsAtLastUserMessage:
-                          DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.openThreadsAtLastUserMessage}
@@ -3347,18 +2716,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
           >
             <SettingsRow
               {...searchableSetting("hide-whitespace-changes")}
-              resetAction={
-                settings.diffIgnoreWhitespace !== DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace ? (
-                  <SettingResetButton
-                    label="space-only changes"
-                    onClick={() =>
-                      updateSettings({
-                        diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.diffIgnoreWhitespace}
@@ -3372,18 +2729,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("default-diff-file-state")}
               description="Applies to Changes and to the Code tab of a pull request."
-              resetAction={
-                settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed ? (
-                  <SettingResetButton
-                    label="changed files start collapsed"
-                    onClick={() =>
-                      updateSettings({
-                        diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.diffFilesCollapsed}
@@ -3396,16 +2741,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             />
             <SettingsRow
               {...searchableSetting("diff-color-scheme")}
-              resetAction={
-                settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
-                  <SettingResetButton
-                    label="colors for changes"
-                    onClick={() =>
-                      updateSettings({ diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <div className="flex min-w-0 justify-end">
                   <Select
@@ -3449,19 +2784,6 @@ export function SettingsPagePanel({ page }: { readonly page: SettingsPage }) {
             <SettingsRow
               {...searchableSetting("proactive-panels")}
               description="Opens the pull request, or Changes after 3 files or 50 lines."
-              resetAction={
-                settings.proactivePanelsEnabled !==
-                DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled ? (
-                  <SettingResetButton
-                    label="opening panels"
-                    onClick={() =>
-                      updateSettings({
-                        proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
-                      })
-                    }
-                  />
-                ) : null
-              }
               control={
                 <Switch
                   checked={settings.proactivePanelsEnabled}

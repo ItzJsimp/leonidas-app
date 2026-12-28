@@ -1,26 +1,13 @@
 import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
-/** Per-machine or account-linked values that must never travel in a settings file. */
-const EXCLUDED_KEYS: ReadonlySet<string> = new Set([
-  "browserProfiles",
-  "browserDefaultProfileId",
-  "onboardingCompletedAt",
-  "defaultsRevision",
-  "favorites",
-  "providerModelPreferences",
-  "pullRequestMergeMethodOverrides",
-  "sidebarProjectGroupingOverrides",
-  "dismissedProviderUpdateNotificationKeys",
-  "loadBalancingEnabled",
-  "loadBalancingWeights",
-]);
+import { travelsInSettingsFile } from "./settingDefinitions";
 
 const FILE_KIND = "leonidas-code-device-settings";
 
 export function exportDeviceSettings(settings: ClientSettings): string {
   const preferences = Object.fromEntries(
-    Object.entries(settings).filter(([key]) => !EXCLUDED_KEYS.has(key)),
+    Object.entries(settings).filter(([key]) => travelsInSettingsFile(key)),
   );
   return JSON.stringify({ kind: FILE_KIND, version: 1, settings: preferences }, null, 2);
 }
@@ -47,7 +34,7 @@ export function parseDeviceSettings(
   const patch: Record<string, unknown> = {};
   let skipped = 0;
   for (const [key, value] of Object.entries(file.settings)) {
-    if (EXCLUDED_KEYS.has(key)) {
+    if (!travelsInSettingsFile(key)) {
       skipped += 1;
       continue;
     }

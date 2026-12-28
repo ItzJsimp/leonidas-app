@@ -43,6 +43,10 @@ _Avoid_: thread search
 **T3 home**:
 The folder that holds the app's data, `~/.t3` by default. The name comes from T3 Code, the project that Leonidas is built on.
 
+**Device setting**:
+A choice that belongs to one app or browser, such as chat width. Each one has an entry in `settingDefinitions.ts`, which gives its row, its reset and whether a settings file carries it. A computer setting lives on the server, and every device that connects shares it.
+_Avoid_: client setting, local preference
+
 ### Sidebar
 
 **Archive**:

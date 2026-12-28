@@ -25,12 +25,7 @@ import {
   type BrowserProfile,
   type EnvironmentId,
   BROWSER_PROFILE_NAME_MAX_LENGTH,
-  DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW,
   DEFAULT_BROWSER_PROFILE_ID,
-  DEFAULT_BROWSER_LINK_TARGET,
-  DEFAULT_BROWSER_VIEWPORT,
-  DEFAULT_PREVIEW_APPEARANCE,
-  DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
   PREVIEW_VIEWPORT_MAX_AREA,
   PREVIEW_VIEWPORT_MAX_DIMENSION,
@@ -115,7 +110,6 @@ import {
 
 import {
   SettingsUnavailableGroup,
-  SettingResetButton,
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
@@ -302,14 +296,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
     <SettingsRow
       {...searchableSetting("browser-default-viewport")}
       description="Tab size for you and the AI. “Fill” fits the panel. Other sizes show the device toolbar."
-      resetAction={
-        !disabled && viewport._tag !== DEFAULT_BROWSER_VIEWPORT._tag ? (
-          <SettingResetButton
-            label="default browser viewport"
-            onClick={() => updateSettings({ browserDefaultViewport: DEFAULT_BROWSER_VIEWPORT })}
-          />
-        ) : null
-      }
+      resetAction={disabled ? null : undefined}
       control={
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           <Select
@@ -410,16 +397,7 @@ function BrowserZoomSetting({ disabled }: { readonly disabled: boolean }) {
   return (
     <SettingsRow
       {...searchableSetting("browser-default-zoom")}
-      resetAction={
-        !disabled && zoomFactor !== DEFAULT_PREVIEW_ZOOM_FACTOR ? (
-          <SettingResetButton
-            label="default browser zoom"
-            onClick={() =>
-              updateSettings({ browserDefaultZoomFactor: DEFAULT_PREVIEW_ZOOM_FACTOR })
-            }
-          />
-        ) : null
-      }
+      resetAction={disabled ? null : undefined}
       control={
         <Select
           disabled={disabled}
@@ -452,14 +430,7 @@ function BrowserAppearanceSetting({ disabled }: { readonly disabled: boolean }) 
   return (
     <SettingsRow
       {...searchableSetting("browser-default-appearance")}
-      resetAction={
-        !disabled && appearance !== DEFAULT_PREVIEW_APPEARANCE ? (
-          <SettingResetButton
-            label="default browser appearance"
-            onClick={() => updateSettings({ browserDefaultAppearance: DEFAULT_PREVIEW_APPEARANCE })}
-          />
-        ) : null
-      }
+      resetAction={disabled ? null : undefined}
       control={
         <Select
           disabled={disabled}
@@ -499,6 +470,7 @@ function BrowserRecordingInputSettings({ disabled }: { readonly disabled: boolea
   return (
     <SettingsRow
       {...searchableSetting("browser-recording-key-presses")}
+      resetAction={disabled ? null : undefined}
       description="Password fields never show."
       control={
         <Switch
@@ -530,14 +502,7 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
     <SettingsRow
       {...searchableSetting("browser-link-target")}
       description="Hold ⌘ or Ctrl and click to always use your default browser."
-      resetAction={
-        !disabled && linkTarget !== DEFAULT_BROWSER_LINK_TARGET ? (
-          <SettingResetButton
-            label="link target"
-            onClick={() => updateSettings({ browserLinkTarget: DEFAULT_BROWSER_LINK_TARGET })}
-          />
-        ) : null
-      }
+      resetAction={disabled ? null : undefined}
       control={
         <Select
           disabled={disabled}
@@ -861,18 +826,7 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
   return (
     <SettingsRow
       {...searchableSetting("browser-auto-show-floating-preview")}
-      resetAction={
-        !disabled && autoShow !== DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW ? (
-          <SettingResetButton
-            label="auto-show floating preview"
-            onClick={() =>
-              updateSettings({
-                browserAutoShowFloatingPreview: DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW,
-              })
-            }
-          />
-        ) : null
-      }
+      resetAction={disabled ? null : undefined}
       control={
         <Switch
           disabled={disabled}

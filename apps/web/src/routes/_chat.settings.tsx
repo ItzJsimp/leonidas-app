@@ -14,7 +14,7 @@ import { Button } from "../components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../components/ui/tooltip";
 import { toastManager } from "../components/ui/toast";
 import { SETTINGS_DOCK_MESSAGE, SETTINGS_WINDOW_NAME } from "../components/settings/settingsWindow";
-import { useSettingsRestore } from "../components/settings/SettingsPanels";
+import { useSettingsRestore } from "../components/settings/useSettingsRestore";
 
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { AppRouteModal, AppRouteModalBack, AppRouteModalClose } from "../components/AppRouteModal";
