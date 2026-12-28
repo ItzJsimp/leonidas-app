@@ -77,7 +77,7 @@ export function LoadBalancingSettings({
       }
     >
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-        New threads in shared projects start on the machine with the most free CPU and memory, based
+        New chats in shared projects start on the computer with the most free CPU and memory, based
         on the preference of each computer.
       </p>
       {environments.map((environment) => (

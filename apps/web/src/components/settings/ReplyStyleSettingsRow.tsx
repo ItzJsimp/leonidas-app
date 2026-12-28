@@ -54,7 +54,7 @@ export function ReplyStyleSettingsRow() {
       {...searchableSetting("reply-style")}
       description={
         isProjectScope
-          ? "How the AI shapes replies in this project. A chat can change it from the composer."
+          ? "How the AI shapes replies in this project. A chat can change it from the message box."
           : "How the AI shapes replies. A project or a chat can use a different style."
       }
       resetAction={

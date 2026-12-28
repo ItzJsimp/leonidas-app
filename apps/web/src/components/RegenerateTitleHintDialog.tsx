@@ -70,7 +70,7 @@ export function RegenerateTitleHintDialog() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Failed to regenerate thread title",
+          title: "Could not regenerate the chat title",
           ...userErrorToastFields(squashAtomCommandFailure(result)),
         }),
       );

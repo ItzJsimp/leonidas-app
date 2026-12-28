@@ -97,8 +97,8 @@ export function RunRow({
           <Tip
             text={
               run.childThreadId
-                ? "Open the chat of this subagent"
-                : "Open the chat that started it. This subagent has no chat of its own."
+                ? "Open this agent's chat"
+                : "Open the chat that started it. This agent has no chat of its own."
             }
           >
             <Button size="xs" variant="outline" onClick={onOpen}>
@@ -107,7 +107,7 @@ export function RunRow({
             </Button>
           </Tip>
           {run.canStop ? (
-            <Tip text="Stop this subagent">
+            <Tip text="Stop this agent">
               <Button size="xs" variant="destructive-outline" disabled={stopping} onClick={onStop}>
                 <SquareIcon aria-hidden />
                 {stopping ? "Stopping" : "Stop"}

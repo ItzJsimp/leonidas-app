@@ -15,7 +15,7 @@ export class NotificationPermissionReadError extends Schema.TaggedError<Notifica
   },
 ) {
   override get message(): string {
-    return "Failed to read notification permissions.";
+    return "Could not read notification permissions.";
   }
 }
 
@@ -26,7 +26,7 @@ export class NotificationPermissionRequestError extends Schema.TaggedError<Notif
   },
 ) {
   override get message(): string {
-    return "Failed to request notification permissions.";
+    return "Could not request notification permissions.";
   }
 }
 

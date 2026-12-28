@@ -286,7 +286,7 @@ function ProviderTokenRows({
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-2xs text-muted-foreground">Last turn, reported by the provider</span>
+      <span className="text-2xs text-muted-foreground">Last reply, reported by the AI service</span>
       <ul className="flex flex-col gap-1">
         {rows.map(([name, tokens]) => (
           <CategoryRow key={name} fill="bg-foreground/60" name={name} tokens={tokens} share="" />

@@ -28,7 +28,7 @@ export function resolveThreadReferenceCopyTarget(input: {
         value: pullRequestUrl,
         clipboardTarget: "pull request link",
         successTitle: "PR link copied",
-        failureTitle: "Failed to copy PR link",
+        failureTitle: "Could not copy PR link",
       }
     : {
         kind: "thread",

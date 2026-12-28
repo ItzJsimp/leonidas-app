@@ -21,7 +21,7 @@ export function useComposerOutputActions(
       if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
         toastManager.add({
           type: "error",
-          title: "Unable to add to chat",
+          title: "Could not add to chat",
           description: "The message box is busy. Try again when it is ready.",
         });
         return;
@@ -46,7 +46,7 @@ export function useComposerOutputActions(
       if (!inserted) {
         toastManager.add({
           type: "error",
-          title: "Unable to add reply",
+          title: "Could not add reply",
           description: "The message box is busy. Try again when it is ready.",
         });
         return;

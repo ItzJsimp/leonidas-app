@@ -17,7 +17,7 @@ Leonidas's update button updates whichever package you have installed. It never
 switches a 1.x install to 2.x.
 
 OpenCode 2 converts the shared OpenCode database to its own format the first time it
-runs. Don't run OpenCode 1.x and 2.x side by side on the same machine. Threads you
+runs. Don't run OpenCode 1.x and 2.x side by side on the same machine. Chats you
 started on 1.x continue on 2.x.
 
 Plan mode uses OpenCode's `plan` agent.
@@ -45,7 +45,7 @@ Environment files such as `.env` and `.env.local` need approval in restricted
 modes even though normal file reads do not. `.env.example` is allowed.
 
 **Allow for workspace** applies to matching requests in other OpenCode sessions
-using the same workspace. It is broader than the current thread, especially on a
+using the same workspace. It is broader than the current chat, especially on a
 shared external server. Use **Allow once** for a single request. Denying an action
 does not stop the whole turn.
 
@@ -53,7 +53,7 @@ does not stop the whole turn.
 
 After changing an OpenCode login or configuration, use **Refresh provider status**
 in **Settings > AI services** for that environment. On mobile, use **Refresh models**
-in the thread settings. Reconnecting also refreshes the catalog. Periodic provider
+in the chat settings. Reconnecting also refreshes the catalog. Periodic provider
 health checks do not.
 
 Credential changes are read on refresh. Native OpenCode configuration can remain
@@ -62,5 +62,5 @@ refreshes or text-generation work, then refresh again to reload the files. Repea
 refreshes keep the helper alive. An external server may need its own reload or
 restart before Leonidas can see configuration changes.
 
-Existing threads keep their selected model and options even when it disappears
+Existing chats keep their selected model and options even when it disappears
 from the catalog. If OpenCode rejects that model, select an available one and retry.

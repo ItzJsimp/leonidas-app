@@ -3,26 +3,26 @@
 Customize shortcuts in **Settings > Shortcuts** on web and desktop. That page
 also lists the command IDs and defaults available in your version.
 
-## Composer controls
+## Message box controls
 
 In **Settings > Chats > Send shortcut**, choose whether Enter sends, requires
 `mod+Enter` for multiline prompts, or always requires `mod+Enter`. `Shift+Enter`
-inserts a new line. This applies to the web and desktop composer at desktop widths.
+inserts a new line. This applies to the web and desktop message box at desktop widths.
 
 **Sending a message during a reply** chooses Queue or Steer while the agent runs. Use
 `mod+Enter` to do the opposite for one message, even when the send shortcut
-requires a modifier. `mod+Alt+Enter` sends, keeps that thread running in the
-background, and opens a fresh new-thread composer. In a new thread, `mod+Enter`
+requires a modifier. `mod+Alt+Enter` sends, keeps that chat running in the
+background, and opens a fresh new-chat message box. In a new chat, `mod+Enter`
 does the same. Change these shortcuts in **Settings > Shortcuts** under
-**Composer: Opposite Queue or Steer Action**, **Composer: Start in Background**,
-or **Composer: Send and Start New Thread**. These bindings take priority over the
+**Message box: Opposite Queue or Steer Action**, **Message box: Start in Background**,
+or **Message box: Send and Start New Chat**. These bindings take priority over the
 send shortcut. Click the send button to use the configured follow-up behavior.
 
 When an active turn has queued messages, `mod+Shift+Enter` sends the first as a
 steer. Change it under **Queue: Send First Queued Message as Steer** in Keybindings.
 
 Use `mod+shift+m` to choose a model and `mod+shift+h` to choose a host.
-To step a new thread to the next machine instead of opening the menu, bind
+To step a new chat to the next machine instead of opening the menu, bind
 **Composer: Cycle Host** in Keybindings. It has no default shortcut.
 Use `mod+shift+e` for effort, `mod+shift+a` for access mode, `mod+alt+x` for the
 workspace, and `mod+shift+g` for the Git branch. The workspace menu includes the
@@ -32,7 +32,7 @@ app. You can turn it off in Settings, under Screenshots.
 Use `mod+shift+l` to reuse the previous worktree directly.
 
 To change effort one step without opening the picker, bind
-**Composer: Increase Effort** and **Composer: Decrease Effort** in Keybindings.
+**Message box: Increase Effort** and **Message box: Decrease Effort** in Keybindings.
 Both are unbound by default. Increase wraps from the highest level to the
 lowest, and decrease wraps from the lowest level to the highest.
 
@@ -50,7 +50,7 @@ in Settings.
 
 With a PR open in the right panel or on the Pull Requests page, use `mod+shift+c`
 to copy its URL and `mod+shift+k` to copy its number with a `#` prefix.
-Both shortcuts can be changed in Settings. Search for "Copy Link or Thread ID"
+Both shortcuts can be changed in Settings. Search for "Copy Link or Chat ID"
 or "Copy Number". They copy the selected PR and leave terminal input alone.
 
 ## Find in a diff
@@ -65,15 +65,15 @@ find only searches the files loaded so far.
 ## iPad
 
 With a hardware keyboard, use `Cmd+1` through `Cmd+9` to open the first nine
-displayed threads. The shortcuts follow the current list filters and order.
-`Cmd+K` opens the command palette to search commands, projects, and threads.
+displayed chats. The shortcuts follow the current list filters and order.
+`Cmd+K` opens the command palette to search commands, projects, and chats.
 Use the arrow keys and Return to choose a result, or `Cmd+1` through `Cmd+9` to
 choose directly. Escape or `Cmd+K` closes the palette. Start a search with `>`
 to show only actions.
 
-In a new thread, `Cmd+Shift+H` moves the draft to the next machine.
+In a new chat, `Cmd+Shift+H` moves the draft to the next machine.
 
-In the composer, Return sends and `Shift+Return` inserts a new line. `Cmd+Return`
+In the message box, Return sends and `Shift+Return` inserts a new line. `Cmd+Return`
 also sends. To make Return insert a new line instead, change the Return key
 behavior in Settings > Keyboard.
 
@@ -113,12 +113,12 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 Available context keys are `terminalFocus`, `terminalOpen`, `previewFocus`,
 `previewOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `composerDraft`,
 `turnRunning`, `editableFocus`, `isWeb`, and `isDesktop`.
-`editableFocus` is true while a text field, the composer, or another editor has
+`editableFocus` is true while a text field, the message box, or another editor has
 the keyboard. `isWeb` is true in a browser tab. `isDesktop` is true in the
 desktop app. Unknown keys evaluate to `false`.
 
-`mod+1` through `mod+9` jump to the first nine threads, and to models while the
-model picker is open. The thread jumps do not run while the model picker is open.
+`mod+1` through `mod+9` jump to the first nine chats, and to models while the
+model picker is open. The chat jumps do not run while the model picker is open.
 Those defaults use `isDesktop` so they do not steal the
 browser's tab-switch shortcuts. Remove that condition in Settings if you want
 the same jumps in a browser.
@@ -129,10 +129,10 @@ Combine keys with `!` for not, `&&` for and, `||` for or, and parentheses:
 { "key": "mod+j", "command": "terminal.toggle", "when": "terminalOpen && !terminalFocus" }
 ```
 
-## Find in the current thread
+## Find in the current chat
 
-`chat.find` searches conversation messages and proposed plans in the active thread. Entering a
-query searches the entire thread, including older messages. Thread search requires server support.
+`chat.find` searches conversation messages and proposed plans in the active chat. Entering a
+query searches the entire chat, including older messages. Chat search requires server support.
 Update an older server to enable it. Select **Retry** if a search fails. It defaults to
 `mod+f` outside terminals and previews. Press **Enter** or **Shift+Enter** to move between matches,
 and **Escape** to close find.
@@ -145,7 +145,7 @@ a shortcut.
 
 ## Commands with special behavior
 
-`thread.stop` interrupts the running turn in the focused thread. It defaults to `mod+.`
+`thread.stop` interrupts the running turn in the focused chat. It defaults to `mod+.`
 while a turn runs and the terminal is not focused. Change it in **Settings > Shortcuts**.
 
 `thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
@@ -168,8 +168,8 @@ its own tabs, so bind another key there.
 
 `chat.new` may ask you to choose a project when there is more than one.
 `chat.newLocal` skips that chooser. Both use your
-[new-thread defaults](./thread-sidebar.md#start-a-thread). `chat.newWithoutProject`
-(`mod+alt+n`) starts a thread [without a project](./thread-sidebar.md#start-without-a-project).
+[new-chat defaults](./thread-sidebar.md#start-a-chat). `chat.newWithoutProject`
+(`mod+alt+n`) starts a chat [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved shortcuts
 

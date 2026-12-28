@@ -225,7 +225,7 @@ it("keeps read failures actionable with technical details in Advanced, then perm
   await using screen = await renderConfig();
   await screen.click("Review changes");
   expect(screen.alert()?.textContent).toBe(
-    "Couldn't prepare the changes. Check Advanced for help.",
+    "Could not prepare the changes. Check Advanced for help.",
   );
   expect(screen.advanced().textContent).toContain("EACCES: /config/niri/config.kdl");
   await screen.click("Review changes");

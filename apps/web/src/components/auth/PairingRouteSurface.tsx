@@ -24,7 +24,7 @@ export function PairingPendingSurface() {
       <StandalonePageHeader
         eyebrow={APP_TITLE}
         title="Connecting to this computer"
-        description="Checking the connection link. Please wait."
+        description="Checking the connection link."
       />
     </StandalonePage>
   );

@@ -150,7 +150,7 @@ export function SnapShotSettings() {
       }
     } catch (error) {
       if (requestId === stateRequestIdRef.current)
-        setSetupError(captureSettingsError("Couldn't check capture setup", error));
+        setSetupError(captureSettingsError("Could not check capture setup", error));
     }
   });
 
@@ -174,8 +174,8 @@ export function SnapShotSettings() {
       setSetupError(
         captureSettingsError(
           action === "retry-shortcut"
-            ? "Couldn't open shortcut permissions"
-            : "Couldn't complete capture setup",
+            ? "Could not open shortcut permissions"
+            : "Could not complete capture setup",
           Cause.squash(result.cause),
         ),
       );
@@ -240,7 +240,7 @@ export function SnapShotSettings() {
       await updateClientSettings(patch);
       return await refreshState();
     } catch (error) {
-      setSetupError(captureSettingsError("Couldn't save capture settings", error));
+      setSetupError(captureSettingsError("Could not save capture settings", error));
     }
   };
 
@@ -250,7 +250,7 @@ export function SnapShotSettings() {
         await bridge?.requestSnapShotPermissions(true);
       await save({ snapShotIncludeAccessibility: includeAccessibility });
     } catch (error) {
-      setSetupError(captureSettingsError("Couldn't allow app text capture", error));
+      setSetupError(captureSettingsError("Could not allow app text capture", error));
     }
   };
 
@@ -367,7 +367,7 @@ export function SnapShotSettings() {
     setSetupBusy(false);
     if (verified._tag === "Success") return verified.value;
     setSetupError(
-      captureSettingsError("Couldn't verify capture access", Cause.squash(verified.cause)),
+      captureSettingsError("Could not verify capture access", Cause.squash(verified.cause)),
     );
     return false;
   };
@@ -389,7 +389,7 @@ export function SnapShotSettings() {
     });
     if (closed._tag === "Failure") {
       setSetupError(
-        captureSettingsError("Couldn't close capture setup", Cause.squash(closed.cause)),
+        captureSettingsError("Could not close capture setup", Cause.squash(closed.cause)),
       );
     }
     setSetupBusy(false);

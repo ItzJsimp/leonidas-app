@@ -93,7 +93,7 @@ export class MobilePreferencesLoadError extends Schema.TaggedError<MobilePrefere
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to load mobile preferences.";
+    return "Could not load mobile preferences.";
   }
 }
 
@@ -102,7 +102,7 @@ export class MobilePreferencesSaveError extends Schema.TaggedError<MobilePrefere
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Failed to save mobile preferences.";
+    return "Could not save mobile preferences.";
   }
 }
 

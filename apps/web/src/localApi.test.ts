@@ -118,7 +118,7 @@ describe("LocalApi", () => {
     const { createLocalApi } = await import("./localApi");
 
     await expect(createLocalApi().shell.openSystemSettings("full-disk-access")).rejects.toThrow(
-      "Unable to open System Settings.",
+      "Could not open System Settings.",
     );
   });
 

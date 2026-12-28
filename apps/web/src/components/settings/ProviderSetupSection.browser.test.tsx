@@ -191,7 +191,7 @@ function resetSetup() {
 }
 
 describe("Antigravity setup", () => {
-  it("waits for verified auth after submitting a callback to the selected environment", async () => {
+  it("waits for verified auth after submitting a callback to the selected computer", async () => {
     resetSetup();
     const callbackUrl = "http://127.0.0.1:5555/?state=test-only&code=test-only";
     await using screen = await renderSetup();

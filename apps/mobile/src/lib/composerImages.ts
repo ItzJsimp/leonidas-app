@@ -499,7 +499,7 @@ export async function pickComposerMedia(input: {
         };
       }
     } catch {
-      error = `Failed to read '${name}'.`;
+      error = `Could not read '${name}'.`;
       continue;
     }
 
@@ -684,7 +684,7 @@ export async function convertPastedImagesToAttachments(input: {
         previewUri: ownedTemporaryFile ? `data:${mimeType};base64,${base64}` : (fitted?.uri ?? uri),
       });
     } catch (error) {
-      console.warn("Failed to read pasted image", uri, error);
+      console.warn("Could not read pasted image", uri, error);
     } finally {
       if (ownedTemporaryFile) {
         try {
@@ -693,7 +693,7 @@ export async function convertPastedImagesToAttachments(input: {
             file.delete();
           }
         } catch (error) {
-          console.warn("Failed to remove temporary pasted image", uri, error);
+          console.warn("Could not remove temporary pasted image", uri, error);
         }
       }
     }

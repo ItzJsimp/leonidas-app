@@ -565,7 +565,7 @@ describe("project query refresh", () => {
       operation: "realpath-target",
       operationPath: "C:\\workspace\\workspace\\outline.md",
       resolvedPath: "C:\\workspace\\workspace\\outline.md",
-      message: "Failed to read workspace file.",
+      message: "Could not read workspace file.",
     });
     const readAtom = Atom.make(Effect.fail(error));
     const registry = AtomRegistry.make();

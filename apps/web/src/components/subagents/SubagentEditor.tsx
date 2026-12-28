@@ -308,7 +308,7 @@ export function SubagentEditor(props: {
 
       {confirming ? (
         <p role="alert" className="rounded-md bg-warning/10 px-3 py-2">
-          {modelDisplayName(draft.model.trim())} is not a free-tier model. This subagent will show a
+          {modelDisplayName(draft.model.trim())} is not a free-tier model. This agent will show a
           confirm card with its start cost before every start. Save anyway?
         </p>
       ) : null}

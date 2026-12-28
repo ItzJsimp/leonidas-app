@@ -331,7 +331,7 @@ export function ScribeSettingsTab({ environmentId, live }: ScribeTabProps) {
         {transcription.livePreviewInChat !== undefined ? (
           <Toggler
             label="Live preview in chat"
-            hint="Stream words into the chat composer as you speak, then polish when you stop."
+            hint="Stream words into the message box as you speak, then clean them up when you stop."
             checked={transcription.livePreviewInChat}
             onChange={(value) =>
               update((next) => void (next.transcription.livePreviewInChat = value))

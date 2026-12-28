@@ -31,7 +31,7 @@ export class PreviewWebviewConfigLoadError extends Schema.TaggedError<PreviewWeb
   },
 ) {
   override get message(): string {
-    return `Failed to load desktop preview configuration for environment "${this.environmentId}".`;
+    return `Could not load desktop preview configuration for environment "${this.environmentId}".`;
   }
 }
 

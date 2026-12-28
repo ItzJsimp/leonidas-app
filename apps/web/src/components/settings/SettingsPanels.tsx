@@ -797,7 +797,7 @@ function BackgroundActivityAdvancedDialog({
 
             <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">Provider health interval</div>
+                <div className="text-sm font-medium">AI service check interval</div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Check which AI services are available, their versions, sign-in, and models.
                 </p>
@@ -3089,7 +3089,7 @@ export function ArchivedThreadsPanel() {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: "Failed to delete thread",
+              title: "Could not delete chat",
               ...userErrorToastFields(error),
             }),
           );

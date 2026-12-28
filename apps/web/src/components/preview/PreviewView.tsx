@@ -351,7 +351,7 @@ export function PreviewView({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Unable to change the browser tab",
+        title: "Could not change the browser tab",
         description: error instanceof Error ? error.message : "An error occurred.",
       });
       return;
@@ -403,7 +403,7 @@ export function PreviewView({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Unable to resize browser viewport",
+        title: "Could not resize browser viewport",
         description: error instanceof Error ? error.message : "An error occurred.",
       });
       throw error;
@@ -644,7 +644,7 @@ export function PreviewView({
         (error) => {
           toastManager.add({
             type: "error",
-            title: "Unable to stop recording",
+            title: "Could not stop recording",
             description: error instanceof Error ? error.message : "An error occurred.",
           });
         },
@@ -657,7 +657,7 @@ export function PreviewView({
         if (isBrowserRecordingStartCancelledError(error)) return;
         toastManager.add({
           type: "error",
-          title: "Unable to start recording",
+          title: "Could not start recording",
           description,
         });
       });
@@ -713,7 +713,7 @@ export function PreviewView({
           if (!navigator.clipboard?.writeText) {
             updateScreenshotToast(
               "error",
-              "Unable to copy screenshot path",
+              "Could not copy screenshot path",
               "Clipboard API unavailable.",
             );
             return;
@@ -731,7 +731,7 @@ export function PreviewView({
             (error) => {
               updateScreenshotToast(
                 "error",
-                "Unable to copy screenshot path",
+                "Could not copy screenshot path",
                 error instanceof Error ? error.message : "An error occurred.",
               );
             },
@@ -751,7 +751,7 @@ export function PreviewView({
             (error) => {
               updateScreenshotToast(
                 "error",
-                "Unable to copy screenshot",
+                "Could not copy screenshot",
                 error instanceof Error ? error.message : "An error occurred.",
               );
             },
@@ -787,7 +787,7 @@ export function PreviewView({
       (error) => {
         toastManager.add({
           type: "error",
-          title: "Unable to capture screenshot",
+          title: "Could not capture screenshot",
           description: error instanceof Error ? error.message : "An error occurred.",
         });
       },

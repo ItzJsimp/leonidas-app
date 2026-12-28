@@ -116,7 +116,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       setError(
-        cause instanceof Error ? cause.message : "Couldn't update this review request. Try again.",
+        cause instanceof Error ? cause.message : "Could not update this review request. Try again.",
       );
       return;
     }
@@ -244,7 +244,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
                 <EmptyState
                   title={
                     result.error
-                      ? "Couldn't load reviewers"
+                      ? "Could not load reviewers"
                       : query.trim()
                         ? "No matching reviewers"
                         : "No reviewers available"
@@ -277,7 +277,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
               <AppActivityIndicator />
             ) : (
               <Text className="text-danger-foreground">
-                {detail.error ?? "Couldn't load this pull request."}
+                {detail.error ?? "Could not load this pull request."}
               </Text>
             )
           ) : (

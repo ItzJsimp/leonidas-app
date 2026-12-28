@@ -698,7 +698,7 @@ export function ScheduledTaskEditorDialog({
         <DialogPanel>
           <fieldset disabled={saving} className="space-y-5">
             {!connected ? (
-              <p className="text-sm text-destructive">Reconnect this environment before saving.</p>
+              <p className="text-sm text-destructive">Reconnect this computer before saving.</p>
             ) : null}
             <Field label="Runs on" htmlFor="scheduled-task-environment">
               <Select

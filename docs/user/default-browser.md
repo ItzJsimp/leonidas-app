@@ -1,8 +1,8 @@
 # Use Leonidas as your default browser
 
 On macOS, the desktop app can be your default web browser. Links you open from other apps then
-open in Leonidas. When the thread on screen shows its browser panel, the link opens there as a new
-tab. Otherwise it starts a new thread without a project, with the browser panel maximized on the
+open in Leonidas. When the chat on screen shows its browser panel, the link opens there as a new
+tab. Otherwise it starts a new chat without a project, with the browser panel maximized on the
 page, so you can ask an agent about it right away.
 
 Choose **Leonidas** under **System Settings > Desktop & Dock > Default web browser**. To go back,

@@ -34,7 +34,7 @@ describe("describePullRequestDiffError", () => {
       "GitHub",
     );
 
-    expect(result.title).toBe("Couldn't load the changes");
+    expect(result.title).toBe("Could not load the changes");
     expect(result.description).toContain("Try again");
     expect(result.description).not.toContain("localhost");
     expect(result.description).not.toContain("limit");

@@ -21,7 +21,7 @@ export class DesktopUpdateStateReadError extends Schema.TaggedError<DesktopUpdat
   },
 ) {
   override get message(): string {
-    return `Failed to read the initial desktop update state after ${this.attemptCount} attempts.`;
+    return `Could not read the initial desktop update state after ${this.attemptCount} attempts.`;
   }
 }
 

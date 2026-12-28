@@ -117,7 +117,7 @@ export function AiosInterviewForm({
           status: "error",
           message: `Could not save ${file.relativePath}. ${
             error instanceof Error ? error.message : "Try again."
-          } Run it again to finish: files already saved are skipped.`,
+          } Run it again to finish. It skips files that are already saved.`,
         });
         return;
       }

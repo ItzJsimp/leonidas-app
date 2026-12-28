@@ -1,13 +1,13 @@
 # Devices
 
 The Device panel shows a live iOS Simulator or Android Emulator next to a
-thread, so you can watch an agent verify mobile work and tap the device
+chat, so you can watch an agent verify mobile work and tap the device
 yourself. Agents get the same device through `device_*` tools and the
 `agent-device` command line, which Leonidas sets up for them.
 
 ## Open a device
 
-Open the right panel in a project thread and choose **Device**. On first use,
+Open the right panel in a project chat and choose **Device**. On first use,
 the panel walks through three steps: starting the device hub, checking iOS and
 Android support, and choosing whether agents may control devices. Opening the
 panel alone does not download or start anything. If the hub is already
@@ -69,13 +69,13 @@ back from the device after a change.
 ## Agents and devices
 
 When an agent opens a device, it floats over the chat in web and desktop clients
-connected to the thread, the same way an agent-driven browser does. Turn off
+connected to the chat, the same way an agent-driven browser does. Turn off
 **Auto-show floating preview** in **Settings > Agents** to open a
-right-panel tab instead. In the mobile app, open the agent's thread and tap the
-device button above the composer to watch the live screen and control it.
-If the thread has several devices open, choose one in the viewer. Closing the
+right-panel tab instead. In the mobile app, open the agent's chat and tap the
+device button above the message box to watch the live screen and control it.
+If the chat has several devices open, choose one in the viewer. Closing the
 viewer stops streaming and leaves the device available to the agent. Device
-activity also appears in the thread timeline.
+activity also appears in the chat timeline.
 
 Agents drive the device through the `agent-device` command line. T3
 Code installs and starts it only after **Agent device access** is enabled. iOS

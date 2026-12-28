@@ -288,7 +288,7 @@ it("shows permission errors once in a toast and allows retrying", async () => {
   await click("Shortcut permissions");
   expect(toast).toHaveBeenCalledExactlyOnceWith({
     type: "error",
-    title: "Couldn't open shortcut permissions",
+    title: "Could not open shortcut permissions",
     description: "The desktop service disconnected.",
   });
   expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -310,7 +310,7 @@ it("keeps a failed preference unchanged and reports the save error in a toast", 
   expect(flash().getAttribute("aria-checked")).toBe("true");
   expect(toast).toHaveBeenCalledExactlyOnceWith({
     type: "error",
-    title: "Couldn't save capture settings",
+    title: "Could not save capture settings",
     description: "The settings file is read-only.",
   });
   await act(async () => flash().click());
@@ -330,7 +330,7 @@ it("keeps setup errors in the wizard and does not toast them after closing it", 
   bridge.setupSnapShot.mockRejectedValueOnce(new Error("The desktop service disconnected."));
   await click("Shortcut permissions");
   expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(
-    "Couldn't finish this step",
+    "Could not finish this step",
   );
   expect(dialog()!.querySelector("details")?.textContent).toContain(
     "The desktop service disconnected.",

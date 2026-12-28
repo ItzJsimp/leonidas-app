@@ -152,7 +152,7 @@ describe("work entry labels", () => {
   it.each([
     ["inProgress", "Clicking in the preview browser"],
     ["completed", "Clicked in the preview browser"],
-    ["failed", "Failed to click in the preview browser"],
+    ["failed", "Could not click in the preview browser"],
     ["declined", "Declined to click in the preview browser"],
     ["stopped", "Stopped clicking in the preview browser"],
   ] as const)("uses the same friendly %s label in both views", (toolLifecycleStatus, label) => {
@@ -171,7 +171,7 @@ describe("work entry labels", () => {
   it.each([
     ["inProgress", true, "Reading chat"],
     ["completed", false, "Read chat"],
-    ["failed", false, "Failed to read chat"],
+    ["failed", false, "Could not read chat"],
     ["declined", false, "Declined to read chat"],
     ["stopped", false, "Stopped reading chat"],
   ] as const)("names the read thread in the %s label", (toolLifecycleStatus, active, prefix) => {
@@ -822,7 +822,7 @@ describe("deriveMessagesTimelineRows", () => {
     const work = entries.flatMap((entry) => (entry.kind === "work" ? [entry.entry] : []));
     expect(workEntryDisplayLabel(work[0]!, undefined)).toBe("Listed projects");
     expect(workEntryDisplayLabel(work[1]!, undefined)).toBe("Cloned a project");
-    expect(workEntryDisplayLabel(work[2]!, undefined)).toBe("Failed to clone a project");
+    expect(workEntryDisplayLabel(work[2]!, undefined)).toBe("Could not clone a project");
     expect(
       resolveTimelineToolPresentation(items[1]!.type === "dynamic_tool" ? items[1].toolName : null)
         ?.logo,

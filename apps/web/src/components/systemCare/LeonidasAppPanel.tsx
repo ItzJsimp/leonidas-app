@@ -808,7 +808,7 @@ export function LeonidasAppPanel({ environmentId }: { environmentId: Environment
           title: `Could not send ${signal}`,
           description: Option.getOrElse(
             result.value.message,
-            () => `Failed to send ${signal} to process ${process.identity.pid}.`,
+            () => `Could not send ${signal} to process ${process.identity.pid}.`,
           ),
         });
       })

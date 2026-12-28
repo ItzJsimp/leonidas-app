@@ -8,7 +8,7 @@ change your permission mode, branch, or worktree. Your own defaults apply.
 
 ## Make a link
 
-Open the command palette and choose **Copy prompt link**. It copies the draft in the composer.
+Open the command palette and choose **Copy prompt link**. It copies the draft in the message box.
 When the project is on GitHub, **Copy prompt link with repo and model** also adds the repository
 and the model you picked. Sent messages have a **Copy prompt link** button too.
 
@@ -42,13 +42,13 @@ this step next time.
   without project**.
 - **`provider` and `model`**: used when you have that provider set up. Otherwise your default
   model is used, and Leonidas tells you.
-- **`pr`**: opens the thread linked to that pull request on any connected machine, with the prompt
-  in its composer. When no thread is linked, the draft goes on the pull request branch in a new
+- **`pr`**: opens the chat linked to that pull request on any connected machine, with the prompt
+  in its message box. When no chat is linked, the draft goes on the pull request branch in a new
   worktree. Leonidas checks the code out only after you confirm, because the checkout runs your
   setup script on it.
 
-A thread link with a prompt, such as `https://app.t3.codes/<environment>/<thread>?prompt=…`,
-puts the prompt in that thread's composer. If you already typed a draft there, Leonidas asks
+A chat link with a prompt, such as `https://app.t3.codes/<environment>/<thread>?prompt=…`,
+puts the prompt in that chat's message box. If you already typed a draft there, Leonidas asks
 before it replaces it.
 
 Leonidas removes characters you cannot see, such as zero-width and hidden tag characters, because

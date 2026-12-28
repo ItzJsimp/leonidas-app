@@ -90,7 +90,7 @@ export function BottleneckCard(props: { findings: HardwarePcStatus["bottlenecks"
     <Card title="What slows you down" hint="Learned from the apps you use, over the last 7 days.">
       {props.findings.length === 0 ? (
         <p className="rounded-xl bg-muted/50 px-4 py-6 text-sm text-muted-foreground">
-          Nothing has run out yet. Use your computer as normal: this fills in after a few busy
+          Nothing has run out yet. Use your computer as normal. This fills in after a few busy
           minutes in an app.
         </p>
       ) : (

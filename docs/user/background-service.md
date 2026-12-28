@@ -16,7 +16,7 @@ run these commands on the machine that will host Leonidas:
 | Restart                         | `t3 service restart`   |
 | Stop and remove from startup    | `t3 service uninstall` |
 
-Uninstalling the service leaves your projects, threads, and settings intact.
+Uninstalling the service leaves your projects, chats, and settings intact.
 Running `t3 service install` again repairs a service that `t3 service status`
 reports as broken.
 
@@ -37,7 +37,7 @@ installing one.
 
 `t3 uninstall` removes the background service, the `t3` launcher, and the
 downloaded versions after showing you the list and asking once. Your projects,
-threads, and settings under `~/.t3/userdata` are kept, along with `service.env`
+chats, and settings under `~/.t3/userdata` are kept, along with `service.env`
 under Leonidas data folder. Pass `--yes` from a script.
 
 ## Configure the service environment
@@ -146,4 +146,4 @@ write-ahead log.
 If you upgraded from a version before 0.1.0, its database (`state.sqlite`) is
 still kept next to the current one so you can roll back. `t3 doctor` offers to
 delete it, but never selects that repair for you and `--fix` skips it: once it
-is gone, a version before 0.1.0 starts with no threads or settings.
+is gone, a version before 0.1.0 starts with no chats or settings.

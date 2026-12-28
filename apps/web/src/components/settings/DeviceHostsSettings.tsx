@@ -102,7 +102,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     } else {
       toastManager.add({
         type: "error",
-        title: "Device hosts not saved on all environments",
+        title: "Device hosts not saved on all computers",
         description: `Could not update ${failed.map((environment) => environment.label).join(", ")}.`,
       });
     }
@@ -121,7 +121,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
           : `${host.label}: connection checks passed`,
         description: failed.length
           ? `Could not connect from ${failed.map((target) => target.label).join(", ")}.`
-          : "Connected or already available locally on each selected environment.",
+          : "Connected or already available on each selected computer.",
       });
       return results;
     },

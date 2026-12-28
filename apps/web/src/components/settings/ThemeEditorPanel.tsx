@@ -68,7 +68,7 @@ const THEME_EDITOR_ROLE_GROUPS: ReadonlyArray<{
       { id: "surface", label: "Surface", role: "surface", roles: ["surface"] },
       {
         id: "raised-surface",
-        label: "Raised surface",
+        label: "Raised background",
         role: "surfaceRaised",
         roles: ["surfaceRaised"],
       },
@@ -112,13 +112,13 @@ const THEME_EDITOR_ROLE_GROUPS: ReadonlyArray<{
     families: [
       {
         id: "subtle-surface",
-        label: "Subtle surface",
+        label: "Subtle background",
         role: "secondary",
         roles: ["secondary", "secondaryForeground", "muted", "toolbarControl"],
       },
       {
         id: "highlight-surface",
-        label: "Highlight surface",
+        label: "Highlight background",
         role: "accentSurface",
         roles: ["accentSurface", "accentSurfaceForeground", "toolbarControlHover"],
       },
@@ -144,13 +144,13 @@ const THEME_EDITOR_ROLE_GROUPS: ReadonlyArray<{
       },
       {
         id: "message-surface",
-        label: "Message surface",
+        label: "Message background",
         role: "messageSurface",
         roles: ["messageSurface", "messageForeground"],
       },
       {
         id: "code-surface",
-        label: "Code surface",
+        label: "Code background",
         role: "codeBackground",
         roles: ["codeBackground", "codeForeground"],
       },

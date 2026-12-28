@@ -643,7 +643,7 @@ export default function DiffPanel({
           void (async () => {
             const result = await openInPreferredEditor(targetPath);
             if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-              console.warn("Failed to open diff file in editor.", {
+              console.warn("Could not open diff file in editor.", {
                 operation: "open-diff-file",
                 ...(routeThreadRef
                   ? {

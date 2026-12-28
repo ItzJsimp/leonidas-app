@@ -22,7 +22,7 @@ export class ExternalUrlOpenError extends Schema.TaggedError<ExternalUrlOpenErro
   },
 ) {
   override get message(): string {
-    return `Failed to open ${this.target} URL with the ${this.scheme} scheme.`;
+    return `Could not open ${this.target} URL with the ${this.scheme} scheme.`;
   }
 }
 

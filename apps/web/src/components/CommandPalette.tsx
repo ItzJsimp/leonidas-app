@@ -420,7 +420,7 @@ function notifyThemeSaveFailure(): void {
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title: "Couldn't save theme selection",
+      title: "Could not save theme selection",
       description: "Try again.",
     }),
   );
@@ -2625,7 +2625,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add({
           id: "scroll-perf",
           title: "Recording scroll performance",
-          description: "Scroll a long thread, then run this action again to stop.",
+          description: "Scroll a long chat, then run this action again to stop.",
           timeout: 4000,
         });
         return;

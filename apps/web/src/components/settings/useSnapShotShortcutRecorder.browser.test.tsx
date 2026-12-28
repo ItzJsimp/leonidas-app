@@ -144,12 +144,12 @@ it("ignores late suppression acknowledgements after cancellation", async () => {
 it("reports suppression failures instead of arming the recorder", async () => {
   setup();
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-  suppress.mockRejectedValue(new Error("Couldn't pause capture"));
+  suppress.mockRejectedValue(new Error("Could not pause capture"));
   await using screen = await renderRecorder();
   const { button } = screen;
   await userEvent.click(button());
   await screen.expectRecording(false);
-  expect(error).toHaveBeenCalledWith("Couldn't pause capture");
+  expect(error).toHaveBeenCalledWith("Could not pause capture");
 });
 
 it("does not record Tab, unmodified keys, or modifier keys on their own", async () => {

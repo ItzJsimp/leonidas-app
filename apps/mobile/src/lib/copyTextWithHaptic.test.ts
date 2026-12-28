@@ -74,14 +74,14 @@ describe("copyTextWithHaptic", () => {
     await tryCopyTextWithHaptic(content, { target: "provider-sign-in-link" });
 
     expect(consoleError).toHaveBeenCalledWith(
-      "Failed to copy provider-sign-in-link to the clipboard.",
+      "Could not copy provider-sign-in-link to the clipboard.",
       expect.objectContaining({
         _tag: "CopyTextClipboardWriteError",
         target: "provider-sign-in-link",
       }),
     );
     expect(consoleError).toHaveBeenCalledWith(
-      "Failed to trigger light-impact haptic feedback after copying provider-sign-in-link.",
+      "Could not trigger light-impact haptic feedback after copying provider-sign-in-link.",
       expect.objectContaining({ _tag: "CopyTextHapticFeedbackError", feedback: "light-impact" }),
     );
     const diagnostics = JSON.stringify(consoleError.mock.calls);

@@ -1,32 +1,32 @@
-# Working with threads
+# Working with chats
 
-Use a new thread for a separate task. Choose **New worktree** when its code changes
+Use a new chat for a separate task. Choose **New worktree** when its code changes
 need a separate branch and working directory.
 
-## Start a thread
+## Start a chat
 
-On web and desktop, a new thread keeps the current project and carries your model
+On web and desktop, a new chat keeps the current project and carries your model
 and mode selections, unless the destination project has its own model default.
 Its branch and workspace mode come from your configured defaults. To continue in
-an existing worktree, use **New thread in this worktree** from the branch toolbar.
+an existing worktree, use **New chat in this worktree** from the branch toolbar.
 
-When you change a new thread's project, Leonidas stays in the current environment
+When you change a new chat's project, Leonidas stays in the current environment
 if that project exists there. Otherwise it selects an environment that has it.
 
 ### Start without a project
 
-A thread does not need a project. To start one without a project, click **or
-start without a project** under a new thread's heading, pick **No project** from
-the project menu in that heading or from **New thread in...** in the command
+A chat does not need a project. To start one without a project, click **or
+start without a project** under a new chat's heading, pick **No project** from
+the project menu in that heading or from **New chat in...** in the command
 palette, or press `mod+alt+n`. On mobile, pick **No project** from the project
 list. It starts on your current machine. Before sending, pick another machine
 from the machine menu to move it there. To move a draft into a project, pick the
 project in the heading.
 
-Each thread without a project works in its own folder under `~/.t3/scratch` (the
+Each chat without a project works in its own folder under `~/.t3/scratch` (the
 `scratch` folder of your Leonidas data directory), named after its date, the first words
 of its first message, and a short id, like
-`2026-09-25-convert-these-pngs-to-webp-a1b2c3d4`. Deleting a thread keeps its
+`2026-09-25-convert-these-pngs-to-webp-a1b2c3d4`. Deleting a chat keeps its
 folder, so the files the agent wrote stay until you delete them. Branch, worktree, and diff controls stay hidden because
 these folders are not Git repositories. This is unavailable when the data
 directory itself sits inside a Git checkout.
@@ -34,25 +34,25 @@ directory itself sits inside a Git checkout.
 ### Start in the background
 
 In a desktop browser or the desktop app, press `Cmd+Enter` on macOS or `Ctrl+Enter`
-on Windows and Linux to start a new thread and immediately open another draft. The
+on Windows and Linux to start a new chat and immediately open another draft. The
 next draft keeps the workspace mode and base branch you selected. With **New
 worktree**, each background submission creates its own worktree.
 
 To send the same prompt to several models on web or desktop, **Shift-click** models
-in a new thread's model picker to add or remove them. A regular click returns to a
-single model. Choose a base branch and send. Each selection starts a separate thread
-and worktree while you stay in the new thread composer. This requires a Git project.
+in a new chat's model picker to add or remove them. A regular click returns to a
+single model. Choose a base branch and send. Each selection starts a separate chat
+and worktree while you stay in the new chat message box. This requires a Git project.
 
 ## Command Center
 
 On web and desktop, open **Command Center** from the sidebar footer or search for
 **Open Command Center** in the command palette. It shows approvals and questions
-under **Needs attention**, subscription-limited threads under **Limited**, and
+under **Needs attention**, subscription-limited chats under **Limited**, and
 active turns and background work under **Running**. The view updates with the
-existing live thread connection. Click a row to open its chat.
+existing live chat connection. Click a row to open its chat.
 
 Command Center is read-only. Review approvals or continue work inside the chat.
-Archived and deleted threads are excluded. Disconnected environments show a warning
+Archived and deleted chats are excluded. Disconnected environments show a warning
 and label their saved statuses. Reconnect in **Settings > Computers** to restore
 live updates. Use the sidebar's **Back** button to return to the previous chat.
 
@@ -81,64 +81,64 @@ to main window**. Web pages and devices in the side panel open only in the main
 window. Closing the main window closes the chat windows too. A browser does not
 offer this action.
 
-## Pin and reorder threads
+## Pin and reorder chats
 
-Pin a thread from its menu to keep it above your active work.
+Pin a chat from its menu to keep it above your active work.
 
-On web and desktop, unpinning, settling, snoozing, and archiving a thread each show
-a notification with **Undo** for five seconds. Undo restores the thread's previous
-state, including its pinned position, and reopens an archived thread you were
+On web and desktop, unpinning, settling, snoozing, and archiving a chat each show
+a notification with **Undo** for five seconds. Undo restores the chat's previous
+state, including its pinned position, and reopens an archived chat you were
 viewing. Discarding an unsent draft from the sidebar works the same way: Undo brings
 back its text and attachments. `mod+z` triggers the most recent Undo when no text field is focused. See
 [Keybindings](./keybindings.md#commands-with-special-behavior).
 
-On web and desktop, you can also drag files from your computer onto any thread row:
-the thread opens and the files are attached in its composer, ready for
+On web and desktop, you can also drag files from your computer onto any chat row:
+the chat opens and the files are attached in its message box, ready for
 your next message. The same per-message file limits apply as when attaching
 files directly. See [Attach files](./composer.md#attach-files).
 
-On web and desktop, pinning or unpinning a thread keeps the sidebar at your current
-scroll position instead of following the thread to its new place in the list.
+On web and desktop, pinning or unpinning a chat keeps the sidebar at your current
+scroll position instead of following the chat to its new place in the list.
 
-Pinning does not prevent automatic settlement. Settling a thread removes its pin.
+Pinning does not prevent automatic settlement. Settling a chat removes its pin.
 
-On web and desktop, drag a thread between sections to change its state. Drag a thread up into
-the pinned section to pin it at the spot you drop it. Drag a pinned thread down into the active
-list to unpin it. Dragging a thread onto the **Settled** header settles it, and dragging a settled
-thread into the active list un-settles it. A snoozed thread can be dragged out of the snoozed
-shelf, which wakes it, but threads cannot be dragged into the shelf because snoozing needs a wake
-time. Dragging a pinned thread out of the pinned section does not ask for unpin confirmation.
+On web and desktop, drag a chat between sections to change its state. Drag a chat up into
+the pinned section to pin it at the spot you drop it. Drag a pinned chat down into the active
+list to unpin it. Dragging a chat onto the **Settled** header settles it, and dragging a settled
+chat into the active list un-settles it. A snoozed chat can be dragged out of the snoozed
+shelf, which wakes it, but chats cannot be dragged into the shelf because snoozing needs a wake
+time. Dragging a pinned chat out of the pinned section does not ask for unpin confirmation.
 Pinned and active boundary labels appear only while dragging, without moving the rows. The
-other rows slide aside to show where the thread will land. When you cross into another section,
-the dragged thread shows the action the drop performs, with its icon: **Pin**, **Unpin**,
+other rows slide aside to show where the chat will land. When you cross into another section,
+the dragged chat shows the action the drop performs, with its icon: **Pin**, **Unpin**,
 **Settle**, **Un-settle**, or **Wake**. Its status and hover actions hide during the drag. A pinned
-thread keeps its pin only while it stays in the pinned section. Once it leaves, the badge takes
+chat keeps its pin only while it stays in the pinned section. Once it leaves, the badge takes
 over. Reordering within the same section shows no badge. When there are no pins, drag to the top
-edge to pin a thread. Section labels stay readable for the whole drag, and the section the
-thread is over takes the accent color. Section labels also
+edge to pin a chat. Section labels stay readable for the whole drag, and the section the
+chat is over takes the accent color. Section labels also
 identify empty sections and a collapsed settled shelf.
 
 Drag within the pinned or active section to change its order. Other rows slide aside to show the
-spot where the thread will land. Drops into either section keep the position you choose. On
-mobile, open a thread's menu and choose **Arrange chats…**. Drag a handle within or between
+spot where the chat will land. Drops into either section keep the position you choose. On
+mobile, open a chat's menu and choose **Arrange chats…**. Drag a handle within or between
 **Pinned** and **Active** to reorder, pin, or unpin. Drop onto the **Settled** divider to
-settle a thread. The dragged card shows the action before you release it. Expand **Snoozed**
-or **Settled** to drag a parked thread back into either live section. Each drop saves. Close the sheet to return to the thread list.
-**Move up** and **Move down** are also available in the thread menu. The server
+settle a chat. The dragged card shows the action before you release it. Expand **Snoozed**
+or **Settled** to drag a parked chat back into either live section. Each drop saves. Close the sheet to return to the chat list.
+**Move up** and **Move down** are also available in the chat menu. The server
 saves the order, so it survives a refresh and appears on your other connected devices.
 
-On web and desktop, the list also animates section changes made with thread actions such as
+On web and desktop, the list also animates section changes made with chat actions such as
 **Pin**, **Settle**, and **Snooze**. These transitions respect your system's reduced-motion
 preference. While dragging, rows follow the insertion gap without replaying a second transition
 after the drop.
 
-New threads appear above the active threads you have arranged. Settling clears a thread's active
+New chats appear above the active chats you have arranged. Settling clears a chat's active
 position, so using **Un-settle** returns it to the top. Pinning and snoozing preserve its active
-position until you move it again. Thread activity does not change the order. The settled shelf
+position until you move it again. Chat activity does not change the order. The settled shelf
 continues to use settlement time.
 
 If dragging is unavailable for one environment, update the Leonidas server running in that
-environment. Pinned and active reordering require server support. Threads from older servers keep
+environment. Pinned and active reordering require server support. Chats from older servers keep
 their default order until the server is updated.
 
 The title names the task and stays recognizable as work progresses. Topic emojis
@@ -152,7 +152,7 @@ The branch label records the chat's branch. Local chats share their project's
 checkout. On web and desktop, an amber warning identifies a checkout now on another
 branch. Choose **New worktree** when a task needs its own checkout.
 
-To generate a fresh title from the conversation, open a thread's menu and choose
+To generate a fresh title from the conversation, open a chat's menu and choose
 **Regenerate title**. The action is unavailable while title generation is in progress
 or when the connected environment needs a server update.
 
@@ -161,47 +161,47 @@ To change how titles are written, open **Settings > Chats > Chat behavior > Adva
 regenerated titles. Select a project to give it its own instructions.
 
 Agents connected through Leonidas can use the same server-owned metadata workflow to
-rename a thread, regenerate its title, or link and unlink a pull request. These changes
+rename a chat, regenerate its title, or link and unlink a pull request. These changes
 appear on web, desktop, and mobile without requiring the originating browser to remain
 open.
 
-### Fold working threads
+### Fold working chats
 
 Turn on **Settings > Appearance > Working section** on web and desktop, or **Settings >
-Chat behavior > Working section** on iOS and Android, to move threads that are working or
-monitoring into a collapsed **Working** section below the active list. A thread returns to the top
+Chat behavior > Working section** on iOS and Android, to move chats that are working or
+monitoring into a collapsed **Working** section below the active list. A chat returns to the top
 of the active list when it finishes, fails, or needs an approval or answer. The Working section
-lists the thread you last sent work to first. Pinned threads stay in the pinned section. Each
+lists the chat you last sent work to first. Pinned chats stay in the pinned section. Each
 device keeps its own choice.
 
-While this is on, the active list is ordered by when each thread last came back to you, so you
-cannot drag or move threads within it. Your saved order returns when you turn it off.
+While this is on, the active list is ordered by when each chat last came back to you, so you
+cannot drag or move chats within it. Your saved order returns when you turn it off.
 
 ## Settle finished work
 
-Choose **Settle thread** from its menu to move finished work out of the active list
-without deleting the conversation. **Un-settle thread** restores it to active work
+Choose **Settle chat** from its menu to move finished work out of the active list
+without deleting the conversation. **Un-settle chat** restores it to active work
 and prevents automatic settlement until new activity resumes the usual rules.
-Manually settling an idle thread dismisses unanswered async questions without
-sending an answer or restarting the agent. Settling also closes the thread's
+Manually settling an idle chat dismisses unanswered async questions without
+sending an answer or restarting the agent. Settling also closes the chat's
 terminals that wait at an idle prompt, and keeps their output. A terminal that
 runs a command, such as a dev server, stays open.
 
-To reclaim disk space from settled work, turn on **Run in the thread's worktree when the
-thread settles** for one of the project's actions, or set `"runOnSettle": true` on a
-`t3.json` script, for example `cargo clean`. It runs each time a thread in its own
+To reclaim disk space from settled work, turn on **Run in the chat's worktree when the
+chat settles** for one of the project's actions, or set `"runOnSettle": true` on a
+`t3.json` script, for example `cargo clean`. It runs each time a chat in its own
 worktree settles, manually or automatically, even if a terminal there still runs a
-command such as a dev server. Threads in the project's main checkout skip it. Its terminal
+command such as a dev server. Chats in the project's main checkout skip it. Its terminal
 closes when the command succeeds and stays open when it fails.
 
-On web and desktop, press a thread's **Settle** button and drag up or down to
-settle every thread in that section between it and the one you release on.
+On web and desktop, press a chat's **Settle** button and drag up or down to
+settle every chat in that section between it and the one you release on.
 The **Un-settle** and **Wake** buttons work the same way in their sections.
 Press `Escape` while dragging to cancel.
 
-By default, environments settle inactive threads after three days and settle
-threads whose pull request merged. A closed pull request can also settle an idle
-thread. An empty thread's inactivity counts from when it was created.
+By default, environments settle inactive chats after three days and settle
+chats whose pull request merged. A closed pull request can also settle an idle
+chat. An empty chat's inactivity counts from when it was created.
 Work in progress, pending questions or approvals, and live background work
 prevent automatic settlement. An open pull request does not prevent inactivity
 settlement unless you turn on the `sidebarAutoSettleKeepPullRequests` setting in the server's `settings.json`,
@@ -209,7 +209,7 @@ but an old closed or merged pull request does not settle work you
 resumed after it closed. Only your own messages count as resuming. A turn that
 finished background work or a pull request watch starts on its own does not.
 
-To keep one thread out of the settled shelf no matter how long it sits idle, open its menu,
+To keep one chat out of the settled shelf no matter how long it sits idle, open its menu,
 choose **Auto-settle behavior**, and pick **Disabled**. The current option is checked. Pick
 **Enabled** to return to the usual rules. Manual settle, snooze, and archive still work while it
 is disabled.
@@ -220,27 +220,27 @@ top to change only its rules, or **All environments** to update connected enviro
 Mixed values show where the selected environments disagree. Mobile applies these
 rules to connected environments that support shared settings. Offline environments
 and older servers keep their previous values. Changing a rule does not reopen
-already settled threads.
+already settled chats.
 
 ## Link a pull request
 
-The server finds the PR for each unsettled thread's saved branch, even when your
-apps are closed. Settled threads keep their saved links. Update the server if
+The server finds the PR for each unsettled chat's saved branch, even when your
+apps are closed. Settled chats keep their saved links. Update the server if
 automatic branch links do not appear.
 
-On web and desktop, right-click a pull request link in a thread and choose
+On web and desktop, right-click a pull request link in a chat and choose
 **Link to chat** to select a different PR. Use **Unlink from chat** on the
 same link to return to the branch PR, if one exists.
 The linked pull request participates in automatic settlement.
 
 ## Find and reference work
 
-On web and desktop, open the command palette with `Cmd/Ctrl+K` to search threads
+On web and desktop, open the command palette with `Cmd/Ctrl+K` to search chats
 across connected environments. Message search starts after two characters and
 includes your messages and final agent responses.
 
 Use **Settings > Shortcuts** to find or customize shortcuts for searching files
-and copying a thread reference. A copied reference uses the thread's pull request
+and copying a chat reference. A copied reference uses the chat's pull request
 link when available, otherwise its thread ID. See [keybindings](./keybindings.md)
 for custom configuration.
 
@@ -249,9 +249,9 @@ for custom configuration.
 **Limited** means the provider stopped on a usage or rate limit. The conversation
 keeps the provider's explanation. Retry after the limit resets, or switch to
 another provider instance.
-On web and desktop, press **Resume** in an empty composer to continue a limited
+On web and desktop, press **Resume** in an empty message box to continue a limited
 or interrupted turn manually.
-Queued messages stay saved while the limit blocks the thread. They run after
+Queued messages stay saved while the limit blocks the chat. They run after
 the continuation finishes. If the queue was held by a restart, resume it then.
 
 When a limit stops a chat, a card above the message box offers three choices on web
@@ -277,18 +277,18 @@ Choose **Snooze this chat until the reset** to hide it until then. Snooze alone 
 the chat without a message. Providers without a reset time offer a manual retry.
 
 On web and desktop, use **Agents** to follow work delegated to subagents.
-Stop on a thread also stops the subagents it delegated to.
+Stop on a chat also stops the subagents it delegated to.
 
-Subagent threads started by the agent can't take messages. Message the parent
-thread instead. When such a subagent needs an approval or an answer, the parent
-thread asks for it.
+Subagent chats started by the agent can't take messages. Message the parent
+chat instead. When such a subagent needs an approval or an answer, the parent
+chat asks for it.
 
 Expand a tool call in the conversation to see its full command and output.
 Summaries shorten shell wrappers and can still describe the latest call after it
 finishes. The call's own result shows its status.
 
-On web and desktop, the thread details card lists the web servers that the
-thread's terminals or its Claude agent started, with their ports. A server the
+On web and desktop, the chat details card lists the web servers that the
+chat's terminals or its Claude agent started, with their ports. A server the
 agent started stays listed after the agent's turn ends.
 Select a server to open it in the browser panel. **Stop** ends the server's job
 and keeps the agent, the terminal, and Leonidas running. Stop needs terminal
@@ -302,11 +302,11 @@ tomorrow. A weekday means the next one after today. Menus list the options soone
 first and hide a today option after its time passes. Saved with **All environments**
 selected, the options apply to every connected environment, and the mobile app uses them too.
 
-Choose **Snooze > Custom…** from a thread's menu to pick a date and time in your
+Choose **Snooze > Custom…** from a chat's menu to pick a date and time in your
 local time zone, or a duration in minutes, hours, or days. Durations start when
 you confirm. One day means 24 hours. On web and desktop, you can also snooze
-several selected threads together. Choose **Wake thread** to bring a thread back early.
-A snoozed thread keeps working and stays hidden until its wake time, even while
+several selected chats together. Choose **Wake chat** to bring a chat back early.
+A snoozed chat keeps working and stays hidden until its wake time, even while
 its agent wakes itself for background work. It comes back early only when it needs
 an approval or answer from you, when a run fails, or when you send it a message.
 

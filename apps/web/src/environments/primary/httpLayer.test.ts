@@ -75,7 +75,7 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
         desktopBridge: {
           getLocalEnvironmentBearerToken: vi
             .fn()
-            .mockRejectedValueOnce(new Error("Failed to create the local desktop bearer session."))
+            .mockRejectedValueOnce(new Error("Could not create the local desktop bearer session."))
             .mockResolvedValue("desktop-bearer-token"),
         } as unknown as DesktopBridge,
       },

@@ -660,7 +660,7 @@ describe("buildThreadFeed", () => {
       {
         ...base("item-interrupt-request", "2026-06-20T00:00:02.000Z", 1),
         type: "run_interrupt_request",
-        message: "Interrupt requested",
+        message: "Stop requested",
       },
       0,
     );
@@ -1686,7 +1686,7 @@ describe("buildThreadFeed", () => {
     );
     expect(workEntryRowLabel(activities[0]!.workEntry)).toBe("Listed projects");
     expect(workEntryRowLabel(activities[1]!.workEntry)).toBe("Cloned a project");
-    expect(workEntryRowLabel(activities[2]!.workEntry)).toBe("Failed to clone a project");
+    expect(workEntryRowLabel(activities[2]!.workEntry)).toBe("Could not clone a project");
     expect(activities.every((activity) => activity.logo === "leonidas")).toBe(true);
     const presented = deriveThreadFeedPresentation(
       feed,
@@ -1933,7 +1933,7 @@ describe("retained v2 feed presentation", () => {
   });
 
   it.each([
-    ["failed", "Failed to click in the preview browser", "failure"],
+    ["failed", "Could not click in the preview browser", "failure"],
     ["cancelled", "Stopped clicking in the preview browser", "neutral"],
   ] as const)(
     "keeps %s calls terminal while the parent run remains live",

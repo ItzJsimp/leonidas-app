@@ -463,8 +463,8 @@ export function ThemeSearchSection({
           <AlertDialogHeader>
             <AlertDialogTitle>Update "{pendingUpdate?.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              This replaces its installed variants, including any local edits. Variants no longer in
-              the extension will be removed.
+              This replaces its installed variants, including any local edits. Leonidas removes
+              variants that the extension no longer has.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

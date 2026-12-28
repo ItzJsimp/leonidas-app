@@ -38,7 +38,7 @@ export class NativeReviewDiffHighlighterInitializationError extends Schema.Tagge
   },
 ) {
   override get message(): string {
-    return `Failed to initialize the ${this.attemptedEngine} review diff highlighter requested as ${this.requestedEngine}.`;
+    return `Could not initialize the ${this.attemptedEngine} review diff highlighter requested as ${this.requestedEngine}.`;
   }
 }
 

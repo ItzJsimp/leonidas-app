@@ -128,7 +128,7 @@ export function getProviderReadiness(
     return {
       color: "red",
       code: issue,
-      reason: resetsAt ? "Quota reached" : "Quota reached; reset unknown",
+      reason: resetsAt ? "Quota reached" : "Quota reached. Reset time unknown",
       action: options.canSwitch ? "switch_account" : resetsAt ? "wait" : "check",
       ...(resetsAt ? { resetsAt } : {}),
     };

@@ -37,7 +37,7 @@ describe("tryOpenExternalUrl", () => {
 
     expect(consoleError).toHaveBeenCalledTimes(1);
     const [message, attributes] = consoleError.mock.calls[0] ?? [];
-    expect(message).toBe("Failed to open pull-request URL with the https scheme.");
+    expect(message).toBe("Could not open pull-request URL with the https scheme.");
     expect(attributes).toEqual(
       expect.objectContaining({
         _tag: "ExternalUrlOpenError",

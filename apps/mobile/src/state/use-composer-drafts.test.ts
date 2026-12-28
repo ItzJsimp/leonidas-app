@@ -2613,7 +2613,7 @@ describe("mobile composer drafts", () => {
     ).toEqual({});
   });
 
-  it("removes only drafts owned by the selected environment", () => {
+  it("removes only drafts owned by the selected computer", () => {
     const environmentId = EnvironmentId.make("environment-cloud");
     const retainedEnvironmentId = EnvironmentId.make("environment-local");
 

@@ -216,7 +216,7 @@ export function ConnectAccountDialog({
           <WizardPanel>
             <p className="text-sm text-foreground">
               {connectedProvider?.displayName ?? "Your account"} is connected. Your usage will show
-              up in Providers.
+              in Settings &gt; AI accounts.
             </p>
           </WizardPanel>
         ) : connectedProvider?.driver === "claudeAgent" ? (

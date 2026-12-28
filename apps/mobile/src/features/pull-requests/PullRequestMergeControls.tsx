@@ -73,7 +73,7 @@ export function PullRequestMergeControls(props: {
           : scope?.reason
       : !canMergeSingle
         ? stack.error
-          ? "Couldn't check stack membership. Refresh before merging."
+          ? "Could not check stack membership. Refresh before merging."
           : "Checking stack membership…"
         : null);
   const canMerge = !busy && method !== undefined && !reason;
@@ -134,7 +134,7 @@ export function PullRequestMergeControls(props: {
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        "Couldn't complete the merge action",
+        "Could not complete the merge action",
         cause instanceof Error ? cause.message : "Try again.",
       );
     }

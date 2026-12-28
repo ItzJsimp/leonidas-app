@@ -129,7 +129,7 @@ describe("BottomStatusRail", () => {
     expect(html).toContain("Scribe");
     expect(html).toContain("Off");
     expect(html).toContain("This PC");
-    expect(html).toContain("Providers: 1 ready");
+    expect(html).toContain("AI services: 1 ready");
     expect(html).toContain("1 running");
     expect(html).toContain("2 need you");
     expect(html).toContain("v0.124.142");

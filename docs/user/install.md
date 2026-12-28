@@ -5,7 +5,7 @@ desktop, web, or mobile app. Set up the machine where the agents will work first
 
 ## Requirements
 
-You need an installed, authenticated provider before starting a thread. You can
+You need an installed, authenticated provider before starting a chat. You can
 launch Leonidas and configure providers afterwards.
 
 ## Command line
@@ -96,7 +96,7 @@ With the desktop app already running on the same machine:
 t3 app
 ```
 
-This opens a new thread for the current directory, adding the project if needed.
+This opens a new chat for the current directory, adding the project if needed.
 Pass a path, such as `t3 app ../my-project`, to open another directory. It requires
 the desktop app, so a standalone server or an SSH session is not enough. If the
 command cannot reach the app, start or update the desktop app and try again.
@@ -161,7 +161,7 @@ For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 
 ## Next steps
 
-- [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
+- [Working with chats](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): choose when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Running in the background](./background-service.md): keep a Linux or macOS host available.

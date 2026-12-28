@@ -31,7 +31,7 @@ export function VoiceSettingsRow() {
         title="Voice dictation"
         description={
           on
-            ? "On. Press the mic button in the composer to dictate."
+            ? "On. Press the mic button in the message box to dictate."
             : "Off. Connect a free Groq key to dictate prompts."
         }
         control={

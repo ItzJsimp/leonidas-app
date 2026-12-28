@@ -16,7 +16,7 @@ export function PullRequestReadStatus(props: {
   return props.pending ? (
     <AppActivityIndicator className="my-12" colorClassName="accent-icon" />
   ) : props.error ? (
-    <EmptyState title="Couldn't load this pull request" detail={props.error} variant="plain" />
+    <EmptyState title="Could not load this pull request" detail={props.error} variant="plain" />
   ) : null;
 }
 

@@ -168,7 +168,7 @@ describe("mobile connection storage", () => {
         _tag: "MobileStorageDecodeError",
         key: "t3code.connections",
         cause: expect.any(SyntaxError),
-        message: "Failed to decode mobile storage value for key t3code.connections.",
+        message: "Could not decode mobile storage value for key t3code.connections.",
       }),
     );
 

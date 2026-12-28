@@ -160,7 +160,7 @@ export default function PdfViewer(props: { src: string; title: string }) {
       })
       .catch((cause: unknown) => {
         if (!disposed && !controller.signal.aborted)
-          setError(cause instanceof Error ? cause.message : "Unable to open PDF.");
+          setError(cause instanceof Error ? cause.message : "Could not open PDF.");
       })
       .finally(() => clearTimeout(timeout));
     return () => {
