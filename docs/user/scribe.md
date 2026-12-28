@@ -25,9 +25,15 @@ Scribe works with only a Groq key. A second speech service (Deepgram or Gemini) 
 - Scribe cleans the text: punctuation, capital letters, filler sounds. It does not change what you meant.
 - Very short phrases (four words or fewer) skip clean-up and appear faster.
 
-## If a speech service fails
+## If a dictation fails
 
-Scribe tries the next service. If all fail, it saves your audio and shows an error. Open the take in **Transcripts** and use retry. The retried text goes to the clipboard, not into the app. Saved audio lasts 7 days.
+Scribe saves the audio while you talk. It deletes the audio only when your text is in the list. So a lost connection, a crash or a power cut does not lose the words you said, except about the last second.
+
+Open **Dictate** or **Transcripts** in Scribe. A take with no text shows **Not transcribed yet**. Select **Retry**. The text goes to the list and to the clipboard, not into the app. Scribe keeps the newest 50 takes for up to 30 days.
+
+If you press Escape during a dictation, Scribe deletes that take.
+
+In a phone or a browser, the chat keeps an unfinished take in that browser. Open a chat there and select **Retry**.
 
 ## Words
 
@@ -59,7 +65,7 @@ Open **Rewrite** to edit, add, remove or reset presets. The picker shows up to n
 
 ## Private mode
 
-Private mode keeps audio on your computer. Scribe uses only the offline model, which downloads once (about 60 MB). Clean-up and rewrite turn off, because they send text to the cloud. Private takes are never saved for retry.
+Private mode keeps audio on your computer. Scribe uses only the offline model, which downloads once (about 60 MB). Clean-up and rewrite turn off, because they send text to the cloud. A private take that fails stays on your computer, and its retry uses only the offline model.
 
 ## What leaves your computer
 

@@ -66,6 +66,7 @@ fn exit_with_parent(_: u32) {}
 
 fn run() -> Result<(), String> {
     let started = Instant::now();
+    let started_ms = scribe_engine::contract::unix_ms_now().unsigned_abs();
     let mut args = std::env::args().skip(1);
     let mut config_path: Option<PathBuf> = None;
     let mut accept_injected = false;
@@ -288,6 +289,16 @@ fn run() -> Result<(), String> {
             .spawn(move || watch_events(engine, events, active, &settings))
             .map_err(|e| e.to_string())?
     };
+
+    // The port is ours, so no other engine still records: a spool file now is a cut-off take.
+    // On its own thread, because a long take needs seconds to encode.
+    {
+        let engine = engine.clone();
+        std::thread::Builder::new()
+            .name("scribe-recover".into())
+            .spawn(move || engine.recover_cut_off(started_ms))
+            .map_err(|e| e.to_string())?;
+    }
 
     let save_buffer = meetings.clone();
     std::thread::Builder::new()

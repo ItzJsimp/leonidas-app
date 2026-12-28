@@ -116,6 +116,12 @@ impl Transcriber for Router {
     fn private_mode(&self) -> bool {
         self.private_mode.load(Ordering::Relaxed)
     }
+    fn transcribe_private(&self, audio: &EncodedAudio) -> Result<Transcription, String> {
+        if audio.bytes.is_empty() {
+            return self.transcribe(audio);
+        }
+        self.run_local(audio, true)
+    }
     fn transcribe(&self, audio: &EncodedAudio) -> Result<Transcription, String> {
         let private = self.private_mode.load(Ordering::Relaxed);
         if audio.bytes.is_empty() {
@@ -477,6 +483,14 @@ mod tests {
         let (r, cloud) = router(Ok("cloud text"), Ok("local text"), true);
         let t = r.transcribe(&audio()).unwrap();
         assert_eq!(t.engine, SttEngine::Local);
+        assert_eq!(cloud.calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_private_take_stays_on_the_device_after_private_mode_is_off() {
+        let (r, cloud) = router(Ok("cloud text"), Ok("local text"), false);
+        let t = r.transcribe_private(&audio()).unwrap();
+        assert_eq!((t.engine, t.private), (SttEngine::Local, true));
         assert_eq!(cloud.calls.load(Ordering::SeqCst), 0);
     }
 

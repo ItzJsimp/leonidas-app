@@ -576,6 +576,13 @@ impl Polisher for GroqPolisher {
     fn polish(&self, raw: &str) -> String {
         self.polish_traced(raw).text
     }
+    fn polish_private(&self, raw: &str) -> Polished {
+        Polished {
+            text: self.client.dictionary.current().apply(raw),
+            by: "none".into(),
+            clarity: false,
+        }
+    }
     fn polish_traced(&self, raw: &str) -> Polished {
         let dictionary = self.client.dictionary.current();
         let text = dictionary.apply(raw);

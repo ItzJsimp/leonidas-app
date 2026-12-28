@@ -16,6 +16,7 @@ import { ScribeProgressTab } from "./ScribeProgressTab";
 import { ScribeRewriteTab } from "./ScribeRewriteTab";
 import { ScribeSettingsTab } from "./ScribeSettingsTab";
 import { ScribeTranscriptsTab } from "./ScribeTranscriptsTab";
+import { UnfinishedTakes } from "./UnfinishedTakes";
 import { INITIAL_SCRIBE_LIVE, engineStrip, type ScribeLiveSnapshot } from "./scribeLive.logic";
 import { useScribeToggle } from "./useScribeToggle";
 
@@ -135,6 +136,9 @@ function ScribeBody(props: {
         className="min-h-0 flex-1 overflow-y-auto bg-background scrollbar-gutter-both"
       >
         <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5 p-4 sm:p-6">
+          {active.id === "transcripts" ? (
+            <UnfinishedTakes environmentId={props.environmentId} live={live} />
+          ) : null}
           <Tab environmentId={props.environmentId} live={live} />
         </div>
       </div>
