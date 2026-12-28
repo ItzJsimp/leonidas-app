@@ -171,7 +171,11 @@ export function readClipboardFiles(clipboardData: DataTransfer): File[] {
 export function shouldHandleComposerAttachmentPaste(input: {
   readonly files: ReadonlyArray<File>;
   readonly plainText: string;
+  readonly html?: string;
 }): boolean {
+  // Excel puts a picture of the copied cells next to their text.
+  if (input.plainText.length > 0 && /<table[\s>]/i.test(input.html ?? "")) return false;
+
   if (
     input.files.some((file) => {
       const classification = classifyComposerAttachmentFile(file);

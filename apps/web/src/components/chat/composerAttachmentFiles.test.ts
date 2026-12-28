@@ -376,6 +376,16 @@ describe("composer attachment files", () => {
     }
   });
 
+  it("keeps copied spreadsheet cells as text when the clipboard also holds their picture", () => {
+    expect(
+      shouldHandleComposerAttachmentPaste({
+        files: [new File(["image"], "image.png", { type: "image/png" })],
+        plainText: "Name\tTotal\nAda\t2",
+        html: "<html><body><table><tr><td>Name</td></tr></table></body></html>",
+      }),
+    ).toBe(false);
+  });
+
   it("claims image pastes even when clipboard text is present", () => {
     const image = new File(["image"], "photo.heic", { type: "image/heic" });
 

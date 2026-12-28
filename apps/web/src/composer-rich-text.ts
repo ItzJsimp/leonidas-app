@@ -55,7 +55,8 @@ export function parseInlineMarkdown(text: string): RichTextSpan[] {
       }
       continue;
     }
-    if (char !== "*" && char !== "_" && char !== "~") {
+    // `_` stays text: styles are written back with `*`, which would rename `__init__`.
+    if (char !== "*" && char !== "~") {
       pushSpan(current(), char, []);
       index += 1;
       continue;
@@ -64,15 +65,15 @@ export function parseInlineMarkdown(text: string): RichTextSpan[] {
     while (text[end] === char) end += 1;
     const before = text[index - 1] ?? "";
     const after = text[end] ?? "";
-    const canClose = before !== "" && !/\s/.test(before) && (char !== "_" || !/\w/.test(after));
-    const canOpen = after !== "" && !/\s/.test(after) && (char !== "_" || !/\w/.test(before));
+    const canClose = before !== "" && !/\s/.test(before);
+    const canOpen = after !== "" && !/\s/.test(after);
     while (index < end) {
       const top = stack.at(-1);
       const opensNestedBold =
         top?.mark === "italic" &&
         end - index === 2 &&
         canOpen &&
-        (char === "*" || char === "_") &&
+        char === "*" &&
         !stack.some((frame) => frame.mark === "bold");
       if (
         !opensNestedBold &&
@@ -87,7 +88,7 @@ export function parseInlineMarkdown(text: string): RichTextSpan[] {
       } else if (canOpen && (char !== "~" || end - index >= 2)) {
         const length = char === "~" || end - index >= 2 ? 2 : 1;
         const mark = char === "~" ? "strike" : length === 2 ? "bold" : "italic";
-        // A mark cannot nest inside itself, including alternate delimiters.
+        // A mark cannot nest inside itself.
         // This bounds the stack to the supported styles for arbitrary input.
         if (stack.some((frame) => frame.mark === mark)) {
           pushSpan(current(), text.slice(index, end), []);

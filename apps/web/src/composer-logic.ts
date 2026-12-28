@@ -298,6 +298,9 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   }
   const skillPrefix = /^\p{Sc}/u.exec(token);
   if (skillPrefix) {
+    // An amount such as `$5` or `$1,000` is not a skill search, and Enter must send it.
+    if (/^\d[\d.,_-]*[kmbt]?[^\p{L}\p{N}]*$/iu.test(token.slice(skillPrefix[0].length)))
+      return null;
     return {
       kind: "skill",
       query: token.slice(skillPrefix[0].length),
